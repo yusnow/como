@@ -20,8 +20,17 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <cstring>
 #include "como.core.BooleanStatic.Class.h"
 
+#include "como.core.IInteger.h"
+#include "como.core.CInteger.h"
+#include "como.core.ILong.h"
+#include "como.core.CLong.h"
+#include "como.core.IByte.h"
+#include "como.core.CByte.h"
+#include "como.core.IShort.h"
+#include "como.core.CShort.h"
 using namespace como;
 using namespace como::core;
 
@@ -239,4 +248,133 @@ TEST(BooleanTest, TestBooleanValueOf)
     ASSERT_NE(nullptr, fromText.Get());
     EXPECT_EQ(NOERROR, fromText->GetValue(held));
     EXPECT_TRUE(held);
+}
+
+//--------------------------------------------------------------------------
+// The instance side, against numbers a JDK answered: what a box of a boolean
+// holds, written out and hashed, and set against a box of another kind.
+// (harmony's BooleanTest: test_toString, test_hashCode,
+// test_equalsLjava_lang_Object and test_compareTo.) The numbers are
+// printed by /home/xilong/hd8t/tmp/jprobe/St14.java on this machine.
+//--------------------------------------------------------------------------
+
+static AutoPtr<IInteger> NewIntegerOther(
+    /* [in] */ Integer value)
+{
+    AutoPtr<IInteger> box;
+    CInteger::New(value, IID_IInteger, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<ILong> NewLongOther(
+    /* [in] */ Long value)
+{
+    AutoPtr<ILong> box;
+    CLong::New(value, IID_ILong, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<IByte> NewByteOther(
+    /* [in] */ Byte value)
+{
+    AutoPtr<IByte> box;
+    CByte::New(value, IID_IByte, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<IShort> NewShortOther(
+    /* [in] */ Short value)
+{
+    AutoPtr<IShort> box;
+    CShort::New(value, IID_IShort, (IInterface**)&box);
+    return box;
+}
+/**
+ * The ends of the two truth values, written out and hashed: the hash of a
+ * boxed Boolean is one of two numbers and not the value it holds - 1231 for
+ * true and 1237 for false - which is what java.lang.Boolean answers.
+ */
+TEST(BooleanTest, TheHashItAnswersIsTheOneJavaAnswers)
+{
+    struct Case {
+        Boolean mValue;
+        Long mHash;
+        const char* mText;
+    };
+    static const Case CASES[] = {
+        { false, 1237LL, "false" },
+        { true, 1231LL, "true" }
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IBoolean> box = NewBoolean(CASES[i].mValue);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << CASES[i].mValue;
+
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get());
+
+        Long hash = 0;
+        EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+        EXPECT_EQ(CASES[i].mHash, hash) << "value: " << CASES[i].mValue;
+
+        String text;
+        EXPECT_EQ(NOERROR, object->ToString(text));
+        EXPECT_STREQ(CASES[i].mText, text.string());
+    }
+}
+
+/**
+ * A box is equal to a box of its own kind holding the same number, and to
+ * no box of another kind: an Integer holding 1 is not a Long holding 1,
+ * which is what a JDK answers for every one of these pairs.
+ *
+ * Being asked to compare itself with a box of another kind is where this
+ * contract and java part ways, and it is written down rather than papered
+ * over: java.lang.Integer.compareTo takes an Integer and answers
+ * ClassCastException when it is handed anything else, while the contract
+ * here takes any object and answers "less". That is §8.1 of
+ * docs/libcore/android_tests_migration.md, and it is what the last two
+ * lines below are guarding - not that it matches java, but that it keeps
+ * answering the way the contract says it does.
+ */
+TEST(BooleanTest, ABoxOfAnotherKindIsNotTheSameBox)
+{
+    AutoPtr<IInteger> anInteger = NewIntegerOther((Integer)1);
+    AutoPtr<ILong> aLong = NewLongOther(1LL);
+    AutoPtr<IByte> aByte = NewByteOther((Byte)1);
+    AutoPtr<IShort> aShort = NewShortOther((Short)1);
+
+    AutoPtr<IBoolean> box = NewBoolean(true);
+    ASSERT_NE(nullptr, box.Get());
+
+    AutoPtr<IObject> object = IObject::Probe(box.Get());
+    ASSERT_NE(nullptr, object.Get());
+
+    AutoPtr<IBoolean> twin = NewBoolean(true);
+    ASSERT_NE(nullptr, twin.Get());
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same) << "a box of its own kind holding the same number";
+
+    EXPECT_EQ(NOERROR, object->Equals(anInteger.Get(), same));
+    EXPECT_FALSE(same) << "anInteger";
+    EXPECT_EQ(NOERROR, object->Equals(aLong.Get(), same));
+    EXPECT_FALSE(same) << "aLong";
+    EXPECT_EQ(NOERROR, object->Equals(aByte.Get(), same));
+    EXPECT_FALSE(same) << "aByte";
+    EXPECT_EQ(NOERROR, object->Equals(aShort.Get(), same));
+    EXPECT_FALSE(same) << "aShort";
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, box->CompareTo(anInteger.Get(), result));
+    EXPECT_EQ(-1, result) << "anInteger";
+    EXPECT_EQ(NOERROR, box->CompareTo(aLong.Get(), result));
+    EXPECT_EQ(-1, result) << "aLong";
+    EXPECT_EQ(NOERROR, box->CompareTo(aByte.Get(), result));
+    EXPECT_EQ(-1, result) << "aByte";
+    EXPECT_EQ(NOERROR, box->CompareTo(aShort.Get(), result));
+    EXPECT_EQ(-1, result) << "aShort";
 }

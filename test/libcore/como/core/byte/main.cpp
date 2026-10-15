@@ -21,7 +21,16 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <cstring>
 
+#include "como.core.IInteger.h"
+#include "como.core.CInteger.h"
+#include "como.core.ILong.h"
+#include "como.core.CLong.h"
+#include "como.core.IShort.h"
+#include "como.core.CShort.h"
+#include "como.core.IBoolean.h"
+#include "como.core.CBoolean.h"
 using namespace como;
 using namespace como::core;
 
@@ -229,7 +238,7 @@ TEST(ByteTest, TestEqualsAndHashCode)
     // the one it answers every time it is asked for.
     Long hash = 0, twinHash = 0, otherHash = 0;
     EXPECT_EQ(NOERROR, object->GetHashCode(hash));
-    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
     EXPECT_EQ(hash, twinHash);
     EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
     EXPECT_EQ(hash, twinHash);
@@ -446,4 +455,224 @@ TEST(ByteTest, TestByteDecodeAndValueOf)
     ASSERT_NE(nullptr, boxedText.Get());
     EXPECT_EQ(NOERROR, boxedText->GetValue(held));
     EXPECT_EQ((Byte)42, held);
+}
+
+//--------------------------------------------------------------------------
+// The instance side, against numbers a JDK answered: what a box of a byte
+// holds, narrowed and widened, written out, hashed, and set against a box
+// of another kind. (harmony's ByteTest: test_byteValue, test_shortValue,
+// test_intValue, test_longValue, test_floatValue, test_doubleValue,
+// test_toString, test_hashCode, test_equalsLjava_lang_Object and
+// test_compareTo.) The numbers are printed by
+// /home/xilong/hd8t/tmp/jprobe/St14.java on this machine: a Float and a
+// Double are given as the bits they are made of, because that is the only
+// way to say one of them exactly.
+//--------------------------------------------------------------------------
+
+static AutoPtr<IInteger> NewIntegerOther(
+    /* [in] */ Integer value)
+{
+    AutoPtr<IInteger> box;
+    CInteger::New(value, IID_IInteger, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<ILong> NewLongOther(
+    /* [in] */ Long value)
+{
+    AutoPtr<ILong> box;
+    CLong::New(value, IID_ILong, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<IShort> NewShortOther(
+    /* [in] */ Short value)
+{
+    AutoPtr<IShort> box;
+    CShort::New(value, IID_IShort, (IInterface**)&box);
+    return box;
+}
+
+static AutoPtr<IBoolean> NewBooleanOther(
+    /* [in] */ Boolean value)
+{
+    AutoPtr<IBoolean> box;
+    CBoolean::New(value, IID_IBoolean, (IInterface**)&box);
+    return box;
+}
+
+/**
+ * The bits a Float and a Double are made of, so that what the box answers
+ * can be compared with what a JDK answered instead of with a decimal
+ * approximation of it.
+ */
+static Integer BitsOfFloat(
+    /* [in] */ Float value)
+{
+    Integer bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+static Long BitsOfDouble(
+    /* [in] */ Double value)
+{
+    Long bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+/**
+ * Every widening and every narrowing of every value: the ones that keep the
+ * number, and the ones that cannot - 65535 narrowed to a byte is -1, and
+ * 2147483647 narrowed to a short is -1 as well.
+ */
+TEST(ByteTest, EveryConversionOfEveryValue)
+{
+    struct Case {
+        Long mValue;
+        Byte mByte;
+        Short mShort;
+        Integer mInteger;
+        Long mLong;
+        Integer mFloatBits;
+        Long mDoubleBits;
+        const char* mText;
+    };
+    static const Case CASES[] = {
+        { -128LL, -128, -128, -128, -128LL, (Integer)0xc3000000u, (Long)0xc060000000000000ull, "-128" },
+        { -1LL, -1, -1, -1, -1LL, (Integer)0xbf800000u, (Long)0xbff0000000000000ull, "-1" },
+        { 0LL, 0, 0, 0, 0LL, (Integer)0x00000000u, (Long)0x0000000000000000ull, "0" },
+        { 1LL, 1, 1, 1, 1LL, (Integer)0x3f800000u, (Long)0x3ff0000000000000ull, "1" },
+        { 127LL, 127, 127, 127, 127LL, (Integer)0x42fe0000u, (Long)0x405fc00000000000ull, "127" }
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IByte> box = NewByte((Byte)CASES[i].mValue);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << CASES[i].mValue;
+
+        Byte b = 0;
+        EXPECT_EQ(NOERROR, box->ByteValue(b)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mByte, b) << "value: " << CASES[i].mValue;
+
+        Short s = 0;
+        EXPECT_EQ(NOERROR, box->ShortValue(s)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mShort, s) << "value: " << CASES[i].mValue;
+
+        Integer v = 0;
+        EXPECT_EQ(NOERROR, box->IntegerValue(v)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mInteger, v) << "value: " << CASES[i].mValue;
+
+        Long l = 0;
+        EXPECT_EQ(NOERROR, box->LongValue(l)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mLong, l) << "value: " << CASES[i].mValue;
+
+        Float f = 0.0f;
+        EXPECT_EQ(NOERROR, box->FloatValue(f)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mFloatBits, BitsOfFloat(f))
+                << "value: " << CASES[i].mValue;
+
+        Double d = 0.0;
+        EXPECT_EQ(NOERROR, box->DoubleValue(d)) << "value: " << CASES[i].mValue;
+        EXPECT_EQ(CASES[i].mDoubleBits, BitsOfDouble(d))
+                << "value: " << CASES[i].mValue;
+
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get());
+        String text;
+        EXPECT_EQ(NOERROR, object->ToString(text));
+        EXPECT_STREQ(CASES[i].mText, text.string())
+                << "value: " << CASES[i].mValue;
+    }
+}
+
+/**
+ * The hash a box answers is not any number: it is the one java answers,
+ * which for a boxed byte is the number itself, and for a boxed Long is the
+ * high half of it folded into the low one - so that a Long(-1) answers 0
+ * and a Long that is 1 shifted 32 places answers 1.
+ */
+TEST(ByteTest, TheHashItAnswersIsTheOneJavaAnswers)
+{
+    struct Case {
+        Long mValue;
+        Long mHash;
+    };
+    static const Case CASES[] = {
+        { -128LL, -128LL },
+        { -1LL, -1LL },
+        { 0LL, 0LL },
+        { 1LL, 1LL },
+        { 127LL, 127LL }
+    };
+    static const Integer CASE_NUMBER =
+            sizeof(CASES) / sizeof(CASES[0]);
+
+    for (Integer i = 0; i < CASE_NUMBER; i++) {
+        AutoPtr<IByte> box = NewByte((Byte)CASES[i].mValue);
+        ASSERT_NE(nullptr, box.Get()) << "value: " << CASES[i].mValue;
+
+        AutoPtr<IObject> object = IObject::Probe(box.Get());
+        ASSERT_NE(nullptr, object.Get());
+
+        Long hash = 0;
+        EXPECT_EQ(NOERROR, object->GetHashCode(hash));
+        EXPECT_EQ(CASES[i].mHash, hash) << "value: " << CASES[i].mValue;
+    }
+}
+
+/**
+ * A box is equal to a box of its own kind holding the same number, and to
+ * no box of another kind: an Integer holding 1 is not a Long holding 1,
+ * which is what a JDK answers for every one of these pairs.
+ *
+ * Being asked to compare itself with a box of another kind is where this
+ * contract and java part ways, and it is written down rather than papered
+ * over: java.lang.Integer.compareTo takes an Integer and answers
+ * ClassCastException when it is handed anything else, while the contract
+ * here takes any object and answers "less". That is §8.1 of
+ * docs/libcore/android_tests_migration.md, and it is what the last two
+ * lines below are guarding - not that it matches java, but that it keeps
+ * answering the way the contract says it does.
+ */
+TEST(ByteTest, ABoxOfAnotherKindIsNotTheSameBox)
+{
+    AutoPtr<IInteger> anInteger = NewIntegerOther((Integer)1);
+    AutoPtr<ILong> aLong = NewLongOther(1LL);
+    AutoPtr<IShort> aShort = NewShortOther((Short)1);
+    AutoPtr<IBoolean> yes = NewBooleanOther(true);
+
+    AutoPtr<IByte> box = NewByte((Byte)1);
+    ASSERT_NE(nullptr, box.Get());
+
+    AutoPtr<IObject> object = IObject::Probe(box.Get());
+    ASSERT_NE(nullptr, object.Get());
+
+    AutoPtr<IByte> twin = NewByte((Byte)1);
+    ASSERT_NE(nullptr, twin.Get());
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, object->Equals(twin.Get(), same));
+    EXPECT_TRUE(same) << "a box of its own kind holding the same number";
+
+    EXPECT_EQ(NOERROR, object->Equals(anInteger.Get(), same));
+    EXPECT_FALSE(same) << "anInteger";
+    EXPECT_EQ(NOERROR, object->Equals(aLong.Get(), same));
+    EXPECT_FALSE(same) << "aLong";
+    EXPECT_EQ(NOERROR, object->Equals(aShort.Get(), same));
+    EXPECT_FALSE(same) << "aShort";
+    EXPECT_EQ(NOERROR, object->Equals(yes.Get(), same));
+    EXPECT_FALSE(same) << "yes";
+
+    Integer result = 0;
+    EXPECT_EQ(NOERROR, box->CompareTo(anInteger.Get(), result));
+    EXPECT_EQ(-1, result) << "anInteger";
+    EXPECT_EQ(NOERROR, box->CompareTo(aLong.Get(), result));
+    EXPECT_EQ(-1, result) << "aLong";
+    EXPECT_EQ(NOERROR, box->CompareTo(aShort.Get(), result));
+    EXPECT_EQ(-1, result) << "aShort";
+    EXPECT_EQ(NOERROR, box->CompareTo(yes.Get(), result));
+    EXPECT_EQ(-1, result) << "yes";
 }

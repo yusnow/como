@@ -257,7 +257,7 @@ TEST(DoubleTest, TestEqualsAndHashCode)
     // the one it answers every time it is asked for.
     Long hash = 0, twinHash = 0, otherHash = 0;
     EXPECT_EQ(NOERROR, object->GetHashCode(hash));
-    EXPECT_EQ(NOERROR, object->GetHashCode(twinHash));
+    EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
     EXPECT_EQ(hash, twinHash);
     EXPECT_EQ(NOERROR, twinObject->GetHashCode(twinHash));
     EXPECT_EQ(hash, twinHash);

@@ -98,7 +98,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      顺带：同一处低头还带出 CFloat/CDouble 实例 ToString 的两个红（同一个毛病），
                      以及 GetCharAt/GetChars 停在 NUL 上、因为 NOERROR 却不写出参的两个红，
                      见 §5.10。剩 47 个方法未迁，见 §3.8 |
-| CInteger | IntegerTest | 51 | 22 | 尚未迁移 |  |
+| CInteger | IntegerTest | 51 | 25 | 部分迁移 | 静态那批在前几轮（16→22）；本轮补实例侧 3 例：整张转换表（11 个值 × 六
+                     种转换 × 文本，Float/Double 按位比）、哈希就是它装的那个数、另一种盒子不等于它。见 §6.2 |
 | CArrayList | ArrayListTest | 50 | 33 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
                      trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
                      lastIndexOf、按对象删除），16→33 例；另加 1 例不是迁来的，是按
@@ -106,7 +107,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      不适用，见 §7.5） |
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 13 | 尚未迁移 |  |
-| CLong | LongTest | 44 | 17 | 尚未迁移 |  |
+| CLong | LongTest | 44 | 20 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。哈希那一条是「高半折进低半」，所以 Long(-1)
+                     答 0 而 Long(1<<32) 答 1。见 §6.2 |
 | CProperties | PropertiesTest | 42 | 31 | 部分迁移 | 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
@@ -123,7 +125,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      本轮 1 例：Double 版同一回事（1.5 原写 "1.500000"），既有 TestToString 三条断言同改 |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
 | CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
-| CByte | ByteTest | 37 | 14 | 尚未迁移 |  |
+| CByte | ByteTest | 37 | 17 | 部分迁移 | 同 CInteger：本轮实例侧 3 例，转换表是拓宽那一头（-128 拓宽到 int 仍是
+                     -128，不能丢符号）。见 §6.2 |
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
 | CHashtable | HashtableTest | 37 | 35 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
                      values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
@@ -143,7 +146,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
                      剩 23 个方法未迁（10 个不适用，见 §7.9） |
 | CPrintStream | PrintStreamTest | 30 | 16 | 尚未迁移 |  |
-| CShort | ShortTest | 28 | 13 | 尚未迁移 |  |
+| CShort | ShortTest | 28 | 16 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。见 §6.2 |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 22 | 尚未迁移 |  |
 | CSimpleTimeZone | SimpleTimeZoneTest | 24 | 6 | 尚未迁移 |  |
@@ -174,7 +177,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CFileInputStream | FileInputStreamTest | 13 | 10 | 尚未迁移 |  |
 | CBufferedInputStream | BufferedInputStreamTest | 13 | 17 | 尚未迁移 |  |
 | CRandom | RandomTest | 13 | 13 | 已迁移并通过 | 本轮 13 例，每一条期望都是本机 JDK 逐值读出来的（见 §6）；顺带修掉 `NextDouble` 两半的求值顺序与 `NextInteger` 的 Logger::E（见 §5.14） |
-| CBoolean | BooleanTest | 12 | 9 | 尚未迁移 |  |
+| CBoolean | BooleanTest | 12 | 11 | 部分迁移 | 本轮实例侧 2 例：哈希是 1231/1237 两个数而不是它装的值、另一种盒子
+                     不等于它。布尔没有 Number 那一族转换，实例侧到此齐了。见 §6.2 |
 | CStringWriter | StringWriterTest | 11 | 9 | 尚未迁移 |  |
 | CFieldPosition | FieldPositionTest | 10 | 12 | 尚未迁移 |  |
 | CBufferedOutputStream | BufferedOutputStreamTest | 10 | 14 | 尚未迁移 |  |
@@ -615,7 +619,12 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 | 本轮 | CFloat / CDouble | 2 | 各 1 例（迁自 `FloatTest`/`DoubleTest` 的 `test_toString`）：实例的
                      ToString 走 `"%f"`，与本 coclass 自己的静态方法答的不是同一个东西，已修。
                      既有的 `TestToString` 三条断言原先把 `%f` 锁住了，随之改成 Java 的答案 |
-累计新增 167 个用例，全部实际执行。
+| 本轮 | CInteger / CLong / CByte / CShort / CBoolean | 14 | 五个盒子的**实例侧**：每类 3 例
+                     （整张转换表、哈希的精确规则、另一种盒子不等于它），布尔无 Number 转换故 2 例。
+                     **改前改后都绿，本轮没抓到缺陷** —— 与 JDK 逐值相同。全部期望由本机 JDK 打出
+                     （`/home/xilong/hd8t/tmp/jprobe/St14.java`），Float/Double 以位图给出。七组变异
+                     各自把对应用例转红（见 §6.2）。另修掉六处既有用例里的一句弱断言。详见 §6.2 |
+累计新增 181 个用例，全部实际执行。
 
 ## 5. 已修复的缺陷
 
@@ -1329,6 +1338,48 @@ setter 时前一个的连带是什么。四次都是这样拦下来的，四次�
 
 规矩因此要再收一层：**只读要断言的那一个方法是靠不住的，得从构造函数往下整条路读起**
 （构造 → 归一 → 取值），再动笔写期望。
+
+### 6.2 五个包装类的实例侧（本轮）
+
+静态那批（ParseXxx/ToString/BitCount/Decode/ValueOf 等）前几轮已迁，实例一侧到本轮为止只
+有「装进 42 再取出来仍是 42」这种松断言。本轮把 harmony 的 `IntegerTest`/`LongTest`/`ByteTest`/
+`ShortTest`/`BooleanTest` 里那几条实例方法（`test_byteValue`、`test_shortValue`、`test_intValue`、
+`test_longValue`、`test_floatValue`、`test_doubleValue`、`test_toString`、`test_hashCode`、
+`test_equalsLjava_lang_Object`、`test_compareTo`）迁过来，每类 3 例（布尔无 Number 转换，2 例）：
+
+- **`EveryConversionOfEveryValue`**：一张 JDK 打的表 —— 11 个整数 / 8 个长整数 / 5 个字节 / 7 个短整数，
+  每个值问六种转换 + 文本。`Float`/`Double` 用**位图**比（`Float.floatToRawIntBits`/
+  `Double.doubleToRawLongBits`），因为十进制近似说不准。表里既有能保住数的拓宽，也有保不住的窄化：
+  65535 窄成 byte 是 -1、2147483647 窄成 short 也是 -1、`Long.MIN_VALUE` 取 int 是 0。
+- **`TheHashItAnswersIsTheOneJavaAnswers`**：哈希不是「随便一个数」。Integer/Byte/Short 是它装的
+  那个数本身；Long 是**高半折进低半**（所以 `Long(-1)` 答 **0**、`Long(1<<32)` 答 **1**）；
+  Boolean 是 1231（true）/1237（false）两个数，不是它装的值。既有用例只断言过「同值同哈希」，
+  从没钉住具体是哪个数。
+- **`ABoxOfAnotherKindIsNotTheSameBox`**：`Integer(1)` 不等于 `Long(1)` —— JDK 对这七种组合的
+  每一对都答 false。比较那半是 §8.1 已登记的契约差异（java 答 ClassCastException，这里的契约
+  答「小」），**照契约断言并写明，不按 java 改期望**。
+
+**结论：改前改后都绿，本轮没抓到缺陷**，五个盒子的实例侧与 JDK 逐值相同。查过仍不迁的：
+`test_ConstructorLjava_lang_String`（`new Integer("0x1")`/`"9.2"`/`""`/null 都要
+NumberFormatException）—— COMO 的盒子没有「从字符串建」的构造器，无从迁；`getInteger` 三例读系统
+属性，不适用。
+
+**七组变异（证明这些新断言咬得住）**，每组改一处实现、重编 libcore、跑五个二进制：
+
+| 变异 | 转红的用例 |
+|---|---|
+| `CInteger::GetHashCode` 多给 1 | `IntegerTest.TheHashItAnswersIsTheOneJavaAnswers` |
+| `CLong::GetHashCode` 不折高半 | `LongTest.TheHashItAnswersIsTheOneJavaAnswers`、`TestEqualsAndHashCode` |
+| `CInteger::ByteValue` 夹断而不是按位截断 | `IntegerTest.EveryConversionOfEveryValue`、`TestValueAndConversions` |
+| `CBoolean::GetHashCode` 两个值对调 | `BooleanTest.TheHashItAnswersIsTheOneJavaAnswers` |
+| `CInteger::Equals` 对另一种盒子也答相等 | `IntegerTest.ABoxOfAnotherKindIsNotTheSameBox`、`TestEqualsAndHashCode` |
+| `CByte::IntegerValue` 丢掉符号（-128 变 128） | `ByteTest.EveryConversionOfEveryValue`、`TestBoundaryValues` |
+| `CShort::GetHashCode` 一律答 0 | `ShortTest.TheHashItAnswersIsTheOneJavaAnswers`、`TestEqualsAndHashCode` |
+
+**顺带改的一处既有用例（要披露）**：`TestEqualsAndHashCode` 里连着两句 `object->GetHashCode(...)`，
+第二句本该问同值的另一个盒子（`twinObject`），问的还是自己 —— 「同值同哈希」这条断言因此是空的。
+六个文件（integer/long/byte/short/float/double）同一处抄写错误，本轮一并改成问 `twinObject`。
+
 
 ## 7. 尚未迁移的原因（按大类）
 
