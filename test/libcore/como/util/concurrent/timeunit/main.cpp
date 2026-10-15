@@ -17,13 +17,21 @@
 #include "como.util.concurrent.CTimeUnit.h"
 #include "como.util.concurrent.ITimeUnit.h"
 #include "como.core.IThread.h"
+#include <como/core/AutoLock.h>
+#include <como/core/SyncObject.h>
+#include <como/core/Thread.h>
 #include <comosp.h>
 #include <test/gtest.h>
 
 #include <chrono>
+#include <cstdio>
 
 using namespace como;
+using como::core::AutoLock;
+using como::core::ISynchronize;
 using como::core::IThread;
+using como::core::SyncObject;
+using como::core::Thread;
 using como::util::concurrent::CTimeUnit;
 using como::util::concurrent::ITimeUnit;
 using como::util::concurrent::IID_ITimeUnit;
@@ -39,7 +47,7 @@ using como::util::concurrent::IID_ITimeUnit;
 //
 // Every number below was read off a JDK on this machine first, with a small
 // program at /home/xilong/hd8t/tmp/jprobe (Tu.java and Tu2.java), and not
-// worked out from what questa implementazione does: which numbers stop at the
+// worked out from what this implementation does: which numbers stop at the
 // largest a long can hold and which ones do not is the whole of what is being
 // asked here, and it is not a thing to guess at.
 //--------------------------------------------------------------------------
@@ -389,6 +397,907 @@ TEST(TimeUnitTest, WaitingOnTheMonitorOfAnObjectOneDoesNotHoldIsRefused)
             seconds->TimedJoin(noThread, 1));
 }
 
+//--------------------------------------------------------------------------
+// The rest of jsr166's TimeUnitTest: the whole conversion table - its
+// testConvert, testToNanos, testToMicros, testToMillis, testToSeconds,
+// testToMinutes, testToHours and testToDays are one and the same question,
+// asked seven ways - and what an interrupt ends, which is its
+// testTimedSleep_Interruptible, testTimedJoin_Interruptible and
+// testTimedWait_Interruptible.
+//
+// testSerialization has nothing to stand on here: COMO has no serialization
+// of objects into bytes, and there is one object per way of counting rather
+// than java's seven constants. It is not migrated, and that is written down
+// here rather than passed over in silence.
+//--------------------------------------------------------------------------
+
+/**
+ * What a JDK on this machine answered for each count, out of each way of
+ * counting, in each other way of counting: 637 numbers printed by a small
+ * program (see /home/xilong/hd8t/tmp/jprobe/St12.java), not worked out
+ * here. Turning a count out of one way into another (Convert) and turning
+ * it into the way one unit counts (ToNanos, ToMicros, ... ToDays) are the
+ * same question asked two ways, so both are asked of every line.
+ */
+static const Long CONVERSIONS[][4] = {
+{ 0, 0, 0LL, 0LL },
+{ 0, 1, 0LL, 0LL },
+{ 0, 2, 0LL, 0LL },
+{ 0, 3, 0LL, 0LL },
+{ 0, 4, 0LL, 0LL },
+{ 0, 5, 0LL, 0LL },
+{ 0, 6, 0LL, 0LL },
+{ 1, 0, 0LL, 0LL },
+{ 1, 1, 0LL, 0LL },
+{ 1, 2, 0LL, 0LL },
+{ 1, 3, 0LL, 0LL },
+{ 1, 4, 0LL, 0LL },
+{ 1, 5, 0LL, 0LL },
+{ 1, 6, 0LL, 0LL },
+{ 2, 0, 0LL, 0LL },
+{ 2, 1, 0LL, 0LL },
+{ 2, 2, 0LL, 0LL },
+{ 2, 3, 0LL, 0LL },
+{ 2, 4, 0LL, 0LL },
+{ 2, 5, 0LL, 0LL },
+{ 2, 6, 0LL, 0LL },
+{ 3, 0, 0LL, 0LL },
+{ 3, 1, 0LL, 0LL },
+{ 3, 2, 0LL, 0LL },
+{ 3, 3, 0LL, 0LL },
+{ 3, 4, 0LL, 0LL },
+{ 3, 5, 0LL, 0LL },
+{ 3, 6, 0LL, 0LL },
+{ 4, 0, 0LL, 0LL },
+{ 4, 1, 0LL, 0LL },
+{ 4, 2, 0LL, 0LL },
+{ 4, 3, 0LL, 0LL },
+{ 4, 4, 0LL, 0LL },
+{ 4, 5, 0LL, 0LL },
+{ 4, 6, 0LL, 0LL },
+{ 5, 0, 0LL, 0LL },
+{ 5, 1, 0LL, 0LL },
+{ 5, 2, 0LL, 0LL },
+{ 5, 3, 0LL, 0LL },
+{ 5, 4, 0LL, 0LL },
+{ 5, 5, 0LL, 0LL },
+{ 5, 6, 0LL, 0LL },
+{ 6, 0, 0LL, 0LL },
+{ 6, 1, 0LL, 0LL },
+{ 6, 2, 0LL, 0LL },
+{ 6, 3, 0LL, 0LL },
+{ 6, 4, 0LL, 0LL },
+{ 6, 5, 0LL, 0LL },
+{ 6, 6, 0LL, 0LL },
+{ 0, 0, 1LL, 1LL },
+{ 0, 1, 1LL, 0LL },
+{ 0, 2, 1LL, 0LL },
+{ 0, 3, 1LL, 0LL },
+{ 0, 4, 1LL, 0LL },
+{ 0, 5, 1LL, 0LL },
+{ 0, 6, 1LL, 0LL },
+{ 1, 0, 1LL, 1000LL },
+{ 1, 1, 1LL, 1LL },
+{ 1, 2, 1LL, 0LL },
+{ 1, 3, 1LL, 0LL },
+{ 1, 4, 1LL, 0LL },
+{ 1, 5, 1LL, 0LL },
+{ 1, 6, 1LL, 0LL },
+{ 2, 0, 1LL, 1000000LL },
+{ 2, 1, 1LL, 1000LL },
+{ 2, 2, 1LL, 1LL },
+{ 2, 3, 1LL, 0LL },
+{ 2, 4, 1LL, 0LL },
+{ 2, 5, 1LL, 0LL },
+{ 2, 6, 1LL, 0LL },
+{ 3, 0, 1LL, 1000000000LL },
+{ 3, 1, 1LL, 1000000LL },
+{ 3, 2, 1LL, 1000LL },
+{ 3, 3, 1LL, 1LL },
+{ 3, 4, 1LL, 0LL },
+{ 3, 5, 1LL, 0LL },
+{ 3, 6, 1LL, 0LL },
+{ 4, 0, 1LL, 60000000000LL },
+{ 4, 1, 1LL, 60000000LL },
+{ 4, 2, 1LL, 60000LL },
+{ 4, 3, 1LL, 60LL },
+{ 4, 4, 1LL, 1LL },
+{ 4, 5, 1LL, 0LL },
+{ 4, 6, 1LL, 0LL },
+{ 5, 0, 1LL, 3600000000000LL },
+{ 5, 1, 1LL, 3600000000LL },
+{ 5, 2, 1LL, 3600000LL },
+{ 5, 3, 1LL, 3600LL },
+{ 5, 4, 1LL, 60LL },
+{ 5, 5, 1LL, 1LL },
+{ 5, 6, 1LL, 0LL },
+{ 6, 0, 1LL, 86400000000000LL },
+{ 6, 1, 1LL, 86400000000LL },
+{ 6, 2, 1LL, 86400000LL },
+{ 6, 3, 1LL, 86400LL },
+{ 6, 4, 1LL, 1440LL },
+{ 6, 5, 1LL, 24LL },
+{ 6, 6, 1LL, 1LL },
+{ 0, 0, -1LL, -1LL },
+{ 0, 1, -1LL, 0LL },
+{ 0, 2, -1LL, 0LL },
+{ 0, 3, -1LL, 0LL },
+{ 0, 4, -1LL, 0LL },
+{ 0, 5, -1LL, 0LL },
+{ 0, 6, -1LL, 0LL },
+{ 1, 0, -1LL, -1000LL },
+{ 1, 1, -1LL, -1LL },
+{ 1, 2, -1LL, 0LL },
+{ 1, 3, -1LL, 0LL },
+{ 1, 4, -1LL, 0LL },
+{ 1, 5, -1LL, 0LL },
+{ 1, 6, -1LL, 0LL },
+{ 2, 0, -1LL, -1000000LL },
+{ 2, 1, -1LL, -1000LL },
+{ 2, 2, -1LL, -1LL },
+{ 2, 3, -1LL, 0LL },
+{ 2, 4, -1LL, 0LL },
+{ 2, 5, -1LL, 0LL },
+{ 2, 6, -1LL, 0LL },
+{ 3, 0, -1LL, -1000000000LL },
+{ 3, 1, -1LL, -1000000LL },
+{ 3, 2, -1LL, -1000LL },
+{ 3, 3, -1LL, -1LL },
+{ 3, 4, -1LL, 0LL },
+{ 3, 5, -1LL, 0LL },
+{ 3, 6, -1LL, 0LL },
+{ 4, 0, -1LL, -60000000000LL },
+{ 4, 1, -1LL, -60000000LL },
+{ 4, 2, -1LL, -60000LL },
+{ 4, 3, -1LL, -60LL },
+{ 4, 4, -1LL, -1LL },
+{ 4, 5, -1LL, 0LL },
+{ 4, 6, -1LL, 0LL },
+{ 5, 0, -1LL, -3600000000000LL },
+{ 5, 1, -1LL, -3600000000LL },
+{ 5, 2, -1LL, -3600000LL },
+{ 5, 3, -1LL, -3600LL },
+{ 5, 4, -1LL, -60LL },
+{ 5, 5, -1LL, -1LL },
+{ 5, 6, -1LL, 0LL },
+{ 6, 0, -1LL, -86400000000000LL },
+{ 6, 1, -1LL, -86400000000LL },
+{ 6, 2, -1LL, -86400000LL },
+{ 6, 3, -1LL, -86400LL },
+{ 6, 4, -1LL, -1440LL },
+{ 6, 5, -1LL, -24LL },
+{ 6, 6, -1LL, -1LL },
+{ 0, 0, 59LL, 59LL },
+{ 0, 1, 59LL, 0LL },
+{ 0, 2, 59LL, 0LL },
+{ 0, 3, 59LL, 0LL },
+{ 0, 4, 59LL, 0LL },
+{ 0, 5, 59LL, 0LL },
+{ 0, 6, 59LL, 0LL },
+{ 1, 0, 59LL, 59000LL },
+{ 1, 1, 59LL, 59LL },
+{ 1, 2, 59LL, 0LL },
+{ 1, 3, 59LL, 0LL },
+{ 1, 4, 59LL, 0LL },
+{ 1, 5, 59LL, 0LL },
+{ 1, 6, 59LL, 0LL },
+{ 2, 0, 59LL, 59000000LL },
+{ 2, 1, 59LL, 59000LL },
+{ 2, 2, 59LL, 59LL },
+{ 2, 3, 59LL, 0LL },
+{ 2, 4, 59LL, 0LL },
+{ 2, 5, 59LL, 0LL },
+{ 2, 6, 59LL, 0LL },
+{ 3, 0, 59LL, 59000000000LL },
+{ 3, 1, 59LL, 59000000LL },
+{ 3, 2, 59LL, 59000LL },
+{ 3, 3, 59LL, 59LL },
+{ 3, 4, 59LL, 0LL },
+{ 3, 5, 59LL, 0LL },
+{ 3, 6, 59LL, 0LL },
+{ 4, 0, 59LL, 3540000000000LL },
+{ 4, 1, 59LL, 3540000000LL },
+{ 4, 2, 59LL, 3540000LL },
+{ 4, 3, 59LL, 3540LL },
+{ 4, 4, 59LL, 59LL },
+{ 4, 5, 59LL, 0LL },
+{ 4, 6, 59LL, 0LL },
+{ 5, 0, 59LL, 212400000000000LL },
+{ 5, 1, 59LL, 212400000000LL },
+{ 5, 2, 59LL, 212400000LL },
+{ 5, 3, 59LL, 212400LL },
+{ 5, 4, 59LL, 3540LL },
+{ 5, 5, 59LL, 59LL },
+{ 5, 6, 59LL, 2LL },
+{ 6, 0, 59LL, 5097600000000000LL },
+{ 6, 1, 59LL, 5097600000000LL },
+{ 6, 2, 59LL, 5097600000LL },
+{ 6, 3, 59LL, 5097600LL },
+{ 6, 4, 59LL, 84960LL },
+{ 6, 5, 59LL, 1416LL },
+{ 6, 6, 59LL, 59LL },
+{ 0, 0, -59LL, -59LL },
+{ 0, 1, -59LL, 0LL },
+{ 0, 2, -59LL, 0LL },
+{ 0, 3, -59LL, 0LL },
+{ 0, 4, -59LL, 0LL },
+{ 0, 5, -59LL, 0LL },
+{ 0, 6, -59LL, 0LL },
+{ 1, 0, -59LL, -59000LL },
+{ 1, 1, -59LL, -59LL },
+{ 1, 2, -59LL, 0LL },
+{ 1, 3, -59LL, 0LL },
+{ 1, 4, -59LL, 0LL },
+{ 1, 5, -59LL, 0LL },
+{ 1, 6, -59LL, 0LL },
+{ 2, 0, -59LL, -59000000LL },
+{ 2, 1, -59LL, -59000LL },
+{ 2, 2, -59LL, -59LL },
+{ 2, 3, -59LL, 0LL },
+{ 2, 4, -59LL, 0LL },
+{ 2, 5, -59LL, 0LL },
+{ 2, 6, -59LL, 0LL },
+{ 3, 0, -59LL, -59000000000LL },
+{ 3, 1, -59LL, -59000000LL },
+{ 3, 2, -59LL, -59000LL },
+{ 3, 3, -59LL, -59LL },
+{ 3, 4, -59LL, 0LL },
+{ 3, 5, -59LL, 0LL },
+{ 3, 6, -59LL, 0LL },
+{ 4, 0, -59LL, -3540000000000LL },
+{ 4, 1, -59LL, -3540000000LL },
+{ 4, 2, -59LL, -3540000LL },
+{ 4, 3, -59LL, -3540LL },
+{ 4, 4, -59LL, -59LL },
+{ 4, 5, -59LL, 0LL },
+{ 4, 6, -59LL, 0LL },
+{ 5, 0, -59LL, -212400000000000LL },
+{ 5, 1, -59LL, -212400000000LL },
+{ 5, 2, -59LL, -212400000LL },
+{ 5, 3, -59LL, -212400LL },
+{ 5, 4, -59LL, -3540LL },
+{ 5, 5, -59LL, -59LL },
+{ 5, 6, -59LL, -2LL },
+{ 6, 0, -59LL, -5097600000000000LL },
+{ 6, 1, -59LL, -5097600000000LL },
+{ 6, 2, -59LL, -5097600000LL },
+{ 6, 3, -59LL, -5097600LL },
+{ 6, 4, -59LL, -84960LL },
+{ 6, 5, -59LL, -1416LL },
+{ 6, 6, -59LL, -59LL },
+{ 0, 0, 60LL, 60LL },
+{ 0, 1, 60LL, 0LL },
+{ 0, 2, 60LL, 0LL },
+{ 0, 3, 60LL, 0LL },
+{ 0, 4, 60LL, 0LL },
+{ 0, 5, 60LL, 0LL },
+{ 0, 6, 60LL, 0LL },
+{ 1, 0, 60LL, 60000LL },
+{ 1, 1, 60LL, 60LL },
+{ 1, 2, 60LL, 0LL },
+{ 1, 3, 60LL, 0LL },
+{ 1, 4, 60LL, 0LL },
+{ 1, 5, 60LL, 0LL },
+{ 1, 6, 60LL, 0LL },
+{ 2, 0, 60LL, 60000000LL },
+{ 2, 1, 60LL, 60000LL },
+{ 2, 2, 60LL, 60LL },
+{ 2, 3, 60LL, 0LL },
+{ 2, 4, 60LL, 0LL },
+{ 2, 5, 60LL, 0LL },
+{ 2, 6, 60LL, 0LL },
+{ 3, 0, 60LL, 60000000000LL },
+{ 3, 1, 60LL, 60000000LL },
+{ 3, 2, 60LL, 60000LL },
+{ 3, 3, 60LL, 60LL },
+{ 3, 4, 60LL, 1LL },
+{ 3, 5, 60LL, 0LL },
+{ 3, 6, 60LL, 0LL },
+{ 4, 0, 60LL, 3600000000000LL },
+{ 4, 1, 60LL, 3600000000LL },
+{ 4, 2, 60LL, 3600000LL },
+{ 4, 3, 60LL, 3600LL },
+{ 4, 4, 60LL, 60LL },
+{ 4, 5, 60LL, 1LL },
+{ 4, 6, 60LL, 0LL },
+{ 5, 0, 60LL, 216000000000000LL },
+{ 5, 1, 60LL, 216000000000LL },
+{ 5, 2, 60LL, 216000000LL },
+{ 5, 3, 60LL, 216000LL },
+{ 5, 4, 60LL, 3600LL },
+{ 5, 5, 60LL, 60LL },
+{ 5, 6, 60LL, 2LL },
+{ 6, 0, 60LL, 5184000000000000LL },
+{ 6, 1, 60LL, 5184000000000LL },
+{ 6, 2, 60LL, 5184000000LL },
+{ 6, 3, 60LL, 5184000LL },
+{ 6, 4, 60LL, 86400LL },
+{ 6, 5, 60LL, 1440LL },
+{ 6, 6, 60LL, 60LL },
+{ 0, 0, -60LL, -60LL },
+{ 0, 1, -60LL, 0LL },
+{ 0, 2, -60LL, 0LL },
+{ 0, 3, -60LL, 0LL },
+{ 0, 4, -60LL, 0LL },
+{ 0, 5, -60LL, 0LL },
+{ 0, 6, -60LL, 0LL },
+{ 1, 0, -60LL, -60000LL },
+{ 1, 1, -60LL, -60LL },
+{ 1, 2, -60LL, 0LL },
+{ 1, 3, -60LL, 0LL },
+{ 1, 4, -60LL, 0LL },
+{ 1, 5, -60LL, 0LL },
+{ 1, 6, -60LL, 0LL },
+{ 2, 0, -60LL, -60000000LL },
+{ 2, 1, -60LL, -60000LL },
+{ 2, 2, -60LL, -60LL },
+{ 2, 3, -60LL, 0LL },
+{ 2, 4, -60LL, 0LL },
+{ 2, 5, -60LL, 0LL },
+{ 2, 6, -60LL, 0LL },
+{ 3, 0, -60LL, -60000000000LL },
+{ 3, 1, -60LL, -60000000LL },
+{ 3, 2, -60LL, -60000LL },
+{ 3, 3, -60LL, -60LL },
+{ 3, 4, -60LL, -1LL },
+{ 3, 5, -60LL, 0LL },
+{ 3, 6, -60LL, 0LL },
+{ 4, 0, -60LL, -3600000000000LL },
+{ 4, 1, -60LL, -3600000000LL },
+{ 4, 2, -60LL, -3600000LL },
+{ 4, 3, -60LL, -3600LL },
+{ 4, 4, -60LL, -60LL },
+{ 4, 5, -60LL, -1LL },
+{ 4, 6, -60LL, 0LL },
+{ 5, 0, -60LL, -216000000000000LL },
+{ 5, 1, -60LL, -216000000000LL },
+{ 5, 2, -60LL, -216000000LL },
+{ 5, 3, -60LL, -216000LL },
+{ 5, 4, -60LL, -3600LL },
+{ 5, 5, -60LL, -60LL },
+{ 5, 6, -60LL, -2LL },
+{ 6, 0, -60LL, -5184000000000000LL },
+{ 6, 1, -60LL, -5184000000000LL },
+{ 6, 2, -60LL, -5184000000LL },
+{ 6, 3, -60LL, -5184000LL },
+{ 6, 4, -60LL, -86400LL },
+{ 6, 5, -60LL, -1440LL },
+{ 6, 6, -60LL, -60LL },
+{ 0, 0, 999LL, 999LL },
+{ 0, 1, 999LL, 0LL },
+{ 0, 2, 999LL, 0LL },
+{ 0, 3, 999LL, 0LL },
+{ 0, 4, 999LL, 0LL },
+{ 0, 5, 999LL, 0LL },
+{ 0, 6, 999LL, 0LL },
+{ 1, 0, 999LL, 999000LL },
+{ 1, 1, 999LL, 999LL },
+{ 1, 2, 999LL, 0LL },
+{ 1, 3, 999LL, 0LL },
+{ 1, 4, 999LL, 0LL },
+{ 1, 5, 999LL, 0LL },
+{ 1, 6, 999LL, 0LL },
+{ 2, 0, 999LL, 999000000LL },
+{ 2, 1, 999LL, 999000LL },
+{ 2, 2, 999LL, 999LL },
+{ 2, 3, 999LL, 0LL },
+{ 2, 4, 999LL, 0LL },
+{ 2, 5, 999LL, 0LL },
+{ 2, 6, 999LL, 0LL },
+{ 3, 0, 999LL, 999000000000LL },
+{ 3, 1, 999LL, 999000000LL },
+{ 3, 2, 999LL, 999000LL },
+{ 3, 3, 999LL, 999LL },
+{ 3, 4, 999LL, 16LL },
+{ 3, 5, 999LL, 0LL },
+{ 3, 6, 999LL, 0LL },
+{ 4, 0, 999LL, 59940000000000LL },
+{ 4, 1, 999LL, 59940000000LL },
+{ 4, 2, 999LL, 59940000LL },
+{ 4, 3, 999LL, 59940LL },
+{ 4, 4, 999LL, 999LL },
+{ 4, 5, 999LL, 16LL },
+{ 4, 6, 999LL, 0LL },
+{ 5, 0, 999LL, 3596400000000000LL },
+{ 5, 1, 999LL, 3596400000000LL },
+{ 5, 2, 999LL, 3596400000LL },
+{ 5, 3, 999LL, 3596400LL },
+{ 5, 4, 999LL, 59940LL },
+{ 5, 5, 999LL, 999LL },
+{ 5, 6, 999LL, 41LL },
+{ 6, 0, 999LL, 86313600000000000LL },
+{ 6, 1, 999LL, 86313600000000LL },
+{ 6, 2, 999LL, 86313600000LL },
+{ 6, 3, 999LL, 86313600LL },
+{ 6, 4, 999LL, 1438560LL },
+{ 6, 5, 999LL, 23976LL },
+{ 6, 6, 999LL, 999LL },
+{ 0, 0, -999LL, -999LL },
+{ 0, 1, -999LL, 0LL },
+{ 0, 2, -999LL, 0LL },
+{ 0, 3, -999LL, 0LL },
+{ 0, 4, -999LL, 0LL },
+{ 0, 5, -999LL, 0LL },
+{ 0, 6, -999LL, 0LL },
+{ 1, 0, -999LL, -999000LL },
+{ 1, 1, -999LL, -999LL },
+{ 1, 2, -999LL, 0LL },
+{ 1, 3, -999LL, 0LL },
+{ 1, 4, -999LL, 0LL },
+{ 1, 5, -999LL, 0LL },
+{ 1, 6, -999LL, 0LL },
+{ 2, 0, -999LL, -999000000LL },
+{ 2, 1, -999LL, -999000LL },
+{ 2, 2, -999LL, -999LL },
+{ 2, 3, -999LL, 0LL },
+{ 2, 4, -999LL, 0LL },
+{ 2, 5, -999LL, 0LL },
+{ 2, 6, -999LL, 0LL },
+{ 3, 0, -999LL, -999000000000LL },
+{ 3, 1, -999LL, -999000000LL },
+{ 3, 2, -999LL, -999000LL },
+{ 3, 3, -999LL, -999LL },
+{ 3, 4, -999LL, -16LL },
+{ 3, 5, -999LL, 0LL },
+{ 3, 6, -999LL, 0LL },
+{ 4, 0, -999LL, -59940000000000LL },
+{ 4, 1, -999LL, -59940000000LL },
+{ 4, 2, -999LL, -59940000LL },
+{ 4, 3, -999LL, -59940LL },
+{ 4, 4, -999LL, -999LL },
+{ 4, 5, -999LL, -16LL },
+{ 4, 6, -999LL, 0LL },
+{ 5, 0, -999LL, -3596400000000000LL },
+{ 5, 1, -999LL, -3596400000000LL },
+{ 5, 2, -999LL, -3596400000LL },
+{ 5, 3, -999LL, -3596400LL },
+{ 5, 4, -999LL, -59940LL },
+{ 5, 5, -999LL, -999LL },
+{ 5, 6, -999LL, -41LL },
+{ 6, 0, -999LL, -86313600000000000LL },
+{ 6, 1, -999LL, -86313600000000LL },
+{ 6, 2, -999LL, -86313600000LL },
+{ 6, 3, -999LL, -86313600LL },
+{ 6, 4, -999LL, -1438560LL },
+{ 6, 5, -999LL, -23976LL },
+{ 6, 6, -999LL, -999LL },
+{ 0, 0, 1000LL, 1000LL },
+{ 0, 1, 1000LL, 1LL },
+{ 0, 2, 1000LL, 0LL },
+{ 0, 3, 1000LL, 0LL },
+{ 0, 4, 1000LL, 0LL },
+{ 0, 5, 1000LL, 0LL },
+{ 0, 6, 1000LL, 0LL },
+{ 1, 0, 1000LL, 1000000LL },
+{ 1, 1, 1000LL, 1000LL },
+{ 1, 2, 1000LL, 1LL },
+{ 1, 3, 1000LL, 0LL },
+{ 1, 4, 1000LL, 0LL },
+{ 1, 5, 1000LL, 0LL },
+{ 1, 6, 1000LL, 0LL },
+{ 2, 0, 1000LL, 1000000000LL },
+{ 2, 1, 1000LL, 1000000LL },
+{ 2, 2, 1000LL, 1000LL },
+{ 2, 3, 1000LL, 1LL },
+{ 2, 4, 1000LL, 0LL },
+{ 2, 5, 1000LL, 0LL },
+{ 2, 6, 1000LL, 0LL },
+{ 3, 0, 1000LL, 1000000000000LL },
+{ 3, 1, 1000LL, 1000000000LL },
+{ 3, 2, 1000LL, 1000000LL },
+{ 3, 3, 1000LL, 1000LL },
+{ 3, 4, 1000LL, 16LL },
+{ 3, 5, 1000LL, 0LL },
+{ 3, 6, 1000LL, 0LL },
+{ 4, 0, 1000LL, 60000000000000LL },
+{ 4, 1, 1000LL, 60000000000LL },
+{ 4, 2, 1000LL, 60000000LL },
+{ 4, 3, 1000LL, 60000LL },
+{ 4, 4, 1000LL, 1000LL },
+{ 4, 5, 1000LL, 16LL },
+{ 4, 6, 1000LL, 0LL },
+{ 5, 0, 1000LL, 3600000000000000LL },
+{ 5, 1, 1000LL, 3600000000000LL },
+{ 5, 2, 1000LL, 3600000000LL },
+{ 5, 3, 1000LL, 3600000LL },
+{ 5, 4, 1000LL, 60000LL },
+{ 5, 5, 1000LL, 1000LL },
+{ 5, 6, 1000LL, 41LL },
+{ 6, 0, 1000LL, 86400000000000000LL },
+{ 6, 1, 1000LL, 86400000000000LL },
+{ 6, 2, 1000LL, 86400000000LL },
+{ 6, 3, 1000LL, 86400000LL },
+{ 6, 4, 1000LL, 1440000LL },
+{ 6, 5, 1000LL, 24000LL },
+{ 6, 6, 1000LL, 1000LL },
+{ 0, 0, -1000LL, -1000LL },
+{ 0, 1, -1000LL, -1LL },
+{ 0, 2, -1000LL, 0LL },
+{ 0, 3, -1000LL, 0LL },
+{ 0, 4, -1000LL, 0LL },
+{ 0, 5, -1000LL, 0LL },
+{ 0, 6, -1000LL, 0LL },
+{ 1, 0, -1000LL, -1000000LL },
+{ 1, 1, -1000LL, -1000LL },
+{ 1, 2, -1000LL, -1LL },
+{ 1, 3, -1000LL, 0LL },
+{ 1, 4, -1000LL, 0LL },
+{ 1, 5, -1000LL, 0LL },
+{ 1, 6, -1000LL, 0LL },
+{ 2, 0, -1000LL, -1000000000LL },
+{ 2, 1, -1000LL, -1000000LL },
+{ 2, 2, -1000LL, -1000LL },
+{ 2, 3, -1000LL, -1LL },
+{ 2, 4, -1000LL, 0LL },
+{ 2, 5, -1000LL, 0LL },
+{ 2, 6, -1000LL, 0LL },
+{ 3, 0, -1000LL, -1000000000000LL },
+{ 3, 1, -1000LL, -1000000000LL },
+{ 3, 2, -1000LL, -1000000LL },
+{ 3, 3, -1000LL, -1000LL },
+{ 3, 4, -1000LL, -16LL },
+{ 3, 5, -1000LL, 0LL },
+{ 3, 6, -1000LL, 0LL },
+{ 4, 0, -1000LL, -60000000000000LL },
+{ 4, 1, -1000LL, -60000000000LL },
+{ 4, 2, -1000LL, -60000000LL },
+{ 4, 3, -1000LL, -60000LL },
+{ 4, 4, -1000LL, -1000LL },
+{ 4, 5, -1000LL, -16LL },
+{ 4, 6, -1000LL, 0LL },
+{ 5, 0, -1000LL, -3600000000000000LL },
+{ 5, 1, -1000LL, -3600000000000LL },
+{ 5, 2, -1000LL, -3600000000LL },
+{ 5, 3, -1000LL, -3600000LL },
+{ 5, 4, -1000LL, -60000LL },
+{ 5, 5, -1000LL, -1000LL },
+{ 5, 6, -1000LL, -41LL },
+{ 6, 0, -1000LL, -86400000000000000LL },
+{ 6, 1, -1000LL, -86400000000000LL },
+{ 6, 2, -1000LL, -86400000000LL },
+{ 6, 3, -1000LL, -86400000LL },
+{ 6, 4, -1000LL, -1440000LL },
+{ 6, 5, -1000LL, -24000LL },
+{ 6, 6, -1000LL, -1000LL },
+{ 0, 0, 88887LL, 88887LL },
+{ 0, 1, 88887LL, 88LL },
+{ 0, 2, 88887LL, 0LL },
+{ 0, 3, 88887LL, 0LL },
+{ 0, 4, 88887LL, 0LL },
+{ 0, 5, 88887LL, 0LL },
+{ 0, 6, 88887LL, 0LL },
+{ 1, 0, 88887LL, 88887000LL },
+{ 1, 1, 88887LL, 88887LL },
+{ 1, 2, 88887LL, 88LL },
+{ 1, 3, 88887LL, 0LL },
+{ 1, 4, 88887LL, 0LL },
+{ 1, 5, 88887LL, 0LL },
+{ 1, 6, 88887LL, 0LL },
+{ 2, 0, 88887LL, 88887000000LL },
+{ 2, 1, 88887LL, 88887000LL },
+{ 2, 2, 88887LL, 88887LL },
+{ 2, 3, 88887LL, 88LL },
+{ 2, 4, 88887LL, 1LL },
+{ 2, 5, 88887LL, 0LL },
+{ 2, 6, 88887LL, 0LL },
+{ 3, 0, 88887LL, 88887000000000LL },
+{ 3, 1, 88887LL, 88887000000LL },
+{ 3, 2, 88887LL, 88887000LL },
+{ 3, 3, 88887LL, 88887LL },
+{ 3, 4, 88887LL, 1481LL },
+{ 3, 5, 88887LL, 24LL },
+{ 3, 6, 88887LL, 1LL },
+{ 4, 0, 88887LL, 5333220000000000LL },
+{ 4, 1, 88887LL, 5333220000000LL },
+{ 4, 2, 88887LL, 5333220000LL },
+{ 4, 3, 88887LL, 5333220LL },
+{ 4, 4, 88887LL, 88887LL },
+{ 4, 5, 88887LL, 1481LL },
+{ 4, 6, 88887LL, 61LL },
+{ 5, 0, 88887LL, 319993200000000000LL },
+{ 5, 1, 88887LL, 319993200000000LL },
+{ 5, 2, 88887LL, 319993200000LL },
+{ 5, 3, 88887LL, 319993200LL },
+{ 5, 4, 88887LL, 5333220LL },
+{ 5, 5, 88887LL, 88887LL },
+{ 5, 6, 88887LL, 3703LL },
+{ 6, 0, 88887LL, 7679836800000000000LL },
+{ 6, 1, 88887LL, 7679836800000000LL },
+{ 6, 2, 88887LL, 7679836800000LL },
+{ 6, 3, 88887LL, 7679836800LL },
+{ 6, 4, 88887LL, 127997280LL },
+{ 6, 5, 88887LL, 2133288LL },
+{ 6, 6, 88887LL, 88887LL },
+{ 0, 0, -88887LL, -88887LL },
+{ 0, 1, -88887LL, -88LL },
+{ 0, 2, -88887LL, 0LL },
+{ 0, 3, -88887LL, 0LL },
+{ 0, 4, -88887LL, 0LL },
+{ 0, 5, -88887LL, 0LL },
+{ 0, 6, -88887LL, 0LL },
+{ 1, 0, -88887LL, -88887000LL },
+{ 1, 1, -88887LL, -88887LL },
+{ 1, 2, -88887LL, -88LL },
+{ 1, 3, -88887LL, 0LL },
+{ 1, 4, -88887LL, 0LL },
+{ 1, 5, -88887LL, 0LL },
+{ 1, 6, -88887LL, 0LL },
+{ 2, 0, -88887LL, -88887000000LL },
+{ 2, 1, -88887LL, -88887000LL },
+{ 2, 2, -88887LL, -88887LL },
+{ 2, 3, -88887LL, -88LL },
+{ 2, 4, -88887LL, -1LL },
+{ 2, 5, -88887LL, 0LL },
+{ 2, 6, -88887LL, 0LL },
+{ 3, 0, -88887LL, -88887000000000LL },
+{ 3, 1, -88887LL, -88887000000LL },
+{ 3, 2, -88887LL, -88887000LL },
+{ 3, 3, -88887LL, -88887LL },
+{ 3, 4, -88887LL, -1481LL },
+{ 3, 5, -88887LL, -24LL },
+{ 3, 6, -88887LL, -1LL },
+{ 4, 0, -88887LL, -5333220000000000LL },
+{ 4, 1, -88887LL, -5333220000000LL },
+{ 4, 2, -88887LL, -5333220000LL },
+{ 4, 3, -88887LL, -5333220LL },
+{ 4, 4, -88887LL, -88887LL },
+{ 4, 5, -88887LL, -1481LL },
+{ 4, 6, -88887LL, -61LL },
+{ 5, 0, -88887LL, -319993200000000000LL },
+{ 5, 1, -88887LL, -319993200000000LL },
+{ 5, 2, -88887LL, -319993200000LL },
+{ 5, 3, -88887LL, -319993200LL },
+{ 5, 4, -88887LL, -5333220LL },
+{ 5, 5, -88887LL, -88887LL },
+{ 5, 6, -88887LL, -3703LL },
+{ 6, 0, -88887LL, -7679836800000000000LL },
+{ 6, 1, -88887LL, -7679836800000000LL },
+{ 6, 2, -88887LL, -7679836800000LL },
+{ 6, 3, -88887LL, -7679836800LL },
+{ 6, 4, -88887LL, -127997280LL },
+{ 6, 5, -88887LL, -2133288LL },
+{ 6, 6, -88887LL, -88887LL },
+};
+
+TEST(TimeUnitTest, EveryCountComesOutAsWhatAJDKAnswered)
+{
+    AutoPtr<ITimeUnit> unit[UNIT_NUMBER];
+    for (Integer i = 0; i < UNIT_NUMBER; i++) {
+        unit[i] = NewUnit(UNITS[i]);
+        ASSERT_NE(nullptr, unit[i].Get()) << "unit: " << i;
+    }
+
+    Long rows = sizeof(CONVERSIONS) / sizeof(CONVERSIONS[0]);
+    for (Long r = 0; r < rows; r++) {
+        Integer from = (Integer)CONVERSIONS[r][0];
+        Integer to = (Integer)CONVERSIONS[r][1];
+        Long count = CONVERSIONS[r][2];
+        Long want = CONVERSIONS[r][3];
+
+        Long got = 0;
+        EXPECT_EQ(NOERROR, unit[to]->Convert(count, unit[from], got)) << "row " << r;
+        EXPECT_EQ(want, got) << "row " << r;
+
+        // The same question, asked of the way the count is already in.
+        Long other = 0;
+        switch (to) {
+            case ITimeUnit::NANOSECONDS:
+                EXPECT_EQ(NOERROR, unit[from]->ToNanos(count, other));
+                break;
+            case ITimeUnit::MICROSECONDS:
+                EXPECT_EQ(NOERROR, unit[from]->ToMicros(count, other));
+                break;
+            case ITimeUnit::MILLISECONDS:
+                EXPECT_EQ(NOERROR, unit[from]->ToMillis(count, other));
+                break;
+            case ITimeUnit::SECONDS:
+                EXPECT_EQ(NOERROR, unit[from]->ToSeconds(count, other));
+                break;
+            case ITimeUnit::MINUTES:
+                EXPECT_EQ(NOERROR, unit[from]->ToMinutes(count, other));
+                break;
+            case ITimeUnit::HOURS:
+                EXPECT_EQ(NOERROR, unit[from]->ToHours(count, other));
+                break;
+            default:
+                EXPECT_EQ(NOERROR, unit[from]->ToDays(count, other));
+                break;
+        }
+        EXPECT_EQ(want, other) << "row " << r;
+    }
+}
+
+//--------------------------------------------------------------------------
+// What the threads below ask. Each one is a thread of this library, so it is
+// a thread an interrupt can be asked of; the ones that interrupt themselves
+// do it before they ask anything of the unit.
+//--------------------------------------------------------------------------
+
+static AutoPtr<ITimeUnit> sUnit;
+static AutoPtr<IThread> sThread;
+static AutoPtr<ITimeUnit> sMonitor;
+static ECode sOutcome = NOERROR;
+static Long sTookMillis = -1;
+static Boolean sBack = false;
+
+static void InterruptMyself();
+
+namespace {
+
+/** Sleeps for a while, having interrupted itself first when it is told to. */
+class Sleeper
+    : public Thread
+{
+public:
+    Sleeper(
+        /* [in] */ Boolean interrupted)
+        : mInterrupted(interrupted)
+    {}
+
+    ECode Run() override
+    {
+        if (mInterrupted) {
+            InterruptMyself();
+        }
+        std::chrono::steady_clock::time_point before =
+                std::chrono::steady_clock::now();
+        sOutcome = sUnit->Sleep(1000);
+        sTookMillis = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - before).count();
+        sBack = true;
+        return NOERROR;
+    }
+
+private:
+    Boolean mInterrupted;
+};
+
+/** Joins one that is still sleeping. */
+class Joiner
+    : public Thread
+{
+public:
+    Joiner(
+        /* [in] */ Boolean interrupted)
+        : mInterrupted(interrupted)
+    {}
+
+    ECode Run() override
+    {
+        if (mInterrupted) {
+            InterruptMyself();
+        }
+        std::chrono::steady_clock::time_point before =
+                std::chrono::steady_clock::now();
+        sOutcome = sUnit->TimedJoin(sThread, 5000);
+        sTookMillis = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - before).count();
+        sBack = true;
+        return NOERROR;
+    }
+
+private:
+    Boolean mInterrupted;
+};
+
+/** Waits on the monitor of an object, which it holds. */
+class Waiter
+    : public Thread
+{
+public:
+    Waiter(
+        /* [in] */ Boolean interrupted)
+        : mInterrupted(interrupted)
+    {}
+
+    ECode Run() override
+    {
+        if (mInterrupted) {
+            InterruptMyself();
+        }
+        // The object waited on is one of this library's own, and its lock is
+        // held first: a SyncObject standing on its own is not a thing that can
+        // be waited on here, and java asks for the same - the monitor has to be
+        // held before it is asked to wait.
+        SyncObject* monitor = SyncObject::From(sMonitor);
+        monitor->Lock();
+        std::chrono::steady_clock::time_point before =
+                std::chrono::steady_clock::now();
+        sOutcome = sUnit->TimedWait(sMonitor, 5000);
+        monitor->Unlock();
+        sTookMillis = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - before).count();
+        sBack = true;
+        return NOERROR;
+    }
+
+private:
+    Boolean mInterrupted;
+};
+
+/** One that sleeps for a long time, to be joined. */
+class LongSleeper
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        return Thread::Sleep(10000);
+    }
+};
+
+}  // namespace
+
+static void InterruptMyself()
+{
+    IThread* me = nullptr;
+    Thread::GetCurrentThread(&me);
+    if (nullptr != me) {
+        me->Interrupt();
+    }
+}
+
+/**
+ * Sleeping, joining and waiting are ended by an interrupt that is already
+ * there, without waiting out the time they were given - a JDK answered
+ * InterruptedException for all three of them in 0 ms - and the interrupt is
+ * gone once it has been answered, so the same call afterwards waits out its
+ * time and answers with nothing.
+ */
+TEST(TimeUnitTest, AnInterruptEndsSleepingAndJoiningAndWaiting)
+{
+    sUnit = NewUnit(ITimeUnit::MILLISECONDS);
+    ASSERT_NE(nullptr, sUnit.Get());
+
+    // Sleeping.
+    sBack = false;
+    AutoPtr<Sleeper> sleeper = new Sleeper(true);
+    ASSERT_EQ(NOERROR, sleeper->Constructor());
+    ASSERT_EQ(NOERROR, sleeper->Start());
+    sleeper->Join(10000);
+    ASSERT_TRUE(sBack);
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, sOutcome);
+    EXPECT_LT(sTookMillis, 900) << "it did not wait out the second it was given";
+
+    // Joining one that is still sleeping.
+    AutoPtr<LongSleeper> longSleeper = new LongSleeper();
+    ASSERT_EQ(NOERROR, longSleeper->Constructor());
+    ASSERT_EQ(NOERROR, longSleeper->Start());
+    sThread = longSleeper;
+    sBack = false;
+    AutoPtr<Joiner> joiner = new Joiner(true);
+    ASSERT_EQ(NOERROR, joiner->Constructor());
+    ASSERT_EQ(NOERROR, joiner->Start());
+    joiner->Join(10000);
+    ASSERT_TRUE(sBack);
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, sOutcome);
+    EXPECT_LT(sTookMillis, 4000) << "it did not wait out the five seconds";
+
+    // Waiting on the monitor of an object it holds.
+    sMonitor = NewUnit(ITimeUnit::SECONDS);
+    sBack = false;
+    AutoPtr<Waiter> waiter = new Waiter(true);
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+    waiter->Join(10000);
+    ASSERT_TRUE(sBack);
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, sOutcome);
+    EXPECT_LT(sTookMillis, 4000);
+
+    // The interrupt is gone once it has been answered: sleeping for the same
+    // stretch of time now waits it out and answers with nothing.
+    sBack = false;
+    AutoPtr<Sleeper> again = new Sleeper(false);
+    ASSERT_EQ(NOERROR, again->Constructor());
+    ASSERT_EQ(NOERROR, again->Start());
+    again->Join(10000);
+    ASSERT_TRUE(sBack);
+    EXPECT_EQ(NOERROR, sOutcome);
+    EXPECT_GE(sTookMillis, 950);
+
+    longSleeper->Interrupt();
+    longSleeper->Join(10000);
+}
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

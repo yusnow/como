@@ -307,9 +307,24 @@ TEST(CyclicBarrierTest, ATimeThatRunsOutBreaksTheRoundForEverybody)
 
     // The last one never came, so the round did not happen - for the threads
     // that waited and not only for the one that gave up.
+    //
+    // Which of the two it answers is not up in the air, and it is not the same
+    // for both: on a JDK, over 300 rounds at 1 ms and again at 200 ms, the
+    // answer was **exactly one** TimeoutException and BrokenBarrierException
+    // for everybody else - every single round. The one that ran out of time
+    // breaks the round and answers TimeoutException; the others wake to find
+    // the round already broken, and java asks about the break before it asks
+    // about the time, so they answer BrokenBarrierException.
+    Integer howManyRanOut = 0;
     for (Integer i = 0; i < PARTIES - 1; i++) {
-        EXPECT_EQ(E_TIMEOUT_EXCEPTION, answers[i]) << "thread " << i;
+        if (answers[i] == E_TIMEOUT_EXCEPTION) {
+            howManyRanOut++;
+        }
+        else {
+            EXPECT_EQ(E_BROKEN_BARRIER_EXCEPTION, answers[i]) << "thread " << i;
+        }
     }
+    EXPECT_EQ(1, howManyRanOut) << "exactly one of them is the one that ran out";
 
     Boolean broken = false;
     EXPECT_EQ(NOERROR, barrier->IsBroken(broken));

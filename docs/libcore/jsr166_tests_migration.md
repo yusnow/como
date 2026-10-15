@@ -127,6 +127,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
+| TimeUnitTest.java | 17 | `CTimeUnit` | 2（新增，另有 8 例在第一批就写在这个目录里） | 16 | 已迁移并通过（`testSerialization` 不适用） |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
@@ -140,8 +141,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 75 个文件 | 2799 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **253** | **351** | |
+| 其余 74 个文件 | 2782 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **255** | **367** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -355,25 +356,56 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 认得它）；「等不回来的线程」一律用 `Join(有上限)` + 事后把它等的东西交给它，免得
 一条永不回来的线程把整个套件挂住。
 
+### 4.12 `TimeUnitTest.java`（17 → 迁 16）
+
+`TimeUnitTest` 的八成是那张换算表，而问号都长在表上：不够一整份时**朝零**丢（1500
+纳秒是一个微秒，-1500 是负一个而不是负两个），装不下的就停在 Long 的两头 —— 每个把
+超时换成另一种单位的调用方都押在这一条上。这个目录第一批（`f7317797`）就已经写了 8 例
+（名字、不是七个之一的被拒、饱和两头、非正数的时间不睡、无锁等待被拒），本轮补的 2 例
+是剩下那两块：**整张表**与**中断结束等待那三条**。
+
+- `EveryCountComesOutAsWhatAJDKAnswered`：637 个数，七个单位出、七个单位入 × 13 个
+  计数（含 0、±1、±59、±60、±999、±1000、±88887），由这台机器上的 JDK 自己打印出来
+  （`/home/xilong/hd8t/tmp/jprobe/St12.java`），**不是在这里算出来的**。每一行都问两遍：
+  `Convert`（从一个单位换到另一个）与 `ToNanos`/`ToMicros`/…/`ToDays`（换成某个单位自己
+  的那一套）—— 在 java 里这是同一个问题的两种问法。
+- `AnInterruptEndsSleepingAndJoiningAndWaiting`：`Sleep`/`TimedJoin`/`TimedWait`
+  带着中断来问时当场就被中断结束（JDK 上三条都是 0 毫秒内答 `InterruptedException`），
+  中断答完就没了，之后同样长度的调用照旧等满。
+
+**这一批没有修掉任何东西**：`CTimeUnit` 与 JDK 逐值相同，637 个数一个不差，三条中断的
+形状也一样。写在这里是因为「查过、没查出来」也是结论，免得后来人再查一遍。变异对照
+（改回错的行为重编 `libcore`）证明这些断言咬得住：把取整改成就远取整 → 3 例红（含那条
+表）；让等待不再被中断结束 → 中断那条红（实测等满 11001 ms）；把「不是正数的时间不睡」
+那句摘掉 → 非正数时间那条红。
+
+`testSerialization` 不适用，也不是跳过去不提：COMO 没有把对象序列化成字节这回事，而
+且这里是「一种单位一个对象」，不像 java 是七个常量。写进测试文件的注释里了。
+
+**一个踩到的坑**：想等在一个对象的监视器上时，不能拿一个**单独立在栈上的 `SyncObject`**
+来当那个对象 —— `AutoLock` 之后真的去等会崩（`free(): invalid pointer`，与中断无关，
+不中断也崩）。要拿一个本库自己的对象（这里用 `CTimeUnit`），用 `SyncObject::From(obj)`
+取出它的 `SyncObject` 再 `Lock`/`Unlock`。既有的那条「不持锁的等待被拒」也是拿
+`CTimeUnit` 当对象问的，它不崩是因为还没等到就被拒了。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
 
-**jsr166 里不依赖新设施的部分已经做完了。** 剩下两条：
+**jsr166 里不依赖新设施的部分已经做完了。** 只剩一条不适用：
 
 1. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用（这
    棵树没有 Stream）。
-2. **`TimeUnitTest.java`（17）**：COMO 的 `CTimeUnit` 是有的，它的换算表是纯数
-   值，要不要为它单开一个测试属项目层面决定。
 
-其余 75 个文件（2799 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
+其余 74 个文件（2782 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
 补设施**才谈得上迁的，成本与前面几批不是一个量级，单列在这里：`ScheduledExecutorService`
 （现在有了 `IDelayed`，延迟任务队列那一半的地基齐了）、`ForkJoinPool`、`CompletableFuture`。
 
-（这六轮把 `ConcurrentLinkedDequeTest.java`（62）、`LinkedTransferQueueTest.java`（56）、
-`DelayQueueTest.java`（45）、`AbstractQueueTest.java`（12）、`EntryTest.java`（8）与
-`BlockingQueueTest.java`（18）从中挪出去了，「其余」这一行与合计按实测重算：此前
-398 + 3072 与合计 3398 对不上，现 599 + 2799 = 3398。）
+（这七轮把 `ConcurrentLinkedDequeTest.java`（62）、
+`LinkedTransferQueueTest.java`（56）、`DelayQueueTest.java`（45）、
+`AbstractQueueTest.java`（12）、`EntryTest.java`（8）、
+`BlockingQueueTest.java`（18）与 `TimeUnitTest.java`（17）从中挪出去了，「其余」
+这一行与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现 616 + 2782 = 3398。）
 
 ## 6. 本轮发现并修复的缺陷
 
@@ -393,6 +425,13 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 （`AbstractSet` / `AbstractList` / `HashSet` / `Collections` 那几处匹配到的
 都是**不带 iid** 的那个重载在转发，是对的）。第 5 条横向排查过：
 `ConcurrentLinkedQueue` 走 `AbstractCollection::ContainsAll`，本来就查。
+
+### 6.0 一句实话：不是每一批都挖出缺陷
+
+第十九批与第二十批里，各有一批**什么也没修**：第十九批修的是 `BlockingQueue` 的中断，
+第二十批（`TimeUnitTest`，见 §4.12）查完 637 个换算值与三条中断语义，`CTimeUnit` 与 JDK
+逐值相同。两批各自都另有被数据否定的怀疑（第十九批两条：负超时、倒出的上界；第二十批
+没有）。记在这里是为了让「这一批没有改 `libcore/src`」不要看起来像没做事。
 
 ### 6.1 后一轮：`AbstractQueue` 与 `AbstractMap::SimpleEntry`
 
@@ -416,6 +455,30 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 `WhatAnInterruptEnds` 红；把不带时间的 `Offer` 也做成会被中断结束 → 同一例红（守的
 正是「这两种调用不该被结束」）；把给了时间的等待改成不等 → `WhatAWaitThatIsGivenATimeDoes`
 红。上文记的那两条「看不出来」的变异也各跑过一次，如实记着。
+
+### 6.3 同一批顺手：`CyclicBarrier` 超时之后谁答什么
+
+全套回归里 `testCyclicBarrier` 红了一次（`ATimeThatRunsOutBreaksTheRoundForEverybody`，
+手跑 6/6 全过 —— 典型的负载下偶发），顺着查下去发现它不是偶发，是**两个回答都压在了
+同一条断言上**。
+
+JDK 的真值（`/home/xilong/hd8t/tmp/jprobe/St13.java`，三个参与方、第三方永远不来）：
+**恰好一个**等待者拿 `TimeoutException`，其余拿 `BrokenBarrierException` —— 300 轮、
+1 ms 与 200 ms 各一遍，轮轮如此。原因在 java 的 `dowait`：它先问这一代有没有断
+（`if (g.broken) throw new BrokenBarrierException()`），再问时间到没到
+（`if (timed && nanos <= 0) { breakBarrier(); throw TimeoutException(); }`）。于是第一个
+醒来的发现没断、自己断掉它、答 Timeout；其余醒来时那一代已经断了，答 Broken。
+
+COMO 原来在「自己的 `wait_until` 到点」那支上直接 `BreakThisRound()` 并答
+`E_TIMEOUT_EXCEPTION`，**不问这一轮是不是已经被别人断了** —— 两条等待者于是**都**答
+`E_TIMEOUT_EXCEPTION`（改前实测 `howManyRanOut = 2`）。这不只是与 java 不同，它根本
+无法有意地答出来：谁先醒不是任何人能说的事，所以原用例（断言两条都是 TIMEOUT）在正常
+负载下绿、在负载下偶尔红。
+
+改法一句：到点之后先看这一轮断没断，断了就答 `E_BROKEN_BARRIER_EXCEPTION`，没断才断掉
+它并答 `E_TIMEOUT_EXCEPTION`。用例随之改成 java 那个形状：恰好一条 TIMEOUT、其余
+BROKEN。改后连跑 10 次 6/6，改前必红。两个方向的变异都跑过：去掉新加的那句 →
+`howManyRanOut = 2` 红；反过来一律答 BROKEN → 红（那一轮根本没被断，`IsBroken` 答假）。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 

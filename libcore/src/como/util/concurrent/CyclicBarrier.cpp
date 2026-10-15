@@ -126,8 +126,32 @@ ECode CyclicBarrier::WaitFor(
                 if (!timed || until < deadline) {
                     continue;
                 }
-                // Out of time: the round did not happen, for everybody who was
-                // waiting at it and not only for this thread.
+                /**
+                 * Out of time. Whether this one is answered with
+                 * E_TIMEOUT_EXCEPTION depends on whether it is the one that
+                 * broke the round: another that ran out of time at the very
+                 * same moment may have broken it already, and such a thread
+                 * wakes to find the round broken. java asks about the break
+                 * before it asks about the time - its dowait raises
+                 * BrokenBarrierException where it asks whether the generation
+                 * is broken, and only afterwards TimeoutException - so
+                 * **exactly one** of the threads waiting at a round is
+                 * answered TimeoutException, whichever got there first, and
+                 * every other one is answered BrokenBarrierException. (300
+                 * rounds on a JDK, at 1 ms and again at 200 ms: one
+                 * TimeoutException and one BrokenBarrierException, every
+                 * round.)
+                 *
+                 * Answering E_TIMEOUT_EXCEPTION to every one of them - which
+                 * is what this used to do - is not only not what java answers,
+                 * it cannot be answered on purpose either: which of these
+                 * threads wakes first is not a thing anyone can say.
+                 */
+                if (mBrokenRound == round) {
+                    return E_BROKEN_BARRIER_EXCEPTION;
+                }
+                // The round did not happen, for everybody who was waiting at it
+                // and not only for this thread.
                 BreakThisRound();
                 return E_TIMEOUT_EXCEPTION;
             }
