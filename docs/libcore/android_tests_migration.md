@@ -140,7 +140,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      （11 个不适用，见 §7.8） |
 | CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
 | CBitSet | BitSetTest | 32 | 27 | 部分迁移 | 前几轮 3 例；本轮 10 例（见 §6），与 JDK 逐字一致，无缺陷 |
-| CDate | DateTest | 32 | 9 | 尚未迁移 |  |
+| CDate | DateTest | 32 | 15 | 部分迁移 | 本轮 6 例（137 行真值），见 §6.11；两处差别不
+                     在日期这一层（时区的数据），见 §8.6、§8.7 |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
 | CHashMap | HashMapTest | 31 | 60 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
@@ -197,7 +198,8 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CParsePosition | ParsePositionTest | 8 | 9 | 尚未迁移 |  |
 | CCharArrayReader | CharArrayReaderTest | 8 | 0 | 尚未迁移 |  |
 | CByteArrayInputStream | ByteArrayInputStreamTest | 7 | 13 | 尚未迁移 |  |
-| CStack | StackTest | 7 | 11 | 已覆盖 | 本轮核实：既有 11 例把 Android StackTest 的 7 个方法全盖住了
+| CStack | StackTest | 7 | 12 | 已覆盖 | 本轮 +1：真值机 and10，14 段一问一答，没抓到缺
+                     陷，见 §6.11 | 本轮核实：既有 11 例把 Android StackTest 的 7 个方法全盖住了
                      （empty/peek/pop/push/search/size/构造器）。实现与 java/util/Stack.java 逐条一致：
                      `search` 答 `size - lastIndexOf`（从顶数起，1 起头）、空栈 peek/pop 答
                      EmptyStackException。此前这行写「尚未迁移」，是过期的 |
@@ -2069,6 +2071,45 @@ append 遇到不在那里的什么也不写、true 与 false 换位置、行尾�
 分隔符照写、最后一段算长一个、行尾不冲、数组照 0 个要、问错误时不冲、
 不在那里的文本写成什么都没有。
 
+### 6.11 CDate 与 CStack 与 Android 那份源码的逐值对照（本轮）
+
+**第九台真值机**：`libcore/ojluni/src/main/java/java/util/Date.java` 换 package 名之后只
+差三处 —— 补 `import java.util.{Locale,TimeZone,Calendar,GregorianCalendar}`（原先同包不用
+写）、`TimeZone.getDefaultRef()` 是包私有的换成 `getDefault()`、以及两处 Android 独有的
+`GregorianCalendar`：`new GregorianCalendar(long)` 换成「造出来再 `setTimeInMillis`」，
+`DEFAULT_GREGORIAN_CUTOVER` 换成它那个字面值 `-12219292800000`。**它依赖的
+`sun.util.calendar` 整套（7 个文件）一并拷过来换 package 名就行**，不用改别的。目录
+`/home/xilong/hd8t/tmp/jprobe/and11/`，探针 `D30.java` → `d30.txt`（174 行：FIELDS 36 /
+SETTERS 72 / TOSTRING 36 / TOGMT 12 / COMPARE 6 / HASH 12）。`toLocaleString()` 拿不到 ——
+它调 `DateFormat` 去格式化，而 JDK 的 `DateFormat` 只认自己的 `java.util.Date`，不认换过
+package 的那一个。
+
+**第十台（最小的一台）**：`java/util/Stack.java` 与它 extends 的 `Vector.java` 一起换
+package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and10/`，探针 `S30.java` →
+`s30.txt`（14 段一问一答）。
+
+**两个类都没抓到缺陷**（testDate 9→15 例、testStack 11→12 例，全绿；变异 12 组与 10 组
+全部转红）。逐条对过的 java 事实（写同类测试会再用）：
+- `Date` 那八个「过时」的字段：`getYear` 从 1900 数、`getMonth` 从 0 数、`getDay` 从周日
+  数、`getTimezoneOffset` 是「往东为负」的分钟数 —— 三个时区 × 十二个时刻全对得上。
+- 改一个字段（`setYear` 等）是先按**当时那个时区**把各字段解成时刻再改，所以落在闰日之类
+  边界上的结果也是确定的；`setMonth(12)` 会进一年，`setMonth(-1)` 会退一年。
+- `toString` 是 `EEE MMM dd HH:mm:ss zzz yyyy`，`toGMTString` 是
+  `d MMM yyyy HH:mm:ss GMT`（不带星期、不带时区名）；两者都按**当时那个时区**写
+  （`toGMTString` 先换到格林尼治）。
+- 哈希就是那个时刻的高低两半相异或；`before` / `after` / `equals` 只看时刻。
+- `Stack`：`push` 交回压进去的那个；`peek` 看栈顶且不动它；`pop` 取栈顶并拿走；`search`
+  从栈顶数起、1 起头、不在栈里答 -1；空栈的 `peek` / `pop` 抛 `EmptyStackException`；
+  **`null` 可以压进去**（`toString` 写 `[null]`，`search(null)` 也照常算）。
+
+**两处差别不在日期这一层**（真值机照出来的，见 §8.6 与 §8.7）：亚洲/上海在 1901 年之前的
+老当地时间，以及 `toString` 里那个时区短名。表里相应的那些行没进来，原因写在测试文件的
+注释里。
+
+**没迁的**：`Date.UTC` 与静态 `Date.parse` —— COMO 的接口上没有静态成员（同 §7 那一类）；
+`compareTo` —— `IDate` 不涉 `IComparable`（表里 `COMPARE` 那一行只比 before/after/equals/
+哈希）；`toLocaleString` —— 真值机自己拿不到（见上）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2274,6 +2315,25 @@ append 遇到不在那里的什么也不写、true 与 false 换位置、行尾�
    `test_removeLjava_lang_Object` 里 32768 项的同值替换再反序删除正是为此写的，本轮
    只迁了它前半（交回旧值、null 键 vs `Integer(0)`），树化那半没迁，记在这里。
 
+6. **`Date` 的时刻都对上了，时区的**数据**有一处对不上（本轮查到，未改）**：亚洲/上海在
+   1901 年之前，IANA 的时区数据给的是老当地时间 +08:05:43 ——
+   `new Date(-2208988800000L)`（1900-01-01）的 `getTimezoneOffset()` 答 -485，
+   `getHours/getMinutes/getSeconds` 答 8/5/43；本库一律答 +08:00（`-480`），
+   即 `TimeZone.getOffset` 在那个时刻给的是 28800000 而不是 29143000。同样的差在
+   亚洲/加尔各答（+05:21:10）也有，美国/纽约（1900 年已经是 -05:00）与欧洲/柏林没有。
+   这是时区数据本身，不是 `Date` 的算法，改它要动时区那一层，本轮没动。
+
+7. **`toString` 里的时区短名只有美国那几个答得出（本轮查到，未改）**：实测
+   `TimeZone.getDisplayName(false, SHORT, US)` —— America/New_York 答 `EST`，而
+   GMT 答 `GMT+00:00`、Asia/Shanghai 答 `GMT+08:00`、Asia/Tokyo 答 `GMT+09:00`、
+   Europe/Berlin 答 `GMT+01:00`（长名 `China Standard Time` 之类都在）。根子在
+   `libcore/src/libcore/icu/TimeZoneNames.cpp` 的 `SetStringArrayElement`：它照 Android
+   原文注释**故意丢掉以 GMT 开头的名字**（说 icu4c 自带的时区转移数据是旧的），丢掉之后
+   `TimeZone::GetDisplayName` 自己按偏移拼一个 `GMT+HH:MM`。**这一条真值机判不了谁对** ——
+   真值机那一侧是桌面 JDK 的时区数据（`CST`、`GMT`），而 Android 那份走的是 icu，两边
+   不一定同一个；所以只记差别。受影响的是所有把时区写进文本的地方（`Date.toString`、
+   `SimpleDateFormat` 的 `z`）。
+
 ## 9. 回归基线
 
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
@@ -2331,3 +2391,4 @@ testURI 21/21。
 **2026-10-15（第二十七批，CProperties）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3034** 例（本轮 +13：properties 31→44。上一轮是 3021）。testProperties 44/44（上一轮 31）。
 **2026-10-15（第二十八批，CPrintStream）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3039** 例（本轮 +5：printstream 16→21。上一轮是 3034）。testPrintStream 21/21（上一轮 16）。
 **2026-10-15（第二十九批，CPrintWriter）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3046** 例（本轮 +7：printwriter 12→19。上一轮是 3039）。testPrintWriter 19/19（上一轮 12）
+**2026-10-15（第三十批，CDate 与 CStack）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3053** 例（本轮 +7：date 9→15、stack 11→12。上一轮是 3046）。testDate 15/15（上一轮 9）、testStack 12/12（上一轮 11）
