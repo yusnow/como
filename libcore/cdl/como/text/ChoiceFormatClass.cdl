@@ -1,0 +1,74 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace text {
+
+/**
+ * The static members of java.text.ChoiceFormat (see libcore/luni
+ * java/text/ChoiceFormat.java), declared on the interface COMO sets aside for
+ * the purpose: Class, served by coclass CChoiceFormat in text.cdl.
+ *
+ * Why its own namespace: como::text holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CChoiceFormat;
+ * nothing of java.text.MessageFormat is declared here.
+ */
+/*
+ * @Involve interface como::text::IChoiceFormat
+ */
+
+namespace ChoiceFormatStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * The least number greater than the given one, the way
+     * java.text.ChoiceFormat.nextDouble(double) answers it: the given number
+     * itself when it is not a number, the least number greater than nothing
+     * when it is nothing, and otherwise the next one along in the row of
+     * numbers a Double can hold, away from nothing or towards it as told.
+     */
+    NextDouble(
+        [in] Double d,
+        [out] Double& result);
+
+    /**
+     * As NextDouble above, the way java.text.ChoiceFormat.nextDouble(double,
+     * boolean) answers it: the least number greater than the given one when
+     * told it wants that, and the greatest number less than it when told it
+     * does not.
+     */
+    NextDouble(
+        [in] Double d,
+        [in] Boolean positive,
+        [out] Double& result);
+
+    /**
+     * The greatest number less than the given one, the way
+     * java.text.ChoiceFormat.previousDouble(double) answers it.
+     */
+    PreviousDouble(
+        [in] Double d,
+        [out] Double& result);
+}
+
+} // namespace ChoiceFormatStatic
+} // namespace text
+} // namespace como

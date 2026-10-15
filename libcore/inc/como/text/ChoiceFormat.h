@@ -19,6 +19,7 @@
 
 #include "como/text/NumberFormat.h"
 #include "como.text.IChoiceFormat.h"
+#include "como.text.ChoiceFormatStatic.Class.h"
 #include "como.text.IParsePosition.h"
 
 namespace como {
@@ -27,6 +28,7 @@ namespace text {
 class COM_PUBLIC ChoiceFormat
     : public NumberFormat
     , public IChoiceFormat
+    , public ChoiceFormatStatic::Class
 {
 public:
     COMO_INTERFACE_DECL();
@@ -71,6 +73,25 @@ public:
 
     static Double NextDouble(
         /* [in] */ Double d);
+
+    /**
+     * The least number greater than the given one, and the greatest number
+     * less than it: the statics of java.text.ChoiceFormat, which this class
+     * has always carried for its own use, given out on the interface COMO
+     * sets aside for the statics of a coclass.
+     */
+    ECode NextDouble(
+        /* [in] */ Double d,
+        /* [out] */ Double& result) override;
+
+    ECode NextDouble(
+        /* [in] */ Double d,
+        /* [in] */ Boolean positive,
+        /* [out] */ Double& result) override;
+
+    ECode PreviousDouble(
+        /* [in] */ Double d,
+        /* [out] */ Double& result) override;
 
     static Double PreviousDouble(
         /* [in] */ Double d);

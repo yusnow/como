@@ -39,7 +39,12 @@ using como::util::Arrays;
 namespace como {
 namespace text {
 
-COMO_INTERFACE_IMPL_1(ChoiceFormat, NumberFormat, IChoiceFormat);
+/* The macro takes an interface by plain name, so bring the two it needs
+ * -- the interface and its InterfaceID -- into scope unqualified. */
+using como::text::ChoiceFormatStatic::Class;
+using como::text::ChoiceFormatStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(ChoiceFormat, NumberFormat, IChoiceFormat, Class);
 
 ECode ChoiceFormat::ApplyPattern(
     /* [in] */ const String& newPattern)
@@ -76,9 +81,9 @@ ECode ChoiceFormat::ApplyPattern(
             }
             String tempBuffer;
             segments[0]->ToString(tempBuffer);
-            if (tempBuffer.Equals(String::ValueOf(0x221E))) {
+            if (tempBuffer.Equals(String::ValueOf((Char)0x221E))) {
                 startValue = IDouble::POSITIVE_INFINITY;
-            } else if (tempBuffer.Equals(String::ValueOf(-0x221E))) {
+            } else if (tempBuffer.Equals(String("-") + String::ValueOf((Char)0x221E))) {
                 startValue = IDouble::NEGATIVE_INFINITY;
             } else {
                 ECode ec = StringUtils::ParseDouble(tempBuffer, startValue);
@@ -152,9 +157,9 @@ ECode ChoiceFormat::ToPattern(
             result->Append(U'#');
         } else {
             if (mChoiceLimits[i] == IDouble::POSITIVE_INFINITY) {
-                result->Append(String::ValueOf(0x221E));
+                result->Append(String::ValueOf((Char)0x221E));
             } else if (mChoiceLimits[i] == IDouble::NEGATIVE_INFINITY) {
-                result->Append(String::ValueOf(-0x221E));
+                result->Append(String("-") + String::ValueOf((Char)0x221E));
             } else {
                 result->Append(RealToString::DoubleToString(less));
             }
@@ -256,7 +261,12 @@ ECode ChoiceFormat::Format(
 
     Integer i;
     for (i = 0; i < mChoiceLimits.GetLength(); ++i) {
-        if (number < mChoiceLimits[i]) {
+        // The same as number < mChoiceLimits[i], but for a number that is not
+        // a number: it is not greater than any limit, and not less than any
+        // either, so asking it the one way takes the first text and asking it
+        // the other takes the last. java asks it the way it is written here,
+        // and takes the first.
+        if (!(number >= mChoiceLimits[i])) {
             break;
         }
     }
@@ -310,6 +320,31 @@ Double ChoiceFormat::NextDouble(
     return NextDouble(d, true);
 }
 
+ECode ChoiceFormat::NextDouble(
+    /* [in] */ Double d,
+    /* [out] */ Double& result)
+{
+    result = ChoiceFormat::NextDouble(d, true);
+    return NOERROR;
+}
+
+ECode ChoiceFormat::NextDouble(
+    /* [in] */ Double d,
+    /* [in] */ Boolean positive,
+    /* [out] */ Double& result)
+{
+    result = ChoiceFormat::NextDouble(d, positive);
+    return NOERROR;
+}
+
+ECode ChoiceFormat::PreviousDouble(
+    /* [in] */ Double d,
+    /* [out] */ Double& result)
+{
+    result = ChoiceFormat::NextDouble(d, false);
+    return NOERROR;
+}
+
 Double ChoiceFormat::PreviousDouble(
     /* [in] */ Double d)
 {
@@ -327,12 +362,37 @@ ECode ChoiceFormat::CloneImpl(
     return NOERROR;
 }
 
+/**
+ * The number java hashes a text into: thirty one times what it has so far,
+ * plus the character, wrapped the way a java int wraps. A character that
+ * stands outside the first plane of the unicode is counted as the two halves
+ * java writes it in.
+ */
+static Long HashAsJavaDoesOf(
+    /* [in] */ const String& text)
+{
+    unsigned h = 0;
+    Integer n = text.GetLength();
+    for (Integer i = 0; i < n; i++) {
+        Char c = text.GetChar(i);
+        if (c < 0x10000) {
+            h = 31u * h + static_cast<unsigned>(c);
+        }
+        else {
+            unsigned u = static_cast<unsigned>(c) - 0x10000u;
+            h = 31u * h + (0xD800u + (u >> 10));
+            h = 31u * h + (0xDC00u + (u & 0x3FFu));
+        }
+    }
+    return static_cast<Long>(static_cast<Integer>(h));
+}
+
 ECode ChoiceFormat::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = mChoiceLimits.GetLength();
     if (mChoiceFormats.GetLength() > 0) {
-        hash ^= mChoiceFormats[mChoiceFormats.GetLength() - 1].GetHashCode();
+        hash ^= HashAsJavaDoesOf(mChoiceFormats[mChoiceFormats.GetLength() - 1]);
     }
     return NOERROR;
 }

@@ -29,6 +29,7 @@ include "como/text/IMessageFormat.cdl"
 include "como/text/INumberFormat.cdl"
 include "como/text/IParsePosition.cdl"
 include "como/text/ISimpleDateFormat.cdl"
+include "como/text/ChoiceFormatClass.cdl"
 
 interface como::core::ICloneable;
 interface como::io::ISerializable;
@@ -150,6 +151,7 @@ coclass CChoiceFormat
         [in] Array<String> formats);
 
     interface IChoiceFormat;
+    interface como::text::ChoiceFormatStatic::Class;
     interface INumberFormat;
     interface IFormat;
     interface ISerializable;
