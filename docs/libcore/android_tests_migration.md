@@ -77,7 +77,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
-| CTreeSet | TreeSetTest | 62 | 19 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例 |
+| CTreeSet | TreeSetTest | 62 | 20 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例。第三十四批又搭了一台 java.util.TreeSet 真值机（§6.15），5251 行逐值对照，19→20 例，并修掉两处（§5.29） |
 | CVector | VectorTest | 61 | 26 | 部分迁移 | 本轮（第二十五批）：7 例，逐值对照 Android 那份 java.util.Vector；修掉 AddAll 漏记的改动、作废窗口被问文字时的崩、SubList 与 IndexOf 答错的两族（§5.18 到 §5.20），见 §6.6。前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
                      自引用、「[]」、含 null 元素），**全部通过** —— `AbstractCollection::ToString`
                      照 java/util/AbstractCollection.java 写了 `(this Collection)`，实测拿得到。
@@ -1459,6 +1459,55 @@ java 答的是 `IllegalArgumentException`。已改成
 `Collections::UnmodifiableList::ListIterator`（Collections.cpp:709）、
 `HashSet::GetIterator`（HashSet.cpp:83）。
 
+### 5.29 放进来的那一个被拒时这一批照答办成，以及空表上的空键（已修）
+
+两处都是第三十四批那台 `java.util.TreeSet` 真值机（§6.15）的 5251 行翻出来的。
+
+**(a) `AbstractCollection::AddAll` 丢掉 `Add` 的回答，并且读一个没人写过的
+Boolean。** 原来写的是
+
+        Boolean result;
+        if (Add(e, &result), result) { ... }
+
+逗号写法只留下 `Add` 的第二个效果，`Add` 说「不收」就被当成「收了但没改动」；
+而 `result` 在 `Add` 失败时根本没人写，读到的是上一圈留下的那个值（第一圈
+则是未初始化）。可见的后果在窗口上：java 的 `AbstractCollection.addAll` 也
+是逐个 `add()` 走过去的，所以「往 `subSet(2,5)` 里 addAll 一个 3」是
+`IllegalArgumentException`；而这里答 `false`、什么都不说，调用方以为 3 被
+拒了，其实它连被问都没被问。改法（`AbstractCollection.cpp`）：
+
+        Boolean result = false;
+        FAIL_RETURN(Add(e, &result));
+
+—— 放进来的那一个说什么，放进来的这一批就说什么。证据：
+`col:1,2,3,4,5;mk:ss:2,5` 那一族 24 行，改前 expected
+`!IllegalArgumentException` / got `false`；改后 5251 行全过。
+
+**(b) 一只空表被问 `ceiling(null)` 答的是 NullPointerException。** 四个
+`TreeMap::Get*Entry` 把 `KeyThatCanBeCompared` 放在走进去**之前**，于是连
+「什么都没装」的表也先拒；而 Android 那份 `TreeMap.getCeilingEntry` 是在
+**走的过程中**才 `compare()` 的 —— 表是空的时候循环一步都不走，
+`compare()` 根本没被调用，答的是「没有」。同一个类里的 `Contains` 不接受
+空键，但那是 Android 在 `getEntry` 里明写的一句
+`if (key == null) throw new NullPointerException()`，与比较无关，所以空表上
+`containsKey(null)` 两边**都**答 NPE（这一条因此不在差别里）。改法：把
+`KeyThatCanBeCompared` 挪进循环 —— 被拒的是「比」这一件事，不是这一问。
+证据（Android 那份 TreeMap 实测）：空表上 `ceilingKey(null)` /
+`floorKey(null)` / `higherKey(null)` / `lowerKey(null)` 与四个 `*Entry` 全是
+`~`；装了一个元素之后同一个调用全是 NPE，栈是
+`compare(TreeMap.java:1323)` ← `getCeilingEntry(TreeMap.java:400)`。
+
+**改了既有的 8 条断言（披露）**：`test/bug_hunting/nullprobe/main.cpp` 的
+`TreeMapNullKey.LowerEntry` / `LowerKey` / `FloorEntry` / `FloorKey` /
+`CeilingEntry` / `CeilingKey` / `HigherEntry` / `HigherKey` 八例断言「空表问
+空键答 NPE」，而它们用的 `ANavigableMap()` 造的正是空表 —— 那八例上方那段
+注释自己写的是「Each of these compares the key it was given against the keys
+it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒」，而是让它们问
+一张**装了一个元素**的表（新增 `ANavigableMapHoldingOne()`），这样「空键被
+拒」这条断言照旧成立，也与 Android 一致。改后 89/89。
+
+变异 12 组全部转红（脚本 `/home/xilong/hd8t/tmp/mut34.py`），没有等价变异。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -2331,6 +2380,45 @@ java 用词一致」去改实现。
 下来、窗口的大小按底下那只手算、留出地方不再算是一次改动。没有等价
 变异。
 
+### 6.15 CTreeSet 与 Android 那份 java.util.TreeSet 的逐值对照（本轮）
+
+**第十四台真值机**：`libcore/ojluni/src/main/java/java/util/TreeSet.java`
+换 package 名（`and15.java.util`）+ 补 `import java.util.*;` 就能编；但它底
+下是 `TreeMap`，而 `TreeMap` 要 `AbstractMap`、`TreeSet` 要 `AbstractSet` 与
+`AbstractCollection`，所以这五个文件一并拷进来换 package 名 —— 改完
+`javac` 一次过，没有一个非 `java.` 的 import 要替。目录
+`/home/xilong/hd8t/tmp/jprobe/and15/`，探针 `TS34.java` → `ts34.txt`
+（**5251** 行 Q，全部落进用例）。
+
+**怎么问的**：三种开局（空表、逐个 add、从集合来）之后走一串操作（add /
+addAll / remove / removeAll / retainAll / clear / pollFirst / pollLast），再
+开一个窗口（`headSet` 两种、`tailSet` 两种、`subSet` 两种、`descendingSet`，
+以及窗口再开窗），并在窗口上做同样的一串。每一串之后问文本、大小、是否为
+空、哈希、`first` / `last`、`toArray`、顺着与逆着各走一遍、`equals` 自己，
+以及按 0/1/2/3/5/9 六个值各问 `contains` / `ceiling` / `floor` / `higher` /
+`lower`；开了窗口的那一串再把这些在窗口上问一遍。另有一族「再做一个操作」
+（`do:`）记下它交回的话或被拒的名字，含空键那几种。
+
+**抓到的缺陷**：两处，见 §5.29 —— (a) `AbstractCollection::AddAll` 丢掉
+`Add` 的回答（于是窗口放进来的那批越界也不说）；(b) 空表上问空键答 NPE。
+
+**三个坑**：(1) 操作**交回的 `true` / `false` 不是失败** —— `add` 与
+`remove` 都交回一个 Boolean；把它们当成「被拒」会让整串操作在第一步就停
+（我第一版 55 个 spec 全被截成一步，症状是「每张表都只有开头那点东西」）。
+只有 `!Xxx` 才是被拒。(2) **`String::ValueOf` 只认 `Char` 与 `Array<Char>`**，
+把一个 `Integer` 交给它会静默当成码点 —— 0 出来是空串、3 出来是一个看不见
+的控制字符，症状是「整张表全红、`got=` 后面什么都没有」。数字一律走
+`String::Format("%d", ...)`（Long 走 `"%lld"`）。(3) 生成器里
+`st.view = out;` 写在 if/else **外面**会把两参 `subSet` 那一支交回的
+view 覆盖成空 —— 症状是 `vstr` 答 `!UnknownAsk`、而 `do:pf` 拿到的
+是整张表的第一个（不是窗口的第一个），一眼看上去像实现的窗口算错了。
+
+**变异 12 组全部转红**（`/home/xilong/hd8t/tmp/mut34.py`）：放进来的那一个
+被拒这一批也照答办成、空键的那一问在走之前就拒、窗口的起点不含在内 / 终点
+含在内、headSet 的终点含在内、tailSet 的起点不含在内、反过来的那只不再是
+反过来的、ceiling 答成 strictly greater / floor 答成 strictly less、交出最小
+的改成交出最大的（及反向）、最小的答成最大的。没有等价变异。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2699,3 +2787,8 @@ testSimpleTimeZone 8/8（上一轮 6）
 **2026-10-16（第三十三批，CArrayList）**：223 二进制 / 221 passed /
 0 failed / 2 skipped / **3057** 例（本轮 +1：arraylist 33→34。上一轮是 3056）。
 testArrayList 34/34（上一轮 33）。修掉两处，见 §5.28；12 组变异全部转红。
+
+**2026-10-16（第三十四批，CTreeSet）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3058** 例（本轮 +1：treeset 19→20。上一轮 3057）。
+testTreeSet 20/20（上一轮 19）。修掉两处，见 §5.29；改了既有的 8 条断言
+（nullprobe 的 TreeMapNullKey 八例），原因已披露。
