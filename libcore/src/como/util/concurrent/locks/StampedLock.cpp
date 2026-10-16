@@ -566,6 +566,16 @@ ECode StampedLock::WaitUntilItMayBeTaken(
     /* [in,out] */ std::unique_lock<std::timed_mutex>& guard,
     /* [out] */ Boolean& taken)
 {
+    // An interrupt that came before the wait ends it, the way
+    // java.util.concurrent.locks.StampedLock answers by raising
+    // InterruptedException: it is asked before anything else, even before
+    // whether the lock is free at all, and even when all that was asked for was
+    // one look at it. What is asked without being interruptible - writeLock and
+    // readLock - takes no notice of it at all.
+    if (interruptible && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     Boolean timed = (nanos > 0);
     Boolean once = (0 == nanos);
     std::chrono::steady_clock::time_point deadline;

@@ -33,6 +33,7 @@
 | 文件 | 方法 |
 |---|---:|
 | ReentrantReadWriteLockTest.java | 197 |
+| StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -148,8 +149,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 68 个文件 | 2296 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **273** | **550** | |
+| 其余 67 个文件 | 2254 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **276** | **590** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -630,6 +631,45 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 `testSignalAll_awaitNanos`、`testSignalWakesFifo`、`testReadTryLockBarging`、
 `testWriteHoldingWriteLock4`、`testAwaitUninterruptibly`。
 
+### 4.19 `StampedLockTest.java`（42 → 迁 40，不适用 2）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/SL43.java` → `sl43.txt`，**81 行**，
+`StampedLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**81 行**全部走进表里 —— 一行都没丢：凡是要等别的线程的都没有写进探针（拿着它再去拿它会
+等到永远，java 也一样，这一类只有两个办法：带时间地问，或者先中断自己再去问）。
+
+**一个 stamp 是一个两次跑不一样的数字，所以表里一个也不写**：写成 `0`（什么都没拿到，
+失败就是这么长的）或 `-`（拿到了什么）。「到底是哪一种」由接着问的那几句说（拿到之后
+`iw` 该答真），不靠 stamp 自己。它存在三个位置里，按编号接着问：`wl:1` 存到 1 号位，
+`uw:1` 拿 1 号位那个去放开，`cw:1` 拿 1 号位那个去换一种拿法并把换来的放回 1 号位。
+
+三个视角：`n` 造一把；不带前缀的问这把锁自己；`rlv:` / `wrv:` 问它交出的那一对
+（`rw` 之后才有的那两把）。
+
+**两条 java 的事实值得单独记**（它们与 §4.18 那一对锁正好相反，写这类测试别想当然）：
+**StampedLock 允许往上走** —— 拿着读锁去 `tryConvertToWriteLock`，只要这会儿只有它一个
+读者，就换成写锁（`n;rl:1;cw:1;iw` → `-,-,-,true`）；而 `ReentrantReadWriteLock` 一律不
+许。**乐观读只关心写锁位** —— 拿到乐观 stamp 之后别人拿**读**锁，它照样算数
+（`n;to:1;rl:2;v:1` → 真）；别人拿**写**锁（哪怕已经放开），它就不算数了
+（`n;to:1;wl:2;v:1;uw:2;v:1` → 假、假）。
+
+**两把视图上的 `IsLocked` 在 java 那边没有对应问法**（`StampedLock` 的视图上根本没有
+`isLocked`），表里拿锁自己的 `IsReadLocked` / `IsWriteLocked` 当同一个问题的回答。
+
+一个线程问不完的，另写两例：
+
+- `WhetherAThreadIsWaitingIsAskedOfTheTwoLocksItHandsOut` —— 一条线程等着拿那一对里写
+  的那把，问它答真（**两把都答真，它们是同一把锁的那一对**）、问握着的自己答假、
+  问「什么都没有」答 `NullPointerException`；
+- `WhatTheTwoLocksItHandsOutSayOfWaitingAndOfHowMuchIsHeld` —— 我拿两次、别的一条线程
+  也拿着时，「本线程拿着几回」仍是 2 而「一共几回」是 3；两把视图一律答
+  `IllegalArgumentException`（这把锁一个条件也造不出，所以**任何**条件都不是它的）。
+  这两问与 `IsHeldByCurrentThread` 在 java 的 `StampedLock` 上**一个对应物都没有**，它们
+  守的是「两把视图与这把锁自己说的必须是同一件事」。
+
+**不迁的 2 条**：`testSerialization`、`testToString`（java 的 `toString` 里写着锁此刻的
+状态文字，这一边的 `Object::ToString` 是另一回事）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -846,6 +886,36 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 加一句：条件不在那里时等它就是 `NullPointerException`（java 那边 `null.await()` 也是
 这个回答），于是这一组也老老实实转红。
 
+### 6.9 又一轮：`CStampedLock` 的一处，前三批同一族的第三处
+
+真值表一落地红了 9 行，全是**同一件事**：
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `StampedLock::WaitUntilItMayBeTaken`（`StampedLock.cpp`） | **先试着拿，拿不到才问中断**：`n;i;wli:1`、`n;i;rli:1`、`n;i;twt:1:0`、`n;i;trt:1:0`、以及两个视图上的 `li` 与带时间的 `t` 共 9 行答「办成了」（java 答 `!InterruptedException`） | java 是在**拿之前**先问中断：连「只看一眼」（时间为 0）也先问，连已经拿着读锁再去问写锁也先问；`WriteLock` / `ReadLock` 这两个不声明可以中断的则一概不理 | 9 行全部与真值逐字相同 |
+
+改法与 §6.7、§6.8 那三处是同一句：把
+`if (interruptible && Thread::Interrupted())` 从**循环里**挪到**循环之前**—— 这一次它
+一挪就同时管住了五个入口（`WriteLockInterruptibly` / `ReadLockInterruptibly` /
+带时间的两个 `Try*` / 两个视图上的 `LockInterruptibly` 与带时间的 `TryLock`），因为它们
+都从这一处进。**只声明 `interruptible` 的那几个入口问，不声明的（两个 `Lock`、两个不带
+时间的 `TryLock`）一概不问**，这与 java 一模一样。
+
+没抓到别的：81 行里剩下 72 行逐条相同，含上面那两条反直觉的事实（允许往上走、乐观读
+只看写锁位）。**视图上的四个新问法（`IsLocked` / `HasWaiters` /
+`GetWaitQueueLength` / `HasQueuedThread`）在这一批拿到了用例**，前两个由真值表守、
+后两个由上面那两条多线程用例守（java 没有对应问法，守的是一致性）。
+
+**变异 13 组全部转红**（`/home/xilong/hd8t/tmp/mut43.py`）：循环前那句中断检查摘掉、
+把它挪回循环里、两把视图的 `HasWaiters` 不看条件在不在、两把视图的 `HasWaiters` 改成答
+没人等、`GetWaitQueueLength` 不看条件在不在、读视图 `IsLocked` 答成「有没有人在写」、
+`GetHoldCount` 答成「一共几回」而不是「本线程几回」、`IsHeldByCurrentThread` 一律答真、
+`HasQueuedThread` 一律答没人等、等待队列不再记线程号、两把视图开始造条件、写锁拿着时
+也答得出乐观读、`Validate` 一律答算数。
+
+**一组要先给用例补一句**：`IsHeldByCurrentThread` 一律答真那组第一次是全绿的 —— 用例里
+只断言了「拿着的时候答真」，没有一句断言「没拿的时候答假」。补上之后转红。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -907,3 +977,8 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 2 skipped / **3080** 例（上一轮 3076，正好 +4）。本轮涉及的分项目标：
 `testReadWriteLock` 13/13（9 → 13）；改的是同一族锁，所以 `testReentrantLock` 18/18
 与 `testStampedLock` 13/13 一并跑过。
+
+**2026-10-16（这一轮：`CStampedLock`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3083** 例（上一轮 3080，正好 +3）。本轮涉及的分项目标：
+`testStampedLock` 16/16（13 → 16）；改的是同一族锁，所以 `testReentrantLock` 18/18
+与 `testReadWriteLock` 13/13 一并跑过。

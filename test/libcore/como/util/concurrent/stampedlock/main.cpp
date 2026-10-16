@@ -22,6 +22,7 @@
 #include "como.util.concurrent.locks.ICondition.h"
 #include "como.util.concurrent.locks.ILock.h"
 #include "como.util.concurrent.locks.IReadWriteLock.h"
+#include "como.util.concurrent.locks.CReentrantReadWriteLock.h"
 #include "como.util.concurrent.locks.IStampedLock.h"
 
 #include <como/core/Thread.h>
@@ -42,9 +43,11 @@ using como::core::Thread;
 using como::util::concurrent::CTimeUnit;
 using como::util::concurrent::IID_ITimeUnit;
 using como::util::concurrent::ITimeUnit;
+using como::util::concurrent::locks::CReentrantReadWriteLock;
 using como::util::concurrent::locks::CStampedLock;
 using como::util::concurrent::locks::ICondition;
 using como::util::concurrent::locks::ILock;
+using como::util::concurrent::locks::IID_IReadWriteLock;
 using como::util::concurrent::locks::IID_IStampedLock;
 using como::util::concurrent::locks::IReadWriteLock;
 using como::util::concurrent::locks::IStampedLock;
@@ -910,6 +913,676 @@ TEST(StampedLockTest, ManyThreadsReadingWithItAtOnce)
     EXPECT_EQ(NOERROR, lock->IsReadLocked(read));
     EXPECT_FALSE(read);
     EXPECT_EQ(NOERROR, lock->UnlockWrite(stamp));
+}
+
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.locks.StampedLock and the two locks it hands out
+// answer to one thread that asks everything there is to ask, and the same
+// questions asked of this lock below.
+//
+//   n   make a lock    i  interrupt the asking thread    ic is the interrupt still there
+//
+// Asked of the lock itself. A stamp is kept in one of three places and asked
+// about by its number afterwards, for a stamp is a number no two runs agree on:
+//   wl:K  WriteLock()            tw:K  TryWriteLock()
+//   twt:K:MS TryWriteLock(MS)    wli:K WriteLockInterruptibly()
+//   rl:K  ReadLock()             tr:K  TryReadLock()
+//   trt:K:MS TryReadLock(MS)     rli:K ReadLockInterruptibly()
+//   to:K  TryOptimisticRead()    uw:K  UnlockWrite(K)   ur:K UnlockRead(K)
+//   un:K  Unlock(K)              v:K   Validate(K)
+//   cw:K  TryConvertToWriteLock(K)     cr:K TryConvertToReadLock(K)
+//   co:K  TryConvertToOptimisticRead(K)
+//   tuw   TryUnlockWrite()       tur   TryUnlockRead()
+//   iw    IsWriteLocked()        ir    IsReadLocked()   rc GetReadLockCount()
+//   rw    AsReadWriteLock()      - the two below are asked of it
+//   rlv:OP the lock that is read with      wrv:OP the lock that is written with
+//   OP is l Lock()  li LockInterruptibly()  u Unlock()  t TryLock()
+//      w:MS TryLock(MS)   c NewCondition()   il IsLocked()
+//
+// A stamp that comes back is never written down: 0 is what failure looks like
+// and - is what success looks like. IsLocked is not a question java's two views
+// answer either - it is asked of the lock itself there (IsReadLocked for the one
+// that is read with, IsWriteLocked for the one that is written with), which is
+// the same thing being asked.
+//--------------------------------------------------------------------------
+
+/** The name java would have called it, so that the two tables read alike. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION) {
+        return String("IllegalMonitorStateException");
+    }
+    if (ec == como::core::E_INTERRUPTED_EXCEPTION) {
+        return String("InterruptedException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    if (ec == como::E_UNSUPPORTED_OPERATION_EXCEPTION) {
+        return String("UnsupportedOperationException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        out += String("!") + NameOfWhatWentWrong(ec);
+    }
+    else {
+        out += String("-");
+    }
+    out += String(",");
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ Boolean b)
+{
+    out += (b ? String("true,") : String("false,"));
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer n)
+{
+    out += String::Format("%d", n) + String(",");
+}
+
+/** A stamp is a number no two runs agree on: 0 is what failure looks like. */
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ Long stamp)
+{
+    out += (0 == stamp) ? String("0,") : String("-,");
+}
+
+/** The milliseconds written after the last colon of a step such as twt:1:50. */
+static Long MillisecondsIn(
+    /* [in] */ const String& step)
+{
+    return (Long)atoll(step.Substring(step.LastIndexOf(":") + 1,
+            step.GetLength()).string());
+}
+
+/** The number of the place a stamp is kept in, of a step such as wl:2. */
+static Integer PlaceIn(
+    /* [in] */ const String& step)
+{
+    return atoi(step.Substring(step.IndexOf(":") + 1, step.GetLength()).string());
+}
+
+/** Asks the lock everything the row asks, and answers the way java did. */
+static String AskOfALock(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IStampedLock> lock;
+    AutoPtr<IReadWriteLock> pair;
+    AutoPtr<ILock> readView;
+    AutoPtr<ILock> writeView;
+    AutoPtr<ITimeUnit> millis;
+    Long stamp[4];
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n")) {
+            lock = NewStampedLock();
+            pair = nullptr;
+            readView = nullptr;
+            writeView = nullptr;
+            millis = nullptr;
+            for (Integer i = 0; i < 4; i++) {
+                stamp[i] = 0;
+            }
+            out += String("-,");
+        }
+        else if (step.Equals("iw")) {
+            Boolean locked = true;
+            ECode ec = lock->IsWriteLocked(locked);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, locked);
+            }
+        }
+        else if (step.Equals("ir")) {
+            Boolean locked = true;
+            ECode ec = lock->IsReadLocked(locked);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, locked);
+            }
+        }
+        else if (step.Equals("rc")) {
+            Integer count = -1;
+            ECode ec = lock->GetReadLockCount(count);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, count);
+            }
+        }
+        else if (step.Equals("tuw")) {
+            Boolean unlocked = false;
+            ECode ec = lock->TryUnlockWrite(unlocked);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, unlocked);
+            }
+        }
+        else if (step.Equals("tur")) {
+            Boolean unlocked = false;
+            ECode ec = lock->TryUnlockRead(unlocked);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, unlocked);
+            }
+        }
+
+        else if (step.StartsWith("wl:") || step.StartsWith("wli:")
+                || step.StartsWith("tw:") || step.StartsWith("twt:")
+                || step.StartsWith("rl:") || step.StartsWith("rli:")
+                || step.StartsWith("tr:") || step.StartsWith("trt:")
+                || step.StartsWith("to:") || step.StartsWith("cw:")
+                || step.StartsWith("cr:") || step.StartsWith("co:")) {
+            Integer at = PlaceIn(step);
+            Long got = 0;
+            ECode ec = NOERROR;
+            if (step.StartsWith("wl:")) {
+                ec = lock->WriteLock(got);
+            }
+            else if (step.StartsWith("wli:")) {
+                ec = lock->WriteLockInterruptibly(got);
+            }
+            else if (step.StartsWith("twt:")) {
+                if (nullptr == millis) {
+                    millis = NewMilliseconds();
+                }
+                ec = lock->TryWriteLock(MillisecondsIn(step), millis, got);
+            }
+            else if (step.StartsWith("tw:")) {
+                ec = lock->TryWriteLock(got);
+            }
+            else if (step.StartsWith("rl:")) {
+                ec = lock->ReadLock(got);
+            }
+            else if (step.StartsWith("rli:")) {
+                ec = lock->ReadLockInterruptibly(got);
+            }
+            else if (step.StartsWith("trt:")) {
+                if (nullptr == millis) {
+                    millis = NewMilliseconds();
+                }
+                ec = lock->TryReadLock(MillisecondsIn(step), millis, got);
+            }
+            else if (step.StartsWith("tr:")) {
+                ec = lock->TryReadLock(got);
+            }
+            else if (step.StartsWith("to:")) {
+                ec = lock->TryOptimisticRead(got);
+            }
+            else if (step.StartsWith("cw:")) {
+                ec = lock->TryConvertToWriteLock(stamp[at], got);
+            }
+            else if (step.StartsWith("cr:")) {
+                ec = lock->TryConvertToReadLock(stamp[at], got);
+            }
+            else {
+                ec = lock->TryConvertToOptimisticRead(stamp[at], got);
+            }
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                stamp[at] = got;
+                AppendWhatCameOfIt(out, got);
+            }
+        }
+
+        else if (step.StartsWith("uw:") || step.StartsWith("ur:")
+                || step.StartsWith("un:") || step.StartsWith("v:")) {
+            Integer at = PlaceIn(step);
+            ECode ec = NOERROR;
+            if (step.StartsWith("uw:")) {
+                ec = lock->UnlockWrite(stamp[at]);
+            }
+            else if (step.StartsWith("ur:")) {
+                ec = lock->UnlockRead(stamp[at]);
+            }
+            else if (step.StartsWith("un:")) {
+                ec = lock->Unlock(stamp[at]);
+            }
+            else {
+                Boolean valid = false;
+                ec = lock->Validate(stamp[at], valid);
+                if (SUCCEEDED(ec)) {
+                    AppendWhatCameOfIt(out, valid);
+                    continue;
+                }
+            }
+            AppendWhatCameOfIt(out, ec);
+        }
+
+        else if (step.Equals("rw")) {
+            AutoPtr<IReadWriteLock> made;
+            ECode ec = lock->AsReadWriteLock(made);
+            if (SUCCEEDED(ec)) {
+                pair = made;
+                pair->ReadLock(readView);
+                pair->WriteLock(writeView);
+            }
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.StartsWith("rlv:") || step.StartsWith("wrv:")) {
+            AutoPtr<ILock>& view = step.StartsWith("rlv:") ? readView : writeView;
+            String ask = step.Substring(4, step.GetLength());
+            if (ask.Equals("l")) {
+                ECode ec = view->Lock();
+                AppendWhatCameOfIt(out, ec);
+            }
+            else if (ask.Equals("li")) {
+                ECode ec = view->LockInterruptibly();
+                AppendWhatCameOfIt(out, ec);
+            }
+            else if (ask.Equals("u")) {
+                ECode ec = view->Unlock();
+                AppendWhatCameOfIt(out, ec);
+            }
+            else if (ask.Equals("t")) {
+                Boolean taken = false;
+                ECode ec = view->TryLock(&taken);
+                if (FAILED(ec)) {
+                    AppendWhatCameOfIt(out, ec);
+                }
+                else {
+                    AppendWhatCameOfIt(out, taken);
+                }
+            }
+            else if (ask.StartsWith("w:")) {
+                if (nullptr == millis) {
+                    millis = NewMilliseconds();
+                }
+                Boolean taken = false;
+                ECode ec = view->TryLock(MillisecondsIn(step), millis, &taken);
+                if (FAILED(ec)) {
+                    AppendWhatCameOfIt(out, ec);
+                }
+                else {
+                    AppendWhatCameOfIt(out, taken);
+                }
+            }
+            else if (ask.Equals("c")) {
+                AutoPtr<ICondition> made;
+                ECode ec = view->NewCondition(made);
+                AppendWhatCameOfIt(out, ec);
+            }
+            else if (ask.Equals("il")) {
+                Boolean locked = false;
+                ECode ec = view->IsLocked(locked);
+                if (FAILED(ec)) {
+                    AppendWhatCameOfIt(out, ec);
+                }
+                else {
+                    AppendWhatCameOfIt(out, locked);
+                }
+            }
+            else {
+                out += String("!UnknownAsk,");
+            }
+        }
+        else if (step.Equals("i")) {
+            AutoPtr<como::core::IThread> self;
+            ECode ec = Thread::GetCurrentThread(&self);
+            if (SUCCEEDED(ec) && (nullptr != self)) {
+                ec = self->Interrupt();
+            }
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.Equals("ic")) {
+            AppendWhatCameOfIt(out, Thread::Interrupted());
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnsweredOfALock
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfALock JAVA_ANSWERED_OF_A_LOCK[] = {
+    { "n;iw;ir;rc", "-,false,false,0," },
+    { "n;tuw;tur", "-,false,false," },
+    { "n;wl:1;iw;ir;rc;uw:1;iw;rc", "-,-,true,false,0,-,false,0," },
+    { "n;uw:1", "-,!IllegalMonitorStateException," },
+    { "n;wl:1;uw:1;uw:1", "-,-,-,!IllegalMonitorStateException," },
+    { "n;wl:1;ur:1", "-,-,!IllegalMonitorStateException," },
+    { "n;un:1", "-,!IllegalMonitorStateException," },
+    { "n;tw:1;iw;uw:1;iw", "-,-,true,-,false," },
+    { "n;wl:1;tw:2;iw", "-,-,0,true," },
+    { "n;wl:1;twt:2:0;iw", "-,-,0,true," },
+    { "n;twt:1:0;iw;uw:1;iw", "-,-,true,-,false," },
+    { "n;twt:1:-5;iw", "-,-,true," },
+    { "n;tw:1;tuw;iw;uw:1", "-,-,true,false,!IllegalMonitorStateException," },
+    { "n;tur;ir", "-,false,false," },
+    { "n;rl:1;ir;iw;rc;ur:1;ir;rc", "-,-,true,false,1,-,false,0," },
+    { "n;rl:1;rl:2;rc;ur:1;rc;ur:2;rc", "-,-,-,2,-,1,-,0," },
+    { "n;ur:1", "-,!IllegalMonitorStateException," },
+    { "n;rl:1;ur:1;ur:1", "-,-,-,!IllegalMonitorStateException," },
+    { "n;rl:1;uw:1", "-,-,!IllegalMonitorStateException," },
+    { "n;tr:1;ir;rc;ur:1;rc", "-,-,true,1,-,0," },
+    { "n;wl:1;tr:2;ir", "-,-,0,false," },
+    { "n;rl:1;tr:2;rc", "-,-,-,2," },
+    { "n;rl:1;tw:2;iw", "-,-,0,false," },
+    { "n;trt:1:0;ir;ur:1;ir", "-,-,true,-,false," },
+    { "n;trt:1:-5;ir", "-,-,true," },
+    { "n;rl:1;tur;ir;rc", "-,-,true,false,0," },
+    { "n;to:1;v:1", "-,-,true," },
+    { "n;v:1", "-,false," },
+    { "n;wl:1;to:2;v:2;uw:1", "-,-,0,false,-," },
+    { "n;to:1;wl:2;v:1;uw:2;v:1", "-,-,-,false,-,false," },
+    { "n;to:1;rl:2;v:1;ur:2;v:1", "-,-,-,true,-,true," },
+    { "n;to:1;uw:1", "-,-,!IllegalMonitorStateException," },
+    { "n;to:1;ur:1", "-,-,!IllegalMonitorStateException," },
+    { "n;to:1;un:1", "-,-,!IllegalMonitorStateException," },
+    { "n;rl:1;cw:1;iw;ir;rc;uw:1;iw", "-,-,-,true,false,0,-,false," },
+    { "n;to:1;cw:1;iw;uw:1;iw", "-,-,-,true,-,false," },
+    { "n;wl:1;cr:1;iw;ir;rc;ur:1;ir", "-,-,-,false,true,1,-,false," },
+    { "n;wl:1;co:1;iw;v:1", "-,-,-,false,true," },
+    { "n;rl:1;cr:1;ir;rc;ur:1;rc", "-,-,-,true,1,-,0," },
+    { "n;to:1;co:1;v:1", "-,-,-,true," },
+    { "n;cw:1;iw", "-,0,false," },
+    { "n;cr:1;ir", "-,0,false," },
+    { "n;co:1", "-,0," },
+    { "n;rl:1;ur:1;cw:1;iw", "-,-,-,0,false," },
+    { "n;wl:1;uw:1;cr:1;ir", "-,-,-,0,false," },
+    { "n;rw;wrv:l;iw;ir;wrv:u;iw", "-,-,-,true,false,-,false," },
+    { "n;rw;rlv:l;ir;iw;rc;rlv:u;ir;rc", "-,-,-,true,false,1,-,false,0," },
+    { "n;rw;wrv:u", "-,-,!IllegalMonitorStateException," },
+    { "n;rw;rlv:u", "-,-,!IllegalMonitorStateException," },
+    { "n;rw;wrv:l;wrv:u;wrv:u", "-,-,-,-,!IllegalMonitorStateException," },
+    { "n;rw;wrv:t;iw;wrv:u;iw", "-,-,true,true,-,false," },
+    { "n;rw;rlv:t;ir;rlv:u;ir", "-,-,true,true,-,false," },
+    { "n;rw;wrv:l;rlv:t;ir", "-,-,-,false,false," },
+    { "n;rw;wrv:l;wrv:t;iw", "-,-,-,false,true," },
+    { "n;rw;rlv:l;wrv:t;iw", "-,-,-,false,false," },
+    { "n;rw;rlv:l;rlv:t;rc;rlv:u;rc", "-,-,-,true,2,-,1," },
+    { "n;rw;wrv:w:0;iw;wrv:u;iw", "-,-,true,true,-,false," },
+    { "n;rw;wrv:l;wrv:w:0;iw", "-,-,-,false,true," },
+    { "n;rw;rlv:l;wrv:w:0;iw", "-,-,-,false,false," },
+    { "n;rw;wrv:il;rlv:il", "-,-,false,false," },
+    { "n;rw;wrv:l;wrv:il;rlv:il;wrv:u;wrv:il", "-,-,-,true,false,-,false," },
+    { "n;rw;rlv:l;rlv:il;wrv:il;rlv:u;rlv:il", "-,-,-,true,false,-,false," },
+    { "n;rw;rlv:c", "-,-,!UnsupportedOperationException," },
+    { "n;rw;wrv:c", "-,-,!UnsupportedOperationException," },
+    { "n;rw;rlv:l;rlv:c", "-,-,-,!UnsupportedOperationException," },
+    { "n;rw;wrv:l;wrv:c;wrv:u", "-,-,-,!UnsupportedOperationException,-," },
+    { "n;i;wli:1;iw;ic", "-,-,!InterruptedException,false,false," },
+    { "n;i;rli:1;ir;ic", "-,-,!InterruptedException,false,false," },
+    { "n;i;wl:1;iw;ic;uw:1", "-,-,-,true,true,-," },
+    { "n;i;tw:1;iw;ic", "-,-,-,true,true," },
+    { "n;i;tr:1;ir;ic", "-,-,-,true,true," },
+    { "n;i;twt:1:0;iw;ic", "-,-,!InterruptedException,false,false," },
+    { "n;i;trt:1:0;ir;ic", "-,-,!InterruptedException,false,false," },
+    { "n;wl:1;i;wli:2;iw;ic;uw:1;iw", "-,-,-,!InterruptedException,true,false,-,false," },
+    { "n;rl:1;i;rli:2;ir;ic;ur:1;ir", "-,-,-,!InterruptedException,true,false,-,false," },
+    { "n;rw;i;wrv:li;iw;ic", "-,-,-,!InterruptedException,false,false," },
+    { "n;rw;i;rlv:li;ir;ic", "-,-,-,!InterruptedException,false,false," },
+    { "n;rw;i;wrv:l;iw;ic;wrv:u;iw", "-,-,-,-,true,true,-,false," },
+    { "n;rw;i;wrv:t;iw;ic;wrv:u;iw", "-,-,-,true,true,true,-,false," },
+    { "n;rw;i;wrv:w:0;iw;ic", "-,-,-,!InterruptedException,false,false," },
+    { "n;rw;i;rlv:w:0;ir;ic", "-,-,-,!InterruptedException,false,false," },
+};
+
+/**
+ * Every row of the table above, asked of this lock in the order java was asked.
+ * The table was printed by a java program that put the very same questions to
+ * java.util.concurrent.locks.StampedLock itself, so a row that disagrees is a
+ * place where this lock and that one part company.
+ */
+TEST(StampedLockTest, WhatJavaAnswersToEachOfTheseQuestions)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_LOCK) /
+            sizeof(JAVA_ANSWERED_OF_A_LOCK[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfALock(JAVA_ANSWERED_OF_A_LOCK[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_LOCK[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_LOCK[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_A_LOCK[i].answers;
+    }
+}
+
+
+/**
+ * Whether one certain thread is waiting, asked of the two locks this one hands
+ * out while a thread of our own is waiting for the one that is written with.
+ */
+TEST(StampedLockTest, WhetherAThreadIsWaitingIsAskedOfTheTwoLocksItHandsOut)
+{
+    static AutoPtr<ILock> sWriting;
+    static Boolean sGotIn = false;
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            sWriting->Lock();
+            sGotIn = true;
+            sWriting->Unlock();
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<IStampedLock> lock = NewStampedLock();
+    ASSERT_NE(nullptr, lock.Get());
+    AutoPtr<IReadWriteLock> pair;
+    AutoPtr<ILock> reading;
+    AutoPtr<ILock> writing;
+    ASSERT_EQ(NOERROR, lock->AsReadWriteLock(pair));
+    ASSERT_EQ(NOERROR, pair->ReadLock(reading));
+    ASSERT_EQ(NOERROR, pair->WriteLock(writing));
+    sWriting = writing;
+    sGotIn = false;
+
+    Boolean queued = true;
+    EXPECT_EQ(NOERROR, writing->HasQueuedThreads(queued));
+    EXPECT_FALSE(queued) << "nobody has asked for it yet";
+
+    EXPECT_EQ(NOERROR, writing->Lock());
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    for (Integer i = 0; i < 500 && !queued; i++) {
+        Thread::Sleep(10, 0);
+        EXPECT_EQ(NOERROR, writing->HasQueuedThreads(queued));
+    }
+    ASSERT_TRUE(queued) << "the thread did not come to wait";
+
+    AutoPtr<como::core::IThread> self;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread(&self));
+
+    // The thread that waits is answered as waiting, and by either of the two:
+    // it is one and the same lock they are the pair of.
+    EXPECT_EQ(NOERROR, writing->HasQueuedThread(waiter.Get(), queued));
+    EXPECT_TRUE(queued);
+    EXPECT_EQ(NOERROR, reading->HasQueuedThread(waiter.Get(), queued));
+    EXPECT_TRUE(queued);
+
+    // This one holds it, so it is not waiting for it.
+    EXPECT_EQ(NOERROR, writing->HasQueuedThread(self, queued));
+    EXPECT_FALSE(queued);
+
+    // Nothing at all is not a thread anybody can be asked about.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            writing->HasQueuedThread(nullptr, queued));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            reading->HasQueuedThread(nullptr, queued));
+
+    EXPECT_EQ(NOERROR, writing->Unlock());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_TRUE(sGotIn);
+
+    // Having been given it, it is not waiting for it any more.
+    EXPECT_EQ(NOERROR, writing->HasQueuedThread(waiter.Get(), queued));
+    EXPECT_FALSE(queued);
+}
+
+/**
+ * What the two locks this one hands out say about waiting, and about how much
+ * this thread holds while another thread holds it too.
+ */
+TEST(StampedLockTest, WhatTheTwoLocksItHandsOutSayOfWaitingAndOfHowMuchIsHeld)
+{
+    static AutoPtr<ILock> sReading;
+    static Boolean sHolding = false;
+
+    class Reader
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            sReading->Lock();
+            sHolding = true;
+            while (sHolding) {
+                Thread::Sleep(10, 0);
+            }
+            sReading->Unlock();
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<IStampedLock> lock = NewStampedLock();
+    ASSERT_NE(nullptr, lock.Get());
+    AutoPtr<IReadWriteLock> pair;
+    AutoPtr<ILock> reading;
+    AutoPtr<ILock> writing;
+    ASSERT_EQ(NOERROR, lock->AsReadWriteLock(pair));
+    ASSERT_EQ(NOERROR, pair->ReadLock(reading));
+    ASSERT_EQ(NOERROR, pair->WriteLock(writing));
+    sReading = reading;
+    sHolding = false;
+
+    // Nothing is held yet: not by this thread, and not by anybody.
+    Integer held = -1;
+    EXPECT_EQ(NOERROR, reading->GetHoldCount(held));
+    EXPECT_EQ(0, held);
+    Boolean byThisThread = true;
+    EXPECT_EQ(NOERROR, reading->IsHeldByCurrentThread(byThisThread));
+    EXPECT_FALSE(byThisThread);
+    EXPECT_EQ(NOERROR, writing->IsHeldByCurrentThread(byThisThread));
+    EXPECT_FALSE(byThisThread);
+
+    // This thread takes it twice with the view, which is not reentrant, so it
+    // holds it twice and has to let it go twice.
+    EXPECT_EQ(NOERROR, reading->Lock());
+    EXPECT_EQ(NOERROR, reading->Lock());
+    EXPECT_EQ(NOERROR, reading->GetHoldCount(held));
+    EXPECT_EQ(2, held);
+    Integer readers = -1;
+    EXPECT_EQ(NOERROR, lock->GetReadLockCount(readers));
+    EXPECT_EQ(2, readers);
+
+    // Another thread reads with it at the same time: what is counted for this
+    // thread stays at two, and what is counted for everyone goes to three.
+    AutoPtr<Reader> reader = new Reader();
+    reader->Constructor();
+    ASSERT_EQ(NOERROR, reader->Start());
+    for (Integer i = 0; i < 500 && !sHolding; i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sHolding) << "the thread did not come to read";
+
+    EXPECT_EQ(NOERROR, reading->GetHoldCount(held));
+    EXPECT_EQ(2, held);
+    EXPECT_EQ(NOERROR, lock->GetReadLockCount(readers));
+    EXPECT_EQ(3, readers);
+    byThisThread = false;
+    EXPECT_EQ(NOERROR, reading->IsHeldByCurrentThread(byThisThread));
+    EXPECT_TRUE(byThisThread);
+    EXPECT_EQ(NOERROR, writing->IsHeldByCurrentThread(byThisThread));
+    EXPECT_FALSE(byThisThread);
+
+    // Writing is kept out while it is held by anybody at all.
+    Boolean taken = true;
+    EXPECT_EQ(NOERROR, writing->TryLock(&taken));
+    EXPECT_FALSE(taken);
+
+    // No condition is one of theirs: this lock makes none at all, so whatever
+    // anybody could hand here is one of another's.
+    AutoPtr<IReadWriteLock> elsewhere;
+    ASSERT_EQ(NOERROR, CReentrantReadWriteLock::New(IID_IReadWriteLock,
+            (IInterface**)&elsewhere));
+    AutoPtr<ILock> theirWriting;
+    ASSERT_EQ(NOERROR, elsewhere->WriteLock(theirWriting));
+    AutoPtr<ICondition> theirs;
+    ASSERT_EQ(NOERROR, theirWriting->NewCondition(theirs));
+    ASSERT_TRUE(nullptr != theirs.Get());
+
+    Boolean waiting = false;
+    Integer length = -1;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            reading->HasWaiters(theirs, waiting));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            writing->HasWaiters(theirs, waiting));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            reading->GetWaitQueueLength(theirs, length));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            writing->GetWaitQueueLength(theirs, length));
+
+    // Nothing at all is not a condition anybody can be asked about.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            reading->HasWaiters(nullptr, waiting));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            writing->GetWaitQueueLength(nullptr, length));
+
+    sHolding = false;
+    ASSERT_EQ(NOERROR, reader->Join(10000));
+
+    EXPECT_EQ(NOERROR, reading->Unlock());
+    EXPECT_EQ(NOERROR, reading->Unlock());
+    EXPECT_EQ(NOERROR, reading->GetHoldCount(held));
+    EXPECT_EQ(0, held);
+    EXPECT_EQ(NOERROR, lock->GetReadLockCount(readers));
+    EXPECT_EQ(0, readers);
 }
 
 ECode Main(Array<String>& args)
