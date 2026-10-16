@@ -154,7 +154,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 31 | 部分迁移 | 本轮（第二十三批）：9 例，逐值对照 Android 那份 java.text.MessageFormat；修掉 GetHashCode（§5.16），见 §6.4 |
 | CSimpleTimeZone | SimpleTimeZoneTest | 24 | 8 | 部分迁移 | 本轮 2 例（766 行真值：十七个区各自的说法、十二个时刻、转换那一瞬与它前一毫秒、被拒的规则）；修掉一处，见 §5.27，逐值对照见 §6.12 |
-| CGregorianCalendar | GregorianCalendarTest | 24 | 19 | 尚未迁移 |  |
+| CGregorianCalendar | GregorianCalendarTest | 24 | 20 | 部分迁移 | 本轮 1 例（4076 行真值：七种构造器、十七个字段逐个问、add/roll 全字段 × 七种量、闰年与改革那天的两侧、各字段的宽窄边界、克隆与相互比较、被拒的写法）；没抓到缺陷，见 §6.13 |
 | CFormatter | FormatterTest | 24 | 16 | 尚未迁移 |  |
 | CInetAddress | InetAddressTest | 21 | 9 | 尚未迁移 |  |
 | COutputStreamWriter | OutputStreamWriterTest | 21 | 14 | 尚未迁移 |  |
@@ -2178,6 +2178,58 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
 **没迁的**：`SimpleTimeZoneTest` 里那几条靠 `GregorianCalendar` 反推的（要
 `CGregorianCalendar` 与 `SimpleTimeZone` 联调，属另一个类）；`clone` 与序列化
 （`ICloneable` / `ISerializable` 未接）。
+
+### 6.13 CGregorianCalendar 与 Android 那份 java.util.GregorianCalendar 的逐值对照（本轮）
+
+**第十二台真值机（第十一台那台扩出来的）**：在 `and13` 里再加两个类 ——
+`java/util/Calendar.java`（`GregorianCalendar` 的父类）与
+`java/util/GregorianCalendar.java` —— 换 package 名，另加三个桩与两处删改：
+- `libcore.icu.LocaleData`：只有 `setWeekCountData` 走得到（每个 Calendar 一进门就问
+  一周从哪天起、第一周最少几天），所以它**必须给出数而不是抛异常**。桩按 CLDR 给：
+  US/CA/JP/KR/CN/TW/BR/MX/IN 是周日 + 1 天，其余是周一 + 4 天。本库的
+  `Calendar::SetWeekCountData` 走的是 icu4c（`ICU.cpp:1156` 的
+  `cal->getFirstDayOfWeek()`），五个 locale（en_US / fr_FR / zh_CN / ja_JP / en_GB）
+  逐个问过，两边一致。
+- `sun.util.locale.provider.CalendarDataUtility`：改写成 `and13.stub` 下同名类（JDK 里
+  有这个包，自己建会撞模块）。只被 `getDisplayName(s)` 走到，而那些名字在 ICU 里，
+  桩一律抛异常，探针也从不问。
+- `libcore.util.ZoneInfo`：`GregorianCalendar` 有两处 `if (tz instanceof ZoneInfo)`。
+  桩要 `extends and13.java.util.TimeZone`（拷过来的那一份，否则类型对不上），它从来
+  不被实例化，所以那两处的 instanceof 恒为假、走的是普通 `TimeZone` 那一支。
+- `sun.util.calendar` 那十个文件里的 `java.util.TimeZone` 要一并换成
+  `and13.java.util.TimeZone` —— 第十一台只用到 `NO_TIMEZONE`（就是 null）所以没露出来，
+  这里要把真的时区交给日历才撞上。`SimpleTimeZone` 里那两处
+  `(java.util.TimeZone) null` 跟着改。
+- 删掉 `toZonedDateTime()`、`from(ZonedDateTime)`（要 JDK 的 `ZoneId`/`Instant`，而这台
+  机器的 `TimeZone` 是拷过来的那一份）与 `Calendar.toInstant()`。
+- `IoUtils.readFileAsString` 从「抛异常」改成答 `"GMT"`：`TimeZone.getDefaultRef()` 读
+  的就是它，于是**这台机器的默认时区恒为 GMT**，不随主机变；探针要用哪个时区都自己
+  交给日历（`TimeZone.getTimeZone` 会去查主机的时区数据库，那里两边不一样）。
+
+**怎么问的（4076 行）**：七种构造器（只给时区 / 时区+locale / 年月日 / 年月日时分 /
+年月日时分秒 / 默认时区 / 默认时区+locale）搭出 15 个基础日历，每个问十七个字段、
+时刻、以及每个字段的 `getActualMaximum` / `getActualMinimum` / `getGreatestMinimum` /
+`getLeastMaximum` / `getMaximum` / `getMinimum`（含 1582 年改革那天的两侧与把改革日
+挪到 1600 年之后）；`add` 与 `roll` 对十五个字段各七种量（`roll(field, up)` 两种），
+另有在改革那一瞬前后的同一套；二十个年份的闰年（改革前后各问一遍）；九个字段在八个
+基点上的宽窄边界；`before` / `after` 五个时刻、`getWeekYear` / `getWeeksInWeekYear`、
+`clone` 之后逐字段、`equals` 与 `compareTo` 五对；`clear` 与 `isSet`；以及越界字段
+（`-1`、`17`、`20`）在宽松与严格两种语气下的拒答。
+
+**两个坑**：(1) **只给时区（或什么都不给）的构造器，日历停在「现在」** —— 先 `set(y,m,d)`
+  再问分秒，答案里就混进这台主机的挂钟。探针在构造之后先说一句 `setTimeInMillis(0)`，
+  并且**这句话要写进 spec**（被测那一侧也照说），否则真值与实现的时刻各差一个挂钟。
+(2) `getActualMaximum` 在越界字段上的那句范围检查**不在 `GregorianCalendar.cpp:1045**
+  —— 拒答来自 `Calendar::Get` / `Calendar::GetLeastMaximum` 那一层，改前一处是等价
+  变异，改 `Calendar.cpp` 才转红。
+
+**没抓到缺陷**：4076 行逐条相同。13 组变异里 12 组转红；剩下一组是
+「`Clear(field)` 不清 `mFields[field]`」—— 那一位随后会被重算，本来就看不出来。
+
+**没迁的（不是缺陷，是这一层判不了）**：`hashCode`（两边都是对象自己的哈希，没有
+  按值算过的东西可比）、`toString`（格式本来就不是同一个）、只给默认时区的那两个
+  构造器的**时刻**（真值机那一侧恒为 GMT，本库取主机的时区，只问字段不问时刻）。
+  见 §8.9。
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2371,6 +2423,16 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
     `SimpleTimeZone` 数日子全在它上面（`AbstractCalendar.getNthDayOfWeek`、
     `BaseCalendar.getFixedDate`），而它自己是纯 Java、换 package 名就能编。
 
+11. **`CGregorianCalendar` 的真值机搭得起来（本轮第十二台，见 §6.13）**：在第十一台
+    那套 `sun.util.calendar` 之上再加 `Calendar.java` 与 `GregorianCalendar.java` 两个
+    类（换 package 名），另配三个桩 —— `libcore.icu.LocaleData`（**要给出数**：一周从
+    哪天起、第一周最少几天，每个 Calendar 一进门就问）、`libcore.util.ZoneInfo`
+    （只为那两处 `instanceof`，从来不实例化）、`CalendarDataUtility`（改放到自己一个
+    包里，只为 `getDisplayName` 那种 ICU 名字）。**关键是父类也要拷过来**：
+    `GregorianCalendar` 的地基全在 `Calendar.java` 里（字段表、`Complete`、
+    `ComputeFields` 的调度）。`sun.util.calendar` 里的 `java.util.TimeZone` 要一并
+    换成拷过来的那一份。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 1. **七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**：
@@ -2444,6 +2506,15 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
    「默认时区在运行中被改过」才走到那个分支（`tz != cdate.getZone()`），既有 testDate 15 例
    一次都没进去过，所以本轮只记不改。
 
+9. **`CGregorianCalendar` 有三处不是缺陷但真值机判不了（本轮，都只记）**：
+   (1) `hashCode` —— Android 的 `Calendar` 与 `GregorianCalendar` 都没有按值重写它
+   （交回对象自己的哈希），本库同理，没有可比的东西；(2) `toString` —— 两边格式本来
+   就不是同一个，照它比对没有意义；(3) **`new GregorianCalendar()` 与
+   `new GregorianCalendar(Locale)` 这两个用默认时区的构造器，它们的「时刻」** ——
+   真值机那一侧把默认时区钉成 GMT（否则真值随主机变），而本库取的是主机的时区
+   （这台机上是 Asia/Shanghai），同一个挂钟在两边是不同的毫秒。所以那两个构造器只
+   问字段（字段两边一样），不问时刻。
+
 ## 9. 回归基线
 
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
@@ -2503,6 +2574,10 @@ testURI 21/21。
 **2026-10-15（第二十九批，CPrintWriter）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3046** 例（本轮 +7：printwriter 12→19。上一轮是 3039）。testPrintWriter 19/19（上一轮 12）
 **2026-10-15（第三十批，CDate 与 CStack）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3053** 例（本轮 +7：date 9→15、stack 11→12。上一轮是 3046）。testDate 15/15（上一轮 9）、testStack 12/12（上一轮 11）
 **2026-10-16（第三十一批，CSimpleTimeZone）**：223 二进制 / 221 passed / 0 failed /
+**2026-10-16（第三十二批，CGregorianCalendar）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3056** 例（本轮 +1：gregoriancalendar 19→20。上一轮是 3055）。
+testGregorianCalendar 20/20（上一轮 19）。本轮没抓到缺陷。
 2 skipped / **3055** 例（本轮 +2：simpletimezone 6→8。上一轮是 3053）。
 testSimpleTimeZone 8/8（上一轮 6）
+
 
