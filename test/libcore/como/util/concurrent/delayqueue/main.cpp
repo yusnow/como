@@ -56,6 +56,8 @@
 #include "como.util.concurrent.IDelayed.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
+#include <mutex>
+#include <thread>
 #include <como/core/CoreUtils.h>
 #include <como/core/SyncObject.h>
 #include <como/core/Thread.h>
@@ -1000,6 +1002,754 @@ TEST(CDelayQueueTest, SeveralThreadsPuttingInAtOnce)
 
     Integer size = -1;
     EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.DelayQueue answers to one thread that asks
+// everything there is to ask, and the same questions asked of this queue.
+//
+//   n   make one that holds nothing     nc:V:D,V:D  make one holding those
+//
+// What goes in is V, a whole number, coming due in D milliseconds; D may be
+// less than nothing, and then it has already come due. Two of them are never
+// made to come due at the very same instant, because the order of those is
+// nobody's to say.
+//
+//   a:V:D Add(V)     o:V:D Offer(V)    pu:V:D Put(V)    of:V:D:MS Offer(V, MS)
+//   p   Poll()       pt:MS Poll(MS)    t   Take()
+//   k   Peek()       e   Element()     rm  Remove()
+//   r:V Remove(V)    c:V Contains(V)   cn  Contains(nothing)  rn Remove(nothing)
+//   sz  GetSize()    ie  IsEmpty()     rc  RemainingCapacity()
+//   ta  ToArray()    it  GetIterator() cl  Clear()
+//   dt  DrainTo(a new list)            dtm:N  DrainTo(a new list, N)
+//   w:MS let MS go by                  i   interrupt   ic  is it still there
+//
+// What is answered: the thing that came out is written down; ~ is what "there
+// was nothing" looks like; true and false are themselves; - is what a call
+// answers that gives nothing back; and !Name is what a refusal is called in
+// java.
+//--------------------------------------------------------------------------
+
+/** The name java would have called it, so that the two tables read alike. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    if (ec == como::core::E_ILLEGAL_STATE_EXCEPTION) {
+        return String("IllegalStateException");
+    }
+    if (ec == como::core::E_INTERRUPTED_EXCEPTION) {
+        return String("InterruptedException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    if (ec == como::core::E_CLASS_CAST_EXCEPTION) {
+        return String("ClassCastException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    return String::Format("%d", ec);
+}
+
+namespace {
+
+/**
+ * What is put into the queue: a thing that comes due at a time of its own, and
+ * that is equal to another carrying the same number - the way the java probe
+ * writes a little class of its own, so that what the two are asked about is the
+ * same thing.
+ */
+class Thing
+    : public SyncObject
+    , public IDelayed
+{
+public:
+    Thing(
+        /* [in] */ Integer value,
+        /* [in] */ Long millis)
+        : mValue(value)
+        , mEnd(NanosByNow() + millis * 1000000LL)
+    {}
+
+    COMO_INTERFACE_DECL();
+
+    ECode GetDelay(
+        /* [in] */ ITimeUnit* unit,
+        /* [out] */ Long& delay) override
+    {
+        if (nullptr == unit) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        AutoPtr<ITimeUnit> nanos = NewUnit(ITimeUnit::NANOSECONDS);
+        return unit->Convert(mEnd - NanosByNow(), nanos, delay);
+    }
+
+    ECode CompareTo(
+        /* [in] */ IInterface* other,
+        /* [out] */ Integer& result) override
+    {
+        Thing* that = (Thing*)IDelayed::Probe(other);
+        if (nullptr == that) {
+            return E_CLASS_CAST_EXCEPTION;
+        }
+        result = (mEnd < that->mEnd) ? -1 : ((mEnd == that->mEnd) ? 0 : 1);
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* other,
+        /* [out] */ Boolean& result) override
+    {
+        Thing* that = (Thing*)IDelayed::Probe(other);
+        result = (nullptr != that) && (that->mValue == mValue);
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = mValue;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& desc) override
+    {
+        desc = String::Format("%d", mValue);
+        return NOERROR;
+    }
+
+    Integer mValue;
+
+    Long mEnd;
+
+private:
+    static Long NanosByNow()
+    {
+        return (Long)std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count();
+    }
+};
+
+COMO_INTERFACE_IMPL_1(Thing, SyncObject, IDelayed);
+
+}  // namespace
+
+static AutoPtr<IInterface> ThingComingDueIn(
+    /* [in] */ Integer value,
+    /* [in] */ Long millis)
+{
+    AutoPtr<Thing> thing = new Thing(value, millis);
+    return static_cast<IDelayed*>(thing.Get());
+}
+
+/** The number a thing carries, or -1 when there is no thing at all. */
+static Integer NumberOf(
+    /* [in] */ IInterface* obj)
+{
+    Thing* thing = (Thing*)IDelayed::Probe(obj);
+    return (nullptr == thing) ? -1 : thing->mValue;
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        out += String("!") + NameOfWhatWentWrong(ec);
+    }
+    else {
+        out += String("-");
+    }
+    out += String(",");
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ Boolean b)
+{
+    out += (b ? String("true,") : String("false,"));
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer n)
+{
+    out += String::Format("%d", n) + String(",");
+}
+
+/** What came out of the queue: the number it carries, or ~ for nothing at all. */
+static void AppendWhatCameOut(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* got)
+{
+    if (nullptr == got) {
+        out += String("~,");
+    }
+    else {
+        AppendHowMany(out, NumberOf(got));
+    }
+}
+
+/** The number written after the last colon of a step. */
+static Integer NumberIn(
+    /* [in] */ const String& step)
+{
+    return atoi(step.Substring(step.LastIndexOf(":") + 1, step.GetLength()).string());
+}
+
+/** A thing named by a step such as o:3:50 or o:3:-1. */
+static AutoPtr<IInterface> ThingIn(
+    /* [in] */ const String& step)
+{
+    // The number is between the first colon and the second: a:V:D. The tag may
+    // be two letters or three, so the first colon is what says where it begins.
+    Integer first = step.IndexOf(":", step.IndexOf(":") + 1);
+    Integer value = atoi(step.Substring(step.IndexOf(":") + 1, first).string());
+    Long millis = (Long)atoll(
+            step.Substring(first + 1, step.GetLength()).string());
+    return ThingComingDueIn(value, millis);
+}
+
+/** What a walk over the whole queue sees, in the order it is walked. */
+static void AppendTheWholeOfIt(
+    /* [in] */ String& out,
+    /* [in] */ IIterator* it)
+{
+    String said;
+    Boolean next = false;
+    while (SUCCEEDED(it->HasNext(next)) && next) {
+        AutoPtr<IInterface> e;
+        if (FAILED(it->Next(e))) {
+            break;
+        }
+        if (said.GetLength() > 0) {
+            said += String(" ");
+        }
+        said += String::Format("%d", NumberOf(e));
+    }
+    out += (0 == said.GetLength()) ? String("~,") : said + String(",");
+}
+
+/** Asks the queue everything the row asks, and answers the way java did. */
+static String AskOfADelayQueue(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IBlockingQueue> queue;
+    AutoPtr<IQueue> asQueue;
+    AutoPtr<ICollection> asCollection;
+    AutoPtr<ITimeUnit> millis;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n")) {
+            queue = NewQueue();
+            asQueue = IQueue::Probe(queue);
+            asCollection = ICollection::Probe(queue);
+            out += String("-,");
+            continue;
+        }
+        else if (step.StartsWith("nc:")) {
+            // Made holding what the collection walks: the things and the times
+            // they come due are written after the tag.
+            AutoPtr<IInterface> list;
+            CArrayList::New(IID_IArrayList, (IInterface**)&list);
+            AutoPtr<ICollection> held = ICollection::Probe(list);
+            String each = step.Substring(3, step.GetLength());
+            Integer at = 0;
+            while (at <= each.GetLength()) {
+                Integer comma = each.IndexOf(",", at);
+                if (comma < 0) {
+                    comma = each.GetLength();
+                }
+                String one = each.Substring(at, comma);
+                at = comma + 1;
+                if (one.GetLength() == 0) {
+                    continue;
+                }
+                Integer first = one.IndexOf(":");
+                Boolean changed = false;
+                held->Add(ThingComingDueIn(
+                        atoi(one.Substring(0, first).string()),
+                        (Long)atoll(one.Substring(first + 1,
+                                one.GetLength()).string())), &changed);
+            }
+            queue = NewQueue(held);
+            asQueue = IQueue::Probe(queue);
+            asCollection = ICollection::Probe(queue);
+            out += String("-,");
+            continue;
+        }
+
+        if (nullptr == millis) {
+            millis = NewMilliseconds();
+        }
+
+        if (step.StartsWith("w:")) {
+            Thread::Sleep(NumberIn(step), 0);
+            out += String("-,");
+        }
+        else if (step.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = asCollection->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = asCollection->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, empty);
+            }
+        }
+        else if (step.Equals("rc")) {
+            Integer room = -1;
+            ECode ec = queue->RemainingCapacity(room);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, room);
+            }
+        }
+
+        // Putting in
+        else if (step.StartsWith("a:")) {
+            Boolean changed = false;
+            ECode ec = asQueue->Add(ThingIn(step), &changed);
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.StartsWith("o:")) {
+            Boolean changed = false;
+            ECode ec = asQueue->Offer(ThingIn(step), &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.StartsWith("pu:")) {
+            AppendWhatCameOfIt(out, queue->Put(ThingIn(step)));
+        }
+        else if (step.StartsWith("of:")) {
+            // The step carries two numbers: the thing it is given, and how long
+            // it may wait. Only the last is the time.
+            Integer at = step.IndexOf(":", 3);
+            AutoPtr<IInterface> thing = ThingComingDueIn(
+                    atoi(step.Substring(3, at).string()),
+                    (Long)atoll(step.Substring(
+                            step.LastIndexOf(":") + 1,
+                            step.GetLength()).string()));
+            Boolean changed = false;
+            ECode ec = queue->Offer(thing, NumberIn(step), millis, &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("an")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, asQueue->Add(nullptr, &changed));
+        }
+        else if (step.Equals("on")) {
+            Boolean changed = false;
+            ECode ec = asQueue->Offer(nullptr, &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("pun")) {
+            AppendWhatCameOfIt(out, queue->Put(nullptr));
+        }
+
+        // Taking out
+        else if (step.Equals("p")) {
+            AutoPtr<IInterface> got;
+            ECode ec = asQueue->Poll(got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.StartsWith("pt:")) {
+            AutoPtr<IInterface> got;
+            ECode ec = queue->Poll(NumberIn(step), millis, got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("t")) {
+            AutoPtr<IInterface> got;
+            ECode ec = queue->Take(got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("rm")) {
+            AutoPtr<IInterface> got;
+            ECode ec = asQueue->Remove(&got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.StartsWith("r:")) {
+            Boolean gone = false;
+            ECode ec = asCollection->Remove(
+                    ThingComingDueIn(NumberIn(step), 0), &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+        else if (step.Equals("rn")) {
+            Boolean gone = false;
+            ECode ec = asCollection->Remove(nullptr, &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+
+        // Looking at it without taking anything out
+        else if (step.Equals("k")) {
+            AutoPtr<IInterface> got;
+            ECode ec = asQueue->Peek(got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("e")) {
+            AutoPtr<IInterface> got;
+            ECode ec = asQueue->Element(got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.StartsWith("c:")) {
+            Boolean there = false;
+            ECode ec = asCollection->Contains(
+                    ThingComingDueIn(NumberIn(step), 0), there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.Equals("cn")) {
+            Boolean there = false;
+            ECode ec = asCollection->Contains(nullptr, there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+
+        // The whole of it, and a walk over it
+        else if (step.Equals("ta")) {
+            Array<IInterface*>* held = nullptr;
+            ECode ec = asCollection->ToArray(&held);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                Array<IInterface*> all2;
+                if (nullptr != held) {
+                    all2 = *held;
+                    delete held;
+                }
+                String said;
+                for (Integer i = 0; i < all2.GetLength(); i++) {
+                    if (said.GetLength() > 0) {
+                        said += String(" ");
+                    }
+                    said += String::Format("%d", NumberOf(all2[i]));
+                }
+                out += (0 == said.GetLength()) ? String("~,") : said + String(",");
+            }
+        }
+        else if (step.Equals("it")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = asCollection->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendTheWholeOfIt(out, walk);
+            }
+        }
+        else if (step.Equals("cl")) {
+            AppendWhatCameOfIt(out, asCollection->Clear());
+        }
+        else if (step.Equals("dt") || step.StartsWith("dtm:")) {
+            AutoPtr<IInterface> sink;
+            CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+            AutoPtr<ICollection> into = ICollection::Probe(sink);
+            Integer moved = -1;
+            ECode ec = step.Equals("dt") ? queue->DrainTo(into, &moved)
+                    : queue->DrainTo(into, NumberIn(step), &moved);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, moved);
+            }
+        }
+
+        else if (step.Equals("i")) {
+            AutoPtr<como::core::IThread> self;
+            ECode ec = Thread::GetCurrentThread(&self);
+            if (SUCCEEDED(ec) && (nullptr != self)) {
+                ec = self->Interrupt();
+            }
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.Equals("ic")) {
+            // Asked without taking the interrupt away: java's isInterrupted
+            // leaves it standing, and this table asks it more than once.
+            AutoPtr<como::core::IThread> self2;
+            Boolean standing = false;
+            ECode ec2 = Thread::GetCurrentThread(&self2);
+            if (SUCCEEDED(ec2) && (nullptr != self2)) {
+                ec2 = self2->IsInterrupted(standing);
+            }
+            if (FAILED(ec2)) {
+                AppendWhatCameOfIt(out, ec2);
+            }
+            else {
+                AppendWhatCameOfIt(out, standing);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnsweredOfADelayQueue
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfADelayQueue JAVA_ANSWERED_OF_A_DELAY_QUEUE[] = {
+    { "n;sz;rc;ie", "-,0,2147483647,true," },
+    { "n;p;pt:0;pt:10;k;sz", "-,~,~,~,~,0," },
+    { "n;e;rm;ta;it;cl;sz", "-,!NoSuchElementException,!NoSuchElementException,~,~,-,0," },
+    { "n;r:1;c:1;cn;rn;sz", "-,false,false,false,false,0," },
+    { "n;dt;sz", "-,0,0," },
+    { "nc:1:-1;sz;ta;p;sz", "-,1,1,1,0," },
+    { "nc:1:-1,2:-1;sz;ta;p;p;sz;ie", "-,2,1 2,1,2,0,true," },
+    { "nc:1:50,2:100;sz;ta;k;p;sz", "-,2,1 2,1,~,2," },
+    { "n;o:1:-1;sz;ie;k;p;sz;ie", "-,true,1,false,1,1,0,true," },
+    { "n;a:1:-1;sz;ta", "-,-,1,1," },
+    { "n;pu:1:-1;sz;ta", "-,-,1,1," },
+    { "n;of:1:-1:0;sz;ta", "-,true,1,1," },
+    { "n;of:1:-1:10;sz;ta", "-,true,1,1," },
+    { "n;o:1:-1;o:2:-1;sz;ta;k;p;ta;k;p;ta;sz", "-,true,true,2,1 2,1,1,2,2,2,~,0," },
+    { "n;o:1:50;k;sz;p;k;sz", "-,true,1,1,~,1,1," },
+    { "n;o:1:1000;o:2:-1;k;sz;p;ta", "-,true,true,2,2,2,1," },
+    { "n;o:1:1000;k;sz;ie;ta;it;c:1", "-,true,1,1,false,1,1,true," },
+    { "n;on;sz", "-,!NullPointerException,0," },
+    { "n;an;sz", "-,!NullPointerException,0," },
+    { "n;pun;sz", "-,!NullPointerException,0," },
+    { "n;o:2:1000;o:1:50;o:3:500;ta;k;sz", "-,true,true,true,1 2 3,1,3," },
+    { "n;o:3:1000;o:1:50;o:2:500;k;p;ta;k", "-,true,true,true,1,~,1 3 2,1," },
+    { "n;o:1:50;o:2:1000;k;sz;w:400;k;p;ta;sz", "-,true,true,1,2,-,1,1,2,1," },
+    { "n;o:1:1000;o:2:2000;w:400;k;sz;p;sz;ta", "-,true,true,-,1,2,~,2,1 2," },
+    { "n;o:1:1000;o:2:-1;w:400;ta;p;p;sz;ie", "-,true,true,-,2 1,2,~,1,false," },
+    { "n;o:1:1000;c:1;r:1;sz;c:1;ta", "-,true,true,true,0,false,~," },
+    { "n;o:1:1000;o:2:50;r:1;ta;sz;k", "-,true,true,true,2,1,2," },
+    { "n;o:1:-1;o:2:1000;c:2;r:2;ta", "-,true,true,true,true,1," },
+    { "n;o:1:-1;r:3;sz;ta", "-,true,false,1,1," },
+    { "n;c:1;r:1", "-,false,false," },
+    { "n;o:1:-1;o:2:-1;dt;sz;ie;ta", "-,true,true,2,0,true,~," },
+    { "n;o:1:1000;dt;sz;ta", "-,true,0,1,1," },
+    { "n;o:1:-1;o:2:1000;dt;sz;ta", "-,true,true,1,1,2," },
+    { "n;o:1:-1;o:2:-1;o:3:-1;dtm:2;sz;ta", "-,true,true,true,2,1,3," },
+    { "n;o:1:-1;dtm:0;sz;ta", "-,true,0,1,1," },
+    { "n;o:1:-1;dtm:-1;sz;ta", "-,true,0,1,1," },
+    { "n;o:1:-1;o:2:1000;w:400;dt;sz;ta", "-,true,true,-,1,1,2," },
+    { "n;pt:0;sz", "-,~,0," },
+    { "n;pt:10;sz", "-,~,0," },
+    { "n;o:1:50;pt:0;sz;pt:400;sz;ie", "-,true,~,1,1,0,true," },
+    { "n;o:1:1000;pt:10;sz;ta", "-,true,~,1,1," },
+    { "n;pt:-5;sz", "-,~,0," },
+    { "n;o:1:-1;t;sz;ie", "-,true,1,0,true," },
+    { "n;o:1:-1;o:2:50;t;ta;pt:400;ta;sz", "-,true,true,1,2,2,~,0," },
+    { "n;i;t;ic", "-,-,!InterruptedException,false," },
+    { "n;o:1:-1;i;p;ic;ic;p;ic", "-,true,-,1,true,true,~,true," },
+    { "n;i;pt:0;ic", "-,-,!InterruptedException,false," },
+    { "n;o:1:-1;o:2:1000;i;pt:0;ic;sz", "-,true,true,-,!InterruptedException,false,2," },
+    { "n;i;pt:10;ic", "-,-,!InterruptedException,false," },
+    { "n;i;p;k;sz;ic", "-,-,~,~,0,true," },
+    { "n;i;o:1:-1;sz;ic;p;ic", "-,-,true,1,true,1,true," },
+    { "n;i;rm;ic", "-,-,!NoSuchElementException,true," },
+    { "n;i;e;ic", "-,-,!NoSuchElementException,true," },
+    { "n;o:1:-1;i;t;ic;sz", "-,true,-,!InterruptedException,false,1," },
+    { "n;i;dt;sz;ic", "-,-,0,0,true," },
+    { "n;i;cl;sz;ic", "-,-,-,0,true," },
+    { "n;o:2:1000;o:1:50;o:3:500;ta;it;sz", "-,true,true,true,1 2 3,1 2 3,3," },
+    { "n;o:1:50;o:2:1000;o:3:500;o:4:-1;ta;it", "-,true,true,true,true,4 1 3 2,4 1 3 2," },
+    { "n;o:1:50;o:2:1000;o:3:500;o:4:-1;p;ta;it", "-,true,true,true,true,4,1 2 3,1 2 3," },
+    { "n;o:1:50;o:2:1000;o:3:500;o:4:-1;dt;ta;it", "-,true,true,true,true,1,1 2 3,1 2 3," },
+    { "n;o:1:50;o:2:1000;o:3:500;o:4:-1;r:2;ta;it", "-,true,true,true,true,true,4 1 3,4 1 3," },
+    { "n;o:1:50;o:2:1000;o:3:500;o:4:-1;cl;sz;ie;ta;it", "-,true,true,true,true,-,0,true,~,~," },
+};
+
+/**
+ * Every row of the table above, asked of this queue in the order java was asked.
+ * The table was printed by a java program that put the very same questions to
+ * java.util.concurrent.DelayQueue itself, so a row that disagrees is a place
+ * where this queue and that one part company.
+ */
+TEST(CDelayQueueTest, WhatJavaAnswersToEachOfTheseQuestions)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_DELAY_QUEUE) /
+            sizeof(JAVA_ANSWERED_OF_A_DELAY_QUEUE[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfADelayQueue(JAVA_ANSWERED_OF_A_DELAY_QUEUE[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_DELAY_QUEUE[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_DELAY_QUEUE[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_A_DELAY_QUEUE[i].answers;
+    }
+}
+
+
+/**
+ * Waiting for what is not there yet: four threads wait on one queue, and when
+ * four things that have come due go in, each of the four is given one. A wake
+ * that went astray would leave a thread waiting for ever.
+ */
+TEST(CDelayQueueTest, EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn)
+{
+    const Integer THREADS = 4;
+
+    static IBlockingQueue* sQueue = nullptr;
+    static std::mutex sGuard;
+    static Integer sGot = 0;
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            AutoPtr<IInterface> got;
+            FAIL_RETURN(sQueue->Take(got));
+            if (nullptr == got) {
+                return E_ILLEGAL_STATE_EXCEPTION;
+            }
+            {
+                std::lock_guard<std::mutex> held(sGuard);
+                sGot++;
+            }
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    sQueue = queue;
+    sGot = 0;
+
+    std::vector<AutoPtr<Thread>> threads;
+    for (Integer t = 0; t < THREADS; t++) {
+        AutoPtr<Waiter> waiter = new Waiter();
+        waiter->Constructor();
+        ASSERT_EQ(NOERROR, waiter->Start());
+        threads.push_back(waiter);
+    }
+
+    // They are waiting: nothing has come due, so nobody has been given
+    // anything.
+    Thread::Sleep(200, 0);
+    {
+        std::lock_guard<std::mutex> held(sGuard);
+        EXPECT_EQ(0, sGot) << "nothing has come due yet";
+    }
+
+    // Four of them, every one of which has come due: four wakes.
+    for (Integer i = 0; i < THREADS; i++) {
+        ASSERT_EQ(NOERROR, queue->Put(ComingDueIn("now", -1)));
+    }
+
+    for (Integer i = 0; i < 500; i++) {
+        {
+            std::lock_guard<std::mutex> held(sGuard);
+            if (THREADS == sGot) {
+                break;
+            }
+        }
+        Thread::Sleep(10, 0);
+    }
+
+    for (Integer t = 0; t < (Integer)threads.size(); t++) {
+        ASSERT_EQ(NOERROR, threads[t]->Join(10000));
+    }
+    EXPECT_EQ(THREADS, sGot) << "each of them was woken and given one";
+
+    // And nothing is left behind for anybody else.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(size));
     EXPECT_EQ(0, size);
 }
 

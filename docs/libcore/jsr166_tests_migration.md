@@ -35,6 +35,7 @@
 | ReentrantReadWriteLockTest.java | 197 |
 | StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
 | LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 15（12 → 15） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
+| DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -150,8 +151,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 66 个文件 | 2155 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **279** | **664** | |
+| 其余 65 个文件 | 2110 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **281** | **697** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -707,6 +708,39 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 `timedOfferFirst`/`timedOfferLast`、两个「带时间的 poll 与另一头的 offer 对上」、
 `blockingPutFirst`。
 
+### 4.21 `DelayQueueTest.java`（45 → 迁 33，不适用 12）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/DQ45.java` → `dq45.txt`，**62 行**，
+`CDelayQueueTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**62 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：等着东西到期的问法只在
+**已经到期**的时候问、带时间地问、或者先中断自己再去问。
+
+**这张表自己的一处难处**：放进去的东西要由队列反过来问它「什么时候到期」与「和另一个是不是
+同一个」，所以两边各写了一个小类，**按它带的那个数字判等、只按到期时刻排序**。也因此表里有
+一条规矩：**两个东西绝不在同一个时刻到期** —— 那种次序谁也说不准。
+
+**「放进去」的操作编码带两个数字**（`o:3:50` = 数字 3、50 毫秒后到期），所以取参数不能一律
+按「最后一个冒号之后」取，也不能写死标签的长度（`o:` 两个字母、`pu:` 三个）—— **本批第一条
+假故障就是这么来的：整张表里放进去的东西全成了数字 0**。
+
+**三条 java 的事实值得单独记**（都不是想当然能写对的）：(1) **`peek()` 答的是「下一个要到期的」
+那一个，不管它到没到期** —— `poll()` 才只答已经到期的；(2) **`size()`、`toArray()`、`iterator()`
+都把还没到期的算在内，而 `drainTo` 只抽已经到期的**；(3) **`poll()` 完全不管中断**，而 `take()`
+与 `poll(时间)` 是「进门先问中断」—— 队列里明明有已经到期的东西也照样答
+`InterruptedException`（java 那两处是 `lock.lockInterruptibly()`，`poll()` 是 `lock.lock()`）。
+
+**真值侧用 `isInterrupted()`（不把中断标志清掉），这一边就得用 `IThread::IsInterrupted()`** ——
+`Thread::Interrupted()` 是**清标志**的那一问，表里 `ic` 问两次时第二次会答假，一眼像实现错了
+（第四十一批那张表里 `ic` 都排在最后，所以当时看不出来）。
+
+两个线程才问得出的另写一例（`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`）：四条线程等在
+一个空队列上，放进四个已经到期的东西，**每条各拿到一个** —— 唤醒丢了一条就有人永远等下去。
+
+**不迁的 12 条**：三个 `addAll*`（`ICollection::AddAll` 这一边没有对应物）、`containsAll`、
+`removeAll`、`retainAll`（同上）、`iteratorRemove`（这一边的走法是「当时那一眼」的快照）、
+`drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、两个 `toArray(T[])`（`ICollection`
+上没有「往我给你的这支数组里填」）、`toString`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -980,6 +1014,31 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 放进/取出不再问中断（各一组）、`RemoveFirstOccurrence` 改成从后往前、剩下的地方不再数
 装着几个、`Contains` 改成比指针、`Pop` 改成从尾取、走一遍改成从尾走到头。
 
+### 6.11 这一轮：`CDelayQueue`，修掉一处「谁先被问」
+
+真值表一落地 62 行里红了 3 行，全是**同一件事**（改后 62/62）：
+
+| # | 位置 | 毛病 | 改后 |
+|---|---|---|---|
+| 1 | `DelayQueue::TakeOut` | 中断检查在循环里，于是 `take()` 在**队列里已经有到期的东西**时先把它取走、根本不问中断；java 是「进门先问」（它的 `take()` 与 `poll(timeout)` 走 `lock.lockInterruptibly()`） | 检查挪到循环之前，一处管住 `take()` 与 `poll(时间)` 两个入口 |
+| 2 | 同上 | `poll(0)` 同样先取走 → 答 1 而不是 `!InterruptedException` | 同上 |
+| 3 | `DelayQueue::Poll()`（无参） | 它传给 `TakeOut` 的 `interruptible` 是 **true**，而 java 的 `poll()` 走 `lock.lock()`，**根本不问中断** | 改成 false |
+
+改法只动两处：`TakeOut` 循环之前加一次「进门先问中断」，以及 `Poll()` 那一处参数。**循环里那次
+检查要留着**（等待途中来的中断由它管）。`Remove()`（无参）走的是 `Poll()`，所以顺带也与 java
+一致了（空队列答 `NoSuchElementException`，不理中断）。
+
+**一条不是缺陷的「测试自己的错」**（白跑一轮，值得记）：真值侧用 `isInterrupted()` **不清标志**，
+这一边的解释器用 `Thread::Interrupted()` **会清标志**，于是同一条 spec 里第二个 `ic` 答假。
+
+**变异 13 组，12 非绿（其中 2 组是「跑不完」：`DelayOf` 一律答已到期、以及负的时间不夹成 0）、
+1 组等价**（`/home/xilong/hd8t/tmp/mut45.py`）。等价那组是「到期判据 `delay <= 0` 改成
+`delay < 0`」—— **纳秒级精度下没有能稳定造出来的「恰好这一瞬到期」**，两边答得一模一样，是
+真等价，不是用例没写够。
+
+转红的 11 组：进门不问中断、`poll()` 改成管中断、`peek()` 一律答没有、`drainTo` 抽没到期的、
+剩下的地方答 0、`contains` 与 `remove` 改成比指针、堆的上滤与下滤各反一次方向、null 不再被拒。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1050,3 +1109,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-16（这一轮：`CLinkedBlockingDeque`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3086** 例（上一轮 3083，正好 +3）。本轮涉及的分项目标：
 `testLinkedBlockingDeque` 15/15（12 → 15）；本批没有改实现。
+
+**2026-10-16（这一轮：`CDelayQueue`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3088** 例（上一轮 3086，正好 +2）。本轮涉及的分项目标：
+`testDelayQueue` 17/17（15 → 17）。

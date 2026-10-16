@@ -224,8 +224,12 @@ ECode DelayQueue::Peek(
 ECode DelayQueue::Poll(
     /* [out] */ AutoPtr<IInterface>& head)
 {
+    // Asked there and then, and taking no notice of an interrupt: what java
+    // answers for poll(), which takes the lock without asking whether the
+    // thread has been interrupted - unlike take() and poll(timeout), which
+    // lock interruptibly and so are ended by one before they do anything.
     Boolean taken = false;
-    return TakeOut(head, true, 0, taken);
+    return TakeOut(head, false, 0, taken);
 }
 
 //---- ICollection -------------------------------------------------------
@@ -501,6 +505,14 @@ ECode DelayQueue::TakeOut(
     if (timed) {
         deadline = std::chrono::steady_clock::now()
                 + std::chrono::nanoseconds(nanos);
+    }
+
+    // An interrupt that came before the wait ends it, the way java's own
+    // answers: take() and poll(timeout) lock interruptibly, so an interrupt
+    // standing before they begin is answered before anything else, even before
+    // a queue that already holds something which has come due.
+    if (interruptible && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
     }
 
     std::unique_lock<std::mutex> guard(mMutex);
