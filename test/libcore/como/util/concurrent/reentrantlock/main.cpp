@@ -703,6 +703,616 @@ TEST(ReentrantLockTest, AFairOneIsHandedOverInTheOrderItWasAskedFor)
     }
 }
 
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.locks.ReentrantLock and Condition answer to one
+// thread that asks everything there is to ask, and the same questions asked
+// of this lock below.
+//
+//   n   make one that is not fair       nf  make one that is fair
+//   l   Lock()          li  LockInterruptibly()    u  Unlock()   t  TryLock()
+//   w:MS       TryLock(MS, unit)              hc  GetHoldCount()
+//   hb         IsHeldByCurrentThread()        if  IsFair()
+//   il         IsLocked()                     hq  HasQueuedThreads()
+//   ql         GetQueueLength()
+//   c   NewCondition()                        a   Await()
+//   at:MS      Await(MS, unit)                s   Signal()   sa  SignalAll()
+//   hw  HasWaiters(cond)                      wq  GetWaitQueueLength(cond)
+//   i   interrupt the asking thread           ic  is the interrupt still there
+//
+// A step that waits for another thread to come along is not in the table -
+// one thread asks everything here, and those are asked by the cases below it.
+// Neither is Condition::AwaitNanos, whose answer is how much of the time that
+// was given was left over: a number no two runs agree on.
+//--------------------------------------------------------------------------
+
+/** The name java would have called it, so that the two tables read alike. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION) {
+        return String("IllegalMonitorStateException");
+    }
+    if (ec == como::core::E_INTERRUPTED_EXCEPTION) {
+        return String("InterruptedException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendOutcome(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        out += String("!") + NameOfWhatWentWrong(ec);
+    }
+    else {
+        out += String("-");
+    }
+    out += String(",");
+}
+
+static void AppendAnswer(
+    /* [in] */ String& out,
+    /* [in] */ Boolean b)
+{
+    out += (b ? String("true,") : String("false,"));
+}
+
+static void AppendAnswer(
+    /* [in] */ String& out,
+    /* [in] */ Integer n)
+{
+    out += String::Format("%d", n) + String(",");
+}
+
+static Long MillisecondsIn(
+    /* [in] */ const String& step)
+{
+    return (Long)atoll(step.Substring(step.IndexOf(":") + 1,
+            step.GetLength()).string());
+}
+
+/** Asks the lock everything the row asks, and answers the way java did. */
+static String AskOfALock(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<ILock> lock;
+    AutoPtr<ICondition> cond;
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+
+    String all(row);
+
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n")) {
+            lock = NewLock();
+            out += String("-,");
+        }
+        else if (step.Equals("nf")) {
+            lock = NewFairLock();
+            out += String("-,");
+        }
+        else if (step.Equals("l")) {
+            ECode ec = lock->Lock();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("li")) {
+            ECode ec = lock->LockInterruptibly();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("u")) {
+            ECode ec = lock->Unlock();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("t")) {
+            Boolean taken = false;
+            ECode ec = lock->TryLock(&taken);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, taken);
+            }
+        }
+        else if (step.StartsWith("w:")) {
+            Boolean taken = false;
+            ECode ec = lock->TryLock(MillisecondsIn(step), millis, &taken);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, taken);
+            }
+        }
+        else if (step.Equals("hc")) {
+            Integer count = 0;
+            ECode ec = lock->GetHoldCount(count);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, count);
+            }
+        }
+        else if (step.Equals("hb")) {
+            Boolean held = false;
+            ECode ec = lock->IsHeldByCurrentThread(held);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, held);
+            }
+        }
+        else if (step.Equals("if")) {
+            Boolean fair = false;
+            ECode ec = lock->IsFair(fair);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, fair);
+            }
+        }
+        else if (step.Equals("il")) {
+            Boolean locked = false;
+            ECode ec = lock->IsLocked(locked);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, locked);
+            }
+        }
+        else if (step.Equals("hq")) {
+            Boolean waiting = false;
+            ECode ec = lock->HasQueuedThreads(waiting);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, waiting);
+            }
+        }
+        else if (step.Equals("ql")) {
+            Integer length = 0;
+            ECode ec = lock->GetQueueLength(length);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, length);
+            }
+        }
+        else if (step.Equals("c")) {
+            AutoPtr<ICondition> made;
+            ECode ec = lock->NewCondition(made);
+            if (SUCCEEDED(ec)) {
+                cond = made;
+            }
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("a")) {
+            ECode ec = cond->Await();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("au")) {
+            ECode ec = cond->AwaitUninterruptibly();
+            AppendOutcome(out, ec);
+        }
+        else if (step.StartsWith("at:")) {
+            Boolean woken = false;
+            ECode ec = cond->Await(MillisecondsIn(step), millis, &woken);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, woken);
+            }
+        }
+        else if (step.StartsWith("an:")) {
+            Long remaining = 0;
+            ECode ec = cond->AwaitNanos(MillisecondsIn(step), remaining);
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("s")) {
+            ECode ec = cond->Signal();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("sa")) {
+            ECode ec = cond->SignalAll();
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("hw")) {
+            Boolean waiting = false;
+            ECode ec = lock->HasWaiters(cond, waiting);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, waiting);
+            }
+        }
+        else if (step.Equals("wq")) {
+            Integer length = 0;
+            ECode ec = lock->GetWaitQueueLength(cond, length);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendAnswer(out, length);
+            }
+        }
+        else if (step.Equals("i")) {
+            AutoPtr<como::core::IThread> self;
+            ECode ec = Thread::GetCurrentThread(&self);
+            if (SUCCEEDED(ec) && (nullptr != self)) {
+                ec = self->Interrupt();
+            }
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("ic")) {
+            AppendAnswer(out, Thread::Interrupted());
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnswered
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnswered JAVA_ANSWERED[] = {
+    { "n;if;il;hc;hb;hq;ql", "-,false,false,0,false,false,0," },
+    { "nf;if;il;hc;hb;hq;ql", "-,true,false,0,false,false,0," },
+    { "n;l;hc;hb;il;u;hc;il", "-,-,1,true,true,-,0,false," },
+    { "n;l;l;hc;u;hc;u;hc;il", "-,-,-,2,-,1,-,0,false," },
+    { "n;l;l;l;hc;u;u;u;hc", "-,-,-,-,3,-,-,-,0," },
+    { "n;u", "-,!IllegalMonitorStateException," },
+    { "n;l;u;u", "-,-,-,!IllegalMonitorStateException," },
+    { "n;l;u;u;hc", "-,-,-,!IllegalMonitorStateException,0," },
+    { "n;t;hc;il;u;hc", "-,true,1,true,-,0," },
+    { "n;t;t;hc;u;u;hc", "-,true,true,2,-,-,0," },
+    { "n;l;t;hc;u;u;hc", "-,-,true,2,-,-,0," },
+    { "n;l;hc;t;hc", "-,-,1,true,2," },
+    { "n;w:0;hc;u;hc", "-,true,1,-,0," },
+    { "n;w:-5;hc;u;hc", "-,true,1,-,0," },
+    { "n;w:50;hc", "-,true,1," },
+    { "n;l;w:0;hc", "-,-,true,2," },
+    { "n;l;w:50;hc", "-,-,true,2," },
+    { "n;l;w:-5;hc", "-,-,true,2," },
+    { "n;i;li;il;ic", "-,-,!InterruptedException,false,false," },
+    { "n;i;l;hc;ic", "-,-,-,1,true," },
+    { "n;i;t;hc;ic", "-,-,true,1,true," },
+    { "n;i;w:50;hc;il;ic", "-,-,!InterruptedException,0,false,false," },
+    { "n;l;i;li;hc;ic", "-,-,-,!InterruptedException,1,false," },
+    { "n;l;i;w:50;hc;ic", "-,-,-,!InterruptedException,1,false," },
+    { "n;l;i;t;hc;ic", "-,-,-,true,2,true," },
+    { "n;l;l;i;li;hc;ic", "-,-,-,-,!InterruptedException,2,false," },
+    { "n;i;u;ic", "-,-,!IllegalMonitorStateException,true," },
+    { "n;l;i;u;hc;il;ic", "-,-,-,-,0,false,true," },
+    { "n;c;a", "-,-,!IllegalMonitorStateException," },
+    { "n;c;au", "-,-,!IllegalMonitorStateException," },
+    { "n;c;s", "-,-,!IllegalMonitorStateException," },
+    { "n;c;sa", "-,-,!IllegalMonitorStateException," },
+    { "n;c;an:1000000", "-,-,!IllegalMonitorStateException," },
+    { "n;c;at:50", "-,-,!IllegalMonitorStateException," },
+    { "n;l;u;c;a", "-,-,-,-,!IllegalMonitorStateException," },
+    { "n;l;c;u;a", "-,-,-,-,!IllegalMonitorStateException," },
+    { "n;l;c;at:0;hc", "-,-,-,false,1," },
+    { "n;l;c;at:-5;hc", "-,-,-,false,1," },
+    { "n;l;l;c;at:50;hc;il;u;u;hc;il", "-,-,-,-,false,2,true,-,-,0,false," },
+    { "n;l;c;at:50;hc;u;hc", "-,-,-,false,1,-,0," },
+    { "n;l;c;s;hc", "-,-,-,-,1," },
+    { "n;l;c;sa;hc", "-,-,-,-,1," },
+    { "n;l;c;i;at:50;hc;ic;u;hc", "-,-,-,-,!InterruptedException,1,false,-,0," },
+    { "n;l;c;i;an:50000000;hc;ic", "-,-,-,-,!InterruptedException,1,false," },
+    { "n;l;l;c;i;at:50;hc;ic;u;u;hc", "-,-,-,-,-,!InterruptedException,2,false,-,-,0," },
+    { "n;l;c;hw;wq;u", "-,-,-,false,0,-," },
+    { "n;c;hw", "-,-,!IllegalMonitorStateException," },
+    { "n;l;c;hw;wq;s;hw;wq;u", "-,-,-,false,0,-,false,0,-," },
+    { "n;l;hw", "-,-,!NullPointerException," },
+    { "n;l;wq", "-,-,!NullPointerException," },
+    { "n;i;w:0;hc;ic", "-,-,!InterruptedException,0,false," },
+    { "n;i;w:-5;hc;ic", "-,-,!InterruptedException,0,false," },
+    { "n;l;i;w:0;hc;ic", "-,-,-,!InterruptedException,1,false," },
+    { "n;c;i;a", "-,-,-,!InterruptedException," },
+    { "n;c;i;at:50", "-,-,-,!InterruptedException," },
+    { "n;c;i;an:0", "-,-,-,!InterruptedException," },
+    { "n;l;c;i;at:0;hc;ic", "-,-,-,-,!InterruptedException,1,false," },
+    { "n;l;i;hw;ic", "-,-,-,!NullPointerException,true," },
+    { "n;l;c;i;hw;ic", "-,-,-,-,false,true," },
+    { "n;i;c;hw", "-,-,-,!IllegalMonitorStateException," },
+    { "n;i;li;hc", "-,-,!InterruptedException,0," },
+};
+
+/**
+ * Every row of the table above, asked of this lock in the order java was
+ * asked. The table was printed by a java program that put the very same
+ * questions to java.util.concurrent.locks.ReentrantLock itself, so a row that
+ * disagrees is a place where this lock and that one part company.
+ */
+TEST(ReentrantLockTest, WhatJavaAnswersToEachOfTheseQuestions)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED) / sizeof(JAVA_ANSWERED[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfALock(JAVA_ANSWERED[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED[i].answers))
+                << "asked: " << JAVA_ANSWERED[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED[i].answers;
+    }
+}
+
+
+/**
+ * Whether one certain thread is waiting, asked while a thread of our own is
+ * waiting for the lock this thread holds.
+ */
+TEST(ReentrantLockTest, WhetherAThreadIsWaitingIsAnsweredOfThatThread)
+{
+    static AutoPtr<ILock> sLock;
+    static Boolean sGotIn = false;
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            sLock->Lock();
+            sGotIn = true;
+            sLock->Unlock();
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<ILock> lock = NewLock();
+    ASSERT_NE(nullptr, lock.Get());
+    sLock = lock;
+    sGotIn = false;
+
+    Boolean queued = true;
+    EXPECT_EQ(NOERROR, lock->HasQueuedThreads(queued));
+    EXPECT_FALSE(queued) << "nobody has asked for the lock yet";
+
+    EXPECT_EQ(NOERROR, lock->Lock());
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    Integer length = 0;
+    for (Integer i = 0; i < 500 && length < 1; i++) {
+        Thread::Sleep(10, 0);
+        EXPECT_EQ(NOERROR, lock->GetQueueLength(length));
+    }
+    ASSERT_EQ(1, length) << "the thread did not come to wait";
+
+    AutoPtr<como::core::IThread> self;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread(&self));
+
+    // The thread that waits is answered as waiting; this one, which holds the
+    // lock and is not waiting for it, is not.
+    EXPECT_EQ(NOERROR, lock->HasQueuedThread(waiter.Get(), queued));
+    EXPECT_TRUE(queued);
+    EXPECT_EQ(NOERROR, lock->HasQueuedThread(self, queued));
+    EXPECT_FALSE(queued);
+
+    // Nothing at all is not a thread anybody can be asked about.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            lock->HasQueuedThread(nullptr, queued));
+
+    EXPECT_EQ(NOERROR, lock->Unlock());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_TRUE(sGotIn);
+
+    // Having been given the lock, it is not waiting for it any more.
+    EXPECT_EQ(NOERROR, lock->HasQueuedThread(waiter.Get(), queued));
+    EXPECT_FALSE(queued);
+}
+
+/** An interrupt wakes the thread that waits, with the lock taken again. */
+TEST(ReentrantLockTest, AnInterruptWakesTheThreadThatWaits)
+{
+    static AutoPtr<ILock> sLock;
+    static AutoPtr<ICondition> sCondition;
+    static Boolean sWaiting = false;
+    static ECode sAwait = E_FAILED_EXCEPTION;
+    static Integer sHeld = 0;
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            // Twice, so that what the wait hands back is plain to see: java
+            // takes the lock again as many times as it was held before.
+            sLock->Lock();
+            sLock->Lock();
+            sWaiting = true;
+            sAwait = sCondition->Await();
+            sLock->GetHoldCount(sHeld);
+            sLock->Unlock();
+            sLock->Unlock();
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<ILock> lock = NewLock();
+    ASSERT_NE(nullptr, lock.Get());
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, lock->NewCondition(condition));
+    ASSERT_NE(nullptr, condition.Get());
+
+    sLock = lock;
+    sCondition = condition;
+    sWaiting = false;
+    sAwait = E_FAILED_EXCEPTION;
+    sHeld = 0;
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    for (Integer i = 0; i < 500 && !sWaiting; i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sWaiting) << "the thread did not come to wait";
+
+    // While it waits, the lock is let go of, so this thread can take it and
+    // ask how many wait on the condition.
+    EXPECT_EQ(NOERROR, lock->Lock());
+    Boolean waiting = false;
+    EXPECT_EQ(NOERROR, lock->HasWaiters(condition, waiting));
+    EXPECT_TRUE(waiting);
+    EXPECT_EQ(NOERROR, lock->Unlock());
+
+    ASSERT_EQ(NOERROR, waiter->Interrupt());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+
+    // The wait is ended by the interrupt, and the lock is held again as it was
+    // held before the wait began.
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, sAwait);
+    EXPECT_EQ(2, sHeld);
+
+    Boolean held = true;
+    EXPECT_EQ(NOERROR, lock->IsHeldByCurrentThread(held));
+    EXPECT_FALSE(held);
+}
+
+/** A wait that may not be interrupted goes on until something signals it. */
+TEST(ReentrantLockTest, AWaitThatMayNotBeInterruptedGoesOnUntilItIsSignalled)
+{
+    static AutoPtr<ILock> sLock;
+    static AutoPtr<ICondition> sCondition;
+    static Boolean sWaiting = false;
+    static Boolean sWoke = false;
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            sLock->Lock();
+            sWaiting = true;
+            sCondition->AwaitUninterruptibly();
+            sWoke = true;
+            sLock->Unlock();
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<ILock> lock = NewLock();
+    ASSERT_NE(nullptr, lock.Get());
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, lock->NewCondition(condition));
+    ASSERT_NE(nullptr, condition.Get());
+
+    sLock = lock;
+    sCondition = condition;
+    sWaiting = false;
+    sWoke = false;
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    for (Integer i = 0; i < 500 && !sWaiting; i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sWaiting) << "the thread did not come to wait";
+
+    // An interrupt is not enough: this one is asked to wait until it is woken.
+    ASSERT_EQ(NOERROR, waiter->Interrupt());
+    Thread::Sleep(200, 0);
+
+    EXPECT_EQ(NOERROR, lock->Lock());
+    Boolean waiting = false;
+    EXPECT_EQ(NOERROR, lock->HasWaiters(condition, waiting));
+    EXPECT_TRUE(waiting) << "an interrupt must not end this wait";
+    EXPECT_FALSE(sWoke);
+    EXPECT_EQ(NOERROR, condition->Signal());
+    EXPECT_EQ(NOERROR, lock->Unlock());
+
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_TRUE(sWoke);
+}
+
+
+/** What is asked about a condition that is not this lock's is refused. */
+TEST(ReentrantLockTest, WhatIsAskedAboutAConditionOfAnotherLockIsRefused)
+{
+    AutoPtr<ILock> lock = NewLock();
+    AutoPtr<ILock> other = NewLock();
+    ASSERT_NE(nullptr, lock.Get());
+    ASSERT_NE(nullptr, other.Get());
+
+    AutoPtr<ICondition> mine;
+    AutoPtr<ICondition> theirs;
+    ASSERT_EQ(NOERROR, lock->NewCondition(mine));
+    ASSERT_EQ(NOERROR, other->NewCondition(theirs));
+    ASSERT_NE(nullptr, mine.Get());
+    ASSERT_NE(nullptr, theirs.Get());
+
+    Boolean waiting = true;
+    Integer length = -1;
+
+    // Nothing at all is answered NullPointerException, and it is asked before
+    // anything else: before whether this thread holds the lock.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            lock->HasWaiters(nullptr, waiting));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            lock->GetWaitQueueLength(nullptr, length));
+
+    // Not holding the lock: IllegalMonitorStateException, which java asks
+    // about the condition first and about who holds the lock only then.
+    EXPECT_EQ(como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION,
+            lock->HasWaiters(mine, waiting));
+    EXPECT_EQ(como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION,
+            lock->GetWaitQueueLength(mine, length));
+
+    // Holding the lock, but asking about a condition of another one:
+    // IllegalArgumentException, the way java answers it.
+    EXPECT_EQ(NOERROR, lock->Lock());
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            lock->HasWaiters(theirs, waiting));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            lock->GetWaitQueueLength(theirs, length));
+
+    // One of this lock's, asked while it is held: nobody waits on it.
+    EXPECT_EQ(NOERROR, lock->HasWaiters(mine, waiting));
+    EXPECT_FALSE(waiting);
+    EXPECT_EQ(NOERROR, lock->GetWaitQueueLength(mine, length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, lock->Unlock());
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

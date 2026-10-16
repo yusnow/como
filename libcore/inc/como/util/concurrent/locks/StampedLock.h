@@ -90,6 +90,21 @@ public:
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
 
+    ECode IsLocked(
+        /* [out] */ Boolean& locked) override;
+
+    ECode HasWaiters(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Boolean& waiting) override;
+
+    ECode GetWaitQueueLength(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Integer& length) override;
+
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued) override;
+
 private:
     StampedLock* mStamped;
 };
@@ -141,6 +156,21 @@ public:
 
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
+
+    ECode IsLocked(
+        /* [out] */ Boolean& locked) override;
+
+    ECode HasWaiters(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Boolean& waiting) override;
+
+    ECode GetWaitQueueLength(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Integer& length) override;
+
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued) override;
 
 private:
     StampedLock* mStamped;
@@ -435,6 +465,29 @@ private:
 
     /** How many threads are waiting to take it. */
     Integer mWaiting;
+
+    /**
+     * Which threads those are, by the number Helpers::IdOfTheThreadThatAsks
+     * answers, in no order that anybody may lean on. Kept so that
+     * ILock::HasQueuedThread can be answered; a thread puts its number here
+     * when it starts waiting to take the lock and takes it out again when it
+     * stops, which NoteAWaiter and ForgetAWaiter do along with the count.
+     */
+    std::vector<Long> mWaitingIds;
+
+    /** Counts one more thread as waiting, and remembers which one. */
+    void NoteAWaiter();
+
+    /** Counts one less thread as waiting, and forgets which one. */
+    void ForgetAWaiter();
+
+    /**
+     * Answers whether the thread is waiting to take it, which is what
+     * ILock::HasQueuedThread asks of a view of this one.
+     */
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued);
 
     /**
      * The three ways of seeing it. They belong to it, which holds on to them,

@@ -34,6 +34,8 @@ namespace locks {
  * A lock is let go of by the thread that took it and by no other thread:
  * Unlock asked by a thread that does not hold it answers
  * E_ILLEGAL_MONITOR_STATE_EXCEPTION and lets nothing go.
+ *
+ * @Involve interface como::core::IThread;
  */
 [
     version(0.1.0)
@@ -158,6 +160,60 @@ interface ILock
      */
     GetQueueLength(
         [out] Integer& length);
+
+    /**
+     * Answers whether this lock is held by any thread at all, by this one or by
+     * another, the way java.util.concurrent.locks.ReentrantLock.isLocked does.
+     * What it answers is how things stand at the moment of asking: the lock may
+     * be let go of the moment afterwards, and this is for a thread that wants
+     * to know how things stand, not for one that wants to be sure of taking
+     * the lock.
+     *
+     * Always answers NOERROR.
+     */
+    IsLocked(
+        [out] Boolean& locked);
+
+    /**
+     * Answers whether any thread is waiting on the condition, which has to be
+     * one made by this very lock, the way
+     * java.util.concurrent.locks.ReentrantLock.hasWaiters does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the condition is null,
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does not hold
+     * this lock, and E_ILLEGAL_ARGUMENT_EXCEPTION when the condition is not
+     * one of this lock's - in that order, which is the order java asks those
+     * three in.
+     */
+    HasWaiters(
+        [in] ICondition* condition,
+        [out] Boolean& waiting);
+
+    /**
+     * Answers how many threads are waiting on the condition, which has to be
+     * one made by this very lock, the way
+     * java.util.concurrent.locks.ReentrantLock.getWaitQueueLength does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the condition is null,
+     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does not hold
+     * this lock, and E_ILLEGAL_ARGUMENT_EXCEPTION when the condition is not
+     * one of this lock's - in that order, which is the order java asks those
+     * three in.
+     */
+    GetWaitQueueLength(
+        [in] ICondition* condition,
+        [out] Integer& length);
+
+    /**
+     * Answers whether the thread is waiting to take this lock, the way
+     * java.util.concurrent.locks.ReentrantLock.hasQueuedThread does. Any
+     * thread may be asked about, not only the one that asks.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the thread is null.
+     */
+    HasQueuedThread(
+        [in] como::core::IThread* thread,
+        [out] Boolean& queued);
 }
 
 }

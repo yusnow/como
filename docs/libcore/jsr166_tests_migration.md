@@ -141,13 +141,14 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 7（既有） | 6 | 已迁移并通过 |
+| ReentrantLockTest.java | 130 | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 70 个文件 | 2623 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **265** | **469** | |
+| 其余 69 个文件 | 2493 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **269** | **503** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -531,6 +532,52 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 于是**比没有还少的时间落进「一直等」那一支**。三个类一起改，改法一样 —— 把
 「给了时间」与「等多久」分成两个参数。
 
+### 4.17 `ReentrantLockTest.java`（130 → 迁 34，不适用 22）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/RL41.java` → `rl41.txt`，**67 行**；
+`ReentrantLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**61 行**走进表里。丢掉的 6 行：2 行是 `awaitUninterruptibly` 那种「一直等到有人来
+叫它」的问法（一个线程问不下去，改成下面那条多线程用例去问），4 行是
+`awaitNanos` 交回「还剩多少纳秒」的那些（一个数两次跑不一样，没法写进表；既有
+用例 `WaitingForAStretchOfTimeRunsOut` 问的是同一件事的另一面 —— 时间到了就是个
+不大于零的数）。
+
+一个线程问完一行里的全部事情，所以**凡是要等别的线程的都没有进表**，另写三例：
+
+- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` —— `hasQueuedThread`（java 有而
+  这一边本来没有，本轮补进 `ILock`，见 §6.7）：一条线程正等着拿锁，问它答真、问
+  握着锁的自己答假、问「什么都没有」答 `NullPointerException`；
+- `AnInterruptWakesTheThreadThatWaits` —— 等着的那条被中断，`await` 答
+  `InterruptedException`，**锁按等之前握着的次数拿回来**（握了两次，醒了还是两次）；
+- `AWaitThatMayNotBeInterruptedGoesOnUntilItIsSignalled` —— `awaitUninterruptibly`
+  不理中断，只有 `signal` 叫得醒它。
+
+补了一例 `WhatIsAskedAboutAConditionOfAnotherLockIsRefused`，守住 `hasWaiters`
+与 `getWaitQueueLength` 的三族拒答：`NullPointerException`（什么都没有）、
+`IllegalArgumentException`（另一把锁的条件）、`IllegalMonitorStateException`
+（自己没握着这把锁）—— 顺序照 java：先看条件，再看谁握着锁。
+
+「已迁移方法」这 34 条是这么数的：按去重后的方法名族（`testLock` 与
+`testLock_fair` 算一条），覆盖 `testConstructor`、`testLock`、`testGetHoldCount`、
+`testTryLock`、`testTryLockWhenLocked`、`testTryLock_Timeout`、
+`testTryLock_Interruptible`、`testLockInterruptibly`、`testUnlock_IMSE`、
+`testIsLocked`、`testHasQueuedThreads`、`testHasQueuedThread`、
+`testHasQueuedThreadNPE`、`testGetQueueLength`、`testHasWaiters`、
+`testHasWaitersNPE`、`testHasWaitersIAE`、`testHasWaitersIMSE`、
+`testGetWaitQueueLength` 与它的 `NPE`/`IAE`/`IMSE` 三族、`testAwait`、
+`testAwait_IMSE`、`testAwaitLockCount`、`testAwait_Timeout`、
+`testAwaitNanos_Timeout`、`testAwaitUninterruptibly`、`testSignalAll`、
+`testSignal_IMSE`、`testInterruptible_await`、`testInterruptible_awaitNanos`、
+`testInterruptible_awaitTimed`、`testNewCondition`、`testGetQueuedThreads`、
+`testSignalWakesFifo`（后两条只有既有用例守着一部分）。
+
+**不迁的 22 条**（都在 §4.17 这一段的末尾记下原因，不是缺陷）：
+`getWaitingThreads` 及它的 `IAE`/`IMSE`/`NPE` 三族（java 把等着的人交回一个
+`Collection`，`ILock` 上没有这个问法）、`testSerialization`（没有序列化）、
+`testToString`（java 的 `toString` 里写着 `[Unlocked]`，这一边的 `Object::ToString`
+是另一回事）、以及三条 `awaitUntil` 相关（`ICondition` 上没有按 `Date` 等到某一刻
+的那一个）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -676,6 +723,46 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 数下去没把它数近、已经开了还继续数、握着比没有还少的也能造出来、开了不通知等着
 的人、问开没开一律答开了。
 
+### 6.7 又一轮：`CReentrantLock` 的中断与四个诊断问法
+
+真值表一落地就红了两处，都是**「先问哪一件事」**这一种：
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `ReentrantLock::Take`（`ReentrantLock.cpp`，`LockInterruptibly` 与带时间的 `TryLock` 都走它） | **先问锁、后问中断**：`n;i;li` 拿到锁（java 答 `!InterruptedException`，锁根本不拿）；`n;l;i;w:50` 同样拿到（重入那一条路也在内） | 把 `if (interruptible && Thread::Interrupted())` 挪到「握着的人可以再拿一次」那一条之前，java 也是这个次序：先问中断，再问能不能拿，锁空着、别人握着、自己握着三种情形一律先答中断 | `n;i;li` → `!InterruptedException` 且 `IsLocked` 为假；`n;l;i;w:50` → 同，握着的次数照旧 |
+| 2 | `Condition::Await` / `AwaitNanos` / `Await(time)` | **先问「你握着这把锁吗」，后问中断**：`n;c;i;a` 答 `IllegalMonitorStateException`（java 答 `!InterruptedException`）；连「时间不是正数」也排在中断之后（`n;c;i;at:50` 同理） | 三处入口各加一句：先问中断，再问锁，最后才答「比没有还少的时间不等」 | `n;c;i;a`、`n;c;i;at:50`、`n;c;i;an:0` 三条都答 `!InterruptedException`，与真值逐字相同 |
+
+改前对照（`git checkout --` 那一个文件重编 `libcore`）：真值表 61 行里 6 行红，
+正是上面那六行；改后 61/61。
+
+**顺手补齐的四个问法**（java 有、`ILock` 上本来没有，本轮写进
+`libcore/cdl/como/util/concurrent/locks/ILock.cdl`）：`IsLocked`、`HasWaiters`、
+`GetWaitQueueLength`、`HasQueuedThread`。加了接口就得把另外四个 `ILock` 的实现者
+一起补上 —— `ReentrantReadWriteLock` 的读锁/写锁视图与 `StampedLock` 的两个视图：
+
+- 读锁视图：`IsLocked` 答「有人握着读锁」；它造不出条件（`NewCondition` 本来就
+  拒绝），所以**任何**条件都不是它的，`HasWaiters`/`GetWaitQueueLength` 一律答
+  `IllegalArgumentException`。
+- 写锁视图：`HasWaiters`/`GetWaitQueueLength` 认自己造的条件，别的锁的答
+  `IllegalArgumentException`，没握着锁答 `IllegalMonitorStateException`。
+- `StampedLock` 的两个视图：它同样造不出条件，两问一律 `IllegalArgumentException`；
+  `IsLocked` 分别答 `IsReadLocked` / `IsWriteLocked`。
+- `HasQueuedThread` 要认得「哪条线程在等」，所以三处等待队列都开始记线程号
+  （`ReentrantLock` 的 `mQueuedIds`、`ReentrantReadWriteLock` 的 `ReadWriteWaiter`
+  添了 `mThreadId`、`StampedLock` 添了 `mWaitingIds`）；取线程号这件事放在
+  `Helpers::IdOfTheThreadThatAsks`，问一次就记住，三个锁共用。
+
+**变异 11 组，10 组转红**（`/home/xilong/hd8t/tmp/mut41.py` 与 `mut41b.py`）：
+三个入口的中断检查各摘一处、拿锁前那一处、等待中被中断那一处、`IsLocked` 一律答
+没锁、`HasWaiters` 不看条件在不在、`HasWaiters` 不看谁握着锁、`HasQueuedThread`
+一律答没人等、`awaitUninterruptibly` 改成会被中断打断、等待队列不再记线程号。
+
+**一组不转红，是等价变异不是用例没写够**：`Condition::WaitFor` 开头那句
+「中断先于等待」摘掉之后，17 例全绿 —— 因为三个入口（`Await` / `AwaitNanos` /
+`Await(time)`）在调它之前已经问过一次中断了，那一句只挡得住「进入等待的那一刻
+正好有人中断」而入口已经挡在前面；等待途中来的中断由 `WaitFor` 循环里那一句管。
+留着它不算错，但它没有可观察的差别，不宣称有用例守着它。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -725,3 +812,10 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-16（同一轮的后半：`CCountDownLatch` 与 `CExchanger`）**：223 二进制 /
 221 passed / 0 failed / 2 skipped / **3071** 例（前半 3069，正好 +2）。本轮涉及的
 分项目标：`testCountDownLatch` 11/11（9 → 11）、`testExchanger` 7/7。
+
+**2026-10-16（这一轮：`CReentrantLock` 与 `ILock` 的四个新问法）**：223 二进制 /
+221 passed / 0 failed / 2 skipped / **3076** 例（上一轮 223 / 221 / 0 / 2 /
+**3071**，正好 +5）。本轮涉及的分项目标：`testReentrantLock` 18/18（13 → 18）。
+改了 `ILock`（多了四个方法），所以 `testReadWriteLock` 9/9 与 `testStampedLock`
+13/13 一并跑过 —— **那两个视图类上这四个新方法本批只有实现，没有专门的用例**，
+等它们各自那一批的真值表。

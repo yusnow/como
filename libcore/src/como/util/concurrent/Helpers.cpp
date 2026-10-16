@@ -16,9 +16,27 @@
 
 #include "como/util/concurrent/Helpers.h"
 
+#include "como/core/Thread.h"
+#include "como.core.IThread.h"
+
 namespace como {
 namespace util {
 namespace concurrent {
+
+Long Helpers::IdOfTheThreadThatAsks()
+{
+    // Asked once and then kept: a thread's number does not change while the
+    // thread lasts, so asking Thread::GetId again and again is not needed.
+    static thread_local Long remembered = 0;
+    if (0 == remembered) {
+        AutoPtr<como::core::IThread> self;
+        if (SUCCEEDED(como::core::Thread::GetCurrentThread(&self)) &&
+                (nullptr != self)) {
+            self->GetId(remembered);
+        }
+    }
+    return remembered;
+}
 
 String Helpers::ToString(
     /* [in] */ const Array<String>& a,

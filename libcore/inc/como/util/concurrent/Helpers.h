@@ -35,6 +35,14 @@ public:
         /* [in] */ IInterface* key,
         /* [in] */ IInterface* val);
 
+    /**
+     * The number that Thread::GetId answers for the thread that asks. It is
+     * asked once and then kept, because a thread's number does not change
+     * while the thread lasts. Locks keep these numbers so that they can answer
+     * whether a certain thread is among those waiting for them.
+     */
+    static Long IdOfTheThreadThatAsks();
+
 private:
     Helpers();
 

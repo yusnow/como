@@ -18,6 +18,7 @@
 
 #include "como/core/Thread.h"
 #include "como.util.concurrent.ITimeUnit.h"
+#include "como/util/concurrent/Helpers.h"
 
 #include <chrono>
 #include <pthread.h>
@@ -150,6 +151,14 @@ ECode Condition::WaitFor(
 
 ECode Condition::Await()
 {
+    // An interrupt is asked about before anything else, the way
+    // java.util.concurrent.locks.Condition.await answers by raising
+    // InterruptedException: even before whether this thread holds the lock,
+    // which is asked second.
+    if (Thread::Interrupted()) {
+        return como::core::E_INTERRUPTED_EXCEPTION;
+    }
+
     Boolean woken = false;
     Long remaining = 0;
     if (!mLock->HeldByCaller()) {
@@ -172,6 +181,14 @@ ECode Condition::AwaitNanos(
     /* [in] */ Long nanosTimeout,
     /* [out] */ Long& remaining)
 {
+    // An interrupt is asked about before anything else, even before whether
+    // this thread holds the lock and before a time that is not positive is
+    // answered: what java raises InterruptedException over, and it raises it
+    // over a wait of no time at all too.
+    if (Thread::Interrupted()) {
+        return como::core::E_INTERRUPTED_EXCEPTION;
+    }
+
     if (!mLock->HeldByCaller()) {
         return como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
@@ -208,6 +225,13 @@ ECode Condition::Await(
     if (nullptr == unit) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
+
+    // An interrupt is asked about before the lock is, and before a time that
+    // is not positive is answered: what java raises InterruptedException over.
+    if (Thread::Interrupted()) {
+        return como::core::E_INTERRUPTED_EXCEPTION;
+    }
+
     if (!mLock->HeldByCaller()) {
         return como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
@@ -298,6 +322,11 @@ Boolean ReentrantLock::HeldByCaller()
             == (unsigned long)pthread_self();
 }
 
+Long ReentrantLock::IdOfCaller()
+{
+    return Helpers::IdOfTheThreadThatAsks();
+}
+
 Boolean ReentrantLock::CanTake(
     /* [in] */ Long ticket)
 {
@@ -326,6 +355,23 @@ ECode ReentrantLock::Take(
     remaining = nanos;
 
     unsigned long self = (unsigned long)pthread_self();
+
+    // An interrupt that came before the taking of it ends it, the way
+    // java.util.concurrent.locks.ReentrantLock answers by raising
+    // InterruptedException. It is asked about before the lock is taken, and
+    // that includes the taking of it again by a thread that already holds it:
+    // java asks whether the thread has been interrupted first and only then
+    // whether it may take the lock, so a thread that comes holding an
+    // interrupt is answered about the interrupt and takes the lock not at
+    // all, whether the lock is free, held by another, or held by itself.
+    //
+    // Asking for the lock without waiting - TryLock - is not ended by an
+    // interrupt, which is why interruptible is false for it: java's tryLock
+    // takes the lock ahead of everything else whatever has been asked of the
+    // thread.
+    if (interruptible && Thread::Interrupted()) {
+        return como::core::E_INTERRUPTED_EXCEPTION;
+    }
 
     // A thread that holds the lock may take it again without waiting: that is
     // what a lock that can be taken again is for, and waiting here would be
@@ -367,6 +413,7 @@ ECode ReentrantLock::Take(
 
     Long ticket = mFair ? mNextTicket++ : 0;
     mQueued++;
+    mQueuedIds.push_back(IdOfCaller());
 
     Boolean interrupted = false;
     while (!CanTake(ticket)) {
@@ -416,7 +463,7 @@ ECode ReentrantLock::Take(
     if (mFair && mServing <= ticket) {
         mServing = ticket + 1;
     }
-    mQueued--;
+    TakeOutOfTheQueueOfThoseWhoWait();
 
     if (got) {
         Seize();
@@ -534,6 +581,10 @@ ECode ReentrantLock::NewCondition(
         return E_OUT_OF_MEMORY_ERROR;
     }
     made->Constructor(this);
+    {
+        std::unique_lock<std::timed_mutex> guard(mMutex);
+        mConditions.push_back(made);
+    }
     cond = made;
     return NOERROR;
 }
@@ -575,6 +626,110 @@ ECode ReentrantLock::GetQueueLength(
     return NOERROR;
 }
 
+ECode ReentrantLock::IsLocked(
+    /* [out] */ Boolean& locked)
+{
+    locked = (0 != mOwner.load(std::memory_order_acquire));
+    return NOERROR;
+}
+
+ECode ReentrantLock::HasWaiters(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Boolean& waiting)
+{
+    Condition* real = nullptr;
+    ECode ec = ConditionOfThisLock(condition, real);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    waiting = !real->mQueue.empty();
+    return NOERROR;
+}
+
+ECode ReentrantLock::GetWaitQueueLength(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Integer& length)
+{
+    Condition* real = nullptr;
+    ECode ec = ConditionOfThisLock(condition, real);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    length = (Integer)real->mQueue.size();
+    return NOERROR;
+}
+
+ECode ReentrantLock::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    if (nullptr == thread) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Long id = 0;
+    FAIL_RETURN(thread->GetId(id));
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    for (Long waiting : mQueuedIds) {
+        if (waiting == id) {
+            queued = true;
+            return NOERROR;
+        }
+    }
+    queued = false;
+    return NOERROR;
+}
+
+/**
+ * Answers the condition when it is one this lock made, and refuses when it is
+ * not: nothing at all, one that belongs to another lock, or one that this
+ * thread does not hold the lock for.
+ */
+ECode ReentrantLock::ConditionOfThisLock(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Condition*& ofThisLock)
+{
+    if (nullptr == condition) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    for (AutoPtr<Condition>& made : mConditions) {
+        if ((ICondition*)made.Get() == condition) {
+            ofThisLock = made;
+            break;
+        }
+    }
+    if (nullptr == ofThisLock) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    // Whether the lock is held is asked last of the three, the way java asks
+    // it: it looks at the condition first and at who holds the lock only when
+    // the condition is one of this lock's.
+    if (!HeldByCaller()) {
+        return como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+void ReentrantLock::TakeOutOfTheQueueOfThoseWhoWait()
+{
+    Long self = IdOfCaller();
+    for (auto at = mQueuedIds.begin(); at != mQueuedIds.end(); ++at) {
+        if (*at == self) {
+            mQueuedIds.erase(at);
+            break;
+        }
+    }
+    mQueued--;
+}
+
 Integer ReentrantLock::ReleaseWholly()
 {
     Integer held = mHoldCount;
@@ -593,13 +748,14 @@ void ReentrantLock::Retake(
     // times it was held before put back rather than beginning at one.
     Long ticket = mFair ? mNextTicket++ : 0;
     mQueued++;
+    mQueuedIds.push_back(IdOfCaller());
     while (!CanTake(ticket)) {
         mFree.wait(guard);
     }
     if (mFair && mServing <= ticket) {
         mServing = ticket + 1;
     }
-    mQueued--;
+    TakeOutOfTheQueueOfThoseWhoWait();
 
     Seize();
     mHoldCount = count;

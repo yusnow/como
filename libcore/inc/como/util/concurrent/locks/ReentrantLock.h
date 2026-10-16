@@ -22,10 +22,12 @@
 #include "como.util.concurrent.locks.ICondition.h"
 #include "como.util.concurrent.locks.ILock.h"
 
+#include "como.core.IThread.h"
 #include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <vector>
 
 using como::core::SyncObject;
 
@@ -175,6 +177,21 @@ public:
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
 
+    ECode IsLocked(
+        /* [out] */ Boolean& locked) override;
+
+    ECode HasWaiters(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Boolean& waiting) override;
+
+    ECode GetWaitQueueLength(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Integer& length) override;
+
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued) override;
+
 private:
     /**
      * Takes the lock for the calling thread, waiting no longer than nanos
@@ -211,6 +228,29 @@ private:
     void Retake(
         /* [in] */ Integer count,
         /* [in] */ std::unique_lock<std::timed_mutex>& guard);
+
+    /**
+     * Answers the condition when it is one this lock made, and refuses when it
+     * is not: nothing at all, one that belongs to another lock, or one that
+     * this thread does not hold the lock for. The mutex is taken and let go of
+     * within the call, so the caller must not hold it.
+     */
+    ECode ConditionOfThisLock(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Condition*& ofThisLock);
+
+    /**
+     * Takes the calling thread out of mQueuedIds and mQueued. The mutex is held
+     * by the caller.
+     */
+    void TakeOutOfTheQueueOfThoseWhoWait();
+
+    /**
+     * The number Thread::GetId answers for the thread that asks, remembered so
+     * that asking for it again costs nothing: it does not change while the
+     * thread lasts.
+     */
+    static Long IdOfCaller();
 
     /**
      * Answers whether the thread that waits on ticket may take the lock now:
@@ -257,6 +297,22 @@ private:
 
     /** How many threads are waiting to take the lock. */
     Integer mQueued;
+
+    /**
+     * Which threads those are, by the number Thread::GetId answers, in no
+     * order that anybody may lean on. Kept so that HasQueuedThread can be
+     * answered; a thread puts its number here when it starts waiting to take
+     * the lock and takes it out again when it stops.
+     */
+    std::vector<Long> mQueuedIds;
+
+    /**
+     * The conditions this lock has made, kept so that HasWaiters and
+     * GetWaitQueueLength can tell one of this lock's from a condition of
+     * another lock's - which java answers IllegalArgumentException over. A
+     * condition is held here for as long as it is held anywhere.
+     */
+    std::vector<AutoPtr<Condition>> mConditions;
 
     friend class Condition;
 };

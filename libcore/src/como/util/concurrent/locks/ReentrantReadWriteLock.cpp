@@ -16,6 +16,8 @@
 
 #include "como/util/concurrent/locks/ReentrantReadWriteLock.h"
 
+#include "como/util/concurrent/Helpers.h"
+
 #include "como/core/Thread.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
@@ -203,6 +205,85 @@ ECode LockForWriting::Unlock()
     return mPair->Release(true);
 }
 
+ECode LockForReading::IsLocked(
+    /* [out] */ Boolean& locked)
+{
+    locked = mPair->ReadHeldByAnybody();
+    return NOERROR;
+}
+
+ECode LockForReading::HasWaiters(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Boolean& waiting)
+{
+    if (nullptr == condition) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    // The lock that is read with makes no conditions at all - see NewCondition,
+    // which refuses to make one - so no condition anybody could hand here is
+    // one of this lock's, and that is what java answers
+    // IllegalArgumentException over.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode LockForReading::GetWaitQueueLength(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Integer& length)
+{
+    if (nullptr == condition) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    // No condition is one of this lock's, see HasWaiters.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode LockForReading::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    return mPair->HasQueuedThread(thread, queued);
+}
+
+ECode LockForWriting::IsLocked(
+    /* [out] */ Boolean& locked)
+{
+    locked = mPair->WriteHeldByAnybody();
+    return NOERROR;
+}
+
+ECode LockForWriting::HasWaiters(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Boolean& waiting)
+{
+    WriteCondition* mine = nullptr;
+    FAIL_RETURN(mPair->ConditionOfThisPair(condition, mine));
+
+    std::unique_lock<std::timed_mutex> guard(mPair->mMutex);
+    waiting = !mine->mQueue.empty();
+    return NOERROR;
+}
+
+ECode LockForWriting::GetWaitQueueLength(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Integer& length)
+{
+    WriteCondition* mine = nullptr;
+    FAIL_RETURN(mPair->ConditionOfThisPair(condition, mine));
+
+    std::unique_lock<std::timed_mutex> guard(mPair->mMutex);
+    length = (Integer)mine->mQueue.size();
+    return NOERROR;
+}
+
+ECode LockForWriting::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    return mPair->HasQueuedThread(thread, queued);
+}
+
 ECode LockForWriting::NewCondition(
     /* [out] */ AutoPtr<ICondition>& cond)
 {
@@ -215,6 +296,10 @@ ECode LockForWriting::NewCondition(
         return E_OUT_OF_MEMORY_ERROR;
     }
     made->Constructor(mPair);
+    {
+        std::unique_lock<std::timed_mutex> guard(mPair->mMutex);
+        mPair->mWriteConditions.push_back(made);
+    }
     cond = made;
     return NOERROR;
 }
@@ -724,6 +809,7 @@ ECode ReentrantReadWriteLock::Take(
     ReadWriteWaiter waiter;
     waiter.mTicket = ticket;
     waiter.mWriting = writing;
+    waiter.mThreadId = Helpers::IdOfTheThreadThatAsks();
     mQueue.push_back(waiter);
 
     Boolean interrupted = false;
@@ -870,6 +956,7 @@ void ReentrantReadWriteLock::RetakeWrite(
     ReadWriteWaiter waiter;
     waiter.mTicket = ticket;
     waiter.mWriting = true;
+    waiter.mThreadId = Helpers::IdOfTheThreadThatAsks();
     mQueue.push_back(waiter);
 
     while (!CanTakeAfterAwait(self, ticket)) {
@@ -961,6 +1048,67 @@ ECode ReentrantReadWriteLock::GetQueueLength(
 {
     std::unique_lock<std::timed_mutex> guard(mMutex);
     length = (Integer)mQueue.size();
+    return NOERROR;
+}
+
+Boolean ReentrantReadWriteLock::ReadHeldByAnybody()
+{
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    return (mReadCount > 0);
+}
+
+Boolean ReentrantReadWriteLock::WriteHeldByAnybody()
+{
+    return (0 != mWriter.load(std::memory_order_acquire));
+}
+
+ECode ReentrantReadWriteLock::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    if (nullptr == thread) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Long id = 0;
+    FAIL_RETURN(thread->GetId(id));
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    for (const ReadWriteWaiter& waiter : mQueue) {
+        if (waiter.mThreadId == id) {
+            queued = true;
+            return NOERROR;
+        }
+    }
+    queued = false;
+    return NOERROR;
+}
+
+ECode ReentrantReadWriteLock::ConditionOfThisPair(
+    /* [in] */ ICondition* condition,
+    /* [out] */ WriteCondition*& ofThisPair)
+{
+    if (nullptr == condition) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    for (AutoPtr<WriteCondition>& made : mWriteConditions) {
+        if ((ICondition*)made.Get() == condition) {
+            ofThisPair = made;
+            break;
+        }
+    }
+    if (nullptr == ofThisPair) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    // Whether the lock is held is asked last of the three, the way java asks
+    // it: it looks at the condition first, and at who holds the lock only when
+    // the condition is one of this pair's.
+    if (!WriteHeldByCaller()) {
+        return como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
+    }
     return NOERROR;
 }
 

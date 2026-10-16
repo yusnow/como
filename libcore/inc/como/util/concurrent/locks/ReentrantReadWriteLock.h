@@ -27,6 +27,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <vector>
 #include <unordered_map>
 
 using como::core::SyncObject;
@@ -50,6 +51,12 @@ struct ReadWriteWaiter
     Long mTicket;
 
     Boolean mWriting;
+
+    /**
+     * Who waits, by the number Helpers::IdOfTheThreadThatAsks answers, kept so
+     * that ILock::HasQueuedThread can be answered.
+     */
+    Long mThreadId;
 };
 
 /**
@@ -103,6 +110,21 @@ public:
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
 
+    ECode IsLocked(
+        /* [out] */ Boolean& locked) override;
+
+    ECode HasWaiters(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Boolean& waiting) override;
+
+    ECode GetWaitQueueLength(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Integer& length) override;
+
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued) override;
+
 private:
     ReentrantReadWriteLock* mPair;
 };
@@ -152,6 +174,21 @@ public:
 
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
+
+    ECode IsLocked(
+        /* [out] */ Boolean& locked) override;
+
+    ECode HasWaiters(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Boolean& waiting) override;
+
+    ECode GetWaitQueueLength(
+        /* [in] */ ICondition* condition,
+        /* [out] */ Integer& length) override;
+
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued) override;
 
 private:
     ReentrantReadWriteLock* mPair;
@@ -214,6 +251,8 @@ private:
 
     /** The threads that wait here, in the order they came. */
     std::deque<WaitNode*> mQueue;
+
+    friend class LockForWriting;
 
     std::condition_variable_any mWoken;
 };
@@ -395,6 +434,30 @@ private:
     /** Answers whether the calling thread holds the write lock. */
     Boolean WriteHeldByCaller();
 
+    /** Answers whether any thread at all holds the lock that is read with. */
+    Boolean ReadHeldByAnybody();
+
+    /** Answers whether any thread at all holds the lock that is written with. */
+    Boolean WriteHeldByAnybody();
+
+    /**
+     * Answers whether the thread is waiting to take either of the two locks,
+     * which is what ILock::HasQueuedThread asks of a view of this pair.
+     */
+    ECode HasQueuedThread(
+        /* [in] */ como::core::IThread* thread,
+        /* [out] */ Boolean& queued);
+
+    /**
+     * Answers the condition when it is one the lock that is written with made,
+     * and refuses when it is not: nothing at all, or one of another pair's.
+     * Whether the lock is held is asked last, the way java asks it. The mutex
+     * is taken and let go of within the call, so the caller must not hold it.
+     */
+    ECode ConditionOfThisPair(
+        /* [in] */ ICondition* condition,
+        /* [out] */ WriteCondition*& ofThisPair);
+
 private:
     /**
      * Guards everything below it, and nothing else: it is taken and let go of
@@ -433,6 +496,14 @@ private:
 
     /** The threads that wait, in the order they came. */
     std::deque<ReadWriteWaiter> mQueue;
+
+    /**
+     * The conditions the lock that is written with has made, kept so that
+     * ILock::HasWaiters and ILock::GetWaitQueueLength can tell one of this
+     * pair's from one of another's - which java answers
+     * IllegalArgumentException over.
+     */
+    std::vector<AutoPtr<WriteCondition>> mWriteConditions;
 
     /**
      * The two locks themselves. They belong to this pair, which holds on to

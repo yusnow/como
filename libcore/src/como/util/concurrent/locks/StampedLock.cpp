@@ -16,6 +16,7 @@
 #include "como/util/concurrent/locks/StampedLock.h"
 
 #include "como/core/Thread.h"
+#include "como/util/concurrent/Helpers.h"
 
 #include <pthread.h>
 
@@ -76,9 +77,9 @@ ECode StampedLock::WriteLock(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(true, false, -1, guard, taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -118,10 +119,10 @@ ECode StampedLock::TryWriteLock(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(true, true, nanos > 0 ? nanos : 0, guard,
             taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -142,9 +143,9 @@ ECode StampedLock::WriteLockInterruptibly(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(true, true, -1, guard, taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -175,9 +176,9 @@ ECode StampedLock::ReadLock(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(false, false, -1, guard, taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -217,10 +218,10 @@ ECode StampedLock::TryReadLock(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(false, true, nanos > 0 ? nanos : 0, guard,
             taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -241,9 +242,9 @@ ECode StampedLock::ReadLockInterruptibly(
     std::unique_lock<std::timed_mutex> guard(mMutex);
 
     Boolean taken = false;
-    mWaiting++;
+    NoteAWaiter();
     ECode ec = WaitUntilItMayBeTaken(false, true, -1, guard, taken);
-    mWaiting--;
+    ForgetAWaiter();
     if (FAILED(ec)) {
         return ec;
     }
@@ -668,6 +669,45 @@ ECode ReadLockView::Unlock()
     return letGo ? NOERROR : E_ILLEGAL_MONITOR_STATE_EXCEPTION;
 }
 
+ECode ReadLockView::IsLocked(
+    /* [out] */ Boolean& locked)
+{
+    return mStamped->IsReadLocked(locked);
+}
+
+ECode ReadLockView::HasWaiters(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Boolean& waiting)
+{
+    if (nullptr == condition) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    // A StampedLock makes no conditions at all - see NewCondition, which
+    // refuses to make one - so no condition anybody could hand here is one of
+    // this lock's, and that is what java answers IllegalArgumentException over.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode ReadLockView::GetWaitQueueLength(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Integer& length)
+{
+    if (nullptr == condition) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    // No condition is one of this lock's, see HasWaiters.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode ReadLockView::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    return mStamped->HasQueuedThread(thread, queued);
+}
+
 ECode ReadLockView::NewCondition(
     /* [out] */ AutoPtr<ICondition>& cond)
 {
@@ -766,6 +806,43 @@ ECode WriteLockView::Unlock()
     Boolean letGo = false;
     FAIL_RETURN(mStamped->TryUnlockWrite(letGo));
     return letGo ? NOERROR : E_ILLEGAL_MONITOR_STATE_EXCEPTION;
+}
+
+ECode WriteLockView::IsLocked(
+    /* [out] */ Boolean& locked)
+{
+    return mStamped->IsWriteLocked(locked);
+}
+
+ECode WriteLockView::HasWaiters(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Boolean& waiting)
+{
+    if (nullptr == condition) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    // No condition is one of this lock's, see ReadLockView::HasWaiters.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode WriteLockView::GetWaitQueueLength(
+    /* [in] */ ICondition* condition,
+    /* [out] */ Integer& length)
+{
+    if (nullptr == condition) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    // No condition is one of this lock's, see ReadLockView::HasWaiters.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+}
+
+ECode WriteLockView::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    return mStamped->HasQueuedThread(thread, queued);
 }
 
 ECode WriteLockView::NewCondition(
@@ -896,6 +973,46 @@ ECode ReadWriteLockView::GetQueueLength(
 {
     std::unique_lock<std::timed_mutex> guard(mStamped->mMutex);
     length = mStamped->mWaiting;
+    return NOERROR;
+}
+
+void StampedLock::NoteAWaiter()
+{
+    mWaiting++;
+    mWaitingIds.push_back(Helpers::IdOfTheThreadThatAsks());
+}
+
+void StampedLock::ForgetAWaiter()
+{
+    mWaiting--;
+    Long self = Helpers::IdOfTheThreadThatAsks();
+    for (auto at = mWaitingIds.begin(); at != mWaitingIds.end(); ++at) {
+        if (*at == self) {
+            mWaitingIds.erase(at);
+            break;
+        }
+    }
+}
+
+ECode StampedLock::HasQueuedThread(
+    /* [in] */ como::core::IThread* thread,
+    /* [out] */ Boolean& queued)
+{
+    if (nullptr == thread) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    Long id = 0;
+    FAIL_RETURN(thread->GetId(id));
+
+    std::unique_lock<std::timed_mutex> guard(mMutex);
+    for (Long waiting : mWaitingIds) {
+        if (waiting == id) {
+            queued = true;
+            return NOERROR;
+        }
+    }
+    queued = false;
     return NOERROR;
 }
 
