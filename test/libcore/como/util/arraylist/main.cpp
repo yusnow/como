@@ -1588,7 +1588,7 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
-// ---- 第十三台真值机：与 Android 那份 java.util.ArrayList 逐行对照 ----
+// ---- Oracle 13: line for line against Android's java.util.ArrayList ----
 
 static String NameOfArrayList(ECode ec);
 

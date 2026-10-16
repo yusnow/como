@@ -55,7 +55,8 @@ TEST(CodingErrorActionTest, TestSingletonIdentity)
     String name1;
     String name2;
 
-    // 每次取值都必须拿到同一个对象，且 Probe 到接口后名字不变
+    // Every read must hand back the same object, and its name holds
+    // after Probe to the interface
     action1 = CodingErrorAction::GetREPLACE();
     action2 = CodingErrorAction::GetREPLACE();
     EXPECT_EQ(action1.Get(), action2.Get());
@@ -64,7 +65,7 @@ TEST(CodingErrorActionTest, TestSingletonIdentity)
     action2->GetName(name2);
     EXPECT_STREQ(name1.string(), name2.string());
 
-    // 三个动作互不相同
+    // The three actions are all different
     EXPECT_NE(CodingErrorAction::GetIGNORE().Get(),
             CodingErrorAction::GetREPLACE().Get());
     EXPECT_NE(CodingErrorAction::GetREPLACE().Get(),

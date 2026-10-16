@@ -5193,7 +5193,7 @@ TEST(ReflectStressFault, CharactersPutInAreAllGivenRoom)
     ASSERT_TRUE(nullptr != object);
 
     const Integer PUT = 100;
-    const Char WHAT = (Char)0x4E2D;     // 中, three bytes of it
+    const Char WHAT = (Char)0x4E2D;     // U+4E2D, three bytes of it
 
     Array<Char> chars(PUT);
     for (Integer i = 0; i < PUT; i++) {

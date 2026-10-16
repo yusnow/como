@@ -113,9 +113,9 @@ public:
         /* [in] */ const Array<Char>& src) override final;
 
     ECode Put(
-        /* [in]　*/ const String& src,
+        /* [in] */ const String& src,
         /* [in] */ Integer start,
-        /* [in]　*/ Integer end) override;
+        /* [in] */ Integer end) override;
 
     ECode Put(
         /* [in] */ const String& src) override final;

@@ -248,9 +248,9 @@ ECode CharBuffer::Put(
 }
 
 ECode CharBuffer::Put(
-    /* [in]　*/ const String& src,
+    /* [in] */ const String& src,
     /* [in] */ Integer start,
-    /* [in]　*/ Integer end)
+    /* [in] */ Integer end)
 {
     FAIL_RETURN(CheckBounds(start, end - start, src.GetLength()));
 

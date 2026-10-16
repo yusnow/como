@@ -108,7 +108,7 @@ static AutoPtr<ITimeUnit> NewUnit(
     /* [in] */ Integer unit)
 {
     AutoPtr<ITimeUnit> counted;
-    CTimeUnit::New(unit, IID_ITimeUnit, (IInterface**)&counted);   // 生成头的 New
+    CTimeUnit::New(unit, IID_ITimeUnit, (IInterface**)&counted);   // the New from the generated header
     return counted;
 }
 

@@ -92,12 +92,13 @@ TEST(AttributedCharacterIteratorAttributeTest, TestGetHashCode)
 {
     Long languageHash, languageHashAgain, readingHash;
 
-    // 同一个属性每次取到的哈希码必须一致
+    // The same attribute always answers the same hash code
     EXPECT_EQ(NOERROR, GetAttribute(LANGUAGE)->GetHashCode(languageHash));
     EXPECT_EQ(NOERROR, GetAttribute(LANGUAGE)->GetHashCode(languageHashAgain));
     EXPECT_EQ(languageHash, languageHashAgain);
 
-    // 三个属性是身份不同的单例，哈希码也不同
+    // The three attributes are separate singletons, so the hash
+    // codes differ too
     EXPECT_EQ(NOERROR, GetAttribute(READING)->GetHashCode(readingHash));
     EXPECT_NE(languageHash, readingHash);
 }

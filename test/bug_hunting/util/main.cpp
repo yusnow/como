@@ -435,7 +435,7 @@ TEST(RuntimeHashMap, NamesAsKeys)
     ASSERT_EQ(0, map.Put(String(""), 1));
     ASSERT_EQ(0, map.Put(String("a"), 2));
     ASSERT_EQ(0, map.Put(String("como::util::CMetaComponent"), 3));
-    ASSERT_EQ(0, map.Put(String("\xE4\xBD\xA0\xE5\xA5\xBD"), 4));    // 你好
+    ASSERT_EQ(0, map.Put(String("\xE4\xBD\xA0\xE5\xA5\xBD"), 4));    // two CJK characters
     ASSERT_EQ(0, map.Put(String("como::util::CMetaComponen"), 5));
     ASSERT_EQ(0, map.Put(String("como::util::CMetaComponents"), 6));
 

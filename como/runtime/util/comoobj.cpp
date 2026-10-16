@@ -112,7 +112,7 @@ ECode Object::GetCRC64(
     /* [out] */ Long& crc64)
 {
     /**
-     * COMO objects (come from coclass, defined in CDL) are defined this way：
+     * COMO objects (come from coclass, defined in CDL) are defined this way:
      * class C...       // such as: CArrayClassObject, coclass CArray in libcore
      *     : public ClassObject
      *     , public ...

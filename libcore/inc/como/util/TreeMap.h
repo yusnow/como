@@ -70,7 +70,7 @@ private:
 
         ECode Remove(
             /* [in] */ IInterface* obj,
-            /* [out]　*/ Boolean* contained = nullptr) override;
+            /* [out] */ Boolean* contained = nullptr) override;
 
         ECode Clear() override;
 
@@ -95,7 +95,7 @@ private:
 
         ECode Remove(
             /* [in] */ IInterface* obj,
-            /* [out]　*/ Boolean* contained = nullptr) override;
+            /* [out] */ Boolean* contained = nullptr) override;
 
         ECode GetSize(
             /* [out] */ Integer& size) override;
@@ -328,7 +328,7 @@ private:
 
             ECode Remove(
                 /* [in] */ IInterface* obj,
-                /* [out]　*/ Boolean* contained = nullptr) override;
+                /* [out] */ Boolean* contained = nullptr) override;
 
         protected:
             NavigableSubMap* mOwner;
@@ -533,7 +533,7 @@ private:
 
         ECode CeilingEntry(
             /* [in] */ IInterface* key,
-            /* [out]　*/ AutoPtr<IMapEntry>& entry) override;
+            /* [out] */ AutoPtr<IMapEntry>& entry) override;
 
         ECode CeilingKey(
             /* [in] */ IInterface* key,
@@ -943,7 +943,7 @@ public:
 
     ECode CeilingEntry(
         /* [in] */ IInterface* key,
-        /* [out]　*/ AutoPtr<IMapEntry>& entry) override;
+        /* [out] */ AutoPtr<IMapEntry>& entry) override;
 
     ECode CeilingKey(
         /* [in] */ IInterface* key,

@@ -664,7 +664,7 @@ ECode TreeMap::FloorKey(
 
 ECode TreeMap::CeilingEntry(
     /* [in] */ IInterface* key,
-    /* [out]　*/ AutoPtr<IMapEntry>& entry)
+    /* [out] */ AutoPtr<IMapEntry>& entry)
 {
     AutoPtr<TreeMapEntry> centry;
     FAIL_RETURN(GetCeilingEntry(key, &centry));
@@ -1374,7 +1374,7 @@ ECode TreeMap::Values::Contains(
 
 ECode TreeMap::Values::Remove(
     /* [in] */ IInterface* obj,
-    /* [out]　*/ Boolean* contained)
+    /* [out] */ Boolean* contained)
 {
     for (AutoPtr<TreeMapEntry> e = mOwner->GetFirstEntry(); nullptr != e; e = Successor(e)) {
         AutoPtr<IInterface> v;
@@ -1436,7 +1436,7 @@ ECode TreeMap::EntrySet::Contains(
 
 ECode TreeMap::EntrySet::Remove(
     /* [in] */ IInterface* obj,
-    /* [out]　*/ Boolean* contained)
+    /* [out] */ Boolean* contained)
 {
     IMapEntry* entry = IMapEntry::Probe(obj);
     if (nullptr == entry) {
@@ -2156,7 +2156,7 @@ ECode TreeMap::NavigableSubMap::Remove(
 
 ECode TreeMap::NavigableSubMap::CeilingEntry(
     /* [in] */ IInterface* key,
-    /* [out]　*/ AutoPtr<IMapEntry>& entry)
+    /* [out] */ AutoPtr<IMapEntry>& entry)
 {
     entry = ExportEntry(SubCeiling(key));
     return NOERROR;
@@ -2406,7 +2406,7 @@ ECode TreeMap::NavigableSubMap::EntrySetView::Contains(
 
 ECode TreeMap::NavigableSubMap::EntrySetView::Remove(
     /* [in] */ IInterface* obj,
-    /* [out]　*/ Boolean* contained)
+    /* [out] */ Boolean* contained)
 {
     IMapEntry* entry = IMapEntry::Probe(obj);
     if (nullptr == entry) {

@@ -16,8 +16,8 @@
 
 // Some test problems:
 // 1. TryToUseMemPool::DONT_USE_MEM_POOL isn't used in MemPool.cpp.
-// 2. When CMemPoolSet object is deleted, g_MemPool、m_g_MemPoolSet could not be freed.
-// 3. In CMemPoolSet::Alloc line 372，what is the meaning of input "ulUnitNum=ulElemSize, ulUnitSize=m_g_lUnitSize/ulElemSize"？
+// 2. When CMemPoolSet object is deleted, g_MemPool, m_g_MemPoolSet could not be freed.
+// 3. In CMemPoolSet::Alloc line 372, what is the meaning of input "ulUnitNum=ulElemSize, ulUnitSize=m_g_lUnitSize/ulElemSize"?
 
 #define __IN_COMOTEST__
 
@@ -131,7 +131,7 @@ TEST(CMemPool, TestMemPool2_3)
     delete memPool;
 }
 
-// Test2.4: CMemPool::Alloc, CMemPool::Free （Alloc and Free call combination）
+// Test2.4: CMemPool::Alloc, CMemPool::Free (Alloc and Free call combination)
 TEST(CMemPool, TestMemPool2_4)
 {
     const size_t unitNum = 10;
@@ -316,7 +316,7 @@ TEST(CMemPoolSet, TestMemPool7_1)
     delete memPoolSet;
 }
 
-// Test7.2: CMemPoolSet::Alloc（Mempool set is full）
+// Test7.2: CMemPoolSet::Alloc (Mempool set is full)
 TEST(CMemPoolSet, TestMemPool7_2)
 {
     const size_t unitNum1 = 10;
@@ -349,7 +349,7 @@ TEST(CMemPoolSet, TestMemPool7_2)
     delete memPoolSet;
 }
 
-// Test8.1: CMemPoolSet::Free （Different mempool）
+// Test8.1: CMemPoolSet::Free (Different mempool)
 TEST(CMemPoolSet, TestMemPool8_1)
 {
     const size_t unitNum1 = 10;
@@ -379,7 +379,7 @@ TEST(CMemPoolSet, TestMemPool8_1)
     delete memPoolSet;
 }
 
-// Test8.2: CMemPoolSet::Free （Alloc and Free call combination）
+// Test8.2: CMemPoolSet::Free (Alloc and Free call combination)
 TEST(CMemPoolSet, TestMemPool8_2)
 {
     const size_t unitNum = 10;

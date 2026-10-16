@@ -344,7 +344,7 @@ __asm__(
     "addi   sp,sp,-40;\n"
     "sd     ra,32(sp);       # ra, Return address\n"
     "sd     s0,24(sp);       # ra, Return address\n"
-    "addi   s0,sp,32;        # s0/fp， Saved register/frame pointer\n"
+    "addi   s0,sp,32;        # s0/fp, Saved register/frame pointer\n"
 
     "sd     a0,-24(s0);      # save double word\n"
     "ld     a5,-24(s0);      # \n"

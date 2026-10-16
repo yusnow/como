@@ -1166,7 +1166,7 @@ ECode InterfaceStub::Invoke(
             Long serverObjectId;
             mOwner->mChannel->GetServerObjectId(serverObjectId);
 
-            // Not in the main running path，discard its return value.
+            // Not in the main running path, discard its return value.
             ec = RuntimeMonitor::WriteRtmInvokeMethod(uuid64, serverObjectId,
                                   mOwner->mCid, mIid,
                                   RTM_ParamTransDirection::RETURN_FROM_METHOD,

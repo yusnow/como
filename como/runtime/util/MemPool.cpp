@@ -492,7 +492,7 @@ void *CMemPoolSet::Alloc(size_t ulSize, TryToUseMemPool iTryToUseMemPool)
     size_t pos = m_g_lUnitNum;
     if (nullptr != g_MemPool) {
 
-/*This algorithm needs to be optimized！
+/*This algorithm needs to be optimized!
 Gereral Purpose, fix sized, from g_MemPool
 
              +------------------------+

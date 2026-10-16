@@ -536,7 +536,7 @@ TEST(GregorianCalendarTest, TestTheWeekThatTheYearBeginsIn)
     EXPECT_EQ(NOERROR, calendar->SetMinimalDaysInFirstWeek(4));
     EXPECT_EQ(53, Get(calendar, ICalendar::WEEK_OF_YEAR));
 }
-// ---- 第十二台真值机：Calendar/GregorianCalendar 表驱动 ----
+// ---- Oracle 12: table driven for Calendar / GregorianCalendar ----
 struct ZoneSpecG32 { Integer kind; Integer raw; String id; String args; };
 
 static Long LongOf(const String& s)
