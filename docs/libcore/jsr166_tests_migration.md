@@ -34,6 +34,7 @@
 |---|---:|
 | ReentrantReadWriteLockTest.java | 197 |
 | StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
+| LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 15（12 → 15） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -149,8 +150,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 67 个文件 | 2254 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **276** | **590** | |
+| 其余 66 个文件 | 2155 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **279** | **664** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -670,6 +671,42 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 **不迁的 2 条**：`testSerialization`、`testToString`（java 的 `toString` 里写着锁此刻的
 状态文字，这一边的 `Object::ToString` 是另一回事）。
 
+### 4.20 `LinkedBlockingDequeTest.java`（99 → 迁 74，不适用 25）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/LBD44.java` → `lbd44.txt`，**81 行**，
+`LinkedBlockingDequeTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**81 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：等着腾出地方的问法只在
+**有地方**的时候问、带时间地问、或者先中断自己再去问；等着有东西的问法也一样。
+
+**两处探针自己写错、一眼像实现错的地方**（都白跑一轮）：`n;t;tf;tl` 里空 deque 去 `take`
+等到永远（改成先放两个进去再问）；`n;i;tf;ic;tl;ic` 里 **`InterruptedException` 会把中断
+标志清掉**，所以同一条 spec 里第二个 `take` 又会等到永远（每条 spec 只问一次）。
+
+**元素写成数字，`z` 是「什么都没有」** —— 这个 deque 一个 null 也不收，值得给它一个字母。
+出来的东西：数字是它，`~` 是「没有」，`-` 是「问了、什么也不答」，`!名字` 是被拒。
+
+**三条 java 的事实值得单独记**（都不是想当然能写对的）：(1) **`remove(null)` 答 false 而
+不是 NPE**，只有往里放的那些才拒 null（`contains(null)` 也答 false）；(2) **`add` 是加在
+尾上**（`Queue.add` 的规矩），满的时候答 `IllegalStateException`，而 `offer` 答 false；
+(3) **无界的那个 `remainingCapacity` 答 2147483647**，不是「容量减去装着的」。
+
+两个线程才问得出的，另写两例（java 那两条的期望值不是能打进表里的东西，守的是契约）：
+
+- `AWalkOverItWhileOthersPutInAndTakeOutIsNotBroken` —— 两条线程从两头边放边取，主线程
+  反复走一遍：走从不失败（java 明说它的迭代器是 **weakly consistent**，从不因为别人改动
+  而答 `ConcurrentModificationException`），走到的每一个都是放进去的那些；
+- `WhatIsAskedOfOneWhileAThreadWaitsForRoom` —— 一条线程等着腾出地方时，问个数、问还剩
+  多少地方、问在不在、问头尾、问整条、带时间去放，**没有一个被它挡住**，且带时间那个答
+  false（不抢在等得更久的那条前面）；腾出地方之后等的那条立刻拿到。
+
+**不迁的 25 条**：四个 `addAll*`（`ICollection::AddAll` 这一边没有对应物）、`clear`、
+`containsAll`/`removeAll`/`retainAll`（同上）、两个迭代器的 `remove`（这一边的走法是
+「当时那一眼」的快照，从它身上取东西没有意思）、`drainToWithActivePut`、`emptyFull`、
+两个 `*InExecutor`（要 `Executor`）、`putFirstNull`/`putLastNull`、`serialization`、
+两个 `toArray(T[])`（`ICollection` 上没有「往我给你的这支数组里填」）、`toString`、
+`timedOfferFirst`/`timedOfferLast`、两个「带时间的 poll 与另一头的 offer 对上」、
+`blockingPutFirst`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -916,6 +953,33 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **一组要先给用例补一句**：`IsHeldByCurrentThread` 一律答真那组第一次是全绿的 —— 用例里
 只断言了「拿着的时候答真」，没有一句断言「没拿的时候答假」。补上之后转红。
 
+### 6.10 这一轮：`CLinkedBlockingDeque`，**没有抓到缺陷**
+
+真值表一落地 81 行里红了 3 行，两条是**生成器自己的错**，一条是真的：
+
+| # | 位置 | 毛病 | 改后 |
+|---|---|---|---|
+| 1 | 生成器（不是实现） | `ThingIn` 取「最后一个冒号之后」，于是 `ot:1:0` 拿到的元素是时间那个 0 | 带两个数字的那一步单独解析（元素是第一个、时间是最后一个） |
+| 2 | 生成器（不是实现） | `n:K` 丢掉 `New` 的回答：容量不是正数时 `CLinkedBlockingDeque::New` 是拒绝的，而我只看见「交回来的指针是空的」，一律答 NPE | 造的那一步照实答 `New` 的 ECode，java 答 `!IllegalArgumentException` |
+| 3 | 同上 | 造不出来之后再去问它，这一边是空指针、java 是 NPE —— 要的是同一个回答，不是崩 | 解释器补一句「没有 deque 可问时答 NPE」 |
+
+改完 **81/81 逐条相同，一个缺陷也没有**：满时答 `IllegalStateException`、空时答
+`NoSuchElementException`、null 一律拒、容量不是正数拒、`drainTo` 至多 0 个就一个也不动、
+带时间的问法先问中断、两头各自是自己的一头 —— 全对。
+
+**变异 13 组，10 转红（其中 2 组是「跑到永远」：把放进/取出的中断检查摘掉之后空的
+`take`、满的 `put` 就再也没有人来叫醒）、3 组等价**（`/home/xilong/hd8t/tmp/mut44.py`）：
+
+- `OfferFirst` 不看 null —— **等价**，它底下 `PutInAt` 一进门就看过一次；
+- 取出之后不唤醒等着腾地方的那条 —— **等价**，等的人每片醒来一次自己会再看一眼，唤醒
+  只是让它早一点知道；
+- `drainTo` 至多 0 个改成照旧抽 —— **等价**，循环条件 `drained < maxElements` 本身就把
+  它挡住了。
+
+转红的 10 组：满时 `Add` 不再答 ISE、空时 `Element` 不再答 NSEE、容量不是正数也照造、
+放进/取出不再问中断（各一组）、`RemoveFirstOccurrence` 改成从后往前、剩下的地方不再数
+装着几个、`Contains` 改成比指针、`Pop` 改成从尾取、走一遍改成从尾走到头。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -982,3 +1046,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 2 skipped / **3083** 例（上一轮 3080，正好 +3）。本轮涉及的分项目标：
 `testStampedLock` 16/16（13 → 16）；改的是同一族锁，所以 `testReentrantLock` 18/18
 与 `testReadWriteLock` 13/13 一并跑过。
+
+**2026-10-16（这一轮：`CLinkedBlockingDeque`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3086** 例（上一轮 3083，正好 +3）。本轮涉及的分项目标：
+`testLinkedBlockingDeque` 15/15（12 → 15）；本批没有改实现。
