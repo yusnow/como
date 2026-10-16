@@ -16,6 +16,7 @@
 
 #include "como/util/concurrent/Semaphore.h"
 
+#include "como.core.IInteger.h"
 #include "como/core/Thread.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
@@ -345,6 +346,16 @@ ECode Semaphore::ReducePermits(
     }
 
     std::unique_lock<std::timed_mutex> guard(mMutex);
+
+    // Taking away more than there is to take from one that owes permits would
+    // leave behind a count that is not a count at all: it would come out the
+    // other side as a huge number going. What java raises an Error over there,
+    // this answers as the refusal it gives for any number it will not take,
+    // and what is counted is left alone.
+    if (mPermits < como::core::IInteger::MIN_VALUE + reduction) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     mPermits -= reduction;
     return NOERROR;
 }

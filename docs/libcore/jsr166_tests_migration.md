@@ -136,13 +136,15 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
+| PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
+| SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 74 个文件 | 2782 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **255** | **367** | |
+| 其余 72 个文件 | 2656 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **260** | **439** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -388,6 +390,94 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 取出它的 `SyncObject` 再 `Lock`/`Unlock`。既有的那条「不持锁的等待被拒」也是拿
 `CTimeUnit` 当对象问的，它不崩是因为还没等到就被拒了。
 
+### 4.13 `PhaserTest.java`（38 → 迁 32，另有 6 条只有既有用例守着一部分）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/Ph38.java` → `ph38.txt`，**196 行** spec
+（同一台机器的 JDK；Android 那份 `java/util/concurrent/Phaser.java` 一个
+`Android-changed` 标记都没有，所以 JDK 可以当它用）。一行 spec 是「一个接一个
+的调用」，每个调用答什么都记下来；`test/libcore/como/util/concurrent/phaser/main.cpp`
+的 `PhaserTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边。
+覆盖：
+
+- 造好那一刻问什么（`testConstructorDefaultValues` / `testConstructorNegativeParties`
+  / `testConstructorNegativeParties2` / `testConstructorPartiesExceedsLimit` /
+  `testConstructor3` / `testConstructor5`）：含 `-1`、`65536`（都是
+  `IllegalArgumentException`）与 `65535` 这一个能造出来的上界。
+- 数进来（`testRegister1`…`testRegister4` / `testRegisterEmptySubPhaser` /
+  `testBulkRegister1`…`testBulkRegister6`）：含「空的子相位数一个进来时怎么往
+  父亲那里数」（java 是 2：孩子 1、父亲 1）与上界处被拒。
+- 来与来了又走（`testArrive1`…`testArrive5` / `testArriveAndDeregister` /
+  `testArriveAndDeregister1`…`testArriveAndDeregister6` / `testPhaseIncrement1`）：
+  含「没有人在里面」与「都在里面了」这两种被拒（`IllegalStateException`）、
+  走掉的最后一个把它结束掉（`getPhase` 从此是负的）、结束之后再来问什么。
+- 等一轮（`testAwaitAdvance1` / `testAwaitAdvance2` / `testAwaitAdvance4` /
+  `testAwaitAdvance5` / `testAwaitAdvance6`）：问的不是当下这一轮就立刻答，
+  问一个负数就把它原样答回来。
+- 来了又等（`testArriveAndAwaitAdvance1` / `testArriveAndAwaitAdvance3`）：
+  用例 `WhatEachOfThemIsAnsweredWhenTheyComeOneAfterAnother` 按 1/2/3/4 个线程
+  各跑一遍 —— **java 答的是开始的那一个回合号，不管是谁把上一轮走完的**
+  （javadoc 写的是 "the arrival phase number"，与它做的不是一回事），
+  `arrive()` 才答它到的那一轮。这一条是这半个类里最容易被写反的地方。
+- 一族（`testAwaitAdvanceTieredPhaser` 的那一族）：父亲/孩子/孙子三层，
+  孩子的回合走完只是把父亲欠着的减一，全族一起走才算一轮；走掉最后一个
+  会一路减到根；从最底下叫「结束」是全族一起结束。
+
+只有既有用例守着一部分的 6 条：`testAwaitAdvanceAfterInterrupt` /
+`testAwaitAdvanceBeforeInterrupt` / `testArriveAndAwaitAdvanceAfterInterrupt` /
+`testArriveAndAwaitAdvanceBeforeInterrupt`（「先被中断再调用」那两支这里没写，
+`arriveAndAwaitAdvance` 不被中断打断这一支既有 `WhatAnInterruptDoesNotEnd` 守着）、
+`testPhaseIncrement1` 的回绕（要走上 21 亿轮）、
+`testAwaitAdvanceInterruptibly_interruptible` 里带时间的那一半。
+
+**没有抓到缺陷**：196 行逐条相同。变异 7 组，全部转红
+（`/home/xilong/hd8t/tmp/mut38.py`，每组 `make -j16 libcore` 后单跑这两个用例）：
+没有拒绝「没有轮可来」；结束之后答它以前那一轮的号；数进来时不往父亲那里数；
+孩子不跟着全族重新来；来了又等答它到的那一轮；「结束」只结束自己不结束全族；
+走掉最后一个孩子时不把它从父亲那里走掉。
+
+### 4.14 `SemaphoreTest.java`（88 → 迁 40，不适用 20）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/Sem38.java` → `sem38.txt`，**95 行**
+（`reducePermits` 在 java 里是 protected，探针按 jsr166 自己的做法造了个子类）：
+其中 **89 行**走进表里，5 行是 java 抛 `Error` 的那几行（两头溢出，本库没有
+Error 这一类回答，另写一条用例，见 §6.4），1 行是要等的（`acquire` 要的比有的多），
+单线程问不出来。
+`SemaphoreTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边。
+覆盖 `testConstructor*` / `testTryAcquireInSameThread*` /
+`testTryAcquireNInSameThread*` / `testTryAcquire_timeout*` /
+`testTryAcquireN_timeout*` / `testReleaseAcquireSameThread*` /
+`testDrainPermits*` / `testReleaseIAE*` / `testReducePermitsIAE*` /
+`testReducePermits*`：多少许可在手、拿与还、不问就走（含给 0 毫秒与给负数）、
+一次倒空、两头各被拒、公平的那一个在这些事上有什么两样（单线程下与不公平的
+答得一样，因为没人排在前面）。
+
+不适用 20 条：
+
+- `testUninterruptible*` 5 条、`testReleaseAcquireSameThread_acquireUninterruptibly*`
+  与 `testReleaseAcquireDifferentThreads_acquireUninterruptibly*` 8 条 ——
+  `ISemaphore` 上没有 `AcquireUninterruptibly`（java 有）。本库 `Acquire` 本身就是
+  不被中断打断的那个。
+- `testGetQueuedThreads*` 2 条 —— java 的 `getQueuedThreads` 是 protected（jsr166
+  靠子类问），这里 `ISemaphore` 没有这个方法。
+- `testSerialization*` 2 条 —— 无序列化。
+- `testToString*` 2 条 —— `ISemaphore` 没有 `ToString`。
+- `testFairLocksFifo` 1 条 —— 既有用例 `LetInInTheOrderTheyAskedFor` 守着
+  「按先来后到放进来」，与 jsr166 这条问的是同一件事。
+
+另有 28 条多线程场景（`testInterruptible*` 8 条、
+`testReleaseAcquireDifferentThreads_*` 8 条、`testHasQueuedThreads*` 与
+`testGetQueueLength*` 4 条、`testFairLocksFifo` 之外那几条排队观察的）只有既有的
+`InterruptedWhileWaiting` / `LetInInTheOrderTheyAskedFor` 守着其中一部分：本轮
+没有把它们补成逐条的，如实记着。
+
+变异 5 组，**4 红 1 等价**：摘掉新加的下界检查 → 红；摘掉 `Release` 那一头的
+上界检查 → 红；`CanTake` 的 `mPermits < permits` 改成 `<=` → 红（要 0 个的那几行
+原本答得成）；`DrainPermits` 不清零 → 红。等价的那一组是把公平的
+`mServing == ticket` 改成一律答真：在票号这个做法下，「排在前面」只发生在
+没有许可可拿的时候，许可一还回来排在最前的就拿走了，所以没有一个稳当的状态是
+「有许可在走、同时还有人排在前面等着」—— 单线程问不出来，要写就得写一个靠时序
+的用例，那不如不写。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -480,6 +570,25 @@ COMO 原来在「自己的 `wait_until` 到点」那支上直接 `BreakThisRound
 BROKEN。改后连跑 10 次 6/6，改前必红。两个方向的变异都跑过：去掉新加的那句 →
 `howManyRanOut = 2` 红；反过来一律答 BROKEN → 红（那一轮根本没被断，`IsBroken` 答假）。
 
+### 6.4 又一轮：`CSemaphore` 从一个欠着的信号量里往外拿
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `Semaphore::ReducePermits`（`Semaphore.cpp`） | 只查了「拿走的不是负数」，没查下界 —— `mPermits -= reduction` 会越过 `Integer` 的下界，绕到正数那一头去 | `NewSemaphore(-2)->ReducePermits(MAX_VALUE)` 答 `NOERROR`（0x0），`AvailablePermits` 从此是 **2147483647**：一个欠着 2 个的，变成了持有 21 亿个 | 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，许可数不变（还是 -2） |
+
+JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` —— java 在这里
+抛 `Error("Permit count underflow")`，一个数都不动。本库没有 Error 这一类回答，所以
+答的是它对任何不肯收的数答的同一个拒绝（`E_ILLEGAL_ARGUMENT_EXCEPTION`），要紧的是
+**一个数都不动**。`Release` 那一头的上界本来就有检查（java 也是抛 Error），本轮把它
+一起纳入同一条用例，两头各守一遍。
+
+改前对照（`git checkout -- Semaphore.cpp` 重编 `libcore` 后单跑
+`SemaphoreTest.WhatIsRefusedWhenTheCountWouldNotFitEitherWay`）：两处红 ——
+一处是该拒绝的没拒绝（`NOERROR` 而不是 `E_ILLEGAL_ARGUMENT_EXCEPTION`），
+一处是 `AvailablePermits` 答 `2147483647` 而应为 `-2`；改后 2/2。
+用例还守住「欠一个的时候拿走最多能拿的那个仍然答得成」（`-1` → `MIN_VALUE`），
+那是下界检查不能写宽了的那一侧。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -516,3 +625,8 @@ BROKEN。改后连跑 10 次 6/6，改前必红。两个方向的变异都跑过
 `testAtomicBoolean` 10/10、
 `testLinkedList` 64/64、
 `testThreadLocal` 5/5。
+
+**2026-10-16（这一轮：`CPhaser` 与 `CSemaphore`）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3066** 例（这一轮之前 223 / 221 / 0 / 2 / **3061**，正好
++3 +2）。本轮涉及的分项目标：`testPhaser` 16/16（13 → 16）、
+`testSemaphore` 10/10（8 → 10）。

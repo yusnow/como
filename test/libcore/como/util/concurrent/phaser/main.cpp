@@ -22,7 +22,9 @@
 #include <test/gtest.h>
 
 #include <chrono>
+#include <cstdio>
 #include <mutex>
+#include <string>
 #include <vector>
 
 using namespace como;
@@ -772,6 +774,557 @@ TEST(PhaserTest, ManyRoundsWithManyThreads)
     EXPECT_EQ(ROUNDS, phase);
     EXPECT_EQ(THREADS, parties);
     EXPECT_FALSE(over);
+}
+
+
+//-------------------------------------------------------------------------
+// What a JDK answered, asked of this one
+//
+// Every row of the table below was run on a JDK on this machine first
+// (/home/xilong/hd8t/tmp/jprobe/Ph38.java -> ph38.txt): a row is a number of
+// calls separated by ';', and what every one of them answered. '-' is a call
+// that answers nothing, a name beginning with '!' is what java raised there.
+//
+//   new / n:N  make one for no thread / for N threads
+//   c:N        make one for N threads as a child of the one just made
+//   g:0 / g:1  ask the parent / the child from here on
+//   r / b:N    Register / BulkRegister      ar / ad  Arrive /
+//              ArriveAndDeregister          aaa      ArriveAndAwaitAdvance
+//   aa:P       AwaitAdvance                 ai:P,MS  AwaitAdvanceInterruptibly
+//   ft         ForceTermination
+//   ph / rp / ap / up / tm
+//              GetPhase / GetRegisteredParties / GetArrivedParties /
+//              GetUnarrivedParties / IsTerminated
+//
+// Android's own java/util/concurrent/Phaser.java carries no "Android-changed"
+// mark at all, so this machine's JDK stands in for it.
+//-------------------------------------------------------------------------
+
+/** What java raised there, in java's own words. */
+static std::string RefusalOf(
+    /* [in] */ ECode ec)
+{
+    if (como::core::E_ILLEGAL_STATE_EXCEPTION == ec) {
+        return "IllegalStateException";
+    }
+    if (como::E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        return "IllegalArgumentException";
+    }
+    if (E_TIMEOUT_EXCEPTION == ec) {
+        return "TimeoutException";
+    }
+    if (como::core::E_INTERRUPTED_EXCEPTION == ec) {
+        return "InterruptedException";
+    }
+    if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        return "NullPointerException";
+    }
+    char asText[32];
+    snprintf(asText, sizeof(asText), "0x%x", (unsigned)ec);
+    return asText;
+}
+
+static void Append(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Integer value)
+{
+    if (NOERROR == ec) {
+        out += std::to_string(value);
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendFlag(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean value)
+{
+    if (NOERROR == ec) {
+        out += value ? "true" : "false";
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendNothing(
+    /* [in,out] */ std::string& out)
+{
+    out += "-,";
+}
+
+/** What this one answers to the same calls, in the same shape. */
+static std::string AskAsTheTableDoes(
+    /* [in] */ const char* spec)
+{
+    std::string out;
+    AutoPtr<IPhaser> ps[3];
+    Integer cur = 0;
+    AutoPtr<ITimeUnit> unit = NewMilliseconds();
+    std::string left(spec);
+
+    while (!left.empty()) {
+        std::string op = left;
+        size_t stop = left.find(';');
+        if (std::string::npos == stop) {
+            left.clear();
+        }
+        else {
+            op = left.substr(0, stop);
+            left = left.substr(stop + 1);
+        }
+
+        Integer got = -1;
+        Boolean flag = false;
+        ECode ec = NOERROR;
+
+        if ((op == "new") || ((op.length() > 2) && (op[1] == ':')
+                && (op[0] == 'n'))) {
+            Integer parties = (op == "new") ? 0 : atoi(op.c_str() + 2);
+            ec = (op == "new")
+                    ? CPhaser::New(IID_IPhaser, (IInterface**)&ps[0])
+                    : CPhaser::New(parties, IID_IPhaser, (IInterface**)&ps[0]);
+            cur = 0;
+            if (NOERROR == ec) {
+                AppendNothing(out);
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'c')) {
+            ec = CPhaser::New(ps[0], atoi(op.c_str() + 2), IID_IPhaser,
+                    (IInterface**)&ps[1]);
+            cur = 1;
+            if (NOERROR == ec) {
+                AppendNothing(out);
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'd')) {
+            ec = CPhaser::New(ps[1], atoi(op.c_str() + 2), IID_IPhaser,
+                    (IInterface**)&ps[2]);
+            cur = 2;
+            if (NOERROR == ec) {
+                AppendNothing(out);
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'g')) {
+            cur = atoi(op.c_str() + 2);
+            AppendNothing(out);
+        }
+        else if (op == "r") {
+            ec = ps[cur]->Register(got);
+            Append(out, ec, got);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'b')) {
+            ec = ps[cur]->BulkRegister(atoi(op.c_str() + 2), got);
+            Append(out, ec, got);
+        }
+        else if (op == "ar") {
+            ec = ps[cur]->Arrive(got);
+            Append(out, ec, got);
+        }
+        else if (op == "ad") {
+            ec = ps[cur]->ArriveAndDeregister(got);
+            Append(out, ec, got);
+        }
+        else if (op == "aaa") {
+            ec = ps[cur]->ArriveAndAwaitAdvance(got);
+            Append(out, ec, got);
+        }
+        else if ((op.length() > 3) && (op[2] == ':') && (op[1] == 'a')
+                && (op[0] == 'a')) {
+            ec = ps[cur]->AwaitAdvance(atoi(op.c_str() + 3), got);
+            Append(out, ec, got);
+        }
+        else if ((op.length() > 3) && (op[2] == ':') && (op[1] == 'i')
+                && (op[0] == 'a')) {
+            size_t comma = op.find(',');
+            Integer phase = atoi(op.c_str() + 3);
+            Long ms = (std::string::npos == comma) ? 0
+                    : atoll(op.c_str() + comma + 1);
+            ec = ps[cur]->AwaitAdvanceInterruptibly(phase, ms, unit,
+                    got);
+            Append(out, ec, got);
+        }
+        else if (op == "ft") {
+            ec = ps[cur]->ForceTermination();
+            if (NOERROR == ec) {
+                AppendNothing(out);
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if (op == "ph") {
+            ec = ps[cur]->GetPhase(got);
+            Append(out, ec, got);
+        }
+        else if (op == "rp") {
+            ec = ps[cur]->GetRegisteredParties(got);
+            Append(out, ec, got);
+        }
+        else if (op == "ap") {
+            ec = ps[cur]->GetArrivedParties(got);
+            Append(out, ec, got);
+        }
+        else if (op == "up") {
+            ec = ps[cur]->GetUnarrivedParties(got);
+            Append(out, ec, got);
+        }
+        else if (op == "tm") {
+            ec = ps[cur]->IsTerminated(flag);
+            AppendFlag(out, ec, flag);
+        }
+        else {
+            out += "!UnknownOp,";
+        }
+    }
+    return out;
+}
+
+/**
+ * What java.util.concurrent.Phaser answers to one call after another - what is
+ * counted, what is answered by coming and by being counted in, what is refused,
+ * what being told to be over does, and how a family of them answers - row for
+ * row. Every row was asked of a JDK on this machine first.
+ */
+TEST(PhaserTest, WhatAJDKAnswersToCallAfterCall)
+{
+    struct Row
+    {
+        const char* spec;
+        const char* answered;
+    };
+
+    static const Row ROWS[] = {
+        { "new;ph", "-,0," },
+        { "new;rp", "-,0," },
+        { "new;ap", "-,0," },
+        { "new;up", "-,0," },
+        { "new;tm", "-,false," },
+        { "n:0;ph", "-,0," },
+        { "n:0;rp", "-,0," },
+        { "n:0;ap", "-,0," },
+        { "n:0;up", "-,0," },
+        { "n:0;tm", "-,false," },
+        { "n:1;ph", "-,0," },
+        { "n:1;rp", "-,1," },
+        { "n:1;ap", "-,0," },
+        { "n:1;up", "-,1," },
+        { "n:1;tm", "-,false," },
+        { "n:2;ph", "-,0," },
+        { "n:2;rp", "-,2," },
+        { "n:2;ap", "-,0," },
+        { "n:2;up", "-,2," },
+        { "n:2;tm", "-,false," },
+        { "n:3;ph", "-,0," },
+        { "n:3;rp", "-,3," },
+        { "n:3;ap", "-,0," },
+        { "n:3;up", "-,3," },
+        { "n:3;tm", "-,false," },
+        { "n:-1", "!IllegalArgumentException," },
+        { "n:65536", "!IllegalArgumentException," },
+        { "n:65535;ph", "-,0," },
+        { "n:65535;rp", "-,65535," },
+        { "n:65534;r;rp", "-,0,65535," },
+        { "n:65535;r;ph", "-,!IllegalStateException,0," },
+        { "n:65535;b:1;ph", "-,!IllegalStateException,0," },
+        { "new;r;ph", "-,0,0," },
+        { "new;r;rp", "-,0,1," },
+        { "new;r;ap", "-,0,0," },
+        { "new;r;up", "-,0,1," },
+        { "new;r;r;rp", "-,0,0,2," },
+        { "new;r;r;ph", "-,0,0,0," },
+        { "new;r;r;up", "-,0,0,2," },
+        { "n:1;r;rp", "-,0,2," },
+        { "n:1;r;up", "-,0,2," },
+        { "n:2;r;up", "-,0,3," },
+        { "n:2;r;ar;ph", "-,0,0,0," },
+        { "n:2;ar;r;up", "-,0,0,2," },
+        { "new;b:0;ph", "-,0,0," },
+        { "new;b:0;rp", "-,0,0," },
+        { "new;b:0;up", "-,0,0," },
+        { "new;b:-1;ph", "-,!IllegalArgumentException,0," },
+        { "new;b:3;rp", "-,0,3," },
+        { "new;b:3;up", "-,0,3," },
+        { "new;b:3;ar;ap", "-,0,0,1," },
+        { "n:1;b:2;up", "-,0,3," },
+        { "n:1;b:65535;ph", "-,!IllegalStateException,0," },
+        { "n:1;ar;ph", "-,0,1," },
+        { "n:1;ar;ap", "-,0,0," },
+        { "n:1;ar;up", "-,0,1," },
+        { "n:2;ar;ph", "-,0,0," },
+        { "n:2;ar;ap", "-,0,1," },
+        { "n:2;ar;up", "-,0,1," },
+        { "n:2;ar;ar;ph", "-,0,0,1," },
+        { "n:2;ar;ar;up", "-,0,0,2," },
+        { "n:2;ar;ar;ap", "-,0,0,0," },
+        { "n:3;ar;ar;ar;ph", "-,0,0,0,1," },
+        { "n:3;ar;ar;ar;up", "-,0,0,0,3," },
+        { "new;ar;ph", "-,!IllegalStateException,0," },
+        { "new;ar;ad;ph", "-,!IllegalStateException,!IllegalStateException,0," },
+        { "n:1;ad;ph", "-,0,-2147483647," },
+        { "n:1;ad;rp", "-,0,0," },
+        { "n:1;ad;up", "-,0,0," },
+        { "n:1;ad;ap", "-,0,0," },
+        { "n:1;ad;tm", "-,0,true," },
+        { "n:2;ad;ph", "-,0,0," },
+        { "n:2;ad;rp", "-,0,1," },
+        { "n:2;ad;up", "-,0,1," },
+        { "n:2;ar;ad;ph", "-,0,0,1," },
+        { "n:2;ar;ad;rp", "-,0,0,1," },
+        { "n:2;ar;ad;tm", "-,0,0,false," },
+        { "n:3;ar;ar;ad;ph", "-,0,0,0,1," },
+        { "n:3;ad;ad;ad;ph", "-,0,0,0,-2147483647," },
+        { "n:3;ad;ad;ad;tm", "-,0,0,0,true," },
+        { "n:3;ad;ad;ad;rp", "-,0,0,0,0," },
+        { "n:2;ad;ar;ph", "-,0,0,1," },
+        { "n:2;ad;ad;ph", "-,0,0,-2147483647," },
+        { "n:1;ad;ar;ph", "-,0,-2147483647,-2147483647," },
+        { "n:1;ad;ad;ph", "-,0,-2147483647,-2147483647," },
+        { "n:1;ad;r;ph", "-,0,-2147483647,-2147483647," },
+        { "n:1;ad;b:2;rp", "-,0,-2147483647,0," },
+        { "n:1;ad;aa:0", "-,0,-2147483647," },
+        { "n:1;ad;ai:0,0", "-,0,-2147483647," },
+        { "n:1;ad;aaa;ph", "-,0,-2147483647,-2147483647," },
+        { "new;ft;ph", "-,-,-2147483648," },
+        { "new;ft;tm", "-,-,true," },
+        { "new;ft;r;ph", "-,-,-2147483648,-2147483648," },
+        { "n:2;ft;ph", "-,-,-2147483648," },
+        { "n:2;ft;tm", "-,-,true," },
+        { "n:2;ft;rp", "-,-,2," },
+        { "n:2;ft;up", "-,-,2," },
+        { "n:2;ft;ap", "-,-,0," },
+        { "n:2;ft;ar;ph", "-,-,-2147483648,-2147483648," },
+        { "n:2;ft;ad;rp", "-,-,-2147483648,2," },
+        { "n:2;ft;r;ph", "-,-,-2147483648,-2147483648," },
+        { "n:2;ft;b:1;rp", "-,-,-2147483648,2," },
+        { "n:2;ft;aaa;ph", "-,-,-2147483648,-2147483648," },
+        { "n:2;ft;aa:0", "-,-,-2147483648," },
+        { "n:2;ft;ai:0,0", "-,-,-2147483648," },
+        { "n:2;ft;ft;ph", "-,-,-,-2147483648," },
+        { "n:2;aa:-1", "-,-1," },
+        { "n:2;aa:1", "-,0," },
+        { "n:2;aa:5", "-,0," },
+        { "n:2;ar;aa:1", "-,0,0," },
+        { "n:2;ar;ar;aa:0", "-,0,0,1," },
+        { "n:2;ar;ar;aa:-3", "-,0,0,-3," },
+        { "n:2;ai:-1,0", "-,-1," },
+        { "n:2;ai:1,0", "-,0," },
+        { "n:2;ai:0,0", "-,!TimeoutException," },
+        { "n:2;ai:0,-1", "-,!TimeoutException," },
+        { "n:2;ai:0,1", "-,!TimeoutException," },
+        { "n:2;ar;ai:1,0", "-,0,0," },
+        { "n:2;ar;ar;ai:0,0", "-,0,0,1," },
+        { "n:2;ai:5,0", "-,0," },
+        { "n:1;aaa;ph", "-,1,1," },
+        { "n:1;aaa;up", "-,1,1," },
+        { "n:1;aaa;aaa;ph", "-,1,2,2," },
+        { "n:2;ar;aaa;ph", "-,0,1,1," },
+        { "n:2;ar;aaa;up", "-,0,1,2," },
+        { "n:3;ar;ar;aaa;ph", "-,0,0,1,1," },
+        { "n:3;ar;ar;aaa;rp", "-,0,0,1,3," },
+        { "n:1;c:1;rp", "-,-,1," },
+        { "n:1;c:1;g:0;rp", "-,-,-,2," },
+        { "n:1;c:1;g:0;up", "-,-,-,2," },
+        { "n:1;c:0;g:0;rp", "-,-,-,1," },
+        { "n:1;c:0;r;g:0;rp", "-,-,0,-,2," },
+        { "n:1;c:0;r;g:0;up", "-,-,0,-,2," },
+        { "n:1;c:2;g:0;up", "-,-,-,2," },
+        { "n:1;c:1;ar;ph", "-,-,0,0," },
+        { "n:1;c:1;ar;g:0;up", "-,-,0,-,1," },
+        { "n:1;c:1;ar;g:0;ar;ph", "-,-,0,-,0,1," },
+        { "n:1;c:1;ar;g:0;ar;g:1;up", "-,-,0,-,0,-,1," },
+        { "n:1;c:1;ar;g:0;ar;g:0;up", "-,-,0,-,0,-,2," },
+        { "n:1;c:1;ad;g:0;rp", "-,-,0,-,1," },
+        { "n:1;c:1;ad;g:0;ph", "-,-,0,-,0," },
+        { "n:1;c:1;ad;g:0;up", "-,-,0,-,1," },
+        { "n:1;c:1;ad;g:0;tm", "-,-,0,-,false," },
+        { "n:1;c:1;ad;ph", "-,-,0,0," },
+        { "n:2;c:1;ft;g:0;tm", "-,-,-,-,true," },
+        { "n:2;c:1;ft;g:0;ph", "-,-,-,-,-2147483648," },
+        { "n:2;c:1;g:0;ft;g:1;tm", "-,-,-,-,-,true," },
+        { "n:2;c:1;g:0;ft;g:1;ph", "-,-,-,-,-,-2147483648," },
+        { "n:1;c:1;g:0;ft;g:1;aaa;ph", "-,-,-,-,-,-2147483648,-2147483648," },
+        { "n:1;c:1;g:0;ft;g:1;ar;ph", "-,-,-,-,-,-2147483648,-2147483648," },
+        { "n:1;c:1;g:0;ad;g:1;ph", "-,-,-,0,-,0," },
+        { "n:0;c:1;g:0;rp", "-,-,-,1," },
+        { "n:0;c:1;g:0;up", "-,-,-,1," },
+        { "n:0;c:1;ar;g:0;ph", "-,-,0,-,1," },
+        { "n:0;c:1;ar;g:0;up", "-,-,0,-,1," },
+        { "n:0;c:2;ar;ar;g:0;ph", "-,-,0,0,-,1," },
+        { "n:2;c:1;g:1;r;g:0;rp", "-,-,-,0,-,3," },
+        { "n:1;c:2;ar;ar;g:1;ph", "-,-,0,0,-,0," },
+        { "n:1;c:2;ar;ar;g:1;up", "-,-,0,0,-,0," },
+        { "n:1;c:2;ar;ar;g:1;ar;ph", "-,-,0,0,-,!IllegalStateException,0," },
+        { "n:1;c:2;ar;ar;g:0;ar;ph", "-,-,0,0,-,0,1," },
+        { "n:1;c:2;ar;ar;g:0;ar;g:1;up", "-,-,0,0,-,0,-,2," },
+        { "n:1;c:2;ar;ar;g:0;ar;g:1;ar;ph", "-,-,0,0,-,0,-,1,1," },
+        { "n:2;c:1;ar;g:1;ar;ph", "-,-,0,-,!IllegalStateException,0," },
+        { "n:2;c:1;ar;g:1;ar;g:0;up", "-,-,0,-,!IllegalStateException,-,2," },
+        { "n:1;c:1;ar;ar;ph", "-,-,0,!IllegalStateException,0," },
+        { "n:1;c:1;g:0;ft;g:1;r;ph", "-,-,-,-,-,-2147483648,-2147483648," },
+        { "n:1;c:1;g:0;ft;g:1;b:1;rp", "-,-,-,-,-,-2147483648,1," },
+        { "n:1;c:1;g:0;ft;g:1;ad;g:0;rp", "-,-,-,-,-,-2147483648,-,2," },
+        { "n:1;c:1;d:1;g:0;rp", "-,-,-,-,2," },
+        { "n:1;c:1;d:1;g:0;up", "-,-,-,-,2," },
+        { "n:1;c:1;d:1;g:1;rp", "-,-,-,-,2," },
+        { "n:1;c:1;d:1;g:2;rp", "-,-,-,-,1," },
+        { "n:0;c:0;d:1;g:0;rp", "-,-,-,-,1," },
+        { "n:0;c:0;d:1;g:0;up", "-,-,-,-,1," },
+        { "n:0;c:0;d:1;g:1;rp", "-,-,-,-,1," },
+        { "n:0;c:0;d:1;ar;g:0;ph", "-,-,-,0,-,1," },
+        { "n:0;c:0;d:1;ar;g:0;up", "-,-,-,0,-,1," },
+        { "n:0;c:0;d:1;ar;g:2;up", "-,-,-,0,-,1," },
+        { "n:0;c:0;d:1;ad;g:0;rp", "-,-,-,0,-,0," },
+        { "n:0;c:0;d:1;ad;g:0;ph", "-,-,-,0,-,-2147483647," },
+        { "n:0;c:0;d:1;ad;g:0;tm", "-,-,-,0,-,true," },
+        { "n:0;c:0;d:2;ar;ad;g:0;rp", "-,-,-,0,0,-,1," },
+        { "n:0;c:0;d:2;ar;ad;g:0;ph", "-,-,-,0,0,-,1," },
+        { "n:0;c:1;d:1;ar;ar;g:0;ph", "-,-,-,0,!IllegalStateException,-,0," },
+        { "n:0;c:1;d:1;ar;ar;g:1;up", "-,-,-,0,!IllegalStateException,-,1," },
+        { "n:0;c:1;d:1;ar;ar;g:1;ar;g:0;ph", "-,-,-,0,!IllegalStateException,-,0,-,1," },
+        { "n:1;c:1;d:1;g:2;ft;g:0;tm", "-,-,-,-,-,-,true," },
+        { "n:1;c:1;d:1;g:2;ft;g:0;ph", "-,-,-,-,-,-,-2147483648," },
+        { "n:1;c:1;d:1;g:2;ft;g:1;ph", "-,-,-,-,-,-,-2147483648," },
+        { "n:1;c:1;d:1;g:0;ft;g:2;ar;ph", "-,-,-,-,-,-,-2147483648,-2147483648," },
+        { "n:1;c:1;d:1;g:2;ar;g:1;up", "-,-,-,-,0,-,1," },
+        { "n:1;c:1;d:1;g:2;ar;g:0;up", "-,-,-,-,0,-,2," },
+        { "n:1;c:1;d:1;g:2;ar;g:1;ar;g:0;ph", "-,-,-,-,0,-,0,-,0," },
+        { "n:1;c:1;d:1;g:2;ad;g:0;rp", "-,-,-,-,0,-,2," },
+        { "n:1;c:1;d:1;g:2;ad;g:1;up", "-,-,-,-,0,-,1," },
+    };
+
+    for (const Row& row : ROWS) {
+        EXPECT_EQ(std::string(row.answered), AskAsTheTableDoes(row.spec))
+                << row.spec;
+    }
+}
+
+//---- Threads that come one after another --------------------------------
+
+static IPhaser* sPhaserOfTheComers = nullptr;
+static Integer sWhatTheyWereAnswered[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+
+class OneOfThemWhoComes
+    : public Thread
+{
+public:
+    OneOfThemWhoComes(
+        /* [in] */ Integer who)
+        : mWho(who)
+    {}
+
+    ECode Run() override
+    {
+        return sPhaserOfTheComers->ArriveAndAwaitAdvance(
+                sWhatTheyWereAnswered[mWho]);
+    }
+
+private:
+    Integer mWho;
+};
+
+/**
+ * Every one of them is answered with the round that begins, whichever of them
+ * it was that ended the one they came to: that is what a JDK answers here, and
+ * it is worth saying because java's own words for it ("the arrival phase
+ * number") are not what it does.
+ */
+TEST(PhaserTest, WhatEachOfThemIsAnsweredWhenTheyComeOneAfterAnother)
+{
+    for (Integer parties = 1; parties <= 4; parties++) {
+        AutoPtr<IPhaser> phaser = NewPhaser(parties);
+        ASSERT_TRUE(nullptr != phaser.Get());
+        sPhaserOfTheComers = phaser;
+        for (Integer i = 0; i < 8; i++) {
+            sWhatTheyWereAnswered[i] = -1;
+        }
+
+        std::vector<AutoPtr<Thread>> threads;
+        for (Integer t = 0; t < parties - 1; t++) {
+            AutoPtr<OneOfThemWhoComes> comer = new OneOfThemWhoComes(t);
+            comer->Constructor();
+            ASSERT_EQ(NOERROR, comer->Start());
+            threads.push_back((Thread*)comer.Get());
+        }
+
+        // It makes no difference which of them comes last: what is answered is
+        // the round that begins, either way.
+        Thread::Sleep(200);
+        Integer mine = -1;
+        EXPECT_EQ(NOERROR, phaser->ArriveAndAwaitAdvance(mine));
+        EXPECT_EQ(1, mine) << parties << " threads";
+
+        for (AutoPtr<Thread>& t : threads) {
+            ASSERT_EQ(NOERROR, t->Join(10000));
+        }
+        for (Integer t = 0; t < parties - 1; t++) {
+            EXPECT_EQ(1, sWhatTheyWereAnswered[t]) << parties << " threads, "
+                    << "the one numbered " << t;
+        }
+
+        Integer phase = -1, counted = -1, arrived = -1, unarrived = -1;
+        Boolean over = true;
+        Ask(phaser, phase, counted, arrived, unarrived, over);
+        EXPECT_EQ(1, phase) << parties << " threads";
+        EXPECT_EQ(parties, counted);
+        EXPECT_EQ(parties, unarrived);
+        EXPECT_FALSE(over);
+    }
+}
+
+class OneWhoWaitsWithoutComing
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        return sPhaserOfTheComers->AwaitAdvance(0, sWhatTheyWereAnswered[0]);
+    }
+};
+
+/**
+ * One that waits for a round without coming to it: it is answered with the
+ * round that begins when every thread counted in has come.
+ */
+TEST(PhaserTest, OneThatWaitsForARoundItDoesNotComeTo)
+{
+    AutoPtr<IPhaser> phaser = NewPhaser(2);
+    ASSERT_TRUE(nullptr != phaser.Get());
+    sPhaserOfTheComers = phaser;
+    sWhatTheyWereAnswered[0] = -1;
+
+    AutoPtr<OneWhoWaitsWithoutComing> waiter = new OneWhoWaitsWithoutComing();
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    Thread::Sleep(200);
+    Integer arrived = -1;
+    EXPECT_EQ(NOERROR, phaser->GetArrivedParties(arrived));
+    EXPECT_EQ(0, arrived) << "waiting is not coming";
+
+    Integer got = -1;
+    EXPECT_EQ(NOERROR, phaser->Arrive(got));
+    EXPECT_EQ(NOERROR, phaser->Arrive(got));
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+
+    EXPECT_EQ(1, sWhatTheyWereAnswered[0]) << "the round that begins";
+    Integer phase = -1;
+    EXPECT_EQ(NOERROR, phaser->GetPhase(phase));
+    EXPECT_EQ(1, phase);
 }
 
 ECode Main(Array<String>& args)

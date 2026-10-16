@@ -19,13 +19,17 @@
 #include "como.util.concurrent.ISemaphore.h"
 #include "como.util.concurrent.ITimeUnit.h"
 #include <como/core/Thread.h>
+#include "como.core.IInteger.h"
 #include <comosp.h>
 #include <test/gtest.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <string>
 
 using namespace como;
+using como::core::IInteger;
 using como::core::Thread;
 using como::util::concurrent::CSemaphore;
 using como::util::concurrent::CTimeUnit;
@@ -507,6 +511,343 @@ TEST(SemaphoreTest, AFairOneLetsThemInInTheOrderTheyAsked)
     for (Integer i = 0; i < THREADS; i++) {
         EXPECT_EQ(i, sOrder[i]) << "the order they were let in, thread " << i;
     }
+}
+
+
+//--------------------------------------------------------------------------
+// What a JDK answered, asked of this one
+//
+// Every row of the table below was run on a JDK on this machine first
+// (/home/xilong/hd8t/tmp/jprobe/Sem38.java -> sem38.txt): a row is a number of
+// calls separated by ';', and what every one of them answered. '-' is a call
+// that answers nothing, a name beginning with '!' is what java raised there.
+//
+//   n:P / f:P  make one holding P permits / a fair one holding P
+//   a / a:N    Acquire / Acquire(N)        t / t:N  TryAcquire / TryAcquire(N)
+//   w:N,MS     TryAcquire(N, MS milliseconds)
+//   r / r:N    Release / Release(N)        dr       DrainPermits
+//   rd:N       ReducePermits(N)
+//   av / fa / q / ql
+//              AvailablePermits / IsFair / HasQueuedThreads / GetQueueLength
+//
+// Android's own java/util/concurrent/Semaphore.java carries no
+// "Android-changed" mark, so this machine's JDK stands in for it.
+//--------------------------------------------------------------------------
+
+/** What java raised there, in java's own words. */
+static std::string RefusalOf(
+    /* [in] */ ECode ec)
+{
+    if (como::E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        return "IllegalArgumentException";
+    }
+    if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        return "NullPointerException";
+    }
+    if (como::core::E_INTERRUPTED_EXCEPTION == ec) {
+        return "InterruptedException";
+    }
+    char asText[32];
+    snprintf(asText, sizeof(asText), "0x%x", (unsigned)ec);
+    return asText;
+}
+
+static void Append(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Integer value)
+{
+    if (NOERROR == ec) {
+        out += std::to_string(value);
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendFlag(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean value,
+    /* [in] */ Boolean asked)
+{
+    if (NOERROR == ec) {
+        out += asked ? (value ? "true" : "false") : "-";
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+/** What this one answers to the same calls, in the same shape. */
+static std::string AskAsTheTableDoes(
+    /* [in] */ const char* spec)
+{
+    std::string out;
+    AutoPtr<ISemaphore> at;
+    AutoPtr<ITimeUnit> unit;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&unit);
+    std::string left(spec);
+
+    while (!left.empty()) {
+        std::string op = left;
+        size_t stop = left.find(';');
+        if (std::string::npos == stop) {
+            left.clear();
+        }
+        else {
+            op = left.substr(0, stop);
+            left = left.substr(stop + 1);
+        }
+
+        Integer got = -1;
+        Boolean flag = false;
+        ECode ec = NOERROR;
+
+        if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'n')) {
+            ec = CSemaphore::New(atoi(op.c_str() + 2), IID_ISemaphore,
+                    (IInterface**)&at);
+            if (NOERROR == ec) {
+                out += "-,";
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'f')) {
+            ec = CSemaphore::New(atoi(op.c_str() + 2), true, IID_ISemaphore,
+                    (IInterface**)&at);
+            if (NOERROR == ec) {
+                out += "-,";
+            }
+            else {
+                Append(out, ec, 0);
+            }
+        }
+        else if (op == "a") {
+            ec = at->Acquire();
+            AppendFlag(out, ec, false, false);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'a')) {
+            ec = at->Acquire(atoi(op.c_str() + 2));
+            AppendFlag(out, ec, false, false);
+        }
+        else if (op == "t") {
+            flag = false;
+            ec = at->TryAcquire(&flag);
+            AppendFlag(out, ec, flag, true);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 't')) {
+            flag = false;
+            ec = at->TryAcquire(atoi(op.c_str() + 2), &flag);
+            AppendFlag(out, ec, flag, true);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'w')) {
+            size_t comma = op.find(',');
+            Integer permits = atoi(op.c_str() + 2);
+            Long ms = (std::string::npos == comma) ? 0
+                    : atoll(op.c_str() + comma + 1);
+            flag = false;
+            ec = at->TryAcquire(permits, ms, unit, &flag);
+            AppendFlag(out, ec, flag, true);
+        }
+        else if (op == "r") {
+            ec = at->Release();
+            AppendFlag(out, ec, false, false);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'r')
+                && (op[2] != 'd')) {
+            ec = at->Release(atoi(op.c_str() + 2));
+            AppendFlag(out, ec, false, false);
+        }
+        else if (op == "dr") {
+            ec = at->DrainPermits(got);
+            Append(out, ec, got);
+        }
+        else if ((op.length() > 3) && (op[2] == ':') && (op[1] == 'd')
+                && (op[0] == 'r')) {
+            ec = at->ReducePermits(atoi(op.c_str() + 3));
+            AppendFlag(out, ec, false, false);
+        }
+        else if (op == "av") {
+            ec = at->AvailablePermits(got);
+            Append(out, ec, got);
+        }
+        else if (op == "fa") {
+            flag = false;
+            ec = at->IsFair(flag);
+            AppendFlag(out, ec, flag, true);
+        }
+        else if (op == "q") {
+            flag = true;
+            ec = at->HasQueuedThreads(flag);
+            AppendFlag(out, ec, flag, true);
+        }
+        else if (op == "ql") {
+            ec = at->GetQueueLength(got);
+            Append(out, ec, got);
+        }
+        else {
+            out += "!UnknownOp,";
+        }
+    }
+    return out;
+}
+
+/**
+ * What java.util.concurrent.Semaphore answers to one call after another - how
+ * many are going, what taking and handing back does, what asking without
+ * waiting answers, and what a fair one is apart on - row for row. Every row was
+ * asked of a JDK on this machine first.
+ */
+TEST(SemaphoreTest, WhatAJDKAnswersToCallAfterCall)
+{
+    struct Row
+    {
+        const char* spec;
+        const char* answered;
+    };
+
+    static const Row ROWS[] = {
+        { "n:0;av", "-,0," },
+        { "n:0;fa", "-,false," },
+        { "n:0;q", "-,false," },
+        { "n:0;ql", "-,0," },
+        { "n:1;av", "-,1," },
+        { "n:1;fa", "-,false," },
+        { "n:1;q", "-,false," },
+        { "n:1;ql", "-,0," },
+        { "n:3;av", "-,3," },
+        { "n:3;fa", "-,false," },
+        { "n:3;q", "-,false," },
+        { "n:3;ql", "-,0," },
+        { "n:-1;av", "-,-1," },
+        { "n:-1;fa", "-,false," },
+        { "n:-1;q", "-,false," },
+        { "n:-1;ql", "-,0," },
+        { "n:2147483647;av", "-,2147483647," },
+        { "n:2147483647;fa", "-,false," },
+        { "n:2147483647;q", "-,false," },
+        { "n:2147483647;ql", "-,0," },
+        { "f:0;av", "-,0," },
+        { "f:0;fa", "-,true," },
+        { "f:0;q", "-,false," },
+        { "f:0;ql", "-,0," },
+        { "f:1;av", "-,1," },
+        { "f:1;fa", "-,true," },
+        { "f:1;q", "-,false," },
+        { "f:1;ql", "-,0," },
+        { "f:3;av", "-,3," },
+        { "f:3;fa", "-,true," },
+        { "f:3;q", "-,false," },
+        { "f:3;ql", "-,0," },
+        { "n:1;a;av", "-,-,0," },
+        { "n:1;a:1;av", "-,-,0," },
+        { "n:2;a:2;av", "-,-,0," },
+        { "n:1;a:0;av", "-,-,1," },
+        { "n:0;a:0;av", "-,-,0," },
+        { "n:3;a:2;av", "-,-,1," },
+        { "n:3;a:2;a:1;av", "-,-,-,0," },
+        { "n:1;t;av", "-,true,0," },
+        { "n:1;t;t", "-,true,false," },
+        { "n:0;t", "-,false," },
+        { "n:0;t:0", "-,true," },
+        { "n:1;t:0;av", "-,true,1," },
+        { "n:2;t:3;av", "-,false,2," },
+        { "n:3;t:3;av", "-,true,0," },
+        { "n:3;t:2;t:1;t", "-,true,true,false," },
+        { "n:1;t:2", "-,false," },
+        { "n:-1;t", "-,false," },
+        { "n:-1;t:0", "-,false," },
+        { "n:1;a:-1", "-,!IllegalArgumentException," },
+        { "n:1;t:-1", "-,!IllegalArgumentException," },
+        { "n:0;r;av", "-,-,1," },
+        { "n:0;r:5;av", "-,-,5," },
+        { "n:0;r:0;av", "-,-,0," },
+        { "n:0;r:-1;av", "-,!IllegalArgumentException,0," },
+        { "n:-3;r:2;av", "-,-,-1," },
+        { "n:2147483646;r:1;av", "-,-,2147483647," },
+        { "n:2147483647;r:0;av", "-,-,2147483647," },
+        { "n:0;rd:1;av", "-,-,-1," },
+        { "n:1;rd:5;av", "-,-,-4," },
+        { "n:1;rd:1;av", "-,-,0," },
+        { "n:0;rd:0;av", "-,-,0," },
+        { "n:0;rd:-1;av", "-,!IllegalArgumentException,0," },
+        { "n:-1;rd:2147483647;av", "-,-,-2147483648," },
+        { "n:3;dr;av", "-,3,0," },
+        { "n:0;dr;av", "-,0,0," },
+        { "n:-2;dr;av", "-,-2,0," },
+        { "n:3;dr;dr", "-,3,0," },
+        { "n:-2;dr;r:2;av", "-,-2,-,2," },
+        { "n:1;w:1,0;av", "-,true,0," },
+        { "n:0;w:1,0;av", "-,false,0," },
+        { "n:0;w:0,0;av", "-,true,0," },
+        { "n:2;w:3,0;av", "-,false,2," },
+        { "n:0;w:1,50;av", "-,false,0," },
+        { "n:0;w:0,1;av", "-,true,0," },
+        { "n:1;w:1,50;w:1,0;av", "-,true,false,0," },
+        { "n:0;w:-1,0", "-,!IllegalArgumentException," },
+        { "n:0;w:1,-5", "-,false," },
+        { "f:1;t;av", "-,true,0," },
+        { "f:1;t;t", "-,true,false," },
+        { "f:2;t;t;t", "-,true,true,false," },
+        { "f:0;t", "-,false," },
+        { "f:1;a;av", "-,-,0," },
+        { "f:1;a:0;av", "-,-,1," },
+        { "f:1;r;av", "-,-,2," },
+        { "f:1;dr;av", "-,1,0," },
+        { "f:1;rd:1;av", "-,-,0," },
+        { "f:2;a:2;t", "-,-,false," },
+    };
+
+    for (const Row& row : ROWS) {
+        EXPECT_EQ(std::string(row.answered), AskAsTheTableDoes(row.spec))
+                << row.spec;
+    }
+}
+
+/**
+ * A count that would not fit either way is refused, and what is counted is left
+ * alone. java.util.concurrent.Semaphore raises an Error there, which is a thing
+ * this library has no answer of its own for: what it answers is the same
+ * refusal it gives for any other number it will not take.
+ */
+TEST(SemaphoreTest, WhatIsRefusedWhenTheCountWouldNotFitEitherWay)
+{
+    // Handing in more than would fit.
+    AutoPtr<ISemaphore> full = NewSemaphore(IInteger::MAX_VALUE);
+    ASSERT_NE(nullptr, full.Get());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, full->Release());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, full->Release(1));
+    Integer permits = -1;
+    EXPECT_EQ(NOERROR, full->AvailablePermits(permits));
+    EXPECT_EQ(IInteger::MAX_VALUE, permits) << "nothing was handed in";
+
+    // Taking away more than there is to take from one that owes permits: what
+    // is left has to stay a number of permits owed. It used to come out the
+    // other side as a huge number going, which is no count at all.
+    AutoPtr<ISemaphore> owing = NewSemaphore(-2);
+    ASSERT_NE(nullptr, owing.Get());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            owing->ReducePermits(IInteger::MAX_VALUE));
+    permits = 0;
+    EXPECT_EQ(NOERROR, owing->AvailablePermits(permits));
+    EXPECT_EQ(-2, permits) << "nothing was taken away";
+
+    // One fewer owed, and the most that can be asked for still fits: it is only
+    // what comes after that which does not.
+    AutoPtr<ISemaphore> owingOne = NewSemaphore(-1);
+    ASSERT_NE(nullptr, owingOne.Get());
+    EXPECT_EQ(NOERROR, owingOne->ReducePermits(IInteger::MAX_VALUE));
+    permits = 0;
+    EXPECT_EQ(NOERROR, owingOne->AvailablePermits(permits));
+    EXPECT_EQ(IInteger::MIN_VALUE, permits);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, owingOne->ReducePermits(1));
+    permits = 0;
+    EXPECT_EQ(NOERROR, owingOne->AvailablePermits(permits));
+    EXPECT_EQ(IInteger::MIN_VALUE, permits) << "nothing was taken away";
 }
 
 ECode Main(Array<String>& args)
