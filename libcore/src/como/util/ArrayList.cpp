@@ -646,9 +646,20 @@ ECode ArrayList::SubListRangeCheck(
     /* [in] */ Integer toIndex,
     /* [in] */ Integer size)
 {
-    if (fromIndex < 0 || toIndex > size || fromIndex > toIndex) {
+    /**
+     * A window that begins after it ends is not a window that reaches too far:
+     * it is not a shape at all, and what the java one answers for it is
+     * IllegalArgumentException, not IndexOutOfBoundsException. The two questions
+     * are asked one after the other for that reason, and in the order the java
+     * one asks them: whether it begins before the line, then whether it ends
+     * after it, and only then whether it begins after it ends.
+     */
+    if (fromIndex < 0 || toIndex > size) {
         Logger::E("ArrayList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (fromIndex > toIndex) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return NOERROR;
 }
@@ -897,7 +908,11 @@ ECode ArrayList::Sublist::Add(
     if (mOwner->mModCount != mModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    mParent->Add(mParentOffset + index, obj);
+    /**
+     * What the list behind it says is what this one says: a window may not
+     * grow by what was not put in, nor answer as if it had been.
+     */
+    FAIL_RETURN(mParent->Add(mParentOffset + index, obj));
     mModCount = mParent->mModCount;
     mSize++;
     return NOERROR;
@@ -976,7 +991,7 @@ ECode ArrayList::Sublist::AddAll(
     if (mOwner->mModCount != mModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    mParent->AddAll(mParentOffset + index, c);
+    FAIL_RETURN(mParent->AddAll(mParentOffset + index, c));
     mModCount = mParent->mModCount;
     mSize += cSize;
     if (nullptr != result)
@@ -987,8 +1002,14 @@ ECode ArrayList::Sublist::AddAll(
 ECode ArrayList::Sublist::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
+    /**
+     * What the walk of this window says is what asking for the walk says. It
+     * refuses - most often because what stands behind this window was changed
+     * behind its back - and to answer as if it had not is to hand back no
+     * walk at all, which is a thing nobody can walk with.
+     */
     AutoPtr<IListIterator> lit;
-    GetListIterator(lit);
+    FAIL_RETURN(GetListIterator(lit));
     it = std::move(lit);
     return NOERROR;
 }
