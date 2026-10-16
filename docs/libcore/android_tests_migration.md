@@ -153,7 +153,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CShort | ShortTest | 28 | 16 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。见 §6.2 |
 | CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 31 | 部分迁移 | 本轮（第二十三批）：9 例，逐值对照 Android 那份 java.text.MessageFormat；修掉 GetHashCode（§5.16），见 §6.4 |
-| CSimpleTimeZone | SimpleTimeZoneTest | 24 | 6 | 尚未迁移 |  |
+| CSimpleTimeZone | SimpleTimeZoneTest | 24 | 8 | 部分迁移 | 本轮 2 例（766 行真值：十七个区各自的说法、十二个时刻、转换那一瞬与它前一毫秒、被拒的规则）；修掉一处，见 §5.27，逐值对照见 §6.12 |
 | CGregorianCalendar | GregorianCalendarTest | 24 | 19 | 尚未迁移 |  |
 | CFormatter | FormatterTest | 24 | 16 | 尚未迁移 |  |
 | CInetAddress | InetAddressTest | 21 | 9 | 尚未迁移 |  |
@@ -1381,6 +1381,31 @@ COMO 三处都不问：`Write(Array<Char>&, off, len)` 与 `Write(String, off, l
 文本、写一个不在那里的字符数组、`print` 与 `println` 一个不在那里的字符数组、
 `write("abcdef", 1, 9)`、`write("abcdef", -1, 2)`、`write("abcdef", 3, 20)`。改后 19/19。
 
+
+### 5.27 算夏时制转换时刻的那张日期带着机器自己的时区（已修）
+
+java 的 `SimpleTimeZone.getOffsets` 先要一张**没有时区**的日期
+（`cal.newCalendarDate(TimeZone.NO_TIMEZONE)`，而 `NO_TIMEZONE` 就是 null），再把
+「时刻 + rawOffset」填进去问它是哪一年；`getTransition` 就在这张日期上数第几个星期几，
+最后 `cal.getTime(cdate)` 把这张日期换回毫秒 —— 因为日期上没有时区，`getTime` 里那句
+`ms - zoneOffset` 减的是 0，换回来正是那一瞬的 UTC 毫秒。
+
+COMO 这一句写的是 `cal->GetCalendarDate(date + mRawOffset, cdate)`，而 `ICalendarSystem` 上
+**同时**有 `GetCalendarDate(Long, ICalendarDate*)`（往给定的那张日期里填）与
+`GetCalendarDate(Long, AutoPtr<ICalendarDate>&&)`（另交一张新日期）。`cdate` 是 `AutoPtr`，
+C++ 挑的是后面那个 —— 于是刚要来的那张没有时区的日期被丢掉，换回一张**机器默认时区**
+（本机 Asia/Shanghai，+8h）的新日期，此后每次 `GetTime` 都减 28800000。
+
+症状：带夏时制规则的区，两个转换时刻整体早了那台机器的时区偏移。US 那条规则
+（`MAR,2,SUNDAY,2:00` / `NOV,1,SUNDAY,2:00`）在 2000-03-12 03:00Z 该答标准时
+`-18000000`，COMO 答夏时制 `-14400000`；在 2000-11-05 03:00Z 该答夏时制，COMO 答标准时。
+**换一台机器，错的量就跟着那个时区变 —— 默认时区恰好是 +00:00 时这个缺陷会被完全掩住。**
+
+改法：把 `cdate.Get()` 交给那一句，走的就还是「往给定的日期里填」。
+
+改前对照（同一台机器，新用例）：`WhatAZoneSaysAboutItselfAndAboutMoments` 22 行红 ——
+六个带规则的区 × 两个转换时刻 ×（`getOffset(long)` 与 `inDaylightTime`），改后 8/8。
+变异 12 组全部转红（含「两处边界一起改」那两组，见 §6.12）。
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -2110,6 +2135,49 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
 `compareTo` —— `IDate` 不涉 `IComparable`（表里 `COMPARE` 那一行只比 before/after/equals/
 哈希）；`toLocaleString` —— 真值机自己拿不到（见上）。
 
+
+### 6.12 CSimpleTimeZone 与 Android 那份 java.util.SimpleTimeZone 的逐值对照（本轮）
+
+**第十一台真值机（本轮最值钱的一条：把 `sun.util.calendar` 整套带上就能搭）**：
+`libcore/ojluni/src/main/java/java/util/{SimpleTimeZone,TimeZone}.java` 与整套
+`sun.util.calendar`（7 个文件）换 package 名（`and13.java.util` / `and13.sun.util.calendar`，
+因为 `java.base` 占着原名）。`TimeZone.java` 引的四个外部依赖 —— `libcore.icu.TimeZoneNames`、
+`libcore.io.IoUtils`、`libcore.util.ZoneInfoDB`、`org.apache.harmony...TimezoneGetter` ——
+各写一个「方法体 `throw new UnsupportedOperationException`」的桩就够了：它们只被
+`getDisplayName` / `getTimeZone` / `getAvailableIDs` / `getDefault` 走到，而探针不问这些。
+源码另四处：`GregorianCalendar.DEFAULT_GREGORIAN_CUTOVER` 换字面值 `-12219292800000`、
+`TimeZone.NO_TIMEZONE` 换 `(java.util.TimeZone) null`、`GregorianCalendar.AD/BC/CE` 换
+`1/0/1`、删掉 `android.icu.util.TimeZone.clearCachedDefault()`。目录
+`/home/xilong/hd8t/tmp/jprobe/and13/`，探针 `Z31.java` → `z31.txt`（806 行：ZONE 17 / Q 766 / X 23）。
+
+**怎么问的**：十七个区（没有规则的；八参数、九参数、十一参数三种构造器；`DOW_GE_DOM`、
+`DOW_LE_DOM`、当月最后一个星期几；起始时间按标准时与按 UTC 给的；南半球那种「开始晚于
+结束」的；用 `SetStartRule` 后补的；`setStartYear` 还没到的），每个区问：自己的说法
+（`useDaylightTime` / `observesDaylightTime` / `getRawOffset` / `getDSTSavings` / `getID`）、
+十二个时刻的 `getOffset(long)` 与 `inDaylightTime(Date)`、同样十二个时刻改用
+`getOffset(era,year,month,day,dow,ms)` 问一遍、**两个转换时刻本身与它前一毫秒**（在真值机
+那一侧按小时扫过 2000 年再二分到毫秒找出来，不依赖 COMO 那一侧怎么算），另有两两
+`hasSameRules` 24 行；外加 23 条「这不是规则」（月份 12 与 -1、日 32 与 -32、时间 -1 与
+86400001、`dstSavings` 0 与 -1、星期 8、月中第 32 个…）问它答不答 `IllegalArgumentException`。
+
+**逐条对过的 java 事实（写同类测试会再用）**：
+- `DOW_IN_MONTH` 的 day 是「第几个」（2 = 第二周日），负数是当月最后一个；`DOW_GE_DOM` 与
+  `DOW_LE_DOM` 的 dayOfWeek 传的是负数。
+- 起始时间的三种说法：`WALL_TIME`（默认）在 `getStart` 减 rawOffset、在 `getEnd` 减 rawOffset
+  **再减 dstSavings**；`STANDARD_TIME` 只减 rawOffset；`UTC_TIME` 一个都不减。
+- `getOffset(era,year,month,day,dow,ms)` 里的 `ms` 是**墙上时间**，而 `getOffset(long)` 那个
+  数是 UTC —— 所以「2000-03-12 03:00」两种问法答的不是同一个（墙上答夏时制、UTC 答标准时）。
+- 转换过去的那一瞬**算**夏时制（`time >= start`），转回来的那一瞬**不算**（`time < end`）。
+  本库这两条各由 `GetOffsets` 的缓存与 `GetOffset(cal,cdate,year,time)` 自己那句同样的话守着，
+  **变异时只改一处会被另一处补上（那是等价变异，不是用例没写够）**，两处一起改才转红。
+- 「有没有夏时制」与「这一刻在不在夏时制里」是两件事：`useDaylightTime` 与
+  `observesDaylightTime` 只看有没有规则（本库两个答的是同一个布尔），`getDSTSavings` 在
+  没有规则时答 0。
+- `startYear` 之前一律没有夏时制（连 `getOffset(long)` 也是），`InDaylightTime` 因此恒答 false。
+
+**没迁的**：`SimpleTimeZoneTest` 里那几条靠 `GregorianCalendar` 反推的（要
+`CGregorianCalendar` 与 `SimpleTimeZone` 联调，属另一个类）；`clone` 与序列化
+（`ICloneable` / `ISerializable` 未接）。
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2296,6 +2364,13 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
      `libcore.icu.ICU`，格式化符号（小数点、分组号、货币号…）最终落在 ICU 的数据上；
      桩出来就是自己编数据，那不是真值。
 
+10. **`CSimpleTimeZone` 的真值机搭得起来（本轮第十一台，见 §6.12）**：
+    `java/util/SimpleTimeZone.java` 与 `java/util/TimeZone.java` 换 package 名，再把整套
+    `sun.util.calendar`（7 个文件）带上换 package 名，最后给 `TimeZone.java` 那四个外部
+    依赖各写一个抛异常的桩就编过。**关键是把 `sun.util.calendar` 整套带上** ——
+    `SimpleTimeZone` 数日子全在它上面（`AbstractCalendar.getNthDayOfWeek`、
+    `BaseCalendar.getFixedDate`），而它自己是纯 Java、换 package 名就能编。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 1. **七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**：
@@ -2361,6 +2436,14 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
    不一定同一个；所以只记差别。受影响的是所有把时区写进文本的地方（`Date.toString`、
    `SimpleDateFormat` 的 `z`）。
 
+8. **`Date::Normalize` 里有同一形状的那一句（本轮查到，未改）**：`Date.cpp:808` 的
+   `ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime, cdate)` 与 §5.27 修掉的那句
+   是同一个形状 —— `cdate` 是 `AutoPtr`，C++ 挑的还是「另交一张新日期」那个重载，于是 java
+   那句「把 `cdate` 就地重算一遍」（`cal.getCalendarDate(fastTime, cdate)`）变成了「另造一张
+   （且带机器默认时区的）日期塞进局部变量，`mCdate` 留着旧字段」。**没有覆盖**：只有
+   「默认时区在运行中被改过」才走到那个分支（`tz != cdate.getZone()`），既有 testDate 15 例
+   一次都没进去过，所以本轮只记不改。
+
 ## 9. 回归基线
 
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
@@ -2419,3 +2502,7 @@ testURI 21/21。
 **2026-10-15（第二十八批，CPrintStream）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3039** 例（本轮 +5：printstream 16→21。上一轮是 3034）。testPrintStream 21/21（上一轮 16）。
 **2026-10-15（第二十九批，CPrintWriter）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3046** 例（本轮 +7：printwriter 12→19。上一轮是 3039）。testPrintWriter 19/19（上一轮 12）
 **2026-10-15（第三十批，CDate 与 CStack）**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3053** 例（本轮 +7：date 9→15、stack 11→12。上一轮是 3046）。testDate 15/15（上一轮 9）、testStack 12/12（上一轮 11）
+**2026-10-16（第三十一批，CSimpleTimeZone）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3055** 例（本轮 +2：simpletimezone 6→8。上一轮是 3053）。
+testSimpleTimeZone 8/8（上一轮 6）
+
