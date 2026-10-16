@@ -147,7 +147,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      在日期这一层（时区的数据），见 §8.6、§8.7 |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
-| CHashMap | HashMapTest | 31 | 60 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
+| CHashMap | HashMapTest | 31 | 61 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
                      null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
                      一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
@@ -2531,6 +2531,67 @@ MIN_TREEIFY_CAPACITY=64）把那条链换成红黑树，从此那一桶按 hash 
 把树化的门槛放低 —— 但本批唯一的「同桶撑到 21」那族经一次 resize 后
 表大小是 32 < MIN(=64)，两边都走 resize 而不走树化，行为一致。**三组
 全不是用例没写够，是写在那里只是要补一种规模才看得出**。
+### 6.18 CHashMap 与 Android 那份 java.util.HashMap 的逐值对照（本轮）
+
+**第十五台真值机（与第十四、十五、十六台同台，复用那份底座）** ——
+`and15/java/util/` 在 HashMap / HashSet / LinkedHashMap / LinkedHashSet /
+TreeMap / AbstractMap / AbstractSet / AbstractCollection 之上就是同一套，
+**一个字都不用改**（第三十六批为 HashSet 带进来的那四个正是这一台要用的）。
+目录 `/home/xilong/hd8t/tmp/jprobe/and15/`，探针 `HM37.java` → `hm37.txt`
+**3640** 行 Q。
+
+**怎么问的**：四种开局（空表、只给容量、给容量与装得太满才挪窝的数、从
+另一张表装；五种装得太满才挪窝的数覆盖默认 0.75、0、负数、NaN、正数）
+之后一串操作（put / putIfAbsent / remove / putAll / 在 values 视图上
+removeAll 与 retainAll / clear，含空键那几种、空值那几种与空 collection
+那几种），每一串之后问文本、大小、是否为空、哈希、entrySet 走一遍、
+keySet 走一遍、values 走一遍、三个视图各自的文字、equals 自己，以及按
+0/1/2/3/4/5/9/16/17/-1/-2/1000000/21/37/64/128/30 十七个键各问
+containsKey 与 get，按十个值各问 containsValue，对五组 collection 问
+containsAll；另有一族「再做一个操作」（`do:`）记下它交回的旧值或被拒的
+名字。落到用例 **3640** 行（不丢）。
+
+**结果：3640 行逐条相同，没有抓到缺陷。** testHashMap 60 → 61 例。
+
+**最要紧的那一处真值：桶号**。`HashMap::Hash` 是
+`h ^ (static_cast<UInteger>(h) >> 16)`（java 的 `h ^ (h >>> 16)`），
+`Object::GetHashCode` 对装起来的 Integer 答它装的那个数，所以桶号就是
+`(值 ^ 值>>>16) & (表长-1)`。真值里 0/64/128/…/1280 这一组「同桶」（全都
+散到桶 0）连同填充值装到 26 个元素时把表撑到 64、桶 0 挂 21 个 ≥ 8 →
+java 把那条链改成树，答案 `[448=548, 192=292, 0=100, 64=164, …]`（448 与
+192 挪到最前就是树化那一次的记号）—— COMO 与之一字不差。**这一处单独做了
+变异（`return h ^ (h>>>16)` 改成 `return h`）确认转红**，所以它不是「碰巧
+对上」，是被真值钉住的：去掉折高半，3640 行里凡涉及次序与桶号的全红。
+
+**一个探针自己的坑（白跑一轮）**：spec 用 `;` 分隔的是「不同的操作」，每个
+操作要有自己那一个前缀（`a:` / `rm:` / `pia:` / `ar:` …）。我第一版把
+`cal:`（那是**问**不是操作）写进了 spec，于是 build 抛 RuntimeException，
+染红整整两条 spec 的 120 行；另一处 `new;a:1=10;a:rm:1` 里第二个 `a:` 是
+多余的，得写成 `new;a:1=10;rm:1`。**症状是「一整批 spec 全答
+!RuntimeException」，一看就是编码写错而不是实现错。**
+
+**两个 COMO 侧的签名坑（都编不过）**：(1) `IMap::Get` 的第二个参数是
+`[out] IInterface&& value`，出来是 `AutoPtr<IInterface>&`，要交**左值**
+`m->Get(k, v)`，写成 `&v`（那是 `AutoPtr<IInterface>*`）编不过 —— 而
+`Remove` 的是 `[out] IInterface** prevValue`，那个才要 `&pv`。(2)
+`ICollection::Probe(某个 AutoPtr<ICollection>)` 会挑错重载，直接传
+`.Get()` 出来的裸指针更稳。
+
+**变异 15 组，12 转红 3 锚点没写对**（`/home/xilong/hd8t/tmp/mut37.py`）：
+哈希不折高半、Get 答成空、ContainsKey 永远答假、Put 不真放、Remove 不真删、
+Clear 是空话、ContainsValue 永远答假、PutIfAbsent 走成 Put、构造器不查
+装得太满才挪窝的数不是正数、构造器不查初始容量是负数、PutAll 真的不调
+PutMapEntries、TableSizeFor 少扩一位。**三组（GetKeySet / GetValues /
+GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本批没验到的地方。
+**一个脚本自身的坑**：第一版 `subprocess.run(...).text` 在 Python 3.7 上
+没有那个属性，第一次跑当场崩在头一组上、**没还原就把 `HashMap::Hash` 留在
+变异态**，于是第二版报它 NOT APPLIED（其实已经变异过了）—— 幸好那次带变异
+跑测试的 FAILED 反而成了它转红的证据。**变异脚本必须保证任何一条路径都还原。**
+
+**两处单行 if 的大括号（同一条风格）**：第三十五（treemap 54 处）、
+三十六（hashset 32 处）、三十四（treeset 25 处）三批的生成器里
+`if (cond) action;` 全部改成 `if (cond) { action; }`（提交 213e3cbb、
+156e1e25，脚本 `/home/xilong/hd8t/tmp/brace_if.py` 按行处理、保留原换行）。
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2914,3 +2975,9 @@ testTreeMap 43/43（上一轮 42）。**没有抓到缺陷**：8578 行真值逐
 0 failed / 2 skipped / **3060** 例（本轮 +1：hashset 18→19。上一轮 3059）。
 testHashSet 19/19（上一轮 18）。**没有抓到缺陷**：2686 行真值逐条相同，
 见 §6.17；13 组变异 10 转红、3 等价（已逐条说明）。
+
+**2026-10-16（第三十七批，CHashMap）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3061** 例（本轮 +1：hashmap 60→61。上一轮 3060）。
+testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐条相同，
+见 §6.18；15 组变异 12 转红、3 锚点没写对（已说明）。
+另：第三十四 / 三十五 / 三十六批的三处单行 if 一并加上大括号（213e3cbb、156e1e25）。
