@@ -71,9 +71,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
                      COMO 没有 binarySearch/sort/shuffle/rotate/max/min/frequency 等静态方法，
                      能迁的只是不可改包装与同步包装那一族，见 §3.5 |
-| CTreeMap | TreeMapTest | 99 | 42 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
+| CTreeMap | TreeMapTest | 99 | 43 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
                      本轮 1 例：`test_subMap_NullTolerableComparator` —— **窗口的端点是不是一个能问的键，该由比较器说了算**，
-                     COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。本轮又 8 例（comparator/containsValue/两端是否含在内/降序窗口的区间/equals/空窗口的两端/entrySet 的 contains/走过了头），都通过；`test_remove_throwsWhenNotComparable` 不迁，原因写在测试文件末尾与 §8.1。剩 58 个方法未迁，见 §3.6 |
+                     COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。本轮又 8 例（comparator/containsValue/两端是否含在内/降序窗口的区间/equals/空窗口的两端/entrySet 的 contains/走过了头），都通过；`test_remove_throwsWhenNotComparable` 不迁，原因写在测试文件末尾与 §8.1。剩 58 个方法未迁，见 §3.6。第三十五批又搭了一台 java.util.TreeMap 真值机（§6.16），8578 行逐值对照，42→43 例，**没有抓到缺陷** |
 | CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
@@ -2419,6 +2419,61 @@ view 覆盖成空 —— 症状是 `vstr` 答 `!UnknownAsk`、而 `do:pf` 拿到
 反过来的、ceiling 答成 strictly greater / floor 答成 strictly less、交出最小
 的改成交出最大的（及反向）、最小的答成最大的。没有等价变异。
 
+### 6.16 CTreeMap 与 Android 那份 java.util.TreeMap 的逐值对照（本轮）
+
+**第十五台真值机：与第十四台（§6.15 的 TreeSet）同一份底座** ——
+`and15/java/util/` 下已经有 `TreeMap.java`、`AbstractMap.java`、
+`AbstractSet.java`、`AbstractCollection.java` 四个换过 package 名的文件，
+`TreeSet` 就是长在 `TreeMap` 上的，所以这一台**一个字都不用改**，探针
+`TM35.java` → `tm35.txt`（**9542** 行 Q）。
+
+**怎么问的**：三种开局（空表、逐个 put、从另一张表 putAll）之后走一串操作
+（put / putIfAbsent / remove / clear / putAll / pollFirstEntry / pollLastEntry，
+含把一个键的值改成「不在那里」），再开一个窗口（`headMap` 两种、`tailMap`
+两种、`subMap` 两种、`descendingMap`，以及窗口再开窗），并在窗口上做同样
+的一串。每一串之后问文本、大小、是否为空、哈希、`firstKey` / `lastKey` /
+`firstEntry` / `lastEntry`、`keySet` / `values` / `entrySet` 各自的文字、
+`entrySet` 走一遍逐对问键与值、`descendingKeySet`、`equals` 自己，以及按
+0/1/2/3/5/9 六个值各问 `get` / `containsKey` / `ceilingEntry` / `ceilingKey` /
+`floorEntry` / `floorKey` / `higherEntry` / `higherKey` / `lowerEntry` /
+`lowerKey` / `containsValue`；开了窗口的那一串再把这些在窗口上问一遍。另有
+一族「再做一个操作」（`do:`）记下它交回的话或被拒的名字，含空键那几种。
+
+**落到用例 8578 行**（丢掉 964：`IMap` 上没有 `GetOrDefault` / `Replace` /
+`Remove(key, value)`，所以 `god:` 那 434 问与含 `rp` / `rp2` / `rm2` 操作的
+5 个 spec（530 行）整族没有对应物 —— 不是差别，是没有可问的东西）。
+
+**结果：8578 行逐条相同，没有抓到缺陷。**
+
+**一处顺手确认的同族（值得记一笔）**：第三十四批修的是
+`AbstractCollection::AddAll` 丢掉 `Add` 的回答（于是窗口放进来的那批越界
+也不说）。表这边对应的 `AbstractMap::PutAll` **本来就是**
+`FAIL_RETURN(Put(key, value))`（`AbstractMap.cpp`），所以「往 `headMap(3)`
+里 putAll 一个 3」是 `IllegalArgumentException`，两边一致 —— 真值表里
+`col:1,2,3,4,5;mk:hm:3;do:pal:2,3` 那一族就是守它的。
+
+**三个坑**：(1) **`String(op, colon - op)` 取的是冒号「之前」的那一段**，
+不是「到冒号为止」，所以 `get:0` 的 tag 是 `get` 而拿不到 `get:`；第三十四
+批那一台的 ask 都不带冒号所以没露出来。第一版 6136 行假红全是这个。
+(2) 真值里 entry 写成 `k=v`，而 java 的 `Map.Entry.toString()` 是字符串拼接、
+`null` 值会被写成 `null` —— 探针自己那一处 `sayEntry` 要跟 `esit` 一样走
+`say()`（写 `~`），否则同一张表里两种写法，四条假红。
+(3) **以 `v` 开头的基础问题会被当成「问窗口」**（我在这一台用 `v` 前缀表示
+窗口），`values` 那一问第一次叫 `vs`，被当成 `v` + `s` → 未知；改名 `allv`。
+
+**变异 14 组全部转红**（`/home/xilong/hd8t/tmp/mut35.py`）：窗口的起点不含
+在内 / 终点含在内、headMap 的终点含在内、tailMap 的起点不含在内、反过来的
+那张表不再是反过来的、ceilingKey 答成 strictly greater / floorKey 答成
+strictly less / higherKey 答成大于等于 / lowerKey 答成小于等于、交出最小的
+那一对改成交出最大的（及反向）、最小的那个键答成最大的、问有没有这个值比的
+是键、问一个键交回的是那个键。
+
+**两组「等价变异」记下来**（改了不红，但不是用例没写够）：`TreeMap::DescendingMap`
+里 `new DescendingSubMap()` 的构造参数最后一个是 `holdRef`（要不要握一份引用），
+不是「是否反向」；反向由 `AscendingSubMap` / `DescendingSubMap` 两类各自的
+走法定死，而 `DescendingSubMap` 的 `mReverseComparator` **只喂给 `Comparator()`
+那一问**。所以改这两处都不红，改「新建的是 AscendingSubMap」才红。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2792,3 +2847,8 @@ testArrayList 34/34（上一轮 33）。修掉两处，见 §5.28；12 组变异
 0 failed / 2 skipped / **3058** 例（本轮 +1：treeset 19→20。上一轮 3057）。
 testTreeSet 20/20（上一轮 19）。修掉两处，见 §5.29；改了既有的 8 条断言
 （nullprobe 的 TreeMapNullKey 八例），原因已披露。
+
+**2026-10-16（第三十五批，CTreeMap）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3059** 例（本轮 +1：treemap 42→43。上一轮 3058）。
+testTreeMap 43/43（上一轮 42）。**没有抓到缺陷**：8578 行真值逐条相同，
+见 §6.16；14 组变异全部转红。
