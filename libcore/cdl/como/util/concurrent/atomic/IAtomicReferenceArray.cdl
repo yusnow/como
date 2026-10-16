@@ -1,0 +1,118 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+namespace atomic {
+
+/**
+ * The contract of a row of places each of which may hold one object, and which
+ * several threads may read and change at once without a lock around it, the
+ * counterpart of java.util.concurrent.atomic.AtomicReferenceArray, see
+ * libcore/luni java/util/concurrent/atomic/AtomicReferenceArray.java. Every
+ * call is one that may not be broken in the middle by another thread, so a row
+ * that is shared is changed by the calls that set or compare and set rather
+ * than by reading, changing and writing back.
+ *
+ * Whether two objects are the same, which is what CompareAndSet asks, is
+ * whether they are the very same object and not whether they are equal: that is
+ * what java's AtomicReferenceArray does with ==, and what every other place in
+ * COMO answers to Object::Equals.
+ *
+ * What java also has and this one does not is the family that takes what to do
+ * as a lambda (GetAndUpdate, UpdateAndGet, GetAndAccumulate,
+ * AccumulateAndGet): a lambda cannot be handed through an interface, so a
+ * caller does the same by reading what is there and calling CompareAndSet.
+ * LazySet, which in java says nothing about when another thread sees it, is not
+ * here either: there is no way to say that through an interface, and Set is
+ * what a caller has instead.
+ */
+[
+    version(0.1.0)
+]
+interface IAtomicReferenceArray
+{
+    /**
+     * Makes the place at i hold update only when it holds expect at the moment
+     * of the call.
+     *
+     * Answers through succeeded whether the place was made to hold update.
+     * Always answers NOERROR.
+     */
+    CompareAndSet(
+        [in] Integer i,
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [out] Boolean* succeeded = nullptr);
+
+    /**
+     * Answers what the place at i holds, which may be nothing.
+     *
+     * Always answers NOERROR.
+     */
+    Get(
+        [in] Integer i,
+        [out] IInterface&& value);
+
+    /**
+     * Makes the place at i hold newValue, which may be nothing, and answers
+     * what the place held before.
+     *
+     * Always answers NOERROR.
+     */
+    GetAndSet(
+        [in] Integer i,
+        [in] IInterface* newValue,
+        [out] IInterface&& value);
+
+    /**
+     * Answers how many places the row has, which is the length it was made
+     * with and never changes.
+     *
+     * Always answers NOERROR.
+     */
+    GetLength(
+        [out] Integer& length);
+
+    /**
+     * Makes the place at i hold newValue, which may be nothing.
+     *
+     * Always answers NOERROR.
+     */
+    Set(
+        [in] Integer i,
+        [in] IInterface* newValue);
+
+    /**
+     * The same as CompareAndSet: whether it may fail when it should not is
+     * something java leaves open for this one and does not promise either way,
+     * so a caller that uses it has to be one that tries again.
+     *
+     * Answers through succeeded whether the place was made to hold update.
+     * Always answers NOERROR.
+     */
+    WeakCompareAndSet(
+        [in] Integer i,
+        [in] IInterface* expect,
+        [in] IInterface* update,
+        [out] Boolean* succeeded = nullptr);
+}
+
+}  // namespace atomic
+}  // namespace concurrent
+}  // namespace util
+}  // namespace como
