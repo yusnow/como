@@ -802,60 +802,77 @@ static AutoPtr<IInterface> AKey(
     return como::core::CoreUtils::Box(v);
 }
 
+/**
+ * A TreeMap holding one key. The four entries a NavigableMap is asked for
+ * here are found by comparing the given key against the keys it holds, so on
+ * a map that holds nothing there is nothing to compare against and java
+ * answers that there is none rather than refusing the key: the java one
+ * reaches its compare() from inside the same walk, and so never reaches it at
+ * all when the map is empty. What is refused is the comparison, not the
+ * question. These cases are about the refusal, so they ask a map that does
+ * have to compare.
+ */
+static AutoPtr<INavigableMap> ANavigableMapHoldingOne()
+{
+    AutoPtr<INavigableMap> m = ANavigableMap();
+    IMap::Probe(m)->Put(AKey(1), AKey(1));
+    return m;
+}
+
 TEST(TreeMapNullKey, LowerEntry)
 {
     AutoPtr<IMapEntry> e;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->LowerEntry(nullptr, e));
+              ANavigableMapHoldingOne()->LowerEntry(nullptr, e));
 }
 
 TEST(TreeMapNullKey, LowerKey)
 {
     AutoPtr<IInterface> k;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->LowerKey(nullptr, k));
+              ANavigableMapHoldingOne()->LowerKey(nullptr, k));
 }
 
 TEST(TreeMapNullKey, FloorEntry)
 {
     AutoPtr<IMapEntry> e;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->FloorEntry(nullptr, e));
+              ANavigableMapHoldingOne()->FloorEntry(nullptr, e));
 }
 
 TEST(TreeMapNullKey, FloorKey)
 {
     AutoPtr<IInterface> k;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->FloorKey(nullptr, k));
+              ANavigableMapHoldingOne()->FloorKey(nullptr, k));
 }
 
 TEST(TreeMapNullKey, CeilingEntry)
 {
     AutoPtr<IMapEntry> e;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->CeilingEntry(nullptr, e));
+              ANavigableMapHoldingOne()->CeilingEntry(nullptr, e));
 }
 
 TEST(TreeMapNullKey, CeilingKey)
 {
     AutoPtr<IInterface> k;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->CeilingKey(nullptr, k));
+              ANavigableMapHoldingOne()->CeilingKey(nullptr, k));
 }
 
 TEST(TreeMapNullKey, HigherEntry)
 {
     AutoPtr<IMapEntry> e;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->HigherEntry(nullptr, e));
+              ANavigableMapHoldingOne()->HigherEntry(nullptr, e));
 }
 
 TEST(TreeMapNullKey, HigherKey)
 {
     AutoPtr<IInterface> k;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
-              ANavigableMap()->HigherKey(nullptr, k));
+              ANavigableMapHoldingOne()->HigherKey(nullptr, k));
 }
 
 TEST(TreeMapNullKey, HeadMap)

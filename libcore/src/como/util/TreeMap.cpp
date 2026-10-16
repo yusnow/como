@@ -268,9 +268,17 @@ ECode TreeMap::GetCeilingEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
+        /**
+         * What is refused here is the comparison, not the question. A
+         * map that holds nothing never compares, so for it the answer is
+         * simply that there is none - which is what this one answers for
+         * the same key when asked whether it holds it. The java one
+         * reaches its compare() from inside the same walk, and so never
+         * reaches it at all when the map is empty.
+         */
+        FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
         Integer cmp = Compare(key, p->mKey);
         if (cmp < 0) {
             if (nullptr != p->mLeft) {
@@ -308,9 +316,17 @@ ECode TreeMap::GetFloorEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
+        /**
+         * What is refused here is the comparison, not the question. A
+         * map that holds nothing never compares, so for it the answer is
+         * simply that there is none - which is what this one answers for
+         * the same key when asked whether it holds it. The java one
+         * reaches its compare() from inside the same walk, and so never
+         * reaches it at all when the map is empty.
+         */
+        FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
         Integer cmp = Compare(key, p->mKey);
         if (cmp > 0) {
             if (nullptr != p->mRight) {
@@ -348,9 +364,17 @@ ECode TreeMap::GetHigherEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
+        /**
+         * What is refused here is the comparison, not the question. A
+         * map that holds nothing never compares, so for it the answer is
+         * simply that there is none - which is what this one answers for
+         * the same key when asked whether it holds it. The java one
+         * reaches its compare() from inside the same walk, and so never
+         * reaches it at all when the map is empty.
+         */
+        FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
         Integer cmp = Compare(key, p->mKey);
         if (cmp < 0) {
             if (nullptr != p->mLeft) {
@@ -384,9 +408,17 @@ ECode TreeMap::GetLowerEntry(
     /* [in] */ IInterface* key,
     /* [out] */ TreeMapEntry** entry)
 {
-    FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
+        /**
+         * What is refused here is the comparison, not the question. A
+         * map that holds nothing never compares, so for it the answer is
+         * simply that there is none - which is what this one answers for
+         * the same key when asked whether it holds it. The java one
+         * reaches its compare() from inside the same walk, and so never
+         * reaches it at all when the map is empty.
+         */
+        FAIL_RETURN(KeyThatCanBeCompared(mComparator, key));
         Integer cmp = Compare(key, p->mKey);
         if (cmp > 0) {
             if (nullptr != p->mRight) {

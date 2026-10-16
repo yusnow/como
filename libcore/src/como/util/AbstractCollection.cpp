@@ -294,8 +294,18 @@ ECode AbstractCollection::AddAll(
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        Boolean result;
-        if (Add(e, &result), result) {
+        /**
+         * What putting in one of them says is what putting in all of them
+         * says. A window that will not take one of them refuses the whole
+         * call, rather than answering as if it had taken what it did not:
+         * the java one walks the collection with add() too, and what add()
+         * refuses comes out of addAll(). Reading an answer that add() never
+         * gave - which is what asking an unasked Boolean does - is no way to
+         * tell either.
+         */
+        Boolean result = false;
+        FAIL_RETURN(Add(e, &result));
+        if (result) {
             modified = true;
         }
     }
