@@ -100,11 +100,14 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      见 §5.10。剩 47 个方法未迁，见 §3.8 |
 | CInteger | IntegerTest | 51 | 25 | 部分迁移 | 静态那批在前几轮（16→22）；本轮补实例侧 3 例：整张转换表（11 个值 × 六
                      种转换 × 文本，Float/Double 按位比）、哈希就是它装的那个数、另一种盒子不等于它。见 §6.2 |
-| CArrayList | ArrayListTest | 50 | 33 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
+| CArrayList | ArrayListTest | 50 | 34 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
                      trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
                      lastIndexOf、按对象删除），16→33 例；另加 1 例不是迁来的，是按
                      §5.6 查出的 RemoveRange 越界读自己写的回归。剩 32 个方法未迁（12 个
                      不适用，见 §7.5） |
+                    §5.6 查出的 RemoveRange 越界读自己写的回归。第三十三批又搭了一台
+                    java.util.ArrayList 真值机（§6.14），4860 行逐条对照，33→34 例，
+                    并修掉两处（§5.28）。剩 32 个方法未迁（12 个
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 21 | 部分迁移 | 本轮补 8 例（成分表、拒收清单、normalize、
                      resolve、relativize、比较矩阵、equals、hashCode），见 §6.3 |
@@ -278,6 +281,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 `IndexOutOfBoundsException`，COMO 答 `E_NULL_POINTER_EXCEPTION`。两次都被拒绝、
 列表都不动，只是用的词不同。用例里照 COMO 现在的话写，并在注释里把差别写明 ——
 没有为了「跟 Java 一致」去改实现，也没有为了迁过去而改断言。
+
+**第三十三批补的一层（不是按方法迁的）**：另搭了一台 `java.util.ArrayList`
+真值机，4860 行逐条比对（§6.14），33 → 34 例。它问的不是某个方法的边界，
+而是「一串操作之后这一整只表说了什么」—— 上面这 50 个方法里任何一处的
+不同都会在某几行上露出来。抓到并修掉两处，见 §5.28。
 
 ### 3.2 `HashtableTest` 逐方法映射（本轮）
 
@@ -1406,6 +1414,51 @@ C++ 挑的是后面那个 —— 于是刚要来的那张没有时区的日期�
 改前对照（同一台机器，新用例）：`WhatAZoneSaysAboutItselfAndAboutMoments` 22 行红 ——
 六个带规则的区 × 两个转换时刻 ×（`getOffset(long)` 与 `inDaylightTime`），改后 8/8。
 变异 12 组全部转红（含「两处边界一起改」那两组，见 §6.12）。
+### 5.28 一个窗口把它底下那只手的回答丢掉，以及两端写反时答错了族（已修）
+
+两处都在 `libcore/src/como/util/ArrayList.cpp`，是第三十三批那台
+`java.util.ArrayList` 真值机（§6.14）的 4860 行逐条对照翻出来的。
+
+**(a) `Sublist` 有三个方法把底下那只手的回答丢掉。** `GetIterator` 写的是
+`GetListIterator(lit); it = std::move(lit); return NOERROR;` —— 底下拒绝的
+时候（最常见的是「这窗口背后的表在它背后被改过」，走法因此答
+`E_CONCURRENT_MODIFICATION_EXCEPTION`）`lit` 留在空，而这一句照样答
+「办成了」，交回去的是一个没有的走法；用例紧接着问它 `HasNext` →
+**整个进程段错误**（rc=139，没有 gtest 汇总行）。定位是在用例里逐行
+`fprintf(stderr, ...)`，崩之前最后一行是
+`spec=col:1,2,3;mk:0,2;a:9 ask=vstr`。同一文件的 `Sublist::Remove` 与
+`Sublist::RemoveRange` **早就是 `FAIL_RETURN` 的写法**（ArrayList.cpp:939、
+:957），`Add` / `AddAll` / `GetIterator` 三处没跟上 —— 「自己人不一致」是
+找这一类洞最快的线索。改法：三处都 `FAIL_RETURN`。
+
+**(b) `subList(from, to)` 起点晚于终点时答的是 IndexOutOfBoundsException。**
+java 的 `ArrayList.subListRangeCheck` 分三句：前两句（`fromIndex < 0`、
+`toIndex > size`）答 `IndexOutOfBoundsException`，第三句
+`fromIndex > toIndex` 答 **`IllegalArgumentException`** —— `subList(0,-1)`
+与 `subList(3,2)` 都落在这一支。COMO 的 `SubListRangeCheck` 把三句并成
+一个 `if`，一律答 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`。改法：拆成先后两句、
+顺序照 java（先问两端有没有伸出去，再问起点是不是晚于终点）。
+
+改前对照（同一台机器、同一个新用例）：(a) 是进程崩、没有汇总行；(b) 是
+`mk:0,-1` 那一行期望 `!IllegalArgumentException` 而拿到
+`!IndexOutOfBoundsException`。改后 34/34。变异 12 组全部转红（脚本
+`/home/xilong/hd8t/tmp/mut33.py`），其中第 2 组守的就是 (a) 那一处；
+`Add` / `AddAll` 那两处**没有单独的判据** —— 窗口自己先查过下标与改动
+之后，底下那只手几乎不再有拒绝的理由，所以它们只是同一处毛病的收尾，
+不宣称有判据。
+
+**改了既有的一条断言（披露）**：`main.cpp` 的
+`TestASubListIsAViewOfTheList` 原本断言 `SubList(3, 2, noView)` 答
+`como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION` —— 那正是 (b) 的形状，而
+java 答的是 `IllegalArgumentException`。已改成
+`E_ILLEGAL_ARGUMENT_EXCEPTION`，并在用例里写明为什么。
+
+**另外四处同形状、本轮没有改（留档，见 §8.10）**：
+`AbstractSequentialList::GetIterator`（AbstractSequentialList.cpp:129）、
+`Collections::Reverse` 的两句 `GetListIterator`（Collections.cpp:62-63）、
+`Collections::UnmodifiableList::ListIterator`（Collections.cpp:709）、
+`HashSet::GetIterator`（HashSet.cpp:83）。
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -2230,6 +2283,54 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
   按值算过的东西可比）、`toString`（格式本来就不是同一个）、只给默认时区的那两个
   构造器的**时刻**（真值机那一侧恒为 GMT，本库取主机的时区，只问字段不问时刻）。
   见 §8.9。
+### 6.14 CArrayList 与 Android 那份 java.util.ArrayList 的逐值对照（本轮）
+
+**第十三台真值机**：`libcore/ojluni/src/main/java/java/util/ArrayList.java`
+换 package 名（`and14.java.util`）+ 补 `import java.util.*;` 就能编；但
+`ArrayList` 的 `Sublist` 内部类要碰 `AbstractList` 的 protected `modCount`
+与 `removeRange`，所以 `AbstractList.java` 与 `AbstractCollection.java`
+一并拷进来换 package 名。目录 `/home/xilong/hd8t/tmp/jprobe/and14/`，
+探针 `A33.java` → `a33.txt`。
+
+**怎么问的（4860 行）**：三种构造（无参 / 给容量 / 从集合来）之后走一串
+操作（`add(i,v)`、`set`、`remove(i)`、`remove(o)`、`addAll(i,c)`、
+`addAll(c)`、`clear`、`trimToSize`、`ensureCapacity`、`retainAll`、
+`removeAll`），再开一个 `subList` 窗口并在窗口上做同样的一串，另开迭代器
+与列表迭代器各走一遍（`next` / `previous` / `add` / `set` / `remove`）。
+每一串之后问：文本、大小、是否为空、哈希、按位取、正查与反查、是否含有、
+`toArray`、`clone` 之后逐项、`equals` 的三种比法，以及窗口自己那一套。
+值一律按字符串比，`~` 表示 null，`!Xxx` 表示被拒时说的话。
+
+**落到用例里 4794 行**：`toArray(T[])` 那 66 行（`ta2:`）整族丢掉 ——
+`IList` 上没有「往我给你的这支数组里填」这个重载（COMO 恒新建一支），
+不是差别而是没有对应物。生成器 `/home/xilong/hd8t/tmp/append_al.py` 把
+整张表编成 `AL_ROWS`，一个表驱动用例
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` 逐行重放。
+
+**一处记下来的名字差别（不是缺陷，见 §8.10）**：java 在越界上答的是
+`ArrayIndexOutOfBoundsException`，COMO 答 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
+（`IndexOutOfBoundsException`）。前者是后者的子类，拒的是同一件事，所以
+比对时把这两个名字当同一个看 —— 用例里 `alike` 那几行写明，不为了「跟
+java 用词一致」去改实现。
+
+**抓到的缺陷**：两处，见 §5.28（(a) 窗口丢掉底下那只手的回答并因此崩掉
+进程；(b) 两端写反答错了族）。
+
+**三个坑**：(1) 探针里 `say(ArrayList<Object>)` 收不下 `subList` 交回的
+那个视图（它是内部类），参数要改成 `List<Object>`；`remove(Object)` 与
+`remove(int)` 在 `List<Object>` 上仍有歧义，得写 `remove((Object) v)`。
+(2) 别发明 `indexOf(o, from)` 这一族 —— java 的 `List` 上没有，探针自己
+会先抛 `ArrayIndexOutOfBoundsException`（我第一版加的 `idx2:` / `lidx2:`
+两列就是这么来的，已删）。(3) 生成器里 `aai:0,7,8` 要按**第一个逗号**
+切（下标 0，集合 7,8），按逗号整段 split 会只放进第一个元素。
+
+**变异 12 组全部转红**（`/home/xilong/hd8t/tmp/mut33.py`）：起始晚于结束
+也算伸得太远、窗口交不出走法也答交得出、插进来的只挪一个位 / 只放进去
+第一个、走的时候与窗口都不再问有没有被改动过、迭代子在没走过之前也准
+改、找的时候从第二个找起、交出去的数组少一个、拿走一个之后后面的不挪
+下来、窗口的大小按底下那只手算、留出地方不再算是一次改动。没有等价
+变异。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2515,6 +2616,19 @@ package 名就编过（Vector 那份是第二十五批搭好的）。目录 `and
    （这台机上是 Asia/Shanghai），同一个挂钟在两边是不同的毫秒。所以那两个构造器只
    问字段（字段两边一样），不问时刻。
 
+10. **一处名字差别与四处同形状的丢回答（本轮查到，都只记）**：
+   (1) java 在越界上答 `ArrayIndexOutOfBoundsException`，COMO 答
+   `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`（`IndexOutOfBoundsException`）；前者
+   是后者的子类，拒的是同一件事，所以 §6.14 的逐值比对把这两个名字当
+   同一个看，没有为了用词一致去改实现。
+   (2) `AbstractSequentialList::GetIterator`（AbstractSequentialList.cpp:129）、
+   `Collections::Reverse` 的两句 `GetListIterator`（Collections.cpp:62-63）、
+   `Collections::UnmodifiableList::ListIterator`（Collections.cpp:709）、
+   `HashSet::GetIterator`（HashSet.cpp:83）都是「丢掉底下那只手的回答、
+   把可能是空的走法交出去」，与 §5.28(a) 同形状。它们所属的构件不在本批
+   的真值机里，也拿不到一条能走的失败路径（写不出改前对照），所以只记
+   不改 —— 下一个批次要动这几个类时，这条可以直接当线索。
+
 ## 9. 回归基线
 
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
@@ -2581,3 +2695,7 @@ testGregorianCalendar 20/20（上一轮 19）。本轮没抓到缺陷。
 testSimpleTimeZone 8/8（上一轮 6）
 
 
+
+**2026-10-16（第三十三批，CArrayList）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3057** 例（本轮 +1：arraylist 33→34。上一轮是 3056）。
+testArrayList 34/34（上一轮 33）。修掉两处，见 §5.28；12 组变异全部转红。
