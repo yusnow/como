@@ -1989,7 +1989,9 @@ static AutoPtr<IMap> NewMapOfFiveLetters()
 {
     AutoPtr<IMap> map;
     EXPECT_EQ(NOERROR, CTreeMap::New(IID_IMap, (IInterface**)&map));
-    if (nullptr == map) return map;
+    if (nullptr == map) {
+        return map;
+    }
 
     static const char* LETTERS[] = { "A", "B", "C", "D", "E" };
     for (Integer i = 0; i < 5; i++) {
@@ -2347,7 +2349,9 @@ static AutoPtr<IInterface> BoxFromToken(
 static String SayBoxed(
     /* [in] */ IInterface* o)
 {
-    if (o == nullptr) return String("~");
+    if (o == nullptr) {
+        return String("~");
+    }
     return SayInt(CoreUtils::Unbox(IInteger::Probe(o)));
 }
 
@@ -2355,11 +2359,17 @@ static String SayBoxed(
 static String SayEntry(
     /* [in] */ IMapEntry* e)
 {
-    if (e == nullptr) return String("~");
+    if (e == nullptr) {
+        return String("~");
+    }
     AutoPtr<IInterface> k;
     AutoPtr<IInterface> v;
-    if (FAILED(e->GetKey(k))) return String("!EntryFailure");
-    if (FAILED(e->GetValue(v))) return String("!EntryFailure");
+    if (FAILED(e->GetKey(k))) {
+        return String("!EntryFailure");
+    }
+    if (FAILED(e->GetValue(v))) {
+        return String("!EntryFailure");
+    }
     String out = SayBoxed(k);
     out = out + String("=");
     out = out + SayBoxed(v);
@@ -2386,7 +2396,9 @@ static ECode MapOf(
             const char* q = strchr(p, ',');
             Integer len = q ? (Integer)(q - p) : (Integer)strlen(p);
             char buf[32];
-            if (len >= (Integer)sizeof(buf)) len = (Integer)sizeof(buf) - 1;
+            if (len >= (Integer)sizeof(buf)) {
+                len = (Integer)sizeof(buf) - 1;
+            }
             memcpy(buf, p, len);
             buf[len] = 0;
             const char* eq = strchr(buf, '=');
@@ -2405,7 +2417,9 @@ static ECode MapOf(
                 v = BoxFromToken(eq + 1);
             }
             FAIL_RETURN(pm->Put(k, v));
-            if (!q) break;
+            if (!q) {
+                break;
+            }
             p = q + 1;
         }
     }
@@ -2424,7 +2438,9 @@ static String DoOp(
     /* [in] */ IInterface* t,
     /* [in] */ const char* op)
 {
-    if (t == nullptr) return String("");
+    if (t == nullptr) {
+        return String("");
+    }
     IMap* m = IMap::Probe(t);
     INavigableMap* n = INavigableMap::Probe(t);
     const char* colon = strchr(op, ':');
@@ -2436,7 +2452,9 @@ static String DoOp(
                 : CoreUtils::Box(CoreUtils::Unbox(IInteger::Probe(k)) + 100);
         AutoPtr<IInterface> prev;
         ECode ec = m->Put(k, v, &prev);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(prev);
     }
     if (tag.Equals(String("pv"))) {
@@ -2445,7 +2463,9 @@ static String DoOp(
         AutoPtr<IInterface> v = BoxFromToken(tail.Substring(eq + 1).string());
         AutoPtr<IInterface> prev;
         ECode ec = m->Put(k, v, &prev);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(prev);
     }
     if (tag.Equals(String("pa"))) {
@@ -2454,40 +2474,56 @@ static String DoOp(
                 : CoreUtils::Box(CoreUtils::Unbox(IInteger::Probe(k)) + 100);
         AutoPtr<IInterface> prev;
         ECode ec = m->PutIfAbsent(k, v, &prev);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(prev);
     }
     if (tag.Equals(String("rm"))) {
         AutoPtr<IInterface> k = BoxFromToken(tail.string());
         AutoPtr<IInterface> prev;
         ECode ec = m->Remove(k, &prev);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(prev);
     }
     if (tag.Equals(String("pal"))) {
         AutoPtr<IMap> src;
         ECode ec = MapOf(tail.string(), src);
-        if (FAILED(ec)) return NameOf(ec);
-        if (src.Get() == nullptr) return String("!NullPointerException");
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        if (src.Get() == nullptr) {
+            return String("!NullPointerException");
+        }
         ec = m->PutAll(IMap::Probe(src));
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String("done");
     }
     if (tag.Equals(String("cl"))) {
         ECode ec = m->Clear();
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String("done");
     }
     if (tag.Equals(String("pfe"))) {
         AutoPtr<IMapEntry> e;
         ECode ec = n->PollFirstEntry(e);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayEntry(e);
     }
     if (tag.Equals(String("ple"))) {
         AutoPtr<IMapEntry> e;
         ECode ec = n->PollLastEntry(e);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayEntry(e);
     }
     return String("");
@@ -2514,18 +2550,28 @@ static String Walk(
             if (tag.Equals(String("new"))) {
                 AutoPtr<ITreeMap> ts;
                 ECode ecNew = CTreeMap::New(IID_ITreeMap, (IInterface**)&ts);
-                if (FAILED(ecNew)) return String("!IllegalStateException");
+                if (FAILED(ecNew)) {
+                    return String("!IllegalStateException");
+                }
                 st.map = ts;
             } else if (tag.Equals(String("col"))) {
                 AutoPtr<ITreeMap> ts;
                 ECode ecNew = CTreeMap::New(IID_ITreeMap, (IInterface**)&ts);
-                if (FAILED(ecNew)) return String("!IllegalStateException");
+                if (FAILED(ecNew)) {
+                    return String("!IllegalStateException");
+                }
                 AutoPtr<IMap> src;
                 ECode ec = MapOf(tail.string(), src);
-                if (FAILED(ec)) return NameOf(ec);
-                if (src.Get() == nullptr) return String("!NullPointerException");
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
+                if (src.Get() == nullptr) {
+                    return String("!NullPointerException");
+                }
                 ec = IMap::Probe(ts.Get())->PutAll(IMap::Probe(src));
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
                 st.map = ts;
             } else if (tag.Equals(String("mk"))) {
                 if (st.map.Get() == nullptr) {
@@ -2591,16 +2637,22 @@ static String Walk(
                 } else if (tail.Equals(String("dm"))) {
                     ec = ns->DescendingMap(st.view);
                 }
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
             } else if (tag.Equals(String("vo"))) {
                 IInterface* which = st.view.Get() != nullptr ?
                         (IInterface*) st.view.Get() :
                         (IInterface*) st.map.Get();
                 String r = DoOp(which, tail.string());
-                if (r.StartsWith(String("!"))) return r;
+                if (r.StartsWith(String("!"))) {
+                    return r;
+                }
             } else {
                 String r = DoOp((IInterface*) st.map.Get(), one.string());
-                if (r.StartsWith(String("!"))) return r;
+                if (r.StartsWith(String("!"))) {
+                    return r;
+                }
             }
         }
         i = end < len ? end + 1 : len;
@@ -2612,7 +2664,9 @@ static String Walk(
 static String SayCollection(
     /* [in] */ IInterface* o)
 {
-    if (o == nullptr) return String("~");
+    if (o == nullptr) {
+        return String("~");
+    }
     return Object::ToString(o);
 }
 
@@ -2621,17 +2675,29 @@ static String SayEntries(
     /* [in] */ IMap* m)
 {
     AutoPtr<ISet> es;
-    if (FAILED(m->GetEntrySet(es))) return String("!EntrySetFailure");
+    if (FAILED(m->GetEntrySet(es))) {
+        return String("!EntrySetFailure");
+    }
     AutoPtr<IIterator> it;
-    if (FAILED(es->GetIterator(it))) return String("!IteratorFailure");
+    if (FAILED(es->GetIterator(it))) {
+        return String("!IteratorFailure");
+    }
     String out = String("");
     Boolean has;
     while (true) {
-        if (FAILED(it->HasNext(has))) return String("!IteratorFailure");
-        if (!has) break;
+        if (FAILED(it->HasNext(has))) {
+            return String("!IteratorFailure");
+        }
+        if (!has) {
+            break;
+        }
         AutoPtr<IInterface> obj;
-        if (FAILED(it->Next(obj))) return String("!IteratorFailure");
-        if (out.GetLength() > 0) out = out + String(",");
+        if (FAILED(it->Next(obj))) {
+            return String("!IteratorFailure");
+        }
+        if (out.GetLength() > 0) {
+            out = out + String(",");
+        }
         out = out + SayEntry(IMapEntry::Probe(obj));
     }
     return out;
@@ -2649,126 +2715,176 @@ static String OneAnswer(
     IInterface* which = onView ?
             (IInterface*) st.view.Get() :
             (IInterface*) st.map.Get();
-    if (which == nullptr) return String("!NoMap");
+    if (which == nullptr) {
+        return String("!NoMap");
+    }
     IMap* m = IMap::Probe(which);
     INavigableMap* n = INavigableMap::Probe(which);
     ISortedMap* sm = ISortedMap::Probe(which);
     String bare = onView ? tag.Substring(1) : tag;
 
-    if (bare.Equals(String("str"))) return Object::ToString(which);
+    if (bare.Equals(String("str"))) {
+        return Object::ToString(which);
+    }
     if (bare.Equals(String("size"))) {
         Integer sz;
-        if (FAILED(m->GetSize(sz))) return String("!SizeFailure");
+        if (FAILED(m->GetSize(sz))) {
+            return String("!SizeFailure");
+        }
         return SayInt(sz);
     }
     if (bare.Equals(String("empty"))) {
         Boolean e;
-        if (FAILED(m->IsEmpty(e))) return String("!EmptyFailure");
+        if (FAILED(m->IsEmpty(e))) {
+            return String("!EmptyFailure");
+        }
         return String(e ? "true" : "false");
     }
     if (bare.Equals(String("hash"))) {
         Long h;
-        if (FAILED(m->GetHashCode(h))) return String("!HashFailure");
+        if (FAILED(m->GetHashCode(h))) {
+            return String("!HashFailure");
+        }
         return SayLong(h);
     }
     if (bare.Equals(String("eqself"))) {
         Boolean same = false;
         ECode ec = m->Equals(which, same);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(same ? "true" : "false");
     }
     if (bare.Equals(String("ks"))) {
         AutoPtr<ISet> ks;
-        if (FAILED(m->GetKeySet(ks))) return String("!KeySetFailure");
+        if (FAILED(m->GetKeySet(ks))) {
+            return String("!KeySetFailure");
+        }
         return SayCollection(ks);
     }
     if (bare.Equals(String("allv"))) {
         AutoPtr<ICollection> vs;
-        if (FAILED(m->GetValues(vs))) return String("!ValuesFailure");
+        if (FAILED(m->GetValues(vs))) {
+            return String("!ValuesFailure");
+        }
         return SayCollection(vs);
     }
     if (bare.Equals(String("es"))) {
         AutoPtr<ISet> es;
-        if (FAILED(m->GetEntrySet(es))) return String("!EntrySetFailure");
+        if (FAILED(m->GetEntrySet(es))) {
+            return String("!EntrySetFailure");
+        }
         return SayCollection(es);
     }
-    if (bare.Equals(String("esit"))) return SayEntries(m);
+    if (bare.Equals(String("esit"))) {
+        return SayEntries(m);
+    }
     if (bare.Equals(String("dks"))) {
-        if (n == nullptr) return String("!NotNavigable");
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
         AutoPtr<INavigableSet> ks;
         ECode ec = n->DescendingKeySet(ks);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayCollection(ks);
     }
     if (bare.Equals(String("fe"))) {
         AutoPtr<IMapEntry> e;
         ECode ec = n->FirstEntry(e);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayEntry(e);
     }
     if (bare.Equals(String("le"))) {
         AutoPtr<IMapEntry> e;
         ECode ec = n->LastEntry(e);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayEntry(e);
     }
     if (bare.Equals(String("fk"))) {
         AutoPtr<IInterface> k;
         ECode ec = sm->FirstKey(k);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(k);
     }
     if (bare.Equals(String("lk"))) {
         AutoPtr<IInterface> k;
         ECode ec = sm->LastKey(k);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(k);
     }
     if (bare.Equals(String("get"))) {
         AutoPtr<IInterface> k = BoxFromToken(tail.string());
         AutoPtr<IInterface> v;
         ECode ec = m->Get(k, v);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(v);
     }
     if (bare.Equals(String("has"))) {
         AutoPtr<IInterface> k = BoxFromToken(tail.string());
         Boolean r = false;
         ECode ec = m->ContainsKey(k, r);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(r ? "true" : "false");
     }
     if (bare.Equals(String("hasv"))) {
         AutoPtr<IInterface> v = BoxFromToken(tail.string());
         Boolean r = false;
         ECode ec = m->ContainsValue(v, r);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(r ? "true" : "false");
     }
     if (bare.Equals(String("ce")) || bare.Equals(String("fl")) ||
             bare.Equals(String("he")) || bare.Equals(String("lo"))) {
-        if (n == nullptr) return String("!NotNavigable");
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
         AutoPtr<IInterface> k = BoxFromToken(tail.string());
         AutoPtr<IMapEntry> e;
         ECode ec = NOERROR;
-        if (bare.Equals(String("ce"))) ec = n->CeilingEntry(k, e);
+        if (bare.Equals(String("ce"))) {
+            ec = n->CeilingEntry(k, e);
+        }
         else if (bare.Equals(String("fl"))) ec = n->FloorEntry(k, e);
         else if (bare.Equals(String("he"))) ec = n->HigherEntry(k, e);
         else ec = n->LowerEntry(k, e);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayEntry(e);
     }
     if (bare.Equals(String("ck")) || bare.Equals(String("flk")) ||
             bare.Equals(String("hk")) || bare.Equals(String("lok"))) {
-        if (n == nullptr) return String("!NotNavigable");
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
         AutoPtr<IInterface> k = BoxFromToken(tail.string());
         AutoPtr<IInterface> out;
         ECode ec = NOERROR;
-        if (bare.Equals(String("ck"))) ec = n->CeilingKey(k, out);
+        if (bare.Equals(String("ck"))) {
+            ec = n->CeilingKey(k, out);
+        }
         else if (bare.Equals(String("flk"))) ec = n->FloorKey(k, out);
         else if (bare.Equals(String("hk"))) ec = n->HigherKey(k, out);
         else ec = n->LowerKey(k, out);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return SayBoxed(out);
     }
     return String("!UnknownAsk");
@@ -2778,11 +2894,21 @@ static String OneAnswer(
 static String NameOf(
     /* [in] */ ECode ec)
 {
-    if (ec == E_NULL_POINTER_EXCEPTION) return String("!NullPointerException");
-    if (ec == E_ILLEGAL_ARGUMENT_EXCEPTION) return String("!IllegalArgumentException");
-    if (ec == E_NO_SUCH_ELEMENT_EXCEPTION) return String("!NoSuchElementException");
-    if (ec == como::core::E_CLASS_CAST_EXCEPTION) return String("!ClassCastException");
-    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) return String("!IndexOutOfBoundsException");
+    if (ec == E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("!NoSuchElementException");
+    }
+    if (ec == como::core::E_CLASS_CAST_EXCEPTION) {
+        return String("!ClassCastException");
+    }
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!IndexOutOfBoundsException");
+    }
     return String("!OtherFailure");
 }
 

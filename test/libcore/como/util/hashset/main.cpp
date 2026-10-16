@@ -912,7 +912,9 @@ static AutoPtr<IInterface> BoxFromToken(
 static String SayBoxed(
     /* [in] */ IInterface* o)
 {
-    if (o == nullptr) return String("~");
+    if (o == nullptr) {
+        return String("~");
+    }
     return SayInt(CoreUtils::Unbox(IInteger::Probe(o)));
 }
 
@@ -935,11 +937,15 @@ static ECode ListOf(
             const char* q = strchr(p, ',');
             Integer len = q ? (Integer)(q - p) : (Integer)strlen(p);
             char buf[32];
-            if (len >= (Integer)sizeof(buf)) len = (Integer)sizeof(buf) - 1;
+            if (len >= (Integer)sizeof(buf)) {
+                len = (Integer)sizeof(buf) - 1;
+            }
             memcpy(buf, p, len);
             buf[len] = 0;
             FAIL_RETURN(c->Add(BoxFromToken(buf)));
-            if (!q) break;
+            if (!q) {
+                break;
+            }
             p = q + 1;
         }
     }
@@ -966,7 +972,9 @@ static String Build(
             String tail = colon < 0 ? String("") : one.Substring(colon + 1);
             if (tag.Equals(String("new"))) {
                 ECode ec = CHashSet::New(IID_IHashSet, (IInterface**)&out);
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
             } else if (tag.Equals(String("newc"))) {
                 Integer c = tail.IndexOf(',');
                 ECode ec;
@@ -981,17 +989,25 @@ static String Build(
                     ec = CHashSet::New((Integer) atoi(tail.Substring(0, c).string()),
                             f, IID_IHashSet, (IInterface**)&out);
                 }
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
             } else if (tag.Equals(String("col"))) {
                 AutoPtr<ICollection> src;
                 ECode ec = ListOf(tail.string(), src);
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
                 ec = CHashSet::New(ICollection::Probe(src), IID_IHashSet,
                         (IInterface**)&out);
-                if (FAILED(ec)) return NameOf(ec);
+                if (FAILED(ec)) {
+                    return NameOf(ec);
+                }
             } else {
                 String r = DoOp(out, one.string());
-                if (r.StartsWith(String("!"))) return r;
+                if (r.StartsWith(String("!"))) {
+                    return r;
+                }
             }
         }
         i = end < len ? end + 1 : len;
@@ -1004,7 +1020,9 @@ static String DoOp(
     /* [in] */ IHashSet* s,
     /* [in] */ const char* op)
 {
-    if (s == nullptr) return String("");
+    if (s == nullptr) {
+        return String("");
+    }
     const char* colon = strchr(op, ':');
     String tag = colon ? String(op, (Integer)(colon - op)) : String(op);
     String tail = colon ? String(colon + 1) : String("");
@@ -1014,12 +1032,18 @@ static String DoOp(
             const char* q = strchr(p, ',');
             Integer n = q ? (Integer)(q - p) : (Integer)strlen(p);
             char buf[32];
-            if (n >= (Integer)sizeof(buf)) n = (Integer)sizeof(buf) - 1;
+            if (n >= (Integer)sizeof(buf)) {
+                n = (Integer)sizeof(buf) - 1;
+            }
             memcpy(buf, p, n);
             buf[n] = 0;
             ECode ec = s->Add(BoxFromToken(buf), &changed);
-            if (FAILED(ec)) return NameOf(ec);
-            if (!q) break;
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            if (!q) {
+                break;
+            }
             p = q + 1;
         }
         return String(changed ? "true" : "false");
@@ -1030,12 +1054,18 @@ static String DoOp(
             const char* q = strchr(p, ',');
             Integer n = q ? (Integer)(q - p) : (Integer)strlen(p);
             char buf[32];
-            if (n >= (Integer)sizeof(buf)) n = (Integer)sizeof(buf) - 1;
+            if (n >= (Integer)sizeof(buf)) {
+                n = (Integer)sizeof(buf) - 1;
+            }
             memcpy(buf, p, n);
             buf[n] = 0;
             ECode ec = s->Remove(BoxFromToken(buf), &changed);
-            if (FAILED(ec)) return NameOf(ec);
-            if (!q) break;
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            if (!q) {
+                break;
+            }
             p = q + 1;
         }
         return String(changed ? "true" : "false");
@@ -1044,7 +1074,9 @@ static String DoOp(
             tag.Equals(String("ral"))) {
         AutoPtr<ICollection> c;
         ECode ec = ListOf(tail.string(), c);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         Boolean changed = false;
         if (tag.Equals(String("ar"))) {
             ec = s->AddAll(ICollection::Probe(c), &changed);
@@ -1053,12 +1085,16 @@ static String DoOp(
         } else {
             ec = s->RetainAll(ICollection::Probe(c), &changed);
         }
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(changed ? "true" : "false");
     }
     if (tag.Equals(String("cl"))) {
         ECode ec = s->Clear();
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String("");
     }
     return String("");
@@ -1069,15 +1105,25 @@ static String SayWalk(
     /* [in] */ IHashSet* s)
 {
     AutoPtr<IIterator> it;
-    if (FAILED(s->GetIterator(it))) return String("!IteratorFailure");
+    if (FAILED(s->GetIterator(it))) {
+        return String("!IteratorFailure");
+    }
     String out = String("");
     Boolean has;
     while (true) {
-        if (FAILED(it->HasNext(has))) return String("!IteratorFailure");
-        if (!has) break;
+        if (FAILED(it->HasNext(has))) {
+            return String("!IteratorFailure");
+        }
+        if (!has) {
+            break;
+        }
         AutoPtr<IInterface> obj;
-        if (FAILED(it->Next(obj))) return String("!IteratorFailure");
-        if (out.GetLength() > 0) out = out + String(",");
+        if (FAILED(it->Next(obj))) {
+            return String("!IteratorFailure");
+        }
+        if (out.GetLength() > 0) {
+            out = out + String(",");
+        }
         out = out + SayBoxed(obj);
     }
     return out;
@@ -1089,7 +1135,9 @@ static String SayArray(
 {
     AutoPtr<ICollection> c = ICollection::Probe(s);
     Array<IInterface*>* pHeld = nullptr;
-    if (FAILED(c->ToArray(&pHeld))) return String("!ArrayFailure");
+    if (FAILED(c->ToArray(&pHeld))) {
+        return String("!ArrayFailure");
+    }
     Array<IInterface*> held;
     if (pHeld != nullptr) {
         held = *pHeld;
@@ -1098,7 +1146,9 @@ static String SayArray(
     String out = String("");
     Integer n = held.GetLength();
     for (Integer i = 0;  i < n;  i++) {
-        if (i > 0) out = out + String(",");
+        if (i > 0) {
+            out = out + String(",");
+        }
         out = out + SayBoxed(held[i]);
     }
     return out;
@@ -1109,7 +1159,9 @@ static String OneAnswer(
     /* [in] */ IHashSet* s,
     /* [in] */ const char* q)
 {
-    if (s == nullptr) return String("!NoSet");
+    if (s == nullptr) {
+        return String("!NoSet");
+    }
     const char* colon = strchr(q, ':');
     String tag = colon ? String(q, (Integer)(colon - q)) : String(q);
     String tail = colon ? String(colon + 1) : String("");
@@ -1118,40 +1170,58 @@ static String OneAnswer(
     }
     if (tag.Equals(String("size"))) {
         Integer sz;
-        if (FAILED(s->GetSize(sz))) return String("!SizeFailure");
+        if (FAILED(s->GetSize(sz))) {
+            return String("!SizeFailure");
+        }
         return SayInt(sz);
     }
     if (tag.Equals(String("empty"))) {
         Boolean e;
-        if (FAILED(s->IsEmpty(e))) return String("!EmptyFailure");
+        if (FAILED(s->IsEmpty(e))) {
+            return String("!EmptyFailure");
+        }
         return String(e ? "true" : "false");
     }
     if (tag.Equals(String("hash"))) {
         Long h;
-        if (FAILED(s->GetHashCode(h))) return String("!HashFailure");
+        if (FAILED(s->GetHashCode(h))) {
+            return String("!HashFailure");
+        }
         return SayLong(h);
     }
     if (tag.Equals(String("eqself"))) {
         Boolean same = false;
         ECode ec = s->Equals((IInterface*) s, same);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(same ? "true" : "false");
     }
-    if (tag.Equals(String("it"))) return SayWalk(s);
-    if (tag.Equals(String("ta"))) return SayArray(s);
+    if (tag.Equals(String("it"))) {
+        return SayWalk(s);
+    }
+    if (tag.Equals(String("ta"))) {
+        return SayArray(s);
+    }
     if (tag.Equals(String("has"))) {
         Boolean r = false;
         ECode ec = s->Contains(BoxFromToken(tail.string()), r);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(r ? "true" : "false");
     }
     if (tag.Equals(String("cal"))) {
         AutoPtr<ICollection> c;
         ECode ec = ListOf(tail.string(), c);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         Boolean r = false;
         ec = s->ContainsAll(ICollection::Probe(c), r);
-        if (FAILED(ec)) return NameOf(ec);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
         return String(r ? "true" : "false");
     }
     return String("!UnknownAsk");
@@ -1161,10 +1231,18 @@ static String OneAnswer(
 static String NameOf(
     /* [in] */ ECode ec)
 {
-    if (ec == como::core::E_NULL_POINTER_EXCEPTION) return String("!NullPointerException");
-    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) return String("!IllegalArgumentException");
-    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) return String("!NoSuchElementException");
-    if (ec == como::core::E_CLASS_CAST_EXCEPTION) return String("!ClassCastException");
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("!NoSuchElementException");
+    }
+    if (ec == como::core::E_CLASS_CAST_EXCEPTION) {
+        return String("!ClassCastException");
+    }
     return String("!OtherFailure");
 }
 
@@ -3871,7 +3949,9 @@ TEST(HashSetTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
             got = trouble;
         } else if (strncmp(HS_ROWS[i].ask, "do:", 3) == 0) {
             got = DoOp(set, HS_ROWS[i].ask + 3);
-            if (got.GetLength() == 0) got = String("done");
+            if (got.GetLength() == 0) {
+                got = String("done");
+            }
         } else {
             got = OneAnswer(set, HS_ROWS[i].ask);
         }
