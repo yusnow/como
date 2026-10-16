@@ -142,13 +142,14 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 7（既有） | 6 | 已迁移并通过 |
 | ReentrantLockTest.java | 130 | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
+| ReentrantReadWriteLockTest.java | 197 | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 13（9 → 13） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 69 个文件 | 2493 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **269** | **503** | |
+| 其余 68 个文件 | 2296 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **273** | **550** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -578,6 +579,57 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 是另一回事）、以及三条 `awaitUntil` 相关（`ICondition` 上没有按 `Date` 等到某一刻
 的那一个）。
 
+### 4.18 `ReentrantReadWriteLockTest.java`（197 → 迁 47，不适用 19）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`，**75 行**，
+`ReentrantReadWriteLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**75 行**全部走进表里 —— 一行都没丢：凡是要等别的线程的都没有写进探针（`r:l;w:l` 那种
+「拿着读锁去拿写锁」会等到永远，java 也一样），「多少人在等」这一问因此只在别的线程来等它
+时才有意义，另写用例去问。
+
+三个视角，与 java 那里的三个东西一一对应：`p:` 问那一对本身、`r:` 问拿来读的那把、
+`w:` 问拿来写的那把；`x:` 另造一对，用来问「另一对的条件」该答什么。
+
+**java 那边把四问放在一对上而不放在两把锁上**：`ReentrantReadWriteLock.ReadLock` 没有
+`isLocked` / `getHoldCount` / `hasWaiters` / `getWaitQueueLength` / `hasQueuedThread`，
+`WriteLock` 也没有后面三问 —— 它们是 `ReentrantReadWriteLock` 自己的方法。所以表里的
+`w:il` / `w:hw` / `w:wq` / `w:hqt` 在 java 那一侧是由**一对**回答的（同一件事被问，不是
+另一件事）。读锁那把连这些都没有，不进表，改由下面那条多线程用例对着一对来问。
+
+一个线程问不完的，另写三例：
+
+- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` —— 一条线程等着拿写锁，问它答真、
+  问握着锁的自己答假、问「什么都没有」答 `NullPointerException`；
+- `AFairOneIsHandedOverInTheOrderItWasAskedFor` —— 公平那一对按先来后到把写锁交出去
+  （这正是它为什么要「公平」）；
+- `WhatTheLockThatIsReadWithSaysOfItself` —— 读锁那把说的关于自己的话（`IsLocked`、
+  `GetHoldCount`、两问一律 `IllegalArgumentException` 因为它造不出条件）对着一对说的
+  同一件事来问：**这一条没有 java 真值可参照**（java 的 `ReadLock` 根本没这几个问法），
+  它守的是「两把锁与一对说的必须是同一件事」。
+
+「已迁移方法」这 47 条是这么数的：按去重后的方法名族（`testLock` 与 `testLock_fair`
+算一条），覆盖 `testConstructor`、`testLock`、`testTryLockWhenReadLocked`、
+`testWriteTryLock` 与它的 `_Timeout` / `_Interruptible`、`testReadTryLock_Timeout` /
+`_Interruptible` / `WhenLocked`、`testWriteLockInterruptibly` 与它的 `_Interruptible`、
+`testReadLockInterruptibly` 与它的 `_Interruptible`、`testWriteUnlock_IMSE`、
+`testReadUnlock_IMSE`、`testGetHoldCount`、`testGetReadHoldCount`、
+`testGetWriteHoldCount`、`testGetQueueLength`、`testHasQueuedThreads`、
+`testHasQueuedThread` 与它的 `NPE`、`testHasWaiters` 与它的 `NPE`/`IAE`/`IMSE` 三族、
+`testGetWaitQueueLength` 与它的 `NPE`/`IAE`/`IMSE` 三族、`testAwait` 与它的 `_IMSE` /
+`LockCount` / `_Timeout`、`testAwaitNanos_Timeout`、`testInterruptible_await` /
+`_awaitNanos` / `_awaitTimed`、`testSignalAll`、`testSignal_IMSE`、
+`testSignalAll_IMSE`、`testReadHoldingWriteLock`（可以往下走）、
+`testWriteAfterReadLock` 与 `testWriteAfterMultipleReadLocks`（不可以往上走）、
+`testMultipleReadLocks`、`testReaderWriterReaderFairFifo`。
+
+**不迁的 19 条**（不是缺陷）：`getWaitingThreads` 及它的 `IAE`/`IMSE`/`NPE` 三族（java
+把等着的人交回一个 `Collection`，`ILock` 上没有这个问法）、`testSerialization`、
+三个 `toString`（java 的 `toString` 里写着读锁与写锁各被拿了多少次，这一边的
+`Object::ToString` 是另一回事）、三条 `awaitUntil`（`ICondition` 上没有按 `Date` 等到
+某一刻的那一个）、`testGetQueuedThreads`（同样是 `Collection`）、
+`testSignalAll_awaitNanos`、`testSignalWakesFifo`、`testReadTryLockBarging`、
+`testWriteHoldingWriteLock4`、`testAwaitUninterruptibly`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -763,6 +815,37 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 正好有人中断」而入口已经挡在前面；等待途中来的中断由 `WaitFor` 循环里那一句管。
 留着它不算错，但它没有可观察的差别，不宣称有用例守着它。
 
+### 6.8 又一轮：`CReentrantReadWriteLock` 的三处，两处与 ReentrantLock 同族
+
+真值表一落地红了两处，加上改掉的一条既有断言，都是**「先问哪一件事」**这一种：
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `LockForWriting::NewCondition`（`ReentrantReadWriteLock.cpp`） | **造条件要先握着写锁**：`p:n;w:c;w:hc` 答 `!IllegalMonitorStateException` | java 的 `WriteLock.newCondition` 什么都不问 —— 条件是**为**这把锁造的，不是从它那里取出来的；真问谁握着锁的是等与唤醒 | `p:n;w:c;w:hc` → `-,-,0`，与真值逐字相同 |
+| 2 | `WriteCondition::Await` / `Await(time)` | **先问「你握着写锁吗」，后问中断**：`p:n;i;w:c;w:a`、`p:n;i;w:c;w:at:50`、`p:n;i;w:l;w:c;w:at:0` 三条答 `IllegalMonitorStateException`（java 答 `!InterruptedException`） | 两处入口各加一句：先问中断，再问锁，最后才答「比没有还多的时间才等」（与 §6.7 那两处 ReentrantLock 上的同一个次序） | 三条都答 `!InterruptedException`，与真值逐字相同 |
+
+**改了一条既有断言（已披露）**：既有用例
+`WhatIsWaitedForOnAConditionOfTheWriteLock` 里写着「没有握着写锁的线程造不出条件」，
+锁的正是 `E_ILLEGAL_MONITOR_STATE_EXCEPTION`，那句话照的是这一边当时的行为，不是 java
+的。改成断言「条件在不握着锁的时候也造得出来（java 也是这样）」。
+
+**第四十一批给 `ILock` 加的四个问法在这一对上拿到了真值**（`IsLocked` / `HasWaiters` /
+`GetWaitQueueLength` / `HasQueuedThread`）：写锁那把的四个答案逐行与真值相同；读锁那把
+的四个由 `WhatTheLockThatIsReadWithSaysOfItself` 对着一对守着 —— 它造不出条件，所以
+**任何**条件（连同一对的写锁造的那个也算）都不是它的，两问一律
+`IllegalArgumentException`。
+
+**变异 13 组全部转红**（`/home/xilong/hd8t/tmp/mut42.py`）：写锁造条件重新问谁握着锁、
+两处入口的中断检查各摘一处、读锁 `IsLocked` 一律答没锁、读锁 `HasWaiters` 不看条件在
+不在、读锁 `HasWaiters` 改成答没人等、`ConditionOfThisPair` 不看条件在不在、`HasWaiters`
+不看谁握着锁、写锁 `IsLocked` 一律答锁着、`HasQueuedThread` 一律答没人等、等待队列不再
+记线程号、拿锁前那一处中断检查移到拿票之后、公平那一对不再管谁等得最久。
+
+**一组要先给用例打底**：第一组（写锁造条件重新要求握锁）改下去之后，表驱动用例里
+「造条件被拒、接着去等它」那一行拿到的是空指针 —— 进程段错误而不是断言红。已给解释器
+加一句：条件不在那里时等它就是 `NullPointerException`（java 那边 `null.await()` 也是
+这个回答），于是这一组也老老实实转红。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -819,3 +902,8 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 改了 `ILock`（多了四个方法），所以 `testReadWriteLock` 9/9 与 `testStampedLock`
 13/13 一并跑过 —— **那两个视图类上这四个新方法本批只有实现，没有专门的用例**，
 等它们各自那一批的真值表。
+
+**2026-10-16（这一轮：`CReentrantReadWriteLock`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3080** 例（上一轮 3076，正好 +4）。本轮涉及的分项目标：
+`testReadWriteLock` 13/13（9 → 13）；改的是同一族锁，所以 `testReentrantLock` 18/18
+与 `testStampedLock` 13/13 一并跑过。

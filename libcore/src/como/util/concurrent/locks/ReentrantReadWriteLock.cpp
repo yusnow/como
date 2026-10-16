@@ -287,10 +287,10 @@ ECode LockForWriting::HasQueuedThread(
 ECode LockForWriting::NewCondition(
     /* [out] */ AutoPtr<ICondition>& cond)
 {
-    if (!mPair->WriteHeldByCaller()) {
-        return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
-    }
-
+    // Whether this thread holds the lock is not asked here, the way
+    // java.util.concurrent.locks.ReentrantReadWriteLock.WriteLock.newCondition
+    // does not ask it either: a condition is made for a lock, not taken out of
+    // it, and it is the waiting and the waking that ask who holds the lock.
     AutoPtr<WriteCondition> made = new WriteCondition();
     if (nullptr == made) {
         return E_OUT_OF_MEMORY_ERROR;
@@ -449,6 +449,14 @@ ECode WriteCondition::WaitFor(
 
 ECode WriteCondition::Await()
 {
+    // An interrupt is asked about before anything else, the way
+    // java.util.concurrent.locks.Condition.await answers by raising
+    // InterruptedException: even before whether this thread holds the lock,
+    // which is asked second.
+    if (Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     if (!mPair->WriteHeldByCaller()) {
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
@@ -509,6 +517,13 @@ ECode WriteCondition::Await(
     if (nullptr == unit) {
         return E_NULL_POINTER_EXCEPTION;
     }
+
+    // An interrupt is asked about before the lock is, and before a time that is
+    // not positive is answered: what java raises InterruptedException over.
+    if (Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     if (!mPair->WriteHeldByCaller()) {
         return E_ILLEGAL_MONITOR_STATE_EXCEPTION;
     }
