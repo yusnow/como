@@ -42,31 +42,35 @@ void CyclicBarrier::BreakThisRound()
     // A round either happens or it does not: the threads that were waiting at
     // it are told it did not, and the next thread to come is told the same
     // until this barrier is reset.
+    //
+    // The count of how many are still to come goes back to the beginning, the
+    // way java's breakBarrier sends it there (it sets count = parties): a
+    // round nobody is going to see out has nobody waiting at it, and java
+    // answers getNumberWaiting of a broken barrier as nothing.
     mBrokenRound = mRound;
+    mStillToCome = mParties;
     mRoundOver.notify_all();
 }
 
 ECode CyclicBarrier::WaitFor(
     /* [in] */ Boolean interruptible,
+    /* [in] */ Boolean timed,
     /* [in] */ Long nanos,
     /* [out] */ Integer& index)
 {
     index = -1;
 
-    // An interrupt that came before the wait ends it, the way
-    // java.util.concurrent.CyclicBarrier.await answers by raising
-    // InterruptedException.
-    if (interruptible && Thread::Interrupted()) {
-        return como::core::E_INTERRUPTED_EXCEPTION;
-    }
-
-    // How long is waited: for ever when nanos is negative, once there and
-    // then without waiting at all when it is nothing, and no longer than nanos
-    // nanoseconds when it is positive.
-    Boolean once = (0 == nanos);
-    Boolean timed = (nanos > 0);
+    // How long is waited: for ever when no time was given at all, and when a
+    // time was given, no longer than nanos nanoseconds. A time that is not
+    // positive is no wait at all - which is what the interface says of it -
+    // and it is asked once, there and then, the way java answers a timeout of
+    // nothing: a round it cannot wait out is a round that does not happen.
+    // "Nothing was given" and "less than nothing was given" are not the same
+    // question, which is why timed is asked on its own.
+    Boolean askedOnce = (timed && nanos <= 0);
+    Boolean deadlineGiven = (timed && nanos > 0);
     std::chrono::steady_clock::time_point deadline;
-    if (timed) {
+    if (deadlineGiven) {
         deadline = std::chrono::steady_clock::now()
                 + std::chrono::nanoseconds(nanos);
     }
@@ -75,6 +79,19 @@ ECode CyclicBarrier::WaitFor(
 
     if (mBrokenRound == mRound) {
         return E_BROKEN_BARRIER_EXCEPTION;
+    }
+
+    // An interrupt that came before the wait ends it, the way
+    // java.util.concurrent.CyclicBarrier.await answers by raising
+    // InterruptedException - but only after the round has been asked about,
+    // which is the order java asks them in: its dowait raises
+    // BrokenBarrierException where it asks whether the round was broken, and
+    // only afterwards looks at the interrupt. So a thread that comes to a
+    // broken round holding an interrupt is answered about the round, and it
+    // keeps its interrupt (java leaves the flag set there).
+    if (interruptible && Thread::Interrupted()) {
+        BreakThisRound();
+        return como::core::E_INTERRUPTED_EXCEPTION;
     }
 
     // The place in the round this thread came to: one fewer than the number of
@@ -92,7 +109,7 @@ ECode CyclicBarrier::WaitFor(
     }
 
     while (mRound == round && mBrokenRound != round) {
-        if (once) {
+        if (askedOnce) {
             // Nobody is coming: asked once, there and then, it is answered.
             // The round is broken for everybody, the way it is when a thread
             // gives up waiting.
@@ -105,7 +122,7 @@ ECode CyclicBarrier::WaitFor(
             return como::core::E_INTERRUPTED_EXCEPTION;
         }
 
-        if (timed || interruptible) {
+        if (deadlineGiven || interruptible) {
             // There is no way to wake a thread that waits on a condition
             // variable when it is interrupted, so a wait that can be
             // interrupted looks up now and then. A millisecond is short enough
@@ -116,14 +133,14 @@ ECode CyclicBarrier::WaitFor(
                 std::chrono::steady_clock::time_point soon =
                         std::chrono::steady_clock::now()
                         + std::chrono::milliseconds(1);
-                if (!timed || soon < until) {
+                if (!deadlineGiven || soon < until) {
                     until = soon;
                 }
             }
             if (std::cv_status::timeout
                     == mRoundOver.wait_until(guard, until)) {
                 // A slice ending is not the wait ending: only the deadline is.
-                if (!timed || until < deadline) {
+                if (!deadlineGiven || until < deadline) {
                     continue;
                 }
                 /**
@@ -178,13 +195,13 @@ ECode CyclicBarrier::GetParties(
 ECode CyclicBarrier::Await(
     /* [out] */ Integer& index)
 {
-    return WaitFor(false, -1, index);
+    return WaitFor(false, false, 0, index);
 }
 
 ECode CyclicBarrier::AwaitInterruptibly(
     /* [out] */ Integer& index)
 {
-    return WaitFor(true, -1, index);
+    return WaitFor(true, false, 0, index);
 }
 
 ECode CyclicBarrier::Await(
@@ -199,7 +216,7 @@ ECode CyclicBarrier::Await(
     Long nanos;
     FAIL_RETURN(unit->ToNanos(time, nanos));
 
-    return WaitFor(true, nanos, index);
+    return WaitFor(true, true, nanos, index);
 }
 
 ECode CyclicBarrier::IsBroken(

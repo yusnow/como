@@ -138,13 +138,14 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
 | SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
+| CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 72 个文件 | 2656 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **260** | **439** | |
+| 其余 71 个文件 | 2638 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **263** | **454** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -478,6 +479,40 @@ Error 这一类回答，另写一条用例，见 §6.4），1 行是要等的（
 「有许可在走、同时还有人排在前面等着」—— 单线程问不出来，要写就得写一个靠时序
 的用例，那不如不写。
 
+### 4.15 `CyclicBarrierTest.java`（18 → 迁 15，不适用 3）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/CB39.java` → `cb39.txt`，**36 行**；
+`CyclicBarrierTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边，
+**35 行**走进表里，另有 1 行单写（见下面那条差别）。**一个线程问完一行里的全部
+事情**，所以没有一行在等别人 —— 两方（三方）的栅栏永远不会被等到，每一行都答得
+出来。覆盖 `testConstructor1`、`testGetParties`、`testSingleParty`、
+`testTwoParties`、`testAwait3_TimeoutException`、
+`testAwait4_Timeout_BrokenBarrier`、`testAwait5_Timeout_BrokenBarrier`、
+`testReset_BrokenBarrier`、`testReset_NoBrokenBarrier`、`testReset_Leakage`、
+`testResetWithoutBreakage`、`testResetAfterInterrupt`、
+`testResetAfterTimeout`，以及 `testAwait1_Interrupted_BrokenBarrier` 与
+`testAwait2_Interrupted_BrokenBarrier` 那两条（中断那两条是经 `AwaitInterruptibly`
+问的，理由见本节末）。
+
+不适用 3 条：`testConstructor2`、`testBarrierAction`、
+`testResetAfterCommandException` —— 都要 java 那个「交进去、每轮跑一次」的东西，
+`ICyclicBarrier` 问不了（CDL 里写明为什么没有它）。
+
+**修掉三处缺陷**（§6.5）。变异 **10 组全部转红**
+（`/home/xilong/hd8t/tmp/mut39.py`，每组 `make -j16 libcore` 后跑这个二进制；
+其中一组的症状是「跑不完」，因为它造的正是那个没有尽头的等待）：比没有还少的
+时间被等了下去、断掉一轮没把计数送回开头、先答中断再答断没断、问「几个在等」
+答成「几个还没来」、没人要来也能造出来、来的次序多给一个、下一轮不从开头数、
+「修好如初」不另起一轮、问断没断一律答没断、最后到的那个不通知任何人。
+
+**一处不是缺陷、记为差别的**：`ICyclicBarrier::Await` 照 CDL 写的那样「等的
+时候不让别的事把它带走 —— 中断记住、继续等」，而 java 的 `await` 是会抛
+InterruptedException 的（真值 `n:1;i;a;ic` → `-,-,!InterruptedException,false`）。
+java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明写着。所以那一行
+不进表，单写成一例 `WhatAnInterruptIsAskedOfAWaitThatCannotBeEnded`：另一条线程
+在两方的栅栏上等着，打断它 —— 它不回来、栅栏也没断、中断还在它身上；然后这一边
+自己去到栅栏，两个才一起走。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -589,6 +624,21 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 用例还守住「欠一个的时候拿走最多能拿的那个仍然答得成」（`-1` → `MIN_VALUE`），
 那是下界检查不能写宽了的那一侧。
 
+### 6.5 又一轮：`CCyclicBarrier` 的三处
+
+| # | 位置 | 毛病 | 改前 | 改后 |
+|---|---|---|---|---|
+| 1 | `CyclicBarrier::WaitFor`（`CyclicBarrier.cpp`） | 「给了多少时间」与「等多久」是同一个数在说话，`0 == nanos` 才算「问一次」，于是**比没有还少的时间（负数）落进「一直等」那一支** —— 而 `ICyclicBarrier` 自己写着「不是正数的时间不是错也不等：当场问一次」 | `Await(-5, 毫秒)` 在两方的栅栏上**永远等下去**（进程被 150 s 的 timeout 杀掉，rc=124） | 答 `E_TIMEOUT_EXCEPTION` 并把这一轮断掉，与 java 一致（`n:2;w:-5;b;c` → `-,!TimeoutException,true,0,`） |
+| 2 | `CyclicBarrier::BreakThisRound` | 断掉一轮时没有把「还有几个要来」送回开头；java 的 `breakBarrier` 是 `count = parties` | 一轮没被等出来之后 `GetNumberWaiting` 答 **1**（`n:2;w:0;c` → `-,!TimeoutException,1,`） | 答 **0**，与 java 相同 |
+| 3 | `CyclicBarrier::WaitFor` | 先问中断、再问这一轮断没断；java 的 `dowait` 先问断没断（`if (g.broken) throw BrokenBarrierException`）再看中断 | 带着中断去问一个已经断掉的轮 → 答 `E_INTERRUPTED_EXCEPTION` 并把中断吃掉（`n:2;w:0;i;ai;ic` → 应为 `-,!TimeoutException,-,!BrokenBarrierException,true,`） | 答 `E_BROKEN_BARRIER_EXCEPTION`，**中断留在那儿**（java 也留着：`ic` 答 `true`） |
+| 4 | `CyclicBarrier::WaitFor` | 中断到来时**没有把这一轮断掉** —— java 的 `dowait` 是 `breakBarrier(); throw new InterruptedException()`，所以它断的是整一轮，等在它上面的线程都被告知「这轮没成」 | `n:2;i;ai;c;b` 答 `-,!InterruptedException,0,false,`（java 是 `…,true,`）—— 被打断的那条走了，别人还蒙在鼓里等下去 | 中断到来即 `BreakThisRound()`；把这一句摘掉是变异第 11 组，3 行转红 |
+
+改前对照（`git checkout -- CyclicBarrier.cpp CyclicBarrier.h` 重编 `libcore`）：
+表里 2 处红（「几个在等」1 应为 0），负时间那一例进程停在等待里出不来；改后 9/9。
+第 1 条改的时候**自己踩了一次**：「不是正数」写成 `nanos <= 0` 会把「根本没给时间」
+（常规 `Await` 传 -1 表示一直等）也当成「问一次」，四个既有用例当场红 —— 已把
+「给了时间」与「等多久」分成两个参数（`WaitFor(interruptible, timed, nanos, index)`）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -630,3 +680,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 0 failed / 2 skipped / **3066** 例（这一轮之前 223 / 221 / 0 / 2 / **3061**，正好
 +3 +2）。本轮涉及的分项目标：`testPhaser` 16/16（13 → 16）、
 `testSemaphore` 10/10（8 → 10）。
+
+**2026-10-16（这一轮：`CCyclicBarrier`）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3069** 例（上一轮 3066，正好 +3）。本轮涉及的分项目标：
+`testCyclicBarrier` 9/9（6 → 9）。

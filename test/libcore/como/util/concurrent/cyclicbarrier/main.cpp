@@ -19,14 +19,18 @@
 #include "como.util.concurrent.ICyclicBarrier.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
+#include "como.core.IThread.h"
 #include <como/core/Thread.h>
 #include <comosp.h>
 #include <test/gtest.h>
 
 #include <atomic>
+#include <cstdio>
+#include <string>
 #include <vector>
 
 using namespace como;
+using como::core::IThread;
 using como::core::Thread;
 using como::util::concurrent::CCyclicBarrier;
 using como::util::concurrent::CTimeUnit;
@@ -464,6 +468,360 @@ TEST(CyclicBarrierTest, NothingToCountTheTimeInIsRefused)
     Integer index = -1;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             barrier->Await(1, nullptr, index));
+}
+
+
+//--------------------------------------------------------------------------
+// What a JDK answered, asked of this one
+//
+// Every row of the table below was run on a JDK on this machine first
+// (/home/xilong/hd8t/tmp/jprobe/CB39.java -> cb39.txt): a row is a number of
+// calls separated by ';', and what every one of them answered. '-' is a call
+// that answers nothing, a name beginning with '!' is what java raised there.
+//
+//   n:P  make one that P threads have to come to
+//   a    Await              ai    AwaitInterruptibly
+//   w:MS Await(MS milliseconds)
+//   r    Reset              p / b / c  GetParties / IsBroken / GetNumberWaiting
+//   i    interrupt the asking thread      ic  is the interrupt still there
+//
+// One thread asks everything, so no row waits for anybody else to come: a
+// barrier of two is never going to be seen out.
+//--------------------------------------------------------------------------
+
+/** What java raised there, in java's own words. */
+static std::string RefusalOf(
+    /* [in] */ ECode ec)
+{
+    if (E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        return "IllegalArgumentException";
+    }
+    if (E_BROKEN_BARRIER_EXCEPTION == ec) {
+        return "BrokenBarrierException";
+    }
+    if (E_TIMEOUT_EXCEPTION == ec) {
+        return "TimeoutException";
+    }
+    if (como::core::E_INTERRUPTED_EXCEPTION == ec) {
+        return "InterruptedException";
+    }
+    if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        return "NullPointerException";
+    }
+    char asText[32];
+    snprintf(asText, sizeof(asText), "0x%x", (unsigned)ec);
+    return asText;
+}
+
+static void Append(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Integer value)
+{
+    if (NOERROR == ec) {
+        out += std::to_string(value);
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendFlag(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean value)
+{
+    if (NOERROR == ec) {
+        out += value ? "true" : "false";
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+/** What this one answers to the same calls, in the same shape. */
+static std::string AskAsTheTableDoes(
+    /* [in] */ const char* spec)
+{
+    std::string out;
+    AutoPtr<ICyclicBarrier> at;
+    AutoPtr<ITimeUnit> unit = Millis();
+    std::string left(spec);
+
+    while (!left.empty()) {
+        std::string op = left;
+        size_t stop = left.find(';');
+        if (std::string::npos == stop) {
+            left.clear();
+        }
+        else {
+            op = left.substr(0, stop);
+            left = left.substr(stop + 1);
+        }
+
+        Integer got = -1;
+        Boolean flag = false;
+        ECode ec = NOERROR;
+
+        if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'n')) {
+            ec = CCyclicBarrier::New(atoi(op.c_str() + 2), IID_ICyclicBarrier,
+                    (IInterface**)&at);
+            if (NOERROR == ec) {
+                out += "-,";
+            }
+            else {
+                out += "!" + RefusalOf(ec) + ",";
+            }
+        }
+        else if (op == "a") {
+            ec = at->Await(got);
+            Append(out, ec, got);
+        }
+        else if (op == "ai") {
+            ec = at->AwaitInterruptibly(got);
+            Append(out, ec, got);
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'w')) {
+            ec = at->Await(atoll(op.c_str() + 2), unit, got);
+            Append(out, ec, got);
+        }
+        else if (op == "r") {
+            ec = at->Reset();
+            if (NOERROR == ec) {
+                out += "-,";
+            }
+            else {
+                out += "!" + RefusalOf(ec) + ",";
+            }
+        }
+        else if (op == "p") {
+            ec = at->GetParties(got);
+            Append(out, ec, got);
+        }
+        else if (op == "b") {
+            flag = true;
+            ec = at->IsBroken(flag);
+            AppendFlag(out, ec, flag);
+        }
+        else if (op == "c") {
+            ec = at->GetNumberWaiting(got);
+            Append(out, ec, got);
+        }
+        else if (op == "i") {
+            AutoPtr<IThread> self;
+            ec = Thread::GetCurrentThread(&self);
+            if (NOERROR == ec) {
+                ec = self->Interrupt();
+            }
+            if (NOERROR == ec) {
+                out += "-,";
+            }
+            else {
+                out += "!" + RefusalOf(ec) + ",";
+            }
+        }
+        else if (op == "ic") {
+            AutoPtr<IThread> self;
+            flag = false;
+            ec = Thread::GetCurrentThread(&self);
+            if (NOERROR == ec) {
+                ec = self->IsInterrupted(flag);
+            }
+            AppendFlag(out, ec, flag);
+        }
+        else {
+            out += "!UnknownOp,";
+        }
+    }
+    return out;
+}
+
+/**
+ * What java.util.concurrent.CyclicBarrier answers to one call after another -
+ * what one is asked the moment it is made, what one party does, what a time
+ * that is not positive is answered as, how many are waiting at a round that
+ * will not be seen out, what being made as good as new does, and which of the
+ * two things - a broken round or an interrupt - is answered first - row for
+ * row. Every row was asked of a JDK on this machine first.
+ */
+TEST(CyclicBarrierTest, WhatAJDKAnswersToCallAfterCall)
+{
+    struct Row
+    {
+        const char* spec;
+        const char* answered;
+    };
+
+    static const Row ROWS[] = {
+        { "n:0", "!IllegalArgumentException," },
+        { "n:-1", "!IllegalArgumentException," },
+        { "n:1;p;c;b", "-,1,0,false," },
+        { "n:2;p;c;b", "-,2,0,false," },
+        { "n:3;p;c;b", "-,3,0,false," },
+        { "n:1;a;c;b", "-,0,0,false," },
+        { "n:1;a;a;p", "-,0,0,1," },
+        { "n:1;a;a;a;c", "-,0,0,0,0," },
+        { "n:1;w:0;c;b", "-,0,0,false," },
+        { "n:1;w:-5;c;b", "-,0,0,false," },
+        { "n:1;w:50;c;b", "-,0,0,false," },
+        { "n:2;w:0", "-,!TimeoutException," },
+        { "n:2;w:0;b", "-,!TimeoutException,true," },
+        { "n:2;w:0;c", "-,!TimeoutException,0," },
+        { "n:2;w:0;c;b", "-,!TimeoutException,0,true," },
+        { "n:2;w:-5;b;c", "-,!TimeoutException,true,0," },
+        { "n:2;w:-5;a", "-,!TimeoutException,!BrokenBarrierException," },
+        { "n:2;w:1;c;b", "-,!TimeoutException,0,true," },
+        { "n:2;w:1;a", "-,!TimeoutException,!BrokenBarrierException," },
+        { "n:3;w:0;c", "-,!TimeoutException,0," },
+        { "n:3;w:0;w:0;c", "-,!TimeoutException,!BrokenBarrierException,0," },
+        { "n:3;w:0;a;c", "-,!TimeoutException,!BrokenBarrierException,0," },
+        { "n:2;w:0;w:1;c", "-,!TimeoutException,!BrokenBarrierException,0," },
+        { "n:2;w:0;r;b;c", "-,!TimeoutException,-,false,0," },
+        { "n:2;w:0;r;p;c", "-,!TimeoutException,-,2,0," },
+        { "n:1;w:0;r;b;c", "-,0,-,false,0," },
+        { "n:3;w:0;r;b;c;p", "-,!TimeoutException,-,false,0,3," },
+        { "n:2;i;ai;c;b", "-,-,!InterruptedException,0,true," },
+        { "n:2;i;ai;ic", "-,-,!InterruptedException,false," },
+        { "n:2;i;w:0;b;ic", "-,-,!InterruptedException,true,false," },
+        { "n:1;i;w:0;ic", "-,-,!InterruptedException,false," },
+        { "n:2;w:0;i;ai", "-,!TimeoutException,-,!BrokenBarrierException," },
+        { "n:2;w:0;i;ai;ic", "-,!TimeoutException,-,!BrokenBarrierException,true," },
+        { "n:2;w:0;i;w:0;ic", "-,!TimeoutException,-,!BrokenBarrierException,true," },
+        { "n:2;i;ai;i;ai;ic", "-,-,!InterruptedException,-,!BrokenBarrierException,true," },
+    };
+
+    AutoPtr<IThread> self;
+    EXPECT_EQ(NOERROR, Thread::GetCurrentThread(&self));
+    ASSERT_TRUE(nullptr != self.Get());
+
+    for (const Row& row : ROWS) {
+        // Whatever the row leaves behind must not be carried into the next one.
+        while (Thread::Interrupted()) {
+        }
+        EXPECT_EQ(std::string(row.answered), AskAsTheTableDoes(row.spec))
+                << row.spec;
+    }
+
+    while (Thread::Interrupted()) {
+    }
+}
+
+/**
+ * A time that is not positive is no wait at all. It used to be a wait without
+ * an end: a time of nothing was asked once, but a time less than nothing fell
+ * through to waiting for ever, though the interface says of either that it is
+ * asked once, there and then, and though java answers TimeoutException there
+ * (cb39.txt: n:2;w:-5;b;c -> -,!TimeoutException,true,0,).
+ */
+TEST(CyclicBarrierTest, WhatATimeThatIsNotPositiveIsAnsweredAs)
+{
+    AutoPtr<ICyclicBarrier> barrier = NewBarrier(2);
+    ASSERT_TRUE(nullptr != barrier.Get());
+
+    Integer index = -1;
+    EXPECT_EQ(E_TIMEOUT_EXCEPTION, barrier->Await(0, Millis(), index))
+            << "no time given: asked once, and not waited out";
+
+    // Less than no time at all is no different, and it is answered without
+    // waiting: what would have been waited for is not coming.
+    barrier = NewBarrier(2);
+    ASSERT_TRUE(nullptr != barrier.Get());
+    index = -1;
+    EXPECT_EQ(E_TIMEOUT_EXCEPTION, barrier->Await(-5, Millis(), index))
+            << "a time that is less than nothing is asked once too";
+
+    Boolean broken = false;
+    EXPECT_EQ(NOERROR, barrier->IsBroken(broken));
+    EXPECT_TRUE(broken) << "a round it could not wait out did not happen";
+
+    // And the round it was asked about is the one it answers about afterwards.
+    index = -1;
+    EXPECT_EQ(E_BROKEN_BARRIER_EXCEPTION, barrier->AwaitInterruptibly(index));
+
+    // One party is the other end of this: the only thread that has to come has
+    // come, so the round happens, whatever time was given.
+    AutoPtr<ICyclicBarrier> one = NewBarrier(1);
+    ASSERT_TRUE(nullptr != one.Get());
+    index = -1;
+    EXPECT_EQ(NOERROR, one->Await(-5, Millis(), index));
+    EXPECT_EQ(0, index);
+}
+
+/**
+ * What an interrupt does to a wait that cannot be ended. ICyclicBarrier's
+ * Await is written to let nothing else be taken while it waits - the interrupt
+ * is remembered and the thread goes on waiting - which is not what java's
+ * await does (java's await raises InterruptedException there). What java calls
+ * await is what this interface calls AwaitInterruptibly, and that one is
+ * ended by it.
+ */
+TEST(CyclicBarrierTest, WhatAnInterruptIsAskedOfAWaitThatCannotBeEnded)
+{
+    AutoPtr<ICyclicBarrier> barrier = NewBarrier(2);
+    ASSERT_TRUE(nullptr != barrier.Get());
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        Waiter(
+            /* [in] */ ICyclicBarrier* barrier,
+            /* [in] */ Integer* index,
+            /* [in] */ ECode* answered)
+            : mBarrier(barrier)
+            , mIndex(index)
+            , mAnswered(answered)
+        {}
+
+        ECode Run() override
+        {
+            *mAnswered = mBarrier->Await(*mIndex);
+            return NOERROR;
+        }
+
+    private:
+        ICyclicBarrier* mBarrier;
+        Integer* mIndex;
+        ECode* mAnswered;
+    };
+
+    ECode answered = NOERROR;
+    Integer indexOfTheWaiter = -1;
+    AutoPtr<Waiter> waiter = new Waiter(barrier, &indexOfTheWaiter, &answered);
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    Integer waiting = 0;
+    for (Integer i = 0; i < 200 && waiting != 1; i++) {
+        Thread::Sleep(10, 0);
+        barrier->GetNumberWaiting(waiting);
+    }
+    EXPECT_EQ(1, waiting) << "the waiter did not come to the barrier";
+
+    EXPECT_EQ(NOERROR, waiter->Interrupt());
+    Thread::Sleep(100, 0);
+
+    Boolean broken = false;
+    EXPECT_EQ(NOERROR, barrier->IsBroken(broken));
+    EXPECT_FALSE(broken) << "an interrupt did not end that wait";
+
+    Boolean alive = false;
+    EXPECT_EQ(NOERROR, waiter->IsAlive(alive));
+    EXPECT_TRUE(alive) << "the wait was ended by the interrupt after all";
+
+    Boolean remembered = false;
+    EXPECT_EQ(NOERROR, waiter->IsInterrupted(remembered));
+    EXPECT_TRUE(remembered) << "the interrupt is still there while it waits";
+
+    // Coming to it oneself is what lets both of them go on.
+    Integer index = -1;
+    EXPECT_EQ(NOERROR, barrier->Await(index));
+
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_EQ(NOERROR, answered) << "the waiter went on with the round";
+    EXPECT_EQ(1, indexOfTheWaiter) << "the waiter came first, so it is answered 1";
 }
 
 ECode Main(Array<String>& args)
