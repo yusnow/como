@@ -242,8 +242,11 @@ Integer SimpleTimeZone::GetOffsets(
         }
         AutoPtr<ICalendarDate> cdate;
         cal->NewCalendarDate(TimeZone::NO_TIMEZONE, cdate);
-        // Get the year in local time
-        cal->GetCalendarDate(date + mRawOffset, cdate);
+        // Get the year in local time. The raw pointer is given on purpose:
+        // the overload that takes AutoPtr<ICalendarDate>& answers ANOTHER
+        // date, made in the zone of the machine, and would throw away the
+        // one that was just asked for with no zone at all.
+        cal->GetCalendarDate(date + mRawOffset, cdate.Get());
         Integer year;
         IBaseCalendarDate::Probe(cdate)->GetNormalizedYear(year);
         if (year >= mStartYear) {
