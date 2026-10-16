@@ -29,6 +29,7 @@ COMO_INTERFACE_IMPL_1(Exchanger, SyncObject, IExchanger);
 ECode Exchanger::Meet(
     /* [in] */ IInterface* x,
     /* [in] */ Boolean interruptible,
+    /* [in] */ Boolean timed,
     /* [in] */ Long nanos,
     /* [out] */ AutoPtr<IInterface>& other)
 {
@@ -41,13 +42,18 @@ ECode Exchanger::Meet(
         return como::core::E_INTERRUPTED_EXCEPTION;
     }
 
-    // How long is waited: for ever when nanos is negative, once there and then
-    // without waiting at all when it is nothing, and no longer than nanos
-    // nanoseconds when it is positive.
-    Boolean once = (0 == nanos);
-    Boolean timed = (nanos > 0);
+    // How long is waited: for ever when no time was given at all, and when a
+    // time was given, no longer than nanos nanoseconds. A time that is not
+    // positive is no wait at all - which is what the interface says of it -
+    // and it is asked once, there and then, the way java answers
+    // exchange(x, timeout) of a timeout of nothing: nobody is here to meet,
+    // so nothing is handed over. "Nothing was given" and "less than nothing
+    // was given" are not the same question, which is why timed is asked on its
+    // own.
+    Boolean askedOnce = (timed && nanos <= 0);
+    Boolean deadlineGiven = (timed && nanos > 0);
     std::chrono::steady_clock::time_point deadline;
-    if (timed) {
+    if (deadlineGiven) {
         deadline = std::chrono::steady_clock::now()
                 + std::chrono::nanoseconds(nanos);
     }
@@ -55,7 +61,7 @@ ECode Exchanger::Meet(
     std::unique_lock<std::mutex> guard(mMutex);
 
     if (nullptr == mWaiting) {
-        if (once) {
+        if (askedOnce) {
             // Nobody is here to meet, and asked once there and then: nothing
             // is handed over, and the place is left as it was.
             return E_TIMEOUT_EXCEPTION;
@@ -77,7 +83,7 @@ ECode Exchanger::Meet(
                 return como::core::E_INTERRUPTED_EXCEPTION;
             }
 
-            if (timed || interruptible) {
+            if (deadlineGiven || interruptible) {
                 // There is no way to wake a thread that waits on a condition
                 // variable when it is interrupted, so a wait that can be
                 // interrupted looks up now and then. A millisecond is short
@@ -88,14 +94,14 @@ ECode Exchanger::Meet(
                     std::chrono::steady_clock::time_point soon =
                             std::chrono::steady_clock::now()
                             + std::chrono::milliseconds(1);
-                    if (!timed || soon < until) {
+                    if (!deadlineGiven || soon < until) {
                         until = soon;
                     }
                 }
                 if (std::cv_status::timeout == mMet.wait_until(guard, until)) {
                     // A slice ending is not the wait ending: only the deadline
                     // is.
-                    if (!timed || until < deadline) {
+                    if (!deadlineGiven || until < deadline) {
                         continue;
                     }
                     mWaiting = nullptr;
@@ -140,14 +146,14 @@ ECode Exchanger::Exchange(
     /* [in] */ IInterface* x,
     /* [out] */ AutoPtr<IInterface>& other)
 {
-    return Meet(x, false, -1, other);
+    return Meet(x, false, false, 0, other);
 }
 
 ECode Exchanger::ExchangeInterruptibly(
     /* [in] */ IInterface* x,
     /* [out] */ AutoPtr<IInterface>& other)
 {
-    return Meet(x, true, -1, other);
+    return Meet(x, true, false, 0, other);
 }
 
 ECode Exchanger::Exchange(
@@ -163,7 +169,7 @@ ECode Exchanger::Exchange(
     Long nanos;
     FAIL_RETURN(unit->ToNanos(time, nanos));
 
-    return Meet(x, true, nanos, other);
+    return Meet(x, true, true, nanos, other);
 }
 
 }  // namespace concurrent

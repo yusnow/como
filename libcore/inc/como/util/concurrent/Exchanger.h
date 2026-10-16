@@ -68,14 +68,17 @@ public:
 
 private:
     /**
-     * Hands x in and waits for another thread to hand in what it brought,
-     * waiting no longer than nanos nanoseconds (a nanos that is not positive
-     * waits for ever) and letting an interrupt end the wait when interruptible.
-     * Answers through other what the thread met handed in.
+     * Hands x in and waits for another thread to hand in what it brought, and
+     * lets an interrupt end the wait when interruptible. When timed, it waits
+     * no longer than nanos nanoseconds, and a nanos that is not positive is no
+     * wait at all: it is asked once, there and then. When it is not timed,
+     * nanos is not looked at and it waits however long it takes. Answers
+     * through other what the thread met handed in.
      */
     ECode Meet(
         /* [in] */ IInterface* x,
         /* [in] */ Boolean interruptible,
+        /* [in] */ Boolean timed,
         /* [in] */ Long nanos,
         /* [out] */ AutoPtr<IInterface>& other);
 

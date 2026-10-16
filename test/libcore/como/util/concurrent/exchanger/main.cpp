@@ -318,6 +318,13 @@ TEST(ExchangerTest, ATimeThatIsNotPositiveIsAskedOnceThereAndThen)
     std::chrono::steady_clock::time_point began =
             std::chrono::steady_clock::now();
     EXPECT_EQ(E_TIMEOUT_EXCEPTION, exchanger->Exchange(mine, 0, millis, got));
+    EXPECT_TRUE(nullptr == got.Get());
+
+    // Less than no time at all is no different, and it is answered without
+    // waiting: what would have been waited for is not coming.
+    began = std::chrono::steady_clock::now();
+    got = nullptr;
+    EXPECT_EQ(E_TIMEOUT_EXCEPTION, exchanger->Exchange(mine, -5, millis, got));
     Long waited = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - began).count();
     EXPECT_LT(waited, 1000) << "it did not wait at all";

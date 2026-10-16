@@ -71,13 +71,16 @@ public:
 
 private:
     /**
-     * Waits for this latch to be counted down to nothing, waiting no longer
-     * than nanos nanoseconds (a nanos that is not positive waits for ever) and
-     * letting an interrupt end the wait when interruptible. Answers through
-     * opened whether the latch was open.
+     * Waits for this latch to be counted down to nothing, and lets an
+     * interrupt end the wait when interruptible. When timed, it waits no
+     * longer than nanos nanoseconds, and a nanos that is not positive is no
+     * wait at all: it is asked once, there and then. When it is not timed,
+     * nanos is not looked at and it waits however long it takes. Answers
+     * through opened whether the latch was open.
      */
     ECode WaitFor(
         /* [in] */ Boolean interruptible,
+        /* [in] */ Boolean timed,
         /* [in] */ Long nanos,
         /* [out] */ Boolean* opened);
 

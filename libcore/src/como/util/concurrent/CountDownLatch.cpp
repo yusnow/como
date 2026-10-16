@@ -38,6 +38,7 @@ ECode CountDownLatch::Constructor(
 
 ECode CountDownLatch::WaitFor(
     /* [in] */ Boolean interruptible,
+    /* [in] */ Boolean timed,
     /* [in] */ Long nanos,
     /* [out] */ Boolean* opened)
 {
@@ -52,13 +53,18 @@ ECode CountDownLatch::WaitFor(
         return como::core::E_INTERRUPTED_EXCEPTION;
     }
 
-    // How long is waited: for ever when nanos is negative, once there and
-    // then without waiting at all when it is nothing, and no longer than nanos
-    // nanoseconds when it is positive.
-    Boolean once = (0 == nanos);
-    Boolean timed = (nanos > 0);
+    // How long is waited: for ever when no time was given at all, and when a
+    // time was given, no longer than nanos nanoseconds. A time that is not
+    // positive is no wait at all - which is what the interface says of it -
+    // and it is asked once, there and then, the way java answers
+    // await(timeout) of a timeout of nothing: the latch is not open, and
+    // nothing is waited for. "Nothing was given" and "less than nothing was
+    // given" are not the same question, which is why timed is asked on its
+    // own.
+    Boolean askedOnce = (timed && nanos <= 0);
+    Boolean deadlineGiven = (timed && nanos > 0);
     std::chrono::steady_clock::time_point deadline;
-    if (timed) {
+    if (deadlineGiven) {
         deadline = std::chrono::steady_clock::now()
                 + std::chrono::nanoseconds(nanos);
     }
@@ -66,7 +72,7 @@ ECode CountDownLatch::WaitFor(
     std::unique_lock<std::mutex> guard(mMutex);
 
     while (mCount > 0) {
-        if (once) {
+        if (askedOnce) {
             break;
         }
 
@@ -74,7 +80,7 @@ ECode CountDownLatch::WaitFor(
             return como::core::E_INTERRUPTED_EXCEPTION;
         }
 
-        if (timed || interruptible) {
+        if (deadlineGiven || interruptible) {
             // There is no way to wake a thread that waits on a condition
             // variable when it is interrupted, so a wait that can be
             // interrupted looks up now and then. A millisecond is short enough
@@ -91,7 +97,7 @@ ECode CountDownLatch::WaitFor(
             }
             if (std::cv_status::timeout == mOpened.wait_until(guard, until)) {
                 // A slice ending is not the wait ending: only the deadline is.
-                if (!timed || until < deadline) {
+                if (!deadlineGiven || until < deadline) {
                     continue;
                 }
                 break;
@@ -111,12 +117,12 @@ ECode CountDownLatch::WaitFor(
 
 ECode CountDownLatch::Await()
 {
-    return WaitFor(false, -1, nullptr);
+    return WaitFor(false, false, 0, nullptr);
 }
 
 ECode CountDownLatch::AwaitInterruptibly()
 {
-    return WaitFor(true, -1, nullptr);
+    return WaitFor(true, false, 0, nullptr);
 }
 
 ECode CountDownLatch::Await(
@@ -131,7 +137,7 @@ ECode CountDownLatch::Await(
     Long nanos;
     FAIL_RETURN(unit->ToNanos(time, nanos));
 
-    return WaitFor(true, nanos, opened);
+    return WaitFor(true, true, nanos, opened);
 }
 
 ECode CountDownLatch::CountDown()

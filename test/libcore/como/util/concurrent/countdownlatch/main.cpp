@@ -21,17 +21,21 @@
 #include "como.util.concurrent.ICountDownLatch.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
+#include "como.core.IThread.h"
 #include <como/core/Thread.h>
 #include <comosp.h>
 #include <test/gtest.h>
 
 #include <atomic>
 #include <chrono>
+#include <cstdio>
+#include <string>
 
 using namespace como;
 using como::core::CInteger;
 using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::core::IThread;
 using como::core::Thread;
 using como::util::concurrent::CCountDownLatch;
 using como::util::concurrent::CTimeUnit;
@@ -378,6 +382,250 @@ TEST(CountDownLatchTest, AnInterruptThatCameAlreadyEndsTheWaitThatLetsIt)
     EXPECT_EQ(1, count) << "the latch was never counted down";
     EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, answered);
     EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, answeredTimed);
+}
+
+
+//--------------------------------------------------------------------------
+// What a JDK answered, asked of this one
+//
+// Every row of the table below was run on a JDK on this machine first
+// (/home/xilong/hd8t/tmp/jprobe/CD40.java -> cd40.txt): a row is a number of
+// calls separated by ';', and what every one of them answered. '-' is a call
+// that answers nothing, a name beginning with '!' is what java raised there.
+//
+//   n:C  make one holding C          d  CountDown      c  GetCount
+//   a    Await                       ai AwaitInterruptibly
+//   w:MS Await(MS milliseconds)
+//   i    interrupt the asking thread     ic  is the interrupt still there
+//
+// One thread asks everything, so nothing here waits for a latch that is never
+// counted down: one that is still holding something is only ever asked with a
+// time.
+//--------------------------------------------------------------------------
+
+/** What java raised there, in java's own words. */
+static std::string RefusalOf(
+    /* [in] */ ECode ec)
+{
+    if (E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        return "IllegalArgumentException";
+    }
+    if (como::core::E_INTERRUPTED_EXCEPTION == ec) {
+        return "InterruptedException";
+    }
+    if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        return "NullPointerException";
+    }
+    char asText[32];
+    snprintf(asText, sizeof(asText), "0x%x", (unsigned)ec);
+    return asText;
+}
+
+static void AppendNumber(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Long value)
+{
+    if (NOERROR == ec) {
+        out += std::to_string(value);
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendFlag(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean value)
+{
+    if (NOERROR == ec) {
+        out += value ? "true" : "false";
+    }
+    else {
+        out += "!" + RefusalOf(ec);
+    }
+    out += ",";
+}
+
+static void AppendNothing(
+    /* [in,out] */ std::string& out,
+    /* [in] */ ECode ec)
+{
+    if (NOERROR == ec) {
+        out += "-,";
+    }
+    else {
+        out += "!" + RefusalOf(ec) + ",";
+    }
+}
+
+/** What this one answers to the same calls, in the same shape. */
+static std::string AskAsTheTableDoes(
+    /* [in] */ const char* spec)
+{
+    std::string out;
+    AutoPtr<ICountDownLatch> at;
+    AutoPtr<ITimeUnit> unit = Millis();
+    std::string left(spec);
+
+    while (!left.empty()) {
+        std::string op = left;
+        size_t stop = left.find(';');
+        if (std::string::npos == stop) {
+            left.clear();
+        }
+        else {
+            op = left.substr(0, stop);
+            left = left.substr(stop + 1);
+        }
+
+        Long got = -1;
+        Boolean flag = false;
+        ECode ec = NOERROR;
+
+        if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'n')) {
+            ec = CCountDownLatch::New(atoi(op.c_str() + 2),
+                    IID_ICountDownLatch, (IInterface**)&at);
+            AppendNothing(out, ec);
+        }
+        else if (op == "a") {
+            AppendNothing(out, at->Await());
+        }
+        else if (op == "ai") {
+            AppendNothing(out, at->AwaitInterruptibly());
+        }
+        else if ((op.length() > 2) && (op[1] == ':') && (op[0] == 'w')) {
+            flag = false;
+            ec = at->Await(atoll(op.c_str() + 2), unit, &flag);
+            AppendFlag(out, ec, flag);
+        }
+        else if (op == "d") {
+            AppendNothing(out, at->CountDown());
+        }
+        else if (op == "c") {
+            ec = at->GetCount(got);
+            AppendNumber(out, ec, got);
+        }
+        else if (op == "i") {
+            AutoPtr<IThread> self;
+            ec = Thread::GetCurrentThread(&self);
+            if (NOERROR == ec) {
+                ec = self->Interrupt();
+            }
+            AppendNothing(out, ec);
+        }
+        else if (op == "ic") {
+            AutoPtr<IThread> self;
+            flag = false;
+            ec = Thread::GetCurrentThread(&self);
+            if (NOERROR == ec) {
+                ec = self->IsInterrupted(flag);
+            }
+            AppendFlag(out, ec, flag);
+        }
+        else {
+            out += "!UnknownOp,";
+        }
+    }
+    return out;
+}
+
+/**
+ * What java.util.concurrent.CountDownLatch answers to one call after another -
+ * what it holds at the making of it, what counting down does, what one that is
+ * open already is answered as, what a time that is not positive is answered as,
+ * and which of the two things - an interrupt or the number it holds - is asked
+ * about first - row for row. Every row was asked of a JDK on this machine
+ * first.
+ */
+TEST(CountDownLatchTest, WhatAJDKAnswersToCallAfterCall)
+{
+    struct Row
+    {
+        const char* spec;
+        const char* answered;
+    };
+
+    static const Row ROWS[] = {
+        { "n:0;c", "-,0," },
+        { "n:-1", "!IllegalArgumentException," },
+        { "n:1;c", "-,1," },
+        { "n:2;c", "-,2," },
+        { "n:2;c;d;c", "-,2,-,1," },
+        { "n:1;d;c", "-,-,0," },
+        { "n:1;d;d;d;c", "-,-,-,-,0," },
+        { "n:3;d;d;c;d;c", "-,-,-,1,-,0," },
+        { "n:0;a", "-,-," },
+        { "n:0;ai", "-,-," },
+        { "n:0;w:0", "-,true," },
+        { "n:0;w:-5", "-,true," },
+        { "n:0;w:50", "-,true," },
+        { "n:0;w:-5;c", "-,true,0," },
+        { "n:1;d;a", "-,-,-," },
+        { "n:2;d;d;a", "-,-,-,-," },
+        { "n:1;w:0", "-,false," },
+        { "n:1;w:-5", "-,false," },
+        { "n:1;w:50", "-,false," },
+        { "n:2;d;w:0", "-,-,false," },
+        { "n:2;d;w:-5", "-,-,false," },
+        { "n:1;d;w:0", "-,-,true," },
+        { "n:1;d;w:50", "-,-,true," },
+        { "n:1;d;w:-5;c", "-,-,true,0," },
+        { "n:0;i;ai", "-,-,!InterruptedException," },
+        { "n:1;i;ai", "-,-,!InterruptedException," },
+        { "n:0;i;w:0", "-,-,!InterruptedException," },
+        { "n:1;i;w:0", "-,-,!InterruptedException," },
+        { "n:1;d;i;w:0", "-,-,-,!InterruptedException," },
+        { "n:1;i;w:0;ic", "-,-,!InterruptedException,false," },
+        { "n:1;i;ai;ic", "-,-,!InterruptedException,false," },
+    };
+
+    AutoPtr<IThread> self;
+    EXPECT_EQ(NOERROR, Thread::GetCurrentThread(&self));
+    ASSERT_TRUE(nullptr != self.Get());
+
+    for (const Row& row : ROWS) {
+        // Whatever the row leaves behind must not be carried into the next one.
+        while (Thread::Interrupted()) {
+        }
+        EXPECT_EQ(std::string(row.answered), AskAsTheTableDoes(row.spec))
+                << row.spec;
+    }
+
+    while (Thread::Interrupted()) {
+    }
+}
+
+/**
+ * A time that is not positive is no wait at all. It used to be a wait without
+ * an end: a time of nothing was asked once, but a time less than nothing fell
+ * through to waiting for ever, though the interface says of either that it is
+ * asked once, there and then, and though java answers false there
+ * (cd40.txt: n:1;w:-5 -> -,false).
+ */
+TEST(CountDownLatchTest, WhatATimeThatIsNotPositiveIsAnsweredAs)
+{
+    AutoPtr<ICountDownLatch> latch = NewLatch(1);
+    ASSERT_TRUE(nullptr != latch.Get());
+
+    Boolean opened = true;
+    EXPECT_EQ(NOERROR, latch->Await(0, Millis(), &opened));
+    EXPECT_FALSE(opened) << "no time given: asked once, and it is not open";
+
+    // Less than no time at all is no different, and it is answered without
+    // waiting: what would have been waited for is not coming.
+    opened = true;
+    EXPECT_EQ(NOERROR, latch->Await(-5, Millis(), &opened));
+    EXPECT_FALSE(opened) << "a time that is less than nothing is asked once too";
+
+    // One that is open already is answered as open, whatever time was given.
+    latch = NewLatch(0);
+    ASSERT_TRUE(nullptr != latch.Get());
+    opened = false;
+    EXPECT_EQ(NOERROR, latch->Await(-5, Millis(), &opened));
+    EXPECT_TRUE(opened) << "it is open, so no time is waited out";
 }
 
 ECode Main(Array<String>& args)

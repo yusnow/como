@@ -139,13 +139,15 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
 | SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
+| CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
+| ExchangerTest.java | 6 | `CExchanger` | 7（既有） | 6 | 已迁移并通过 |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 71 个文件 | 2638 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **263** | **454** | |
+| 其余 70 个文件 | 2623 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **265** | **469** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -513,6 +515,22 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 在两方的栅栏上等着，打断它 —— 它不回来、栅栏也没断、中断还在它身上；然后这一边
 自己去到栅栏，两个才一起走。
 
+### 4.16 `CountDownLatchTest.java` 与 `ExchangerTest.java`（9 → 9，6 → 6）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/CD40.java` → `cd40.txt`，**33 行**；
+`CountDownLatchTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问这一边，**31 行**
+走进表里（2 行单写：java 的 `await` 是会被中断打断的，这里的对应物是
+`AwaitInterruptibly`，CDL 上明写 —— 与 §4.15 末那条差别是同一条）。一个线程问完
+一行里的全部事情，所以还握着东西的门闩只会被「带着时间」地问。覆盖
+`testConstructor`、`testCountDown`、`testAwait`、`testAwait_Timeout`、
+`testAwait_Interrupt`。`CExchanger` 只有 6 条 jsr166 方法，既有 7 例都已盖住，
+本轮只补了负时间那一问。
+
+**这两处与 `CCyclicBarrier` 是同一族缺陷**（§6.5 / §6.6）：它们的 CDL 都写着
+「不是正数的时间不是错也不等：当场问一次」，实现却只有 `0 == nanos` 才当「问一次」，
+于是**比没有还少的时间落进「一直等」那一支**。三个类一起改，改法一样 —— 把
+「给了时间」与「等多久」分成两个参数。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -639,6 +657,25 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 （常规 `Await` 传 -1 表示一直等）也当成「问一次」，四个既有用例当场红 —— 已把
 「给了时间」与「等多久」分成两个参数（`WaitFor(interruptible, timed, nanos, index)`）。
 
+### 6.6 又一轮：同一族缺陷的另外两处（`CCountDownLatch` 与 `CExchanger`）
+
+修完 `CCyclicBarrier` 那一处（§6.5 第 1 条）之后，把并发这一包里所有「给时间」
+的方法都看了一遍：**`BlockingQueue.cpp`（两处）、`DelayQueue.cpp`、`LinkedBlockingDeque.cpp`
+（四处）都是 `nanos > 0 ? nanos : 0` 先把不是正数的时间夹成 0，所以它们本来就是
+「当场问一次」，没有这个毛病**；没夹的只有三个：
+
+| # | 位置 | 改前 | 改后 |
+|---|---|---|---|
+| 1 | `CountDownLatch::WaitFor`（`CountDownLatch.cpp`） | `Await(-5, 毫秒, opened)` **永远等下去**（进程被 120 s 的 timeout 杀掉，rc=124）；接口自己写着「不是正数的时间不是错也不等」 | 答 `NOERROR` 且 `opened` 为 false，与 java 一致（`n:1;w:-5` → `-,false`） |
+| 2 | `Exchanger::Meet`（`Exchanger.cpp`） | `Exchange(x, -5, 毫秒, other)` **永远等下去**（同一形态，rc=124）；CDL 同样写着「当场问一次」 | 答 `E_TIMEOUT_EXCEPTION`，与 java 一致（`X40.java`：`w:-5` → `!TimeoutException`） |
+| 3 | `CyclicBarrier::WaitFor`（`CyclicBarrier.cpp`） | 同 §6.5 第 1 条 | 答 `E_TIMEOUT_EXCEPTION` 并把这一轮断掉 |
+
+改前对照（`git checkout --` 那两个/三个文件重编 `libcore`）：两个二进制各自停在
+等待里出不来（rc=124）；改后 `testCountDownLatch` 11/11、`testExchanger` 7/7。
+变异 6 组全部转红（`/home/xilong/hd8t/tmp/mut40.py`）：比没有还少的时间被等了下去、
+数下去没把它数近、已经开了还继续数、握着比没有还少的也能造出来、开了不通知等着
+的人、问开没开一律答开了。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -684,3 +721,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-16（这一轮：`CCyclicBarrier`）**：223 二进制 / 221 passed /
 0 failed / 2 skipped / **3069** 例（上一轮 3066，正好 +3）。本轮涉及的分项目标：
 `testCyclicBarrier` 9/9（6 → 9）。
+
+**2026-10-16（同一轮的后半：`CCountDownLatch` 与 `CExchanger`）**：223 二进制 /
+221 passed / 0 failed / 2 skipped / **3071** 例（前半 3069，正好 +2）。本轮涉及的
+分项目标：`testCountDownLatch` 11/11（9 → 11）、`testExchanger` 7/7。
