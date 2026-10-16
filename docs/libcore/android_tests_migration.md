@@ -172,7 +172,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CStringBuffer | StringBufferTest | 18 | 10 | 尚未迁移 |  |
 | CDateFormatSymbols | DateFormatSymbolsTest | 18 | 6 | 尚未迁移 |  |
 | CUUID | UUIDTest | 18 | 19 | 部分迁移 | 本轮（第二十四批）：7 例，逐值对照 Android 那份 java.util.UUID；修掉 FromString（§5.17），见 §6.5 |
-| CHashSet | HashSetTest | 18 | 18 | 尚未迁移 |  |
+| CHashSet | HashSetTest | 18 | 19 | 部分迁移 | 第三十六批搭了同台真值机（§6.17）下对 java.util.HashSet 的逐值对照，2686 行，18→19 例，**没抓到缺陷** |
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
 | CChoiceFormat | ChoiceFormatTest | 16 | 19 | 部分迁移 | 本轮（第二十六批）：8 例，逐值对照 Android 那份 java.text.ChoiceFormat；顺带把它的三个静态方法（nextDouble/previousDouble）补到 `ChoiceFormatStatic::Class` 上；修掉不是数字的那个数取错段、比没有还小的那个无穷既读不进也写不出、以及哈希用的不是 java 那套（§5.21、§5.22、§5.23），见 §6.7。 |
 | CConstructor | ConstructorTest | 15 | 4 | 尚未迁移 |  |
@@ -2474,6 +2474,63 @@ strictly less / higherKey 答成大于等于 / lowerKey 答成小于等于、交
 走法定死，而 `DescendingSubMap` 的 `mReverseComparator` **只喂给 `Comparator()`
 那一问**。所以改这两处都不红，改「新建的是 AscendingSubMap」才红。
 
+### 6.17 CHashSet 与 Android 那份 java.util.HashSet 的逐值对照（本轮）
+
+**第十六台真值机（与第十四、十五台同台，复用那份底座）** —— `and15/java/util/`
+在 TreeMap / AbstractMap / AbstractSet / AbstractCollection 之上又加了
+HashSet / HashMap / LinkedHashMap / LinkedHashSet 这四个换过 package 名的
+文件，**九个类一次 javac 过**（HashMap 的 `TreeNode` 长在
+`LinkedHashMap.LinkedHashMapEntry` 上，所以这两个也要一起带进来；HashSet
+的 `readObject` 提到 `LinkedHashSet`，所以这第四个也跟着带上）。目录
+`/home/xilong/hd8t/tmp/jprobe/and15/`，探针 `HS36.java` → `hs36.txt`
+**2686** 行 Q。
+
+**怎么问的**：四种开局（空表、只给容量、给容量与装得太满才挪窝的数、
+从另一只 collection 装；包含五种装得太满才挪窝的数：默认 0.75、0、负数、
+NaN、正数）之后一串操作（add / addAll / remove / removeAll / retainAll /
+clear，含空元素那几种与空 collection 那几种），每一串之后问文本、
+大小、是否为空、哈希、顺着走一遍、toArray 走一遍、equals 自己、以及按
+0/1/2/3/4/5/9/16/17/-1/-2/1000000/21/37/64/128/30/40 十八个值各问
+contains，并对六组 collection 问 containsAll；另有一族「再做一个操作」
+（`do:`）记下它交回的话或被拒的名字。落到用例 **2686** 行（不丢）。
+
+**结果：2686 行逐条相同，没有抓到缺陷。**
+
+**最有意思的发现是次序 —— COMO 的 `HashMap` 也实现了树化**。
+java 的 HashMap 在单个桶里挂到 8 个且表够大时（默认 TREEIFY_THRESHOLD=8、
+MIN_TREEIFY_CAPACITY=64）把那条链换成红黑树，从此那一桶按 hash 排序；COMO
+那份 `libcore/src/como/util/HashMap.cpp` 用了 `TreeNode.h`、守了
+`TREEIFY_THRESHOLD` 与 `MIN_TREEIFY_CAPACITY`，是真照 java 来的。探针用
+0/64/128/192/.../1280 这一组「同桶」（全都散到桶 0）连同填充值一起
+装到 26 个元素（超过默认 24 的挪窝门槛 → 表长到 64 → 桶 0 挂 21 >= 8
+→ 树化），真值给出 `[448, 192, 0, 64, 128, 256, 320, 384, 512, 576,
+640, 704, 768, 832, 896, 960, 1024, 1088, 1152, 1216, 1280, 1, 2, 3, 4, 5]`
+（448 与 192 移到最前就是树化那一次的记号）—— COMO 与之一字不差。**这一步
+若不实现，单这一组就会全红；本批因此也顺便核实了 java HashMap 的「桶满
+改树」语义在 COMO 那一侧是守着的**。
+
+**两处「不在这一层」的差别（记在清单 §8.10，未改）**：(1)
+`[-1, 0, -2, 1, 2]` 这种非平凡次序是 java 把负数 hash 散到同一个桶时
+的产物（-1 / -2 / 0 三者都散到桶 0），COMO 一字不差地答出同一段次序。
+(2) `newc:100,0.1;a:1,2,3`（初始容量 100、装得太满才挪窝 0.1）在两种
+实现下都答 `[1, 2, 3]` —— 桶号只与 `h & (n-1)` 有关（`n` 在两种实现下
+都是 128 或 256、但 `1 & 127` 与 `1 & 255` 一样），次序恰好不变，是本批
+五条「同答案」之中的两条。
+
+**变异 13 组，10 红 3 等价**（`/home/xilong/hd8t/tmp/mut36.py`）：
+放进来的那一个已经在了也说「改动了」、拿走一个不在那里的也说「拿走了」、
+问有没有这个元素改成问有没有这个值、开局给的那批不查「不在那里」、大小
+答成零、说清空却不清、默认那一只的起始容量不是 java 的那个（`CHashMap::New`
+的默认 16 改成 4）、哈希不把高半折进低半、装得太满才挪窝那个数不再
+检查「不是个正数」、起始容量是负数也不拒。**三组等价变异都记下来**：
+开局那张底表的容量公式 `Math::Max((size/.75)+1, 16)` 改写成
+`Math::Max(size, 16)` —— 两式经 `TableSizeFor` 向上取 2 的幂后对所有
+常见 size 答案相同（17 的表大小都收敛到 32），是真等价；`TableSizeFor`
+少扩一位（`n |= n>>16` 那一句）只对 capacity >= 65536 有影响，本表没造
+那么大的；`if (n < MIN_TREEIFY_CAPACITY)` 改成 `if (n < MIN_TREEIFY_CAPACITY / 4)`
+把树化的门槛放低 —— 但本批唯一的「同桶撑到 21」那族经一次 resize 后
+表大小是 32 < MIN(=64)，两边都走 resize 而不走树化，行为一致。**三组
+全不是用例没写够，是写在那里只是要补一种规模才看得出**。
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2852,3 +2909,8 @@ testTreeSet 20/20（上一轮 19）。修掉两处，见 §5.29；改了既有�
 0 failed / 2 skipped / **3059** 例（本轮 +1：treemap 42→43。上一轮 3058）。
 testTreeMap 43/43（上一轮 42）。**没有抓到缺陷**：8578 行真值逐条相同，
 见 §6.16；14 组变异全部转红。
+
+**2026-10-16（第三十六批，CHashSet）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3060** 例（本轮 +1：hashset 18→19。上一轮 3059）。
+testHashSet 19/19（上一轮 18）。**没有抓到缺陷**：2686 行真值逐条相同，
+见 §6.17；13 组变异 10 转红、3 等价（已逐条说明）。
