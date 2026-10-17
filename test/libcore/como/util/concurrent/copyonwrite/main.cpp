@@ -566,6 +566,672 @@ TEST(CopyOnWriteTest, WhatWasPutInIsLetGoOfWhenTheListItselfIs)
             << "a list that is let go of lets go of what was put in it";
 }
 
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.CopyOnWriteArrayList answers to one thread that
+// asks everything there is to ask, and the same questions asked of this list.
+//
+//   n   make one holding nothing    nc:V,V  make one holding those
+//   nn  make one holding a collection that is nothing
+//
+// What goes in is V, a whole number. Nothing at all may go in as well, which is
+// what "nothing" stands for in a step: this list holds things that are nothing,
+// and two of those are the same as each other.
+//
+//   a:V Add(V)          ai:I:V Add(I, V)   af:V AddIfAbsent(V)
+//   ac:V,V  AddAll(those)      aci:I:V,V  AddAll(I, those)
+//   aa:V,V  AddAllAbsent(those)           an/acn/afn ... with nothing at all
+//   g:I Get(I)          s:I:V Set(I, V)   r:V Remove(V)     ri:I RemoveAt(I)
+//   ra:V,V RemoveAll(those)    rt:V,V RetainAll(those)      cl Clear()
+//   c:V Contains(V)     ca:V,V ContainsAll(those)
+//   io:V IndexOf(V)     li:V LastIndexOf(V)   sz GetSize()  ie IsEmpty()
+//   it  walk over it    ir  walk one step, then take it out by way of the walk
+//   ik  ask for a walk and keep it          iw  walk over the one kept
+//
+// What is answered: the thing that came out is written down; ~ is what "there
+// was nothing" looks like; true and false are themselves; - is what a call
+// answers that gives nothing back; and !Name is what a refusal is called in
+// java.
+//--------------------------------------------------------------------------
+
+/** The name java would have called it, so that the two tables read alike. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("IndexOutOfBoundsException");
+    }
+    if (ec == E_UNSUPPORTED_OPERATION_EXCEPTION) {
+        return String("UnsupportedOperationException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        out += String("!") + NameOfWhatWentWrong(ec);
+    }
+    else {
+        out += String("-");
+    }
+    out += String(",");
+}
+
+static void AppendWhatCameOfIt(
+    /* [in] */ String& out,
+    /* [in] */ Boolean b)
+{
+    out += (b ? String("true,") : String("false,"));
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer n)
+{
+    out += String::Format("%d", n) + String(",");
+}
+
+/** What came out: the number it carries, or ~ when there was nothing at all. */
+static void AppendWhatCameOut(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* got)
+{
+    if (nullptr == got) {
+        out += String("~,");
+    }
+    else {
+        AppendHowMany(out, NumberOf(got));
+    }
+}
+
+/** What the numbers of a step say, in the order they are written: V,V,... */
+static AutoPtr<IList> NewListHolding(
+    /* [in] */ const String& each)
+{
+    AutoPtr<IList> list;
+    CArrayList::New(IID_IList, (IInterface**)&list);
+    if (each.GetLength() == 0) {
+        return list;
+    }
+    Integer at = 0;
+    while (at <= each.GetLength()) {
+        Integer comma = each.IndexOf(",", at);
+        if (comma < 0) {
+            comma = each.GetLength();
+        }
+        String one = each.Substring(at, comma);
+        at = comma + 1;
+        if (one.GetLength() == 0) {
+            continue;
+        }
+        list->Add(NewNumber(atoi(one.string())));
+    }
+    return list;
+}
+
+/** The one number of a step, written after the only colon it has. */
+static Integer NumberIn(
+    /* [in] */ const String& step)
+{
+    return atoi(step.Substring(step.IndexOf(":") + 1,
+            step.GetLength()).string());
+}
+
+/** What a walk over the whole list sees, in the order it is walked. */
+static void AppendTheWholeOfIt(
+    /* [in] */ String& out,
+    /* [in] */ IIterator* walk)
+{
+    String said;
+    Boolean next = false;
+    while (SUCCEEDED(walk->HasNext(next)) && next) {
+        AutoPtr<IInterface> e;
+        if (FAILED(walk->Next(e))) {
+            break;
+        }
+        if (said.GetLength() > 0) {
+            said += String(" ");
+        }
+        said += (nullptr == e.Get()) ? String("~")
+                : String::Format("%d", NumberOf(e));
+    }
+    out += (0 == said.GetLength()) ? String("~,") : said + String(",");
+}
+
+/** Asks the list everything the row asks, and answers the way java did. */
+static String AskOfACopyOnWriteList(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<ICopyOnWriteArrayList> list;
+    AutoPtr<IIterator> kept;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n")) {
+            list = nullptr;
+            ECode ec = CCopyOnWriteArrayList::New(IID_ICopyOnWriteArrayList,
+                    (IInterface**)&list);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+        else if (step.Equals("nn")) {
+            list = nullptr;
+            ECode ec = CCopyOnWriteArrayList::New(nullptr,
+                    IID_ICopyOnWriteArrayList, (IInterface**)&list);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+        else if (step.StartsWith("nc:")) {
+            AutoPtr<IList> held = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            list = nullptr;
+            ECode ec = CCopyOnWriteArrayList::New(ICollection::Probe(held.Get()),
+                    IID_ICopyOnWriteArrayList, (IInterface**)&list);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+
+        if (nullptr == list.Get()) {
+            out += String("!NullPointerException,");
+            continue;
+        }
+
+        if (step.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = list->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = list->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, empty);
+            }
+        }
+
+        // Putting in
+        else if (step.StartsWith("a:")) {
+            AppendWhatCameOfIt(out, list->Add(NewNumber(NumberIn(step))));
+        }
+        else if (step.Equals("an")) {
+            AppendWhatCameOfIt(out, list->Add(nullptr));
+        }
+        else if (step.StartsWith("ai:")) {
+            // The step carries the place and then the thing: I:V
+            Integer colon = step.IndexOf(":") + 1;
+            Integer at = atoi(step.Substring(colon,
+                    step.IndexOf(":", colon)).string());
+            Integer what = atoi(step.Substring(step.IndexOf(":", colon) + 1,
+                    step.GetLength()).string());
+            AppendWhatCameOfIt(out, list->Add(at, NewNumber(what)));
+        }
+        else if (step.StartsWith("af:")) {
+            Boolean added = false;
+            ECode ec = list->AddIfAbsent(NewNumber(NumberIn(step)), &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, added);
+            }
+        }
+        else if (step.Equals("afn")) {
+            Boolean added = false;
+            ECode ec = list->AddIfAbsent(nullptr, &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, added);
+            }
+        }
+        else if (step.StartsWith("ac:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = list->AddAll(ICollection::Probe(things.Get()), &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("acn")) {
+            Boolean changed = false;
+            ECode ec = list->AddAll(nullptr, &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.StartsWith("aci:")) {
+            // The step carries the place and then the things: I:V,V
+            Integer colon = step.IndexOf(":") + 1;
+            Integer at = atoi(step.Substring(colon,
+                    step.IndexOf(":", colon)).string());
+            AutoPtr<IList> things = NewListHolding(step.Substring(
+                    step.IndexOf(":", colon) + 1, step.GetLength()));
+            Boolean changed = false;
+            ECode ec = list->AddAll(at, ICollection::Probe(things.Get()),
+                    &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.StartsWith("aa:")) {
+            Integer added = -1;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = list->AddAllAbsent(ICollection::Probe(things.Get()),
+                    &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, added);
+            }
+        }
+        else if (step.Equals("aan")) {
+            Integer added = -1;
+            ECode ec = list->AddAllAbsent(nullptr, &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, added);
+            }
+        }
+
+        // Changing what is there
+        else if (step.StartsWith("s:")) {
+            Integer colon = step.IndexOf(":") + 1;
+            Integer at = atoi(step.Substring(colon,
+                    step.IndexOf(":", colon)).string());
+            Integer what = atoi(step.Substring(step.IndexOf(":", colon) + 1,
+                    step.GetLength()).string());
+            AutoPtr<IInterface> prev;
+            ECode ec = list->Set(at, NewNumber(what), prev);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, prev);
+            }
+        }
+
+        // Taking out
+        else if (step.StartsWith("g:")) {
+            AutoPtr<IInterface> got;
+            ECode ec = list->Get(NumberIn(step), got);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.StartsWith("ri:")) {
+            AutoPtr<IInterface> prev;
+            ECode ec = list->RemoveAt(NumberIn(step), prev);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, prev);
+            }
+        }
+        else if (step.StartsWith("r:")) {
+            Boolean gone = false;
+            ECode ec = list->Remove(NewNumber(NumberIn(step)), &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+        else if (step.Equals("rn")) {
+            Boolean gone = false;
+            ECode ec = list->Remove(nullptr, &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+        else if (step.StartsWith("ra:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = list->RemoveAll(ICollection::Probe(things.Get()),
+                    &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("ran")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, list->RemoveAll(nullptr, &changed));
+        }
+        else if (step.StartsWith("rt:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = list->RetainAll(ICollection::Probe(things.Get()),
+                    &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("rtn")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, list->RetainAll(nullptr, &changed));
+        }
+        else if (step.Equals("cl")) {
+            AppendWhatCameOfIt(out, list->Clear());
+        }
+
+        // Asking without changing anything
+        else if (step.StartsWith("c:")) {
+            Boolean there = false;
+            ECode ec = list->Contains(NewNumber(NumberIn(step)), there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.Equals("cn")) {
+            Boolean there = false;
+            ECode ec = list->Contains(nullptr, there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.StartsWith("ca:")) {
+            Boolean there = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = list->ContainsAll(ICollection::Probe(things.Get()),
+                    there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.Equals("can")) {
+            Boolean there = false;
+            AppendWhatCameOfIt(out, list->ContainsAll(nullptr, there));
+        }
+        else if (step.StartsWith("io:")) {
+            Integer at = -1;
+            ECode ec = list->IndexOf(NewNumber(NumberIn(step)), at);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, at);
+            }
+        }
+        else if (step.Equals("ion")) {
+            Integer at = -1;
+            ECode ec = list->IndexOf(nullptr, at);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, at);
+            }
+        }
+        else if (step.StartsWith("li:")) {
+            Integer at = -1;
+            ECode ec = list->LastIndexOf(NewNumber(NumberIn(step)), at);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, at);
+            }
+        }
+        else if (step.Equals("lin")) {
+            Integer at = -1;
+            ECode ec = list->LastIndexOf(nullptr, at);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, at);
+            }
+        }
+
+        // A walk over it, and the walk that was kept
+        else if (step.Equals("it")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = list->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendTheWholeOfIt(out, walk);
+            }
+        }
+        else if (step.Equals("ik")) {
+            kept = nullptr;
+            ECode ec = list->GetIterator(kept);
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.Equals("iw")) {
+            if (nullptr == kept.Get()) {
+                out += String("!NullPointerException,");
+            }
+            else {
+                AppendTheWholeOfIt(out, kept);
+            }
+        }
+        else if (step.Equals("ir")) {
+            // One step of the walk, then that one is taken out by way of the
+            // walk itself - which this list refuses to do, the way java does.
+            AutoPtr<IIterator> walk;
+            ECode ec = list->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            Boolean next = false;
+            ec = walk->HasNext(next);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            if (!next) {
+                out += String("~,");
+                continue;
+            }
+            AutoPtr<IInterface> one;
+            ec = walk->Next(one);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            // Taking it out is refused, and that is the whole of what the step
+            // answers: the thing the walk had handed out is not written down.
+            ec = walk->Remove();
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, one);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnsweredOfACopyOnWriteList
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfACopyOnWriteList JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[] = {
+    { "n;sz;ie;it", "-,0,true,~," },
+    { "nc:1,2,3;sz;ie;it", "-,3,false,1 2 3," },
+    { "nc:;sz;ie", "-,0,true," },
+    { "nn;sz", "!NullPointerException,!NullPointerException," },
+    { "n;g:0;s:0:1;ri:0;ir", "-,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException,~," },
+    { "n;c:1;io:1;li:1;r:1;sz", "-,false,-1,-1,false,0," },
+    { "n;cn;ion;lin;rn", "-,false,-1,-1,false," },
+    { "n;ca:;sz", "-,true,0," },
+    { "n;ac:;sz", "-,false,0," },
+    { "n;cl;sz;ie", "-,-,0,true," },
+    { "n;a:1;sz;it;g:0", "-,-,1,1,1," },
+    { "n;a:1;a:2;a:3;it;sz;g:1;g:2", "-,-,-,-,1 2 3,3,2,3," },
+    { "n;ai:0:1;sz;it", "-,-,1,1," },
+    { "n;a:1;ai:0:2;it", "-,-,-,2 1," },
+    { "n;a:1;ai:1:2;it", "-,-,-,1 2," },
+    { "n;a:1;ai:2:2;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;a:1;ai:-1:2;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;a:1;g:1;g:-1;s:1:9;it;g:1", "-,-,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException,1,!IndexOutOfBoundsException," },
+    { "n;a:1;s:0:9;it", "-,-,1,9," },
+    { "n;a:1;s:-1:9;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;a:1;a:2;a:3;ri:1;it;sz", "-,-,-,-,2,1 3,2," },
+    { "n;a:1;a:2;ri:0;it", "-,-,-,1,2," },
+    { "n;a:1;a:2;ri:-1;it", "-,-,-,!IndexOutOfBoundsException,1 2," },
+    { "n;a:1;a:2;ri:2;it", "-,-,-,!IndexOutOfBoundsException,1 2," },
+    { "n;a:3;a:1;a:2;c:1;io:1;li:1;sz", "-,-,-,-,true,1,1,3," },
+    { "n;a:1;a:1;io:1;li:1;it", "-,-,-,0,1,1 1," },
+    { "n;a:1;a:2;c:9;io:9;li:9;sz", "-,-,-,false,-1,-1,2," },
+    { "n;a:1;a:2;a:3;r:2;sz;it;r:2;sz", "-,-,-,-,true,2,1 3,false,2," },
+    { "n;a:1;a:2;r:9;sz;it", "-,-,-,false,2,1 2," },
+    { "n;an;sz;it;cn;ion;lin", "-,-,1,~,true,0,0," },
+    { "n;an;a:1;it;cn;ion;rn;sz;it", "-,-,-,~ 1,true,0,true,1,1," },
+    { "n;afn;sz;afn;sz;it", "-,true,1,false,1,~," },
+    { "n;an;afn;sz;it", "-,-,false,1,~," },
+    { "n;a:1;an;a:1;it;io:1;li:1", "-,-,-,-,1 ~ 1,0,2," },
+    { "n;af:1;sz;af:1;sz;it", "-,true,1,false,1,1," },
+    { "n;a:1;a:2;af:1;sz;af:3;sz;it", "-,-,-,false,2,true,3,1 2 3," },
+    { "n;aa:1,2;sz;it", "-,2,2,1 2," },
+    { "n;a:1;a:2;aa:2,3;sz;it", "-,-,-,1,3,1 2 3," },
+    { "n;a:1;a:2;aa:1,2;sz;it", "-,-,-,0,2,1 2," },
+    { "n;a:1;a:2;aa:;sz;it", "-,-,-,0,2,1 2," },
+    { "n;a:1;a:2;aa:3,4;sz;it", "-,-,-,2,4,1 2 3 4," },
+    { "n;ac:1,2;sz;it", "-,true,2,1 2," },
+    { "n;a:1;a:2;ac:3,4;sz;it", "-,-,-,true,4,1 2 3 4," },
+    { "n;ac:;sz", "-,false,0," },
+    { "n;a:1;aci:0:2,3;it;sz", "-,-,true,2 3 1,3," },
+    { "n;a:1;aci:1:2;it", "-,-,true,1 2," },
+    { "n;a:1;aci:2:2;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;a:1;aci:-1:2;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;aci:0:;sz", "-,false,0," },
+    { "n;aci:5:;sz", "-,!IndexOutOfBoundsException,0," },
+    { "n;a:1;aci:5:2;it", "-,-,!IndexOutOfBoundsException,1," },
+    { "n;a:1;a:2;a:3;ra:2;sz;it", "-,-,-,-,true,2,1 3," },
+    { "n;a:1;a:2;a:3;ra:9;sz;it", "-,-,-,-,false,3,1 2 3," },
+    { "n;a:1;a:2;ra:;sz;it", "-,-,-,false,2,1 2," },
+    { "n;a:1;a:2;a:3;rt:2;sz;it", "-,-,-,-,true,1,2," },
+    { "n;a:1;a:2;rt:1,2;sz;it", "-,-,-,false,2,1 2," },
+    { "n;a:1;a:2;rt:;sz;it", "-,-,-,true,0,~," },
+    { "n;a:1;a:2;ca:1,2;sz", "-,-,-,true,2," },
+    { "n;a:1;a:2;ca:1,9;sz", "-,-,-,false,2," },
+    { "n;a:1;a:2;ca:;sz", "-,-,-,true,2," },
+    { "n;ca:1;sz", "-,false,0," },
+    { "n;acn;sz", "-,!NullPointerException,0," },
+    { "n;aan;sz", "-,!NullPointerException,0," },
+    { "n;ran;sz", "-,!NullPointerException,0," },
+    { "n;rtn;sz", "-,!NullPointerException,0," },
+    { "n;can;sz", "-,!NullPointerException,0," },
+    { "n;a:1;a:2;ik;a:3;cl;iw;it;sz", "-,-,-,-,-,-,1 2,~,0," },
+    { "n;a:1;ik;s:0:9;iw;it", "-,-,-,1,1,9," },
+    { "n;ik;a:1;a:2;iw;it", "-,-,-,-,~,1 2," },
+    { "n;a:1;a:2;ik;ri:0;iw;it;sz", "-,-,-,-,1,1 2,2,1," },
+    { "n;ir;sz", "-,~,0," },
+    { "n;a:1;ir;sz;it", "-,-,!UnsupportedOperationException,1,1," },
+    { "n;a:1;a:2;a:1;a:3;io:1;li:1;it", "-,-,-,-,-,0,2,1 2 1 3," },
+    { "n;a:1;a:2;a:1;a:3;r:1;it;sz", "-,-,-,-,-,true,2 1 3,3," },
+    { "n;a:1;a:2;a:1;a:3;ra:1;it;sz", "-,-,-,-,-,true,2 3,2," },
+    { "n;a:1;a:2;a:1;a:3;rt:1;it;sz", "-,-,-,-,-,true,1 1,2," },
+};
+
+/**
+ * Every row of the table above, asked of this list in the order java was asked.
+ * The table was printed by a java program that put the very same questions to
+ * java.util.concurrent.CopyOnWriteArrayList itself, so a row that disagrees is a
+ * place where this list and that one part company.
+ */
+TEST(CopyOnWriteTest, WhatJavaAnswersToEachOfTheseQuestions)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST) /
+            sizeof(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfACopyOnWriteList(
+                JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[i].steps
+                << " got: " << got.string()
+                << " wanted: "
+                << JAVA_ANSWERED_OF_A_COPY_ON_WRITE_LIST[i].answers;
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

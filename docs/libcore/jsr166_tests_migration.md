@@ -37,6 +37,7 @@
 | LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 15（12 → 15） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
 | DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
+| CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -152,8 +153,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 64 个文件 | 2065 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **283** | **728** | |
+| 其余 63 个文件 | 2015 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **284** | **760** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -783,6 +784,49 @@ java 答 `IllegalArgumentException`** —— 这一边没有「带着初始容�
 `drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、`serialization`（`ISerializable`
 未接）、两个 `toArray(T[])`（`ICollection` 上没有「往我给你的这支数组里填」）、`toString`。
 
+### 4.23 `CopyOnWriteArrayListTest.java`（50 → 迁 32，不适用 18）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/COWAL47.java` → `cowal47.txt`，**76 行**，
+`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，**76 行**全部走进
+表里 —— 一行都没丢。这个类**从不等**，所以表里什么都敢问；它还有一处别处没有的语义：**走一遍
+是照「问走法的那一刻」的一份拷贝走的**，这一边的实现正是 `GetIterator` 时拷一份，逐条对上。
+
+**本批抓到的缺陷（一处，改前 76 行里 1 行红，改后 76/76）**：**「往一个说到头之外的地方放一整
+批东西」先答的是「这批是空的」，而不是「那个地方说到头之外」**。`AddAll(index, c, changed)` 先判
+`things.empty()` 后查 `index` 越界；java 的 `addAll(int, Collection)` 在 `synchronized` 块里**先
+`if (index > len || index < 0) throw`**，然后才 `if (cs.length == 0) return false`。所以
+`addAll(5, 空集合)` java 答 `IndexOutOfBoundsException`，这一边改前答 `false`。改法就是把越界那一
+句挪到「空则答 false」**之前**（一处）。**只有「下标越界 + 集合为空」这一个组合才看得出来** ——
+既有 9 例一次都没红。
+
+**一处记下来不算缺陷的名字差别**：java 说**两种**「说到头之外」的名字 —— `get` / `set` /
+`remove(int)` 答 `ArrayIndexOutOfBoundsException`，`add(int, e)` / `addAll(int, c)` 答
+`IndexOutOfBoundsException`；而这一边一律答 `IndexOutOfBoundsException`。**前者是后者的子类**，
+拒的是同一件事，所以生成器把期望里那两种名字并成一种再比（不是把实现改成说两种）。
+
+**几条 java 的事实（写同类测试会再用）**：**`addIfAbsent` / `addAllAbsent` 里「没有」也算一个
+东西** —— 放过一个 `null` 之后再放就答 false，两个「没有」彼此相同；**`addAll` 对空集合答 false
+且一个不动**，`addAllAbsent` 答的是**放进去的个数**（不是对错）；**`removeAll` 与 `retainAll`
+对空集合**分别是「一个不动」与「全部拿走」；**往里放的那些不拒 `null`，但集合参数是 `null` 一律
+`NullPointerException`**（`addAll` / `addAllAbsent` / `removeAll` / `retainAll` / `containsAll`
+五个，加上构造器）；**走法上的 `remove()` 答 `UnsupportedOperationException`**（空列表上这一边与
+java 都还没走到那一问，答的是「没有下一个」）。
+
+**两个测试自己的坑**：(1) **`ir` 这一问被拒时不能先把它交出来的那个写下来** —— java 那边一步之内
+`next()` 拿到东西再 `remove()` 抛出来，整步只答 `!UnsupportedOperationException`；我第一版先把东
+西写上去再写异常，多出一列。(2) **`new CopyOnWriteArrayList(null)` 在 java 里是歧义的**（两个构造
+器都收 null），真值机里要写成 `(Collection<Object>) null`。
+
+**没有补多线程用例（如实）**：既有的 `ManyThreadsChangingItAtOnceLoseNothing` 与
+`WalkingItWhileOthersChangeItIsNeverDisturbed` 两条已经把「多线程改不丢东西」与「改着的时候走一
+遍从不出错」这两件事钉住了，本批没有重复。
+
+**不迁的 18 条**：`clone`（`ICloneable` 未接）、`constructor3`（照一支数组造，这一边没有）、
+`equals`（接口上没有）、`indexOf2` / `lastIndexOf2`（要 `indexOf(o, from)` 那种带起点的，这一边的
+`IndexOf` / `LastIndexOf` 没有起点参数）、四个 `listIterator*`（没有这个走法）、`serialization`
+（`ISerializable` 未接）、四个 `subList*`（没有 `SubList`）、三个 `toArray*`（`ICopyOnWriteArrayList`
+上没有）、`toString`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1095,6 +1139,20 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 构造器改回逐个放、堆的上滤与下滤各反一次方向、null 不再被拒、`peek()` 一律答没有、剩下的地方
 答 0、`contains` 与 `remove` 改成比指针、`drainTo` 抽堆尾、进门不问中断、`poll()` 改成管中断。
 
+### 6.13 这一轮：`CCopyOnWriteArrayList`，修掉一处「先答空、还是先答说到头之外」
+
+真值表一落地 76 行里红了 1 行（改后 76/76）：**往一个说到头之外的地方放一整批东西，这一边先答
+「这批是空的」**。java 的 `addAll(int, Collection)` 是**先查下标**、然后才判空；这一边的
+`AddAll(index, c, changed)` 把两句写反了。只有「下标越界 + 集合为空」这一个组合看得出来，既有 9 例
+一次都没红。改法就是把越界那一句挪到「空则答 false」之前（一处）。
+
+**变异 13 组全部非绿，没有等价变异**（`/home/xilong/hd8t/tmp/mut47.py`，支持
+`python3 mut47.py <组名子串>` 只跑一组）。**其中五组是段错误**：`Add(int,e)` / `Get` / `Set` /
+`RemoveAt` 不查下标（越过 vector 末尾）、`Walk` 不查集合是不是 null、以及**走法照列表本身走而不是
+照拷贝走**（那份拷贝随后被走法自己 `delete` 掉，列表头上就是别人已放掉的那块）。转红的八组是：
+本批改的那处改回去、`addIfAbsent` 与 `addAllAbsent` 不再问「在不在」、`SameThing` 改成只比指针、
+走法的 `remove()` 不再被拒、`removeAll` 的判据反过来、`clear()` 空转。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1173,3 +1231,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-17（这一轮：`CPriorityBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3090** 例（上一轮 3088，正好 +2）。本轮涉及的分项目标：
 `testPriorityBlockingQueue` 14/14（12 → 14）。
+
+**2026-10-17（这一轮：`CCopyOnWriteArrayList`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3091** 例（上一轮 3090，正好 +1）。本轮涉及的分项目标：
+`testCopyOnWrite` 10/10（9 → 10）。

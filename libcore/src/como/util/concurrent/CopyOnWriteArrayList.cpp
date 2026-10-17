@@ -316,20 +316,23 @@ ECode CopyOnWriteArrayList::AddAll(
 {
     std::vector<AutoPtr<IInterface>> things;
     FAIL_RETURN(Walk(c, things));
-    if (things.empty()) {
-        if (nullptr != changed) {
-            *changed = false;
-        }
-        return NOERROR;
-    }
 
     std::vector<AutoPtr<IInterface>>* copy = nullptr;
     std::vector<AutoPtr<IInterface>>* gone = nullptr;
     {
         std::lock_guard<std::mutex> guard(mMutex);
+        // Where they are to go is asked before whether there are any of them,
+        // which is what java does: a place that is past the end is refused even
+        // when there is nothing to put there.
         Integer size = (Integer)mHeld->size();
         if (index < 0 || index > size) {
             return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        }
+        if (things.empty()) {
+            if (nullptr != changed) {
+                *changed = false;
+            }
+            return NOERROR;
         }
         copy = new std::vector<AutoPtr<IInterface>>(*mHeld);
         if (nullptr == copy) {
