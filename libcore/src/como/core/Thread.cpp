@@ -25,8 +25,11 @@
 #include "como/core/SyncObject.h"
 #include "como/core/System.h"
 #include "como/core/Thread.h"
+#include "como/core/ThreadGroup.h"
 #include "como.core.ILong.h"
 #include "como.core.IStackTrace.h"
+#include <chrono>
+#include <thread>
 #include <unwind.h>
 
 namespace como {
@@ -62,10 +65,17 @@ ECode Thread::GetCurrentThread(
 {
     VALIDATE_NOT_NULL(t);
 
+    // Not every thread that asks is one that was made here. A thread made
+    // some other way has no como thread standing behind it, and asking for
+    // one is answered as there being none - which is what the ones that ask
+    // are looked at for - rather than by reading the peer of nothing at all,
+    // which is what this used to do and which took the whole process down.
     NativeThread* self = NativeThread::Current();
-    Thread* tPeer = self->GetPeerThread();
+    Thread* tPeer = (nullptr != self) ? self->GetPeerThread() : nullptr;
     *t = (IThread*)tPeer;
-    REFCOUNT_ADD(*t);
+    if (nullptr != *t) {
+        REFCOUNT_ADD(*t);
+    }
     return NOERROR;
 }
 
@@ -126,7 +136,14 @@ ECode Thread::Sleep(
     Long duration = (millis * NANOS_PER_MILLI) + nanos;
 
     AutoPtr<IThread> t;
-    GetCurrentThread(&t);
+    FAIL_RETURN(GetCurrentThread(&t));
+    if (nullptr == t) {
+        // Nothing to be woken out of the middle of: a thread that was not
+        // made here cannot be interrupted, so sleeping it is all there is to
+        // do with it.
+        std::this_thread::sleep_for(std::chrono::nanoseconds(duration));
+        return NOERROR;
+    }
     SyncObject* lock = &From(t)->mLock;
 
     {
@@ -162,15 +179,25 @@ ECode Thread::Init(
     GetCurrentThread(&parent);
     AutoPtr<IThreadGroup> gg = g;
     if (nullptr == gg) {
-        parent->GetThreadGroup(gg);
+        // A thread made by a thread that was itself made somewhere else has
+        // no father to be put in the group of: it goes in the one all of them
+        // stand in.
+        if (nullptr != parent) {
+            parent->GetThreadGroup(gg);
+        }
+        else {
+            gg = ThreadGroup::GetSystemThreadGroup();
+        }
     }
 
     gg->AddUnstarted();
     mGroup = gg;
 
     mTarget = target;
-    parent->GetPriority(mPriority);
-    parent->IsDaemon(mDaemon);
+    if (nullptr != parent) {
+        parent->GetPriority(mPriority);
+        parent->IsDaemon(mDaemon);
+    }
     SetName(name);
 
     Init2(parent);

@@ -692,6 +692,18 @@ Boolean ReentrantReadWriteLock::CanTake(
     if ((0 != writer) && (writer != self)) {
         return false;
     }
+
+    // What this thread already holds is taken again without waiting, whether
+    // the one it holds is the read lock itself or the one that is written
+    // with: it cannot let go of what it holds while it waits, and what waits
+    // behind it is waiting for it to let go - so making this wait is a
+    // deadlock, one that no later taking or letting go can undo. java says
+    // the same where it looks at this ("Make sure we're not acquiring read
+    // lock reentrantly"), and lets it through for the same reason.
+    if ((writer == self) || (mReadHolds.find(self) != mReadHolds.end())) {
+        return true;
+    }
+
     return !ReaderShouldBlock(ticket);
 }
 

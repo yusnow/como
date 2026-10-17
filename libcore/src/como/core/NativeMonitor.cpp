@@ -21,7 +21,10 @@
 #include "como/core/NativeObject.h"
 #include "como/core/NativeThreadList.h"
 #include <comolog.h>
+#include <cstdio>
+#include <cstdlib>
 #include <inttypes.h>
+#include <pthread.h>
 
 namespace como {
 namespace core {
@@ -718,7 +721,22 @@ ECode NativeMonitor::MonitorEnter(
     /* [in] */ NativeObject* obj,
     /* [in] */ Boolean trylock)
 {
-    CHECK(nullptr != self);
+    if (nullptr == self) {
+        // Who is holding a monitor is written down in its lock word as a
+        // thread, so a thread this library has never been told about - one
+        // made some other way, by std::thread, say - is not one that can be
+        // written down as holding one. CHECK is what says so, but the build
+        // that is shipped leaves CHECK out altogether (see comodef.h), and
+        // the line that follows then reads the id of a thread that is not
+        // there. What that gave was a process going down on the spot with
+        // nothing said about why. Stop here instead, and say who asked.
+        fprintf(stderr, "NativeMonitor: a thread that is not one made here "
+                "(pthread %lu) asked to lock a monitor; a thread that locks "
+                "anything in this library has to be one it was told about.\n",
+                (unsigned long)pthread_self());
+        fflush(stderr);
+        abort();
+    }
     CHECK(nullptr != obj);
     uint32_t threadId = self->GetThreadId();
     size_t contentionCount = 0;

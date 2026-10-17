@@ -396,6 +396,14 @@ ECode ThreadPoolExecutor::Submit(
             }
 
             refused = !queued;
+
+            // Woken while the mutex is still held, and never after it has been
+            // let go of: a thread of this pool decides to sit down and wait
+            // while it holds the mutex, and a waking-up called out after the
+            // mutex was let go of can fall into the gap between its last look
+            // into the queue and its sitting down - in which case what was
+            // handed in is left lying there until somebody hands in another.
+            mWork.notify_all();
         }
     }
 
@@ -406,7 +414,6 @@ ECode ThreadPoolExecutor::Submit(
         return Reject(body, made);
     }
 
-    mWork.notify_all();
     future = made;
     return NOERROR;
 }
@@ -846,6 +853,18 @@ void ThreadPoolExecutor::Work(
                 LetGoOf(mine);
                 mFinished.notify_all();
                 return;
+            }
+
+            // There is something waiting: go and take it rather than sit down.
+            // Sitting down here would be sitting down while there is work to
+            // do, and nothing that comes after would wake this thread for it -
+            // what was handed in would lie in the queue until somebody handed
+            // in another. A queue that holds something nobody can take out yet
+            // is the one that keeps this from being a spin: it is waited on a
+            // slice at a time, and looked into again.
+            if (!empty) {
+                mWork.wait_for(guard, std::chrono::milliseconds(1));
+                continue;
             }
 
             // A thread beyond the ones the pool keeps is let go when it has
