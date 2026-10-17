@@ -834,6 +834,20 @@ void ThreadPoolExecutor::Work(
                 return;
             }
 
+            // One more than the pool may have is let go there and then: such
+            // a one is over the most it may have because that most was made
+            // smaller, and java asks nothing of the queue for it - it is gone
+            // the moment it has nothing to do, and not after having had
+            // nothing to do for as long as a thread is kept (measured: four
+            // made and the most made two, java is left with two of them
+            // straight away, where this one kept all four).
+            if (mThreadCount > mMaximumPoolSize) {
+                mThreadCount--;
+                LetGoOf(mine);
+                mFinished.notify_all();
+                return;
+            }
+
             // A thread beyond the ones the pool keeps is let go when it has
             // had nothing to do for as long as it is kept, and so is one of
             // the ones it keeps when it has been told that they may be let go

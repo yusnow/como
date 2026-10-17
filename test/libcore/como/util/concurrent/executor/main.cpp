@@ -1159,6 +1159,54 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
 }
 
 /**
+ * A thread beyond the most the pool may have: it is let go there and then, and
+ * not after it has had nothing to do for as long as a thread is kept. The most
+ * is made smaller than how many it has, and the time a thread is kept is an
+ * hour - so nothing can be put down to having waited long enough, and what is
+ * left standing is only what the smallness of that most took away.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK): four made with
+ * a most of four, then the most made two, leaves two of them straight away
+ * (measured six hundred milliseconds later).
+ */
+TEST(ExecutorTest, AThreadBeyondTheMostItMayHaveIsLetGoAtOnce)
+{
+    const Integer FEW = 4;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(2, FEW, 3600000,
+            NewMilliseconds(), queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[FEW];
+    AutoPtr<IFuture> futures[FEW];
+    for (Integer i = 0; i < FEW; i++) {
+        bodies[i] = new Body(100);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < FEW; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(FEW, Body::sRuns.load());
+    EXPECT_EQ(FEW, WaitedForThisManyThreads(face, FEW));
+
+    EXPECT_EQ(NOERROR, face->SetMaximumPoolSize(2));
+    EXPECT_EQ(2, WaitedForThisManyThreads(face, 2))
+            << "the ones beyond the most it may have are let go at once";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
  * A thread beyond the ones the pool keeps, when the time a thread is kept is
  * nothing: it is let go as soon as it has nothing to do, and not kept for as
  * long as no time at all can be counted.
