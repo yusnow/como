@@ -750,13 +750,24 @@ AutoPtr<T>& AutoPtr<T>::operator=(
         return *this;
     }
 
-    if (other.mPtr != nullptr) {
-        other.mPtr->AddRef(reinterpret_cast<HANDLE>(this));
+    /**
+     * What is being brought over is read out of the right-hand side before
+     * anything is let go of here. It can be standing inside the very object
+     * this side is holding: a map entry walking down its own chain writes
+     * `e = e->mNext`, and what is on the right is a field of the object
+     * that this assignment is about to drop. Letting go first frees that
+     * object, and reading the field afterwards reads memory that is gone -
+     * even though the count on what the field pointed at was right, and
+     * even though the object it pointed at is still there.
+     */
+    T* wanted = other.mPtr;
+    if (wanted != nullptr) {
+        wanted->AddRef(reinterpret_cast<HANDLE>(this));
     }
     if (mPtr != nullptr) {
         mPtr->Release(reinterpret_cast<HANDLE>(this));
     }
-    mPtr = other.mPtr;
+    mPtr = wanted;
     return *this;
 }
 
@@ -774,10 +785,16 @@ AutoPtr<T>& AutoPtr<T>::operator=(
     if (mPtr == other.mPtr) {
         return *this;
     }
+    /**
+     * The same as above: what is handed over is read out before anything
+     * here is let go of, because it can be standing inside the object this
+     * side is holding.
+     */
+    T* wanted = other.mPtr;
     if (mPtr != nullptr) {
         mPtr->Release(reinterpret_cast<HANDLE>(this));
     }
-    mPtr = other.mPtr;
+    mPtr = wanted;
     other.mPtr = nullptr;
     return *this;
 }
