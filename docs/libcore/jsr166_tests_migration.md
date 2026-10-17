@@ -141,7 +141,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 46（30 → 46） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20（14 → 20） | 19 | 已迁移并通过（1 例不适用） |
-| AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
+| AtomicLongTest.java | 20 | `CAtomicLong` | 19（13 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
@@ -2037,6 +2037,42 @@ DEBUG 日志插断没被解析到（单跑 25/25，第二十五批那条同族�
 **逐字相同**，把 `AI63.java` 换一个类型即可，边界换成 64 位的那两个数）、
 `CAtomicBoolean`（10 例，面最小：只有 6 个方法）、`CConcurrentLinkedQueue`（34 例是
 jsr166 迁的、没有 java 真值表）。
+
+### 6.31 这一轮：`CAtomicLong`，1311 行 java 真值逐条相同
+
+**没有抓到缺陷**。`testAtomicLong` 18 → 19 例，新加的那一例是
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
+`/home/xilong/hd8t/tmp/jprobe/al64.txt`，**1311** 行全部进表）。
+
+**第六十四台真值机是第六十三台那一份换一个类型**：`IAtomicLong.cdl` 的方法面与
+`IAtomicInteger.cdl` **逐字相同**（12 个方法，含同一个 `LzaySet` 拼写），所以探针
+`AL64.java` 是 `AI63.java` 把 `AtomicInteger` 换成 `AtomicLong`、把两端的数换成 64 位
+的那两个（`9223372036854775807` 与 `-9223372036854775808`）—— 一个字的结构都没改。
+生成器 `/home/xilong/hd8t/tmp/append_al64.py`（由 `append_ai63.py` 同样换出来），
+变异 `/home/xilong/hd8t/tmp/mut64.py`（15 组），文档 `/home/xilong/hd8t/tmp/doc64.py`。
+**凡是与另一个类「方法面逐字相同」的类，照一台已经搭好的探针换个类型就能再来一台，
+十几分钟的事。**
+
+**一个实现上的差别（不改，记下来）**：`AtomicInteger.cpp` 有一份 `WrapAdd` 做回绕，
+`AtomicLong.cpp` **没有** —— 它在每一处就地写
+`(Long)((unsigned long long)v + (unsigned long long)delta)`。两处的语义一致（真值表逐
+条相同），只是写法不同。**写变异锚点时不要照另一个文件猜** —— 本批 15 组里 9 组第一次
+是 NOT APPLIED，全是照 `AtomicInteger` 那份抄的锚点（`WrapAdd(v, 1)`、`Integer` 参数
+声明）。
+
+**变异 15 组，14 转红、1 等价**，与 `AtomicInteger` 那台**同形**：等价的又是「把无符号
+相加改成有符号相加」（同一条加法指令），而**「到头了就夹住而不许回绕」那组转红 80 行**。
+**这是第六十三批那条（「换个形状问同一件事」）的第二次印证。**
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3136** 例（上一轮 3135，
++1）。
+
+**下一轮候选**：`CAtomicBoolean`（同目录 10 例，面最小：只有 6 个方法 ——
+`CompareAndSet` / `Get` / `GetAndSet` / `LzaySet` / `Set` / `WeakCompareAndSet`，
+一张表约 200 行）、`CConcurrentLinkedQueue`（34 例是 jsr166 迁的、没有 java 真值表）、
+`CThreadPoolExecutor`（executor 目录 26 例）。**换类型就能再来一族的做法还能用在**：
+`CAtomicLongArray` / `CAtomicReferenceArray`（与 `CAtomicIntegerArray` 同族，后者已有
+真值表）。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 

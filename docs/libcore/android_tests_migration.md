@@ -164,7 +164,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CString | StringTest | 20 | 8 | 尚未迁移 |  |
 | CArray | ArrayTest | 20 | 6 | 尚未迁移 |  |
 | CMethod | MethodTest | 20 | 4 | 尚未迁移 |  |
-| CAtomicLong | AtomicLongTest | 20 | 13 | 尚未迁移 |  |
+| CAtomicLong | AtomicLongTest | 20 | 13 | 尚未迁移 | 本轮（第六十四批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicLong）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.31 |
 | CAtomicInteger | AtomicIntegerTest | 20 | 14 | 尚未迁移 | 本轮（第六十三批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicInteger）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.30 |
 | CSystem | SystemTest | 19 | 4 | 尚未迁移 |  |
 | CDataInputStream | DataInputStreamTest | 19 | 28 | 部分迁移 | 28 例在 datastream 目录里，与 DataOutputStream 共用 —— 按类名计数会漏掉它 |  |
