@@ -111,9 +111,10 @@ ECode FutureTask::Get(
     FAIL_RETURN(unit->ToNanos(timeout, nanos));
 
     // A time that is not positive is no error and no wait: it is asked once,
-    // there and then.
+    // there and then, and answered as a time that ran out when it is not over
+    // yet, which is what java raises there as TimeoutException.
     Boolean over = false;
-    FAIL_RETURN(WaitForIt(nanos > 0, nanos > 0 ? nanos : 0, over));
+    FAIL_RETURN(WaitForIt(true, nanos, over));
 
     std::unique_lock<std::mutex> guard(mMutex);
     if (!mDone) {
@@ -133,19 +134,21 @@ ECode FutureTask::WaitForIt(
 {
     std::unique_lock<std::mutex> guard(mMutex);
 
-    std::chrono::steady_clock::time_point deadline;
-    if (timed) {
-        deadline = std::chrono::steady_clock::now()
-                + std::chrono::nanoseconds(nanos);
-    }
-
-    while (!mDone) {
-        if (timed) {
+    // Asked for no time at all - or for a time that is not positive - it is
+    // asked once, there and then, and answers what stands at that moment. Only
+    // being asked with no time at all waits, and waits for as long as it
+    // takes.
+    if (timed && nanos > 0) {
+        std::chrono::steady_clock::time_point deadline =
+                std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
+        while (!mDone) {
             if (std::cv_status::timeout == mOver.wait_until(guard, deadline)) {
                 break;
             }
         }
-        else {
+    }
+    else if (!timed) {
+        while (!mDone) {
             mOver.wait(guard);
         }
     }
@@ -447,23 +450,16 @@ ECode ThreadPoolExecutor::AwaitTermination(
 
     std::unique_lock<std::mutex> guard(mMutex);
 
-    // A time that is not positive is no error and no wait, as everywhere
-    // else in this package.
-    Boolean timed = (nanos > 0);
-    std::chrono::steady_clock::time_point deadline;
-    if (timed) {
-        deadline = std::chrono::steady_clock::now()
-                + std::chrono::nanoseconds(nanos);
-    }
-
-    while (!AllOver()) {
-        if (timed) {
+    // A time that is not positive is no error and no wait, as everywhere else
+    // in this package: it is asked once, there and then, and answers what
+    // stands at that moment, which is what java answers false for.
+    if (nanos > 0) {
+        std::chrono::steady_clock::time_point deadline =
+                std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
+        while (!AllOver()) {
             if (std::cv_status::timeout == mFinished.wait_until(guard, deadline)) {
                 break;
             }
-        }
-        else {
-            mFinished.wait(guard);
         }
     }
 
@@ -774,25 +770,31 @@ void ThreadPoolExecutor::Work(
             // A thread beyond the ones the pool keeps is let go when it has
             // had nothing to do for as long as it is kept, and so is one of
             // the ones it keeps when it has been told that they may be let go
-            // too.
+            // too. A time of nothing is no time to wait: such a one is asked
+            // again there and then and let go at once when there is still
+            // nothing for it, which is what java does - it asks the queue with
+            // a time of nothing and is answered at once.
             Boolean mayBeLetGo = (mThreadCount > mCorePoolSize)
                     || mAllowCoreThreadTimeOut;
+            Boolean waitedLongEnough = mayBeLetGo;
             if (mayBeLetGo && mKeepAliveNanos > 0) {
-                if (std::cv_status::timeout == mWork.wait_for(guard,
-                        std::chrono::nanoseconds(mKeepAliveNanos))) {
-                    AutoPtr<IInterface> again;
-                    IQueue::Probe(mWorkQueue)->Poll(again);
-                    if (nullptr == again) {
-                        mThreadCount--;
-                        LetGoOf(mine);
-                        mFinished.notify_all();
-                        return;
-                    }
-                    head = again;
-                }
+                waitedLongEnough = (std::cv_status::timeout == mWork.wait_for(
+                        guard, std::chrono::nanoseconds(mKeepAliveNanos)));
             }
-            else {
+            else if (!mayBeLetGo) {
                 mWork.wait(guard);
+            }
+
+            if (waitedLongEnough) {
+                AutoPtr<IInterface> again;
+                IQueue::Probe(mWorkQueue)->Poll(again);
+                if (nullptr == again) {
+                    mThreadCount--;
+                    LetGoOf(mine);
+                    mFinished.notify_all();
+                    return;
+                }
+                head = again;
             }
 
             if (nullptr == head) {

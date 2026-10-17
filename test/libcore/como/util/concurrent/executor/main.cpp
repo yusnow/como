@@ -621,6 +621,98 @@ TEST(ExecutorTest, WaitingForABodyThatIsNotOverYet)
 }
 
 /**
+ * What is answered of a future that is asked with no time to wait: a time of
+ * nothing, and one that is not positive. Asked once, there and then, and
+ * answered as a time that ran out when what it stands for is not over yet -
+ * java raises TimeoutException there, and takes no time at all over it
+ * (measured here: zero milliseconds for a time of nothing and for one of
+ * minus five). Waiting for a body that is not over yet with no time to wait
+ * is not the same as waiting for it for as long as it takes.
+ */
+TEST(ExecutorTest, WhatAFutureAskedWithNoTimeToWaitAnswers)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    // A body behind it in the queue is not over yet, and stays not over for
+    // as long as this test does not let go of the one in front of it.
+    AutoPtr<Body> body = new Body();
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    AutoPtr<IInterface> result;
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    EXPECT_EQ(como::util::concurrent::E_TIMEOUT_EXCEPTION,
+            future->Get(0, millis, result)) << "a time of nothing";
+    EXPECT_EQ(como::util::concurrent::E_TIMEOUT_EXCEPTION,
+            future->Get(-5, millis, result)) << "a time that is not positive";
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_LT(waited, 1000) << "asked there and then, not waited for";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, future->Get(result));
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Waiting for everything a pool has been handed to be over, with no time to
+ * wait: a time of nothing, and one that is not positive. Asked once, there and
+ * then, and answered as false while it is not over - java answers false there
+ * and takes no time over it (measured here: zero milliseconds for a time of
+ * nothing and for one of minus five).
+ */
+TEST(ExecutorTest, WaitingForItAllToBeOverWithNoTimeToWait)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    // Told to stop, but what it was handed is not over yet.
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    Boolean terminated = true;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(0, NewMilliseconds(), &terminated));
+    EXPECT_FALSE(terminated) << "a time of nothing";
+    terminated = true;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(-5, NewMilliseconds(), &terminated));
+    EXPECT_FALSE(terminated) << "a time that is not positive";
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_LT(waited, 1000) << "asked there and then, not waited for";
+
+    HeldBody::LetGo();
+    terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
  * Many bodies handed in at once are all run, exactly once each, and the pool
  * is over afterwards.
  */
@@ -919,6 +1011,53 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
     EXPECT_EQ(2, kept);
     EXPECT_EQ(NOERROR, face->GetKeepAliveTime(NewMilliseconds(), kept));
     EXPECT_EQ(2000, kept);
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A thread beyond the ones the pool keeps, when the time a thread is kept is
+ * nothing: it is let go as soon as it has nothing to do, and not kept for as
+ * long as no time at all can be counted.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK): a pool that
+ * keeps one and may make four, given four bodies each busy for a while and a
+ * queue with room for one, is left with one thread when the time it keeps a
+ * thread for is nothing, and with three of them six hundred milliseconds
+ * later when that time is two seconds - a time of nothing is asked of the
+ * queue at once and answered at once.
+ */
+TEST(ExecutorTest, AThreadBeyondTheOneItKeepsIsLetGoWhenTheTimeItIsKeptIsNothing)
+{
+    const Integer FEW = 4;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, FEW, 0, NewMilliseconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[FEW];
+    AutoPtr<IFuture> futures[FEW];
+    for (Integer i = 0; i < FEW; i++) {
+        bodies[i] = new Body(100);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < FEW; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(FEW, Body::sRuns.load());
+
+    EXPECT_EQ(1, WaitedForThisManyThreads(face, 1))
+            << "a time of nothing keeps none of the ones beyond the one it keeps";
 
     EXPECT_EQ(NOERROR, pool->Shutdown());
     Boolean terminated = false;
