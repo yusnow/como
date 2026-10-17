@@ -1852,6 +1852,48 @@ Java 8 那一半、`CLinkedBlockingQueue` 的有界变体。
 里真值表还没问到的那一族（`Replace` / `GetOrDefault` 在 `IMap` 上没有，所以 `HashMap`
 那台当初整族没进表）。
 
+### 6.27 这一轮：`CLinkedHashSet`，3170 行 java 真值逐条相同
+
+**没有抓到缺陷**。`testLinkedHashSet` 15 → 16 例，新加的那一例是
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
+`/home/xilong/hd8t/tmp/jprobe/lhs60.txt`，**3170** 行）。
+
+**第六十台真值机是第十六台（HashSet 那台）的探针换一个类名的结果，一个字都没改** ——
+`and15` 底座里 `LinkedHashSet.java` 本来就在（`HashSet` 的 readObject 提到它、
+`HashMap` 的树化节点长在 `LinkedHashMap` 的条目上）。探针 `LHS60.java` 是
+`HS36.java` 把 `HashSet` 换成 `LinkedHashSet`，**问法一个字都没动**：`IHashSet`
+与 java 的 `Set` 在这一点上完全对口。与 HashSet 那张表的差别只在 `it`（走一遍）
+与 `ta`（交出数组）两列答的次序 —— 其余问答逐字相同。
+
+**一处差点漏掉的（值得记）：有一组「等价变异」其实是真值里没问到那一族。**
+第一版表里 `newc:`（带着 room 造的）那族全是不带操作的空集、或者只放小整数，
+而**小整数的哈希序恰好就是放进的次序**（桶号是 `值 & (表长-1)`），于是「把底下
+保序的那张表换成不保序的那张」那一组变异**是绿的**。补了三条跨过表长的 spec
+（`"newc:16,0.75;a:5,3,1,9,17"` 之类）之后它转成 9 行红。**变异不转红时，除了想
+「这一处有没有可观察的差别」，也要想「这一族问到了没有」。**
+
+**变异 13 组，12 转红 + 1 段错误，没有等价变异**（`/home/xilong/hd8t/tmp/mut60.py`：
+三组在 `LinkedHashSet.cpp`、八组在 `HashSet.cpp`、两组在 `HashMap.cpp`）。段错误
+那组是「照一个不在那里的集合造，却不先看一眼」—— 底下 `HashSet::Constructor(c)`
+那一条路根本不走（`LinkedHashSet` 只借它的容量那一支），所以摘掉这一句就是
+空指针。**HashSet 那八组里转得最多的是「在里的说成不在」（292 行）与「照集合
+放进去的一个也没放」（286 行）。**
+
+**两条 java 事实（写同类测试会再用）**：这个 set 底下是一张 `LinkedHashMap`，
+**元素放在键上、值恒是同一个 PRESENT**，所以 `Add` 交回的「放进去了没有」是
+「原来那个位置上有没有东西」而不是「现在有没有」；**走一遍的次序与交出数组的
+次序是同一个次序**（`AbstractSet::ToArray` 走的就是那一个走法），表里 `it` 与
+`ta` 两列恒等。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3132** 例（上一轮
+3131，正好 +1）。
+
+**下一轮候选**：`CHashtable`（既有测试目录 `test/libcore/como/util/hashtable`，
+jsr166 没有它、harmony 有 `HashtableTest`）、`CTreeMap`/`CHashMap` 里真值表还没
+问到的那一族（`Replace` / `GetOrDefault` 在 `IMap` 上没有，所以当初整族没进表）。
+`and15` 底座现在还剩 `AbstractMap`/`AbstractSet`/`AbstractCollection` 三个没被
+单独问过。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：

@@ -178,7 +178,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CConstructor | ConstructorTest | 15 | 4 | 尚未迁移 |  |
 | CDataOutputStream | DataOutputStreamTest | 15 | 28 | 部分迁移 | 同上，与 DataInputStream 共用 datastream 目录 |  |
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
-| CLinkedHashSet | LinkedHashSetTest | 15 | 15 | 尚未迁移 |  |
+| CLinkedHashSet | LinkedHashSetTest | 15 | 16 | 部分迁移 | 本轮：1 例 3170 行 java 真值（走一遍与交出数组的次序）；实现全部正确，见 `docs/libcore/jsr166_tests_migration.md` §6.27 |
 | CBufferedReader | BufferedReaderTest | 14 | 8 | 部分迁移 | 本轮 8 例（见 §6），与 JDK 逐字一致，无缺陷 |  |
 | CStringTokenizer | StringTokenizerTest | 14 | 12 | 已迁移并通过 | 本轮 12 例，期望值都在本机 JDK 上读过（见 §5.15）。1 例改前红：`NextToken` 收到一个空的分隔符集不拒绝，还把剩下的整个串当一个部分交出去（已修，见 §5.15） |
 | CFileInputStream | FileInputStreamTest | 13 | 10 | 尚未迁移 |  |
