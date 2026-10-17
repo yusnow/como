@@ -730,9 +730,9 @@ ECode NativeMonitor::MonitorEnter(
         // the line that follows then reads the id of a thread that is not
         // there. What that gave was a process going down on the spot with
         // nothing said about why. Stop here instead, and say who asked.
-        Logger::E("NativeMonitor: a thread that is not one made here "
+        Logger::E("NativeMonitor", "a thread that is not one made here "
                 "(pthread %lu) asked to lock a monitor; a thread that locks "
-                "anything in this library has to be one it was told about.\n",
+                "anything in this library has to be one it was told about",
                 (unsigned long)pthread_self());
         fflush(stderr);
         abort();
