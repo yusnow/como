@@ -379,6 +379,120 @@ TEST(SkipListTest, ASetKeepsWhatItHoldsInOrderAndHoldsEachOnce)
             set->Add(nullptr, &added));
 }
 
+/**
+ * A thread that adds to a set, either the one thing everybody adds or one of
+ * its own.
+ */
+class Adder
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sTimes; i++) {
+            Boolean added = false;
+            ECode ec = sSet->Add(NewNumber(sTheSame ? sWhat : mWhich), &added);
+            if (FAILED(ec)) {
+                sFailed++;
+            }
+            else if (added) {
+                sToldItWentIn++;
+            }
+        }
+        return NOERROR;
+    }
+
+    /**
+     * Which thread this one is, which is what makes the thing it adds its own:
+     * a thread's own number, not something all of them share.
+     */
+    Integer mWhich = 0;
+
+    static IConcurrentSkipListSet* sSet;
+    static Integer sTimes;
+    static Boolean sTheSame;
+    static Integer sWhat;
+    static std::atomic<Integer> sFailed;
+    static std::atomic<Integer> sToldItWentIn;
+};
+
+IConcurrentSkipListSet* Adder::sSet = nullptr;
+Integer Adder::sTimes = 0;
+Boolean Adder::sTheSame = false;
+Integer Adder::sWhat = 0;
+std::atomic<Integer> Adder::sFailed(0);
+std::atomic<Integer> Adder::sToldItWentIn(0);
+
+COMO_INTERFACE_IMPL_1(Adder, Thread, IThread);
+
+/**
+ * Many threads adding at once: this set is for holding each thing once, and
+ * that is the whole of what it is for - a row of a table asked by one thread
+ * cannot ask it. Eight threads each add the very same number a hundred times,
+ * and exactly one of them is told it went in; then each adds a number of its
+ * own, and none of those is lost.
+ */
+TEST(SkipListTest, OnlyOneOfManyThreadsAddingTheSameThingIsToldItWentIn)
+{
+    AutoPtr<IConcurrentSkipListSet> set;
+    ASSERT_EQ(NOERROR, CConcurrentSkipListSet::New(
+            IID_IConcurrentSkipListSet, (IInterface**)&set));
+
+    const Integer THREADS = 8;
+    const Integer TIMES = 100;
+
+    Adder::sSet = set;
+    Adder::sTimes = TIMES;
+    Adder::sFailed = 0;
+    Adder::sToldItWentIn = 0;
+
+    AutoPtr<Adder> adders[THREADS];
+    for (Integer i = 0; i < THREADS; i++) {
+        adders[i] = new Adder();
+        adders[i]->Constructor();
+        // Each one's own number before it is started: what is shared has to be
+        // standing before anybody runs.
+        adders[i]->mWhich = i + 1;
+    }
+
+    Adder::sTheSame = true;
+    Adder::sWhat = 7;
+    for (Integer i = 0; i < THREADS; i++) {
+        ASSERT_EQ(NOERROR, adders[i]->Start());
+    }
+    for (Integer i = 0; i < THREADS; i++) {
+        adders[i]->Join(30000);
+    }
+
+    EXPECT_EQ(0, Adder::sFailed.load());
+    EXPECT_EQ(1, Adder::sToldItWentIn.load())
+            << "one of them put it in, and only one was told so";
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // Then a number of its own each, and not one of them is lost.
+    AutoPtr<Adder> more[THREADS];
+    Adder::sTheSame = false;
+    Adder::sToldItWentIn = 0;
+    for (Integer i = 0; i < THREADS; i++) {
+        more[i] = new Adder();
+        more[i]->Constructor();
+        more[i]->mWhich = 100 + i;
+        ASSERT_EQ(NOERROR, more[i]->Start());
+    }
+    for (Integer i = 0; i < THREADS; i++) {
+        more[i]->Join(30000);
+    }
+
+    EXPECT_EQ(0, Adder::sFailed.load());
+    EXPECT_EQ(THREADS, Adder::sToldItWentIn.load());
+    EXPECT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(THREADS + 1, size);
+}
+
 
 //--------------------------------------------------------------------------
 // What java.util.concurrent.ConcurrentSkipListMap and ConcurrentSkipListSet
