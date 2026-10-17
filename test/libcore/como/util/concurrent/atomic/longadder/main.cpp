@@ -178,6 +178,183 @@ TEST(LongAdderTest, AskingItAgainAndAgainAnswersTheSameWhileNothingIsAdded)
     }
 }
 
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.atomic.LongAdder answers to all of these, and the
+// same questions asked of this one. Nothing here waits for anything and one
+// thread asks everything, so what is answered does not depend on when it is
+// asked.
+//
+// The steps:
+//
+//   ad:v   Add(v)      inc  Increment()    dec  Decrement()
+//   sm     Sum()       rs   Reset()        str  SumThenReset()
+//   iz     IsZero()
+//
+// - is what a call answers that gives nothing back, true/false is what
+// IsZero answers, and a number is what Sum and SumThenReset answer.
+// The number of the long one is MAX, MIN or a plain number.
+//--------------------------------------------------------------------------
+
+/** What a call that gives nothing back looks like: -, or !Name when refused. */
+static void AppendNothing(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        out += String("!Refused,");
+    }
+    else {
+        out += String("-,");
+    }
+}
+
+static void AppendWhether(
+    /* [in] */ String& out,
+    /* [in] */ Boolean itIs)
+{
+    out += (itIs ? String("true,") : String("false,"));
+}
+
+static void AppendHowMuch(
+    /* [in] */ String& out,
+    /* [in] */ Long howMuch)
+{
+    out += String::Format("%lld", howMuch) + String(",");
+}
+
+/** MAX and MIN, otherwise the number itself. */
+static Long NumberIn(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("MAX")) {
+        return 9223372036854775807LL;
+    }
+    if (text.Equals("MIN")) {
+        return -9223372036854775807LL - 1;
+    }
+    return (Long)strtoll(text.string(), nullptr, 10);
+}
+
+/** Asks the adder everything the line asks, and answers the way java did. */
+static String AskOfAnAdder(
+    /* [in] */ const char* line)
+{
+    String out;
+    AutoPtr<ILongAdder> adder;
+    CLongAdder::New(IID_ILongAdder, (IInterface**)&adder);
+
+    String all(line);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Long howMuch = 0;
+        Boolean zero = false;
+        ECode ec = NOERROR;
+        if (step.StartsWith("ad:")) {
+            AppendNothing(out, adder->Add(NumberIn(step.Substring(3,
+                    step.GetLength()))));
+        }
+        else if (step.Equals("inc")) {
+            AppendNothing(out, adder->Increment());
+        }
+        else if (step.Equals("dec")) {
+            AppendNothing(out, adder->Decrement());
+        }
+        else if (step.Equals("sm") || step.Equals("str")) {
+            if (step.Equals("sm")) {
+                ec = adder->Sum(howMuch);
+            }
+            else {
+                ec = adder->SumThenReset(howMuch);
+            }
+            if (FAILED(ec)) {
+                out += String("!Refused,");
+            }
+            else {
+                AppendHowMuch(out, howMuch);
+            }
+        }
+        else if (step.Equals("rs")) {
+            AppendNothing(out, adder->Reset());
+        }
+        else if (step.Equals("iz")) {
+            ec = adder->IsZero(zero);
+            if (FAILED(ec)) {
+                out += String("!Refused,");
+            }
+            else {
+                AppendWhether(out, zero);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One line: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnswered
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnswered JAVA_ANSWERED_OF_AN_ADDER[] = {
+    { "sm;iz", "0,true," },
+    { "rs;sm;iz", "-,0,true," },
+    { "str;sm;iz", "0,0,true," },
+    { "ad:5;sm;iz", "-,5,false," },
+    { "ad:5;ad:-5;sm;iz", "-,-,0,true," },
+    { "ad:0;sm;iz", "-,0,true," },
+    { "inc;sm;iz", "-,1,false," },
+    { "dec;sm;iz", "-,-1,false," },
+    { "inc;dec;sm;iz", "-,-,0,true," },
+    { "ad:1;ad:2;ad:3;sm;iz", "-,-,-,6,false," },
+    { "ad:-1;sm;iz;ad:1;sm;iz", "-,-1,false,-,0,true," },
+    { "ad:MAX;sm;iz", "-,9223372036854775807,false," },
+    { "ad:MAX;ad:1;sm;iz", "-,-,-9223372036854775808,false," },
+    { "ad:MIN;sm;iz", "-,-9223372036854775808,false," },
+    { "ad:MIN;ad:-1;sm;iz", "-,-,9223372036854775807,false," },
+    { "ad:MAX;ad:MAX;sm", "-,-,-2," },
+    { "inc;ad:MAX;sm", "-,-,-9223372036854775808," },
+    { "ad:5;rs;sm;iz", "-,-,0,true," },
+    { "ad:5;str;sm;iz", "-,5,0,true," },
+    { "ad:5;rs;ad:7;sm;iz", "-,-,-,7,false," },
+    { "ad:5;str;ad:7;sm;iz", "-,5,-,7,false," },
+    { "ad:5;str;str;sm;iz", "-,5,0,0,true," },
+};
+
+/**
+ * Every line of the table above, asked of this adder in the order java was
+ * asked. The table was printed by a java program that put the very same
+ * questions to java.util.concurrent.atomic.LongAdder itself, so a line that
+ * disagrees is a place where this adder and that one part company.
+ */
+TEST(LongAdderTest, WhatJavaAnswersToEachOfThese)
+{
+    Integer lines = (Integer)(sizeof(JAVA_ANSWERED_OF_AN_ADDER) /
+            sizeof(JAVA_ANSWERED_OF_AN_ADDER[0]));
+    for (Integer i = 0; i < lines; i++) {
+        String got = AskOfAnAdder(JAVA_ANSWERED_OF_AN_ADDER[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_AN_ADDER[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_AN_ADDER[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_AN_ADDER[i].answers;
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
