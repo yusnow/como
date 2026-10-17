@@ -713,6 +713,146 @@ TEST(ExecutorTest, WaitingForItAllToBeOverWithNoTimeToWait)
 }
 
 /**
+ * Interrupts itself, and tells whether the interrupt is still standing without
+ * taking it away by asking.
+ */
+static void InterruptMyself()
+{
+    AutoPtr<IThread> self;
+    if (SUCCEEDED(Thread::GetCurrentThread(&self)) && (nullptr != self)) {
+        self->Interrupt();
+    }
+}
+
+static Boolean MyInterruptIsStillStanding()
+{
+    AutoPtr<IThread> self;
+    if (SUCCEEDED(Thread::GetCurrentThread(&self)) && (nullptr != self)) {
+        Boolean interrupted = false;
+        self->IsInterrupted(interrupted);
+        return interrupted;
+    }
+    return false;
+}
+
+/**
+ * What a future answers for a thread that came interrupted: the interrupt,
+ * before anything is waited for and before the time is looked at - java raises
+ * InterruptedException there for every way of asking (measured: get(),
+ * get(2000 ms), get(0) and get(-5) on a body that is not over yet, all in no
+ * time at all, with the flag taken away by the asking). What is over already
+ * is answered even for such a thread, and the interrupt is left standing.
+ */
+TEST(ExecutorTest, WhatAFutureAnswersForAThreadThatCameInterrupted)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    AutoPtr<Body> body = new Body();
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    AutoPtr<IInterface> result;
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+
+    InterruptMyself();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, future->Get(result))
+            << "no time at all";
+
+    InterruptMyself();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            future->Get(2000, millis, result)) << "two seconds";
+
+    InterruptMyself();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            future->Get(0, millis, result)) << "a time of nothing";
+
+    InterruptMyself();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            future->Get(-5, millis, result)) << "a time that is not positive";
+
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_LT(waited, 1000) << "answered there and then, not waited for";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, future->Get(result));
+
+    // Over is over: the interrupt is not asked about any more, and it is left
+    // standing.
+    InterruptMyself();
+    EXPECT_EQ(NOERROR, future->Get(result));
+    EXPECT_TRUE(MyInterruptIsStillStanding()) << "the interrupt is left standing";
+    Thread::Interrupted();
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Waiting for everything a pool has been handed to be over, on a thread that
+ * came interrupted: the interrupt ends the wait, but only when there is a wait
+ * - what is over is answered as over, and a time that is not positive is asked
+ * once, there and then, and neither of those two looks at the interrupt
+ * (measured: java answers InterruptedException for two seconds, and answers
+ * false for a time of nothing and for one that is not positive, with the flag
+ * left standing; and it answers true when it is already over).
+ */
+TEST(ExecutorTest, WaitingForItAllToBeOverWhileInterrupted)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+
+    InterruptMyself();
+    Boolean terminated = true;
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_FALSE(terminated);
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_LT(waited, 1000) << "the interrupt ended the wait";
+
+    // Asked once, there and then: not a wait, so no interrupt is looked for.
+    InterruptMyself();
+    terminated = true;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(0, NewMilliseconds(), &terminated));
+    EXPECT_FALSE(terminated);
+    EXPECT_TRUE(MyInterruptIsStillStanding()) << "the interrupt is left standing";
+    Thread::Interrupted();
+
+    HeldBody::LetGo();
+    terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
  * Many bodies handed in at once are all run, exactly once each, and the pool
  * is over afterwards.
  */

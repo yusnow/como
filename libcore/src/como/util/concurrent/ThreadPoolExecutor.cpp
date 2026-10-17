@@ -134,22 +134,52 @@ ECode FutureTask::WaitForIt(
 {
     std::unique_lock<std::mutex> guard(mMutex);
 
+    // What is over is over: an interrupt is not asked about any more once the
+    // body has been run or stopped. java answers a future that is over even
+    // for a thread that came interrupted - it only waits when there is
+    // something to wait for - and so does this one.
+    if (mDone) {
+        over = true;
+        return NOERROR;
+    }
+
+    // Then the interrupt, before the wait and before the time is looked at:
+    // java raises InterruptedException there, and does it even for a time of
+    // nothing (measured: get(), get(2000 ms), get(0) and get(-5) on a body
+    // that is not over yet all answer InterruptedException in no time at all,
+    // with the flag cleared).
+    if (Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     // Asked for no time at all - or for a time that is not positive - it is
     // asked once, there and then, and answers what stands at that moment. Only
     // being asked with no time at all waits, and waits for as long as it
     // takes.
-    if (timed && nanos > 0) {
-        std::chrono::steady_clock::time_point deadline =
-                std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
-        while (!mDone) {
-            if (std::cv_status::timeout == mOver.wait_until(guard, deadline)) {
-                break;
-            }
+    Boolean waits = timed ? (nanos > 0) : true;
+    std::chrono::steady_clock::time_point deadline =
+            std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
+    while (waits && !mDone) {
+        // An interrupt cannot wake a thread that waits on a condition
+        // variable, so the wait is a millisecond at a time and the interrupt
+        // is looked for whenever it wakes: that is how the queues of this
+        // package do it too.
+        std::chrono::steady_clock::time_point now =
+                std::chrono::steady_clock::now();
+        if (timed && now >= deadline) {
+            break;
         }
-    }
-    else if (!timed) {
-        while (!mDone) {
-            mOver.wait(guard);
+        std::chrono::steady_clock::time_point untilThen =
+                now + std::chrono::milliseconds(1);
+        if (timed && untilThen >= deadline) {
+            untilThen = deadline;
+        }
+        mOver.wait_until(guard, untilThen);
+        if (mDone) {
+            break;
+        }
+        if (Thread::Interrupted()) {
+            return E_INTERRUPTED_EXCEPTION;
         }
     }
 
@@ -450,15 +480,52 @@ ECode ThreadPoolExecutor::AwaitTermination(
 
     std::unique_lock<std::mutex> guard(mMutex);
 
-    // A time that is not positive is no error and no wait, as everywhere else
-    // in this package: it is asked once, there and then, and answers what
-    // stands at that moment, which is what java answers false for.
-    if (nanos > 0) {
+    // Over is over, and a time that is not positive is asked once, there and
+    // then: neither of those two looks at an interrupt, as everywhere else in
+    // this package, and as java does - it answers true when it is over and
+    // false for a time of nothing, with the interrupt left standing, and only
+    // looks at the interrupt once it is going to wait (measured).
+    if (AllOver() || nanos <= 0) {
+        if (nullptr != terminated) {
+            *terminated = AllOver();
+        }
+        return NOERROR;
+    }
+
+    if (Thread::Interrupted()) {
+        if (nullptr != terminated) {
+            *terminated = AllOver();
+        }
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
+    {
+        // An interrupt cannot wake a thread that waits on a condition
+        // variable, so the wait is a millisecond at a time and the interrupt
+        // is looked for whenever it wakes, which is how the queues of this
+        // package do it too.
         std::chrono::steady_clock::time_point deadline =
                 std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
         while (!AllOver()) {
-            if (std::cv_status::timeout == mFinished.wait_until(guard, deadline)) {
+            std::chrono::steady_clock::time_point now =
+                    std::chrono::steady_clock::now();
+            if (now >= deadline) {
                 break;
+            }
+            std::chrono::steady_clock::time_point untilThen =
+                    now + std::chrono::milliseconds(1);
+            if (untilThen >= deadline) {
+                untilThen = deadline;
+            }
+            mFinished.wait_until(guard, untilThen);
+            if (AllOver()) {
+                break;
+            }
+            if (Thread::Interrupted()) {
+                if (nullptr != terminated) {
+                    *terminated = AllOver();
+                }
+                return E_INTERRUPTED_EXCEPTION;
             }
         }
     }
