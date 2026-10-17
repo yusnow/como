@@ -164,8 +164,11 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7（6 → 7） | 7 | 部分迁移（6 条不适用，见 §4.30） |
 | LongAdderTest.java | 13 | `CLongAdder` | 6（5 → 6） | 6 | 部分迁移（7 条不适用，见 §4.31） |
 | DoubleAdderTest.java | 11 | `CDoubleAdder` | 5（4 → 5） | 4 | 部分迁移（7 条不适用，见 §4.31） |
-| 其余 52 个文件 | 1663 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **296** | **967** |
+| AtomicReferenceTest.java | 10 | `CAtomicReference` | 8（7 → 8） | 6 | 部分迁移（4 条不适用，见 §4.32） |
+| AtomicStampedReferenceTest.java | 7 | `CAtomicStampedReference` | 8（7 → 8） | 5 | 部分迁移（2 条不适用，见 §4.32） |
+| AtomicMarkableReferenceTest.java | 7 | `CAtomicMarkableReference` | 7（6 → 7） | 5 | 部分迁移（2 条不适用，见 §4.32） |
+| 其余 49 个文件 | 1639 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **299** | **983** |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -1125,6 +1128,40 @@ double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没�
 `testSerialization`，以及 `testAddAndSumMT`（问的是多线程，真值表问不出确定的答案；
 既有的 `ManyThreadsAddingAtOnceLoseNothing` 另有覆盖）。
 
+### 4.32 三个原子引用：`AtomicReferenceTest.java`（10 → 迁 6）、
+`AtomicStampedReferenceTest.java`（7 → 迁 5）与
+`AtomicMarkableReferenceTest.java`（7 → 迁 5）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/AR56.java` → `ar56.txt`，**56 行**
+（reference 20、stamped 19、markable 17）走进三份
+`WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错的。**
+
+步骤：`n` / `n:#1` / `n:#1=5` / `n:#1=T` 造、`g` 问、`s:#1=5` 放、`gas:#1` 换了旧的
+再答旧的、`cas:#1=#2:5=7` 与 `wcas:…`、`gr` 只问东西、`gs` 只问戳、`im` 只问记号、
+`ats:#1=9` 与 `atm:#1=T` 试着只改戳或记号。~ 是「没有」，#1 #2 #3 是那几个东西，
+数字是戳，true/false 是「做到了没有」。
+
+**这一批专门把「是不是同一个」问到了**：第五十四批那张表留了个口子 —— 三个东西
+的值各不相同，于是「按同一个」与「按值相等」分不出来。这里给每个东西再造一个
+「跟它一样多但不是它」的（`#1e`），`n:#1;cas:#1e=#2` 答 **false** 这一行就把 java
+的「按引用比」（`==`，不是 `equals`）钉住了；这一边同样是比指针（`WhichOne` 只是
+取它那一面，不是按值）。三份的 `cas` / `wcas` / `ats` / `atm` 四处都问到了。
+
+**一条要写清楚的**：java 那两个带着戳或记号的**没有 `getAndSet`**，这一边的接口上
+有，所以 `gas` 那一步只进了 `AtomicReference` 那一份的表；另外两份没有真值可对照，
+**不宣称覆盖**。
+
+**几条 java 事实**：`compareAndSet` 比的是**是不是同一个东西**，不是是不是一样多；
+带着戳或记号的那两个要**东西与戳（或记号）都对上**才改 —— 戳不对时东西对也不改
+（`cas:#1=#2:6=7` → false），而且**先问东西再问戳**；`attemptStamp` /
+`attemptMark` 只问东西对不对，**对上了就把戳或记号改成给定的那个，不管它原来是多
+少**（`ats:#1=9` 从 5 改成 9，答真）；`weakCompareAndSet` 在这些问法上与
+`compareAndSet` 答的一样。
+
+**不迁的**：`testGetLazySet`（这一边没有 LazySet）、`testSerialization`、
+`testToString`（接口上没有），以及三个 `*InMultipleThreads`（问的是多线程，真值表
+问不出确定的答案，既有的并发用例另有覆盖）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1629,6 +1666,24 @@ UOE」。
 `CAtomicMarkableReference`(7)、`CExecutors`（jsr166 `ExecutorsTest` 32）、
 `CThreadPoolExecutor`(9/104)。
 
+### 6.22 这一轮：三个原子引用
+
+**逐条相同、没有抓到答错的**：56 行真值（reference 20、stamped 19、markable 17）。
+`testAtomicReference` 8/8（7 → 8）、`testAtomicStampedReference` 8/8（7 → 8）、
+`testAtomicMarkableReference` 7/7（6 → 7）。
+
+**变异 15 组全部非绿**（`/home/xilong/hd8t/tmp/mut56.py`，一次跑三个二进制按三段
+报）：14 组转红 + **1 组段错误**（`Get` 一律交回「没有」→ 既有用例拿它去取值，空
+指针）。没有等价变异。
+
+**补上了第五十四批留下的那个口子**：那一批 `AtomicReferenceArray` 的表里三个东西
+的值各不相同，于是「按同一个」与「按值相等」分不出来。这一批给每个东西都再造一个
+「跟它一样多但不是它」的，`n:#1;cas:#1e=#2` → false 这一行把 java 的「按引用比」
+钉住 —— **凡是按引用比的地方，都要留这样一行**。
+
+**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、
+`CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界变体。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1738,3 +1793,7 @@ UOE」。
 **2026-10-17（这一轮：两个累加器）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
 **3106** 例（上一轮 3104，正好 +2）。本轮涉及的分项目标：`testLongAdder` 6/6
 （5 → 6）、`testDoubleAdder` 5/5（4 → 5）。
+**2026-10-17（这一轮：三个原子引用）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3109** 例（上一轮 3106，正好 +3）。本轮涉及的分项目标：
+`testAtomicReference` 8/8（7 → 8）、`testAtomicStampedReference` 8/8（7 → 8）、
+`testAtomicMarkableReference` 7/7（6 → 7）。
