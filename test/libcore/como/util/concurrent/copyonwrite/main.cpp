@@ -1637,7 +1637,7 @@ public:
     {
         for (Integer i = 0; i < sTimes; i++) {
             Boolean added = false;
-            sSet->Add(NewNumber(sWhat), &added);
+            sSet->Add(NewNumber(mWhat), &added);
             if (added) {
                 sToldItWentIn++;
             }
@@ -1645,9 +1645,11 @@ public:
         return NOERROR;
     }
 
-    static ICopyOnWriteArraySet* sSet;
+    /** The number this one puts in: its own, so that two of them cannot be
+     * told the same one once they are all going at once. */
+    Integer mWhat = 0;
 
-    static Integer sWhat;
+    static ICopyOnWriteArraySet* sSet;
 
     static Integer sTimes;
 
@@ -1655,7 +1657,6 @@ public:
 };
 
 ICopyOnWriteArraySet* SetPutter::sSet = nullptr;
-Integer SetPutter::sWhat = 0;
 Integer SetPutter::sTimes = 0;
 std::atomic<Integer> SetPutter::sToldItWentIn(0);
 
@@ -1672,7 +1673,6 @@ TEST(CopyOnWriteTest, OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn)
 
     // Every one of them asks for the same number.
     SetPutter::sSet = set;
-    SetPutter::sWhat = 1;
     SetPutter::sTimes = TIMES;
     SetPutter::sToldItWentIn = 0;
 
@@ -1680,6 +1680,7 @@ TEST(CopyOnWriteTest, OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn)
     for (Integer i = 0; i < THREADS; i++) {
         putters[i] = new SetPutter();
         putters[i]->Constructor();
+        putters[i]->mWhat = 1;
         ASSERT_EQ(NOERROR, putters[i]->Start());
     }
     for (Integer i = 0; i < THREADS; i++) {
@@ -1700,9 +1701,9 @@ TEST(CopyOnWriteTest, OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn)
     for (Integer i = 0; i < THREADS; i++) {
         putters[i] = new SetPutter();
         putters[i]->Constructor();
-        putters[i]->Start();
-        // A number of its own, and not the one everybody asked for before.
-        SetPutter::sWhat = 100 + i;
+        // A number of its own, told to it before it is set going.
+        putters[i]->mWhat = 100 + i;
+        ASSERT_EQ(NOERROR, putters[i]->Start());
     }
     for (Integer i = 0; i < THREADS; i++) {
         putters[i]->Join(30000);

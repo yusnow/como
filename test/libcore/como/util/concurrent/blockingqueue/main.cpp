@@ -494,9 +494,15 @@ TEST(BlockingQueueTest, WalkingOverItAnswersWhatWasInItWhenItWasAskedFor)
     AutoPtr<IInterface> next;
     EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(next));
 
-    // The walk is over what was in there, not over the queue, so taking
-    // something out of it is not something it can do.
-    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
+    // What the walk handed out last may be taken out by way of the walk, and it
+    // is taken out of the queue itself: that is what java.util.concurrent
+    // answers when a walk over one of its queues is asked to remove. This used
+    // to be answered with E_UNSUPPORTED_OPERATION_EXCEPTION, which is not what
+    // java answers.
+    EXPECT_EQ(NOERROR, it->Remove());
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(size));
+    EXPECT_EQ(3, size) << "the 2 the walk handed out last is no longer in it";
 }
 
 /**

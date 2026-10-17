@@ -206,6 +206,7 @@ private:
     {
     public:
         Itr(
+            /* [in] */ IInterface* queue,
             /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot);
 
         COMO_INTERFACE_DECL();
@@ -219,8 +220,18 @@ private:
         ECode Remove() override;
 
     private:
+        /** The queue itself, held: what the walk takes out is taken out of it,
+         * not out of the copy the walk was made over. */
+        AutoPtr<IInterface> mQueue;
+
         std::vector<AutoPtr<IInterface>> mSnapshot;
+
         size_t mCursor;
+
+        /** Where in the walk the thing that was handed out last stood, or -1
+         * when there is no such thing: nothing has been handed out yet, or what
+         * was handed out has been taken out already. */
+        Integer mLastRet;
     };
 
 private:

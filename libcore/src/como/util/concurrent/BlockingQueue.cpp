@@ -244,7 +244,7 @@ ECode BlockingQueue::GetIterator(
     // A walk over what was in the queue when it was asked for: what goes in
     // or comes out afterwards is none of its business, which is what
     // java.util.concurrent calls a weakly consistent iterator.
-    it = new Itr(snapshot);
+    it = new Itr((IBlockingQueue*)this, snapshot);
     return NOERROR;
 }
 
@@ -479,8 +479,11 @@ Boolean BlockingQueue::WaitASlice(
 COMO_INTERFACE_IMPL_LIGHT_1(BlockingQueue::Itr, LightRefBase, IIterator);
 
 BlockingQueue::Itr::Itr(
+    /* [in] */ IInterface* queue,
     /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot)
-    : mCursor(0)
+    : mQueue(queue)
+    , mCursor(0)
+    , mLastRet(-1)
 {
     for (AutoPtr<IInterface>& e : snapshot) {
         mSnapshot.push_back(e);
@@ -500,15 +503,28 @@ ECode BlockingQueue::Itr::Next(
     if (mCursor >= mSnapshot.size()) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
+    mLastRet = (Integer)mCursor;
     object = mSnapshot[mCursor++];
     return NOERROR;
 }
 
 ECode BlockingQueue::Itr::Remove()
 {
-    // The walk is over what was in the queue, not over the queue, so there is
-    // nothing here that taking something out of it could mean.
-    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    // What the walk handed out last is taken out of the queue itself, which is
+    // what java.util.concurrent asks of a walk over one of its queues: the walk
+    // is weakly consistent, but taking out by way of it is taking out.
+    if (mLastRet < 0) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
+    AutoPtr<IInterface> gone = mSnapshot[mLastRet];
+    mLastRet = -1;
+
+    ICollection* held = ICollection::Probe(mQueue.Get());
+    if (nullptr == held) {
+        return NOERROR;
+    }
+    Boolean removed = false;
+    return held->Remove(gone, &removed);
 }
 
 }

@@ -39,6 +39,7 @@
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | 12（10 → 12） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
+| ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -154,8 +155,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 62 个文件 | 1992 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **285** | **777** | |
+| 其余 61 个文件 | 1951 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **286** | **818** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -861,6 +862,51 @@ java 那一边是 `c.getClass()` 抛的，这一边是明写的一句，回答�
 **不迁的 6 条**：`equals`（接口上没有，默认是指针相等）、`serialization`（`ISerializable` 未接）、
 三个 `toArray*`（`ICopyOnWriteArraySet` 上没有）、`toString`。
 
+### 4.25 `ArrayBlockingQueueTest.java`（49 → 迁 41，不适用 8）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/ABQ49.java` → `abq49.txt`，**75 行**里 **71 行**走进
+`ArrayBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions`（58 行里 4 行不进，见下）。**改前 71 行里
+11 行红，既有 9 例一条都没红；改后 71/71。**
+
+**一处真缺陷：走法上的「把它拿出来」被拒**（`BlockingQueue::Itr::Remove()` 答
+`UnsupportedOperationException`）。java 的 `ArrayBlockingQueue.Itr.remove()` 是**真的把那个东西从队
+列里拿掉**：真值 `n:3;a:1;a:2;ir;sz;it;rc` 是 `1,1,2,2`（交出 1、拿掉 1、还剩一个 2），`ir;ir` 连着拿
+两个。改法：走法记住「刚交出去的那个在哪儿」，`Remove()` 把它从队列本身拿掉（并因此让出地方），
+拿过了再拿答 `IllegalStateException`（java 一样）。
+
+**同一处毛病的另一半：`RemoveAll` 与 `RetainAll` 答了真却一个不动**。`AbstractCollection` 那两个是
+「走一遍 + 用走法拿掉」，走法一被拒，它们就只答得对「有没有该拿的」而拿不掉任何东西：真值
+`n:3;a:1;a:2;ra:1;sz;it` 是 `true,1,2`（答真、拿掉了、剩一个），改前答 `true,2,1 2`。**修走法那一
+处，这两族一起对上**，不必另改。
+
+**一处差别记下来、本批没改**：**java 的走法是照队列本身走的，这一边是照「问走法那一刻的拷贝」走
+的**。真值里 `ik`（存下走法）之后改队列再 `iw`：`ro:2;iw` java 答 `1 3`（照现在的队列走）、这一边
+答 `1 2 3`；`a:3;iw` java 答 `1 2 3`、这一边答 `1 2`；`cl;iw` java 答 `1`（它在造走法那一刻就把第
+一个取到手上了）、这一边答 `1 2`；只有 `ro:1;iw` 两边同形（都是 `1`）。**这 4 行没有进表。**
+不改的理由：java 的 `Itr` 拿的是**环形数组的下标**（`takeIndex/putIndex` 稳定），这一边的队列是
+`std::deque`，`pop_front` 之后下标就漂了，照搬只会对上这 4 行里的 2 行反而更不一致；而「走法是
+weakly consistent（从不被拒）」这条契约这一边是满足的。**这是差别不是缺陷，谁以后要改就照上面那
+4 行的真值改，别只改一半。**
+
+**几条 java 事实（写同类测试会再用）**：**「满了」有两种说法** —— `add` 答
+`IllegalStateException`（`AbstractQueue.add` 站在 `offer` 上）而 `offer` 答 false；**「空的」也是两
+种** —— `poll()`/`peek()` 答「没有」而 `element()`/`remove()` 答 `NoSuchElementException`；
+**`contains(null)` 与 `remove(null)` 答 false 而不是 NPE**（只有往里放的那几个才拒 null）；
+**`remainingCapacity` 是真在算**（容量减装着几个，不是 `Integer.MAX_VALUE`）；**`addAll(自己)` 与
+`drainTo(自己)` 答 IllegalArgumentException**、`drainTo(null)` 与 `addAll(null)` 答 NPE；
+**`drainTo(c, 0)` 与负数都答 0 且一个不动**；**带时间的 offer/poll 进门先问中断**（队列里明明有东
+西、明明有地方也照样答 InterruptedException），而不带时间的 `offer`/`poll` 完全不管中断；**容量为
+0 或负数时造不出来**（`IllegalArgumentException`）。
+
+**补了一条多线程用例（自写，不是从 jsr166 搬的）**：
+`WhatTakingOutByWayOfTheWalkDoesToAThreadThatWaitsForRoom` —— 容量为 2 的队列装满，一条线程等着放
+第三个，主线程用**走法**拿掉一个，等的那条必须被叫醒把东西放进去（改前两条断言都红，且要等到
+5 秒的 Join 才回）。**表里一行也问不到「等地方的那条有没有被叫醒」。**
+
+**不迁的 8 条**：`toArray` / `toArray1_BadArg` / `toArray2`（`ICollection` 上有不带数组的那一问，没
+有「往我给你的这支数组里填」）、`toString`、`serialization`、两个 `*InExecutor`（要 Executor）、
+`drainToWithActivePut`（多线程，另写成上面那条）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1205,6 +1251,24 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 样（防御性检查，底下还有一层）。所以那一组改成「构造器照原样抄进来而不去重」，`nc:1,1,2` 立刻从
 size 2 变 3（转红）。
 
+### 6.15 这一轮：`CArrayBlockingQueue`，走法上的「把它拿出来」
+
+**抓到一处真缺陷**：`BlockingQueue::Itr::Remove()` 答 `UnsupportedOperationException`，而 java 的
+`ArrayBlockingQueue.Itr.remove()` **真的把那个东西从队列里拿掉**。改前 71 行里 11 行红、既有 9 例
+一条都没红，改后 71/71。**同一处毛病的另一半是 `RemoveAll`/`RetainAll` 答真却一个不动**（它们就是
+「走一遍 + 用走法拿掉」），修一处两族一起对上。
+
+**变异 13 组，11 非绿 2 等价**（`/home/xilong/hd8t/tmp/mut49.py`，支持
+`python3 mut49.py <组名子串>` 只跑一组）：9 组转红、**2 组段错误**（走法不记「刚交出去的那个」就拿
+它 → 越界；`drainTo` 不查集合是 null → 空指针）。**两组等价都查清了是「本来就没有可观察的差别」，
+不是用例没写够**：(1) `Remove(obj)` 里那句 `mNotFull.notify_all()` 摘掉 —— 这个队列的等待是
+**`WaitASlice`：一次只等 1 毫秒**（为了中断叫得醒）就回到循环再看一眼，所以不通知只是晚一毫秒被
+发现；(2) `Offer` 里那句「拒 null」摘掉 —— 底下 `PutIn` 一进门还有一层（防御性检查，底下还有一层，
+与第四十八批 COWAS 那一处同族）。
+
+**一处差别记下来没改**：java 的走法照队列本身走，这一边照拷贝走（`ik;iw` 那 4 行不同，写在
+§4.25）。java 的 `Itr` 拿的是环形数组的下标，这一边是 `std::deque`，下标会漂，照搬只会对上一半。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1291,3 +1355,7 @@ size 2 变 3（转红）。
 **2026-10-17（这一轮：`CCopyOnWriteArraySet`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3093** 例（上一轮 3091，正好 +2）。本轮涉及的分项目标：
 `testCopyOnWrite` 12/12（10 → 12）。
+
+**2026-10-17（这一轮：`CArrayBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3095** 例（上一轮 3093，正好 +2）。本轮涉及的分项目标：
+`testArrayBlockingQueue` 11/11（9 → 11）。
