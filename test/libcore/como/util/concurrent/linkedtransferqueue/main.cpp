@@ -56,6 +56,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <set>
 #include <string>
 
@@ -1016,6 +1017,662 @@ TEST(CLinkedTransferQueueTest, SeveralThreadsHandingOverAtOnce)
     Integer size = -1;
     EXPECT_EQ(NOERROR, asCollection->GetSize(size));
     EXPECT_EQ(0, size);
+}
+
+//---- What java answered, asked of this queue ----------------------------
+
+/** What is written down for a number that was answered. */
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer howMany)
+{
+    out += String::Format("%d", howMany) + String(",");
+}
+
+static void AppendBoolean(
+    /* [in] */ String& out,
+    /* [in] */ Boolean yes)
+{
+    out += yes ? String("true,") : String("false,");
+}
+
+/** What came out: ~ is what "there was nothing" looks like. */
+static void AppendWhatCameOut(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* thing)
+{
+    out += (nullptr == thing ? String("~,") : TextOf(thing) + String(","));
+}
+
+/** A refusal, called by the name java calls it; - for what gives nothing back. */
+static void AppendOutcome(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (NOERROR == ec) {
+        out += String("-,");
+    }
+    else if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        out += String("!NullPointerException,");
+    }
+    else if (como::util::E_NO_SUCH_ELEMENT_EXCEPTION == ec) {
+        out += String("!NoSuchElementException,");
+    }
+    else if (como::E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        out += String("!IllegalArgumentException,");
+    }
+    else if (como::core::E_ILLEGAL_STATE_EXCEPTION == ec) {
+        out += String("!IllegalStateException,");
+    }
+    else if (como::core::E_INTERRUPTED_EXCEPTION == ec) {
+        out += String("!InterruptedException,");
+    }
+    else {
+        out += String::Format("!%d,", ec);
+    }
+}
+
+/** The thing a tag names: z is nothing at all. */
+static AutoPtr<IInterface> ThingWritten(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("z")) {
+        return AutoPtr<IInterface>(nullptr);
+    }
+    AutoPtr<IInterface> thing = Box(text.string());
+    return thing;
+}
+
+/** The gathering a tag names: z is a gathering that is not there. */
+static AutoPtr<ICollection> GatheringWritten(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("z")) {
+        return AutoPtr<ICollection>(nullptr);
+    }
+
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+
+    Integer from = 0;
+    while (from <= text.GetLength()) {
+        Integer comma = text.IndexOf(",", from);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        String one = text.Substring(from, comma);
+        if (one.GetLength() > 0) {
+            list->Add(ThingWritten(one).Get(), nullptr);
+        }
+        from = comma + 1;
+    }
+    AutoPtr<ICollection> gathering = ICollection::Probe(list);
+    return gathering;
+}
+
+/** What the walk hands out, written the way the table writes it. */
+static void AppendWalk(
+    /* [in] */ String& out,
+    /* [in] */ IIterator* walk)
+{
+    String said;
+    Boolean has = false;
+    while (SUCCEEDED(walk->HasNext(has)) && has) {
+        AutoPtr<IInterface> got;
+        if (FAILED(walk->Next(got))) {
+            break;
+        }
+        if (said.GetLength() > 0) {
+            said += String(" ");
+        }
+        said += TextOf(got);
+    }
+    out += (0 == said.GetLength()) ? String("~,") : (said + String(","));
+}
+
+/**
+ * What this queue answers for everything a row asks of it, written the way
+ * /home/xilong/hd8t/tmp/jprobe/LTQ57.java wrote what java answered, so that
+ * the two can be put next to each other. One thread asks everything and
+ * nothing is waited for: a hand over that nobody came for is asked for here
+ * only to be told that nobody came for it.
+ */
+static String WhatIsAskedOfAQueue(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<ITransferQueue> queue;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (0 == step.GetLength()) {
+            continue;
+        }
+
+        Boolean made = step.Equals("n") || step.StartsWith("nc:");
+        if (nullptr == queue.Get() && !made) {
+            // Nothing was made to ask: java answers a NullPointerException
+            // for every step of such a row.
+            AppendOutcome(out, como::core::E_NULL_POINTER_EXCEPTION);
+            continue;
+        }
+
+        String arg = step.Substring(step.IndexOf(":") + 1, step.GetLength());
+
+        if (made) {
+            queue = nullptr;
+            ECode ec;
+            if (step.Equals("n")) {
+                ec = CLinkedTransferQueue::New(
+                        IID_ITransferQueue, (IInterface**)&queue);
+            }
+            else {
+                AutoPtr<ICollection> given = GatheringWritten(arg);
+                ec = CLinkedTransferQueue::New(
+                        given, IID_ITransferQueue, (IInterface**)&queue);
+            }
+            if (nullptr == queue.Get() && NOERROR == ec) {
+                ec = como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("sz")) {
+            Integer howMany = -1;
+            ECode ec = ICollection::Probe(queue)->GetSize(howMany);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendHowMany(out, howMany);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = ICollection::Probe(queue)->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, empty);
+            }
+        }
+        else if (step.Equals("rc")) {
+            Integer capacity = -1;
+            ECode ec = IBlockingQueue::Probe(queue)->RemainingCapacity(capacity);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendHowMany(out, capacity);
+            }
+        }
+        else if (step.Equals("hw")) {
+            Boolean waiting = false;
+            ECode ec = queue->HasWaitingConsumer(waiting);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, waiting);
+            }
+        }
+        else if (step.Equals("wc")) {
+            Integer count = -1;
+            ECode ec = queue->GetWaitingConsumerCount(count);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendHowMany(out, count);
+            }
+        }
+
+        else if (step.StartsWith("a:")) {
+            Boolean changed = false;
+            ECode ec = IQueue::Probe(queue)->Add(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("o:")) {
+            Boolean changed = false;
+            ECode ec = IQueue::Probe(queue)->Offer(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("ot:")) {
+            Integer second = step.IndexOf(":", step.IndexOf(":") + 1);
+            String forHowLong = step.Substring(second + 1, step.GetLength());
+            Boolean changed = false;
+            ECode ec = IBlockingQueue::Probe(queue)->Offer(
+                    ThingWritten(step.Substring(
+                            step.IndexOf(":") + 1, second)).Get(),
+                    strtol(forHowLong.string(), nullptr, 10),
+                    NewMilliseconds(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("pu:")) {
+            AppendOutcome(out, IBlockingQueue::Probe(queue)->Put(
+                    ThingWritten(arg).Get()));
+        }
+        else if (step.StartsWith("tt:")) {
+            Boolean handed = false;
+            ECode ec = queue->TryTransfer(ThingWritten(arg).Get(), &handed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, handed);
+            }
+        }
+        else if (step.StartsWith("ttt:")) {
+            Integer second = step.IndexOf(":", step.IndexOf(":") + 1);
+            String forHowLong = step.Substring(second + 1, step.GetLength());
+            Boolean handed = false;
+            ECode ec = queue->TryTransfer(
+                    ThingWritten(step.Substring(
+                            step.IndexOf(":") + 1, second)).Get(),
+                    strtol(forHowLong.string(), nullptr, 10),
+                    NewMilliseconds(), &handed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, handed);
+            }
+        }
+
+        else if (step.Equals("p")) {
+            AutoPtr<IInterface> got;
+            ECode ec = IQueue::Probe(queue)->Poll(got);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.StartsWith("pt:")) {
+            AutoPtr<IInterface> got;
+            ECode ec = IBlockingQueue::Probe(queue)->Poll(
+                    strtol(arg.string(), nullptr, 10), NewMilliseconds(), got);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("k")) {
+            AutoPtr<IInterface> got;
+            ECode ec = IQueue::Probe(queue)->Peek(got);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("e")) {
+            AutoPtr<IInterface> got;
+            ECode ec = IQueue::Probe(queue)->Element(got);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+        else if (step.Equals("rm")) {
+            IInterface* taken = nullptr;
+            ECode ec = IQueue::Probe(queue)->Remove(&taken);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AutoPtr<IInterface> holder = taken;
+                if (nullptr != taken) {
+                    // The call handed its own reference over with the element.
+                    taken->Release();
+                }
+                AppendWhatCameOut(out, holder);
+            }
+        }
+        else if (step.StartsWith("r:")) {
+            Boolean changed = false;
+            ECode ec = ICollection::Probe(queue)->Remove(
+                    ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+
+        else if (step.StartsWith("c:")) {
+            Boolean there = false;
+            ECode ec = ICollection::Probe(queue)->Contains(
+                    ThingWritten(arg).Get(), there);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, there);
+            }
+        }
+        else if (step.Equals("cl")) {
+            AppendOutcome(out, ICollection::Probe(queue)->Clear());
+        }
+        else if (step.Equals("ta")) {
+            Array<IInterface*>* objs = nullptr;
+            ECode ec = ICollection::Probe(queue)->ToArray(&objs);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                String said;
+                if (nullptr != objs) {
+                    for (Integer i = 0; i < objs->GetLength(); i++) {
+                        if (said.GetLength() > 0) {
+                            said += String(" ");
+                        }
+                        said += TextOf((*objs)[i]);
+                    }
+                    delete objs;
+                }
+                out += (0 == said.GetLength()) ? String("~,") : (said + String(","));
+            }
+        }
+        else if (step.Equals("it")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = ICollection::Probe(queue)->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWalk(out, walk);
+            }
+        }
+        else if (step.Equals("ir") || step.Equals("iw")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = ICollection::Probe(queue)->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AutoPtr<IInterface> got;
+                ec = walk->Next(got);
+                if (FAILED(ec)) {
+                    AppendOutcome(out, ec);
+                }
+                else {
+                    ec = walk->Remove();
+                    if (FAILED(ec)) {
+                        AppendOutcome(out, ec);
+                    }
+                    else if (step.Equals("iw")) {
+                        // Taking out what was handed out twice is refused.
+                        AppendOutcome(out, walk->Remove());
+                    }
+                    else {
+                        out += String("-,");
+                    }
+                }
+            }
+        }
+
+        else if (step.Equals("dt") || step.StartsWith("dtm:")
+                || step.Equals("dts") || step.Equals("dtz")) {
+            AutoPtr<IArrayList> sink;
+            CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+            ICollection* into = ICollection::Probe(sink);
+            if (step.Equals("dts")) {
+                into = ICollection::Probe(queue);
+            }
+            else if (step.Equals("dtz")) {
+                into = nullptr;
+            }
+
+            Integer number = -1;
+            ECode ec;
+            if (step.StartsWith("dtm:")) {
+                ec = IBlockingQueue::Probe(queue)->DrainTo(
+                        into, strtol(arg.string(), nullptr, 10), &number);
+            }
+            else {
+                ec = IBlockingQueue::Probe(queue)->DrainTo(into, &number);
+            }
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendHowMany(out, number);
+            }
+        }
+
+        else if (step.StartsWith("ad:")) {
+            Boolean changed = false;
+            ECode ec = ICollection::Probe(queue)->AddAll(
+                    GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.Equals("adz")) {
+            Boolean changed = false;
+            AppendOutcome(out, ICollection::Probe(queue)->AddAll(
+                    nullptr, &changed));
+        }
+        else if (step.Equals("ads")) {
+            Boolean changed = false;
+            AppendOutcome(out, ICollection::Probe(queue)->AddAll(
+                    ICollection::Probe(queue), &changed));
+        }
+        else if (step.StartsWith("ca:")) {
+            Boolean there = false;
+            ECode ec = ICollection::Probe(queue)->ContainsAll(
+                    GatheringWritten(arg), there);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, there);
+            }
+        }
+        else if (step.StartsWith("ra:")) {
+            Boolean changed = false;
+            ECode ec = ICollection::Probe(queue)->RemoveAll(
+                    GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("rt:")) {
+            Boolean changed = false;
+            ECode ec = ICollection::Probe(queue)->RetainAll(
+                    GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.Equals("rz")) {
+            Boolean changed = false;
+            AppendOutcome(out, ICollection::Probe(queue)->RemoveAll(
+                    nullptr, &changed));
+        }
+
+        else if (step.Equals("i")) {
+            AutoPtr<como::core::IThread> self;
+            ECode ec = Thread::GetCurrentThread(&self);
+            if (SUCCEEDED(ec) && (nullptr != self)) {
+                ec = self->Interrupt();
+            }
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                out += String("-,");
+            }
+        }
+        else if (step.Equals("ic")) {
+            // Asked without taking the interrupt away: java's isInterrupted
+            // leaves it standing, and this table asks it more than once.
+            AutoPtr<como::core::IThread> self;
+            Boolean standing = false;
+            ECode ec = Thread::GetCurrentThread(&self);
+            if (SUCCEEDED(ec) && (nullptr != self)) {
+                ec = self->IsInterrupted(standing);
+            }
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, standing);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/**
+ * Every row of what java answered for a queue a thread may hand an element
+ * straight over to, /home/xilong/hd8t/tmp/jprobe/ltq57.txt, asked of this one.
+ * The row is written before the bar, what java answered after it.
+ */
+TEST(CLinkedTransferQueueTest, WhatJavaAnswersOfAQueueThatHandsOneOver)
+{
+    static const char* LTQ_ROWS[] = {
+    "n;sz;ie;rc;hw;wc|-,0,true,2147483647,false,0,",
+    "n;p;k;sz;ta;it|-,~,~,0,~,~,",
+    "n;e;rm|-,!NoSuchElementException,!NoSuchElementException,",
+    "n;c:1;r:1;cl;sz|-,false,false,-,0,",
+    "n;a:1;sz;ta|-,true,1,1,",
+    "n;o:1;sz;ta|-,true,1,1,",
+    "n;pu:1;sz;ta|-,-,1,1,",
+    "n;ot:1:0;sz;ta|-,true,1,1,",
+    "n;ot:1:10;sz;ta|-,true,1,1,",
+    "n;ot:1:-5;sz;ta|-,true,1,1,",
+    "n;a:1;a:2;a:3;ta;k;sz;p;sz;k;ta|-,true,true,true,1 2 3,1,3,1,2,2,2 3,",
+    "n;pu:1;pu:2;k;k;sz;p;p;p;sz|-,-,-,1,1,2,1,2,~,0,",
+    "n;tt:1;sz;ta;hw;wc|-,false,0,~,false,0,",
+    "n;ttt:1:0;sz;ta|-,false,0,~,",
+    "n;ttt:1:10;sz;ta|-,false,0,~,",
+    "n;ttt:1:-5;sz;ta|-,false,0,~,",
+    "n;a:1;tt:2;sz;ta|-,true,false,1,1,",
+    "n;hw;wc;sz|-,false,0,0,",
+    "n;a:1;a:2;p;p;p;sz|-,true,true,1,2,~,0,",
+    "n;a:1;a:2;pt:0;sz|-,true,true,1,1,",
+    "n;a:1;a:2;pt:10;sz|-,true,true,1,1,",
+    "n;pt:10;sz|-,~,0,",
+    "n;pt:0;sz|-,~,0,",
+    "n;pt:-5;sz|-,~,0,",
+    "n;a:1;a:2;e;k;rm;rm;sz|-,true,true,1,1,1,2,0,",
+    "n;a:1;a:2;rm;rm;rm;sz|-,true,true,1,2,!NoSuchElementException,0,",
+    "n;a:z|-,!NullPointerException,",
+    "n;o:z|-,!NullPointerException,",
+    "n;pu:z|-,!NullPointerException,",
+    "n;ot:z:10|-,!NullPointerException,",
+    "n;tt:z|-,!NullPointerException,",
+    "n;ttt:z:10|-,!NullPointerException,",
+    "n;c:z|-,false,",
+    "n;r:z|-,false,",
+    "n;a:1;r:z;ta|-,true,false,1,",
+    "n;a:x;a:y;a:x;a:w;a:x;r:x;ta;sz|-,true,true,true,true,true,true,y x w x,4,",
+    "n;a:x;a:y;a:x;a:w;a:x;r:q;ta|-,true,true,true,true,true,false,x y x w x,",
+    "n;r:1;sz|-,false,0,",
+    "nc:1,2;sz;ta|-,2,1 2,",
+    "nc:;sz;ie;ta|-,0,true,~,",
+    "nc:z;sz|!NullPointerException,!NullPointerException,",
+    "nc:1,z;sz|!NullPointerException,!NullPointerException,",
+    "n;ad:1,2;sz;ta|-,true,2,1 2,",
+    "n;a:1;ad:2,3;ta;sz|-,true,true,1 2 3,3,",
+    "n;ad:;sz;ta|-,false,0,~,",
+    "n;adz|-,!NullPointerException,",
+    "n;a:1;ads;ta;sz|-,true,!IllegalArgumentException,1,1,",
+    "n;a:1;ad:z;ta|-,true,!NullPointerException,1,",
+    "n;a:1;a:2;a:3;ca:1,2;sz|-,true,true,true,true,3,",
+    "n;a:1;a:2;a:3;ca:1,9;sz|-,true,true,true,false,3,",
+    "n;a:1;a:2;a:3;ca:;sz|-,true,true,true,true,3,",
+    "n;a:1;a:2;a:3;ra:1,2;ta;sz|-,true,true,true,true,3,1,",
+    "n;a:1;a:2;a:3;ra:9;ta;sz|-,true,true,true,false,1 2 3,3,",
+    "n;a:1;a:2;a:3;ra:;ta;sz|-,true,true,true,false,1 2 3,3,",
+    "n;a:1;a:2;a:3;rz;ta|-,true,true,true,!NullPointerException,1 2 3,",
+    "n;a:1;a:2;a:3;rt:1,2;ta;sz|-,true,true,true,true,1 2,2,",
+    "n;a:1;a:2;a:3;rt:;ta;sz|-,true,true,true,true,~,0,",
+    "n;a:1;a:2;a:3;rt:1;ta;sz|-,true,true,true,true,1,1,",
+    "n;dt;sz;ta|-,0,0,~,",
+    "n;a:1;a:2;a:3;dt;sz;ie;ta|-,true,true,true,3,0,true,~,",
+    "n;a:1;a:2;a:3;dtm:2;sz;ta|-,true,true,true,2,1,3,",
+    "n;a:1;a:2;a:3;dtm:0;sz;ta|-,true,true,true,0,3,1 2 3,",
+    "n;a:1;a:2;a:3;dtm:-1;sz;ta|-,true,true,true,0,3,1 2 3,",
+    "n;a:1;a:2;a:3;dtm:9;sz;ta|-,true,true,true,3,0,~,",
+    "n;a:1;a:2;dts;ta;sz|-,true,true,!IllegalArgumentException,1 2,2,",
+    "n;a:1;a:2;dtz;ta|-,true,true,!NullPointerException,1 2,",
+    "n;a:1;a:2;a:3;it;ta|-,true,true,true,1 2 3,1 2 3,",
+    "n;a:1;a:2;a:3;ir;ta;sz|-,true,true,true,-,2 3,2,",
+    "n;a:1;a:2;a:3;iw;ta|-,true,true,true,!IllegalStateException,2 3,",
+    "n;ir|-,!NoSuchElementException,",
+    "n;a:1;a:2;cl;sz;ie;ta;it|-,true,true,-,0,true,~,~,",
+    "n;a:1;a:2;cl;p;k;sz|-,true,true,-,~,~,0,",
+    "n;a:1;a:2;cl;e;rm;sz|-,true,true,-,!NoSuchElementException,!NoSuchElementException,0,",
+    "n;a:1;a:2;cl;a:3;ta;sz|-,true,true,-,true,3,1,",
+    "n;i;p;ic;sz|-,-,~,true,0,",
+    "n;i;k;ic;sz|-,-,~,true,0,",
+    "n;i;a:1;o:1;ic;sz;ta|-,-,true,true,true,2,1 1,",
+    "n;a:1;i;p;ic;ta|-,true,-,1,true,~,",
+    "n;i;pt:10;ic;sz|-,-,!InterruptedException,false,0,",
+    "n;i;tt:1;ic;sz;ta|-,-,false,true,0,~,",
+    "n;i;ttt:1:10;ic;sz;ta|-,-,!InterruptedException,false,0,~,",
+    "n;i;e;rm;ic;sz|-,-,!NoSuchElementException,!NoSuchElementException,true,0,",
+    "n;i;dt;ic;sz|-,-,0,true,0,",
+    };
+
+    for (size_t i = 0; i < sizeof(LTQ_ROWS) / sizeof(LTQ_ROWS[0]); i++) {
+        String row(LTQ_ROWS[i]);
+        Integer bar = row.IndexOf("|");
+        ASSERT_TRUE(bar >= 0) << "a row is a question and what java answered";
+
+        String asked = row.Substring(0, bar);
+        String want = row.Substring(bar + 1, row.GetLength());
+        String got = WhatIsAskedOfAQueue(asked.string());
+        EXPECT_STREQ(want.string(), got.string())
+                << "row: " << LTQ_ROWS[i];
+    }
+
+    // An interrupt left standing would be there for whatever is asked next.
+    Thread::Interrupted();
 }
 
 ECode Main(Array<String>& args)

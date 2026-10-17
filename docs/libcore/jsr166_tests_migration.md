@@ -132,7 +132,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 |---|---:|---|---:|---:|---|
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
 | ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 56 | 已迁移并通过（3 例不适用） |
-| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
+| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 14（13 → 14） | 43 | 已迁移并通过（4 例不适用） |
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
@@ -281,18 +281,19 @@ java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentL
 换一头之后顺序正好没变。补了 8 行（「先按一头放两个、再用 `o:` 放」这一类）才转红。
 **凡是「两个叫法其实是同一件事」的地方，表里都要有把它们摆在一起的几行。**
 
-### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 42，不适用 4，未覆盖 10）
+### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 43，不适用 4，未覆盖 9）
 
 不适用：`testSerialization`（COMO 这一族没有序列化）、`testToArray1_BadArg`
 （要 `toArray(T[])`，这个队列只按自己造的数组回答）、`testOfferInExecutor` 与
 `testPollInExecutor`（这棵树没有 Executor）。
 
-未覆盖：`testAddAllSelf`（把队列自己加进自己）、`testRemoveElementAndAdd`、
-`testDrainToWithActivePut`（一边放一边倒）、构造器与迭代器的几种组合。
+未覆盖：`testRemoveElementAndAdd`、`testDrainToWithActivePut`（一边放一边倒）、
+构造器与迭代器的几种组合。（`testAddAllSelf` 已由 §6.25 那张真值表的
+`n;a:1;ads;ta;sz` 一行覆盖。）
 `testWeaklyConsistentIteration` 的严格形态写不出来：这里走一遍是「要迭代器那一刻的
 整份拷贝」，比 java 的弱一致性更强。
 
-13 例自写（`/home/xilong/hd8t/tmp/jprobe/St5.java`、St6.java、St7.java 上先跑过
+14 例自写（`/home/xilong/hd8t/tmp/jprobe/St5.java`、St6.java、St7.java 上先跑过
 JDK）：空的时候各答什么、放进去从不等（无界，一万次照收）、空句柄一律被拒（但
 「有没有空句柄」与「把空句柄取走」答 false 不算错 —— java 如此，与
 `ConcurrentLinkedDeque` 那边相反）、交给正等着的那条线程（不进队列）、没人等的时
@@ -1770,6 +1771,45 @@ size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr ==
 **下一轮候选**：`CLinkedTransferQueue`（§4.7，56 → 迁 42，13 例；`transfer` 要等一条
 线程来接，真值面比这一个窄）、`CExecutors`（jsr166 `ExecutorsTest` 32，这一边只有三个
 静态方法）、`CConcurrentHashMap` 的 Java 8 那一半。
+
+### 6.25 这一轮：`CLinkedTransferQueue`，83 行真值逐条相同
+
+**没有抓到缺陷**。`testLinkedTransferQueue` 14/14（13 → 14），新加的那一例是
+`WhatJavaAnswersOfAQueueThatHandsOneOver`（真值 `/home/xilong/hd8t/tmp/jprobe/ltq57.txt`，
+83 行，一行一串操作，§4.7 有这一张表覆盖了什么）。
+
+**这一张表补上了 §4.7 里「未覆盖」的一条**：`testAddAllSelf`（把队列自己加进自己）——
+表里 `n;a:1;ads;ta;sz` 那一行就是它，`AbstractQueue::AddAll` 本来就有那句拒自己的检查。
+
+**真值面比 `ConcurrentLinkedDeque` 那一张还宽一点**：这个队列放进去一律不等（无界），
+所以 `put` / `add` / `offer` 单线程全能问；要等的是 `transfer` 与 `take`，表里一步也
+没问它们（那几个由既有的 `HandingOneOver...` 与 `AHandOver...` 那四例守着）。
+**「没人来接」的那一族是这张表的重点**：`ttt:1:10`（没人来，等满时间）之后队列里一个
+也不留 —— 东西被**取回去**了，java 的说明里没写这一句，是第十六批在 JDK 上量出来的。
+
+**变异 22 组，18 组转红 + 3 组跑到永远 + 2 组等价**（`/home/xilong/hd8t/tmp/mut58.py`，
+其中一组改在 `AbstractQueue.cpp`）。跑到永远的三组：`dts`（倒进自己）不再被拒，以及
+`TryTransfer` 与 `Poll` 里那句 `nanos > 0 ? nanos : 0` 不再把不是正数的时间夹成 0 ——
+负时间于是落进「一直等」，正是第三十八至四十批在另外三个类上修过的同一族毛病，这一边
+本来就是对的。**等价的两组**：(1) `HasWaitingConsumer` 一律答没人等 —— 这张表每条都是
+一条线程走完，从来没有人等过，`hw` / `wc` 两列恒为 false / 0（这两问由既有的
+`HowManyThreadsAreWaitingForOne` 那条多线程用例守着）；(2) 构造器不查集合是空 —— 底下
+`AbstractQueue::AddAll` 还有一层（「防御性检查，底下还有一层」第四次遇到）。
+
+**两个写这张表的坑**：(1) `dtm:N` 这类带参数的步骤要用 `StartsWith("dtm:")` 而不是
+`Equals("dtm")` —— 第一版写错，`dtm` 那 4 行整族答 `!UnknownStep`。(2) `rm`（把队头
+取出来）在 `IQueue` 上是 `[out] IInterface**`，它交的是**它自己的那一份引用**
+（`x.MoveTo(head)`），接住之后要把那一份还回去。
+
+**一条 java 事实**：`poll()`（不带时间）完全不管中断，而 `poll(时间)` 与
+`tryTransfer(时间)` 都是进门先问中断 —— 与第四十五批 DelayQueue 那一族同形；
+`tryTransfer`（不带时间）也不管中断，它压根不等。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3130** 例（上一轮 3129，
+正好 +1）。
+
+**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CConcurrentHashMap` 的
+Java 8 那一半、`CLinkedBlockingQueue` 的有界变体。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
