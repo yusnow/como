@@ -317,6 +317,12 @@ private:
     void LetGoOf(
         /* [in] */ std::thread* mine);
 
+    /**
+     * Waits for the threads that have said they are going, and lets go of what
+     * they handed over. The mutex is held by the caller.
+     */
+    void SeeHomeThoseThatHaveGone();
+
 
 private:
     std::mutex mMutex;
@@ -329,6 +335,13 @@ private:
      * it grew.
      */
     std::deque<std::unique_ptr<std::thread>> mThreads;
+
+    /**
+     * What the threads that have gone handed over, so that somebody may see
+     * them home. Waited for by whoever makes a thread next, and by this one
+     * when it is let go of.
+     */
+    std::vector<std::thread> mGone;
 
     Integer mCorePoolSize;
     Integer mMaximumPoolSize;

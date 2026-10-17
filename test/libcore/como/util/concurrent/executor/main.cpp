@@ -34,12 +34,24 @@
 #include "como.util.concurrent.CTimeUnit.h"
 #include "como.util.concurrent.CLinkedBlockingQueue.h"
 #include "como.util.concurrent.IBlockingQueue.h"
+#include "como.util.concurrent.IThreadPoolExecutor.h"
+#include "como.util.concurrent.IRejectedExecutionHandler.h"
+#include "como.util.concurrent.CAbortPolicy.h"
+#include "como.util.concurrent.CCallerRunsPolicy.h"
+#include "como.util.concurrent.CDiscardPolicy.h"
+#include "como.util.concurrent.CDiscardOldestPolicy.h"
+
 #include "como.core.IInteger.h"
 #include "como.core.IRunnable.h"
+#include "como.util.ICollection.h"
 #include <comosp.h>
 #include <test/gtest.h>
 
 #include <atomic>
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <condition_variable>
 #include <thread>
 #include <mutex>
@@ -59,7 +71,17 @@ using como::util::concurrent::CTimeUnit;
 using como::util::concurrent::CThreadPoolExecutor;
 using como::util::concurrent::ExecutorsStatic::Class;
 using como::util::concurrent::ExecutorsStatic::IID_Class;
+using como::util::concurrent::CAbortPolicy;
+using como::util::concurrent::CCallerRunsPolicy;
+using como::util::concurrent::CDiscardOldestPolicy;
+using como::util::concurrent::CDiscardPolicy;
 using como::util::concurrent::IBlockingQueue;
+using como::util::concurrent::IID_IRejectedExecutionHandler;
+using como::util::concurrent::IID_IThreadPoolExecutor;
+using como::util::concurrent::IRejectedExecutionHandler;
+using como::util::concurrent::IThreadPoolExecutor;
+using como::util::ICollection;
+
 using como::util::concurrent::IID_IBlockingQueue;
 using como::util::concurrent::IID_IExecutorService;
 using como::util::concurrent::IID_IFuture;
@@ -628,6 +650,736 @@ TEST(ExecutorTest, ManyBodiesHandedInAtOnceAreAllRunOnceEach)
     EXPECT_EQ(MANY, Body::sRuns.load());
     EXPECT_EQ(0, Body::sInside.load());
     EXPECT_LE(Body::sMostInside.load(), 4);
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+//-------------------------------------------------------------------------
+
+/**
+ * A body that counts its own runs, so that two bodies handed to the same pool
+ * can be told apart: whether the one that was taken out was run, and whether
+ * the one taken in its place was.
+ */
+class Counted
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    Counted(
+        /* [in] */ std::atomic<Integer>* runs)
+        : mRuns(runs)
+    {}
+
+    ECode Run() override
+    {
+        if (nullptr != mRuns) {
+            (*mRuns)++;
+        }
+        return NOERROR;
+    }
+
+private:
+    std::atomic<Integer>* mRuns;
+};
+
+COMO_INTERFACE_IMPL_1(Counted, Runnable, IRunnable);
+
+/**
+ * How many threads this process has, counted in /proc/self/task. A pool that
+ * has been told to stop and that has said it is finished must have no thread
+ * of its own left going: this is how the test below asks whether the ones it
+ * made were seen home or left to find their own way out.
+ */
+static Long HowManyThreadsThisProcessHas()
+{
+    DIR* tasks = opendir("/proc/self/task");
+    if (nullptr == tasks) {
+        return -1;
+    }
+    Long count = 0;
+    struct dirent* entry = nullptr;
+    while (nullptr != (entry = readdir(tasks))) {
+        if ('.' != entry->d_name[0]) {
+            count++;
+        }
+    }
+    closedir(tasks);
+    return count;
+}
+
+/**
+ * Waits for this process to have wanted threads, and answers how many it came
+ * to. A thread that has been let go of does not vanish the moment it is told
+ * to, so a count taken at once is not an answer to whether it is gone.
+ */
+static Long WaitedForThisManyThreadsInTheProcess(
+    /* [in] */ Long wanted)
+{
+    Long count = -1;
+    for (Integer tries = 0; tries < 1000; tries++) {
+        count = HowManyThreadsThisProcessHas();
+        if (count == wanted) {
+            return count;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    return count;
+}
+
+/**
+ * Waits for how many threads a pool has to come to wanted, and answers what
+ * it came to. Numbers like these are not standing still, so this test waits
+ * for the one it wants rather than asking once and hoping.
+ */
+static Integer WaitedForThisManyThreads(
+    /* [in] */ IThreadPoolExecutor* face,
+    /* [in] */ Integer wanted)
+{
+    Integer size = -1;
+    for (Integer tries = 0; tries < 2000; tries++) {
+        if (SUCCEEDED(face->GetPoolSize(size)) && size == wanted) {
+            return size;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    face->GetPoolSize(size);
+    return size;
+}
+
+/**
+ * Waits for how many of a pool's threads are busy to come to wanted, and
+ * answers what it came to.
+ */
+static Integer WaitedForThisManyBusy(
+    /* [in] */ IThreadPoolExecutor* face,
+    /* [in] */ Integer wanted)
+{
+    Integer busy = -1;
+    for (Integer tries = 0; tries < 2000; tries++) {
+        if (SUCCEEDED(face->GetActiveCount(busy)) && busy == wanted) {
+            return busy;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    face->GetActiveCount(busy);
+    return busy;
+}
+
+//-------------------------------------------------------------------------
+
+/**
+ * What a pool says about itself: how many threads it keeps and may make, how
+ * many it has, how many of them are busy, the most it ever had, how much work
+ * it has been handed and how much of it is done, and the queue it holds the
+ * waiting work in. The counterparts of what java calls getCorePoolSize,
+ * getPoolSize, getActiveCount, getLargestPoolSize, getTaskCount,
+ * getCompletedTaskCount and getQueue.
+ */
+TEST(ExecutorTest, WhatAPoolSaysAboutItself)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(2, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Integer core = -1;
+    Integer most = -1;
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(core));
+    EXPECT_EQ(2, core);
+    EXPECT_EQ(NOERROR, face->GetMaximumPoolSize(most));
+    EXPECT_EQ(2, most);
+
+    // Nothing handed in yet: no thread, and nothing run.
+    Integer size = -1;
+    Integer busy = -1;
+    Integer largest = -1;
+    Long tasks = -1;
+    Long done = -1;
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(0, size);
+    EXPECT_EQ(NOERROR, face->GetActiveCount(busy));
+    EXPECT_EQ(0, busy);
+    EXPECT_EQ(NOERROR, face->GetLargestPoolSize(largest));
+    EXPECT_EQ(0, largest);
+    EXPECT_EQ(NOERROR, face->GetTaskCount(tasks));
+    EXPECT_EQ(0, tasks);
+    EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
+    EXPECT_EQ(0, done);
+
+    AutoPtr<IBlockingQueue> queue;
+    EXPECT_EQ(NOERROR, face->GetQueue(queue));
+    ASSERT_NE(nullptr, queue.Get());
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue)->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // Four bodies of 200 ms: two being run and two waiting.
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<IFuture> futures[4];
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<Body> body = new Body(200);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), futures[i]));
+    }
+    EXPECT_EQ(2, WaitedForThisManyBusy(face, 2)) << "a pool of two runs two at once";
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(2, size);
+    EXPECT_EQ(NOERROR, face->GetTaskCount(tasks));
+    EXPECT_EQ(4, tasks) << "two being run and two waiting";
+
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(4, Body::sRuns.load());
+    EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
+    EXPECT_EQ(4, done);
+    EXPECT_EQ(NOERROR, face->GetActiveCount(busy));
+    EXPECT_EQ(0, busy);
+    EXPECT_EQ(NOERROR, face->GetLargestPoolSize(largest));
+    EXPECT_EQ(2, largest) << "the most it ever had, which it keeps";
+    EXPECT_EQ(NOERROR, face->GetTaskCount(tasks));
+    EXPECT_EQ(4, tasks);
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * What is refused when the number of threads is changed: fewer than none, more
+ * threads kept than may be made, and fewer that may be made than are kept.
+ */
+TEST(ExecutorTest, WhatIsRefusedWhenItsSizeIsChanged)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(2, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetCorePoolSize(-1));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetCorePoolSize(4))
+            << "more than it may make";
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(0));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(-3));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(1))
+            << "fewer than it keeps";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, face->SetCorePoolSize(1));
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(size));
+    EXPECT_EQ(1, size);
+    EXPECT_EQ(NOERROR, face->SetMaximumPoolSize(3));
+    EXPECT_EQ(NOERROR, face->GetMaximumPoolSize(size));
+    EXPECT_EQ(3, size);
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * How long a thread with nothing to do is kept, and what is refused when it is
+ * set: a time that is negative, and no way of counting it at all.
+ */
+TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 5, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Long kept = -1;
+    EXPECT_EQ(NOERROR, face->GetKeepAliveTime(seconds(), kept));
+    EXPECT_EQ(5, kept);
+    EXPECT_EQ(NOERROR, face->GetKeepAliveTime(NewMilliseconds(), kept));
+    EXPECT_EQ(5000, kept) << "the same while, counted another way";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            face->GetKeepAliveTime(nullptr, kept));
+
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            face->SetKeepAliveTime(-1, seconds()));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            face->SetKeepAliveTime(1, nullptr));
+
+    EXPECT_EQ(NOERROR, face->SetKeepAliveTime(2, seconds()));
+    EXPECT_EQ(NOERROR, face->GetKeepAliveTime(seconds(), kept));
+    EXPECT_EQ(2, kept);
+    EXPECT_EQ(NOERROR, face->GetKeepAliveTime(NewMilliseconds(), kept));
+    EXPECT_EQ(2000, kept);
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Whether the threads a pool keeps may be let go too, when they have had
+ * nothing to do for as long as a thread is kept: not by default, and not when
+ * there is no time to judge them by.
+ */
+TEST(ExecutorTest, LettingTheThreadsItKeepsGoToo)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 0, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Boolean allowed = true;
+    EXPECT_EQ(NOERROR, face->AllowsCoreThreadTimeOut(allowed));
+    EXPECT_FALSE(allowed);
+    // There being no time to judge them by, it could not keep such a promise.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->AllowCoreThreadTimeOut(true));
+
+    EXPECT_EQ(NOERROR, face->SetKeepAliveTime(30, NewMilliseconds()));
+    EXPECT_EQ(NOERROR, face->AllowCoreThreadTimeOut(true));
+    EXPECT_EQ(NOERROR, face->AllowsCoreThreadTimeOut(allowed));
+    EXPECT_TRUE(allowed);
+
+    // And so the one thread it keeps is let go once it has nothing to do,
+    // which is the whole of what being allowed to means.
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> body = new Body();
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, future->Get(result));
+    EXPECT_EQ(1, Body::sRuns.load());
+    EXPECT_EQ(0, WaitedForThisManyThreads(face, 0))
+            << "the thread it keeps is let go too";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Threads made before there is work for them, so that one is ready for the
+ * next body handed in. What java calls prestartCoreThread and
+ * prestartAllCoreThreads.
+ */
+TEST(ExecutorTest, ThreadsMadeBeforehand)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(3, 3, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Integer size = -1;
+    Boolean started = false;
+    EXPECT_EQ(NOERROR, face->PrestartCoreThread(&started));
+    EXPECT_TRUE(started);
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(1, size);
+
+    Integer made = 0;
+    EXPECT_EQ(NOERROR, face->PrestartAllCoreThreads(&made));
+    EXPECT_EQ(2, made);
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(3, size);
+
+    // As many as it keeps already: none more is made.
+    EXPECT_EQ(NOERROR, face->PrestartCoreThread(&started));
+    EXPECT_FALSE(started);
+    EXPECT_EQ(NOERROR, face->PrestartAllCoreThreads(&made));
+    EXPECT_EQ(0, made);
+
+    // One that has been told to stop makes none either.
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    EXPECT_EQ(NOERROR, face->PrestartCoreThread(&started));
+    EXPECT_FALSE(started);
+
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A body taken out of the queue before its turn comes is not run, and one that
+ * was never handed in, or that has already been taken out, was not there to be
+ * taken out. What java calls remove(Runnable).
+ */
+TEST(ExecutorTest, TakingABodyOutBeforeItIsRun)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    std::atomic<Integer> runs(0);
+    AutoPtr<Counted> body = new Counted(&runs);
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    Boolean removed = false;
+    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(body).Get(), &removed));
+    EXPECT_TRUE(removed);
+
+    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(body).Get(), &removed));
+    EXPECT_FALSE(removed) << "it was taken out once already";
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, face->Remove(nullptr, &removed));
+
+    AutoPtr<Counted> elsewhere = new Counted(&runs);
+    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(elsewhere).Get(), &removed));
+    EXPECT_FALSE(removed) << "one that was never handed in";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+    EXPECT_EQ(0, runs.load()) << "a body taken out before its turn is not run";
+}
+
+/**
+ * What purge takes out: the bodies that were stopped before their turn came,
+ * and only those. What java calls purge.
+ */
+TEST(ExecutorTest, WhatPurgeTakesOut)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    std::atomic<Integer> stoppedRuns(0);
+    std::atomic<Integer> keptRuns(0);
+    AutoPtr<Counted> stopped = new Counted(&stoppedRuns);
+    AutoPtr<Counted> kept = new Counted(&keptRuns);
+    AutoPtr<IFuture> stoppedFuture;
+    AutoPtr<IFuture> keptFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(stopped).Get(), stoppedFuture));
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(kept).Get(), keptFuture));
+
+    Boolean cancelled = false;
+    ASSERT_EQ(NOERROR, stoppedFuture->Cancel(false, &cancelled));
+    EXPECT_TRUE(cancelled);
+
+    ASSERT_EQ(NOERROR, face->Purge());
+
+    Integer waiting = -1;
+    AutoPtr<IBlockingQueue> queue;
+    ASSERT_EQ(NOERROR, face->GetQueue(queue));
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(waiting));
+    EXPECT_EQ(1, waiting) << "the one that was stopped is gone, the other stays";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+    EXPECT_EQ(0, stoppedRuns.load());
+    EXPECT_EQ(1, keptRuns.load());
+}
+
+/**
+ * What a pool does with a body it cannot take in, which is what the four ways
+ * of refusing say: let the caller know, run it there and then, drop it without
+ * a word, or drop the one that has waited longest and take this one in its
+ * place.
+ */
+TEST(ExecutorTest, WhatIsDoneWithABodyItCannotTakeIn)
+{
+    // Room for one, and one thread: the second body handed in has nowhere to
+    // go and nobody to run it.
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    AutoPtr<IRejectedExecutionHandler> handler;
+    EXPECT_EQ(NOERROR, face->GetRejectedExecutionHandler(handler));
+    ASSERT_NE(nullptr, handler.Get()) << "one that refuses is what it is made with";
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            face->SetRejectedExecutionHandler(nullptr));
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    std::atomic<Integer> firstRuns(0);
+    std::atomic<Integer> secondRuns(0);
+    std::atomic<Integer> thirdRuns(0);
+    std::atomic<Integer> fourthRuns(0);
+    AutoPtr<Counted> first = new Counted(&firstRuns);
+    AutoPtr<Counted> second = new Counted(&secondRuns);
+    AutoPtr<Counted> third = new Counted(&thirdRuns);
+    AutoPtr<Counted> fourth = new Counted(&fourthRuns);
+
+    AutoPtr<IFuture> futures[4];
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(first).Get(), futures[0]));
+
+    // What it is made with lets the caller know.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+            pool->Submit(ObjectOf(second).Get(), futures[1]));
+    EXPECT_TRUE(nullptr == futures[1].Get()) << "nothing is answered for it";
+
+    // Dropped without a word, and answered as though it had gone in.
+    AutoPtr<IRejectedExecutionHandler> dropper;
+    ASSERT_EQ(NOERROR, CDiscardPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&dropper));
+    ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(dropper));
+    EXPECT_EQ(NOERROR, pool->Submit(ObjectOf(second).Get(), futures[1]));
+
+    // The one that has waited longest is dropped to make room.
+    AutoPtr<IRejectedExecutionHandler> oldestFirst;
+    ASSERT_EQ(NOERROR, CDiscardOldestPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&oldestFirst));
+    ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(oldestFirst));
+    EXPECT_EQ(NOERROR, pool->Submit(ObjectOf(third).Get(), futures[2]));
+
+    // Run there and then, on the thread that handed it in.
+    AutoPtr<IRejectedExecutionHandler> onThisThread;
+    ASSERT_EQ(NOERROR, CCallerRunsPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&onThisThread));
+    ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(onThisThread));
+    EXPECT_EQ(NOERROR, pool->Submit(ObjectOf(fourth).Get(), futures[3]));
+    EXPECT_EQ(1, fourthRuns.load()) << "run here, before the call answered";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    EXPECT_EQ(0, firstRuns.load()) << "dropped to make room for another";
+    EXPECT_EQ(0, secondRuns.load()) << "dropped without a word";
+    EXPECT_EQ(1, thirdRuns.load()) << "taken in the place of the one dropped";
+    EXPECT_EQ(1, fourthRuns.load());
+}
+
+/**
+ * A pool that has been told to stop leaves what is handed to it to the handler
+ * as well: the one that refuses still refuses, and the one that drops lets the
+ * call be answered as though it had gone in - which is the only place the two
+ * can be told apart.
+ */
+TEST(ExecutorTest, WhatIsHandedToAPoolThatHasBeenToldToStopIsLeftToTheHandler)
+{
+    AutoPtr<IExecutorService> refusing;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, refusing));
+    EXPECT_EQ(NOERROR, refusing->Shutdown());
+
+    std::atomic<Integer> refusedRuns(0);
+    AutoPtr<Counted> refused = new Counted(&refusedRuns);
+    AutoPtr<IFuture> future;
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+            refusing->Submit(ObjectOf(refused).Get(), future));
+
+    AutoPtr<IExecutorService> dropping;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, dropping));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(dropping);
+    ASSERT_NE(nullptr, face.Get());
+    AutoPtr<IRejectedExecutionHandler> dropper;
+    ASSERT_EQ(NOERROR, CDiscardPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&dropper));
+    ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(dropper));
+    EXPECT_EQ(NOERROR, dropping->Shutdown());
+
+    std::atomic<Integer> droppedRuns(0);
+    AutoPtr<Counted> dropped = new Counted(&droppedRuns);
+    AutoPtr<IFuture> notMade;
+    EXPECT_EQ(NOERROR, dropping->Submit(ObjectOf(dropped).Get(), notMade))
+            << "dropped, not refused";
+
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, refusing->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+    terminated = false;
+    EXPECT_EQ(NOERROR, dropping->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+    EXPECT_EQ(0, refusedRuns.load());
+    EXPECT_EQ(0, droppedRuns.load());
+}
+
+/**
+ * Makes and lets go of many threads: a pool that keeps none makes one for each
+ * thing handed in and lets it go again soon after.
+ */
+static void SeeManyThreadsComeAndGo()
+{
+    const Integer MANY = 200;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(0, MANY, 1, NewMilliseconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[MANY];
+    AutoPtr<IFuture> futures[MANY];
+    for (Integer i = 0; i < MANY; i++) {
+        bodies[i] = new Body();
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < MANY; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(MANY, Body::sRuns.load());
+    EXPECT_EQ(0, WaitedForThisManyThreads(face, 0))
+            << "a pool that keeps none lets them all go";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Threads that come and go leave nothing behind: a pool that has been told to
+ * stop has no thread of its own going any more, and a pool that keeps threads
+ * really has them while it does.
+ *
+ * How much room this process has been given was tried as the measure of this
+ * and does not answer: a process that has made two hundred threads keeps a
+ * mark of some hundreds of megabytes - the rooms the memory giver keeps for
+ * itself, sixty-four megabytes at a time - and two hundred seen home and two
+ * hundred left to find their own way out came out within one another's reach
+ * of each other every time it was asked. What does answer is how many threads
+ * this process has, counted in /proc/self/task.
+ */
+TEST(ExecutorTest, ThreadsThatComeAndGoLeaveNothingBehind)
+{
+    Long threadsBefore = HowManyThreadsThisProcessHas();
+    ASSERT_LT(0, threadsBefore);
+
+    // Two hundred made and let go again: the pool keeps none, so when it has
+    // been told to stop none of them is left going.
+    SeeManyThreadsComeAndGo();
+    Long afterComingAndGoing = WaitedForThisManyThreadsInTheProcess(threadsBefore);
+    EXPECT_EQ(threadsBefore, afterComingAndGoing)
+            << "a pool that keeps none leaves no thread of its own going";
+
+    // Fifty that it does keep: while it has them, this process has fifty more
+    // than it had, and when it is told to stop it has none of them left.
+    const Integer KEPT = 50;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(KEPT, KEPT, 1, NewMilliseconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    AutoPtr<Body> bodies[KEPT];
+    AutoPtr<IFuture> futures[KEPT];
+    for (Integer i = 0; i < KEPT; i++) {
+        bodies[i] = new Body();
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < KEPT; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(KEPT, Body::sRuns.load());
+
+    Long whileKept = WaitedForThisManyThreadsInTheProcess(threadsBefore + KEPT);
+    EXPECT_EQ(threadsBefore + KEPT, whileKept)
+            << "a pool that keeps fifty has fifty threads of its own going";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    Long afterStop = WaitedForThisManyThreadsInTheProcess(threadsBefore);
+    EXPECT_EQ(threadsBefore, afterStop)
+            << "a pool that has been told to stop leaves no thread going";
+}
+
+/**
+ * Many threads handing work to one pool at once: everything handed in is run
+ * once, and nothing is run twice.
+ */
+TEST(ExecutorTest, ManyThreadsHammeringOnePoolAtOnce)
+{
+    const Integer THREADS = 8;
+    const Integer EACH = 100;
+
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(4, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    AutoPtr<Body> bodies[THREADS * EACH];
+    for (Integer i = 0; i < THREADS * EACH; i++) {
+        bodies[i] = new Body();
+    }
+
+    std::thread* givers[THREADS];
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t] = new std::thread([pool, &bodies, t, EACH]() {
+            for (Integer i = 0; i < EACH; i++) {
+                AutoPtr<IFuture> future;
+                pool->Submit(ObjectOf(bodies[t * EACH + i]).Get(), future);
+                AutoPtr<IInterface> result;
+                future->Get(result);
+            }
+        });
+    }
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t]->join();
+        delete givers[t];
+    }
+
+    EXPECT_EQ(THREADS * EACH, Body::sRuns.load());
+    EXPECT_EQ(0, Body::sInside.load());
+    EXPECT_LE(Body::sMostInside.load(), 4);
+
+    Long done = -1;
+    EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
+    EXPECT_EQ(THREADS * EACH, done);
 
     EXPECT_EQ(NOERROR, pool->Shutdown());
     Boolean terminated = false;

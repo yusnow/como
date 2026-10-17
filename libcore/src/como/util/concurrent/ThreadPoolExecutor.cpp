@@ -230,15 +230,31 @@ ThreadPoolExecutor::~ThreadPoolExecutor()
     }
     mWork.notify_all();
 
-    // A thread lets go of itself when it goes, so none of them is waited for
-    // here - waiting for one that has let go of itself is an error, and the
-    // two would race. What is left is to see them out, which they say they
-    // have done when their number is down to nothing; and each says it only
-    // when it has said it with the mutex held, so nothing of this one is
-    // touched after that.
-    std::unique_lock<std::mutex> guard(mMutex);
-    while (mThreadCount > 0) {
-        mFinished.wait(guard);
+    // Each thread that goes hands itself over to be seen home, rather than sit
+    // in its place until this one is let go of - a thread nobody has waited
+    // for keeps its place, and the room it was given for its stack, in this
+    // process. What is left is to wait for the ones still going to say they
+    // are done, seeing each of them home as it does.
+    while (true) {
+        Boolean allGone = false;
+        {
+            std::unique_lock<std::mutex> guard(mMutex);
+            SeeHomeThoseThatHaveGone();
+            allGone = (0 == mThreadCount);
+            if (allGone) {
+                // Nothing is going any more, so what is left in their places
+                // is nobody's to hand over and can be waited for here.
+                for (auto& thread : mThreads) {
+                    if (thread->joinable()) {
+                        thread->join();
+                    }
+                }
+            }
+        }
+        if (allGone) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
 }
 
@@ -317,6 +333,7 @@ ECode ThreadPoolExecutor::Submit(
     AutoPtr<FutureTask> made = new FutureTask();
     FAIL_RETURN(made->Constructor(body));
 
+    Boolean refused = false;
     {
         std::unique_lock<std::mutex> guard(mMutex);
 
@@ -324,29 +341,36 @@ ECode ThreadPoolExecutor::Submit(
         // does with what is handed to it anyway is the business of the handler
         // as much as a queue with no room for it is: java leaves both to it.
         if (mShutdown) {
-            return Reject(body, made);
+            refused = true;
         }
+        else {
+            Boolean queued = QueueIt(made);
 
-        Boolean queued = QueueIt(made);
-
-        // Another thread while there are fewer than the pool keeps; and, for
-        // work waiting that no thread is running, while there are fewer than
-        // it may make. The second half is what makes a pool that keeps no
-        // thread run everything at once: what it holds waiting work in takes
-        // everything in, so without it there would be one thread and one body
-        // at a time. It is also what gives a body the queue had no room for a
-        // thread to be handed to, which is what java does.
-        if (mThreadCount < mCorePoolSize
-                || (mThreadCount < mMaximumPoolSize && WorkIsWaiting())) {
-            MakeAThread();
-            if (!queued) {
-                queued = QueueIt(made);
+            // Another thread while there are fewer than the pool keeps; and,
+            // for work waiting that no thread is running, while there are
+            // fewer than it may make. The second half is what makes a pool
+            // that keeps no thread run everything at once: what it holds
+            // waiting work in takes everything in, so without it there would
+            // be one thread and one body at a time. It is also what gives a
+            // body the queue had no room for a thread to be handed to, which
+            // is what java does.
+            if (mThreadCount < mCorePoolSize
+                    || (mThreadCount < mMaximumPoolSize && WorkIsWaiting())) {
+                MakeAThread();
+                if (!queued) {
+                    queued = QueueIt(made);
+                }
             }
-        }
 
-        if (!queued) {
-            return Reject(body, made);
+            refused = !queued;
         }
+    }
+
+    // Asked without the mutex held: a handler may well ask this one something
+    // back - whether it has been told to stop, or how much is waiting - and
+    // one of them hands the body back to it to be taken in again.
+    if (refused) {
+        return Reject(body, made);
     }
 
     mWork.notify_all();
@@ -801,8 +825,10 @@ void ThreadPoolExecutor::MakeAThread()
 {
     // The mutex is held by the caller.
 
+    SeeHomeThoseThatHaveGone();
+
     // Let go of the places of the ones that have gone: a place whose thread
-    // let go of itself holds nothing but the memory of it.
+    // handed itself over holds nothing but the memory of it.
     for (auto it = mThreads.begin(); it != mThreads.end();) {
         if (!(*it)->joinable()) {
             it = mThreads.erase(it);
@@ -829,14 +855,28 @@ void ThreadPoolExecutor::LetGoOf(
 {
     // The mutex is held by the caller.
     //
-    // A thread that is on its way out lets go of itself, rather than wait to
-    // be waited for: a thread nobody waits for keeps its place - and the room
-    // it was given for its stack - in this process for as long as it runs.
-    // Two hundred of them left unwaited for was measured at sixteen hundred
-    // megabytes against thirty-five.
+    // A thread that is on its way out hands its own std::thread over, so that
+    // whoever comes next sees it home: a thread nobody has waited for keeps
+    // its place - and the room it was given for its stack - in this process
+    // for as long as it runs. Two hundred of them left unwaited for was
+    // measured at sixteen hundred megabytes against thirty-five.
     if (nullptr != mine && mine->joinable()) {
-        mine->detach();
+        mGone.push_back(std::move(*mine));
     }
+}
+
+void ThreadPoolExecutor::SeeHomeThoseThatHaveGone()
+{
+    // The mutex is held by the caller. Each of them has already said it is
+    // going with the mutex held, so none of them needs the mutex again:
+    // waiting for one of them is waiting for nothing that is still to be
+    // done.
+    for (std::thread& gone : mGone) {
+        if (gone.joinable()) {
+            gone.join();
+        }
+    }
+    mGone.clear();
 }
 
 Integer ThreadPoolExecutor::TakeOutWhatWasStopped()
@@ -901,13 +941,15 @@ ECode ThreadPoolExecutor::Reject(
     /* [in] */ IRunnable* body,
     /* [in] */ FutureTask* task)
 {
-    // The mutex is held by the caller, and is held while the handler is
-    // asked: what it does is answered to the one that handed the body in, so
-    // it must be asked before anything else can change its mind.
-    if (nullptr == mHandler) {
+    AutoPtr<IRejectedExecutionHandler> handler;
+    {
+        std::unique_lock<std::mutex> guard(mMutex);
+        handler = mHandler;
+    }
+    if (nullptr == handler) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
-    return mHandler->RejectedExecution(body, (IThreadPoolExecutor*)this);
+    return handler->RejectedExecution(body, (IThreadPoolExecutor*)this);
 }
 
 //=========================================================================
