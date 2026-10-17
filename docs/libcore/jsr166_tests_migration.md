@@ -162,8 +162,10 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicIntegerArrayTest.java | 19 | `CAtomicIntegerArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
 | AtomicLongArrayTest.java | 19 | `CAtomicLongArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
 | AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7（6 → 7） | 7 | 部分迁移（6 条不适用，见 §4.30） |
-| 其余 54 个文件 | 1687 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **294** | **957** |
+| LongAdderTest.java | 13 | `CLongAdder` | 6（5 → 6） | 6 | 部分迁移（7 条不适用，见 §4.31） |
+| DoubleAdderTest.java | 11 | `CDoubleAdder` | 5（4 → 5） | 4 | 部分迁移（7 条不适用，见 §4.31） |
+| 其余 52 个文件 | 1663 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **296** | **967** |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -1095,6 +1097,34 @@ long 19、reference 18）走进三个 `WhatJavaAnswersToEachOfThese`。**逐条�
 的 `testConstructorSubClassArray`，以及两份 `*InMultipleThreads`（真值机问不出多线程的确定
 答案，既有的并发用例另有覆盖）。
 
+### 4.31 两个累加器：`LongAdderTest.java`（13 → 迁 6）与 `DoubleAdderTest.java`（11 → 迁 4）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/AD55.java` → `ad55.txt`，**39 行**（long 22、
+double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错的。**
+
+步骤：`ad:v` 加、`inc` 加一、`dec` 减一、`sm` 问总数、`rs` 归零、`str` 问完就归零、
+`iz` 问是不是零。没有一件事要等另一条线程，所以一个线程问得出全部答案。
+
+**double 一律按机器里那样写**：十六位十六进制的 `Math::DoubleToLongBits`，问出来的
+总数也照这个写 —— 比的是位，不是打印出来的样子（否则「打印成什么样」会把两边本来
+相同的数说成不同）。
+
+**一条要写清楚的约定**：平台里的 `LongAdder` / `DoubleAdder` **没有 isZero**
+（jsr166 那一份有，就是 `sum() == 0`），所以表里 `iz` 那一问的真值是按 
+`sum() == 0` / `sum() == 0.0` 记的 —— 照 jsr166 那个方法的写法问的，不是平台类自己
+答的。
+
+**几条 java 事实**：刚造出来的总数是 0 且 IsZero 为真；加了多少再减回去又真；
+**long 越过边上绕回来**（`MAX` 加一 → `MIN`，`MIN` 减一 → `MAX`）；**double 里 -0.0
+加进去总数是 0.0、IsZero 为真**；**NaN 加进去总数是 `7ff8000000000000` 且 IsZero 为
+假**，此后再加什么还是 NaN；**正无穷与负无穷相加是 NaN**，两个足够大的数相加是正
+无穷；`Reset` 之后归 0；`SumThenReset` 交回总数并当场归零，再问是 0。
+
+**不迁的（两份各 7 条）**：`testDoubleValue` / `testFloatValue` / `testIntValue` /
+`testLongValue` / `testToString`（这一边的接口上没有这几个转换与文本）、
+`testSerialization`，以及 `testAddAndSumMT`（问的是多线程，真值表问不出确定的答案；
+既有的 `ManyThreadsAddingAtOnceLoseNothing` 另有覆盖）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1580,6 +1610,25 @@ UOE」。
 `CAtomicReference`（10）、`CAtomicStampedReference`（7）/ `CAtomicMarkableReference`（7）、
 `CExecutors`（jsr166 `ExecutorsTest` 32）。
 
+### 6.21 这一轮：两个累加器
+
+**逐条相同、没有抓到答错的**：39 行真值（long 22、double 17）。`testLongAdder` 6/6
+（5 → 6）、`testDoubleAdder` 5/5（4 → 5）。
+
+**变异 14 组，13 组转红、1 组等价**（`/home/xilong/hd8t/tmp/mut55.py`，一次跑两个
+二进制按两段报）。等价那组是「总数不把 base 算进去」—— 这一边的 `mBase` 除了
+`SumThenReset` 的 `exchange(0)` 之外从来没人写，恒为 0（java 在没人抢的时候加在 base
+上，这一边一律加进槽里），所以摘掉它没有可观察的差别，**不是用例没写够**。
+
+**一个脚本自己的坑（本轮踩到，会报假故障）**：变异脚本按 `[  PASSED  ] N tests.` 数
+通过了几例，而**只剩一例时 gtest 写的是 `1 test.`（单数）**，匹配不上就被当成「崩了」
+报 `CRASH rc=1`（rc=1 只是有用例红）。改成正则 `tests?\.`。**凡是报 `CRASH rc=1` 的
+都是这个假报警**；`rc=-6` / `rc=-11` 是负数（真信号），不受影响。
+
+**下一轮候选**：`CAtomicReference`(10)、`CAtomicStampedReference`(7) /
+`CAtomicMarkableReference`(7)、`CExecutors`（jsr166 `ExecutorsTest` 32）、
+`CThreadPoolExecutor`(9/104)。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1686,3 +1735,6 @@ UOE」。
 **2026-10-17（这一轮：三份原子数组）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
 **3104** 例（上一轮 3101，正好 +3）。本轮涉及的分项目标：`testAtomicIntegerArray` 8/8
 （7 → 8）、`testAtomicLongArray` 8/8（7 → 8）、`testAtomicReferenceArray` 7/7（6 → 7）。
+**2026-10-17（这一轮：两个累加器）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
+**3106** 例（上一轮 3104，正好 +2）。本轮涉及的分项目标：`testLongAdder` 6/6
+（5 → 6）、`testDoubleAdder` 5/5（4 → 5）。
