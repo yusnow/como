@@ -273,23 +273,19 @@ ECode ConcurrentSkipListMap::ContainsValue(
 
     std::lock_guard<std::mutex> guard(mMutex);
 
-    // What is asked of a value is only whether it is there, and a value need
-    // not be orderable the way a key has to be: one that can be ordered
-    // against another is looked for by being ordered against each, and one
-    // that cannot is looked for by being the same object.
-    AutoPtr<IComparable> asked = IComparable::Probe(value);
-    IInterface* which = value->Probe(IID_IInterface);
-
+    // What is asked of a value is only whether it answers equal to one that is
+    // held: a value need not be orderable the way a key has to be, and one
+    // that answers equal to another is found by that, not by being the very
+    // same thing and not by being ordered against it (measured on this
+    // machine, OpenJDK: a value of a class of its own that has an equals but
+    // cannot be ordered against anything is found by another one that answers
+    // equal to it).
     for (Node* at = mHead->mForward[0]; nullptr != at; at = at->mForward[0]) {
-        if (nullptr == asked) {
-            if (at->mValue->Probe(IID_IInterface) == which) {
-                contains = true;
-                return NOERROR;
-            }
+        if (nullptr == at->mValue) {
             continue;
         }
-        Integer order = 0;
-        if (SUCCEEDED(asked->CompareTo(at->mValue, order)) && 0 == order) {
+        if (IInterface::Equals(value, at->mValue) ||
+                Object::Equals(value, at->mValue)) {
             contains = true;
             return NOERROR;
         }

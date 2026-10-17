@@ -157,8 +157,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 8（6 → 8） | 16 | 部分迁移（44 条不适用，见 §4.29） |
-| ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 8（6 → 8） | 10 | 部分迁移（31 条不适用，见 §4.29） |
+| ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 10（6 → 10） | 16 | 部分迁移（44 条不适用，见 §4.29） |
+| ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 10（6 → 10） | 10 | 部分迁移（31 条不适用，见 §4.29） |
 | AtomicIntegerArrayTest.java | 19 | `CAtomicIntegerArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
 | AtomicLongArrayTest.java | 19 | `CAtomicLongArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
 | AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7（6 → 7） | 7 | 部分迁移（6 条不适用，见 §4.30） |
@@ -1056,9 +1056,19 @@ false，`addAll` 装不下时也是 ISE 且前面那几个留下）；**空了�
    `order > 0`），再把 `Get` 门口那一句摘掉 —— 三处（空表问 `get`、表里有东西时问
    `containsKey` 与 `remove`）一次都对上。
 
+3. **`containsValue` 问的是「是不是同一个东西」，java 问的是「答不答相等」**。键才要能
+   排序，值不必；java 的 `containsValue` 是逐个 `value.equals(持有的值)`，所以一个自己
+   有 equals 的值，另一个与它答相等的值能把它找出来 —— 哪怕它说不出自己在哪儿。这一边
+   原来分两支（能排序的按 `compareTo == 0` 比、不能排序的按是不是同一个对象比），两支
+   都不问 equals。改成照 `HashMap` 那一处的写法：`IInterface::Equals` 管「同一个」，
+   `Object::Equals` 管 equals，并把「持有的是空」那一行跳过去（java 的表里不会有空的
+   值）。新用例 `WhatContainsValueAsksOfAValueThatCannotBeOrdered`：改前 false、改后 true。
+
 **几条 java 事实（写同类测试会再用）**：`put` 交回这个键**原来**装的那个（没有则「没有」），
-`remove` 也是；**同一个值装在几个键下，`containsValue` 都答真**；`containsValue` 认的是相等
-不是同一个对象，而且**值不必能排序**（一个说不出自己在哪儿的值照问不误，答 false）；
+`remove` 也是；**同一个值装在几个键下，`containsValue` 都答真**；`containsValue` 认的是
+这个值的 equals 而不是「是不是同一个东西」，而且**值不必能排序**（一个说不出自己在
+哪儿的值照问不误；它有 equals 的话，另一个与它答相等的值就能把它找出来，见 §6.23，
+只有 `Object` 那份 equals 的值才答 false）
 **`containsKey(null)` 与 `containsValue(null)` 都是 NPE**；set 的 `add` 对「已经在里头」答
 false 且一个不动。
 
@@ -1684,6 +1694,37 @@ UOE」。
 **下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、
 `CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界变体。
 
+### 6.23 这一轮：`containsValue` 认的是 equals，`CConcurrentSkipListSet` 的去重由多线程来问
+
+**一处缺陷**（真值 `/home/xilong/hd8t/tmp/jprobe/SL51.java`，本机 OpenJDK）：见 §4.29 第 3
+条。`testSkipList` 10/10（8 → 10）。
+
+**为什么真值表问不到它**：表里的每一行都是一条线程走完的一串操作，而「两个不是同一个东西
+的值彼此答相等」这件事要一个**自己有 equals 又不能排序**的值才问得出 —— 表里那种「说不出
+自己在哪儿」的值（`NewThingThatCannotBeOrdered`，一个 list）只有 `Object` 那份 equals，
+java 照 `Object.equals` 答 false，正好和这一边比「是不是同一个」的答案一样。所以这一条不
+在表里，单写成一例，值是一个实现 `IRunnable` 与 `Equals`、不实现 `IComparable` 的
+`EqualByNumber`；另用两个 `Integer`（10 与 11）做对照 —— 那两个能排序，改前改后都答对。
+
+**两个编译上的坑（写同类用例会再用）**：`Runnable` 同时站在 `SyncObject` 与 `IRunnable`
+上，于是它站 `IInterface` 站了**两次** —— 一个 `EqualByNumber*` 交不成 `IInterface*`
+（「ambiguous base」），要交 `IRunnable*`（`AutoPtr<IRunnable>` 持有）；另外
+`IID_IRunnable` 在 `como::core` 里，测试文件要 `using como::core::IID_IRunnable;`。
+
+**另一条用例（自写，非 jsr166 搬来）**：`OnlyOneOfManyThreadsAddingTheSameThingIsToldItWentIn`
+—— set 的「去重」在单线程真值表里一行也问不到（表里的每个 spec 都是一条线程走完，`add`
+对「已经在里头」答 false 那一行需要一个已经装着东西的表，看不出两条线程同时放会怎样）。
+8 条线程各把同一个数放 100 次：被告知放进去了的次数恰为 1、size 恰为 1；再各放自己的数，
+size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr == held)` 改成
+`*added = SUCCEEDED(ec)`）后该例红：800 对 1、800 对 8。**凡是有「去重」语义的并发容器都
+该问这一句。**
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3128** 例（上一轮 3127，
+正好 +1）。
+
+**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CThreadPoolExecutor`（jsr166
+`ThreadPoolExecutorTest` 104，这一边接口面较窄）、`CLinkedBlockingDeque` 的有界变体。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1797,3 +1838,11 @@ UOE」。
 2 skipped / **3109** 例（上一轮 3106，正好 +3）。本轮涉及的分项目标：
 `testAtomicReference` 8/8（7 → 8）、`testAtomicStampedReference` 8/8（7 → 8）、
 `testAtomicMarkableReference` 7/7（6 → 7）。
+
+**2026-10-17（这几轮：`CThreadPoolExecutor` 与 `CExecutors`）**：223 二进制 /
+221 passed / 0 failed / 2 skipped / **3127** 例（这几轮 3109 → 3127，+18）。本轮涉及的
+分项目标：`testExecutor` 26/26（9 → 26）。
+
+**2026-10-17（这一轮：`containsValue` 与 set 的去重）**：223 二进制 / 221 passed /
+0 failed / 2 skipped / **3128** 例（上一轮 3127，正好 +1）。本轮涉及的分项目标：
+`testSkipList` 10/10（8 → 10）。

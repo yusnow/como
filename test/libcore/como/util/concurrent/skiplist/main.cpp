@@ -25,6 +25,7 @@
  * asked for, and that nothing is lost when several threads change them at
  * the same time.
  */
+#include <como/core/Runnable.h>
 #include <como/core/Thread.h>
 #include "como.core.CInteger.h"
 #include "como.core.IInteger.h"
@@ -42,8 +43,11 @@
 using namespace como;
 using como::core::CInteger;
 using como::core::IID_IInteger;
+using como::core::IID_IRunnable;
 using como::core::IID_IThread;
 using como::core::IInteger;
+using como::core::IRunnable;
+using como::core::Runnable;
 using como::core::Thread;
 using como::util::CArrayList;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
@@ -85,6 +89,87 @@ static AutoPtr<IInterface> NewThingThatCannotBeOrdered()
     AutoPtr<IList> list;
     CArrayList::New(IID_IList, (IInterface**)&list);
     return list;
+}
+
+/**
+ * A thing that answers equal to another one of its own number, and that cannot
+ * be ordered against anything: what java's containsValue looks for in a value
+ * is whether it answers equal to the one being looked for, not whether it can
+ * be ordered against it.
+ */
+class EqualByNumber
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    EqualByNumber(
+        /* [in] */ Integer number)
+        : mNumber(number)
+    {}
+
+    ECode Run() override
+    {
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* other,
+        /* [out] */ Boolean& result) override
+    {
+        EqualByNumber* that = (EqualByNumber*)IRunnable::Probe(other);
+        result = (nullptr != that) && (that->mNumber == mNumber);
+        return NOERROR;
+    }
+
+    Integer mNumber = 0;
+};
+
+COMO_INTERFACE_IMPL_1(EqualByNumber, Runnable, IRunnable);
+
+/**
+ * What containsValue asks of a value that cannot be ordered: whether it
+ * answers equal to the one being looked for, which is what
+ * java.util.concurrent.ConcurrentSkipListMap.containsValue asks - a value that
+ * has an equals of its own is found by another one that answers equal to it,
+ * though neither of them can be ordered against anything (measured on this
+ * machine, OpenJDK: true for another one of the same number, false for one of
+ * another number).
+ */
+TEST(SkipListTest, WhatContainsValueAsksOfAValueThatCannotBeOrdered)
+{
+    AutoPtr<IConcurrentSkipListMap> map;
+    ASSERT_EQ(NOERROR, CConcurrentSkipListMap::New(
+            IID_IConcurrentSkipListMap, (IInterface**)&map));
+
+    AutoPtr<IInterface> prev;
+    // Held as what it is: a Runnable stands on IInterface by two ways at
+    // once (Runnable is a SyncObject and an IRunnable), so a Runnable cannot
+    // be handed over as an IInterface, but it can as an IRunnable.
+    AutoPtr<IRunnable> five = new EqualByNumber(5);
+    EXPECT_EQ(NOERROR, map->Put(NewNumber(1), five, prev));
+
+    Boolean there = false;
+    AutoPtr<IRunnable> anotherFive = new EqualByNumber(5);
+    EXPECT_EQ(NOERROR, map->ContainsValue(anotherFive, there));
+    EXPECT_TRUE(there) << "another one that answers equal to it";
+
+    AutoPtr<IRunnable> six = new EqualByNumber(6);
+    EXPECT_EQ(NOERROR, map->ContainsValue(six, there));
+    EXPECT_FALSE(there) << "one that answers equal to nothing in there";
+
+    // Numbers answer equal by what they hold too, and they can be ordered:
+    // asking for another one of the same number is answered the same way.
+    AutoPtr<IConcurrentSkipListMap> numbered;
+    ASSERT_EQ(NOERROR, CConcurrentSkipListMap::New(
+            IID_IConcurrentSkipListMap, (IInterface**)&numbered));
+    EXPECT_EQ(NOERROR, numbered->Put(NewNumber(1), NewNumber(10), prev));
+    AutoPtr<IInterface> anotherTen = NewNumber(10);
+    EXPECT_EQ(NOERROR, numbered->ContainsValue(anotherTen, there));
+    EXPECT_TRUE(there);
+    AutoPtr<IInterface> eleven = NewNumber(11);
+    EXPECT_EQ(NOERROR, numbered->ContainsValue(eleven, there));
+    EXPECT_FALSE(there);
 }
 
 /**
