@@ -53,6 +53,7 @@ using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::core::IThread;
 using como::core::Thread;
 using como::util::CArrayList;
 using como::util::concurrent::CSynchronousQueue;
@@ -152,7 +153,12 @@ TEST(SynchronousQueueTest, WhatIsAskedOfOneTheMomentItIsMade)
     EXPECT_FALSE(more);
     AutoPtr<IInterface> next = NewIntegerObject(1);
     EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(next));
-    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
+    // Taking out by way of the walk: this walk never handed anything out, so
+    // there is nothing here that taking out could mean. java's empty iterator
+    // answers IllegalStateException for that, which is not the same thing as
+    // "this is not something it can do" - this used to answer
+    // E_UNSUPPORTED_OPERATION_EXCEPTION.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove());
 
     // Nothing is held, so nothing is held that could be taken out of it.
     Boolean changed = true;
@@ -863,6 +869,611 @@ TEST(SynchronousQueueTest, NothingIsEverHeldWhateverHappens)
     ASSERT_EQ(NOERROR, queue->Take(got));
     EXPECT_EQ(999, ValueOf(got));
     EXPECT_EQ(NOERROR, putter->Join(10000));
+}
+
+
+/** What a walk over it hands out, written the way the table writes it. */
+static void AppendTheWholeWalk(
+    /* [in] */ String& out,
+    /* [in] */ IIterator* walk)
+{
+    String said;
+    Boolean has = false;
+    while (SUCCEEDED(walk->HasNext(has)) && has) {
+        AutoPtr<IInterface> one;
+        if (FAILED(walk->Next(one))) {
+            break;
+        }
+        if (said.GetLength() > 0) {
+            said += String(" ");
+        }
+        said += String::Format("%d", ValueOf(one));
+    }
+    out += (0 == said.GetLength() ? String("~,") : said + String(","));
+}
+
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.SynchronousQueue answers to one thread that asks
+// everything there is to ask, and the same questions asked of this queue.
+//
+//   n   make one       n:f  the same, fair
+//
+// Nothing at all may not be handed over: this queue refuses it, which is one
+// of the things the table asks about.
+//
+//   a:V Add(V)      an  Add(nothing)     o:V Offer(V)   on  Offer(nothing)
+//   pu:V Put(V)     ot:V:N Offer(V, N ms)
+//   p   Poll()      pp  Peek()      e  Element()     rm  Remove()
+//   pt:N Poll(N ms) tf  Take()
+//   c:V Contains(V)     cn Contains(nothing)
+//   ro:V Remove(V)      ron Remove(nothing)
+//   ca:V,V ContainsAll(those)   ra:V,V RemoveAll(those)   rt:V,V RetainAll(those)
+//   cl Clear()     sz GetSize()    ie IsEmpty()    rc RemainingCapacity()
+//   it  walk over it    ir  take out by way of the walk without walking first
+//   dt  DrainTo(that)   dt:N DrainTo(that, at most N)   dtx DrainTo(that)
+//                                                       without asking how many
+//   dtn DrainTo(null)   dts DrainTo(itself)
+//   ac:V,V AddAll(those)   acn AddAll(null)   acs AddAll(itself)
+//   i   interrupt oneself
+//
+// What is answered: ~ is what "there was none" looks like; true and false are
+// themselves; - is what a call answers that gives nothing back; and !Name is
+// what a refusal is called in java.
+//--------------------------------------------------------------------------
+
+/** The name java gives to what this library answers when it refuses. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    if (ec == como::core::E_ILLEGAL_STATE_EXCEPTION) {
+        return String("IllegalStateException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    if (ec == como::core::E_INTERRUPTED_EXCEPTION) {
+        return String("InterruptedException");
+    }
+    if (ec == como::E_UNSUPPORTED_OPERATION_EXCEPTION) {
+        return String("UnsupportedOperationException");
+    }
+    return String("Refused");
+}
+
+/** What a refusal looks like in the table: !Name, */
+static void AppendWhatWentWrong(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    out += String("!") + NameOfWhatWentWrong(ec) + String(",");
+}
+
+/** What a call that gives nothing back looks like. */
+static void AppendNothing(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        AppendWhatWentWrong(out, ec);
+    }
+    else {
+        out += String("-,");
+    }
+}
+
+static void AppendWhatWasAsked(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec,
+    /* [in] */ Boolean answer)
+{
+    if (FAILED(ec)) {
+        AppendWhatWentWrong(out, ec);
+    }
+    else {
+        out += (answer ? String("true,") : String("false,"));
+    }
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer howMany)
+{
+    out += String::Format("%d", howMany) + String(",");
+}
+
+/** What came out: ~ when there was none. */
+static void AppendWhatCameOut(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* thing)
+{
+    out += (nullptr == thing ? String("~,")
+            : String::Format("%d", ValueOf(thing)) + String(","));
+}
+
+/** What is handed over: an Integer holding the number of the step. */
+static AutoPtr<IInterface> ThingIn(
+    /* [in] */ const String& step)
+{
+    Integer colon = step.IndexOf(":");
+    Integer second = step.IndexOf(":", colon + 1);
+    String text = (second < 0) ? step.Substring(colon + 1, step.GetLength())
+                               : step.Substring(colon + 1, second);
+    Integer value = 0;
+    for (Integer i = 0; i < text.GetLength(); i++) {
+        value = value * 10 + (text.GetChar(i) - '0');
+    }
+    return NewIntegerObject(value);
+}
+
+/** A collection holding the numbers of a step, written after the tag: V,V,... */
+static AutoPtr<IList> NewListHolding(
+    /* [in] */ const String& tail)
+{
+    AutoPtr<IList> list;
+    CArrayList::New(IID_IList, (IInterface**)&list);
+    if (tail.GetLength() == 0) {
+        return list;
+    }
+    Integer from = 0;
+    while (from <= tail.GetLength()) {
+        Integer comma = tail.IndexOf(",", from);
+        if (comma < 0) {
+            comma = tail.GetLength();
+        }
+        String text = tail.Substring(from, comma);
+        if (text.GetLength() > 0) {
+            Integer value = 0;
+            for (Integer i = 0; i < text.GetLength(); i++) {
+                value = value * 10 + (text.GetChar(i) - '0');
+            }
+            list->Add(NewIntegerObject(value), nullptr);
+        }
+        from = comma + 1;
+    }
+    return list;
+}
+
+/** Asks the queue everything the row asks, and answers the way java did. */
+static String AskOfAQueueThatHoldsNothing(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IBlockingQueue> queue;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n") || step.StartsWith("n:")) {
+            Boolean fair = step.EndsWith("f");
+            queue = nullptr;
+            AppendNothing(out, CSynchronousQueue::New(fair, IID_IBlockingQueue,
+                    (IInterface**)&queue));
+            continue;
+        }
+
+        if (nullptr == queue.Get()) {
+            out += String("!NullPointerException,");
+            continue;
+        }
+
+        AutoPtr<IQueue> asQueue = IQueue::Probe(queue.Get());
+        AutoPtr<ICollection> asColl = ICollection::Probe(queue.Get());
+
+        if (step.Equals("i")) {
+            AutoPtr<IThread> self;
+            Thread::GetCurrentThread(&self);
+            self->Interrupt();
+            out += String("-,");
+        }
+
+        else if (step.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = asColl->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = asColl->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                out += (empty ? String("true,") : String("false,"));
+            }
+        }
+        else if (step.Equals("rc")) {
+            Integer room = -1;
+            ECode ec = queue->RemainingCapacity(room);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, room);
+            }
+        }
+
+        // Handing over
+        else if (step.StartsWith("a:") || step.Equals("an")) {
+            Boolean changed = false;
+            ECode ec = asQueue->Add(step.Equals("an") ? nullptr : ThingIn(step),
+                    &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.StartsWith("o:") || step.Equals("on")) {
+            Boolean changed = false;
+            ECode ec = asQueue->Offer(step.Equals("on") ? nullptr
+                    : ThingIn(step), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.StartsWith("pu:")) {
+            AppendNothing(out, queue->Put(ThingIn(step)));
+        }
+        else if (step.StartsWith("ot:")) {
+            Integer colon = step.LastIndexOf(":");
+            Integer ms = 0;
+            for (Integer i = colon + 1; i < step.GetLength(); i++) {
+                ms = ms * 10 + (step.GetChar(i) - '0');
+            }
+            Boolean changed = false;
+            ECode ec = queue->Offer(ThingIn(step), ms, Millis(), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.StartsWith("ac:")) {
+            Boolean changed = false;
+            ECode ec = asColl->AddAll(
+                    ICollection::Probe(NewListHolding(
+                            step.Substring(3, step.GetLength())).Get()), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.Equals("acn")) {
+            Boolean changed = false;
+            AppendWhatWentWrong(out, asColl->AddAll(nullptr, &changed));
+        }
+        else if (step.Equals("acs")) {
+            Boolean changed = false;
+            ECode ec = asColl->AddAll(asColl.Get(), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+
+        // Taking out
+        else if (step.Equals("p")) {
+            AutoPtr<IInterface> head;
+            ECode ec = asQueue->Poll(head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+        else if (step.Equals("pp")) {
+            AutoPtr<IInterface> head;
+            ECode ec = asQueue->Peek(head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+        else if (step.Equals("e")) {
+            AutoPtr<IInterface> head;
+            ECode ec = asQueue->Element(head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+        else if (step.Equals("rm")) {
+            AutoPtr<IInterface> head;
+            ECode ec = asQueue->Remove(&head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+        else if (step.StartsWith("pt:")) {
+            Integer ms = 0;
+            Boolean minus = step.Substring(3, step.GetLength()).StartsWith("-");
+            for (Integer i = 3; i < step.GetLength(); i++) {
+                Char c = step.GetChar(i);
+                if (c >= '0' && c <= '9') {
+                    ms = ms * 10 + (c - '0');
+                }
+            }
+            AutoPtr<IInterface> head;
+            ECode ec = queue->Poll(minus ? -ms : ms, Millis(), head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+        else if (step.Equals("tf")) {
+            AutoPtr<IInterface> head;
+            ECode ec = queue->Take(head);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, head);
+            }
+        }
+
+        // Asking without changing anything
+        else if (step.StartsWith("c:") || step.Equals("cn")) {
+            Boolean there = false;
+            ECode ec = asColl->Contains(step.Equals("cn") ? nullptr
+                    : ThingIn(step), there);
+            AppendWhatWasAsked(out, ec, there);
+        }
+        else if (step.StartsWith("ro:") || step.Equals("ron")) {
+            Boolean gone = false;
+            ECode ec = asColl->Remove(step.Equals("ron") ? nullptr
+                    : ThingIn(step), &gone);
+            AppendWhatWasAsked(out, ec, gone);
+        }
+        else if (step.StartsWith("ca:")) {
+            Boolean there = false;
+            ECode ec = asColl->ContainsAll(ICollection::Probe(NewListHolding(
+                    step.Substring(3, step.GetLength())).Get()), there);
+            AppendWhatWasAsked(out, ec, there);
+        }
+        else if (step.StartsWith("ra:")) {
+            Boolean changed = false;
+            ECode ec = asColl->RemoveAll(ICollection::Probe(NewListHolding(
+                    step.Substring(3, step.GetLength())).Get()), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.StartsWith("rt:")) {
+            Boolean changed = false;
+            ECode ec = asColl->RetainAll(ICollection::Probe(NewListHolding(
+                    step.Substring(3, step.GetLength())).Get()), &changed);
+            AppendWhatWasAsked(out, ec, changed);
+        }
+        else if (step.Equals("cl")) {
+            AppendNothing(out, asColl->Clear());
+        }
+
+        // Draining
+        else if (step.StartsWith("dt") && !step.StartsWith("dtn")
+                && !step.StartsWith("dts") && !step.StartsWith("dtx")) {
+            AutoPtr<IList> sink;
+            CArrayList::New(IID_IList, (IInterface**)&sink);
+            Integer drained = -1;
+            ECode ec;
+            if (step.GetLength() > 3) {
+                Integer most = 0;
+                Boolean minus = step.Substring(3, step.GetLength())
+                        .StartsWith("-");
+                for (Integer i = 3; i < step.GetLength(); i++) {
+                    Char c = step.GetChar(i);
+                    if (c >= '0' && c <= '9') {
+                        most = most * 10 + (c - '0');
+                    }
+                }
+                ec = queue->DrainTo(ICollection::Probe(sink.Get()),
+                        minus ? -most : most, &drained);
+            }
+            else {
+                ec = queue->DrainTo(ICollection::Probe(sink.Get()), &drained);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, drained);
+            }
+        }
+        else if (step.Equals("dtx")) {
+            // Drained out without being asked how many went: what java's
+            // drainTo hands back as its answer is this library's out argument,
+            // and a caller that does not care is not a caller that was refused.
+            AutoPtr<IList> sink;
+            CArrayList::New(IID_IList, (IInterface**)&sink);
+            AppendNothing(out, queue->DrainTo(ICollection::Probe(sink.Get())));
+        }
+        else if (step.Equals("dtn")) {
+            Integer drained = -1;
+            AppendNothing(out, queue->DrainTo(nullptr, &drained));
+        }
+        else if (step.Equals("dts")) {
+            Integer drained = -1;
+            AppendNothing(out, queue->DrainTo(asColl.Get(), &drained));
+        }
+
+        // The walk over it, which is over before it begins
+        else if (step.Equals("it")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = asColl->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+                continue;
+            }
+            AppendTheWholeWalk(out, walk);
+        }
+        else if (step.Equals("ta")) {
+            // What it holds, poured into an array of its own: nothing, for a
+            // queue of this kind.
+            como::Array<IInterface*>* held = nullptr;
+            ECode ec = asColl->ToArray(&held);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+                continue;
+            }
+            como::Array<IInterface*> all;
+            if (nullptr != held) {
+                all = *held;
+                delete held;
+            }
+            if (all.IsEmpty()) {
+                out += String("~,");
+                continue;
+            }
+            String said;
+            for (Integer i = 0; i < all.GetLength(); i++) {
+                if (said.GetLength() > 0) {
+                    said += String(" ");
+                }
+                said += nullptr == all[i] ? String("~")
+                        : String::Format("%d", ValueOf(all[i]));
+            }
+            out += said + String(",");
+        }
+        else if (step.Equals("ir")) {
+            // Taking out by way of the walk, without having walked: there is
+            // nothing it could mean, and java says so in its own words.
+            AutoPtr<IIterator> walk;
+            ECode ec = asColl->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+                continue;
+            }
+            AppendNothing(out, walk->Remove());
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnsweredOfAQueueThatHoldsNothing
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAQueueThatHoldsNothing JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[] = {
+    { "n;sz;ie;rc;pp;e;p;rm;it", "-,0,true,0,~,!NoSuchElementException,~,!NoSuchElementException,~," },
+    { "n:f;sz;ie;rc;pp;it", "-,0,true,0,~,~," },
+    { "n;sz;cl;sz;ie", "-,0,-,0,true," },
+    { "n;cn;ron;sz", "-,false,false,0," },
+    { "n;c:1;ro:1;sz", "-,false,false,0," },
+    { "n;ca:;sz", "-,true,0," },
+    { "n;ca:1;sz", "-,false,0," },
+    { "n;ra:;sz", "-,false,0," },
+    { "n;ra:1;sz", "-,false,0," },
+    { "n;rt:;sz", "-,false,0," },
+    { "n;rt:1;sz", "-,false,0," },
+    { "n;ir;sz", "-,!IllegalStateException,0," },
+    { "n;ac:;sz", "-,false,0," },
+    { "n;acn;sz", "-,!NullPointerException,0," },
+    { "n;acs;sz", "-,!IllegalArgumentException,0," },
+    { "n;a:1;sz;ie;rc", "-,!IllegalStateException,0,true,0," },
+    { "n;o:1;sz;ie;rc", "-,false,0,true,0," },
+    { "n;an;sz", "-,!NullPointerException,0," },
+    { "n;on;sz", "-,!NullPointerException,0," },
+    { "n;ot:1:50;sz;rc", "-,false,0,0," },
+    { "n;ot:1:0;sz", "-,false,0," },
+    { "n;ot:1:-5;sz", "-,false,0," },
+    { "n;ac:1,2;sz;it", "-,!IllegalStateException,0,~," },
+    { "n;ac:1;sz", "-,!IllegalStateException,0," },
+    { "n;pt:50;sz", "-,~,0," },
+    { "n;pt:0;sz", "-,~,0," },
+    { "n;pt:-5;sz", "-,~,0," },
+    { "n;pp;it;sz", "-,~,~,0," },
+    { "n;dt;sz;rc", "-,0,0,0," },
+    { "n;dt:0;sz", "-,0,0," },
+    { "n;dt:-1;sz", "-,0,0," },
+    { "n;dt:9;sz", "-,0,0," },
+    { "n;dtn;sz", "-,!NullPointerException,0," },
+    { "n;dts;sz", "-,!IllegalArgumentException,0," },
+    { "n;i;tf;sz;ie", "-,-,!InterruptedException,0,true," },
+    { "n;i;pt:50;sz", "-,-,!InterruptedException,0," },
+    { "n;i;pu:1;sz", "-,-,!InterruptedException,0," },
+    { "n;i;ot:1:50;sz", "-,-,!InterruptedException,0," },
+    { "n;i;p;sz", "-,-,~,0," },
+    { "n;i;o:1;sz", "-,-,false,0," },
+    { "n;i;a:1;sz", "-,-,!IllegalStateException,0," },
+    { "n;i;sz;ie;rc", "-,-,0,true,0," },
+    { "n:i;sz", "-,0," },
+    { "n:i;rc", "-,0," },
+    { "n;ir;ir;sz", "-,!IllegalStateException,!IllegalStateException,0," },
+    { "n;ta;sz;it", "-,~,0,~," },
+    { "n:f;ta;sz", "-,~,0," },
+};
+
+/**
+ * Every row of the table above, asked of this queue in the order java was
+ * asked. The table was printed by a java program that put the very same
+ * questions to java.util.concurrent.SynchronousQueue itself, so a row that
+ * disagrees is a place where this queue and that one part company.
+ */
+TEST(SynchronousQueueTest, WhatJavaAnswersToEachOfTheseQuestions)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING) /
+            sizeof(JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfAQueueThatHoldsNothing(
+                JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[i].steps
+                << " got: " << got.string()
+                << " wanted: "
+                << JAVA_ANSWERED_OF_A_QUEUE_THAT_HOLDS_NOTHING[i].answers;
+    }
+}
+
+
+/**
+ * Draining out without asking how many went: java hands that number back as
+ * the answer of the call, while here it is an out argument a caller may leave
+ * alone - and a caller that leaves it alone was not refused. Nothing is ever
+ * held, so nothing is poured out either way. This used to be answered with
+ * E_NULL_POINTER_EXCEPTION, which is not what java answers.
+ */
+TEST(SynchronousQueueTest, DrainingOutWithoutAskingHowManyWentIsNotRefused)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    AutoPtr<IList> sink;
+    CArrayList::New(IID_IList, (IInterface**)&sink);
+    AutoPtr<ICollection> into = ICollection::Probe(sink.Get());
+
+    EXPECT_EQ(NOERROR, queue->DrainTo(into));
+
+    Integer drained = -1;
+    EXPECT_EQ(NOERROR, queue->DrainTo(into, 5, &drained));
+    EXPECT_EQ(0, drained);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // Into itself, which java refuses.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            queue->DrainTo(ICollection::Probe(queue.Get()), &drained));
 }
 
 ECode Main(Array<String>& args)

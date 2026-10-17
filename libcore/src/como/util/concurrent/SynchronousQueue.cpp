@@ -218,7 +218,10 @@ ECode SynchronousQueue::EmptyItr::Next(
 
 ECode SynchronousQueue::EmptyItr::Remove()
 {
-    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    // Nothing was ever handed out by this walk, so there is nothing here that
+    // taking out could mean. java's empty iterator says so in its own words,
+    // which is IllegalStateException.
+    return como::core::E_ILLEGAL_STATE_EXCEPTION;
 }
 
 //---- IBlockingQueue ------------------------------------------------------
@@ -302,15 +305,19 @@ ECode SynchronousQueue::DrainTo(
     /* [in] */ ICollection* c,
     /* [out] */ Integer* number)
 {
-    if (nullptr == number) {
-        return como::core::E_NULL_POINTER_EXCEPTION;
-    }
     if (nullptr == c) {
         return E_NULL_POINTER_EXCEPTION;
     }
+    if (c == (ICollection*)this) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
-    // Nothing is ever held, so there is nothing to pour out.
-    *number = 0;
+    // Nothing is ever held, so there is nothing to pour out. How many went is
+    // written only for a caller that asked: java hands it back as the answer of
+    // the call, and a caller that does not want it is not refused.
+    if (nullptr != number) {
+        *number = 0;
+    }
     return NOERROR;
 }
 
@@ -319,14 +326,16 @@ ECode SynchronousQueue::DrainTo(
     /* [in] */ Integer maxElements,
     /* [out] */ Integer* number)
 {
-    if (nullptr == number) {
-        return como::core::E_NULL_POINTER_EXCEPTION;
-    }
     if (nullptr == c) {
         return E_NULL_POINTER_EXCEPTION;
     }
+    if (c == (ICollection*)this) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
-    *number = 0;
+    if (nullptr != number) {
+        *number = 0;
+    }
     return NOERROR;
 }
 

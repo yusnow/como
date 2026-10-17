@@ -39,6 +39,7 @@
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | 12（10 → 12） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
+| SynchronousQueueTest.java | 63 | `CSynchronousQueue` | 13（11 → 13） | 44 | 已迁移并通过（19 条不适用，见 §4.26） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -155,8 +156,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 61 个文件 | 1951 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **286** | **818** | |
+| 其余 60 个文件 | 1888 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **287** | **862** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -907,6 +908,51 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 有「往我给你的这支数组里填」）、`toString`、`serialization`、两个 `*InExecutor`（要 Executor）、
 `drainToWithActivePut`（多线程，另写成上面那条）。
 
+### 4.26 `SynchronousQueueTest.java`（63 → 迁 44，不适用 19）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
+`SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`。**改前 47 行里 3 行红 +
+既有 11 例里 1 例红 + 自写的 1 例红；改后 13/13。**
+
+**三处真缺陷，都是「该这么答的没这么答」**：
+
+1. **走法上的「把它拿出来」答的是 `UnsupportedOperationException`，java 答
+   `IllegalStateException`**。这一类队列的走法永远没有下一个（`hasNext` 恒假），所以「拿
+   出来」只有一个意思 —— 「你还没走到呢」。java 的空走法正是这个回答（`n;ir;sz` 真值
+   `!IllegalStateException`，连着问两次也一样）。改一处：`EmptyItr::Remove()`。
+2. **倒进自己不拒**。java 的 `drainTo` 一进门就 `if (c == this) throw new
+   IllegalArgumentException`（两个重载都一样），这一边只查了「倒进去的是不是没有」。
+   真值 `n;dts;sz` 是 `!IllegalArgumentException`。**顺带看出来：同一件事在
+   `BlockingQueue.cpp`（`CArrayBlockingQueue` / `CLinkedBlockingQueue` 那一族）里是查了的 ——
+   「自己人不一致」照例是最快的线索。**
+3. **「倒出来而没问倒出几个」被当成拒绝**。`drainTo` 交回多少个在 java 里是**调用的答案**，
+   在这一边是 `[out] Integer*` 且 cdl 写了默认值（可以不管），而实现却把「没问」当
+   `NullPointerException`。**这一行（`dtx`）没有进表**（形状不同：java 用返回值，这里用出
+   参，「不问就拿不到数」本来就不是同一个问题），改为自写一例
+   `DrainingOutWithoutAskingHowManyWentIsNotRefused` 守着 —— 它同时守住了两处 drain。
+
+**改了一条既有断言（披露）**：`WhatIsAskedOfOneTheMomentItIsMade` 最后一句锁的正是「走法
+上的 remove 答 UOE」（`EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove())`），照的
+是这一边当时的行为而不是 java 的；改成 `como::core::E_ILLEGAL_STATE_EXCEPTION`。
+
+**几条 java 事实（写同类测试会再用）**：**它从不持有任何一个东西，所以一半的问题由这一点
+答出** —— `size()` 恒 0、`isEmpty()` 恒真、`remainingCapacity()` 恒 0、`peek()` 恒「没有」、
+`contains(o)` 与 `remove(o)` 恒假、**`containsAll(空集合)` 恒真**而 `removeAll`/`retainAll` 恒
+假、`clear()` 与 `toArray()` 是空操作、走法永远没有下一个。**「没有」不能往里放**（`add(null)`/
+`offer(null)` 答 `NullPointerException`）。**没人来接的时候** `add` 答
+`IllegalStateException` 而 `offer` 答 false（`addAll` 同理：空集合答 false、非空答 ISE、
+`addAll(自己)` 答 `IllegalArgumentException`）；**带了时间的 offer/poll 进门先问中断**（队列
+明明什么也没有也照样答 `InterruptedException`），不带时间的 `offer`/`poll` 完全不管中断，
+`add` 也不管。**负的时间当场答**（`offer(e, -5, ms)` 答 false、`poll(-5, ms)` 答「没有」），
+不带时间的那些从来不等。
+
+**不迁的 19 条**：`testBlockingPut` / `testPutWithTake` / `testTimedPollWithOffer` /
+`testDrainToWithActivePut`（都要另一条线程，既有的 `AFairOneMeetsTheThreadThatWaitedLongest`
+与 `WhatIsHandedOverIsHandedOverOnce` 两例已覆盖交接）、四个 `*InExecutor`（要 Executor）、
+`serialization`、两个 `toString`、以及 `toArray2` / `toArray_null`（`ICollection` 上没有「往
+我给你的这支数组里填」—— 只有不带参数的那一问，所以 `testToArray` 迁了、`toArray2` 与
+`toArray_null` 没有）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1269,6 +1315,27 @@ size 2 变 3（转红）。
 **一处差别记下来没改**：java 的走法照队列本身走，这一边照拷贝走（`ik;iw` 那 4 行不同，写在
 §4.25）。java 的 `Itr` 拿的是环形数组的下标，这一边是 `std::deque`，下标会漂，照搬只会对上一半。
 
+### 6.16 这一轮：`CSynchronousQueue`，一个从不持有东西的队列
+
+**抓到三处真缺陷**（改前 45 行里 3 行红 + 既有 11 例里 1 例红 + 自写 1 例红，改后 13/13）：
+走法上的「把它拿出来」答 UOE 而 java 答 ISE；倒进自己不拒（java 答 IAE，**同一件事
+`BlockingQueue` 那一族里是查了的** —— 自己人不一致照例是最快的线索）；「倒出来而没问倒出
+几个」被当成 NPE（java 用返回值，这里用出参，这一行没进表，另写自写一例守住两处 drain）。
+
+**改了一条既有断言**（披露）：`WhatIsAskedOfOneTheMomentItIsMade` 锁的正是「走法 remove 答
+UOE」。
+
+**变异 13 组，12 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut50.py`，支持
+`python3 mut50.py <组名子串>`）：8 组转红、**4 组是「跑到永远」**（走法谎称还有下一个、
+往里放「没有」不再被拒、以及 offer/poll 的负时间不再夹成 0 —— 后两组正是第三十八至四十批
+在另外三个类上修过的同一族毛病，这一边本来就是对的）。**等价那组是摘掉 `Meet` 进门的中断
+检查：等待途中循环里那句照样问得到，与第四十一批 `Condition::WaitFor` 那一处同族**（两处
+同样的话守着同一件事，只摘一处会被另一处补上）。
+
+**一个流程教训（本轮踩到，第二次）**：变异脚本的基线必须自己先 `make libcore` 再跑 —— 我
+恢复源码（`.after`）之后没有重编，第一遍 13 组里有 12 组跑的是**旧的那份 .so**，基线本身就
+是 10/13，整轮作废。**「恢复源码」之后一定跟着「重编 + 跑一遍基线」。**
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1359,3 +1426,7 @@ size 2 变 3（转红）。
 **2026-10-17（这一轮：`CArrayBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3095** 例（上一轮 3093，正好 +2）。本轮涉及的分项目标：
 `testArrayBlockingQueue` 11/11（9 → 11）。
+
+**2026-10-17（这一轮：`CSynchronousQueue`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3097** 例（上一轮 3095，正好 +2）。本轮涉及的分项目标：
+`testSynchronousQueue` 13/13（11 → 13）。
