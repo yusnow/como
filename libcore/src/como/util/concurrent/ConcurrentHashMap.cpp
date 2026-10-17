@@ -162,7 +162,13 @@ ECode ConcurrentHashMap::Constructor(
     /* [in] */ Float loadFactor,
     /* [in] */ Integer concurrencyLevel)
 {
-    if (loadFactor <= 0.0f || initialCapacity < 0 || concurrencyLevel <= 0) {
+    /**
+     * What java asks of the fullness is whether it is more than no load at
+     * all, which a fullness that is not a number never answers: "not more
+     * than nothing" is refused where "less than nothing" is not.
+     */
+    if (loadFactor <= 0.0f || Math::IsNaN(loadFactor) || initialCapacity < 0
+            || concurrencyLevel <= 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (initialCapacity < concurrencyLevel) {
