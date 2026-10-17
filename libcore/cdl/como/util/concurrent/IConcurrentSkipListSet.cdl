@@ -52,7 +52,9 @@ interface IConcurrentSkipListSet
      * Answers whether e is in the set.
      *
      * Returns E_NULL_POINTER_EXCEPTION when e is null, and
-     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered.
+     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered against
+     * something that is in there, which is asked of it only when the walk
+     * comes to one.
      */
     Contains(
         [in] IInterface* e,
@@ -62,7 +64,8 @@ interface IConcurrentSkipListSet
      * Takes e out of the set, and answers whether it was in it.
      *
      * Returns E_NULL_POINTER_EXCEPTION when e is null, and
-     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered.
+     * como::core::E_CLASS_CAST_EXCEPTION when e cannot be ordered against
+     * something that is in there, the way Contains asks it.
      */
     Remove(
         [in] IInterface* e,
@@ -89,19 +92,21 @@ interface IConcurrentSkipListSet
         [out] Boolean& empty);
 
     /**
-     * Answers the smallest thing in the set, which is nothing when it holds
-     * nothing.
+     * Answers the smallest thing in the set.
      *
-     * Always answers NOERROR.
+     * Returns como::util::E_NO_SUCH_ELEMENT_EXCEPTION when the set holds
+     * nothing: what holds nothing has no smallest, which is what java raises
+     * as NoSuchElementException.
      */
     First(
         [out] IInterface&& e);
 
     /**
-     * Answers the largest thing in the set, which is nothing when it holds
-     * nothing.
+     * Answers the largest thing in the set.
      *
-     * Always answers NOERROR.
+     * Returns como::util::E_NO_SUCH_ELEMENT_EXCEPTION when the set holds
+     * nothing: what holds nothing has no largest, which is what java raises
+     * as NoSuchElementException.
      */
     Last(
         [out] IInterface&& e);

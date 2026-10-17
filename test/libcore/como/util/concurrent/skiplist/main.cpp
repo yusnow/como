@@ -46,6 +46,7 @@ using como::core::IID_IThread;
 using como::core::IInteger;
 using como::core::Thread;
 using como::util::CArrayList;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::IID_IList;
 using como::util::IList;
 using como::util::concurrent::CConcurrentSkipListMap;
@@ -145,11 +146,11 @@ TEST(SkipListTest, WhatIsAskedOfOneTheMomentItIsMade)
     EXPECT_EQ(NOERROR, map->IsEmpty(empty));
     EXPECT_TRUE(empty);
 
+    // Nothing at all has no smallest and no largest, which is what java
+    // raises as NoSuchElementException.
     AutoPtr<IInterface> key;
-    EXPECT_EQ(NOERROR, map->FirstKey(key));
-    EXPECT_TRUE(nullptr == key.Get());
-    EXPECT_EQ(NOERROR, map->LastKey(key));
-    EXPECT_TRUE(nullptr == key.Get());
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, map->FirstKey(key));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, map->LastKey(key));
 
     // Nothing is put in without a key, and nothing without a value.
     AutoPtr<IInterface> prev;
@@ -279,8 +280,8 @@ TEST(SkipListTest, TakingOutAndTakingAway)
     Boolean empty = false;
     EXPECT_EQ(NOERROR, map->IsEmpty(empty));
     EXPECT_TRUE(empty);
-    EXPECT_EQ(NOERROR, map->FirstKey(key));
-    EXPECT_TRUE(nullptr == key.Get());
+    // Emptied, it has no smallest either.
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, map->FirstKey(key));
 }
 
 TEST(SkipListTest, ManyThreadsPuttingInAtOnceLoseNothing)
@@ -376,6 +377,506 @@ TEST(SkipListTest, ASetKeepsWhatItHoldsInOrderAndHoldsEachOnce)
             set->Add(NewThingThatCannotBeOrdered(), &added));
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             set->Add(nullptr, &added));
+}
+
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.ConcurrentSkipListMap and ConcurrentSkipListSet
+// answer to all of these, and the same questions asked of these two. Both
+// keep what they hold in the order of the keys, so what is answered here
+// does not depend on when it is asked.
+//
+// The steps of the map (every row starts with a fresh one):
+//
+//   p:k=v   Put(k, v)          g:k     Get(k)         rm:k  Remove(k)
+//   ck:k    ContainsKey(k)     cv:v    ContainsValue(v)
+//   sz      GetSize()          em      IsEmpty()      cl    Clear()
+//   fk      FirstKey()         lk      LastKey()
+//   px/gx/ckx/rmx/cvx  the same, asked of a thing that cannot be ordered
+//
+// The steps of the set (every row starts with a fresh one):
+//
+//   a:e  Add(e)   co:e  Contains(e)   ro:e  Remove(e)
+//   sz   GetSize()   em  IsEmpty()    cl    Clear()
+//   sf   First()     sl  Last()
+//   ax/cox/rox    the same, asked of a thing that cannot be ordered
+//
+// ~ in a step is nothing at all (null), and ~ in an answer is what was
+// answered as nothing; - is what a call answers that gives nothing back; and
+// !Name is what a refusal is called in java.
+//--------------------------------------------------------------------------
+
+/** The name java gives to what this library answers when it refuses. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    if (ec == como::core::E_CLASS_CAST_EXCEPTION) {
+        return String("ClassCastException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    return String("Refused");
+}
+
+/** What a refusal looks like in the table: !Name, */
+static void AppendWhatWentWrong(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    out += String("!") + NameOfWhatWentWrong(ec) + String(",");
+}
+
+/** What a call that gives nothing back looks like: -, or !Name when refused. */
+static void AppendNothing(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        AppendWhatWentWrong(out, ec);
+    }
+    else {
+        out += String("-,");
+    }
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer howMany)
+{
+    out += String::Format("%d", howMany) + String(",");
+}
+
+static void AppendWhether(
+    /* [in] */ String& out,
+    /* [in] */ Boolean itIs)
+{
+    out += (itIs ? String("true,") : String("false,"));
+}
+
+/** ~ when it is nothing at all, otherwise the number it holds. */
+static void AppendWhatItIs(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* obj)
+{
+    if (nullptr == obj) {
+        out += String("~,");
+    }
+    else {
+        AppendHowMany(out, NumberOf(obj));
+    }
+}
+
+/** What a step names as a key or a value: ~ is nothing at all. */
+static AutoPtr<IInterface> ThingIn(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("~")) {
+        return nullptr;
+    }
+    return NewNumber(atoi(text.string()));
+}
+
+/** The same, but a thing that cannot be ordered against another one. */
+static AutoPtr<IInterface> ThingThatCannotBeOrderedIn(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("~")) {
+        return nullptr;
+    }
+    return NewThingThatCannotBeOrdered();
+}
+
+/** Asks the map everything the row asks, and answers the way java did. */
+static String AskOfAMap(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IConcurrentSkipListMap> map;
+    CConcurrentSkipListMap::New(IID_IConcurrentSkipListMap,
+            (IInterface**)&map);
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        ECode ec = NOERROR;
+        if (step.StartsWith("p:")) {
+            String tail = step.Substring(2, step.GetLength());
+            Integer bar = tail.IndexOf("=");
+            AutoPtr<IInterface> key = ThingIn(tail.Substring(0, bar));
+            AutoPtr<IInterface> value = ThingIn(
+                    tail.Substring(bar + 1, tail.GetLength()));
+            AutoPtr<IInterface> prev;
+            ec = map->Put(key, value, prev);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, prev);
+            }
+        }
+        else if (step.StartsWith("g:") || step.StartsWith("rm:")) {
+            String tail = step.Substring(step.IndexOf(":") + 1,
+                    step.GetLength());
+            AutoPtr<IInterface> key = ThingIn(tail);
+            AutoPtr<IInterface> got;
+            if (step.StartsWith("g:")) {
+                ec = map->Get(key, got);
+            }
+            else {
+                ec = map->Remove(key, got);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, got);
+            }
+        }
+        else if (step.StartsWith("ck:") || step.StartsWith("cv:")) {
+            String tail = step.Substring(3, step.GetLength());
+            AutoPtr<IInterface> what = ThingIn(tail);
+            Boolean there = false;
+            if (step.StartsWith("ck:")) {
+                ec = map->ContainsKey(what, there);
+            }
+            else {
+                ec = map->ContainsValue(what, there);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, there);
+            }
+        }
+        else if (step.Equals("sz")) {
+            Integer size = -1;
+            ec = map->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("em")) {
+            Boolean empty = false;
+            ec = map->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, empty);
+            }
+        }
+        else if (step.Equals("cl")) {
+            AppendNothing(out, map->Clear());
+        }
+        else if (step.Equals("fk") || step.Equals("lk")) {
+            AutoPtr<IInterface> key;
+            if (step.Equals("fk")) {
+                ec = map->FirstKey(key);
+            }
+            else {
+                ec = map->LastKey(key);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, key);
+            }
+        }
+        else if (step.Equals("px")) {
+            AutoPtr<IInterface> prev;
+            ec = map->Put(ThingThatCannotBeOrderedIn("x"), NewNumber(1), prev);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, prev);
+            }
+        }
+        else if (step.Equals("gx") || step.Equals("rmx")) {
+            AutoPtr<IInterface> got;
+            AutoPtr<IInterface> what = NewThingThatCannotBeOrdered();
+            if (step.Equals("gx")) {
+                ec = map->Get(what, got);
+            }
+            else {
+                ec = map->Remove(what, got);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, got);
+            }
+        }
+        else if (step.Equals("ckx") || step.Equals("cvx")) {
+            Boolean there = false;
+            AutoPtr<IInterface> what = NewThingThatCannotBeOrdered();
+            if (step.Equals("ckx")) {
+                ec = map->ContainsKey(what, there);
+            }
+            else {
+                ec = map->ContainsValue(what, there);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, there);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** Asks the set everything the row asks, and answers the way java did. */
+static String AskOfASet(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IConcurrentSkipListSet> set;
+    CConcurrentSkipListSet::New(IID_IConcurrentSkipListSet,
+            (IInterface**)&set);
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        ECode ec = NOERROR;
+        if (step.StartsWith("a:")) {
+            String tail = step.Substring(2, step.GetLength());
+            Boolean added = false;
+            ec = set->Add(ThingIn(tail), &added);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, added);
+            }
+        }
+        else if (step.StartsWith("co:") || step.StartsWith("ro:")) {
+            String tail = step.Substring(3, step.GetLength());
+            AutoPtr<IInterface> e = ThingIn(tail);
+            Boolean there = false;
+            if (step.StartsWith("co:")) {
+                ec = set->Contains(e, there);
+            }
+            else {
+                ec = set->Remove(e, &there);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, there);
+            }
+        }
+        else if (step.Equals("sz")) {
+            Integer size = -1;
+            ec = set->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("em")) {
+            Boolean empty = false;
+            ec = set->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, empty);
+            }
+        }
+        else if (step.Equals("cl")) {
+            AppendNothing(out, set->Clear());
+        }
+        else if (step.Equals("sf") || step.Equals("sl")) {
+            AutoPtr<IInterface> at;
+            if (step.Equals("sf")) {
+                ec = set->First(at);
+            }
+            else {
+                ec = set->Last(at);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhatItIs(out, at);
+            }
+        }
+        else if (step.Equals("ax")) {
+            Boolean added = false;
+            ec = set->Add(NewThingThatCannotBeOrdered(), &added);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, added);
+            }
+        }
+        else if (step.Equals("cox") || step.Equals("rox")) {
+            Boolean there = false;
+            AutoPtr<IInterface> e = NewThingThatCannotBeOrdered();
+            if (step.Equals("cox")) {
+                ec = set->Contains(e, there);
+            }
+            else {
+                ec = set->Remove(e, &there);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, there);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnswered
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnswered JAVA_ANSWERED_OF_A_MAP[] = {
+    { "sz;em;fk;lk;ck:1;cv:1;g:1;rm:1", "0,true,!NoSuchElementException,!NoSuchElementException,false,false,~,~," },
+    { "cl;sz;em", "-,0,true," },
+    { "p:1=10", "~," },
+    { "p:1=10;sz;em;fk;lk;g:1;ck:1;cv:10;cv:11;cv:1", "~,1,false,1,1,10,true,true,false,false," },
+    { "p:1=10;p:1=20;g:1;sz;fk;lk", "~,10,20,1,1,1," },
+    { "p:1=10;p:1=~;g:1;sz", "~,!NullPointerException,10,1," },
+    { "p:2=20;p:1=10;p:3=30;fk;lk;sz;ck:2;ck:4", "~,~,~,1,3,3,true,false," },
+    { "p:5=50;p:4=40;p:3=30;p:2=20;p:1=10;fk;lk;sz", "~,~,~,~,~,1,5,5," },
+    { "p:1=10;p:2=20;p:3=30;p:4=40;p:5=50;fk;lk;sz", "~,~,~,~,~,1,5,5," },
+    { "p:1=7;p:2=7;cv:7;cv:8;sz", "~,~,true,false,2," },
+    { "p:1=10;rm:1;sz;em;g:1;ck:1;cv:10;fk", "~,10,0,true,~,false,false,!NoSuchElementException," },
+    { "p:1=10;p:2=20;rm:1;fk;lk;sz;g:2", "~,~,10,2,2,1,20," },
+    { "p:1=10;rm:2;sz;g:1", "~,~,1,10," },
+    { "p:1=10;p:2=20;rm:2;rm:1;sz;em;fk", "~,~,20,10,0,true,!NoSuchElementException," },
+    { "p:1=10;p:2=20;cl;sz;em;fk;lk;g:1;cv:10", "~,~,-,0,true,!NoSuchElementException,!NoSuchElementException,~,false," },
+    { "p:~=10", "!NullPointerException," },
+    { "p:1=~", "!NullPointerException," },
+    { "p:1=10;p:~=20;sz", "~,!NullPointerException,1," },
+    { "p:1=10;p:1=~;sz;g:1", "~,!NullPointerException,1,10," },
+    { "g:~", "!NullPointerException," },
+    { "rm:~", "!NullPointerException," },
+    { "ck:~", "!NullPointerException," },
+    { "cv:~", "!NullPointerException," },
+    { "p:1=10;g:~;sz", "~,!NullPointerException,1," },
+    { "p:1=10;cv:~;sz", "~,!NullPointerException,1," },
+    { "px", "!ClassCastException," },
+    { "p:1=10;px;sz;fk", "~,!ClassCastException,1,1," },
+    { "gx", "~," },
+    { "p:1=10;gx;sz", "~,!ClassCastException,1," },
+    { "ckx", "false," },
+    { "p:1=10;ckx;sz", "~,!ClassCastException,1," },
+    { "rmx", "~," },
+    { "p:1=10;rmx;sz", "~,!ClassCastException,1," },
+    { "cvx", "false," },
+    { "p:1=10;cvx;sz", "~,false,1," },
+};
+
+/**
+ * Every row of the table above, asked of this map in the order java was
+ * asked. The table was printed by a java program that put the very same
+ * questions to java.util.concurrent.ConcurrentSkipListMap itself, so a row
+ * that disagrees is a place where this map and that one part company.
+ */
+TEST(SkipListTest, WhatJavaAnswersOfAMap)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_MAP) /
+            sizeof(JAVA_ANSWERED_OF_A_MAP[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfAMap(JAVA_ANSWERED_OF_A_MAP[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_MAP[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_MAP[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_A_MAP[i].answers;
+    }
+}
+
+static const WhatJavaAnswered JAVA_ANSWERED_OF_A_SET[] = {
+    { "sz;em;sf;sl;co:1;ro:1", "0,true,!NoSuchElementException,!NoSuchElementException,false,false," },
+    { "cl;sz;em", "-,0,true," },
+    { "a:1", "true," },
+    { "a:1;sz;em;sf;sl;co:1;co:2", "true,1,false,1,1,true,false," },
+    { "a:1;a:1;sz;sf;sl", "true,false,1,1,1," },
+    { "a:2;a:1;a:3;sf;sl;sz;co:1;co:2;co:3;co:4", "true,true,true,1,3,3,true,true,true,false," },
+    { "a:5;a:4;a:3;a:2;a:1;sf;sl;sz", "true,true,true,true,true,1,5,5," },
+    { "a:1;ro:1;sz;em;sf;co:1", "true,true,0,true,!NoSuchElementException,false," },
+    { "a:1;a:2;ro:1;sf;sl;sz", "true,true,true,2,2,1," },
+    { "a:1;ro:2;sz;co:1", "true,false,1,true," },
+    { "a:1;a:2;ro:2;ro:1;sz;em;sf", "true,true,true,true,0,true,!NoSuchElementException," },
+    { "a:1;a:2;cl;sz;em;sf;sl", "true,true,-,0,true,!NoSuchElementException,!NoSuchElementException," },
+    { "a:~", "!NullPointerException," },
+    { "a:1;a:~;sz", "true,!NullPointerException,1," },
+    { "co:~", "!NullPointerException," },
+    { "ro:~", "!NullPointerException," },
+    { "a:1;co:~;sz", "true,!NullPointerException,1," },
+    { "ax", "!ClassCastException," },
+    { "a:1;ax;sz;sf", "true,!ClassCastException,1,1," },
+    { "cox", "false," },
+    { "a:1;cox;sz", "true,!ClassCastException,1," },
+    { "rox", "false," },
+    { "a:1;rox;sz", "true,!ClassCastException,1," },
+};
+
+/**
+ * The same, for the set.
+ */
+TEST(SkipListTest, WhatJavaAnswersOfASet)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_SET) /
+            sizeof(JAVA_ANSWERED_OF_A_SET[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfASet(JAVA_ANSWERED_OF_A_SET[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_SET[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_SET[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_A_SET[i].answers;
+    }
 }
 
 ECode Main(Array<String>& args)

@@ -53,11 +53,12 @@ ECode ConcurrentSkipListMap::WhichComesFirst(
 
 /**
  * Asks a key whether it can be ordered against another one, which is what
- * this map asks of every key. Asking it at the door rather than only when
- * there is something to compare it against is what makes a key that cannot
- * be ordered refused even when the map holds nothing to compare it with -
- * which is what java does, and what a map that waited for something to
- * compare against would not do.
+ * this map asks of every key it is given to hold. Putting in asks it at the
+ * door, which is what makes a key that cannot be ordered refused even when
+ * the map holds nothing to compare it with - that is what java does. Asking
+ * about a key (Get, ContainsKey, Remove) does not ask it here: java refuses
+ * those only when the walk comes to a key to compare against, so a map that
+ * holds nothing answers them as it would any key it does not hold.
  */
 static ECode AskItToBeOrdered(
     /* [in] */ IInterface* key)
@@ -79,9 +80,13 @@ ECode ConcurrentSkipListMap::WalkTo(
     for (Integer level = mLevels - 1; level >= 0; level--) {
         while (nullptr != at->mForward[level]) {
             Integer order = 0;
+            // The key that was asked is the one that is ordered against the
+            // keys that are held here, which is the way round java does it:
+            // it is the key that was asked that has to be able to be ordered,
+            // and a walk that comes to no key at all asks nothing of it.
             FAIL_RETURN(WhichComesFirst(
-                    at->mForward[level]->mKey, key, order));
-            if (order < 0) {
+                    key, at->mForward[level]->mKey, order));
+            if (order > 0) {
                 at = at->mForward[level];
             }
             else {
@@ -95,7 +100,7 @@ ECode ConcurrentSkipListMap::WalkTo(
     *found = nullptr;
     if (nullptr != next) {
         Integer order = 0;
-        FAIL_RETURN(WhichComesFirst(next->mKey, key, order));
+        FAIL_RETURN(WhichComesFirst(key, next->mKey, order));
         if (0 == order) {
             *found = next;
         }
@@ -193,8 +198,6 @@ ECode ConcurrentSkipListMap::Get(
     if (nullptr == key) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-
-    FAIL_RETURN(AskItToBeOrdered(key));
 
     std::lock_guard<std::mutex> guard(mMutex);
 
@@ -333,7 +336,13 @@ ECode ConcurrentSkipListMap::FirstKey(
     /* [out] */ AutoPtr<IInterface>& key)
 {
     std::lock_guard<std::mutex> guard(mMutex);
-    key = (nullptr == mHead->mForward[0]) ? nullptr : mHead->mForward[0]->mKey;
+
+    // What holds nothing has no smallest and no largest, which is what java
+    // raises as NoSuchElementException.
+    if (nullptr == mHead->mForward[0]) {
+        return como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    key = mHead->mForward[0]->mKey;
     return NOERROR;
 }
 
@@ -348,7 +357,10 @@ ECode ConcurrentSkipListMap::LastKey(
             at = at->mForward[level];
         }
     }
-    key = (at == mHead) ? nullptr : at->mKey;
+    if (at == mHead) {
+        return como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    key = at->mKey;
     return NOERROR;
 }
 

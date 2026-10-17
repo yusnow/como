@@ -157,8 +157,10 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 59 个文件 | 1839 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **289** | **898** |
+| ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 8（6 → 8） | 16 | 部分迁移（44 条不适用，见 §4.29） |
+| ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 8（6 → 8） | 10 | 部分迁移（31 条不适用，见 §4.29） |
+| 其余 57 个文件 | 1738 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **291** | **924** |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -1020,6 +1022,44 @@ false，`addAll` 装不下时也是 ISE 且前面那几个留下）；**空了�
 
 **不适用的一条**：`testSerialization`（没有序列化）。
 
+### 4.29 `ConcurrentSkipListMapTest.java`（60 → 迁 16）与 `ConcurrentSkipListSetTest.java`（41 → 迁 10）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/SL53.java` → `sl53.txt`，**58 行**（map 35、set 23）
+全部走进 `SkipListTest.WhatJavaAnswersOfAMap` 与 `SkipListTest.WhatJavaAnswersOfASet`。
+**改前 58 行里 13 行红，改后 58/58。**
+
+**两处缺陷**：
+
+1. **空表没有最小也没有最大，java 答 `NoSuchElementException`，这一边答「没有」并
+   NOERROR**。`FirstKey` / `LastKey` 在表空时交回空指针（set 的 `First` / `Last` 转调它们，
+   同一个地方）。改成答 `como::util::E_NO_SUCH_ELEMENT_EXCEPTION`；两个 cdl 上「Always
+   answers NOERROR」那四段契约注释一并改掉。
+2. **一个说不出自己在哪儿的键，在什么时刻被拒**：java 的 `put` 一进门就要这个键能排序
+   （**空表也照样拒**），而 `get` / `containsKey` / `remove` 只在**走的时候真碰上一个键要
+   跟它比**才拒 —— 空表一步都不走，于是答的是「没有这个键」而不是 ClassCastException。
+   这一边两处都不对：`Get` 在门口就问（空表也拒），`ContainsKey` / `Remove` 根本没问
+   （表里有东西也不拒）。
+
+   根因是**比的方向反了**：`WalkTo` 走的是 `WhichComesFirst(持有的键, 问的那个键)`，问的是
+   **持有的那个**能不能排序 —— 它当然能，于是拿一个说不出自己在哪儿的键进来，真正比的是
+   `Integer::CompareTo(那个东西)`，而包装类的 `CompareTo` 对另一种对象不拒绝、只答出一个
+   比较结果（§8.1 那条老契约），所以永远不红。java 比的是**问的那个**对持有的那个。改成
+   `WhichComesFirst(问的那个, 持有的那个)`（往哪边走的判据同时从 `order < 0` 改成
+   `order > 0`），再把 `Get` 门口那一句摘掉 —— 三处（空表问 `get`、表里有东西时问
+   `containsKey` 与 `remove`）一次都对上。
+
+**几条 java 事实（写同类测试会再用）**：`put` 交回这个键**原来**装的那个（没有则「没有」），
+`remove` 也是；**同一个值装在几个键下，`containsValue` 都答真**；`containsValue` 认的是相等
+不是同一个对象，而且**值不必能排序**（一个说不出自己在哪儿的值照问不误，答 false）；
+**`containsKey(null)` 与 `containsValue(null)` 都是 NPE**；set 的 `add` 对「已经在里头」答
+false 且一个不动。
+
+**不迁的 75 条**：map 44、set 31 —— 窗口视图（`subMap`/`headMap`/`tailMap`、`subSet` 那一族）、
+`entrySet` / `keySet` / `values` 与它们的走法、`ceiling` / `floor` / `higher` / `lower` 那一族、
+`pollFirstEntry` / `pollLastEntry`、`putIfAbsent` / `replace` / `remove(k,v)` 那族 Java 8 默认
+方法、`descendingMap`、`equals` / `toString` / 序列化，以及带集合的那几个构造器。
+`ConcurrentSkipListSubMapTest.java`（92）整份不适用 —— 这一边没有窗口视图。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1456,6 +1496,30 @@ UOE」。
 `CLinkedBlockingDeque` 的有界与无界两份（`LinkedBlockingDequeBoundedTest` /
 `LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
 
+### 6.19 这一轮：`CConcurrentSkipListMap` 与 `CConcurrentSkipListSet`
+
+**抓到两处缺陷**（见 §4.29）：空表的最小与最大该被拒而不是答「没有」；以及「键说不出自己在
+哪儿」在什么时刻被拒 —— 根因是**比的方向反了**。真值 58 行，改前 13 行红（map 7：空表
+`fk` / `lk` 四行、空表 `gx` 一行、表里有东西时 `ckx` / `rmx` 两行；set 6：空表 `sf` / `sl`
+四行、表里有东西时 `cox` / `rox` 两行），改后 58/58。`testSkipList` 8/8（6 → 8）。
+
+**改了既有的两处断言（披露）**：`WhatIsAskedOfOneTheMomentItIsMade` 与
+`TakingOutAndTakingAway` 里那两句「空表的 `FirstKey` 答 NOERROR 且交回空指针」，锁的正是被
+改掉的那种回答，已改成 `como::util::E_NO_SUCH_ELEMENT_EXCEPTION`（java 实测：空表问
+`firstKey()` 抛 `NoSuchElementException`）。
+
+**变异 14 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut53.py`，支持
+`python3 mut53.py <组名子串>`）：10 组转红、**4 组段错误**（不再拒说不出自己在哪儿的键 → 走
+法拿到空指针；空表的 `FirstKey` 不再拒 → `mHead->mForward[0]` 是空还要取它的 `mKey`；
+`Remove` 不断链；`Clear` 不清）。
+
+**一个探针自己的坑（本轮踩到）**：`rm:` 是三个字符而 `g:` 是两个，取参数时写 `substring(2)`
+会把冒号也取进去，`Integer.valueOf(":1")` 抛 `NumberFormatException` —— 症状是「整张表里
+凡是要拿掉一个键的行全答 !NumberFormatException」，一眼像实现在拒。
+
+**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界与无界两份
+（`LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest`）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1554,3 +1618,7 @@ UOE」。
 **2026-10-17（这一轮：`CTimeUnit`）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
 **3099** 例（上一轮 3098，正好 +1）。本轮涉及的分项目标：
 `testTimeUnit` 11/11（10 → 11）。
+
+**2026-10-17（这一轮：`CConcurrentSkipListMap` 与 `CConcurrentSkipListSet`）**：223 二进制 /
+221 passed / 0 failed / 2 skipped / **3101** 例（上一轮 3099，正好 +2）。本轮涉及的分项目标：
+`testSkipList` 8/8（6 → 8）。

@@ -64,7 +64,10 @@ interface IConcurrentSkipListMap
      * key.
      *
      * Returns E_NULL_POINTER_EXCEPTION when key is null, and
-     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered.
+     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered against a
+     * key that is in there, which is asked of it only when the walk comes to
+     * one: a map that holds nothing answers as it would a key it does not
+     * hold, which is what java does.
      */
     Get(
         [in] IInterface* key,
@@ -74,7 +77,8 @@ interface IConcurrentSkipListMap
      * Takes key and what it holds out of the map, and answers what it held.
      *
      * Returns E_NULL_POINTER_EXCEPTION when key is null, and
-     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered.
+     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered against a
+     * key that is in there, the way Get asks it.
      */
     Remove(
         [in] IInterface* key,
@@ -84,7 +88,8 @@ interface IConcurrentSkipListMap
      * Answers whether the map holds key.
      *
      * Returns E_NULL_POINTER_EXCEPTION when key is null, and
-     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered.
+     * como::core::E_CLASS_CAST_EXCEPTION when key cannot be ordered against a
+     * key that is in there, the way Get asks it.
      */
     ContainsKey(
         [in] IInterface* key,
@@ -121,17 +126,21 @@ interface IConcurrentSkipListMap
     Clear();
 
     /**
-     * Answers the smallest key, which is nothing when the map holds nothing.
+     * Answers the smallest key.
      *
-     * Always answers NOERROR.
+     * Returns como::util::E_NO_SUCH_ELEMENT_EXCEPTION when the map holds
+     * nothing: what holds nothing has no smallest, which is what java raises
+     * as NoSuchElementException.
      */
     FirstKey(
         [out] IInterface&& key);
 
     /**
-     * Answers the largest key, which is nothing when the map holds nothing.
+     * Answers the largest key.
      *
-     * Always answers NOERROR.
+     * Returns como::util::E_NO_SUCH_ELEMENT_EXCEPTION when the map holds
+     * nothing: what holds nothing has no largest, which is what java raises
+     * as NoSuchElementException.
      */
     LastKey(
         [out] IInterface&& key);
