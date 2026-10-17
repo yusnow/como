@@ -1811,6 +1811,47 @@ size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr ==
 **下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CConcurrentHashMap` 的
 Java 8 那一半、`CLinkedBlockingQueue` 的有界变体。
 
+### 6.26 这一轮：`CLinkedHashMap`，3718 行 java 真值逐条相同
+
+**没有抓到缺陷**。`testLinkedHashMap` 22 → 23 例，新加的那一例是
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
+`/home/xilong/hd8t/tmp/jprobe/lhm59.txt`，3718 行）。
+
+**第五十九台真值机用的是第十四台那一份底座（`and15`），一个字都不用改** —— 第三十六批
+为 `CHashSet` 拷进去的九个 java.util 类里就有 `LinkedHashMap.java`（`HashMap` 的树化
+节点长在 `LinkedHashMap` 的条目上，所以它本来就在）。探针 `LHM59.java` 把 `HashMap`
+换成 `LinkedHashMap`，只多两样东西：**「最老的那一对」这一问**（java 那边是走一遍的
+第一项，这一边是 `ILinkedHashMap::GetEldest`）与 **`get` 这一步操作**（在「按问到的
+次序」排的那一种表上，读一次就是访问一次，会把那一对挪到末尾）。
+
+**真值表里 `LinkedHashMap` 与 `HashMap` 不一样的地方只有两处**（其余问答逐字一样）：
+走一遍的次序，以及最老的那一对是谁。**所以「哈希不折高半」这一组在 `HashMap` 那台转红、
+在这一台是等价变异** —— 折高半只改桶位，而这张表问的每一样（走一遍、三个视图、
+`toString`、`hashCode`）都按链表走或按对求和，与桶位无关。（真等价，不是用例没写够。）
+
+**变异 12 组，9 转红 + 2 段错误 + 1 等价**（`/home/xilong/hd8t/tmp/mut59.py`，其中两组
+改在 `HashMap.cpp`）。段错误的两组是「删掉一对之后不断链」与「清表只清哈希表不清链表」
+—— 链表上留下已被放掉的条目，走一遍就解引用它。转得最多的是「最老的那一对答成最后
+放进去的那一对」（492 行）。
+
+**两条 java 事实（写同类测试会再用）**：(1) **「问一个键在不在」不是一次访问**
+（`containsKey` 不挪动那一对），而 `get` 是；(2) **放进一个已经在那里的键也算一次
+访问**（java 的 `putVal` 在 `e != null` 那一支也调 `afterNodeAccess`）—— 这一边由
+`HashMap::PutVal` 里那句虚函数回调管着，几个入口都从那一处进，改一处就够。
+
+**一个探针自己的坑（第三十七批那条又遇到一次）**：spec 里写的是「操作」，`has:`
+（问一个键在不在）本来只是「问」，写进 `newa:16,0.75;a:1=10,2=20,3=30;has:2` 之后 java
+侧抛 `RuntimeException`，整条 spec 的一百来行全是 `!RuntimeException` —— 一眼像实现
+错了。修法是让 `has:` 在探针里也能当操作（它本来就该能：问在不在不改动任何东西）。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3131** 例（上一轮 3130，
+正好 +1）。
+
+**下一轮候选**：`CLinkedHashSet`（`and15` 底座现成，与 `LinkedHashMap` 同一台，既有
+测试目录 `test/libcore/como/util/linkedhashset`）、`CHashtable`、`CTreeMap`/`CHashMap`
+里真值表还没问到的那一族（`Replace` / `GetOrDefault` 在 `IMap` 上没有，所以 `HashMap`
+那台当初整族没进表）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：

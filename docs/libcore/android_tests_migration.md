@@ -134,11 +134,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
 | CHashtable | HashtableTest | 37 | 35 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
                      values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
-                     实现全部正确，见 §6。剩 29 个方法未迁（5 个不适用，见 §7.8） |
+                     实现全部正确，见 §6；另加 1 例 3718 行 java 真值（走一遍的次序与最老的那一对，见 §6 末）。剩 29 个方法未迁（5 个不适用，见 §7.8） |
 | CPrintWriter | PrintWriterTest | 35 | 19 | 部分迁移 | 本轮 7 例，见 §5.26、§6.10 |
                      （print/println 逐值、autoFlush、建在流上、关闭之后、append、
                      被拒的那一族） |
-| CLinkedHashMap | LinkedHashMapTest | 33 | 22 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
+| CLinkedHashMap | LinkedHashMapTest | 33 | 23 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
                      重排、访问序表的克隆各自保留顺序）；实现全部正确，见 §6。剩 29 个方法未迁
                      （11 个不适用，见 §7.8） |
 | CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
@@ -1601,6 +1601,16 @@ it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒
   （此前这块零覆盖）；`entrySet.remove(一对)` 在**键是 null 且按值匹配**时删得掉、
   值不匹配时不动；100 项访问序表读出偶数项后，新的遍历确实是先奇数后偶数；访问序
   表的克隆保留自己的顺序，之后在任一张里读都不牵动另一张。
+- **`CLinkedHashMap`，3718 行 java 真值，逐条相同（本轮新加 1 例）**：真值机是
+  第十四台那一份底座（`and15`），一个字都不用改 —— 第三十六批为 `CHashSet` 拷进去的
+  九个 java.util 类里本来就有 `LinkedHashMap.java`（`HashMap` 的树化节点长在
+  `LinkedHashMap` 的条目上）。与 `HashMap` 那台相比只多两样东西：**「最老的那一对」
+  这一问**（java 是走一遍的第一项，这一边是 `ILinkedHashMap::GetEldest`）与 **`get`
+  这一步操作**（在「按问到的次序」排的那一种表上，读一次就是访问一次，会把那一对挪到
+  末尾）。**「哈希不折高半」这一组在 `HashMap` 那台转红、在这一台是等价变异** ——
+  折高半只改桶位，而这张表问的每一样都按链表走或按对求和，与桶位无关。变异 12 组，
+  9 转红 + 2 段错误 + 1 等价（`/home/xilong/hd8t/tmp/mut59.py`）。详见
+  `docs/libcore/jsr166_tests_migration.md` §6.26。
 - **`CTreeSet`**：`Equals`/`GetHashCode` 继承 `AbstractSet`，与 Java 一致 —— 集合
   相等只问**大小相同**且**含有对方每一个元素**，不问存放顺序（这与链表相反，
   链表的顺序是全部）；哈希是各元素哈希之**和**、起于 0，空集答 0 —— 注意这与
