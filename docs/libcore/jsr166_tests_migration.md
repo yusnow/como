@@ -140,7 +140,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 46（30 → 46） | 49 | 已迁移并通过（5 例不适用） |
-| AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
+| AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20（14 → 20） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
@@ -1997,6 +1997,46 @@ DEBUG 日志插断没被解析到（单跑 25/25，第二十五批那条同族�
 回答形状可问，但要避开时间相关的）、`CConcurrentLinkedQueue`（34 例是 jsr166 迁的、
 没有 java 真值表）、`CExecutors`。**面窄、不值得再扩的**：`skiplist`（`IConcurrentSkipListMap`
 只有 10 个方法，既有两张表共 60 行已经问完）、`concurrenthashmap`（本批已问）。
+
+### 6.30 这一轮：`CAtomicInteger`，1311 行 java 真值逐条相同
+
+**没有抓到缺陷**。`testAtomicInteger` 19 → 20 例，新加的那一例是
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
+`/home/xilong/hd8t/tmp/jprobe/ai63.txt`，**1311** 行全部进表）。
+
+**第六十三台真值机**：本机 JDK 的 `java.util.concurrent.atomic.AtomicInteger`
+（java.util.concurrent 那批都没有 Android-changed，照第四十一批以来的老规矩可以直接当
+真值）。探针 `/home/xilong/hd8t/tmp/jprobe/AI63.java`，生成器
+`/home/xilong/hd8t/tmp/append_ai63.py`，变异 `/home/xilong/hd8t/tmp/mut63.py`
+（15 组，支持子串），文档 `/home/xilong/hd8t/tmp/doc63.py`。
+
+**这一张表比前面几张都窄**：一个装着一个数的盒子，可观察的只有「现在装的是几」与每一
+个操作交回的那一个数（12 个方法；`ToString` 不在接口上、`hashCode` 两边都不按值重写，
+所以两样都没问）。**面窄但每一个数都是定死的** —— 加到头与减到头都照 Java 的 int
+回绕（`IncrementAndGet` 从 MAX_VALUE 走到 MIN_VALUE、`AddAndGet(2147483647)` 从 5 走到
+-2147483644），不是被拒，也不是换成一个装不下的类型。
+
+**变异 15 组，14 转红、1 等价**。**等价那组记下来（不是用例没写够）**：把 `WrapAdd` 的
+`(unsigned int)value + (unsigned int)delta` 改成有符号的 `value + delta` —— **在这台
+机器这个编译器上生成的是同一条加法指令，两次跑出来逐字相同**。**同一件事换个形状问才
+看得出**：「到头了就夹住而不许回绕」那组立刻转红 228 行。**变异不转红时，除了想「这一
+处有没有可观察的差别」（第五十九批那条）与「这一族问到了没有」（第六十批那条），还要
+想「换个形状问同一件事」。**
+
+**一条接口上的怪处（记下来，别去改 cdl）**：`IAtomicInteger.cdl` 里惰性写那一个办法拼
+成了 **`LzaySet`**（lazy 的前两个字母换了位置），C++ 侧的方法名就是这个拼写；真值表
+里那一步的编码照 java 叫 `lz:`，COMО 侧调的是 `LzaySet`。
+
+**顺手确认的一点**：`WeakCompareAndSet` 与 `CompareAndSet` 在这张表上**逐行答同一个答案**
+（单线程下没有可观察的差别）。两条都问进表，是为了将来谁改其中一个时另一个还在。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3135** 例（上一轮 3134，
++1）。
+
+**下一轮候选**：`CAtomicLong`（同目录 18 例，`IAtomicLong` 的方法面与 `IAtomicInteger`
+**逐字相同**，把 `AI63.java` 换一个类型即可，边界换成 64 位的那两个数）、
+`CAtomicBoolean`（10 例，面最小：只有 6 个方法）、`CConcurrentLinkedQueue`（34 例是
+jsr166 迁的、没有 java 真值表）。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
