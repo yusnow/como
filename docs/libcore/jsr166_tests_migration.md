@@ -139,7 +139,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
-| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
+| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 46（30 → 46） | 49 | 已迁移并通过（5 例不适用） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 19（14 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 18（13 → 18） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
@@ -1942,6 +1942,61 @@ null**，而 `Hashtable::Put` 明明有那句检查、既有用例 `TestNothingI
 `GetOrDefault` 在 `IMap` 上没有，所以当初整族没进表）；`CLinkedBlockingQueue`（与
 `CArrayBlockingQueue` 同一份 `BlockingQueue.cpp`，既有 blockingqueue 目录已有一批）。
 `and16` 这台底座还能带 `java.util.Vector`（第四台 `and4` 已有）与 `java.util.Stack`。
+
+### 6.29 这一轮：`CConcurrentHashMap`，4268 行 java 真值，抓到一处缺陷
+
+**缺陷（一处，改前 55 行红、改后 4268/4268）**：带负载因子造表时，**负载因子不是个
+数（NaN）不拒**。java 判的是「不比零大」（`!(loadFactor > 0.0f)`），这一边判的是「不
+比零小」（`loadFactor <= 0.0f`）—— 而**一个不是数的东西既不比零大也不比零小**，于是
+`new ConcurrentHashMap(16, Float.NaN)` java 答 `IllegalArgumentException`，这一边收下
+并造出一张空表。改法：加 `Math::IsNaN(loadFactor)`，**一处**（三参构造器；两参那一支
+转调它）。**同一句检查在 `Hashtable` 与 `HashMap` 的构造器里本来就有** —— 「自己人不
+一致」照例是最快的线索（第六十一批 `Hashtable` 那台就问过这一族）。
+
+**第六十二台真值机**：`java.util.concurrent.ConcurrentHashMap` 本机 JDK 直接当真值
+（java.util.concurrent 那批都没有 Android-changed，照第四十一批以来的老规矩）。探针
+`/home/xilong/hd8t/tmp/jprobe/CHM62.java` → `chm62.txt`（**4268** 行，全部进表）。生成
+器 `/home/xilong/hd8t/tmp/append_chm62.py`，变异 `/home/xilong/hd8t/tmp/mut62.py`
+（17 组，支持子串），文档 `/home/xilong/hd8t/tmp/doc62.py`。
+
+**为什么挑它**：`IConcurrentHashMap` 有 22 个方法，含 **`PutIfAbsent` /
+`Remove(key, value)` / `Replace` 两式** —— 正是当初 `HashMap` / `TreeMap` 那两台整族
+没问到的那一族（`IMap` 上没有）。既有 45 例是照 jsr166 迁的，没有 java 真值表。
+
+**一条被真值否掉的猜想（别再猜，记下来）**：我以为 java 的 `remove(key, null)` 会答
+`NullPointerException`（它的 `remove(Object, Object)` 明写着两个都不许是 null）——
+**实际答 false、一个不动**。这一边正是这个语义（注释里写着它专门修过「调用方不问答案
+时就落到 `ReplaceNode` 无条件删」），两边逐条相同。**反过来 `remove(null, v)` 是 NPE、
+`replace(k, null, n)` 与 `replace(k, o, null)` 都是 NPE** —— null 的规矩是逐条不同的，
+不要按一条推其余。
+
+**几条 java 事实（写同类测试会再用）**：**键与值都不许「没有」**（`put` / `putIfAbsent`
+/ `replace` / `remove(k)` / `containsKey` / `containsValue` / `contains` / `get` /
+`putAll(null)` 一律 NPE），与 `HashMap` 那张相反；**`mappingCount()` 是 Long 而 `size()`
+是 Integer**；**`keys()` / `elements()` 两个枚举与三个视图的走法次序相同**（桶号是
+`(键 ^ 键>>>16) & (表长-1)`，与 `HashMap` 那一台同一个算法）；**带负载因子的构造器拒的
+不是「不比零小」而是「不比零大」**（本批的缺陷）。
+
+**变异 17 组全部转红、没有等价变异**（`/home/xilong/hd8t/tmp/mut62.py`）。转得最多的是
+「放进的什么都没放」（929 行）与「不为 null 的值不再被拒」（241 行）。**两组第一版
+NOT APPLIED**：锚点取自 `Replace` 而实际要改的是 `PutVal`（同一句
+`if (nullptr == key || nullptr == value)` 在文件里有两个）—— **变异脚本必须报 NOT
+APPLIED 而不是静默跳过**（第二十六批那条）。
+
+**一个探针自己的坑（白跑一轮）**：`p:1=10,2=20` 这种一步放多对的编码，第一版只按一对
+解析 → `Integer.valueOf("10,2=20")` 抛 `NumberFormatException`，**715 行整族染红**
+（第六十一批 `p:` 那个坑的同族：凡是 `k=v` 这种带两段的编码，切开之后两段都要单独取，
+并且要支持逗号分隔的多对）。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3134** 例（上一轮 3133，
++1）。**套件报的是 3109** —— `testBugHuntCollections` 那 25 例的 gtest 汇总行被运行时
+DEBUG 日志插断没被解析到（单跑 25/25，第二十五批那条同族噪声），不是回归。
+`testConcurrentHashMap` 45 → 46 例。
+
+**下一轮候选**：`CThreadPoolExecutor`（executor 目录 26 例，构造参数的拒绝与 Future 的
+回答形状可问，但要避开时间相关的）、`CConcurrentLinkedQueue`（34 例是 jsr166 迁的、
+没有 java 真值表）、`CExecutors`。**面窄、不值得再扩的**：`skiplist`（`IConcurrentSkipListMap`
+只有 10 个方法，既有两张表共 60 行已经问完）、`concurrenthashmap`（本批已问）。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
