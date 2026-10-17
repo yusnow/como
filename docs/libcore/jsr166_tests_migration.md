@@ -1894,6 +1894,55 @@ jsr166 没有它、harmony 有 `HashtableTest`）、`CTreeMap`/`CHashMap` 里真
 `and15` 底座现在还剩 `AbstractMap`/`AbstractSet`/`AbstractCollection` 三个没被
 单独问过。
 
+### 6.28 这一轮：`CHashtable`，2880 行 java 真值逐条相同
+
+**没有抓到缺陷**。`testHashtable` 21 → 22 例，新加的那一例是
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
+`/home/xilong/hd8t/tmp/jprobe/ht61.txt`，**2880** 行）。
+
+**第十七台真值机（`and16`，一台独立的底座）**：`java/util/Hashtable.java` 只 import
+了 `java.io.*` 与 `java.util.function.*`，换 package 名 + 补 `import java.util.*`
+就编过 —— 只动了三处 `Collections.synchronizedXxx(集合, this)` 的两参形式（那个形式
+不对包外，换一参的，与第四台 Vector 那一处同一个坑）。**它不依赖 HashMap /
+AbstractMap 那一套**，所以没并进 `and15`，另起 `/home/xilong/hd8t/tmp/jprobe/and16/`。
+
+**这张表问的与 HashMap 那台（第十五台）的分别（写同类测试会再用）**：
+- **链上后放的在先**（`AddEntry` 把新对插在链头），HashMap 是后放的在后；
+- **`Enumerator`（`keys()` / `elements()` / 三个视图的走法）从表的末尾往前走**
+  （`mTable[--i]`），所以 `{1=10, …, 8=80}` 走出来是 `8=80, 7=70, …, 1=10`；
+- **键与值都不许「没有」** —— `put` / `get` / `remove` / `contains` / `containsKey` /
+  `containsValue` 对 null 一律 NPE（HashMap 那张正相反，`null` 是一个正常的键）；
+- 桶号是 `(hash & 0x7FFFFFFF) % 表长`，与 HashMap 的 `h ^ (h >>> 16)` 拆高半不同。
+
+**一处差点漏掉的（值得记）：又有一组「变异不转红」是真值里没造出那个形状。**
+「Rehash 搬桶时从前往后」那组第一次是绿的 —— 本表 rehash 那一次（表长 11 → 23）
+**没有任何两个旧桶落到同一个新桶**，遍历方向于是没有可观察的差别。补了一条 spec
+（前 11 个放 1..10 与 24、第 12 个触发挪窝，于是 1 与 24 在旧桶 1 与 2 而新桶都是 1）
+之后它转成 12 行红。**这是第六十批那条（「变异不转红先想这一族问到了没有」）的第二次
+印证 —— 一条 spec 就能把一组变异从绿变红，比加一百行断言有用。**
+
+**变异 15 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut61.py`）：10 转红 +
+4 段错误 + 1 算错。**段错误的四组**：放进去了却不记个数、新对不插在链头（旧链丢了，
+走一遍解引用它）、照一张不在那里的表造（`t->GetSize` 是空指针）、「放进的什么都没放」。
+**算错那组是 SIGFPE（rc=-8）**:「构造器不查容量是负数」—— `Array<HashtableEntry*>(-1)`
+之后 `% mTable.GetLength()` 成了除以零。**转得最多的两组是「负载因子不是正数也不拒」
+（162 行）与「不为 null 的键不再被拒」（134 行）。**
+
+**一个解释器自己的坑（白跑一轮）**：`p:~=10` 这一步要把 `=` 处截断再取键，我第一版
+忘了 `*eq = 0`，于是 `atoi("~=10")` 得 0、「不在那里」的键变成一个 0 被放了进去 ——
+**症状是 null 那一族 134 行全答 `~` 而不是 `!NullPointerException`，一眼像实现不拒
+null**，而 `Hashtable::Put` 明明有那句检查、既有用例 `TestNothingIsAKeyNorAValue`
+也正守着它。**凡是 `k=v` 这种一步带两段的编码，切开之后两段都要单独取**（第三十五批
+「`String(op, colon - op)` 取的是冒号之前」是同一族）。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3133** 例（上一轮
+3132，正好 +1）。
+
+**下一轮候选**：`CTreeMap` / `CHashMap` 里真值表还没问到的那一族（`Replace` /
+`GetOrDefault` 在 `IMap` 上没有，所以当初整族没进表）；`CLinkedBlockingQueue`（与
+`CArrayBlockingQueue` 同一份 `BlockingQueue.cpp`，既有 blockingqueue 目录已有一批）。
+`and16` 这台底座还能带 `java.util.Vector`（第四台 `and4` 已有）与 `java.util.Stack`。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：

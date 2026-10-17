@@ -132,7 +132,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CByte | ByteTest | 37 | 17 | 部分迁移 | 同 CInteger：本轮实例侧 3 例，转换表是拓宽那一头（-128 拓宽到 int 仍是
                      -128，不能丢符号）。见 §6.2 |
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
-| CHashtable | HashtableTest | 37 | 35 | 部分迁移 | 本轮：6 例（自引用 toString、hashCode 等于各对之和、表自己当键与值/键集合当值、
+| CHashtable | HashtableTest | 37 | 36 | 部分迁移 | 本轮（第六十一批）：1 例 2880 行 java 真值（第十七台 `and16` 底座），走一遍的次序、两个枚举、以及键与值都不许「没有」；实现全部正确，见 `docs/libcore/jsr166_tests_migration.md` §6.28 |
                      values 视图删除透传、keySet 删除与二次删除、keySet 迭代器 ISE/NSEE）；
                      实现全部正确，见 §6；另加 1 例 3718 行 java 真值（走一遍的次序与最老的那一对，见 §6 末）。剩 29 个方法未迁（5 个不适用，见 §7.8） |
 | CPrintWriter | PrintWriterTest | 35 | 19 | 部分迁移 | 本轮 7 例，见 §5.26、§6.10 |
