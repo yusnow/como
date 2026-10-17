@@ -38,6 +38,7 @@
 | DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
+| CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | 12（10 → 12） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -153,8 +154,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 63 个文件 | 2015 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **284** | **760** | |
+| 其余 62 个文件 | 1992 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **285** | **777** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -827,6 +828,39 @@ java 都还没走到那一问，答的是「没有下一个」）。
 （`ISerializable` 未接）、四个 `subList*`（没有 `SubList`）、三个 `toArray*`（`ICopyOnWriteArrayList`
 上没有）、`toString`。
 
+### 4.24 `CopyOnWriteArraySetTest.java`（23 → 迁 17，不适用 6）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/COWAS48.java` → `cowas48.txt`，**51 行**，
+`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestionsOfASet` 用同一套说法问这一边，**51 行**全部
+走进表里 —— 一行都没丢，**逐条相同，没抓到缺陷**。这个 set 从不等，所以表里什么都敢问。
+
+**它是「一张单子」上的那一层**：`Add` 就是底下那个 list 的 `AddIfAbsent`，`AddAll` 就是
+`AddAllAbsent` 且答的是「有没有真的放进去」（不是放进去几个），其余九个方法一律转过去。java 的
+`CopyOnWriteArraySet` 正是这么写的，所以两边逐条对上。**一处写法不同而无差别**：java 的
+`CopyOnWriteArraySet(Collection)` 对「拿来的是不是又一个 CopyOnWriteArraySet」另走一支（直接把它
+那张单子拿来），这一边一律 `AddAll`；两者留下的东西一样（都是去重保序），真值上看不出分别。
+
+**几条 java 的事实（写同类测试会再用）**：**「没有」在 set 里也算一个东西** —— `add(null)` 答
+true，再 `add(null)` 答 false，`contains(null)` 答 true，`remove(null)` 答 true；**`addAll` 对空
+集合答 false 且一个不动**；**`retainAll` 对空集合是「全部拿走」**（答 true、size 归 0），而
+`removeAll` 对空集合是「一个不动」（答 false）；**集合参数是 `null` 一律
+`NullPointerException`**（`addAll` / `removeAll` / `retainAll` / `containsAll` 四个，加上构造器 ——
+java 那一边是 `c.getClass()` 抛的，这一边是明写的一句，回答一样）；**走法上的 `remove()` 答
+`UnsupportedOperationException`**（空 set 上两边都还没走到那一问，答的是「没有下一个」）；**走法
+照拷贝走**（问走法的那一刻之后再改，走法看不见）。
+
+**一处记下来**：真值里 `nn`（拿一个「不是东西」的集合去造）连着两列都是 `!NullPointerException`
+—— 第一列是造不出来，第二列是「没有 set 可问」；这一边的解释器照这个写（没有 set 时答 NPE），否则
+是空指针解引用而不是断言红。
+
+**补了一条多线程用例（自写，不是从 jsr166 搬的）**：`OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn`
+—— 8 条线程各把**同一个数**放进去 100 次，**「被告知放进去了」的次数必须恰为 1**、最终 size 恰为 1；
+然后每条各自放**自己的**数（各 100 次），size 必须是 8（一个都不丢）。**这是这个 set 存在的全部理
+由，而单线程的表一行也问不到它**。
+
+**不迁的 6 条**：`equals`（接口上没有，默认是指针相等）、`serialization`（`ISerializable` 未接）、
+三个 `toArray*`（`ICopyOnWriteArraySet` 上没有）、`toString`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1153,6 +1187,24 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 本批改的那处改回去、`addIfAbsent` 与 `addAllAbsent` 不再问「在不在」、`SameThing` 改成只比指针、
 走法的 `remove()` 不再被拒、`removeAll` 的判据反过来、`clear()` 空转。
 
+### 6.14 这一轮：`CCopyOnWriteArraySet`，51 行逐条相同
+
+**没有抓到缺陷**。这个 set 是「一张单子」上的那一层：`Add` 走 `AddIfAbsent`、`AddAll` 走
+`AddAllAbsent` 且答「有没有真的放进去」，其余九个方法直接转过去 —— java 的 `CopyOnWriteArraySet`
+正是这么写的，所以 51 行一行不差。
+
+**变异 13 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut48.py`，支持
+`python3 mut48.py <组名子串>` 只跑一组）：`Add` 不问在不在、`AddAll` 不问在不在、「有没有放进去」
+一律答真、构造器改成照原样抄进来而不去重、`remove` 不真删、`removeAll` 与 `retainAll` 互换
+（两组）、`clear` 空转、`contains` 一律答不在、`containsAll` 一律答在、`GetSize` 一律答 0、
+`IsEmpty` 一律答空 —— 12 组转红，**1 组段错误**（`GetIterator` 不向底下那个 list 要走法，交回的
+是没有的走法，用例一走它就解引用空指针）。
+
+**一处本来会是等价变异、因此换掉了的**：把 `Constructor(ICollection*)` 里那句明写的空检查摘掉并
+不是等价的错判 —— 底下 `AddAll(nullptr)` → `AddAllAbsent` → `Walk` 还会再答一次 NPE，两边回答一
+样（防御性检查，底下还有一层）。所以那一组改成「构造器照原样抄进来而不去重」，`nc:1,1,2` 立刻从
+size 2 变 3（转红）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1235,3 +1287,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-17（这一轮：`CCopyOnWriteArrayList`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3091** 例（上一轮 3090，正好 +1）。本轮涉及的分项目标：
 `testCopyOnWrite` 10/10（9 → 10）。
+
+**2026-10-17（这一轮：`CCopyOnWriteArraySet`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3093** 例（上一轮 3091，正好 +2）。本轮涉及的分项目标：
+`testCopyOnWrite` 12/12（10 → 12）。

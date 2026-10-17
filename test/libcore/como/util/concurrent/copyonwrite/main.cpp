@@ -1232,6 +1232,486 @@ TEST(CopyOnWriteTest, WhatJavaAnswersToEachOfTheseQuestions)
     }
 }
 
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.CopyOnWriteArraySet answers to one thread that
+// asks everything there is to ask, and the same questions asked of this set.
+//
+//   n   make one holding nothing    nc:V,V  make one holding those
+//   nn  make one holding a collection that is nothing
+//
+// What goes in is V, a whole number. Nothing at all may go in as well, which is
+// what "nothing" stands for in a step: this set holds things that are nothing,
+// and two of those are the same as each other.
+//
+//   a:V Add(V)     an  Add(nothing)    ac:V,V AddAll(those)   acn AddAll(null)
+//   r:V Remove(V)  rn  Remove(nothing)
+//   ra:V,V RemoveAll(those)    rt:V,V RetainAll(those)   cl Clear()
+//   c:V Contains(V)     ca:V,V ContainsAll(those)
+//   sz GetSize()   ie IsEmpty()
+//   it  walk over it    ir  walk one step, then take it out by way of the walk
+//   ik  ask for a walk and keep it          iw  walk over the one kept
+//
+// What is answered: ~ is what "there was nothing" looks like; true and false
+// are themselves; - is what a call answers that gives nothing back; and !Name
+// is what a refusal is called in java.
+//--------------------------------------------------------------------------
+
+/** Asks the set everything the row asks, and answers the way java did. */
+static String AskOfACopyOnWriteSet(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<ICopyOnWriteArraySet> set;
+    AutoPtr<IIterator> kept;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.Equals("n")) {
+            set = nullptr;
+            ECode ec = CCopyOnWriteArraySet::New(IID_ICopyOnWriteArraySet,
+                    (IInterface**)&set);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+        else if (step.Equals("nn")) {
+            set = nullptr;
+            ECode ec = CCopyOnWriteArraySet::New(nullptr,
+                    IID_ICopyOnWriteArraySet, (IInterface**)&set);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+        else if (step.StartsWith("nc:")) {
+            AutoPtr<IList> held = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            set = nullptr;
+            ECode ec = CCopyOnWriteArraySet::New(ICollection::Probe(held.Get()),
+                    IID_ICopyOnWriteArraySet, (IInterface**)&set);
+            kept = nullptr;
+            AppendWhatCameOfIt(out, ec);
+            continue;
+        }
+
+        if (nullptr == set.Get()) {
+            out += String("!NullPointerException,");
+            continue;
+        }
+
+        if (step.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = set->GetSize(size);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendHowMany(out, size);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = set->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, empty);
+            }
+        }
+
+        // Putting in, and only what is not there yet
+        else if (step.StartsWith("a:")) {
+            Boolean added = false;
+            ECode ec = set->Add(NewNumber(NumberIn(step)), &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, added);
+            }
+        }
+        else if (step.Equals("an")) {
+            Boolean added = false;
+            ECode ec = set->Add(nullptr, &added);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, added);
+            }
+        }
+        else if (step.StartsWith("ac:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = set->AddAll(ICollection::Probe(things.Get()), &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("acn")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, set->AddAll(nullptr, &changed));
+        }
+
+        // Taking out
+        else if (step.StartsWith("r:")) {
+            Boolean gone = false;
+            ECode ec = set->Remove(NewNumber(NumberIn(step)), &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+        else if (step.Equals("rn")) {
+            Boolean gone = false;
+            ECode ec = set->Remove(nullptr, &gone);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, gone);
+            }
+        }
+        else if (step.StartsWith("ra:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = set->RemoveAll(ICollection::Probe(things.Get()),
+                    &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("ran")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, set->RemoveAll(nullptr, &changed));
+        }
+        else if (step.StartsWith("rt:")) {
+            Boolean changed = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = set->RetainAll(ICollection::Probe(things.Get()),
+                    &changed);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, changed);
+            }
+        }
+        else if (step.Equals("rtn")) {
+            Boolean changed = false;
+            AppendWhatCameOfIt(out, set->RetainAll(nullptr, &changed));
+        }
+        else if (step.Equals("cl")) {
+            AppendWhatCameOfIt(out, set->Clear());
+        }
+
+        // Asking without changing anything
+        else if (step.StartsWith("c:")) {
+            Boolean there = false;
+            ECode ec = set->Contains(NewNumber(NumberIn(step)), there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.Equals("cn")) {
+            Boolean there = false;
+            ECode ec = set->Contains(nullptr, there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.StartsWith("ca:")) {
+            Boolean there = false;
+            AutoPtr<IList> things = NewListHolding(step.Substring(3,
+                    step.GetLength()));
+            ECode ec = set->ContainsAll(ICollection::Probe(things.Get()),
+                    there);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOfIt(out, there);
+            }
+        }
+        else if (step.Equals("can")) {
+            Boolean there = false;
+            AppendWhatCameOfIt(out, set->ContainsAll(nullptr, there));
+        }
+
+        // A walk over it, and the walk that was kept
+        else if (step.Equals("it")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = set->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendTheWholeOfIt(out, walk);
+            }
+        }
+        else if (step.Equals("ik")) {
+            kept = nullptr;
+            ECode ec = set->GetIterator(kept);
+            AppendWhatCameOfIt(out, ec);
+        }
+        else if (step.Equals("iw")) {
+            if (nullptr == kept.Get()) {
+                out += String("!NullPointerException,");
+            }
+            else {
+                AppendTheWholeOfIt(out, kept);
+            }
+        }
+        else if (step.Equals("ir")) {
+            // One step of the walk, then that one is taken out by way of the
+            // walk itself - which this set refuses to do, the way java does.
+            AutoPtr<IIterator> walk;
+            ECode ec = set->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            Boolean next = false;
+            ec = walk->HasNext(next);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            if (!next) {
+                out += String("~,");
+                continue;
+            }
+            AutoPtr<IInterface> one;
+            ec = walk->Next(one);
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+                continue;
+            }
+            // Taking it out is refused, and that is the whole of what the step
+            // answers: the thing the walk had handed out is not written down.
+            ec = walk->Remove();
+            if (FAILED(ec)) {
+                AppendWhatCameOfIt(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, one);
+            }
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One row: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnsweredOfACopyOnWriteSet
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfACopyOnWriteSet JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[] = {
+    { "n;sz;ie;it", "-,0,true,~," },
+    { "nc:1,2,3;sz;ie;it", "-,3,false,1 2 3," },
+    { "nc:;sz;ie", "-,0,true," },
+    { "nn;sz", "!NullPointerException,!NullPointerException," },
+    { "n;cl;sz;ie", "-,-,0,true," },
+    { "n;c:1;r:1;sz", "-,false,false,0," },
+    { "n;cn;rn;sz", "-,false,false,0," },
+    { "n;ca:;sz", "-,true,0," },
+    { "n;ac:;sz", "-,false,0," },
+    { "n;ir;sz", "-,~,0," },
+    { "n;a:1;sz;it;c:1", "-,true,1,1,true," },
+    { "n;a:1;a:1;sz;it", "-,true,false,1,1," },
+    { "n;a:1;a:2;a:1;sz;it", "-,true,true,false,2,1 2," },
+    { "n;a:1;a:2;a:3;it;sz", "-,true,true,true,1 2 3,3," },
+    { "n;a:2;a:1;it;sz;c:1;c:2;c:9", "-,true,true,2 1,2,true,true,false," },
+    { "n;a:1;a:2;r:1;sz;it;r:1;sz", "-,true,true,true,1,2,false,1," },
+    { "n;a:1;a:2;r:9;sz;it", "-,true,true,false,2,1 2," },
+    { "n;an;sz;it;cn;an;sz", "-,true,1,~,true,false,1," },
+    { "n;an;a:1;it;cn;rn;sz;it", "-,true,true,~ 1,true,true,1,1," },
+    { "n;a:1;an;a:1;it;sz", "-,true,true,false,1 ~,2," },
+    { "n;ac:1,2;sz;it", "-,true,2,1 2," },
+    { "n;a:1;a:2;ac:3,4;sz;it", "-,true,true,true,4,1 2 3 4," },
+    { "n;a:1;a:2;ac:2,3;sz;it", "-,true,true,true,3,1 2 3," },
+    { "n;a:1;a:2;ac:1,2;sz;it", "-,true,true,false,2,1 2," },
+    { "n;ac:1,1,2;sz;it", "-,true,2,1 2," },
+    { "n;ac:;sz;it", "-,false,0,~," },
+    { "n;a:1;a:2;a:3;ra:2;sz;it", "-,true,true,true,true,2,1 3," },
+    { "n;a:1;a:2;a:3;ra:9;sz;it", "-,true,true,true,false,3,1 2 3," },
+    { "n;a:1;a:2;ra:;sz;it", "-,true,true,false,2,1 2," },
+    { "n;a:1;a:2;a:3;rt:2;sz;it", "-,true,true,true,true,1,2," },
+    { "n;a:1;a:2;rt:1,2;sz;it", "-,true,true,false,2,1 2," },
+    { "n;a:1;a:2;rt:;sz;it", "-,true,true,true,0,~," },
+    { "n;a:1;a:2;ca:1,2;sz", "-,true,true,true,2," },
+    { "n;a:1;a:2;ca:1,9;sz", "-,true,true,false,2," },
+    { "n;a:1;a:2;ca:;sz", "-,true,true,true,2," },
+    { "n;ca:1;sz", "-,false,0," },
+    { "n;acn;sz", "-,!NullPointerException,0," },
+    { "n;ran;sz", "-,!NullPointerException,0," },
+    { "n;rtn;sz", "-,!NullPointerException,0," },
+    { "n;can;sz", "-,!NullPointerException,0," },
+    { "nc:1,1,2;sz;it", "-,2,1 2," },
+    { "nc:3,1,2,1;sz;it", "-,3,3 1 2," },
+    { "nc:1,2,3;c:1;c:9;sz", "-,true,false,3," },
+    { "n;a:1;a:2;ik;a:3;cl;iw;it;sz", "-,true,true,-,true,-,1 2,~,0," },
+    { "n;a:1;ik;a:9;iw;it;sz", "-,true,-,true,1,1 9,2," },
+    { "n;ik;a:1;a:2;iw;it;sz", "-,-,true,true,~,1 2,2," },
+    { "n;a:1;a:2;ik;r:1;iw;it;sz", "-,true,true,-,true,1 2,2,1," },
+    { "n;a:1;ir;sz;it", "-,true,!UnsupportedOperationException,1,1," },
+    { "n;a:1;a:1;a:1;sz;it;c:1", "-,true,false,false,1,1,true," },
+    { "n;a:1;a:2;a:1;ra:1;it;sz", "-,true,true,false,true,2,1," },
+    { "n;a:1;a:2;a:1;rt:1;it;sz", "-,true,true,false,true,1,1," },
+};
+
+/**
+ * Every row of the table above, asked of this set in the order java was asked.
+ * The table was printed by a java program that put the very same questions to
+ * java.util.concurrent.CopyOnWriteArraySet itself, so a row that disagrees is a
+ * place where this set and that one part company.
+ */
+TEST(CopyOnWriteTest, WhatJavaAnswersToEachOfTheseQuestionsOfASet)
+{
+    Integer rows = (Integer)(sizeof(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET) /
+            sizeof(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[0]));
+    for (Integer i = 0; i < rows; i++) {
+        String got = AskOfACopyOnWriteSet(
+                JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[i].steps
+                << " got: " << got.string()
+                << " wanted: "
+                << JAVA_ANSWERED_OF_A_COPY_ON_WRITE_SET[i].answers;
+    }
+}
+
+
+//--------------------------------------------------------------------------
+// What many threads putting the same thing in at once are told. The table above
+// asks one thread at a time, and one thread at a time cannot ask this: only the
+// first of them can be told it went in, however many of them ask.
+//--------------------------------------------------------------------------
+
+/**
+ * A thread that puts the same thing in again and again, and counts how often it
+ * was told that it went in.
+ */
+class SetPutter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sTimes; i++) {
+            Boolean added = false;
+            sSet->Add(NewNumber(sWhat), &added);
+            if (added) {
+                sToldItWentIn++;
+            }
+        }
+        return NOERROR;
+    }
+
+    static ICopyOnWriteArraySet* sSet;
+
+    static Integer sWhat;
+
+    static Integer sTimes;
+
+    static std::atomic<Integer> sToldItWentIn;
+};
+
+ICopyOnWriteArraySet* SetPutter::sSet = nullptr;
+Integer SetPutter::sWhat = 0;
+Integer SetPutter::sTimes = 0;
+std::atomic<Integer> SetPutter::sToldItWentIn(0);
+
+COMO_INTERFACE_IMPL_1(SetPutter, Thread, IThread);
+
+TEST(CopyOnWriteTest, OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn)
+{
+    AutoPtr<ICopyOnWriteArraySet> set;
+    ASSERT_EQ(NOERROR, CCopyOnWriteArraySet::New(
+            IID_ICopyOnWriteArraySet, (IInterface**)&set));
+
+    const Integer THREADS = 8;
+    const Integer TIMES = 100;
+
+    // Every one of them asks for the same number.
+    SetPutter::sSet = set;
+    SetPutter::sWhat = 1;
+    SetPutter::sTimes = TIMES;
+    SetPutter::sToldItWentIn = 0;
+
+    AutoPtr<SetPutter> putters[THREADS];
+    for (Integer i = 0; i < THREADS; i++) {
+        putters[i] = new SetPutter();
+        putters[i]->Constructor();
+        ASSERT_EQ(NOERROR, putters[i]->Start());
+    }
+    for (Integer i = 0; i < THREADS; i++) {
+        putters[i]->Join(30000);
+    }
+
+    EXPECT_EQ(1, SetPutter::sToldItWentIn.load())
+            << "only the first one of them put something in";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // Each of them asks for a number of its own: nothing of that is lost.
+    EXPECT_EQ(NOERROR, set->Clear());
+    SetPutter::sToldItWentIn = 0;
+
+    for (Integer i = 0; i < THREADS; i++) {
+        putters[i] = new SetPutter();
+        putters[i]->Constructor();
+        putters[i]->Start();
+        // A number of its own, and not the one everybody asked for before.
+        SetPutter::sWhat = 100 + i;
+    }
+    for (Integer i = 0; i < THREADS; i++) {
+        putters[i]->Join(30000);
+    }
+
+    EXPECT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(THREADS, size) << "each of them put its own number in";
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
