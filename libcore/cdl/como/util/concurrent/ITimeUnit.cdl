@@ -216,12 +216,14 @@ interface ITimeUnit
      * of while the thread waits and taken again before the call answers.
      *
      * A timeout that is not positive waits not at all and is no error, which
-     * is what java.util.concurrent.TimeUnit does.
+     * is what java.util.concurrent.TimeUnit does. The time is looked at
+     * before obj is, so waiting on nothing at all for no time at all is no
+     * error, not a refusal.
      *
-     * Returns E_NULL_POINTER_EXCEPTION when obj is null,
-     * E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does not hold
-     * the lock of obj, and E_INTERRUPTED_EXCEPTION when an interrupt ends the
-     * wait.
+     * Returns E_NULL_POINTER_EXCEPTION when obj is null and the timeout is
+     * positive, E_ILLEGAL_MONITOR_STATE_EXCEPTION when the calling thread does
+     * not hold the lock of obj, and E_INTERRUPTED_EXCEPTION when an interrupt
+     * ends the wait.
      */
     TimedWait(
         [in] IInterface* obj,
@@ -233,10 +235,12 @@ interface ITimeUnit
      * java.util.concurrent.TimeUnit.timedJoin does.
      *
      * A timeout that is not positive waits not at all and is no error, which
-     * is what java.util.concurrent.TimeUnit does.
+     * is what java.util.concurrent.TimeUnit does. The time is looked at
+     * before thread is, for the same reason it is looked at before obj in
+     * TimedWait.
      *
-     * Returns E_NULL_POINTER_EXCEPTION when thread is null, and
-     * E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
+     * Returns E_NULL_POINTER_EXCEPTION when thread is null and the timeout is
+     * positive, and E_INTERRUPTED_EXCEPTION when an interrupt ends the wait.
      */
     TimedJoin(
         [in] como::core::IThread* thread,

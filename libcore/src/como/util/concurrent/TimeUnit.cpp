@@ -219,11 +219,14 @@ ECode TimeUnit::TimedWait(
     /* [in] */ IInterface* obj,
     /* [in] */ Long timeout)
 {
-    if (nullptr == obj) {
-        return como::core::E_NULL_POINTER_EXCEPTION;
-    }
+    // The time is looked at before obj is, which is what java does: nothing
+    // is asked of obj while the time is not positive, so waiting on nothing
+    // at all for no time is waiting not at all, and not a refusal.
     if (timeout <= 0) {
         return NOERROR;
+    }
+    if (nullptr == obj) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<ISynchronize> sync = ISynchronize::Probe(obj);
@@ -241,11 +244,14 @@ ECode TimeUnit::TimedJoin(
     /* [in] */ IThread* thread,
     /* [in] */ Long timeout)
 {
-    if (nullptr == thread) {
-        return como::core::E_NULL_POINTER_EXCEPTION;
-    }
+    // The time is looked at before thread is, for the same reason TimedWait
+    // looks at it before obj: nothing is asked of the thread while the time
+    // is not positive.
     if (timeout <= 0) {
         return NOERROR;
+    }
+    if (nullptr == thread) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     Long millis = Scale(timeout, mUnit, ITimeUnit::MILLISECONDS);

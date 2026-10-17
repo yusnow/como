@@ -136,7 +136,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
-| TimeUnitTest.java | 17 | `CTimeUnit` | 2（新增，另有 8 例在第一批就写在这个目录里） | 16 | 已迁移并通过（`testSerialization` 不适用） |
+| TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 45（30 → 45） | 49 | 已迁移并通过（5 例不适用） |
@@ -158,7 +158,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
 | 其余 59 个文件 | 1839 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **288** | **898** | |
+| **合计** | **3398** | | **289** | **898** |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -989,6 +989,37 @@ false，`addAll` 装不下时也是 ISE 且前面那几个留下）；**空了�
 `serialization`、`toString`、`toArray1_BadArg` 与 `toArray2`（`ICollection` 上没有「往我给你的
 这支数组里填」，只有不带参数的那一问）、`testWeaklyConsistentIteration`（多线程）。
 
+### 4.28 `TimeUnitTest.java`（17 → 迁 16，不适用 1）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/TU52.java` → `tu52.txt`，**242 行**里 **239 行**走进
+`TimeUnitTest.WhatJavaAnswersToEachOfTheseCounts`（丢掉的 3 行是拿分钟、小时、天当单位去
+睡一觉 —— 那是等着，不是一个答案）。**改前 239 行里 28 行红，改后 239/239。**
+
+**抓到的一处缺陷，是「先问哪一件事」这一族的第五处**（第四十一批 `CReentrantLock` 两处、
+第四十二批 `CReentrantReadWriteLock` 两处、第四十三批 `CStampedLock` 一处、第四十五批
+`CDelayQueue` 一处之后）：java 的 `timedWait` / `timedJoin` 一进门是 `if (timeout > 0)`，
+**先看时间，再看要等的那个对象或那条线程在不在** —— 时间不是正数时 `obj` 与 `thread` 根本
+没有被碰过。这一边反了过来，于是 `TimedWait(nullptr, 0)` 与 `TimedJoin(nullptr, -1)` 答
+`NullPointerException`，而 java 答「什么都没发生」。`ITimeUnit.cdl` 上这两段契约注释写的
+正是旧次序（`Returns E_NULL_POINTER_EXCEPTION when obj is null`），改法是把 `timeout <= 0`
+那一句挪到空检查之前（`TimeUnit.cpp` 两处），注释一并改成「时间是先看的，为空只在时间为正
+时才被拒」。既有的两例（`TimedWait(nullptr, 1)`、`TimedJoin(没有的线程, 1)`）问的都是时间
+为正的那一种，所以一次都没红。
+
+**一条被探针否掉的猜想（记下来，别再猜）**：我原先按枚举的写法以为 java 的 `toString()` 是
+小写，实测**七个都是大写**（`NANOSECONDS` … `DAYS`），与 `name()` 逐字相同；这一边本来就对，
+一行没改。
+
+**几条 java 事实（写同类测试会再用）**：计数饱和是**两头都夹住**
+（`count > MAX_VALUE / 乘数 → MAX_VALUE`、`count < -它 → MIN_VALUE`，不是溢出后回绕）；
+换算时「凑不出整数个」是**朝零**舍（`count / (toNanos / fromNanos)`，负数也一样，不是向负
+无穷）；`Convert(count, source)` 是**把 source 那种计数换成自己这种**，方向不能反；
+**时间不是正数的三个入口（`sleep` / `timedWait` / `timedJoin`）一律当场答、既不睡也不拒**；
+`timedWait` 的次序是 时间 → 对象在不在 → 握没握着它的锁（`IllegalMonitorStateException`）→
+中断，所以 `n:3;i;tw:1` 答 IMSE 而不是 IE；`timedJoin` 没有第二条，只有「线程在不在」。
+
+**不适用的一条**：`testSerialization`（没有序列化）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1394,6 +1425,37 @@ UOE」。
 测试）、`CLinkedBlockingDeque` 的有界/无界两份（`LinkedBlockingDequeBoundedTest` /
 `LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
 
+### 6.18 这一轮：`CTimeUnit`，七种数时间的方式
+
+**抓到一处缺陷**：`TimedWait` 与 `TimedJoin` 先问「等谁」、后问「等多久」，而 java 先问时间
+—— 见 §4.28。真值 242 行里 239 行进表，改前 28 行红（`tjn:0` / `tjn:-1` / `twn:0` /
+`twn:-1` 各七行：java 答「什么都没发生」，这一边答 NPE），改后 239/239，既有 10 例也一次没红。
+
+**变异 14 组，13 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut52.py`，支持
+`python3 mut52.py <组名子串>`）：11 组转红（两头不夹 → 8/11 与 6/11、舍入朝负无穷 → 6/11、
+睡/等的非正数不再当场答 → 各 9/11、等的东西不在不再被拒 → 9/11、`GetName` 串一位 → 9/11、
+`ToString` 改小写 → 9/11、`GetUnit` 答下一个 → 7/11、`Convert` 反过来 → 8/11、一秒改小一千
+倍 → 6/11）、**1 组段错误**（`TimedJoin` 不再拒没有的线程 → 空指针）、**1 组跑到永远**
+（「等的时间不是正数仍然去等」→ `tjc` 那 14 行 join 正问着的这条线程，等到永远）。
+
+**两条变异上的教训（本轮都踩到）**：
+
+1. **变异全绿未必是用例没写够，也可能是表里没有那种组合**。「等的时间不是正数仍然去等」
+   那一组一开始 11/11，原因是 190 行的表里从来没有「一条真的线程 + 不是正数的时间」这种
+   组合 —— `tjn` 只问过 `1`（线程不在，还没轮到问时间就被拒了）。补上 `tjc`（join 正问着
+   的这一条线程，传 0 与 -1）之后它立刻变成「跑到永远」。**给「不是正数就不等」这类分支补
+   判据时，要想清楚另一半参数是不是被前面那一层拒绝挡住了。**
+2. **「在不能等的东西上等不再被拒」那一组是真的等价变异，不是覆盖缺口**：表里那个「没人握
+   着它的锁」的对象本身就是一个 `TimeUnit`，它继承 `SyncObject`、**本身就是 `ISynchronize`**，
+   摘掉那句检查之后底下的 `SyncObject::Wait` 照样答 `IllegalMonitorStateException` —— 底下
+   还有一层（「防御性检查，底下还有一层」第四次遇到）。真值表问不到「根本不是 `ISynchronize`
+   的对象」，因为 **java 里任何对象都能被 wait**，没有这种东西可问。
+
+**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CConcurrentSkipListMap` /
+`CConcurrentSkipListSet`（skiplist 目录已有测试；jsr166 的 Map 60 / Set 41 / SubMap 92）、
+`CLinkedBlockingDeque` 的有界与无界两份（`LinkedBlockingDequeBoundedTest` /
+`LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1488,3 +1550,7 @@ UOE」。
 **2026-10-17（这一轮：`CSynchronousQueue`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3097** 例（上一轮 3095，正好 +2）。本轮涉及的分项目标：
 `testSynchronousQueue` 13/13（11 → 13）。
+
+**2026-10-17（这一轮：`CTimeUnit`）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
+**3099** 例（上一轮 3098，正好 +1）。本轮涉及的分项目标：
+`testTimeUnit` 11/11（10 → 11）。
