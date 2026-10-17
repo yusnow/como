@@ -657,6 +657,584 @@ TEST(CConcurrentLinkedDequeTest, TheSameOneAskedForByTheFaceOfADeque)
     EXPECT_TRUE(same);
 }
 
+//---- What java answered, asked of this deque -----------------------------
+
+/** What is written down for something that came out or that was answered. */
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer howMany)
+{
+    out += String::Format("%d", howMany) + String(",");
+}
+
+static void AppendBoolean(
+    /* [in] */ String& out,
+    /* [in] */ Boolean yes)
+{
+    out += yes ? String("true,") : String("false,");
+}
+
+/** What came out: ~ when there was nothing. */
+static void AppendWhatCameOut(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* thing)
+{
+    out += (nullptr == thing ? String("~,") : TextOf(thing) + String(","));
+}
+
+/** A refusal, called by the name java calls it; - for what gives nothing back. */
+static void AppendOutcome(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (NOERROR == ec) {
+        out += String("-,");
+    }
+    else if (como::core::E_NULL_POINTER_EXCEPTION == ec) {
+        out += String("!NullPointerException,");
+    }
+    else if (como::util::E_NO_SUCH_ELEMENT_EXCEPTION == ec) {
+        out += String("!NoSuchElementException,");
+    }
+    else if (como::E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+        out += String("!IllegalArgumentException,");
+    }
+    else if (como::core::E_ILLEGAL_STATE_EXCEPTION == ec) {
+        out += String("!IllegalStateException,");
+    }
+    else {
+        out += String::Format("!%d,", ec);
+    }
+}
+
+/** The thing a tag names: z is nothing at all. */
+static AutoPtr<IInterface> ThingWritten(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("z")) {
+        return AutoPtr<IInterface>(nullptr);
+    }
+    AutoPtr<IInterface> thing = Box(text.string());
+    return thing;
+}
+
+/** The gathering a tag names: z is a gathering that is not there. */
+static AutoPtr<ICollection> GatheringWritten(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("z")) {
+        return AutoPtr<ICollection>(nullptr);
+    }
+
+    AutoPtr<IArrayList> list;
+    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+
+    Integer from = 0;
+    while (from <= text.GetLength()) {
+        Integer comma = text.IndexOf(",", from);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        String one = text.Substring(from, comma);
+        if (one.GetLength() > 0) {
+            list->Add(ThingWritten(one).Get(), nullptr);
+        }
+        from = comma + 1;
+    }
+    AutoPtr<ICollection> gathering = ICollection::Probe(list);
+    return gathering;
+}
+
+/** What the walk hands out, written the way the table writes it. */
+static void AppendWalk(
+    /* [in] */ String& out,
+    /* [in] */ IIterator* walk)
+{
+    String said;
+    Boolean has = false;
+    while (SUCCEEDED(walk->HasNext(has)) && has) {
+        AutoPtr<IInterface> got;
+        if (FAILED(walk->Next(got))) {
+            break;
+        }
+        if (said.GetLength() > 0) {
+            said += String(" ");
+        }
+        said += TextOf(got);
+    }
+    out += (0 == said.GetLength()) ? String("~,") : (said + String(","));
+}
+
+/**
+ * What this deque answers for everything a row asks of it, written the way
+ * /home/xilong/hd8t/tmp/jprobe/CLD57.java wrote what java answered, so that
+ * the two can be put next to each other.
+ */
+static String WhatIsAskedOfADeque(
+    /* [in] */ const char* row)
+{
+    String out;
+    AutoPtr<IConcurrentLinkedDeque> deque;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (0 == step.GetLength()) {
+            continue;
+        }
+
+        Boolean made = step.Equals("n") || step.StartsWith("nc:");
+        if (nullptr == deque.Get() && !made) {
+            // Nothing was made to ask: java answers a NullPointerException
+            // for every step of such a row.
+            AppendOutcome(out, como::core::E_NULL_POINTER_EXCEPTION);
+            continue;
+        }
+
+        String arg = step.Substring(step.IndexOf(":") + 1, step.GetLength());
+
+        if (made) {
+            deque = nullptr;
+            ECode ec;
+            if (step.Equals("n")) {
+                ec = CConcurrentLinkedDeque::New(
+                        IID_IConcurrentLinkedDeque, (IInterface**)&deque);
+            }
+            else {
+                AutoPtr<ICollection> given = GatheringWritten(arg);
+                ec = CConcurrentLinkedDeque::New(
+                        given, IID_IConcurrentLinkedDeque, (IInterface**)&deque);
+            }
+            if (nullptr == deque.Get() && NOERROR == ec) {
+                ec = como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            AppendOutcome(out, ec);
+        }
+        else if (step.Equals("sz")) {
+            Integer howMany = -1;
+            ECode ec = deque->GetSize(howMany);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendHowMany(out, howMany);
+            }
+        }
+        else if (step.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = deque->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, empty);
+            }
+        }
+        else if (step.Equals("vstr")) {
+            out += WhatItSaysItHolds(deque) + String(",");
+        }
+
+        else if (step.StartsWith("a:")) {
+            Boolean changed = false;
+            ECode ec = deque->Add(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("af:")) {
+            AppendOutcome(out, deque->AddFirst(ThingWritten(arg).Get()));
+        }
+        else if (step.StartsWith("al:")) {
+            AppendOutcome(out, deque->AddLast(ThingWritten(arg).Get()));
+        }
+        else if (step.StartsWith("o:")) {
+            Boolean changed = false;
+            ECode ec = deque->Offer(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("of:")) {
+            Boolean changed = false;
+            ECode ec = deque->OfferFirst(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("ol:")) {
+            Boolean changed = false;
+            ECode ec = deque->OfferLast(ThingWritten(arg).Get(), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("pu:")) {
+            AppendOutcome(out, deque->Push(ThingWritten(arg).Get()));
+        }
+        else if (step.Equals("ads")) {
+            Boolean changed = false;
+            ECode ec = deque->AddAll(ICollection::Probe(deque), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.Equals("adz")) {
+            Boolean changed = false;
+            ECode ec = deque->AddAll(nullptr, &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("ad:")) {
+            Boolean changed = false;
+            ECode ec = deque->AddAll(GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+
+        else if (step.Equals("p") || step.Equals("pf") || step.Equals("pl")
+                || step.Equals("k") || step.Equals("kf") || step.Equals("kl")
+                || step.Equals("e") || step.StartsWith("gf") || step.StartsWith("gl")
+                || step.Equals("rm") || step.Equals("rf") || step.Equals("rl")
+                || step.Equals("po")) {
+            AutoPtr<IInterface> got;
+            ECode ec;
+            if (step.Equals("p")) {
+                ec = deque->Poll(got);
+            }
+            else if (step.Equals("pf")) {
+                ec = deque->PollFirst(got);
+            }
+            else if (step.Equals("pl")) {
+                ec = deque->PollLast(got);
+            }
+            else if (step.Equals("k")) {
+                ec = deque->Peek(got);
+            }
+            else if (step.Equals("kf")) {
+                ec = deque->PeekFirst(got);
+            }
+            else if (step.Equals("kl")) {
+                ec = deque->PeekLast(got);
+            }
+            else if (step.Equals("e")) {
+                ec = deque->Element(got);
+            }
+            else if (step.StartsWith("gf")) {
+                ec = deque->GetFirst(got);
+            }
+            else if (step.StartsWith("gl")) {
+                ec = deque->GetLast(got);
+            }
+            else if (step.Equals("rm")) {
+                IInterface* taken = nullptr;
+                ec = deque->Remove(&taken);
+                got = taken;
+            }
+            else if (step.Equals("rf")) {
+                IInterface* taken = nullptr;
+                ec = deque->RemoveFirst(&taken);
+                got = taken;
+            }
+            else if (step.Equals("rl")) {
+                IInterface* taken = nullptr;
+                ec = deque->RemoveLast(&taken);
+                got = taken;
+            }
+            else {
+                ec = deque->Pop(got);
+            }
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWhatCameOut(out, got);
+            }
+        }
+
+        else if (step.StartsWith("rfo:") || step.StartsWith("rlo:")
+                || step.StartsWith("r:")) {
+            Boolean changed = false;
+            ECode ec;
+            if (step.StartsWith("rfo:")) {
+                ec = deque->RemoveFirstOccurrence(ThingWritten(arg).Get(), &changed);
+            }
+            else if (step.StartsWith("rlo:")) {
+                ec = deque->RemoveLastOccurrence(ThingWritten(arg).Get(), &changed);
+            }
+            else {
+                ec = deque->Remove(ThingWritten(arg).Get(), &changed);
+            }
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.Equals("cl")) {
+            AppendOutcome(out, deque->Clear());
+        }
+
+        else if (step.StartsWith("c:")) {
+            Boolean there = true;
+            ECode ec = deque->Contains(ThingWritten(arg).Get(), there);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, there);
+            }
+        }
+        else if (step.Equals("caz")) {
+            Boolean there = true;
+            ECode ec = deque->ContainsAll(nullptr, there);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, there);
+            }
+        }
+        else if (step.StartsWith("ca:")) {
+            Boolean there = true;
+            ECode ec = deque->ContainsAll(GatheringWritten(arg), there);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, there);
+            }
+        }
+        else if (step.Equals("raz")) {
+            Boolean changed = false;
+            ECode ec = deque->RemoveAll(nullptr, &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("ra:")) {
+            Boolean changed = false;
+            ECode ec = deque->RemoveAll(GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.Equals("rtz")) {
+            Boolean changed = false;
+            ECode ec = deque->RetainAll(nullptr, &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+        else if (step.StartsWith("rt:")) {
+            Boolean changed = false;
+            ECode ec = deque->RetainAll(GatheringWritten(arg), &changed);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendBoolean(out, changed);
+            }
+        }
+
+        else if (step.Equals("ta")) {
+            Array<IInterface*>* objs = nullptr;
+            ECode ec = deque->ToArray(&objs);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                String said;
+                if (nullptr != objs) {
+                    for (Integer i = 0; i < objs->GetLength(); i++) {
+                        if (said.GetLength() > 0) {
+                            said += String(" ");
+                        }
+                        said += TextOf((*objs)[i]);
+                    }
+                    delete objs;
+                }
+                out += (0 == said.GetLength()) ? String("~,") : (said + String(","));
+            }
+        }
+        else if (step.Equals("it") || step.Equals("di")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = step.Equals("it") ? deque->GetIterator(walk)
+                                         : deque->GetDescendingIterator(walk);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+            }
+            else {
+                AppendWalk(out, walk);
+            }
+        }
+        else if (step.Equals("ir") || step.Equals("iw")) {
+            AutoPtr<IIterator> walk;
+            ECode ec = deque->GetIterator(walk);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+                continue;
+            }
+            AutoPtr<IInterface> got;
+            ec = walk->Next(got);
+            if (FAILED(ec)) {
+                AppendOutcome(out, ec);
+                continue;
+            }
+            ec = walk->Remove();
+            if (step.Equals("iw") && SUCCEEDED(ec)) {
+                // What is written down is the second one, which is the one
+                // java answers an IllegalStateException for.
+                ec = walk->Remove();
+            }
+            AppendOutcome(out, ec);
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/**
+ * Every row of what java answered for a deque with two ends that several
+ * threads may use at once, /home/xilong/hd8t/tmp/jprobe/cld57.txt, asked of
+ * this one. The row is written before the bar, what java answered after it.
+ */
+TEST(CConcurrentLinkedDequeTest, WhatJavaAnswersOfADequeWithTwoEnds)
+{
+    static const char* CLD_ROWS[] = {
+    "n;sz;ie;vstr|-,0,true,[],",
+    "n;p;pf;pl;k;kf;kl;sz|-,~,~,~,~,~,~,0,",
+    "n;e;gf;gl;rm;rf;rl;po|-,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,",
+    "n;c:1;ta;it;di;sz|-,false,~,~,~,0,",
+    "n;r:1;rfo:1;rlo:1|-,false,false,false,",
+    "n;cl;sz;vstr|-,-,0,[],",
+    "n;a:1;sz;vstr;ta|-,true,1,[1],1,",
+    "n;af:1;sz;vstr;kf;kl|-,-,1,[1],1,1,",
+    "n;al:1;sz;vstr;kf;kl|-,-,1,[1],1,1,",
+    "n;o:1;of:2;ol:3;sz;vstr;ta|-,true,true,true,3,[2, 1, 3],2 1 3,",
+    "n;pu:1;pu:2;sz;vstr;po;vstr|-,-,-,2,[2, 1],2,[1],",
+    "n;af:1;al:2;af:3;vstr;pl;vstr;pf;vstr;sz|-,-,-,-,[3, 1, 2],2,[3, 1],3,[1],1,",
+    "n;af:1;al:2;af:3;al:4;ta;it;di|-,-,-,-,-,3 1 2 4,3 1 2 4,4 2 1 3,",
+    "n;af:1;al:2;af:3;al:4;gf;gl;sz;rf;vstr;rl;vstr;sz|-,-,-,-,-,3,4,4,3,[1, 2, 4],4,[1, 2],2,",
+    "n;af:1;al:2;af:3;al:4;pl;pl;pf;pf;sz;ie;vstr|-,-,-,-,-,4,2,3,1,0,true,[],",
+    "n;a:1;a:2;a:3;p;p;p;p;sz|-,true,true,true,1,2,3,~,0,",
+    "n;af:1;al:2;e;gf;gl;k;kf;kl;sz|-,-,-,1,1,2,1,1,2,2,",
+    "n;a:z|-,!NullPointerException,",
+    "n;af:z|-,!NullPointerException,",
+    "n;al:z|-,!NullPointerException,",
+    "n;o:z|-,!NullPointerException,",
+    "n;of:z|-,!NullPointerException,",
+    "n;ol:z|-,!NullPointerException,",
+    "n;pu:z|-,!NullPointerException,",
+    "n;c:z|-,false,",
+    "n;r:z|-,!NullPointerException,",
+    "n;rfo:z|-,!NullPointerException,",
+    "n;rlo:z|-,!NullPointerException,",
+    "n;af:1;r:z;vstr|-,-,!NullPointerException,[1],",
+    "n;af:1;rfo:z;rlo:z;vstr|-,-,!NullPointerException,!NullPointerException,[1],",
+    "n;a:x;a:y;a:x;a:w;a:x;r:x;vstr;sz|-,true,true,true,true,true,true,[y, x, w, x],4,",
+    "n;a:x;a:y;a:x;a:w;a:x;r:q;vstr|-,true,true,true,true,true,false,[x, y, x, w, x],",
+    "n;a:x;a:y;a:x;a:w;a:x;rfo:y;vstr;sz|-,true,true,true,true,true,true,[x, x, w, x],4,",
+    "n;a:x;a:y;a:x;a:w;a:x;rlo:x;vstr;sz|-,true,true,true,true,true,true,[x, y, x, w],4,",
+    "n;a:x;a:y;a:x;a:w;a:x;rfo:x;rlo:x;vstr|-,true,true,true,true,true,true,true,[y, x, w],",
+    "n;r:1;sz|-,false,0,",
+    "n;rfo:1;rlo:1;sz|-,false,false,0,",
+    "nc:1,2;sz;vstr;ta|-,2,[1, 2],1 2,",
+    "nc:;sz;ie;vstr|-,0,true,[],",
+    "nc:z;sz|!NullPointerException,!NullPointerException,",
+    "nc:1,2;a:3;vstr;ta|-,true,[1, 2, 3],1 2 3,",
+    "nc:1,z;sz|!NullPointerException,!NullPointerException,",
+    "n;ad:1,2;sz;vstr;ta|-,true,2,[1, 2],1 2,",
+    "n;af:1;ad:2,3;vstr;ta|-,-,true,[1, 2, 3],1 2 3,",
+    "n;ad:;sz;vstr|-,false,0,[],",
+    "n;adz|-,!NullPointerException,",
+    "n;a:1;ads;vstr|-,true,!IllegalArgumentException,[1],",
+    "n;a:1;ad:z;vstr|-,true,!NullPointerException,[1],",
+    "n;a:1;a:2;a:3;ca:1,2;sz|-,true,true,true,true,3,",
+    "n;a:1;a:2;a:3;ca:1,9;sz|-,true,true,true,false,3,",
+    "n;a:1;a:2;a:3;ca:;sz|-,true,true,true,true,3,",
+    "n;a:1;a:2;a:3;caz|-,true,true,true,!NullPointerException,",
+    "n;a:1;a:2;a:3;ra:1,2;vstr;sz|-,true,true,true,true,[3],1,",
+    "n;a:1;a:2;a:3;ra:9;vstr;sz|-,true,true,true,false,[1, 2, 3],3,",
+    "n;a:1;a:2;a:3;ra:;vstr;sz|-,true,true,true,false,[1, 2, 3],3,",
+    "n;a:1;a:2;a:3;raz;vstr|-,true,true,true,!NullPointerException,[1, 2, 3],",
+    "n;a:1;a:2;a:3;rt:1,2;vstr;sz|-,true,true,true,true,[1, 2],2,",
+    "n;a:1;a:2;a:3;rt:;vstr;sz|-,true,true,true,true,[],0,",
+    "n;a:1;a:2;a:3;rtz;vstr|-,true,true,true,!NullPointerException,[1, 2, 3],",
+    "n;a:1;a:2;a:3;rt:1;vstr|-,true,true,true,true,[1],",
+    "n;a:1;a:2;a:3;ir;vstr;sz|-,true,true,true,-,[2, 3],2,",
+    "n;a:1;a:2;a:3;iw;vstr|-,true,true,true,!IllegalStateException,[2, 3],",
+    "n;ir|-,!NoSuchElementException,",
+    "n;a:1;ir;vstr;sz;it|-,true,-,[],0,~,",
+    "n;a:1;a:2;di;it;vstr|-,true,true,2 1,1 2,[1, 2],",
+    "n;it;di;ta;sz|-,~,~,~,0,",
+    "n;a:1;a:2;cl;sz;ie;vstr;ta;it;di|-,true,true,-,0,true,[],~,~,~,",
+    "n;a:1;a:2;cl;p;k;sz|-,true,true,-,~,~,0,",
+    "n;a:1;a:2;cl;e;gf;gl;rm;sz|-,true,true,-,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,!NoSuchElementException,0,",
+    "n;a:1;a:2;cl;a:3;vstr;sz|-,true,true,-,true,[3],1,",
+    "n;al:1;o:2;vstr;ta;sz|-,-,true,[1, 2],1 2,2,",
+    "n;al:1;o:2;o:3;ta;sz|-,-,true,true,1 2 3,3,",
+    "n;af:1;o:2;vstr;ta|-,-,true,[1, 2],1 2,",
+    "n;o:1;o:2;pl;vstr;sz|-,true,true,2,[1],1,",
+    "n;o:1;o:2;k;kl;kf;sz|-,true,true,1,2,1,2,",
+    "n;a:1;a:2;o:3;a:4;ta;it;di|-,true,true,true,true,1 2 3 4,1 2 3 4,4 3 2 1,",
+    "n;al:1;al:2;rm;vstr;sz|-,-,-,1,[2],1,",
+    "n;al:1;al:2;po;vstr;sz|-,-,-,1,[2],1,",
+    };
+
+    for (size_t i = 0; i < sizeof(CLD_ROWS) / sizeof(CLD_ROWS[0]); i++) {
+        String row(CLD_ROWS[i]);
+        Integer bar = row.IndexOf("|");
+        ASSERT_TRUE(bar >= 0) << "a row is a question and what java answered";
+
+        String asked = row.Substring(0, bar);
+        String want = row.Substring(bar + 1, row.GetLength());
+        String got = WhatIsAskedOfADeque(asked.string());
+        EXPECT_STREQ(want.string(), got.string())
+                << "row: " << CLD_ROWS[i];
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

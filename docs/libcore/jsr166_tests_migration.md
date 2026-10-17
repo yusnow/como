@@ -131,7 +131,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
 |---|---:|---|---:|---:|---|
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
-| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 12（新增） | 56 | 已迁移并通过（3 例不适用） |
+| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 56 | 已迁移并通过（3 例不适用） |
 | LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 13（新增） | 42 | 已迁移并通过（4 例不适用） |
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
@@ -262,6 +262,24 @@ deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个缺
 其中「两个装着一样东西的 deque 不相等」这一条与 `CLinkedList` / `CArrayList`
 那一边**相反**：`AbstractList` 答按元素的相等性，`AbstractCollection` 不答，
 java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentLinkedDeque` 不等）。
+
+**后来补的一张真值表**（`/home/xilong/hd8t/tmp/jprobe/CLD57.java` → `cld57.txt`，**78 行**，
+全部走进 `CConcurrentLinkedDequeTest.WhatJavaAnswersOfADequeWithTwoEnds`）：**逐条相同，
+没有抓到缺陷**。上面那 12 例是「一个一个问过 JDK」写下的，这一张是把两端、空的时候
+该答错还是答空、空句柄、`addAll` 的三种（自己 / 不在那里 / 掺着空的）、`containsAll`
+`removeAll` `retainAll`、走法取走与取走两次、反向走法、成批与清空、按集合造（含不在
+那里与掺着空的）都摆进一串操作里一次问完。**变异 18 组全部转红**
+（`/home/xilong/hd8t/tmp/mut57.py`，支持 `python3 mut57.py <组名子串>`）：放进去的那
+一端换一头（16 行红）、`offer` 换一头（6 行）、`push` 换一头、取出与只看不取换一头、
+`element` 换成尾、按「等于什么」取走换成取最靠尾的、两个 `removeXxxOccurrence` 各从
+另一头走（各 2 行）、反向走法改成顺着走（3 行）、`contains` 对空句柄答真、走法的
+`Remove` 被拒（7 行）与允许连取两次、空的时候 `GetFirst` / `Pop` 不再被拒、
+`addAll` 不再拒自己（1 行）与不再拒空元素、`removeAll` 空转（2 行）。
+
+**变异里两组先是被真值判成等价、补了行才转红的（可复用的教训）**：`offer` 换那一头
+第一批 70 行里**一行都没红** —— 表上只有一行用了 `o:`，而它夹在 `of:` 与 `ol:` 中间，
+换一头之后顺序正好没变。补了 8 行（「先按一头放两个、再用 `o:` 放」这一类）才转红。
+**凡是「两个叫法其实是同一件事」的地方，表里都要有把它们摆在一起的几行。**
 
 ### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 42，不适用 4，未覆盖 10）
 
@@ -1725,6 +1743,34 @@ size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr ==
 **下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CThreadPoolExecutor`（jsr166
 `ThreadPoolExecutorTest` 104，这一边接口面较窄）、`CLinkedBlockingDeque` 的有界变体。
 
+### 6.24 这一轮：`CConcurrentLinkedDeque`，78 行真值逐条相同
+
+**没有抓到缺陷**。`testConcurrentLinkedDeque` 13/13（12 → 13），新加的那一例是
+`WhatJavaAnswersOfADequeWithTwoEnds`（真值 `/home/xilong/hd8t/tmp/jprobe/cld57.txt`，
+78 行，一排一行，§4.6 有这一张表覆盖了什么）。
+
+**为什么值得重做一遍**：第十五批那 12 例是「一条一条问过 JDK」写下的，问的是单个
+方法；这一张问的是**一串操作之后**的样子（放三个、取两个、再按「等于什么」取走、
+再看两头、再走一遍），两端与「该答错还是该答空」这几族在串起来之后才容易露出方向
+上的错 —— 变异里转红最多的一组（16 行）正是「放进去的那一端换一头」。
+
+**写这张表的两个坑**：(1) 元素一律用文本，`z` 是「不在那里」的记号，所以**表里不能
+有叫 z 的元素**（第一批真值里 `a:x;a:y;a:x;a:z` 那几行的 `z` 被当成空句柄，整行答
+`!NullPointerException`）。(2) `nc:` / `ad:` 这类「给一个集合」的步骤，空串是要一个
+**空集合**而不是「没有集合」，「没有集合」另写 `adz` / `nc:z`。
+
+**一条 java 事实（与既有那 12 例写的一致，但值得再记一次）**：这个 deque 的
+`remove(null)`、`removeFirstOccurrence(null)`、`removeLastOccurrence(null)` 一律答
+`NullPointerException`，而 `contains(null)` 答 false 且不拒 —— 放进来的那些一律拒空，
+问在不在的一律不拒。
+
+**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3129** 例（上一轮 3128，
+正好 +1）。
+
+**下一轮候选**：`CLinkedTransferQueue`（§4.7，56 → 迁 42，13 例；`transfer` 要等一条
+线程来接，真值面比这一个窄）、`CExecutors`（jsr166 `ExecutorsTest` 32，这一边只有三个
+静态方法）、`CConcurrentHashMap` 的 Java 8 那一半。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1846,3 +1892,7 @@ size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr ==
 **2026-10-17（这一轮：`containsValue` 与 set 的去重）**：223 二进制 / 221 passed /
 0 failed / 2 skipped / **3128** 例（上一轮 3127，正好 +1）。本轮涉及的分项目标：
 `testSkipList` 10/10（8 → 10）。
+
+**2026-10-17（这一轮：`CConcurrentLinkedDeque` 的 78 行真值）**：223 二进制 /
+221 passed / 0 failed / 2 skipped / **3129** 例（上一轮 3128，正好 +1）。本轮涉及的
+分项目标：`testConcurrentLinkedDeque` 13/13（12 → 13）。
