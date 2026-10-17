@@ -195,6 +195,10 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CPhaser.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CThreadPoolExecutor.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CExecutors.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CAbortPolicy.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCallerRunsPolicy.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CDiscardPolicy.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CDiscardOldestPolicy.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArrayList.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CCopyOnWriteArraySet.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_CConcurrentSkipListMap.cpp

@@ -104,6 +104,8 @@ include "como/util/concurrent/ICopyOnWriteArraySet.cdl"
 include "como/util/concurrent/IConcurrentSkipListMap.cdl"
 include "como/util/concurrent/IConcurrentSkipListSet.cdl"
 include "como/util/concurrent/IBlockingQueue.cdl"
+include "como/util/concurrent/IThreadPoolExecutor.cdl"
+include "como/util/concurrent/IRejectedExecutionHandler.cdl"
 include "como/util/concurrent/IPhaser.cdl"
 include "como/util/concurrent/IBlockingDeque.cdl"
 include "como/util/concurrent/locks/ICondition.cdl"
@@ -3043,6 +3045,7 @@ coclass CThreadPoolExecutor
 
     interface IExecutorService;
     interface IExecutor;
+    interface IThreadPoolExecutor;
 }
 
 /**
@@ -3054,6 +3057,50 @@ coclass CThreadPoolExecutor
 coclass CExecutors
 {
     interface como::util::concurrent::ExecutorsStatic::Class;
+}
+
+/**
+ * The way of refusing a body that java declares as
+ * ThreadPoolExecutor.AbortPolicy: the one that lets the caller know, which a
+ * pool does by its own default. It is made with nothing and holds nothing, so
+ * that one of them may serve any number of pools.
+ */
+coclass CAbortPolicy
+{
+    interface como::util::concurrent::IRejectedExecutionHandler;
+}
+
+/**
+ * The way of refusing a body that java declares as
+ * ThreadPoolExecutor.CallerRunsPolicy: it runs the body itself, there and
+ * then, on the thread that handed it in, which slows that thread down and so
+ * slows the handing in of work - which is the point of it. A pool that has
+ * been told to stop is left alone, there being nothing to run it on.
+ */
+coclass CCallerRunsPolicy
+{
+    interface como::util::concurrent::IRejectedExecutionHandler;
+}
+
+/**
+ * The way of refusing a body that java declares as
+ * ThreadPoolExecutor.DiscardPolicy: it drops the body without a word, and the
+ * call that handed it in is answered as though it had been taken in.
+ */
+coclass CDiscardPolicy
+{
+    interface como::util::concurrent::IRejectedExecutionHandler;
+}
+
+/**
+ * The way of refusing a body that java declares as
+ * ThreadPoolExecutor.DiscardOldestPolicy: it drops the body that has waited
+ * longest and takes the new one in its place, when there is room for it once
+ * that one is gone. A pool that has been told to stop is left alone.
+ */
+coclass CDiscardOldestPolicy
+{
+    interface como::util::concurrent::IRejectedExecutionHandler;
 }
 
 

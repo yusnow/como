@@ -20,6 +20,10 @@
 #include "como/util/concurrent/CTimeUnit.h"
 #include "como/util/concurrent/CLinkedBlockingQueue.h"
 #include "como/util/concurrent/CThreadPoolExecutor.h"
+#include "como/util/concurrent/CAbortPolicy.h"
+#include "como/util/concurrent/CCallerRunsPolicy.h"
+#include "como/util/concurrent/CDiscardPolicy.h"
+#include "como/util/concurrent/CDiscardOldestPolicy.h"
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
@@ -150,8 +154,12 @@ ECode FutureTask::WaitForIt(
     return NOERROR;
 }
 
-ECode FutureTask::Run()
+ECode FutureTask::Run(
+    /* [out] */ Boolean* ran)
 {
+    if (nullptr != ran) {
+        *ran = false;
+    }
     {
         std::unique_lock<std::mutex> guard(mMutex);
         if (mCancelled || mDone) {
@@ -165,6 +173,9 @@ ECode FutureTask::Run()
         std::unique_lock<std::mutex> guard(mMutex);
         mOutcome = outcome;
         mDone = true;
+    }
+    if (nullptr != ran) {
+        *ran = true;
     }
     mOver.notify_all();
     return outcome;
@@ -184,11 +195,24 @@ Boolean FutureTask::Stop()
     return true;
 }
 
+Boolean FutureTask::IsFor(
+    /* [in] */ IRunnable* body)
+{
+    return mTask.Get() == body;
+}
+
+Boolean FutureTask::WasCancelled()
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    return mCancelled;
+}
+
 //=========================================================================
 // ThreadPoolExecutor
 //=========================================================================
 
-COMO_INTERFACE_IMPL_2(ThreadPoolExecutor, SyncObject, IExecutor, IExecutorService);
+COMO_INTERFACE_IMPL_3(ThreadPoolExecutor, SyncObject, IExecutor, IExecutorService,
+        IThreadPoolExecutor);
 
 ThreadPoolExecutor::~ThreadPoolExecutor()
 {
@@ -205,11 +229,27 @@ ThreadPoolExecutor::~ThreadPoolExecutor()
         mShutdown = true;
     }
     mWork.notify_all();
-    for (std::thread& thread : mThreads) {
-        if (thread.joinable()) {
-            thread.join();
-        }
+
+    // A thread lets go of itself when it goes, so none of them is waited for
+    // here - waiting for one that has let go of itself is an error, and the
+    // two would race. What is left is to see them out, which they say they
+    // have done when their number is down to nothing; and each says it only
+    // when it has said it with the mutex held, so nothing of this one is
+    // touched after that.
+    std::unique_lock<std::mutex> guard(mMutex);
+    while (mThreadCount > 0) {
+        mFinished.wait(guard);
     }
+}
+
+/**
+ * What a pool is made with, for a body it cannot take in: the one that lets
+ * the caller know, which is what java makes a pool with too.
+ */
+static AutoPtr<IRejectedExecutionHandler> NewRefusingHandler()
+{
+    AutoPtr<IRejectedExecutionHandler> handler = new AbortPolicy();
+    return handler;
 }
 
 ECode ThreadPoolExecutor::Constructor(
@@ -240,6 +280,13 @@ ECode ThreadPoolExecutor::Constructor(
     mThreadCount = 0;
     mBusyCount = 0;
     mShutdown = false;
+    mLargestPoolSize = 0;
+    mCompletedTasks = 0;
+    mAllowCoreThreadTimeOut = false;
+    mHandler = NewRefusingHandler();
+    if (nullptr == mHandler) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     return NOERROR;
 }
 
@@ -262,36 +309,43 @@ ECode ThreadPoolExecutor::Submit(
     if (nullptr == task) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    if (nullptr == IRunnable::Probe(task)) {
+    AutoPtr<IRunnable> body = IRunnable::Probe(task);
+    if (nullptr == body) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     AutoPtr<FutureTask> made = new FutureTask();
-    FAIL_RETURN(made->Constructor(IRunnable::Probe(task)));
+    FAIL_RETURN(made->Constructor(body));
 
     {
         std::unique_lock<std::mutex> guard(mMutex);
+
+        // A pool that has been told to stop takes nothing more in, and what it
+        // does with what is handed to it anyway is the business of the handler
+        // as much as a queue with no room for it is: java leaves both to it.
         if (mShutdown) {
-            return E_ILLEGAL_STATE_EXCEPTION;
+            return Reject(body, made);
         }
 
         Boolean queued = QueueIt(made);
 
-        // Another thread when there is room for one and what was just handed
-        // in is still waiting to be taken: a pool that keeps none makes one
-        // for each thing handed in, and one that keeps as many as it may
-        // make never makes more than that many, though what comes in beyond
-        // them waits its turn in the queue.
-        Boolean waiting = false;
-        ICollection::Probe(mWorkQueue)->IsEmpty(waiting);
-        waiting = !waiting;
+        // Another thread while there are fewer than the pool keeps; and, for
+        // work waiting that no thread is running, while there are fewer than
+        // it may make. The second half is what makes a pool that keeps no
+        // thread run everything at once: what it holds waiting work in takes
+        // everything in, so without it there would be one thread and one body
+        // at a time. It is also what gives a body the queue had no room for a
+        // thread to be handed to, which is what java does.
         if (mThreadCount < mCorePoolSize
-                || (mThreadCount < mMaximumPoolSize && waiting)) {
+                || (mThreadCount < mMaximumPoolSize && WorkIsWaiting())) {
             MakeAThread();
+            if (!queued) {
+                queued = QueueIt(made);
+            }
         }
 
         if (!queued) {
-            return E_ILLEGAL_STATE_EXCEPTION;
+            return Reject(body, made);
         }
     }
 
@@ -395,9 +449,284 @@ ECode ThreadPoolExecutor::AwaitTermination(
     return NOERROR;
 }
 
+//---- What the pool says about itself ------------------------------------
+
+ECode ThreadPoolExecutor::GetCorePoolSize(
+    /* [out] */ Integer& size)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    size = mCorePoolSize;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::SetCorePoolSize(
+    /* [in] */ Integer size)
+{
+    if (size < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    std::unique_lock<std::mutex> guard(mMutex);
+    if (size > mMaximumPoolSize) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    mCorePoolSize = size;
+
+    // More than it kept before, and work already waiting for a thread: a
+    // thread is made for it now rather than left to wait for the next body
+    // handed in.
+    if (WorkIsWaiting()) {
+        while (mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
+            MakeAThread();
+        }
+    }
+    mWork.notify_all();
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetMaximumPoolSize(
+    /* [out] */ Integer& size)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    size = mMaximumPoolSize;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::SetMaximumPoolSize(
+    /* [in] */ Integer size)
+{
+    if (size <= 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    std::unique_lock<std::mutex> guard(mMutex);
+    if (size < mCorePoolSize) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    mMaximumPoolSize = size;
+    mWork.notify_all();
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetKeepAliveTime(
+    /* [in] */ ITimeUnit* unit,
+    /* [out] */ Long& time)
+{
+    if (nullptr == unit) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    AutoPtr<ITimeUnit> nanos;
+    CTimeUnit::New(ITimeUnit::NANOSECONDS, IID_ITimeUnit, (IInterface**)&nanos);
+    if (nullptr == nanos) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    std::unique_lock<std::mutex> guard(mMutex);
+    return unit->Convert(mKeepAliveNanos, nanos, time);
+}
+
+ECode ThreadPoolExecutor::SetKeepAliveTime(
+    /* [in] */ Long time,
+    /* [in] */ ITimeUnit* unit)
+{
+    if (nullptr == unit) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (time < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    Long nanos = 0;
+    FAIL_RETURN(unit->ToNanos(time, nanos));
+
+    std::unique_lock<std::mutex> guard(mMutex);
+    // The threads it keeps may only be let go too when there is a time to
+    // judge them by.
+    if (mAllowCoreThreadTimeOut && nanos <= 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    mKeepAliveNanos = nanos;
+    mWork.notify_all();
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetPoolSize(
+    /* [out] */ Integer& size)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    size = mThreadCount;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetActiveCount(
+    /* [out] */ Integer& count)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    count = mBusyCount;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetLargestPoolSize(
+    /* [out] */ Integer& size)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    size = mLargestPoolSize;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetTaskCount(
+    /* [out] */ Long& count)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    Integer waiting = 0;
+    ICollection::Probe(mWorkQueue)->GetSize(waiting);
+    count = mCompletedTasks + mBusyCount + waiting;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetCompletedTaskCount(
+    /* [out] */ Long& count)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    count = mCompletedTasks;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetQueue(
+    /* [out] */ AutoPtr<IBlockingQueue>& queue)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    queue = mWorkQueue;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::PrestartCoreThread(
+    /* [out] */ Boolean* started)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    Boolean made = false;
+    if (!mShutdown && mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
+        MakeAThread();
+        made = true;
+    }
+    if (nullptr != started) {
+        *started = made;
+    }
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::PrestartAllCoreThreads(
+    /* [out] */ Integer* started)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    Integer made = 0;
+    while (!mShutdown && mThreadCount < mCorePoolSize
+            && mThreadCount < mMaximumPoolSize) {
+        MakeAThread();
+        made++;
+    }
+    if (nullptr != started) {
+        *started = made;
+    }
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::AllowsCoreThreadTimeOut(
+    /* [out] */ Boolean& allowed)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    allowed = mAllowCoreThreadTimeOut;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::AllowCoreThreadTimeOut(
+    /* [in] */ Boolean allowed)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    // Being allowed to let the threads it keeps go when there is no time to
+    // judge them by would be a promise it could not keep.
+    if (allowed && mKeepAliveNanos <= 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    mAllowCoreThreadTimeOut = allowed;
+    mWork.notify_all();
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::Remove(
+    /* [in] */ IInterface* task,
+    /* [out] */ Boolean* removed)
+{
+    if (nullptr == task) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (nullptr != removed) {
+        *removed = false;
+    }
+
+    AutoPtr<IRunnable> body = IRunnable::Probe(task);
+    if (nullptr == body) {
+        return NOERROR;
+    }
+
+    std::unique_lock<std::mutex> guard(mMutex);
+
+    Boolean gone = false;
+    Array<IInterface*>* held = nullptr;
+    ICollection::Probe(mWorkQueue)->ToArray(&held);
+    if (nullptr != held) {
+        Array<IInterface*> waiting = *held;
+        delete held;
+
+        for (Long i = 0; i < waiting.GetLength() && !gone; i++) {
+            IInterface* entry = waiting[i];
+            if (nullptr == entry) {
+                continue;
+            }
+            FutureTask* one = static_cast<FutureTask*>(IFuture::Probe(entry));
+            if (nullptr != one && one->IsFor(body)) {
+                ICollection::Probe(mWorkQueue)->Remove(entry, &gone);
+            }
+        }
+    }
+
+    if (nullptr != removed) {
+        *removed = gone;
+    }
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::Purge()
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    TakeOutWhatWasStopped();
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetRejectedExecutionHandler(
+    /* [out] */ AutoPtr<IRejectedExecutionHandler>& handler)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    handler = mHandler;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::SetRejectedExecutionHandler(
+    /* [in] */ IRejectedExecutionHandler* handler)
+{
+    if (nullptr == handler) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    std::unique_lock<std::mutex> guard(mMutex);
+    mHandler = handler;
+    return NOERROR;
+}
+
 //---- The threads --------------------------------------------------------
 
-void ThreadPoolExecutor::Work()
+void ThreadPoolExecutor::Work(
+    /* [in] */ std::thread* mine)
 {
     while (true) {
         AutoPtr<IInterface> head;
@@ -413,19 +742,25 @@ void ThreadPoolExecutor::Work()
             ICollection::Probe(mWorkQueue)->IsEmpty(empty);
             if (mShutdown && empty) {
                 mThreadCount--;
+                LetGoOf(mine);
                 mFinished.notify_all();
                 return;
             }
 
             // A thread beyond the ones the pool keeps is let go when it has
-            // had nothing to do for as long as it is kept.
-            if (mThreadCount > mCorePoolSize) {
+            // had nothing to do for as long as it is kept, and so is one of
+            // the ones it keeps when it has been told that they may be let go
+            // too.
+            Boolean mayBeLetGo = (mThreadCount > mCorePoolSize)
+                    || mAllowCoreThreadTimeOut;
+            if (mayBeLetGo && mKeepAliveNanos > 0) {
                 if (std::cv_status::timeout == mWork.wait_for(guard,
                         std::chrono::nanoseconds(mKeepAliveNanos))) {
                     AutoPtr<IInterface> again;
                     IQueue::Probe(mWorkQueue)->Poll(again);
                     if (nullptr == again) {
                         mThreadCount--;
+                        LetGoOf(mine);
                         mFinished.notify_all();
                         return;
                     }
@@ -450,10 +785,14 @@ void ThreadPoolExecutor::Work()
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount++;
         }
-        task->Run();
+        Boolean ran = false;
+        task->Run(&ran);
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount--;
+            if (ran) {
+                mCompletedTasks++;
+            }
         }
     }
 }
@@ -461,8 +800,72 @@ void ThreadPoolExecutor::Work()
 void ThreadPoolExecutor::MakeAThread()
 {
     // The mutex is held by the caller.
+
+    // Let go of the places of the ones that have gone: a place whose thread
+    // let go of itself holds nothing but the memory of it.
+    for (auto it = mThreads.begin(); it != mThreads.end();) {
+        if (!(*it)->joinable()) {
+            it = mThreads.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+
     mThreadCount++;
-    mThreads.push_back(std::thread(&ThreadPoolExecutor::Work, this));
+    if (mThreadCount > mLargestPoolSize) {
+        mLargestPoolSize = mThreadCount;
+    }
+
+    // A deque, and not a vector: a thread is given where its own std::thread
+    // stands, and a vector would move that out from under it when it grew.
+    mThreads.push_back(std::unique_ptr<std::thread>(new std::thread()));
+    std::thread* mine = mThreads.back().get();
+    *mine = std::thread(&ThreadPoolExecutor::Work, this, mine);
+}
+
+void ThreadPoolExecutor::LetGoOf(
+    /* [in] */ std::thread* mine)
+{
+    // The mutex is held by the caller.
+    //
+    // A thread that is on its way out lets go of itself, rather than wait to
+    // be waited for: a thread nobody waits for keeps its place - and the room
+    // it was given for its stack - in this process for as long as it runs.
+    // Two hundred of them left unwaited for was measured at sixteen hundred
+    // megabytes against thirty-five.
+    if (nullptr != mine && mine->joinable()) {
+        mine->detach();
+    }
+}
+
+Integer ThreadPoolExecutor::TakeOutWhatWasStopped()
+{
+    // The mutex is held by the caller.
+    Integer dropped = 0;
+    Array<IInterface*>* held = nullptr;
+    ICollection::Probe(mWorkQueue)->ToArray(&held);
+    if (nullptr == held) {
+        return 0;
+    }
+    Array<IInterface*> waiting = *held;
+    delete held;
+
+    for (Long i = 0; i < waiting.GetLength(); i++) {
+        IInterface* entry = waiting[i];
+        if (nullptr == entry) {
+            continue;
+        }
+        FutureTask* one = static_cast<FutureTask*>(IFuture::Probe(entry));
+        if (nullptr != one && one->WasCancelled()) {
+            Boolean gone = false;
+            ICollection::Probe(mWorkQueue)->Remove(entry, &gone);
+            if (gone) {
+                dropped++;
+            }
+        }
+    }
+    return dropped;
 }
 
 Boolean ThreadPoolExecutor::AllOver()
@@ -484,6 +887,122 @@ Boolean ThreadPoolExecutor::QueueIt(
     ECode ec = IQueue::Probe(mWorkQueue)->Offer(
             task->Probe(IID_IInterface), &changed);
     return SUCCEEDED(ec) && changed;
+}
+
+Boolean ThreadPoolExecutor::WorkIsWaiting()
+{
+    // The mutex is held by the caller.
+    Boolean empty = true;
+    ICollection::Probe(mWorkQueue)->IsEmpty(empty);
+    return !empty;
+}
+
+ECode ThreadPoolExecutor::Reject(
+    /* [in] */ IRunnable* body,
+    /* [in] */ FutureTask* task)
+{
+    // The mutex is held by the caller, and is held while the handler is
+    // asked: what it does is answered to the one that handed the body in, so
+    // it must be asked before anything else can change its mind.
+    if (nullptr == mHandler) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    return mHandler->RejectedExecution(body, (IThreadPoolExecutor*)this);
+}
+
+//=========================================================================
+// What a pool does with a body it cannot take in
+//=========================================================================
+
+COMO_INTERFACE_IMPL_1(AbortPolicy, SyncObject, IRejectedExecutionHandler);
+
+COMO_OBJECT_IMPL(CAbortPolicy);
+
+ECode AbortPolicy::RejectedExecution(
+    /* [in] */ IRunnable* task,
+    /* [in] */ IThreadPoolExecutor* pool)
+{
+    if (nullptr == task || nullptr == pool) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // The one that lets the caller know: what java raises as
+    // RejectedExecutionException out of execute, and what this package
+    // answers as E_ILLEGAL_STATE_EXCEPTION.
+    return E_ILLEGAL_STATE_EXCEPTION;
+}
+
+COMO_INTERFACE_IMPL_1(CallerRunsPolicy, SyncObject, IRejectedExecutionHandler);
+
+COMO_OBJECT_IMPL(CCallerRunsPolicy);
+
+ECode CallerRunsPolicy::RejectedExecution(
+    /* [in] */ IRunnable* task,
+    /* [in] */ IThreadPoolExecutor* pool)
+{
+    if (nullptr == task || nullptr == pool) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean shutdown = false;
+    IExecutorService::Probe(pool)->IsShutdown(shutdown);
+    if (shutdown) {
+        // There is nothing to run it on: the pool is going, and running the
+        // body here would be running it after it was told not to.
+        return NOERROR;
+    }
+    // Run it here, on the thread that handed it in, which is what slows the
+    // handing in of work down to the pace the pool can keep up with.
+    return task->Run();
+}
+
+COMO_INTERFACE_IMPL_1(DiscardPolicy, SyncObject, IRejectedExecutionHandler);
+
+COMO_OBJECT_IMPL(CDiscardPolicy);
+
+ECode DiscardPolicy::RejectedExecution(
+    /* [in] */ IRunnable* task,
+    /* [in] */ IThreadPoolExecutor* pool)
+{
+    if (nullptr == task || nullptr == pool) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // Nothing at all, and the caller is answered as though it had been taken
+    // in.
+    return NOERROR;
+}
+
+COMO_INTERFACE_IMPL_1(DiscardOldestPolicy, SyncObject, IRejectedExecutionHandler);
+
+COMO_OBJECT_IMPL(CDiscardOldestPolicy);
+
+ECode DiscardOldestPolicy::RejectedExecution(
+    /* [in] */ IRunnable* task,
+    /* [in] */ IThreadPoolExecutor* pool)
+{
+    if (nullptr == task || nullptr == pool) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean shutdown = false;
+    IExecutorService::Probe(pool)->IsShutdown(shutdown);
+    if (shutdown) {
+        return NOERROR;
+    }
+
+    AutoPtr<IBlockingQueue> queue;
+    pool->GetQueue(queue);
+    if (nullptr == queue) {
+        return NOERROR;
+    }
+
+    // The one that has waited longest is dropped to make room, and then the
+    // new one is handed in again - through the pool, so that it is wrapped
+    // and may still be refused, rather than put straight into the queue where
+    // no thread would know what to do with it.
+    AutoPtr<IInterface> oldest;
+    IQueue::Probe(queue)->Poll(oldest);
+    if (nullptr == oldest) {
+        return NOERROR;
+    }
+    return IExecutor::Probe(pool)->Execute(task->Probe(IID_IInterface));
 }
 
 //=========================================================================

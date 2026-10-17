@@ -1,0 +1,73 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+/**
+ * What a pool does with a body it cannot take in, the counterpart of
+ * java.util.concurrent.RejectedExecutionHandler, see libcore/ojluni
+ * java/util/concurrent/RejectedExecutionHandler.java.
+ *
+ * A body is one that cannot be taken in when the pool has been told to stop,
+ * or when there is no room for it: in the queue it holds waiting work in, in
+ * the number of threads it may make, or in both at once. What is done with it
+ * is then the handler's to say, and a handler may say any of four things - let
+ * the one that handed it in know, run it there and then on that thread, drop
+ * it without a word, or drop the one that has waited longest and try again.
+ *
+ * What the handler answers is what the call that handed the body in answers:
+ * one that refuses answers an ECode and the body is not run, and one that
+ * takes the body off the caller's hands - by running it, or by dropping it -
+ * answers NOERROR. That is what java does too, where a handler that refuses
+ * raises RejectedExecutionException out of execute and one that does not lets
+ * execute answer normally.
+ *
+ * The four that java declares on ThreadPoolExecutor itself, as nested classes,
+ * are coclasses here, there being no nesting of that kind in COMO:
+ * CAbortPolicy, CCallerRunsPolicy, CDiscardPolicy and CDiscardOldestPolicy.
+ */
+/*
+ * @Involve interface como::core::IRunnable;
+ * @Involve interface como::util::concurrent::IThreadPoolExecutor;
+ */
+[
+    version(0.1.0)
+]
+interface IRejectedExecutionHandler
+{
+    /**
+     * Answers what is to be done with task, which pool could not take in.
+     *
+     * pool is the one that could not take it in, and is handed over so that a
+     * handler may ask it something - whether it has been told to stop, or how
+     * much is waiting - before it decides.
+     *
+     * Returns como::core::E_NULL_POINTER_EXCEPTION when task or pool is null,
+     * and what the caller is to be answered when this handler refuses the
+     * body, which is como::core::E_ILLEGAL_STATE_EXCEPTION for the one that
+     * refuses, being what this package answers where java raises
+     * RejectedExecutionException.
+     */
+    RejectedExecution(
+        [in] como::core::IRunnable* task,
+        [in] como::util::concurrent::IThreadPoolExecutor* pool);
+}
+
+}
+}
+}

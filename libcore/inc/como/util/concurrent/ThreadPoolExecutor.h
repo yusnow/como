@@ -20,13 +20,16 @@
 #include "como.util.concurrent.IExecutor.h"
 #include "como.util.concurrent.IExecutorService.h"
 #include "como.util.concurrent.IFuture.h"
+#include "como.util.concurrent.IRejectedExecutionHandler.h"
 #include "como.util.concurrent.ITimeUnit.h"
+#include "como.util.concurrent.IThreadPoolExecutor.h"
 #include "como.util.concurrent.ExecutorsStatic.Class.h"
 
 #include "como/core/SyncObject.h"
 #include "como.core.IRunnable.h"
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -84,14 +87,31 @@ public:
     /**
      * Runs the body, and wakes everyone waiting for it. Called by the pool,
      * and once only: a body that was stopped is not run.
+     *
+     * Answered through ran as to whether the body was run: a body that was
+     * stopped before its turn came is not, and is not counted as one the pool
+     * has run.
      */
-    ECode Run();
+    ECode Run(
+        /* [out] */ Boolean* ran = nullptr);
 
     /**
      * Stops the body without running it, and wakes everyone waiting for it.
      * Answered as to whether this call is the one that stopped it.
      */
     Boolean Stop();
+
+    /**
+     * Answers whether this one stands for body: whether the body that would be
+     * run is that one.
+     */
+    Boolean IsFor(
+        /* [in] */ IRunnable* body);
+
+    /**
+     * Answers whether this one was stopped before its body was run.
+     */
+    Boolean WasCancelled();
 
 private:
     ECode WaitForIt(
@@ -130,6 +150,7 @@ class COM_PUBLIC ThreadPoolExecutor
     : public SyncObject
     , public IExecutor
     , public IExecutorService
+    , public IThreadPoolExecutor
 {
 public:
     COMO_INTERFACE_DECL();
@@ -170,14 +191,83 @@ public:
         /* [in] */ IInterface* task,
         /* [out] */ AutoPtr<IFuture>& future) override;
 
+    //---- IThreadPoolExecutor ---------------------------------------------
+
+    ECode GetCorePoolSize(
+        /* [out] */ Integer& size) override;
+
+    ECode SetCorePoolSize(
+        /* [in] */ Integer size) override;
+
+    ECode GetMaximumPoolSize(
+        /* [out] */ Integer& size) override;
+
+    ECode SetMaximumPoolSize(
+        /* [in] */ Integer size) override;
+
+    ECode GetKeepAliveTime(
+        /* [in] */ ITimeUnit* unit,
+        /* [out] */ Long& time) override;
+
+    ECode SetKeepAliveTime(
+        /* [in] */ Long time,
+        /* [in] */ ITimeUnit* unit) override;
+
+    ECode GetPoolSize(
+        /* [out] */ Integer& size) override;
+
+    ECode GetActiveCount(
+        /* [out] */ Integer& count) override;
+
+    ECode GetLargestPoolSize(
+        /* [out] */ Integer& size) override;
+
+    ECode GetTaskCount(
+        /* [out] */ Long& count) override;
+
+    ECode GetCompletedTaskCount(
+        /* [out] */ Long& count) override;
+
+    ECode GetQueue(
+        /* [out] */ AutoPtr<IBlockingQueue>& queue) override;
+
+    ECode PrestartCoreThread(
+        /* [out] */ Boolean* started = nullptr) override;
+
+    ECode PrestartAllCoreThreads(
+        /* [out] */ Integer* started = nullptr) override;
+
+    ECode AllowsCoreThreadTimeOut(
+        /* [out] */ Boolean& allowed) override;
+
+    ECode AllowCoreThreadTimeOut(
+        /* [in] */ Boolean allowed) override;
+
+    ECode Remove(
+        /* [in] */ IInterface* task,
+        /* [out] */ Boolean* removed = nullptr) override;
+
+    ECode Purge() override;
+
+    ECode GetRejectedExecutionHandler(
+        /* [out] */ AutoPtr<IRejectedExecutionHandler>& handler) override;
+
+    ECode SetRejectedExecutionHandler(
+        /* [in] */ IRejectedExecutionHandler* handler) override;
+
 private:
     /**
      * The body of a thread of the pool: takes what is waiting and runs it,
      * until it is told to stop and there is nothing left, or until it has
      * had nothing to do for longer than it is kept and there are more
      * threads than the pool keeps.
+     *
+     * mine is where this thread's own std::thread stands, given to it so that
+     * it may hand it over when it goes: a thread nobody is ever going to wait
+     * for keeps its place - and the room it was given - in this process.
      */
-    void Work();
+    void Work(
+        /* [in] */ std::thread* mine);
 
     /**
      * Makes another thread, when there is room for one and no thread is
@@ -199,12 +289,46 @@ private:
     Boolean QueueIt(
         /* [in] */ FutureTask* task);
 
+    /**
+     * Answers whether there is work waiting that no thread is running: the
+     * queue is not empty. The mutex is held by the caller.
+     */
+    Boolean WorkIsWaiting();
+
+    /**
+     * Hands the body to what this one was made to hand a body it cannot take
+     * in to, and answers what that one answers.
+     */
+    ECode Reject(
+        /* [in] */ IRunnable* body,
+        /* [in] */ FutureTask* task);
+
+    /**
+     * Takes out of the queue every body that was stopped before it was run,
+     * and answers how many that was. The mutex is held by the caller.
+     */
+    Integer TakeOutWhatWasStopped();
+
+    /**
+     * Hands over the std::thread of a thread that is on its way out, so that
+     * somebody sees it home. Called by the thread itself, with the mutex
+     * held.
+     */
+    void LetGoOf(
+        /* [in] */ std::thread* mine);
+
+
 private:
     std::mutex mMutex;
     std::condition_variable_any mWork;
     std::condition_variable_any mFinished;
 
-    std::vector<std::thread> mThreads;
+    /**
+     * A deque rather than a vector: a thread is given the address of its own
+     * place in it, and a vector would move that place out from under it when
+     * it grew.
+     */
+    std::deque<std::unique_ptr<std::thread>> mThreads;
 
     Integer mCorePoolSize;
     Integer mMaximumPoolSize;
@@ -214,6 +338,95 @@ private:
     Integer mThreadCount;
     Integer mBusyCount;
     Boolean mShutdown;
+
+    /**
+     * What is kept about how it has gone, none of which is begun again by a
+     * change of size or by being told to stop: the most threads it has ever
+     * had at once, and how many bodies it has run.
+     */
+    Integer mLargestPoolSize;
+    Long mCompletedTasks;
+
+    /**
+     * Whether the threads it keeps may be let go too, when they have had
+     * nothing to do for as long as a thread is kept.
+     */
+    Boolean mAllowCoreThreadTimeOut;
+
+    /**
+     * What it does with a body it cannot take in. Never nothing: one that
+     * refuses is what it is made with.
+     */
+    AutoPtr<IRejectedExecutionHandler> mHandler;
+};
+
+/**
+ * What a pool does with a body it cannot take in: lets the one that handed it
+ * in know, which is what a pool does unless it is told otherwise. The
+ * counterpart of java.util.concurrent.ThreadPoolExecutor.AbortPolicy.
+ */
+class COM_PUBLIC AbortPolicy
+    : public SyncObject
+    , public IRejectedExecutionHandler
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode RejectedExecution(
+        /* [in] */ IRunnable* task,
+        /* [in] */ IThreadPoolExecutor* pool) override;
+};
+
+/**
+ * What a pool does with a body it cannot take in: runs it there and then, on
+ * the thread that handed it in, which is what slows the handing in of work
+ * down to the pace the pool can keep up with. The counterpart of
+ * java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy.
+ */
+class COM_PUBLIC CallerRunsPolicy
+    : public SyncObject
+    , public IRejectedExecutionHandler
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode RejectedExecution(
+        /* [in] */ IRunnable* task,
+        /* [in] */ IThreadPoolExecutor* pool) override;
+};
+
+/**
+ * What a pool does with a body it cannot take in: nothing at all, and the one
+ * that handed it in is answered as though it had been taken in. The
+ * counterpart of java.util.concurrent.ThreadPoolExecutor.DiscardPolicy.
+ */
+class COM_PUBLIC DiscardPolicy
+    : public SyncObject
+    , public IRejectedExecutionHandler
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode RejectedExecution(
+        /* [in] */ IRunnable* task,
+        /* [in] */ IThreadPoolExecutor* pool) override;
+};
+
+/**
+ * What a pool does with a body it cannot take in: drops the body that has
+ * waited longest and takes the new one in its place. The counterpart of
+ * java.util.concurrent.ThreadPoolExecutor.DiscardOldestPolicy.
+ */
+class COM_PUBLIC DiscardOldestPolicy
+    : public SyncObject
+    , public IRejectedExecutionHandler
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode RejectedExecution(
+        /* [in] */ IRunnable* task,
+        /* [in] */ IThreadPoolExecutor* pool) override;
 };
 
 /**

@@ -1,0 +1,239 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+interface IRejectedExecutionHandler;
+
+/**
+ * What a pool of threads says about itself, and what can still be made of it
+ * while it runs, the counterpart of the own methods of
+ * java.util.concurrent.ThreadPoolExecutor, see libcore/ojluni
+ * java/util/concurrent/ThreadPoolExecutor.java. What it takes in and what it
+ * does with its life are the business of IExecutor and IExecutorService.
+ *
+ * Two of these answer a number that is not standing still: how many threads
+ * the pool has and how many of them are busy change as work is handed in and
+ * run, so what they answer is what was true at the moment they were asked,
+ * not what will still be true a moment later. That is what java says of them
+ * as well, and it is why none of them is a thing to make a decision on.
+ *
+ * The numbers that only ever grow - the most threads it ever had, and how
+ * many bodies it has run - are kept as they are kept in java: they are not
+ * begun again by a change of size or by being told to stop.
+ */
+/*
+ * @Involve interface como::util::concurrent::IBlockingQueue;
+ * @Involve interface como::util::concurrent::ITimeUnit;
+ * @Involve interface como::util::concurrent::IRejectedExecutionHandler;
+ */
+[
+    version(0.1.0)
+]
+interface IThreadPoolExecutor
+{
+    /**
+     * Answers how many threads this one keeps, the ones it does not let go
+     * however long they have had nothing to do. What java calls
+     * getCorePoolSize().
+     */
+    GetCorePoolSize(
+        [out] Integer& size);
+
+    /**
+     * Sets how many threads this one keeps. Setting it to fewer than it has
+     * now does not send a thread away there and then: one that has nothing to
+     * do is let go the next time it finds itself with nothing to do, and one
+     * that is busy is left to finish. Setting it to more lets it make threads
+     * for work that is already waiting.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when size is negative
+     * or more than the most this one may make.
+     */
+    SetCorePoolSize(
+        [in] Integer size);
+
+    /**
+     * Answers the most threads this one may make at once. What java calls
+     * getMaximumPoolSize().
+     */
+    GetMaximumPoolSize(
+        [out] Integer& size);
+
+    /**
+     * Sets the most threads this one may make at once, which is also the most
+     * it may run at once. Setting it to fewer than it has now sends none away
+     * there and then, as SetCorePoolSize does not.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when size is not
+     * positive or is fewer than the number this one keeps.
+     */
+    SetMaximumPoolSize(
+        [in] Integer size);
+
+    /**
+     * Answers how long a thread that has nothing to do is kept before it is
+     * let go, counted in the way unit counts. What java calls
+     * getKeepAliveTime(TimeUnit).
+     *
+     * Returns como::core::E_NULL_POINTER_EXCEPTION when unit is null.
+     */
+    GetKeepAliveTime(
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [out] Long& time);
+
+    /**
+     * Sets how long a thread that has nothing to do is kept before it is let
+     * go. Nothing waits for this call.
+     *
+     * Returns como::core::E_NULL_POINTER_EXCEPTION when unit is null, and
+     * como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when time is negative, or when
+     * it is not positive while this one is allowed to let the threads it
+     * keeps be let go too - which would be a promise it could not keep, there
+     * being no time to judge it by.
+     */
+    SetKeepAliveTime(
+        [in] Long time,
+        [in] como::util::concurrent::ITimeUnit* unit);
+
+    /**
+     * Answers how many threads this one has now, busy or not. What java calls
+     * getPoolSize().
+     */
+    GetPoolSize(
+        [out] Integer& size);
+
+    /**
+     * Answers how many of its threads are running a body at this moment. What
+     * java calls getActiveCount().
+     */
+    GetActiveCount(
+        [out] Integer& count);
+
+    /**
+     * Answers the most threads this one has ever had at once. What java calls
+     * getLargestPoolSize().
+     */
+    GetLargestPoolSize(
+        [out] Integer& size);
+
+    /**
+     * Answers, roughly, how many bodies have been handed to this one: the ones
+     * it has run, the ones it is running, and the ones still waiting. What
+     * java calls getTaskCount(), and what it says of the number is that it is
+     * a number to look at, not to depend on.
+     */
+    GetTaskCount(
+        [out] Long& count);
+
+    /**
+     * Answers how many bodies this one has run. Bodies that were stopped
+     * before they were run, and bodies that were never run at all, are not
+     * counted: only the ones that were run, whether they came to a good end or
+     * not. What java calls getCompletedTaskCount().
+     */
+    GetCompletedTaskCount(
+        [out] Long& count);
+
+    /**
+     * Answers the queue this one holds waiting work in. What is taken out of
+     * it is a body that may be run by this one, so taking one out by hand is
+     * a way of keeping this one from running it; java lets it be asked for
+     * the same reason, and says of it that it is there to be looked at.
+     */
+    GetQueue(
+        [out] como::util::concurrent::IBlockingQueue&& queue);
+
+    /**
+     * Makes a thread that is not running anything, so that one is ready for
+     * the next body handed in, and answers whether one was made. Nothing is
+     * made when this one already keeps as many as it keeps, or when it has
+     * been told to stop. What java calls prestartCoreThread().
+     */
+    PrestartCoreThread(
+        [out] Boolean* started = nullptr);
+
+    /**
+     * Makes threads until it keeps as many as it keeps, and answers how many
+     * it made. What java calls prestartAllCoreThreads().
+     */
+    PrestartAllCoreThreads(
+        [out] Integer* started = nullptr);
+
+    /**
+     * Answers whether the threads this one keeps may be let go too when they
+     * have had nothing to do for as long as a thread is kept. What java calls
+     * allowsCoreThreadTimeOut().
+     */
+    AllowsCoreThreadTimeOut(
+        [out] Boolean& allowed);
+
+    /**
+     * Sets whether the threads this one keeps may be let go too when they
+     * have had nothing to do for as long as a thread is kept.
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when allowed is true
+     * while the time a thread is kept is not positive, there being no time to
+     * judge it by.
+     */
+    AllowCoreThreadTimeOut(
+        [in] Boolean allowed);
+
+    /**
+     * Takes a body out of the queue before it is run, and answers through
+     * removed whether it was still there to be taken out - a body that has
+     * already been run, or that was never handed in, is not. What java calls
+     * remove(Runnable).
+     *
+     * Returns como::core::E_NULL_POINTER_EXCEPTION when task is null.
+     */
+    Remove(
+        [in] IInterface* task,
+        [out] Boolean* removed = nullptr);
+
+    /**
+     * Takes every body out of the queue that was stopped before it was run.
+     * What java calls purge(), and what it is for: a body that was stopped
+     * still waits its turn unless something takes it out, and the queue it
+     * waits in does not know that it need not be run any more.
+     *
+     * Nothing is taken out of a pool that is not holding work any more, which
+     * is what java does too.
+     */
+    Purge();
+
+    /**
+     * Answers what this one does with a body it cannot take in. What java
+     * calls getRejectedExecutionHandler().
+     */
+    GetRejectedExecutionHandler(
+        [out] como::util::concurrent::IRejectedExecutionHandler&& handler);
+
+    /**
+     * Sets what this one does with a body it cannot take in.
+     *
+     * Returns como::core::E_NULL_POINTER_EXCEPTION when handler is null,
+     * which is what java raises there.
+     */
+    SetRejectedExecutionHandler(
+        [in] como::util::concurrent::IRejectedExecutionHandler* handler);
+}
+
+}
+}
+}
