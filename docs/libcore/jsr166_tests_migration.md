@@ -36,6 +36,7 @@
 | StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
 | LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 15（12 → 15） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
 | DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
+| PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
@@ -151,8 +152,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 65 个文件 | 2110 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **281** | **697** | |
+| 其余 64 个文件 | 2065 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **283** | **728** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -741,6 +742,47 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 `drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、两个 `toArray(T[])`（`ICollection`
 上没有「往我给你的这支数组里填」）、`toString`。
 
+### 4.22 `PriorityBlockingQueueTest.java`（45 → 迁 31，不适用 14）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/PBQ46.java` → `pbq46.txt`，**67 行**，
+`PriorityBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
+**67 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：它装多少都不必等地方，而等着
+东西进来的问法只在**已经有东西**的时候问、带时间地问、或者先中断自己再去问。
+
+**本批抓到的缺陷（一处，改前 67 行里 3 行红，改后 67/67）**：**「照一个集合造出来的那个」不是
+「逐个放进去」造出来的那个**。java 的 `PriorityBlockingQueue(Collection)` 是把整个集合**原样
+摆进数组**、再 `heapify()`（从 `n/2 - 1` 往下逐个下滤）；这一边的 `Constructor(ICollection*)`
+是**逐个 `LetIn`**（逐个上滤）。两者堆顶一样，但**数组里摆的次序不一样** —— 真值里
+`nc:5,4,3,2,1` 的 `toArray()` 是 `1 2 3 5 4`，这一边改前答 `1 2 4 5 3`；九个元素那一行差别
+更大（`1 2 3 6 5 4 7 8 9` 对 `1 2 4 3 7 8 5 9 6`）。改法就是照 java 走：整批摆进去，再从中间
+往下 `SiftDown`。**只有 `toArray()` / `iterator()` 才看得出这个差别** —— 逐个取出来的次序两
+边一直是对的，所以既有 12 例一次都没红。
+
+**一条被真值否掉的猜想（值得记，我预判错了）**：我以为 java 往**空**队列放一个「说不出自己在
+哪儿」的东西会收下（它的 `siftUpComparable` 在下标 0 时循环一步不走），实际它**照样答
+`ClassCastException`** —— 因为 `siftUpComparable` 的头一句就是 `(Comparable<? super T>) x`
+那个强转，跟下标没关系。这一边放进去之前先比一次，答的也是 `ClassCastException`，**两边一致**，
+不是缺陷。
+
+**三条 java 的事实**：`remainingCapacity()` 恒 2147483647；**`poll()` 完全不管中断**，而
+`take()` 与 `poll(时间)` 是「进门先问中断」（队列里明明有东西也照样答 `InterruptedException`）；
+**构造器带集合**时集合本身是 null 答 `NullPointerException`。另外 **`new PriorityBlockingQueue(0)`
+java 答 `IllegalArgumentException`** —— 这一边没有「带着初始容量造」的构造器，那三行没有对应物，
+没有进表。
+
+**两个测试自己的坑**：(1) 探针里 `n;on:sz` 少写一个分号，整步成了 `on:sz`（不是 `on` 加 `sz`），
+症状是那三行答 `!UnknownStep`；**真值侧用 `isInterrupted()`（不清标志），这一边就得用
+`IThread::IsInterrupted()`** —— `Thread::Interrupted()` 是**清标志**的那一问。(2) **改完实现只
+`make libcore` 不够，测试二进制要重编**（我拿旧二进制跑了一轮，看见的还是旧表里那三行）。
+
+两个线程才问得出的另写一例（`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`）：四条线程等在
+一个空队列上，放进四个东西，**每条各拿到一个** —— 唤醒丢了一条就有人永远等下去。
+
+**不迁的 14 条**：三个 `addAll*`、`containsAll`、`removeAll`、`retainAll`（`ICollection`
+这一边没有对应物）、`constructor2`/`constructor7`（要「带着初始容量造」与比较器，同上）、
+`drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、`serialization`（`ISerializable`
+未接）、两个 `toArray(T[])`（`ICollection` 上没有「往我给你的这支数组里填」）、`toString`。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1039,6 +1081,20 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 转红的 11 组：进门不问中断、`poll()` 改成管中断、`peek()` 一律答没有、`drainTo` 抽没到期的、
 剩下的地方答 0、`contains` 与 `remove` 改成比指针、堆的上滤与下滤各反一次方向、null 不再被拒。
 
+### 6.12 这一轮：`CPriorityBlockingQueue`，修掉一处「摆进去的次序」
+
+真值表一落地 67 行里红了 3 行，全是**同一件事**（改后 67/67）：**照一个集合造出来的队列，
+里头摆的次序不对**。java 是整批摆进数组再 `heapify()`（从 `n/2 - 1` 往下下滤），这一边是
+逐个 `LetIn`（逐个上滤）。**堆顶一直是对的，所以既有 12 例一次都没红** —— 只有 `toArray()`
+与 `iterator()` 才看得见。改法：整批摆进去，再从中间往下 `SiftDown`（一处，只在构造器里）。
+
+**变异 14 组，13 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut46.py`，支持 `python3 mut46.py
+<组名子串>` 只跑一组）。**等价那组是「heapify 从最后一个往上建而不是从中间往下」** —— 底下那
+一半本来就是叶子、下沉一步不动，结果数组逐字相同，是真等价不是用例没写够。非绿的 13 组里
+有两组是**段错误**（「能不能比」那一问被摘掉后拿空指针当 `IComparable` 用），其余转红的是：
+构造器改回逐个放、堆的上滤与下滤各反一次方向、null 不再被拒、`peek()` 一律答没有、剩下的地方
+答 0、`contains` 与 `remove` 改成比指针、`drainTo` 抽堆尾、进门不问中断、`poll()` 改成管中断。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1113,3 +1169,7 @@ JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` �
 **2026-10-16（这一轮：`CDelayQueue`）**：223 二进制 / 221 passed / 0 failed /
 2 skipped / **3088** 例（上一轮 3086，正好 +2）。本轮涉及的分项目标：
 `testDelayQueue` 17/17（15 → 17）。
+
+**2026-10-17（这一轮：`CPriorityBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
+2 skipped / **3090** 例（上一轮 3088，正好 +2）。本轮涉及的分项目标：
+`testPriorityBlockingQueue` 14/14（12 → 14）。

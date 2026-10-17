@@ -52,11 +52,25 @@ ECode PriorityBlockingQueue::Constructor(
         return E_NULL_POINTER_EXCEPTION;
     }
 
+    // The whole of it is taken in as it stands, and only then is it made into a
+    // heap, which is what java does and which is not the heap that taking them
+    // in one at a time would leave behind.
+    std::vector<AutoPtr<IInterface>> held;
     Boolean more = false;
     while (NOERROR == it->HasNext(more) && more) {
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
-        FAIL_RETURN(LetIn(one));
+        held.push_back(one);
+    }
+
+    if (!held.empty()) {
+        mHeap = std::move(held);
+
+        // From the last one that has anything under it down to the first,
+        // which is the way java's own heapify walks.
+        for (size_t i = mHeap.size() / 2; i-- > 0;) {
+            FAIL_RETURN(SiftDown(i));
+        }
     }
     return NOERROR;
 }
