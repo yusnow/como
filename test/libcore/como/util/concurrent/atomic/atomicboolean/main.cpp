@@ -248,3 +248,544 @@ TEST(AtomicBooleanTest, WhatIsSaidOfAFlag)
     EXPECT_EQ(NOERROR, said->ToString(desc));
     EXPECT_STREQ("false", desc.string());
 }
+
+static const struct {
+    const char* spec;
+    const char* ask;
+    const char* answer;
+} AB65_ROWS[] = {
+    { "new", "get", "false" },
+    { "new", "do:set:t", "done" },
+    { "new", "do:set:f", "done" },
+    { "new", "do:lz:t", "done" },
+    { "new", "do:lz:f", "done" },
+    { "new", "do:gas:t", "false" },
+    { "new", "do:gas:f", "false" },
+    { "new", "do:cas:f,t", "true" },
+    { "new", "do:cas:t,f", "false" },
+    { "new", "do:cas:f,f", "true" },
+    { "new", "do:cas:t,t", "false" },
+    { "new", "do:wcas:f,t", "true" },
+    { "new", "do:wcas:t,f", "false" },
+    { "new", "do:wcas:f,f", "true" },
+    { "new", "do:wcas:t,t", "false" },
+    { "new:f", "get", "false" },
+    { "new:f", "do:set:t", "done" },
+    { "new:f", "do:set:f", "done" },
+    { "new:f", "do:lz:t", "done" },
+    { "new:f", "do:lz:f", "done" },
+    { "new:f", "do:gas:t", "false" },
+    { "new:f", "do:gas:f", "false" },
+    { "new:f", "do:cas:f,t", "true" },
+    { "new:f", "do:cas:t,f", "false" },
+    { "new:f", "do:cas:f,f", "true" },
+    { "new:f", "do:cas:t,t", "false" },
+    { "new:f", "do:wcas:f,t", "true" },
+    { "new:f", "do:wcas:t,f", "false" },
+    { "new:f", "do:wcas:f,f", "true" },
+    { "new:f", "do:wcas:t,t", "false" },
+    { "new:t", "get", "true" },
+    { "new:t", "do:set:t", "done" },
+    { "new:t", "do:set:f", "done" },
+    { "new:t", "do:lz:t", "done" },
+    { "new:t", "do:lz:f", "done" },
+    { "new:t", "do:gas:t", "true" },
+    { "new:t", "do:gas:f", "true" },
+    { "new:t", "do:cas:f,t", "false" },
+    { "new:t", "do:cas:t,f", "true" },
+    { "new:t", "do:cas:f,f", "false" },
+    { "new:t", "do:cas:t,t", "true" },
+    { "new:t", "do:wcas:f,t", "false" },
+    { "new:t", "do:wcas:t,f", "true" },
+    { "new:t", "do:wcas:f,f", "false" },
+    { "new:t", "do:wcas:t,t", "true" },
+    { "new:f;set:t", "get", "true" },
+    { "new:f;set:t", "do:set:t", "done" },
+    { "new:f;set:t", "do:set:f", "done" },
+    { "new:f;set:t", "do:lz:t", "done" },
+    { "new:f;set:t", "do:lz:f", "done" },
+    { "new:f;set:t", "do:gas:t", "true" },
+    { "new:f;set:t", "do:gas:f", "true" },
+    { "new:f;set:t", "do:cas:f,t", "false" },
+    { "new:f;set:t", "do:cas:t,f", "true" },
+    { "new:f;set:t", "do:cas:f,f", "false" },
+    { "new:f;set:t", "do:cas:t,t", "true" },
+    { "new:f;set:t", "do:wcas:f,t", "false" },
+    { "new:f;set:t", "do:wcas:t,f", "true" },
+    { "new:f;set:t", "do:wcas:f,f", "false" },
+    { "new:f;set:t", "do:wcas:t,t", "true" },
+    { "new:t;set:f", "get", "false" },
+    { "new:t;set:f", "do:set:t", "done" },
+    { "new:t;set:f", "do:set:f", "done" },
+    { "new:t;set:f", "do:lz:t", "done" },
+    { "new:t;set:f", "do:lz:f", "done" },
+    { "new:t;set:f", "do:gas:t", "false" },
+    { "new:t;set:f", "do:gas:f", "false" },
+    { "new:t;set:f", "do:cas:f,t", "true" },
+    { "new:t;set:f", "do:cas:t,f", "false" },
+    { "new:t;set:f", "do:cas:f,f", "true" },
+    { "new:t;set:f", "do:cas:t,t", "false" },
+    { "new:t;set:f", "do:wcas:f,t", "true" },
+    { "new:t;set:f", "do:wcas:t,f", "false" },
+    { "new:t;set:f", "do:wcas:f,f", "true" },
+    { "new:t;set:f", "do:wcas:t,t", "false" },
+    { "new:f;set:f", "get", "false" },
+    { "new:f;set:f", "do:set:t", "done" },
+    { "new:f;set:f", "do:set:f", "done" },
+    { "new:f;set:f", "do:lz:t", "done" },
+    { "new:f;set:f", "do:lz:f", "done" },
+    { "new:f;set:f", "do:gas:t", "false" },
+    { "new:f;set:f", "do:gas:f", "false" },
+    { "new:f;set:f", "do:cas:f,t", "true" },
+    { "new:f;set:f", "do:cas:t,f", "false" },
+    { "new:f;set:f", "do:cas:f,f", "true" },
+    { "new:f;set:f", "do:cas:t,t", "false" },
+    { "new:f;set:f", "do:wcas:f,t", "true" },
+    { "new:f;set:f", "do:wcas:t,f", "false" },
+    { "new:f;set:f", "do:wcas:f,f", "true" },
+    { "new:f;set:f", "do:wcas:t,t", "false" },
+    { "new:t;set:t", "get", "true" },
+    { "new:t;set:t", "do:set:t", "done" },
+    { "new:t;set:t", "do:set:f", "done" },
+    { "new:t;set:t", "do:lz:t", "done" },
+    { "new:t;set:t", "do:lz:f", "done" },
+    { "new:t;set:t", "do:gas:t", "true" },
+    { "new:t;set:t", "do:gas:f", "true" },
+    { "new:t;set:t", "do:cas:f,t", "false" },
+    { "new:t;set:t", "do:cas:t,f", "true" },
+    { "new:t;set:t", "do:cas:f,f", "false" },
+    { "new:t;set:t", "do:cas:t,t", "true" },
+    { "new:t;set:t", "do:wcas:f,t", "false" },
+    { "new:t;set:t", "do:wcas:t,f", "true" },
+    { "new:t;set:t", "do:wcas:f,f", "false" },
+    { "new:t;set:t", "do:wcas:t,t", "true" },
+    { "new:f;lz:t", "get", "true" },
+    { "new:f;lz:t", "do:set:t", "done" },
+    { "new:f;lz:t", "do:set:f", "done" },
+    { "new:f;lz:t", "do:lz:t", "done" },
+    { "new:f;lz:t", "do:lz:f", "done" },
+    { "new:f;lz:t", "do:gas:t", "true" },
+    { "new:f;lz:t", "do:gas:f", "true" },
+    { "new:f;lz:t", "do:cas:f,t", "false" },
+    { "new:f;lz:t", "do:cas:t,f", "true" },
+    { "new:f;lz:t", "do:cas:f,f", "false" },
+    { "new:f;lz:t", "do:cas:t,t", "true" },
+    { "new:f;lz:t", "do:wcas:f,t", "false" },
+    { "new:f;lz:t", "do:wcas:t,f", "true" },
+    { "new:f;lz:t", "do:wcas:f,f", "false" },
+    { "new:f;lz:t", "do:wcas:t,t", "true" },
+    { "new:t;lz:f", "get", "false" },
+    { "new:t;lz:f", "do:set:t", "done" },
+    { "new:t;lz:f", "do:set:f", "done" },
+    { "new:t;lz:f", "do:lz:t", "done" },
+    { "new:t;lz:f", "do:lz:f", "done" },
+    { "new:t;lz:f", "do:gas:t", "false" },
+    { "new:t;lz:f", "do:gas:f", "false" },
+    { "new:t;lz:f", "do:cas:f,t", "true" },
+    { "new:t;lz:f", "do:cas:t,f", "false" },
+    { "new:t;lz:f", "do:cas:f,f", "true" },
+    { "new:t;lz:f", "do:cas:t,t", "false" },
+    { "new:t;lz:f", "do:wcas:f,t", "true" },
+    { "new:t;lz:f", "do:wcas:t,f", "false" },
+    { "new:t;lz:f", "do:wcas:f,f", "true" },
+    { "new:t;lz:f", "do:wcas:t,t", "false" },
+    { "new:f;gas:t", "get", "true" },
+    { "new:f;gas:t", "do:set:t", "done" },
+    { "new:f;gas:t", "do:set:f", "done" },
+    { "new:f;gas:t", "do:lz:t", "done" },
+    { "new:f;gas:t", "do:lz:f", "done" },
+    { "new:f;gas:t", "do:gas:t", "true" },
+    { "new:f;gas:t", "do:gas:f", "true" },
+    { "new:f;gas:t", "do:cas:f,t", "false" },
+    { "new:f;gas:t", "do:cas:t,f", "true" },
+    { "new:f;gas:t", "do:cas:f,f", "false" },
+    { "new:f;gas:t", "do:cas:t,t", "true" },
+    { "new:f;gas:t", "do:wcas:f,t", "false" },
+    { "new:f;gas:t", "do:wcas:t,f", "true" },
+    { "new:f;gas:t", "do:wcas:f,f", "false" },
+    { "new:f;gas:t", "do:wcas:t,t", "true" },
+    { "new:t;gas:f", "get", "false" },
+    { "new:t;gas:f", "do:set:t", "done" },
+    { "new:t;gas:f", "do:set:f", "done" },
+    { "new:t;gas:f", "do:lz:t", "done" },
+    { "new:t;gas:f", "do:lz:f", "done" },
+    { "new:t;gas:f", "do:gas:t", "false" },
+    { "new:t;gas:f", "do:gas:f", "false" },
+    { "new:t;gas:f", "do:cas:f,t", "true" },
+    { "new:t;gas:f", "do:cas:t,f", "false" },
+    { "new:t;gas:f", "do:cas:f,f", "true" },
+    { "new:t;gas:f", "do:cas:t,t", "false" },
+    { "new:t;gas:f", "do:wcas:f,t", "true" },
+    { "new:t;gas:f", "do:wcas:t,f", "false" },
+    { "new:t;gas:f", "do:wcas:f,f", "true" },
+    { "new:t;gas:f", "do:wcas:t,t", "false" },
+    { "new:t;gas:t", "get", "true" },
+    { "new:t;gas:t", "do:set:t", "done" },
+    { "new:t;gas:t", "do:set:f", "done" },
+    { "new:t;gas:t", "do:lz:t", "done" },
+    { "new:t;gas:t", "do:lz:f", "done" },
+    { "new:t;gas:t", "do:gas:t", "true" },
+    { "new:t;gas:t", "do:gas:f", "true" },
+    { "new:t;gas:t", "do:cas:f,t", "false" },
+    { "new:t;gas:t", "do:cas:t,f", "true" },
+    { "new:t;gas:t", "do:cas:f,f", "false" },
+    { "new:t;gas:t", "do:cas:t,t", "true" },
+    { "new:t;gas:t", "do:wcas:f,t", "false" },
+    { "new:t;gas:t", "do:wcas:t,f", "true" },
+    { "new:t;gas:t", "do:wcas:f,f", "false" },
+    { "new:t;gas:t", "do:wcas:t,t", "true" },
+    { "new:f;cas:f,t", "get", "true" },
+    { "new:f;cas:f,t", "do:set:t", "done" },
+    { "new:f;cas:f,t", "do:set:f", "done" },
+    { "new:f;cas:f,t", "do:lz:t", "done" },
+    { "new:f;cas:f,t", "do:lz:f", "done" },
+    { "new:f;cas:f,t", "do:gas:t", "true" },
+    { "new:f;cas:f,t", "do:gas:f", "true" },
+    { "new:f;cas:f,t", "do:cas:f,t", "false" },
+    { "new:f;cas:f,t", "do:cas:t,f", "true" },
+    { "new:f;cas:f,t", "do:cas:f,f", "false" },
+    { "new:f;cas:f,t", "do:cas:t,t", "true" },
+    { "new:f;cas:f,t", "do:wcas:f,t", "false" },
+    { "new:f;cas:f,t", "do:wcas:t,f", "true" },
+    { "new:f;cas:f,t", "do:wcas:f,f", "false" },
+    { "new:f;cas:f,t", "do:wcas:t,t", "true" },
+    { "new:f;cas:t,f", "get", "false" },
+    { "new:f;cas:t,f", "do:set:t", "done" },
+    { "new:f;cas:t,f", "do:set:f", "done" },
+    { "new:f;cas:t,f", "do:lz:t", "done" },
+    { "new:f;cas:t,f", "do:lz:f", "done" },
+    { "new:f;cas:t,f", "do:gas:t", "false" },
+    { "new:f;cas:t,f", "do:gas:f", "false" },
+    { "new:f;cas:t,f", "do:cas:f,t", "true" },
+    { "new:f;cas:t,f", "do:cas:t,f", "false" },
+    { "new:f;cas:t,f", "do:cas:f,f", "true" },
+    { "new:f;cas:t,f", "do:cas:t,t", "false" },
+    { "new:f;cas:t,f", "do:wcas:f,t", "true" },
+    { "new:f;cas:t,f", "do:wcas:t,f", "false" },
+    { "new:f;cas:t,f", "do:wcas:f,f", "true" },
+    { "new:f;cas:t,f", "do:wcas:t,t", "false" },
+    { "new:t;cas:t,f", "get", "false" },
+    { "new:t;cas:t,f", "do:set:t", "done" },
+    { "new:t;cas:t,f", "do:set:f", "done" },
+    { "new:t;cas:t,f", "do:lz:t", "done" },
+    { "new:t;cas:t,f", "do:lz:f", "done" },
+    { "new:t;cas:t,f", "do:gas:t", "false" },
+    { "new:t;cas:t,f", "do:gas:f", "false" },
+    { "new:t;cas:t,f", "do:cas:f,t", "true" },
+    { "new:t;cas:t,f", "do:cas:t,f", "false" },
+    { "new:t;cas:t,f", "do:cas:f,f", "true" },
+    { "new:t;cas:t,f", "do:cas:t,t", "false" },
+    { "new:t;cas:t,f", "do:wcas:f,t", "true" },
+    { "new:t;cas:t,f", "do:wcas:t,f", "false" },
+    { "new:t;cas:t,f", "do:wcas:f,f", "true" },
+    { "new:t;cas:t,f", "do:wcas:t,t", "false" },
+    { "new:t;cas:f,t", "get", "true" },
+    { "new:t;cas:f,t", "do:set:t", "done" },
+    { "new:t;cas:f,t", "do:set:f", "done" },
+    { "new:t;cas:f,t", "do:lz:t", "done" },
+    { "new:t;cas:f,t", "do:lz:f", "done" },
+    { "new:t;cas:f,t", "do:gas:t", "true" },
+    { "new:t;cas:f,t", "do:gas:f", "true" },
+    { "new:t;cas:f,t", "do:cas:f,t", "false" },
+    { "new:t;cas:f,t", "do:cas:t,f", "true" },
+    { "new:t;cas:f,t", "do:cas:f,f", "false" },
+    { "new:t;cas:f,t", "do:cas:t,t", "true" },
+    { "new:t;cas:f,t", "do:wcas:f,t", "false" },
+    { "new:t;cas:f,t", "do:wcas:t,f", "true" },
+    { "new:t;cas:f,t", "do:wcas:f,f", "false" },
+    { "new:t;cas:f,t", "do:wcas:t,t", "true" },
+    { "new:f;cas:f,f", "get", "false" },
+    { "new:f;cas:f,f", "do:set:t", "done" },
+    { "new:f;cas:f,f", "do:set:f", "done" },
+    { "new:f;cas:f,f", "do:lz:t", "done" },
+    { "new:f;cas:f,f", "do:lz:f", "done" },
+    { "new:f;cas:f,f", "do:gas:t", "false" },
+    { "new:f;cas:f,f", "do:gas:f", "false" },
+    { "new:f;cas:f,f", "do:cas:f,t", "true" },
+    { "new:f;cas:f,f", "do:cas:t,f", "false" },
+    { "new:f;cas:f,f", "do:cas:f,f", "true" },
+    { "new:f;cas:f,f", "do:cas:t,t", "false" },
+    { "new:f;cas:f,f", "do:wcas:f,t", "true" },
+    { "new:f;cas:f,f", "do:wcas:t,f", "false" },
+    { "new:f;cas:f,f", "do:wcas:f,f", "true" },
+    { "new:f;cas:f,f", "do:wcas:t,t", "false" },
+    { "new:t;cas:t,t", "get", "true" },
+    { "new:t;cas:t,t", "do:set:t", "done" },
+    { "new:t;cas:t,t", "do:set:f", "done" },
+    { "new:t;cas:t,t", "do:lz:t", "done" },
+    { "new:t;cas:t,t", "do:lz:f", "done" },
+    { "new:t;cas:t,t", "do:gas:t", "true" },
+    { "new:t;cas:t,t", "do:gas:f", "true" },
+    { "new:t;cas:t,t", "do:cas:f,t", "false" },
+    { "new:t;cas:t,t", "do:cas:t,f", "true" },
+    { "new:t;cas:t,t", "do:cas:f,f", "false" },
+    { "new:t;cas:t,t", "do:cas:t,t", "true" },
+    { "new:t;cas:t,t", "do:wcas:f,t", "false" },
+    { "new:t;cas:t,t", "do:wcas:t,f", "true" },
+    { "new:t;cas:t,t", "do:wcas:f,f", "false" },
+    { "new:t;cas:t,t", "do:wcas:t,t", "true" },
+    { "new:f;wcas:f,t", "get", "true" },
+    { "new:f;wcas:f,t", "do:set:t", "done" },
+    { "new:f;wcas:f,t", "do:set:f", "done" },
+    { "new:f;wcas:f,t", "do:lz:t", "done" },
+    { "new:f;wcas:f,t", "do:lz:f", "done" },
+    { "new:f;wcas:f,t", "do:gas:t", "true" },
+    { "new:f;wcas:f,t", "do:gas:f", "true" },
+    { "new:f;wcas:f,t", "do:cas:f,t", "false" },
+    { "new:f;wcas:f,t", "do:cas:t,f", "true" },
+    { "new:f;wcas:f,t", "do:cas:f,f", "false" },
+    { "new:f;wcas:f,t", "do:cas:t,t", "true" },
+    { "new:f;wcas:f,t", "do:wcas:f,t", "false" },
+    { "new:f;wcas:f,t", "do:wcas:t,f", "true" },
+    { "new:f;wcas:f,t", "do:wcas:f,f", "false" },
+    { "new:f;wcas:f,t", "do:wcas:t,t", "true" },
+    { "new:f;wcas:t,f", "get", "false" },
+    { "new:f;wcas:t,f", "do:set:t", "done" },
+    { "new:f;wcas:t,f", "do:set:f", "done" },
+    { "new:f;wcas:t,f", "do:lz:t", "done" },
+    { "new:f;wcas:t,f", "do:lz:f", "done" },
+    { "new:f;wcas:t,f", "do:gas:t", "false" },
+    { "new:f;wcas:t,f", "do:gas:f", "false" },
+    { "new:f;wcas:t,f", "do:cas:f,t", "true" },
+    { "new:f;wcas:t,f", "do:cas:t,f", "false" },
+    { "new:f;wcas:t,f", "do:cas:f,f", "true" },
+    { "new:f;wcas:t,f", "do:cas:t,t", "false" },
+    { "new:f;wcas:t,f", "do:wcas:f,t", "true" },
+    { "new:f;wcas:t,f", "do:wcas:t,f", "false" },
+    { "new:f;wcas:t,f", "do:wcas:f,f", "true" },
+    { "new:f;wcas:t,f", "do:wcas:t,t", "false" },
+    { "new:t;wcas:t,f", "get", "false" },
+    { "new:t;wcas:t,f", "do:set:t", "done" },
+    { "new:t;wcas:t,f", "do:set:f", "done" },
+    { "new:t;wcas:t,f", "do:lz:t", "done" },
+    { "new:t;wcas:t,f", "do:lz:f", "done" },
+    { "new:t;wcas:t,f", "do:gas:t", "false" },
+    { "new:t;wcas:t,f", "do:gas:f", "false" },
+    { "new:t;wcas:t,f", "do:cas:f,t", "true" },
+    { "new:t;wcas:t,f", "do:cas:t,f", "false" },
+    { "new:t;wcas:t,f", "do:cas:f,f", "true" },
+    { "new:t;wcas:t,f", "do:cas:t,t", "false" },
+    { "new:t;wcas:t,f", "do:wcas:f,t", "true" },
+    { "new:t;wcas:t,f", "do:wcas:t,f", "false" },
+    { "new:t;wcas:t,f", "do:wcas:f,f", "true" },
+    { "new:t;wcas:t,f", "do:wcas:t,t", "false" },
+    { "new:t;wcas:f,t", "get", "true" },
+    { "new:t;wcas:f,t", "do:set:t", "done" },
+    { "new:t;wcas:f,t", "do:set:f", "done" },
+    { "new:t;wcas:f,t", "do:lz:t", "done" },
+    { "new:t;wcas:f,t", "do:lz:f", "done" },
+    { "new:t;wcas:f,t", "do:gas:t", "true" },
+    { "new:t;wcas:f,t", "do:gas:f", "true" },
+    { "new:t;wcas:f,t", "do:cas:f,t", "false" },
+    { "new:t;wcas:f,t", "do:cas:t,f", "true" },
+    { "new:t;wcas:f,t", "do:cas:f,f", "false" },
+    { "new:t;wcas:f,t", "do:cas:t,t", "true" },
+    { "new:t;wcas:f,t", "do:wcas:f,t", "false" },
+    { "new:t;wcas:f,t", "do:wcas:t,f", "true" },
+    { "new:t;wcas:f,t", "do:wcas:f,f", "false" },
+    { "new:t;wcas:f,t", "do:wcas:t,t", "true" },
+    { "new;set:t;set:f", "get", "false" },
+    { "new;set:t;set:f", "do:set:t", "done" },
+    { "new;set:t;set:f", "do:set:f", "done" },
+    { "new;set:t;set:f", "do:lz:t", "done" },
+    { "new;set:t;set:f", "do:lz:f", "done" },
+    { "new;set:t;set:f", "do:gas:t", "false" },
+    { "new;set:t;set:f", "do:gas:f", "false" },
+    { "new;set:t;set:f", "do:cas:f,t", "true" },
+    { "new;set:t;set:f", "do:cas:t,f", "false" },
+    { "new;set:t;set:f", "do:cas:f,f", "true" },
+    { "new;set:t;set:f", "do:cas:t,t", "false" },
+    { "new;set:t;set:f", "do:wcas:f,t", "true" },
+    { "new;set:t;set:f", "do:wcas:t,f", "false" },
+    { "new;set:t;set:f", "do:wcas:f,f", "true" },
+    { "new;set:t;set:f", "do:wcas:t,t", "false" },
+    { "new;gas:t;gas:f", "get", "false" },
+    { "new;gas:t;gas:f", "do:set:t", "done" },
+    { "new;gas:t;gas:f", "do:set:f", "done" },
+    { "new;gas:t;gas:f", "do:lz:t", "done" },
+    { "new;gas:t;gas:f", "do:lz:f", "done" },
+    { "new;gas:t;gas:f", "do:gas:t", "false" },
+    { "new;gas:t;gas:f", "do:gas:f", "false" },
+    { "new;gas:t;gas:f", "do:cas:f,t", "true" },
+    { "new;gas:t;gas:f", "do:cas:t,f", "false" },
+    { "new;gas:t;gas:f", "do:cas:f,f", "true" },
+    { "new;gas:t;gas:f", "do:cas:t,t", "false" },
+    { "new;gas:t;gas:f", "do:wcas:f,t", "true" },
+    { "new;gas:t;gas:f", "do:wcas:t,f", "false" },
+    { "new;gas:t;gas:f", "do:wcas:f,f", "true" },
+    { "new;gas:t;gas:f", "do:wcas:t,t", "false" },
+    { "new;cas:f,t;cas:t,f", "get", "false" },
+    { "new;cas:f,t;cas:t,f", "do:set:t", "done" },
+    { "new;cas:f,t;cas:t,f", "do:set:f", "done" },
+    { "new;cas:f,t;cas:t,f", "do:lz:t", "done" },
+    { "new;cas:f,t;cas:t,f", "do:lz:f", "done" },
+    { "new;cas:f,t;cas:t,f", "do:gas:t", "false" },
+    { "new;cas:f,t;cas:t,f", "do:gas:f", "false" },
+    { "new;cas:f,t;cas:t,f", "do:cas:f,t", "true" },
+    { "new;cas:f,t;cas:t,f", "do:cas:t,f", "false" },
+    { "new;cas:f,t;cas:t,f", "do:cas:f,f", "true" },
+    { "new;cas:f,t;cas:t,f", "do:cas:t,t", "false" },
+    { "new;cas:f,t;cas:t,f", "do:wcas:f,t", "true" },
+    { "new;cas:f,t;cas:t,f", "do:wcas:t,f", "false" },
+    { "new;cas:f,t;cas:t,f", "do:wcas:f,f", "true" },
+    { "new;cas:f,t;cas:t,f", "do:wcas:t,t", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "get", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:set:t", "done" },
+    { "new;set:t;wcas:t,f;gas:f", "do:set:f", "done" },
+    { "new;set:t;wcas:t,f;gas:f", "do:lz:t", "done" },
+    { "new;set:t;wcas:t,f;gas:f", "do:lz:f", "done" },
+    { "new;set:t;wcas:t,f;gas:f", "do:gas:t", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:gas:f", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:cas:f,t", "true" },
+    { "new;set:t;wcas:t,f;gas:f", "do:cas:t,f", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:cas:f,f", "true" },
+    { "new;set:t;wcas:t,f;gas:f", "do:cas:t,t", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:wcas:f,t", "true" },
+    { "new;set:t;wcas:t,f;gas:f", "do:wcas:t,f", "false" },
+    { "new;set:t;wcas:t,f;gas:f", "do:wcas:f,f", "true" },
+    { "new;set:t;wcas:t,f;gas:f", "do:wcas:t,t", "false" },
+};
+
+
+//---- What java answered, asked of this one ------------------------------
+
+static const Integer AB65_ROWS_LEN = sizeof(AB65_ROWS)/sizeof(AB65_ROWS[0]);
+
+static String AbSayFlag(
+    /* [in] */ Boolean b)
+{
+    return String(b ? "true" : "false");
+}
+
+static Boolean AbFlagOf(
+    /* [in] */ const char* t)
+{
+    return strcmp(t, "t") == 0;
+}
+
+/** One op applied to a. "" went through, "!Xxx" was refused, otherwise what it
+    handed back. */
+static String AbDoThis(
+    /* [in] */ IAtomicBoolean* a,
+    /* [in] */ const char* op)
+{
+    if (a == nullptr) {
+        return String("");
+    }
+    String s = String(op);
+    Integer colon = s.IndexOf(':');
+    String tag = colon < 0 ? s : s.Substring(0, colon);
+    String tail = colon < 0 ? String("") : s.Substring(colon + 1);
+    if (tag.Equals(String("set"))) {
+        ECode ec = a->Set(AbFlagOf(tail.string()));
+        if (FAILED(ec)) {
+            return String("!SetRefused");
+        }
+        return String("");
+    }
+    // lazySet is what java calls it; the interface spells it the way it is
+    // spelled, which is not the way it is said.
+    if (tag.Equals(String("lz"))) {
+        ECode ec = a->LzaySet(AbFlagOf(tail.string()));
+        if (FAILED(ec)) {
+            return String("!LazySetRefused");
+        }
+        return String("");
+    }
+    if (tag.Equals(String("gas"))) {
+        Boolean prev = false;
+        ECode ec = a->GetAndSet(AbFlagOf(tail.string()), prev);
+        if (FAILED(ec)) {
+            return String("!GetAndSetRefused");
+        }
+        return AbSayFlag(prev);
+    }
+    if (tag.Equals(String("cas")) || tag.Equals(String("wcas"))) {
+        Integer comma = tail.IndexOf(',');
+        Boolean went = false;
+        ECode ec = tag.Equals(String("cas"))
+                ? a->CompareAndSet(AbFlagOf(tail.Substring(0, comma).string()),
+                        AbFlagOf(tail.Substring(comma + 1).string()), &went)
+                : a->WeakCompareAndSet(AbFlagOf(tail.Substring(0, comma).string()),
+                        AbFlagOf(tail.Substring(comma + 1).string()), &went);
+        if (FAILED(ec)) {
+            return String("!CompareAndSetRefused");
+        }
+        return AbSayFlag(went);
+    }
+    return String("!UnknownOp");
+}
+
+/** Builds an AtomicBoolean from a spec. "" all the way; "!Xxx" means some op
+    was refused on the way. */
+static String AbBuildThis(
+    /* [in] */ const char* spec,
+    /* [out] */ AutoPtr<IAtomicBoolean>& out)
+{
+    out = nullptr;
+    String s = String(spec);
+    Integer len = s.GetLength();
+    Integer i = 0;
+    while (i < len) {
+        Integer end = i;
+        while (end < len && s.GetChar(end) != ';') end++;
+        String one = s.Substring(i, end);
+        if (one.GetLength() > 0) {
+            if (one.Equals(String("new"))) {
+                ECode ec = CAtomicBoolean::New(
+                        IID_IAtomicBoolean, (IInterface**)&out);
+                if (FAILED(ec)) {
+                    return String("!NewRefused");
+                }
+            } else if (one.StartsWith(String("new:"))) {
+                ECode ec = CAtomicBoolean::New(AbFlagOf(one.Substring(4).string()),
+                        IID_IAtomicBoolean, (IInterface**)&out);
+                if (FAILED(ec)) {
+                    return String("!NewRefused");
+                }
+            } else {
+                String r = AbDoThis(out, one.string());
+                if (r.StartsWith(String("!"))) {
+                    return r;
+                }
+            }
+        }
+        i = end < len ? end + 1 : len;
+    }
+    return String("");
+}
+
+/**
+ * Every row of what java answered for a flag that several threads may change at
+ * once, /home/xilong/hd8t/tmp/jprobe/ab65.txt, asked of this one. It is the
+ * smallest of these tables: a box holding one of two answers, asked six ways.
+ */
+TEST(AtomicBooleanTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
+{
+    for (Integer i = 0;  i < AB65_ROWS_LEN;  i++) {
+        AutoPtr<IAtomicBoolean> atomic;
+        String trouble = AbBuildThis(AB65_ROWS[i].spec, atomic);
+        String got;
+        if (trouble.GetLength() > 0) {
+            got = trouble;
+        }
+        else if (strncmp(AB65_ROWS[i].ask, "do:", 3) == 0) {
+            got = AbDoThis(atomic, AB65_ROWS[i].ask + 3);
+            if (got.GetLength() == 0) {
+                got = String("done");
+            }
+        }
+        else {
+            Boolean value = false;
+            ECode ec = atomic->Get(value);
+            got = FAILED(ec) ? String("!GetRefused") : AbSayFlag(value);
+        }
+        String expected(AB65_ROWS[i].answer);
+        EXPECT_TRUE(got.Equals(expected))
+                << "spec=" << AB65_ROWS[i].spec
+                << " ask=" << AB65_ROWS[i].ask
+                << " expected=" << AB65_ROWS[i].answer
+                << " got=" << got.string();
+    }
+}
+

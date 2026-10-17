@@ -1592,6 +1592,107 @@ TEST(ReentrantReadWriteLockTest, WhatTheLockThatIsReadWithSaysOfItself)
     EXPECT_EQ(NOERROR, read->Unlock());
 }
 
+/**
+ * A thread that already reads with the lock may read with it again while
+ * another thread waits to write with it.
+ *
+ * Taking the lock that is read with a second time is not something such a
+ * thread may be made to wait for: it cannot let go of what it holds while it
+ * waits, and the thread that waits to write is waiting for exactly that - so
+ * making the second taking wait is a deadlock, one in which neither of the two
+ * ever moves again. java lets it through for that reason, and says so in as
+ * many words where it looks: a thread that already holds the lock is not one
+ * that has to wait its turn.
+ *
+ * The same is true of going down - a thread that holds the lock that is
+ * written with taking the one that is read with - which is the other half of
+ * this case: it too cannot let go of what it holds while it waits.
+ */
+TEST(ReentrantReadWriteLockTest, WhatOneAlreadyHoldsIsTakenAgainAndNotWaitedFor)
+{
+    static AutoPtr<ILock> sWrite;
+
+    class WriterThatWaits
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            ECode ec = sWrite->Lock();
+            if (NOERROR != ec) {
+                return ec;
+            }
+            return sWrite->Unlock();
+        }
+    };
+
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_NE(nullptr, pair.Get());
+    AutoPtr<ILock> read;
+    AutoPtr<ILock> write;
+    ASSERT_EQ(NOERROR, pair->ReadLock(read));
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_NE(nullptr, millis.Get());
+
+    //---- Reading again while a thread waits to write ---------------------
+
+    ASSERT_EQ(NOERROR, read->Lock());
+
+    sWrite = write;
+    AutoPtr<WriterThatWaits> writer = new WriterThatWaits();
+    ASSERT_EQ(NOERROR, writer->Constructor());
+    ASSERT_EQ(NOERROR, writer->Start());
+
+    // It has to be in the queue before this thread takes the lock again, or
+    // there is nothing for the second taking to be made to wait for.
+    Boolean waiting = false;
+    for (Integer i = 0; i < 2000 && !waiting; i++) {
+        Thread::Sleep(5, 0);
+        EXPECT_EQ(NOERROR, write->HasQueuedThreads(waiting));
+    }
+    ASSERT_TRUE(waiting) << "the thread that writes did not come to wait";
+
+    Boolean taken = false;
+    EXPECT_EQ(NOERROR, read->TryLock(3000, millis, &taken));
+    EXPECT_TRUE(taken) << "a thread that already reads may read again even"
+            << " while another waits to write";
+
+    if (taken) {
+        EXPECT_EQ(NOERROR, read->Unlock());
+    }
+    EXPECT_EQ(NOERROR, read->Unlock());
+    ASSERT_EQ(NOERROR, writer->Join(30000));
+
+    //---- Going down while a thread waits to write ------------------------
+
+    ASSERT_EQ(NOERROR, write->Lock());
+
+    AutoPtr<WriterThatWaits> another = new WriterThatWaits();
+    ASSERT_EQ(NOERROR, another->Constructor());
+    ASSERT_EQ(NOERROR, another->Start());
+
+    waiting = false;
+    for (Integer i = 0; i < 2000 && !waiting; i++) {
+        Thread::Sleep(5, 0);
+        EXPECT_EQ(NOERROR, write->HasQueuedThreads(waiting));
+    }
+    ASSERT_TRUE(waiting) << "the thread that writes did not come to wait";
+
+    taken = false;
+    EXPECT_EQ(NOERROR, read->TryLock(3000, millis, &taken));
+    EXPECT_TRUE(taken) << "a thread that writes may go down to reading even"
+            << " while another waits to write";
+
+    if (taken) {
+        EXPECT_EQ(NOERROR, read->Unlock());
+    }
+    EXPECT_EQ(NOERROR, write->Unlock());
+    ASSERT_EQ(NOERROR, another->Join(30000));
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

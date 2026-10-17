@@ -47,7 +47,15 @@
 #include "como.util.concurrent.CCountDownLatch.h"
 #include "como.util.concurrent.CCyclicBarrier.h"
 #include "como.util.concurrent.CExchanger.h"
+#include "como.util.concurrent.CConcurrentHashMap.h"
+#include "como.util.concurrent.IConcurrentHashMap.h"
 #include "como.util.concurrent.CExecutors.h"
+#include "como.util.concurrent.CPhaser.h"
+#include "como.util.concurrent.IPhaser.h"
+#include "como.util.concurrent.IThreadPoolExecutor.h"
+#include "como.util.concurrent.locks.CReentrantReadWriteLock.h"
+#include "como.util.concurrent.locks.IReadWriteLock.h"
+#include "como.util.concurrent.locks.IStampedLock.h"
 #include "como.util.concurrent.CLinkedBlockingQueue.h"
 #include "como.util.concurrent.atomic.CLongAdder.h"
 #include "como.util.concurrent.locks.CReentrantLock.h"
@@ -79,12 +87,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <dirent.h>
+#include <functional>
 #include <malloc.h>
 #include <mutex>
 #include <random>
 #include <thread>
 #include <vector>
 #include <como/core/Runnable.h>
+#include <como/core/Thread.h>
 
 using namespace como;
 using como::core::CInteger;
@@ -93,6 +103,7 @@ using como::core::IInteger;
 using como::core::IID_IRunnable;
 using como::core::IRunnable;
 using como::core::Runnable;
+using como::core::Thread;
 using como::util::concurrent::atomic::CAtomicReference;
 using como::util::concurrent::CCopyOnWriteArrayList;
 using como::util::concurrent::CCountDownLatch;
@@ -121,6 +132,17 @@ using como::util::concurrent::atomic::ILongAdder;
 using como::util::concurrent::ISemaphore;
 using como::util::concurrent::atomic::IID_IAtomicReference;
 using como::util::concurrent::IID_IBlockingQueue;
+using como::util::concurrent::CConcurrentHashMap;
+using como::util::concurrent::IConcurrentHashMap;
+using como::util::concurrent::IID_IConcurrentHashMap;
+using como::util::concurrent::CPhaser;
+using como::util::concurrent::IPhaser;
+using como::util::concurrent::IID_IPhaser;
+using como::util::concurrent::IID_IThreadPoolExecutor;
+using como::util::concurrent::IThreadPoolExecutor;
+using como::util::concurrent::locks::CReentrantReadWriteLock;
+using como::util::concurrent::locks::IReadWriteLock;
+using como::util::concurrent::locks::IID_IReadWriteLock;
 using como::util::concurrent::IID_ICopyOnWriteArrayList;
 using como::util::concurrent::IID_IConcurrentSkipListMap;
 using como::util::concurrent::IID_ICountDownLatch;
@@ -310,6 +332,9 @@ struct WhatWasFound
     std::atomic<Long> metInMeetings;
     std::atomic<Long> lostFromMeetings;
     std::atomic<Long> callsRefused;
+    std::atomic<Long> lostFromMaps;
+    std::atomic<Long> notLetThrough;
+    std::atomic<Long> bodiesNotRun;
 
     WhatWasFound()
         : putInQueues(0)
@@ -321,8 +346,53 @@ struct WhatWasFound
         , metInMeetings(0)
         , lostFromMeetings(0)
         , callsRefused(0)
+        , lostFromMaps(0)
+        , notLetThrough(0)
+        , bodiesNotRun(0)
     {}
 };
+
+/**
+ * A thread made here, which is what a thread that locks anything in this
+ * library has to be. The monitor that guards a bin, a node or a whole map
+ * is held by the thread that took it, written down as a thread; a thread
+ * made some other way - by std::thread, say - is not one that can be
+ * written down as holding it, and asking for a monitor with no thread to
+ * write down is answered by this library stopping. Locks are what these
+ * rounds are made of, so every thread in them is one of these.
+ */
+static const Long JOIN_AFTER_MS = 600000;
+
+static AutoPtr<Thread> StartedOne(
+    /* [in] */ std::function<void()> body)
+{
+    class Runner
+        : public Thread
+    {
+    public:
+        Runner(
+            /* [in] */ std::function<void()> body)
+            : mBody(body) {}
+
+        ECode Run() override
+        {
+            mBody();
+            return NOERROR;
+        }
+
+    private:
+        std::function<void()> mBody;
+    };
+
+    AutoPtr<Runner> one = new Runner(body);
+    one->Constructor();
+    ECode ec = one->Start();
+    if (FAILED(ec)) {
+        fprintf(stderr, "a thread could not be started: 0x%08x\n", ec);
+        return nullptr;
+    }
+    return static_cast<Thread*>(one.Get());
+}
 
 /**
  * A round over the queues: several threads put in and several take out, and
@@ -346,9 +416,9 @@ static void RoundOverTheQueues(
 
     const Long expected = (Long)PRODUCERS * number;
 
-    std::vector<std::thread> all;
+    std::vector<AutoPtr<Thread>> all;
     for (Integer i = 0; i < PRODUCERS; i++) {
-        all.push_back(std::thread([&queue, number] {
+        all.push_back(StartedOne([&queue, number] {
             for (Integer j = 0; j < number; j++) {
                 AutoPtr<IInterface> thing;
                 CInteger::New(j, IID_IInteger, (IInterface**)&thing);
@@ -359,7 +429,7 @@ static void RoundOverTheQueues(
         }));
     }
     for (Integer i = 0; i < CONSUMERS; i++) {
-        all.push_back(std::thread([&queue, &taken, expected] {
+        all.push_back(StartedOne([&queue, &taken, expected] {
             AutoPtr<ITimeUnit> millis;
             CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
                     (IInterface**)&millis);
@@ -375,8 +445,8 @@ static void RoundOverTheQueues(
             }
         }));
     }
-    for (std::thread& one : all) {
-        one.join();
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
     }
     Long putIn = (Long)PRODUCERS * number;
     found.putInQueues += putIn;
@@ -501,9 +571,9 @@ static void RoundOverTheLocks(
     std::atomic<Integer> inside(0);
     std::atomic<Long> atOnce(0);
 
-    std::vector<std::thread> all;
+    std::vector<AutoPtr<Thread>> all;
     for (Integer i = 0; i < threads; i++) {
-        all.push_back(std::thread([&lock, &room, &inside, &atOnce, &found,
+        all.push_back(StartedOne([&lock, &room, &inside, &atOnce, &found,
                 number] {
             for (Integer j = 0; j < number; j++) {
                 room->Acquire();
@@ -523,8 +593,8 @@ static void RoundOverTheLocks(
             }
         }));
     }
-    for (std::thread& one : all) {
-        one.join();
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
     }
 
     if (atOnce.load() > 1) {
@@ -557,9 +627,9 @@ static void RoundOverTheAtomics(
         return;
     }
 
-    std::vector<std::thread> all;
+    std::vector<AutoPtr<Thread>> all;
     for (Integer i = 0; i < threads; i++) {
-        all.push_back(std::thread([&adder, &place, number] {
+        all.push_back(StartedOne([&adder, &place, number] {
             for (Integer j = 0; j < number; j++) {
                 adder->Increment();
 
@@ -583,8 +653,8 @@ static void RoundOverTheAtomics(
             }
         }));
     }
-    for (std::thread& one : all) {
-        one.join();
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
     }
 
     Long expected = (Long)threads * number;
@@ -630,9 +700,9 @@ static void RoundOverTheCopiesAndTheKeys(
         return;
     }
 
-    std::vector<std::thread> all;
+    std::vector<AutoPtr<Thread>> all;
     for (Integer i = 0; i < threads; i++) {
-        all.push_back(std::thread([&list, &map, number, i] {
+        all.push_back(StartedOne([&list, &map, number, i] {
             for (Integer j = 0; j < number; j++) {
                 AutoPtr<IInterface> thing;
                 CInteger::New(i * number + j, IID_IInteger,
@@ -642,7 +712,7 @@ static void RoundOverTheCopiesAndTheKeys(
                 map->Put(thing, thing, prev);
             }
         }));
-        all.push_back(std::thread([&list, number, &found] {
+        all.push_back(StartedOne([&list, number, &found] {
             for (Integer j = 0; j < number; j++) {
                 AutoPtr<IIterator> it;
                 if (FAILED(list->GetIterator(it)) || nullptr == it) {
@@ -669,8 +739,8 @@ static void RoundOverTheCopiesAndTheKeys(
             }
         }));
     }
-    for (std::thread& one : all) {
-        one.join();
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
     }
 
     Integer size = 0;
@@ -728,7 +798,7 @@ static void RoundOverTheMeetings(
     CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
             (IInterface**)&millis);
 
-    std::vector<std::thread> all;
+    std::vector<AutoPtr<Thread>> all;
 
     // The latch: every thread counts it down, and it opens once and stays
     // open.
@@ -741,7 +811,7 @@ static void RoundOverTheMeetings(
         }
         std::atomic<Long> counted(0);
         for (Integer i = 0; i < threads; i++) {
-            all.push_back(std::thread([&latch, &counted, number] {
+            all.push_back(StartedOne([&latch, &counted, number] {
                 for (Integer j = 0; j < number; j++) {
                     latch->CountDown();
                     counted++;
@@ -753,8 +823,8 @@ static void RoundOverTheMeetings(
         if (FAILED(ecL) || !opened) {
             found.lostFromMeetings++;
         }
-        for (std::thread& one : all) {
-            one.join();
+        for (AutoPtr<Thread>& one : all) {
+            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
         }
         all.clear();
         Long left = -1;
@@ -776,7 +846,7 @@ static void RoundOverTheMeetings(
         }
         std::atomic<Integer> rounds(0);
         for (Integer i = 0; i < threads; i++) {
-            all.push_back(std::thread(
+            all.push_back(StartedOne(
                     [&barrier, &rounds, number, &millis, &found] {
                 for (Integer j = 0; j < number; j++) {
                     Integer index = -1;
@@ -789,8 +859,8 @@ static void RoundOverTheMeetings(
                 }
             }));
         }
-        for (std::thread& one : all) {
-            one.join();
+        for (AutoPtr<Thread>& one : all) {
+            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
         }
         all.clear();
         Boolean broken = true;
@@ -822,7 +892,7 @@ static void RoundOverTheMeetings(
         std::atomic<Long> turns((Long)pairs * number);
         std::atomic<Integer> handed(0);
         for (Integer i = 0; i < pairs; i++) {
-            all.push_back(std::thread([&exchanger, &handed, &turns, &millis,
+            all.push_back(StartedOne([&exchanger, &handed, &turns, &millis,
                     &found] {
                 while (true) {
                     if (turns.fetch_sub(1) <= 0) {
@@ -844,12 +914,385 @@ static void RoundOverTheMeetings(
                 }
             }));
         }
-        for (std::thread& one : all) {
-            one.join();
+        for (AutoPtr<Thread>& one : all) {
+            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
         }
         all.clear();
         found.metInMeetings += handed.load();
     }
+}
+
+
+/**
+ * A round over the maps that many threads may hold at once: every key that is
+ * put in is answered when it is asked for, and the number the table says it
+ * holds at the end is the number that was put in. A table that loses a pair
+ * under the hands of several threads - or that answers a value belonging to
+ * another key - is what this round is for finding.
+ *
+ * Both of them are asked: the one that is spread over buckets and the one
+ * that keeps its keys in order.
+ */
+static void RoundOverTheMaps(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    const Integer KEYS = number * 4 + 4;
+
+    AutoPtr<IConcurrentHashMap> table;
+    if (FAILED(CConcurrentHashMap::New(
+            IID_IConcurrentHashMap, (IInterface**)&table))
+            || nullptr == table) {
+        found.callsRefused++;
+        return;
+    }
+
+    std::vector<AutoPtr<Thread>> all;
+    std::atomic<Long> putIn(0);
+
+    // Every thread puts in the keys that are its own and no other thread's,
+    // so that what is put in is put in once; what they race over is the table
+    // itself, which is what may be lost in.
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&table, &putIn, &found,
+                t, threads, KEYS] {
+            for (Integer j = t; j < KEYS; j += threads) {
+                AutoPtr<IInterface> key;
+                AutoPtr<IInterface> value;
+                CInteger::New(j, IID_IInteger, (IInterface**)&key);
+                CInteger::New(j * 2, IID_IInteger, (IInterface**)&value);
+
+                AutoPtr<IInterface> prev;
+                if (FAILED(table->Put(key, value, &prev))) {
+                    found.callsRefused++;
+                    continue;
+                }
+                putIn++;
+
+                AutoPtr<IInterface> got;
+                if (FAILED(table->Get(key, got)) || nullptr == got.Get()) {
+                    found.lostFromMaps++;
+                    continue;
+                }
+                AutoPtr<IInteger> asNumber = IInteger::Probe(got);
+                Integer answered = -1;
+                if (nullptr == asNumber
+                        || FAILED(asNumber->GetValue(answered))
+                        || answered != j * 2) {
+                    found.lostFromMaps++;
+                }
+            }
+        }));
+    }
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+    }
+    all.clear();
+
+    Integer size = -1;
+    if (FAILED(table->GetSize(size)) || size != KEYS
+            || putIn.load() != (Long)KEYS) {
+        found.lostFromMaps++;
+    }
+
+    // Half of them are dropped again, and what is left has to be the other
+    // half: a pair that is dropped twice, or one that is never dropped, is a
+    // pair that was not counted right.
+    std::atomic<Long> dropped(0);
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&table, &dropped, &found,
+                t, threads, KEYS] {
+            for (Integer j = t; j < KEYS; j += threads) {
+                if (0 != (j & 1)) {
+                    continue;
+                }
+                AutoPtr<IInterface> key;
+                CInteger::New(j, IID_IInteger, (IInterface**)&key);
+                AutoPtr<IInterface> prev;
+                if (FAILED(table->Remove(key, &prev))
+                        || nullptr == prev.Get()) {
+                    found.lostFromMaps++;
+                    continue;
+                }
+                dropped++;
+            }
+        }));
+    }
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+    }
+    all.clear();
+
+    size = -1;
+    if (FAILED(table->GetSize(size)) || size != KEYS - KEYS / 2) {
+        found.lostFromMaps++;
+    }
+
+    // The one that keeps its keys in order is asked the same thing.
+    AutoPtr<IConcurrentSkipListMap> ordered;
+    if (FAILED(CConcurrentSkipListMap::New(
+            IID_IConcurrentSkipListMap, (IInterface**)&ordered))
+            || nullptr == ordered) {
+        found.callsRefused++;
+        return;
+    }
+    std::atomic<Long> inOrder(0);
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&ordered, &inOrder, &found,
+                t, threads, KEYS] {
+            for (Integer j = t; j < KEYS; j += threads) {
+                AutoPtr<IInterface> key;
+                AutoPtr<IInterface> value;
+                CInteger::New(j, IID_IInteger, (IInterface**)&key);
+                CInteger::New(j * 2, IID_IInteger, (IInterface**)&value);
+                AutoPtr<IInterface> prev;
+                if (FAILED(ordered->Put(key, value, prev))) {
+                    found.callsRefused++;
+                    continue;
+                }
+                inOrder++;
+            }
+        }));
+    }
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+    }
+    all.clear();
+
+    Integer howMany = -1;
+    if (FAILED(ordered->GetSize(howMany)) || howMany != KEYS) {
+        found.lostFromMaps++;
+    }
+    AutoPtr<IInterface> smallest;
+    if (FAILED(ordered->FirstKey(smallest)) || nullptr == smallest.Get()) {
+        found.lostFromMaps++;
+    }
+    else {
+        AutoPtr<IInteger> asNumber = IInteger::Probe(smallest);
+        Integer low = -1;
+        if (nullptr == asNumber || FAILED(asNumber->GetValue(low))
+                || 0 != low) {
+            // In order is in order: the smallest of them all is the smallest
+            // that was put in, whichever thread put it in.
+            found.lostFromMaps++;
+        }
+    }
+    found.putInQueues += putIn.load() + inOrder.load();
+}
+
+/**
+ * A round over the ways a thread comes into a lock it is already inside of.
+ *
+ * Taking a lock a second time while another thread waits for it is not a
+ * thing a thread may be made to wait for: it cannot let go of what it holds
+ * while it waits, and what waits behind it is waiting for it to let go. That
+ * is a deadlock no later arrival can undo, and it is only ever seen when a
+ * thread is waiting at the moment of the second taking - which is what this
+ * round arranges, over and over.
+ *
+ * Going down - the thread that writes taking the lock that is read with - is
+ * the other half of the same shape, and is asked here too.
+ */
+static void RoundOverTheWaysInAndDown(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    AutoPtr<IReadWriteLock> pair;
+    if (FAILED(CReentrantReadWriteLock::New(
+            IID_IReadWriteLock, (IInterface**)&pair)) || nullptr == pair) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<ILock> read;
+    AutoPtr<ILock> write;
+    if (FAILED(pair->ReadLock(read)) || FAILED(pair->WriteLock(write))) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+            (IInterface**)&millis);
+    const Long PATIENCE = 10000;
+
+    std::vector<AutoPtr<Thread>> all;
+    std::atomic<Long> cameIn(0);
+
+    // Those that read: the lock is taken, and then taken again while others
+    // are waiting to write with it.
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&read, &millis, &cameIn, &found,
+                number, PATIENCE] {
+            for (Integer j = 0; j < number; j++) {
+                if (FAILED(read->Lock())) {
+                    found.notLetThrough++;
+                    continue;
+                }
+                Boolean again = false;
+                ECode ec = read->TryLock(PATIENCE, millis, &again);
+                if (FAILED(ec) || !again) {
+                    // It was made to wait for what it holds itself.
+                    found.notLetThrough++;
+                }
+                else {
+                    read->Unlock();
+                }
+                read->Unlock();
+                if (again) {
+                    cameIn++;
+                }
+            }
+        }));
+    }
+    // Those that write, and so are the ones the readers have to come in
+    // ahead of.
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&write, &read, &millis, &cameIn, &found,
+                number, PATIENCE] {
+            for (Integer j = 0; j < number; j++) {
+                Boolean got = false;
+                ECode ec = write->TryLock(PATIENCE, millis, &got);
+                if (FAILED(ec) || !got) {
+                    found.notLetThrough++;
+                    continue;
+                }
+                // Going down: taking the lock that is read with while holding
+                // the one that is written with, with others waiting behind.
+                Boolean down = false;
+                ECode ecDown = read->TryLock(PATIENCE, millis, &down);
+                if (FAILED(ecDown) || !down) {
+                    found.notLetThrough++;
+                }
+                else {
+                    read->Unlock();
+                }
+                write->Unlock();
+                if (down) {
+                    cameIn++;
+                }
+            }
+        }));
+    }
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+    }
+    all.clear();
+
+    // A phaser: threads that come together round after round.
+    AutoPtr<IPhaser> phaser;
+    if (FAILED(CPhaser::New(threads, IID_IPhaser, (IInterface**)&phaser))
+            || nullptr == phaser) {
+        found.callsRefused++;
+        return;
+    }
+    std::atomic<Long> rounds(0);
+    const Integer ROUNDS = number / 8 + 1;
+    for (Integer t = 0; t < threads; t++) {
+        all.push_back(StartedOne([&phaser, &rounds, &found, ROUNDS] {
+            for (Integer j = 0; j < ROUNDS; j++) {
+                Integer which = 0;
+                if (FAILED(phaser->ArriveAndAwaitAdvance(which))) {
+                    found.notLetThrough++;
+                    return;
+                }
+                rounds++;
+            }
+        }));
+    }
+    for (AutoPtr<Thread>& one : all) {
+        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+    }
+    all.clear();
+    if (rounds.load() != (Long)threads * ROUNDS) {
+        found.notLetThrough++;
+    }
+    found.metInMeetings += cameIn.load() + rounds.load();
+}
+
+/**
+ * A round over the pools and the way they end: bodies are handed in and some
+ * of them are stopped before they are run, the pool is told to stop while
+ * bodies are still waiting, and every thread it made has been given back by
+ * the time it is over. A pool that leaves a thread of its own running after
+ * it has answered that it is over is what this round is for finding.
+ */
+static void RoundOverThePoolsAndTheirEnds(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    AutoPtr<Class> makers;
+    if (FAILED(CExecutors::New(IID_Class, (IInterface**)&makers))
+            || nullptr == makers) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<IExecutorService> pool;
+    if (FAILED(makers->NewFixedThreadPool(threads, pool))
+            || nullptr == pool) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    if (nullptr == face) {
+        found.callsRefused++;
+        return;
+    }
+
+    std::atomic<Long> ran(0);
+    std::vector<AutoPtr<IFuture>> futures;
+    const Integer HANDED = number * 4 + 4;
+    for (Integer i = 0; i < HANDED; i++) {
+        AutoPtr<Body> body = new Body(&ran);
+        AutoPtr<IFuture> future;
+        if (FAILED(pool->Submit(body->Probe(IID_IInterface), future))) {
+            found.callsRefused++;
+            continue;
+        }
+        futures.push_back(future);
+    }
+
+    // Half of them are stopped again. How many of them can be stopped is not
+    // a number this round can ask for - one that is already being run cannot
+    // be - but none of them may be lost.
+    Long stopped = 0;
+    for (size_t i = 0; i < futures.size(); i += 2) {
+        Boolean itWas = false;
+        ECode ec = futures[i]->Cancel(false, &itWas);
+        if (SUCCEEDED(ec) && itWas) {
+            stopped++;
+        }
+    }
+
+    // Told to stop there and then: what is still waiting is handed back and
+    // not run at all.
+    ECode ecStop = pool->ShutdownNow();
+    if (FAILED(ecStop)) {
+        found.callsRefused++;
+    }
+
+    AutoPtr<ITimeUnit> seconds;
+    CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&seconds);
+    Boolean over = false;
+    if (FAILED(pool->AwaitTermination(30, seconds, &over)) || !over) {
+        // A pool that does not come to an end is a pool that has left a
+        // thread of its own waiting for something that will not come.
+        found.callsRefused++;
+    }
+
+    // Every thread it made has been given back.
+    Integer still = -1;
+    if (FAILED(face->GetPoolSize(still)) || 0 != still) {
+        found.bodiesNotRun++;
+    }
+
+    Long ran_ = ran.load();
+    if (ran_ > (Long)HANDED) {
+        found.bodiesNotRun++;
+    }
+    found.addedToTotals += ran_;
+    found.lostFromMeetings += stopped;
 }
 
 //-------------------------------------------------------------------------
@@ -896,6 +1339,9 @@ ECode Main(Array<String>& args)
         RoundOverTheAtomics(asked.threads, number, found);
         RoundOverTheCopiesAndTheKeys(asked.threads, number, found);
         RoundOverTheMeetings(asked.threads, number / 8 + 1, found);
+        RoundOverTheMaps(asked.threads, number, found);
+        RoundOverTheWaysInAndDown(asked.threads, number, found);
+        RoundOverThePoolsAndTheirEnds(asked.threads, number / 4 + 1, found);
         found.rounds++;
 
         std::chrono::steady_clock::time_point now =
@@ -925,6 +1371,8 @@ ECode Main(Array<String>& args)
     Long broken = found.lostFromQueues.load() + found.lostFromTotals.load()
             + found.heldByMoreThanOne.load() + found.walksDisturbed.load()
             + found.lostFromMeetings.load()
+            + found.lostFromMaps.load() + found.notLetThrough.load()
+            + found.bodiesNotRun.load()
             + found.callsRefused.load();
 
     fprintf(stderr, "\\ncomoConcurrentSoak: over\\n");
@@ -937,6 +1385,9 @@ ECode Main(Array<String>& args)
             found.heldByMoreThanOne.load());
     fprintf(stderr, "  walks disturbed %ld\\n", found.walksDisturbed.load());
     fprintf(stderr, "  calls refused %ld\\n", found.callsRefused.load());
+    fprintf(stderr, "  lost from maps %ld\n", found.lostFromMaps.load());
+    fprintf(stderr, "  not let through %ld\n", found.notLetThrough.load());
+    fprintf(stderr, "  bodies not run %ld\n", found.bodiesNotRun.load());
     fprintf(stderr, "  %s\\n", 0 == broken ? "nothing was lost"
             : "something came back other than it had to");
 

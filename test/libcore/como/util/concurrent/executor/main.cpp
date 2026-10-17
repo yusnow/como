@@ -1714,6 +1714,110 @@ TEST(ExecutorTest, ManyThreadsHammeringOnePoolAtOnce)
     EXPECT_TRUE(terminated);
 }
 
+/**
+ * A body handed in while the pool's thread is between two looks at the queue
+ * is run, and not left lying in the queue until somebody hands in another
+ * one: the only thread of a pool that has nothing to do sits waiting, and
+ * what is handed in has to wake it - but it decides to sit down only after it
+ * has looked, so a body handed in after the look and before the sitting down
+ * is one nobody is woken about.
+ *
+ * This is asked of a pool of one thread, with one body at a time: the body is
+ * handed in, and this thread waits for it there and then, so the queue is
+ * empty at the moment the pool's thread looks into it - which is exactly the
+ * moment the next body is handed in.
+ */
+TEST(ExecutorTest, WhatIsHandedInWhileItsThreadIsLookingIsRun)
+{
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    const Integer TIMES = 300;
+
+    for (Integer i = 0; i < TIMES; i++) {
+        AutoPtr<Body> body = new Body();
+        AutoPtr<IFuture> future;
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future))
+                << "body " << i << " was not taken in";
+
+        AutoPtr<IInterface> result;
+        ECode ec = future->Get(3000, millis, result);
+        ASSERT_EQ(NOERROR, ec) << "body " << i
+                << " was left lying in the queue, waiting for the next one"
+                << " to be handed in before it was run";
+    }
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * Nothing that was taken in is left lying in the queue once the handing in is
+ * over: every body that was handed in is run, and the pool is over
+ * afterwards. This is what a lost waking-up would break - a thread that sits
+ * down to wait while there is still something in the queue, and is then never
+ * woken about it because the waking-up was called out before it had sat down.
+ */
+TEST(ExecutorTest, NothingHandedInIsLeftLyingInTheQueue)
+{
+    const Integer THREADS = 4;
+    const Integer EACH = 2000;
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewFixedThreadPool(THREADS, pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    AutoPtr<Body> bodies[THREADS * EACH];
+    for (Integer i = 0; i < THREADS * EACH; i++) {
+        bodies[i] = new Body();
+    }
+
+    std::thread* givers[THREADS];
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t] = new std::thread([pool, &bodies, t, EACH]() {
+            for (Integer i = 0; i < EACH; i++) {
+                AutoPtr<IFuture> future;
+                pool->Submit(ObjectOf(bodies[t * EACH + i]).Get(), future);
+            }
+        });
+    }
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t]->join();
+        delete givers[t];
+    }
+
+    // Nothing more is handed in from here on: whatever is still in the queue
+    // has to be taken out by a thread that is waiting for it, and a thread
+    // that was never woken about it will sit there for ever.
+    Long done = -1;
+    for (Integer i = 0; i < 3000; i++) {
+        EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
+        if (done == THREADS * EACH) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    EXPECT_EQ(THREADS * EACH, done) << "what was taken in was not all run";
+    EXPECT_EQ(THREADS * EACH, Body::sRuns.load());
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

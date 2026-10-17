@@ -17,6 +17,7 @@
 #include <como/core/CoreUtils.h>
 #include <como/core/Thread.h>
 #include "como.core.ICharSequence.h"
+#include "como.core.CInteger.h"
 #include "como.core.IInteger.h"
 #include "como.util.CArrayList.h"
 #include "como.util.IArrayList.h"
@@ -35,6 +36,7 @@
 #include <cstdlib>
 #include <comoobj.h>
 #include <comotypes.h>
+#include <thread>
 #include <string>
 #include <test/gtest.h>
 
@@ -44,6 +46,7 @@ using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::core::IID_ICharSequence;
 using como::core::IID_IInteger;
+using como::core::CInteger;
 using como::core::IInteger;
 using como::util::CArrayList;
 using como::util::IArrayList;
@@ -809,6 +812,83 @@ TEST(CConcurrentHashMapTest, PutsFromManyThreadsAtOnceTest)
                     CoreUtils::Unbox(ICharSequence::Probe(v)).string());
         }
     }
+}
+
+TEST(ConcurrentHashMapTest, ManyKeysPutInAndHalfOfThemDropped)
+{
+    AutoPtr<IConcurrentHashMap> table;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(
+            strtol(getenv("CHM_CAP") ? getenv("CHM_CAP") : "0", nullptr, 10),
+            IID_IConcurrentHashMap, (IInterface**)&table));
+    ASSERT_NE(nullptr, table.Get());
+
+    const Integer KEYS = strtol(getenv("CHM_KEYS") ? getenv("CHM_KEYS") : "320", nullptr, 10);
+    // The map is worked on by a thread made here, and not by one made
+    // some other way. A bin is locked by the monitor of the node at its
+    // head, and a monitor is held by a thread this library has written
+    // down as its owner; a thread it does not know cannot be written
+    // down, and so cannot be one that locks a bin.
+    class Worker
+        : public Thread
+    {
+    public:
+        Worker(
+            /* [in] */ IConcurrentHashMap* table,
+            /* [in] */ Integer keys)
+            : mTable(table)
+            , mKeys(keys) {}
+
+        ECode Run() override
+        {
+            for (Integer j = 0; j < mKeys; j++) {
+                AutoPtr<IInterface> key;
+                AutoPtr<IInterface> value;
+                CInteger::New(j, IID_IInteger, (IInterface**)&key);
+                CInteger::New(j * 2, IID_IInteger, (IInterface**)&value);
+                AutoPtr<IInterface> prev;
+                EXPECT_EQ(NOERROR, mTable->Put(key, value, &prev)) << "key " << j;
+                AutoPtr<IInterface> got;
+                EXPECT_EQ(NOERROR, mTable->Get(key, got)) << "key " << j;
+                if (nullptr == got) {
+                    ADD_FAILURE() << "nothing came back for key " << j;
+                    continue;
+                }
+                AutoPtr<IInteger> asNumber = IInteger::Probe(got);
+                if (nullptr == asNumber) {
+                    ADD_FAILURE() << "what came back for key " << j << " is not a number";
+                    continue;
+                }
+                Integer answered = -1;
+                EXPECT_EQ(NOERROR, asNumber->GetValue(answered)) << "key " << j;
+                EXPECT_EQ(j * 2, answered) << "key " << j;
+            }
+            return NOERROR;
+        }
+
+    private:
+        IConcurrentHashMap* mTable;
+        Integer mKeys;
+    };
+
+    AutoPtr<Worker> worker = new Worker(table, KEYS);
+    worker->Constructor();
+    ASSERT_EQ(NOERROR, worker->Start());
+    ASSERT_EQ(NOERROR, worker->Join(120000));
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(KEYS, size);
+
+    for (Integer j = 0; j < KEYS; j += 2) {
+        AutoPtr<IInterface> key;
+        CInteger::New(j, IID_IInteger, (IInterface**)&key);
+        AutoPtr<IInterface> prev;
+        ASSERT_EQ(NOERROR, table->Remove(key, &prev)) << "key " << j;
+        EXPECT_NE(nullptr, prev.Get()) << "key " << j;
+    }
+    size = -1;
+    ASSERT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(KEYS / 2, size);
 }
 
 ECode Main(Array<String>& args)
