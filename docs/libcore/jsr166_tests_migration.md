@@ -39,6 +39,7 @@
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | 12（10 → 12） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
+| LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
 | SynchronousQueueTest.java | 63 | `CSynchronousQueue` | 13（11 → 13） | 44 | 已迁移并通过（19 条不适用，见 §4.26） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
@@ -156,8 +157,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
 | ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| 其余 60 个文件 | 1888 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **287** | **862** | |
+| 其余 59 个文件 | 1839 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **288** | **898** | |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -953,6 +954,41 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 我给你的这支数组里填」—— 只有不带参数的那一问，所以 `testToArray` 迁了、`toArray2` 与
 `toArray_null` 没有）。
 
+### 4.27 `LinkedBlockingQueueTest.java`（49 → 迁 36，不适用 13）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/LBQ51.java` → `lbq51.txt`，**85 行**里 **83 行**走进
+`BlockingQueueTest.WhatJavaAnswersAboutALinkedOne`。**逐条相同，没抓到缺陷**（既有 12 例也不
+红 —— 第四十九批修好的 `BlockingQueue::Itr::Remove()` 在这一个上同族，表里 `irx` 那 7 行守着
+它，改回拒答立刻红）。
+
+**这个类与 `CArrayBlockingQueue` 是同一份实现**（`CLinkedBlockingQueue.h` 全文只有
+`Coclass(CLinkedBlockingQueue), public BlockingQueue {}`，零覆盖），所以第四十九批那一处改动
+在两个类上一起生效，本批等于把它的判据补到了这一边。
+
+**一条与 `LinkedBlockingDeque` 相反的 java 事实（写同类测试会再用）**：**`LinkedBlockingQueue`
+的 `remainingCapacity()` 是 `capacity - count`**，所以「装得下多少都行的那一个」装了 2 个之后答
+**2147483645** 而不是 2147483647；而 `LinkedBlockingDeque` 那一个是 `capacity == MAX_VALUE ?
+MAX_VALUE : capacity - count`，恒答 2147483647（第四十四批记的那条是 deque 的）。**java 这两个
+类在这一点上本就不同，而这一边也正好各对各**（deque 是自己的实现，这一个走 `BlockingQueue`，
+是 `mCapacity - size`）—— 不要照着 deque 那条把这一个也改成恒 MAX_VALUE。
+
+其余与第四十九批那一族一致：**满了两种说法**（`add` 答 `IllegalStateException`、`offer` 答
+false，`addAll` 装不下时也是 ISE 且前面那几个留下）；**空了也是两种**（`poll`/`peek` 答「没有」
+而 `element`/`remove()` 答 `NoSuchElementException`）；**「没有」不能往里放**而
+**`contains(null)`/`remove(null)` 答 false**；**`addAll(自己)` 与 `drainTo(自己)` → IAE**、
+`drainTo(null)`/`addAll(null)` → NPE；**带时间的 offer/poll/take 进门先问中断**（队列里明明有
+东西、明明有地方也照样 `InterruptedException`），不带时间的不管，`add` 也不管；**负的时间当场
+答**；**容量不是正数造不出来**。
+
+**不迁的 13 条**：`testConstructor5` / `testConstructor6`（java 的
+`LinkedBlockingQueue(Collection)` —— **这一边只有无参与带容量两个构造器，没有照集合造的那
+一个**）、`testBlockingPut` / `testBlockingTake` / `testPutWithTake` /
+`testDrainToWithActivePut`（都要另一条线程，既有的
+`PuttingInWaitsForRoomAndTakingOutWaitsForSomething` 与
+`EverythingThatGoesInComesOutExactlyOnce` 两例已覆盖）、两个 `*InExecutor`（要 Executor）、
+`serialization`、`toString`、`toArray1_BadArg` 与 `toArray2`（`ICollection` 上没有「往我给你的
+这支数组里填」，只有不带参数的那一问）、`testWeaklyConsistentIteration`（多线程）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1335,6 +1371,28 @@ UOE」。
 **一个流程教训（本轮踩到，第二次）**：变异脚本的基线必须自己先 `make libcore` 再跑 —— 我
 恢复源码（`.after`）之后没有重编，第一遍 13 组里有 12 组跑的是**旧的那份 .so**，基线本身就
 是 10/13，整轮作废。**「恢复源码」之后一定跟着「重编 + 跑一遍基线」。**
+
+### 6.17 这一轮：`CLinkedBlockingQueue`，与 ABQ 同一份实现的那一个
+
+**没抓到缺陷**：85 行真值里 83 行进表，逐条相同。它是第四十九批改过的 `BlockingQueue` 的另一
+个 coclass（`CLinkedBlockingQueue.h` 全文只有一行 `Coclass(...), public BlockingQueue {}`），
+那一处「走法上的把它拿出来」在两个类上一起生效，本批把判据补到了这一边（表里 `irx` 那 7 行：
+走一步再拿掉，java 答走到的那一个且队列少一个）。
+
+**变异 13 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut51.py`，支持
+`python3 mut51.py <组名子串>`）：9 组转红、**1 组段错误**（drainTo 不查「倒进去的是不是没有」
+→ 空指针）、**3 组「跑到永远」**（offer/poll 的负时间不再夹成 0 —— 正是第三十八至四十批在
+另外三个类上修过的同一族毛病，这一边本来就是 `nanos > 0 ? nanos : 0`；以及 **drainTo 不再拒
+「倒进自己」→ 它在自己持着锁的时候去叫 take，于是自锁** —— 那一行本来是它的保护）。
+
+**两条脚本坑（本轮都踩到）**：(1) 同一句 `if (interruptible && Thread::Interrupted())` 在这个
+文件里有四处，其中两处缩进是 8 个空格（在等待的循环里），按 4 空格写锚点只能匹配到进门那两
+处 —— 序号要按匹配到的算；(2) **改完锚点之后，下一次补丁的 old 文本要按改过的样子写**（我
+第二版补丁静默没匹配，于是那一组一直是 NOT APPLIED）。
+
+**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CConcurrentSkipListMap/Set`（skiplist 目录已有
+测试）、`CLinkedBlockingDeque` 的有界/无界两份（`LinkedBlockingDequeBoundedTest` /
+`LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
 
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
