@@ -354,6 +354,349 @@ TEST(AtomicReferenceArrayTest, SeveralThreadsAtOnceLoseNothingThatWasPutIn)
     }
 }
 
+
+//--------------------------------------------------------------------------
+// What java.util.concurrent.atomic.AtomicReferenceArray answers to all of these, and the
+// same questions asked of this one. Nothing here waits for anything, so what
+// is answered does not depend on when it is asked.
+//
+// The first step makes the row:
+//
+//   n:K     a row of K places, every one of them holding nothing
+//   r:a,b,c one made out of that row
+//
+// The steps that can be asked of it:
+//
+//   ln      GetLength()        g:i        Get(i)
+//   s:i=v   Set(i, v)          gas:i=v    GetAndSet(i, v)
+//   cas:i=e=v    CompareAndSet(i, expected, update)
+//   wcas:i=e=v   WeakCompareAndSet(i, expected, update)
+//
+// ~ in an answer is what was answered as nothing; - is what a call answers
+// that gives nothing back; true/false; and !Name is what a refusal is called
+// in java.
+//
+// java raises ArrayIndexOutOfBoundsException where this library raises
+// IndexOutOfBoundsException, and the one is a kind of the other, so the table
+// asks for the shorter name and both answers count as the same.
+//--------------------------------------------------------------------------
+
+/** The name java gives to what this library answers when it refuses. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("IndexOutOfBoundsException");
+    }
+    if (ec == como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION) {
+        return String("NegativeArraySizeException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String("Refused");
+}
+
+/** What a refusal looks like in the table: !Name, */
+static void AppendWhatWentWrong(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    out += String("!") + NameOfWhatWentWrong(ec) + String(",");
+}
+
+/** What a call that gives nothing back looks like: -, or !Name when refused. */
+static void AppendNothing(
+    /* [in] */ String& out,
+    /* [in] */ ECode ec)
+{
+    if (FAILED(ec)) {
+        AppendWhatWentWrong(out, ec);
+    }
+    else {
+        out += String("-,");
+    }
+}
+
+static void AppendWhether(
+    /* [in] */ String& out,
+    /* [in] */ Boolean itIs)
+{
+    out += (itIs ? String("true,") : String("false,"));
+}
+
+static void AppendHowMany(
+    /* [in] */ String& out,
+    /* [in] */ Integer howMany)
+{
+    out += String::Format("%d", howMany) + String(",");
+}
+
+/** The place a step names. */
+static Integer PlaceIn(
+    /* [in] */ const String& text)
+{
+    return atoi(text.string());
+}
+
+/** The two halves of a step like s:i=v, cut at the = */
+static void Split(
+    /* [in] */ const String& step,
+    /* [in] */ Integer from,
+    /* [out] */ String& one,
+    /* [out] */ String& two)
+{
+    Integer bar = step.IndexOf("=", from);
+    one = step.Substring(from, bar);
+    two = step.Substring(bar + 1, step.GetLength());
+}
+
+/** How many places a row of things is made from: r:a,b,c, and r: is none. */
+static Integer HowManyPlaces(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return 0;
+    }
+    Integer places = 1;
+    for (Integer i = 0; i < text.GetLength(); i++) {
+        if (text.Substring(i, i + 1).Equals(",")) {
+            places++;
+        }
+    }
+    return places;
+}
+
+/** The things #1, #2 and #3 stand for, one row of them for every line. */
+static AutoPtr<IInterface> sThings[3];
+
+/** What a line is asked of: a thing of its own for every one of them. */
+static void MakeTheThings()
+{
+    for (Integer i = 0; i < 3; i++) {
+        sThings[i] = NewIntegerObject(i + 1);
+    }
+}
+
+/** #1, #2 and #3 for the thing it is, ~ for nothing at all. */
+static String WhichThing(
+    /* [in] */ IInterface* obj)
+{
+    if (nullptr == obj) {
+        return String("~");
+    }
+    for (Integer i = 0; i < 3; i++) {
+        if (sThings[i].Get() == obj) {
+            return String("#") + String::Format("%d", i + 1);
+        }
+    }
+    return String("?");
+}
+
+/** What a step names as a thing: #1 is the first, ~ is nothing at all. */
+static IInterface* ThingIn(
+    /* [in] */ const String& text)
+{
+    if (text.Equals("~")) {
+        return nullptr;
+    }
+    Integer which = atoi(text.Substring(1, text.GetLength()).string());
+    return sThings[which - 1];
+}
+
+/** What a row of things is made from: r:#1,#2, and r: is a row of none. */
+static Array<IInterface*> RowIn(
+    /* [in] */ const String& text)
+{
+    Array<IInterface*> from;
+    from.Alloc(HowManyPlaces(text));
+    Integer at = 0;
+    Integer start = 0;
+    while (at < from.GetLength()) {
+        Integer comma = text.IndexOf(",", start);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        from.Set(at, ThingIn(text.Substring(start, comma)));
+        at++;
+        start = comma + 1;
+    }
+    return from;
+}
+
+static void AppendTheThing(
+    /* [in] */ String& out,
+    /* [in] */ IInterface* obj)
+{
+    out += WhichThing(obj) + String(",");
+}
+
+/** Asks the row everything the line asks, and answers the way java did. */
+static String AskOfARow(
+    /* [in] */ const char* line)
+{
+    String out;
+    AutoPtr<IAtomicReferenceArray> row;
+    MakeTheThings();
+
+    String all(line);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        if (step.StartsWith("n:")) {
+            AutoPtr<IAtomicReferenceArray> made;
+            ECode ec = CAtomicReferenceArray::New(PlaceIn(step.Substring(2,
+                    step.GetLength())), IID_IAtomicReferenceArray,
+                    (IInterface**)&made);
+            AppendNothing(out, ec);
+            if (SUCCEEDED(ec)) {
+                row = made;
+            }
+            continue;
+        }
+        if (step.StartsWith("r:")) {
+            Array<IInterface*> values = RowIn(step.Substring(2,
+                    step.GetLength()));
+            AutoPtr<IAtomicReferenceArray> made;
+            ECode ec = CAtomicReferenceArray::New(values,
+                    IID_IAtomicReferenceArray, (IInterface**)&made);
+            AppendNothing(out, ec);
+            if (SUCCEEDED(ec)) {
+                row = made;
+            }
+            continue;
+        }
+
+        // Nothing can be asked of a row that was never made.
+        if (nullptr == row.Get()) {
+            AppendWhatWentWrong(out, como::core::E_NULL_POINTER_EXCEPTION);
+            continue;
+        }
+
+        ECode ec = NOERROR;
+        AutoPtr<IInterface> held;
+        String place, other;
+        if (step.Equals("ln")) {
+            Integer length = -1;
+            ec = row->GetLength(length);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendHowMany(out, length);
+            }
+        }
+        else if (step.StartsWith("gas:")) {
+            Split(step, 4, place, other);
+            ec = row->GetAndSet(PlaceIn(place), ThingIn(other), held);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendTheThing(out, held);
+            }
+        }
+        else if (step.StartsWith("cas:") || step.StartsWith("wcas:")) {
+            Integer cut = step.IndexOf(":");
+            String tail = step.Substring(cut + 1, step.GetLength());
+            Integer first = tail.IndexOf("=");
+            Integer second = tail.IndexOf("=", first + 1);
+            IInterface* expect = ThingIn(tail.Substring(first + 1, second));
+            IInterface* update = ThingIn(tail.Substring(second + 1,
+                    tail.GetLength()));
+            Boolean succeeded = false;
+            if (step.StartsWith("cas:")) {
+                ec = row->CompareAndSet(PlaceIn(tail.Substring(0, first)),
+                        expect, update, &succeeded);
+            }
+            else {
+                ec = row->WeakCompareAndSet(PlaceIn(tail.Substring(0, first)),
+                        expect, update, &succeeded);
+            }
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendWhether(out, succeeded);
+            }
+        }
+        else if (step.StartsWith("g:")) {
+            ec = row->Get(PlaceIn(step.Substring(2, step.GetLength())), held);
+            if (FAILED(ec)) {
+                AppendWhatWentWrong(out, ec);
+            }
+            else {
+                AppendTheThing(out, held);
+            }
+        }
+        else if (step.StartsWith("s:")) {
+            Split(step, 2, place, other);
+            AppendNothing(out, row->Set(PlaceIn(place), ThingIn(other)));
+        }
+        else {
+            out += String("!UnknownStep,");
+        }
+    }
+    return out;
+}
+
+/** One line: the steps that are asked, and what java answered to them. */
+struct WhatJavaAnswered
+{
+    const char* steps;
+
+    const char* answers;
+};
+
+static const WhatJavaAnswered JAVA_ANSWERED_OF_A_ROW[] = {
+    { "n:3;ln;g:0;g:1;g:2", "-,3,~,~,~," },
+    { "n:0;ln;g:0;s:0=#1;gas:0=#1;cas:0=#1=#2", "-,0,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException," },
+    { "n:-1", "!NegativeArraySizeException," },
+    { "n:2;s:0=#1;s:1=#2;g:-1;g:2;gas:2=#1;cas:2=#2=#3;g:1", "-,-,-,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException,!IndexOutOfBoundsException,#2," },
+    { "r:#1,#2;ln;g:0;g:1", "-,2,#1,#2," },
+    { "r:#1,#2,#3;ln;g:0;g:1;g:2", "-,3,#1,#2,#3," },
+    { "r:;ln;g:0", "-,0,!IndexOutOfBoundsException," },
+    { "r:~,#2;ln;g:0;g:1", "-,2,~,#2," },
+    { "r:#1;ln;g:0;s:0=#2;g:0", "-,1,#1,-,#2," },
+    { "n:2;s:0=#1;cas:0=#1=#2;g:0", "-,-,true,#2," },
+    { "n:2;s:0=#1;cas:0=#2=#3;g:0", "-,-,false,#1," },
+    { "n:2;s:0=#1;wcas:0=#1=#2;g:0", "-,-,true,#2," },
+    { "n:2;s:0=#1;wcas:0=#2=#3;g:0", "-,-,false,#1," },
+    { "n:2;cas:0=~=#1;g:0", "-,true,#1," },
+    { "n:2;s:0=#1;cas:0=~=#2;g:0", "-,-,false,#1," },
+    { "n:2;s:0=#1;gas:0=~;g:0", "-,-,#1,~," },
+    { "n:2;s:0=~;s:0=#1;g:0", "-,-,-,#1," },
+    { "n:2;s:0=#1;gas:0=#2;g:0;s:0=~;g:0", "-,-,#1,#2,-,~," },
+};
+
+/**
+ * Every line of the table above, asked of this row in the order java was
+ * asked. The table was printed by a java program that put the very same
+ * questions to java.util.concurrent.atomic.AtomicReferenceArray itself, so a line that
+ * disagrees is a place where this row and that one part company.
+ */
+TEST(AtomicReferenceArrayTest, WhatJavaAnswersToEachOfThese)
+{
+    Integer lines = (Integer)(sizeof(JAVA_ANSWERED_OF_A_ROW) /
+            sizeof(JAVA_ANSWERED_OF_A_ROW[0]));
+    for (Integer i = 0; i < lines; i++) {
+        String got = AskOfARow(JAVA_ANSWERED_OF_A_ROW[i].steps);
+        EXPECT_TRUE(got.Equals(JAVA_ANSWERED_OF_A_ROW[i].answers))
+                << "asked: " << JAVA_ANSWERED_OF_A_ROW[i].steps
+                << " got: " << got.string()
+                << " wanted: " << JAVA_ANSWERED_OF_A_ROW[i].answers;
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

@@ -90,7 +90,13 @@ ECode AtomicLongArray::AddAndGet(
 {
     como::core::Atomic<Long>* place;
     FAIL_RETURN(PlaceAt(i, place));
-    value = place->FetchAndAddSequentiallyConsistent(delta) + delta;
+    // The number that comes back is the one that was there, and the one that
+    // is answered is that plus the delta - which java does in a number of the
+    // kind, wrapping round when it goes over the edge. Adding in the number
+    // itself would not be defined in C++ when it does, so it is added in the
+    // unsigned of the same width, which is what wraps.
+    Long was = place->FetchAndAddSequentiallyConsistent(delta);
+    value = (Long)((unsigned long long)was + (unsigned long long)delta);
     return NOERROR;
 }
 

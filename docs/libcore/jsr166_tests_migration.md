@@ -159,8 +159,11 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
 | ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 8（6 → 8） | 16 | 部分迁移（44 条不适用，见 §4.29） |
 | ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 8（6 → 8） | 10 | 部分迁移（31 条不适用，见 §4.29） |
-| 其余 57 个文件 | 1738 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **291** | **924** |
+| AtomicIntegerArrayTest.java | 19 | `CAtomicIntegerArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
+| AtomicLongArrayTest.java | 19 | `CAtomicLongArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
+| AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7（6 → 7） | 7 | 部分迁移（6 条不适用，见 §4.30） |
+| 其余 54 个文件 | 1687 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **294** | **957** |
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -1060,6 +1063,38 @@ false 且一个不动。
 方法、`descendingMap`、`equals` / `toString` / 序列化，以及带集合的那几个构造器。
 `ConcurrentSkipListSubMapTest.java`（92）整份不适用 —— 这一边没有窗口视图。
 
+### 4.30 三份原子数组：`AtomicIntegerArrayTest.java`（19 → 迁 13）、
+`AtomicLongArrayTest.java`（19 → 迁 13）与 `AtomicReferenceArrayTest.java`（13 → 迁 7）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/AI54.java` → `ai54.txt`，**83 行**（integer 46、
+long 19、reference 18）走进三个 `WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错
+的。** 有一处改了，但真值看不见它，见下。
+
+**一处「答对了，但得出这个答案的那一步不成立」**：`AddAndGet` 是先取走原先那个、再
+`原先 + delta`。java 是在「这种数」里加，越过边上就绕回来（`MAX` 加一 → `MIN`）；C++ 里在
+有符号数上这么加是不定义的。出货树上绕回来的结果碰巧一样 —— **实测：把改动摘掉，83 行与
+三个二进制照旧全绿，所以这不是真值看得见的差别，不要说成抓到一个缺陷**。UBSan 才说得
+出来（五句一行的对照程序：`INT_MAX + 1` 报 `signed integer overflow`，按 unsigned 加同
+样的一句不报，两个答案相同）。改法是按同宽的无符号加、再转回来
+（`AtomicIntegerArray.cpp` 与 `AtomicLongArray.cpp` 各一处）。
+
+**几条 java 事实（写同类测试会再用）**：`getAndAdd` / `getAndSet` 交回**原先**那个，而
+`addAndGet` / `incrementAndGet` 交回**新的**那个；`getAndIncrement` 与 `getAndDecrement`
+交回原先的、`incrementAndGet` 与 `decrementAndGet` 交回新的；**数值那两份 `compareAndSet`
+比的是值，东西那一份比的是「是不是同一个」**（java 的 `AtomicReferenceArray` 按引用比）；
+`compareAndSet` 新旧相等也照样算做成；**下标不在行里一律 `ArrayIndexOutOfBoundsException`**
+（负数与越界一样），而这一边答 `IndexOutOfBoundsException` —— 前者是后者的子类，按 §4 那
+条老规矩当一个看；**长度小于零造不出来**（`NegativeArraySizeException`）；**空数组造得出
+来**（长度 0，一个位置也问不了）；照一个数组造出来的那份是**抄**一份，不是接着用原来那个。
+
+**一处记下来没问到的**：东西那一份的「按同一个」与「按值相等」在这张表上分不出来 —— 表里
+三个东西的值各不相同。想问这件事得留一行「两个值相同而不是同一个的东西」，本批没留。
+
+**不迁的**（每份 6 条）：`testGetLazySet`（这一边没有 LazySet）、`testConstructor2NPE`
+（数组是引用，交不进去一个不在那里的数组）、`testSerialization`、`testToString`、东西那份
+的 `testConstructorSubClassArray`，以及两份 `*InMultipleThreads`（真值机问不出多线程的确定
+答案，既有的并发用例另有覆盖）。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1520,6 +1555,31 @@ UOE」。
 **下一轮候选**：`CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界与无界两份
 （`LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest`）。
 
+### 6.20 这一轮：三份原子数组
+
+**逐条相同、没有抓到答错的**：83 行真值（integer 46、long 19、reference 18）。
+`testAtomicIntegerArray` 8/8（7 → 8）、`testAtomicLongArray` 8/8（7 → 8）、
+`testAtomicReferenceArray` 7/7（6 → 7）。
+
+**一处改了但真值看不见的（披露）**：`AddAndGet` 的加法改成按同宽的无符号算 —— 见 §4.30。
+把改动摘掉三个二进制照旧全绿，所以**不要当成抓到一个缺陷**：改的是得出答案的那一步，不是
+答案本身。
+
+**变异 16 组全部非绿**（`/home/xilong/hd8t/tmp/mut54.py`，支持
+`python3 mut54.py <组名子串>`，一次跑三个二进制、按 整数/长整数/东西 三段报）：13 组转红、
+**3 组崩溃**（不再拒不在行里的那个位置 → 越界取 `mValues[i]`）。另外两组是把本轮的改动摘
+掉，两组都全绿 —— 就是这个差别本身在出货树上没有可观察的后果。
+
+**一个脚本坑（本轮踩到，代价很大）**：变异脚本的「还原」第一版按文本读进来、按文本写回，
+结果 `AtomicIntegerArray.cpp` 与 `AtomicLongArray.cpp` 被写成了 `AtomicReferenceArray.cpp`
+的内容，最后一次 `make libcore` 因此编不过、`.so` 停在最后一组变异上，收尾那句 sanity 报的
+是假故障。**还原一律按字节**：`open(...,'rb')` 读进来、按字节写回、写完再读一遍跟原字节比；
+锚点里的换行按该文件自己的 `\r\n` / `\n` 换。
+
+**下一轮候选**：`CLongAdder` / `CDoubleAdder`（有实现，既有 6 例与 5 例，jsr166 13 / 11）、
+`CAtomicReference`（10）、`CAtomicStampedReference`（7）/ `CAtomicMarkableReference`（7）、
+`CExecutors`（jsr166 `ExecutorsTest` 32）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -1622,3 +1682,7 @@ UOE」。
 **2026-10-17（这一轮：`CConcurrentSkipListMap` 与 `CConcurrentSkipListSet`）**：223 二进制 /
 221 passed / 0 failed / 2 skipped / **3101** 例（上一轮 3099，正好 +2）。本轮涉及的分项目标：
 `testSkipList` 8/8（6 → 8）。
+
+**2026-10-17（这一轮：三份原子数组）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
+**3104** 例（上一轮 3101，正好 +3）。本轮涉及的分项目标：`testAtomicIntegerArray` 8/8
+（7 → 8）、`testAtomicLongArray` 8/8（7 → 8）、`testAtomicReferenceArray` 7/7（6 → 7）。
