@@ -51,6 +51,7 @@ ECode FutureTask::Constructor(
     mTask = task;
     mCancelled = false;
     mDone = false;
+    mBegun = false;
     mOutcome = NOERROR;
     return NOERROR;
 }
@@ -198,6 +199,7 @@ ECode FutureTask::Run(
         if (mCancelled || mDone) {
             return NOERROR;
         }
+        mBegun = true;
     }
 
     ECode outcome = mTask->Run();
@@ -218,7 +220,7 @@ Boolean FutureTask::Stop()
 {
     {
         std::unique_lock<std::mutex> guard(mMutex);
-        if (mDone) {
+        if (mDone || mBegun) {
             return false;
         }
         mCancelled = true;

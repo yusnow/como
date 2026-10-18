@@ -126,6 +126,10 @@ private:
     AutoPtr<IRunnable> mTask;
     Boolean mCancelled;
     Boolean mDone;
+    // Set when its turn comes, before the body is called: until the
+    // body has come back it is being run, which is not a moment at
+    // which it can be stopped.
+    Boolean mBegun;
     ECode mOutcome;
 };
 

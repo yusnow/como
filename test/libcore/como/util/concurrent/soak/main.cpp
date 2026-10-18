@@ -1288,11 +1288,12 @@ static void RoundOverThePoolsAndTheirEnds(
     }
 
     Long ran_ = ran.load();
-    if (ran_ > (Long)HANDED) {
+    // None of them may be lost: one that was stopped again is not to be run,
+    // so what ran is at most what was left after those that were stopped.
+    if (ran_ > (Long)HANDED - stopped) {
         found.bodiesNotRun++;
     }
     found.addedToTotals += ran_;
-    found.lostFromMeetings += stopped;
 }
 
 //-------------------------------------------------------------------------
