@@ -734,8 +734,7 @@ ECode NativeMonitor::MonitorEnter(
                 "(pthread %lu) asked to lock a monitor; a thread that locks "
                 "anything in this library has to be one it was told about",
                 (unsigned long)pthread_self());
-        fflush(stderr);
-        abort();
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     CHECK(nullptr != obj);
     uint32_t threadId = self->GetThreadId();
