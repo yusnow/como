@@ -33,6 +33,10 @@
 #include "como.util.IIterator.h"
 #include "como.util.ISet.h"
 #include <comolog.h>
+#include <atomic>
+#include <mutex>
+#include <utility>
+#include <vector>
 
 using como::core::AutoLock;
 using como::core::CStringBuilder;
@@ -100,10 +104,223 @@ Integer ConcurrentHashMap::CompareComparables(
     return result;
 }
 
+namespace {
+
+/**
+ * Where a node goes when a table slot lets go of it.
+ *
+ * Taking a node out of a slot is two steps - read the raw pointer out of the
+ * slot, then add a reference to it - and nothing holds those two steps
+ * together. If the slot drops its own reference in between, the second step
+ * adds a reference to memory that has already been freed. So a slot never
+ * drops the reference straight away: whoever takes the node out of the slot
+ * hands the reference the slot was holding over to this place, and here it is
+ * dropped once no reader can still be between those two steps.
+ *
+ * Whether any reader is between them is answered with one counter and one
+ * epoch rather than a register per thread, because the stretch is only a few
+ * instructions long and never blocks: a reader that has read a pointer but
+ * has not yet added its reference is still inside a NodeReadGuard, so the
+ * counter is not zero and the epoch cannot move past the number that was
+ * written down when the node was retired here.
+ */
+struct NodeLimbo
+{
+    std::atomic<Long> readerCount;
+    std::atomic<Long> quietEpoch;
+    std::atomic<Boolean> anyWaiting;
+    std::mutex guardian;
+    std::vector<std::pair<Long, ConcurrentHashMap::Node*>> entries;
+    std::vector<std::pair<Long, Array<ConcurrentHashMap::Node*>>> tables;
+
+    NodeLimbo()
+        : readerCount(0)
+        , quietEpoch(0)
+        , anyWaiting(false)
+    {}
+};
+
+NodeLimbo& TheLimbo()
+{
+    /**
+     * Deliberately never destroyed. A retired node lives longer than the
+     * thread that retired it, so this has to outlive every node it holds,
+     * and releasing anything during static teardown is asking for trouble.
+     */
+    static NodeLimbo* limbo = new NodeLimbo();
+    return *limbo;
+}
+
+void TakeBack(
+    /* [in] */ std::vector<ConcurrentHashMap::Node*>& due)
+{
+    for (size_t k = 0; k < due.size(); k++) {
+        REFCOUNT_RELEASE(due[k]);
+    }
+}
+
+/**
+ * Release everything that was retired before the epoch last moved. The epoch
+ * only moves when the count of readers has been seen to fall to nothing, so
+ * by the time an entry is older than the current epoch there cannot be a
+ * reader holding it whose reference has not been added yet.
+ */
+void Reclaim()
+{
+    NodeLimbo& limbo = TheLimbo();
+    if (! limbo.anyWaiting.load(std::memory_order_relaxed)) {
+        return;
+    }
+
+    const Long now = limbo.quietEpoch.load(std::memory_order_seq_cst);
+    std::vector<ConcurrentHashMap::Node*> dueNodes;
+    std::vector<Array<ConcurrentHashMap::Node*>> dueTables;
+    {
+        std::lock_guard<std::mutex> hold(limbo.guardian);
+
+        /**
+         * Both lists are retired in the order they are made, so their epochs
+         * never go down, and this stops at the first one still too young.
+         */
+        size_t upto = 0;
+        while ((upto < limbo.entries.size())
+                && (limbo.entries[upto].first < now)) {
+            dueNodes.push_back(limbo.entries[upto].second);
+            upto++;
+        }
+        if (upto > 0) {
+            limbo.entries.erase(limbo.entries.begin(),
+                                limbo.entries.begin() + upto);
+        }
+
+        size_t uptoTables = 0;
+        while ((uptoTables < limbo.tables.size())
+                && (limbo.tables[uptoTables].first < now)) {
+            dueTables.push_back(std::move(limbo.tables[uptoTables].second));
+            uptoTables++;
+        }
+        if (uptoTables > 0) {
+            limbo.tables.erase(limbo.tables.begin(),
+                               limbo.tables.begin() + uptoTables);
+        }
+
+        if (limbo.entries.empty() && limbo.tables.empty()) {
+            limbo.anyWaiting.store(false, std::memory_order_relaxed);
+        }
+    }
+    /** Nothing here is let go of while the guardian is held. */
+    TakeBack(dueNodes);
+}
+
+void Entrust(
+    /* [in] */ ConcurrentHashMap::Node* node)
+{
+    NodeLimbo& limbo = TheLimbo();
+    const Long seen = limbo.quietEpoch.load(std::memory_order_seq_cst);
+    {
+        std::lock_guard<std::mutex> hold(limbo.guardian);
+        limbo.entries.push_back(std::make_pair(seen, node));
+        limbo.anyWaiting.store(true, std::memory_order_relaxed);
+    }
+    Reclaim();
+}
+
+/**
+ * `former` has just been swapped out of a slot. Up to the moment the swap
+ * landed, that slot was holding one reference of it, so taking another here
+ * cannot be too late. The slot's own is dropped afterwards, and between the
+ * two the count never reaches zero, so a reader still holding nothing but the
+ * raw pointer it read has something to add a reference to when it gets there.
+ */
+void HandOverToTheLimbo(
+    /* [in] */ ConcurrentHashMap::Node* former)
+{
+    if (nullptr == former) {
+        return;
+    }
+    REFCOUNT_ADD(former);
+    Entrust(former);
+    REFCOUNT_RELEASE(former);
+}
+
+/**
+ * Stands over that stretch of a TabAt between reading the raw pointer out of
+ * the slot and adding a reference to it. Nothing blocks in there.
+ */
+struct NodeReadGuard
+{
+    NodeReadGuard()
+    {
+        TheLimbo().readerCount.fetch_add(1, std::memory_order_seq_cst);
+    }
+
+    ~NodeReadGuard()
+    {
+        NodeLimbo& limbo = TheLimbo();
+        if (limbo.readerCount.fetch_sub(1, std::memory_order_seq_cst) == 1) {
+            limbo.quietEpoch.fetch_add(1, std::memory_order_seq_cst);
+            Reclaim();
+        }
+    }
+};
+
+void EntrustTable(
+    /* [in] */ Array<ConcurrentHashMap::Node*> table)
+{
+    if (table.IsNull()) {
+        return;
+    }
+    NodeLimbo& limbo = TheLimbo();
+    const Long seen = limbo.quietEpoch.load(std::memory_order_seq_cst);
+    {
+        std::lock_guard<std::mutex> hold(limbo.guardian);
+        limbo.tables.push_back(std::make_pair(seen, table));
+        limbo.anyWaiting.store(true, std::memory_order_relaxed);
+    }
+    Reclaim();
+}
+
+/**
+ * Read one of the map's tables. Whoever comes back from this holds a reference
+ * of the buffer, so that buffer is kept whole for as long as the answer is.
+ * The guard also covers the short stretch inside the assignment itself, where
+ * the raw buffer pointer has been read out of the slot but its count has not
+ * been raised yet - that is the same stretch, in the same shape, that made a
+ * node taken out of a slot unsafe.
+ */
+Array<ConcurrentHashMap::Node*> ReadTheTable(
+    /* [in] */ const Array<ConcurrentHashMap::Node*>& slot)
+{
+    NodeReadGuard guard;
+
+    VOLATILE_GET(Array<ConcurrentHashMap::Node*> answer, slot);
+    return answer;
+}
+
+/**
+ * Put a table into one of the map's slots. What was there is handed to the
+ * limbo rather than let go of here: a reader may at this very moment be holding
+ * the raw pointer it read out of that slot, and until it has taken a reference
+ * of the buffer, dropping the slot's own would leave it pointing at nothing.
+ */
+void PutTableIn(
+    /* [in] */ Array<ConcurrentHashMap::Node*>& slot,
+    /* [in] */ const Array<ConcurrentHashMap::Node*>& fresh)
+{
+    Array<ConcurrentHashMap::Node*> former = ReadTheTable(slot);
+
+    VOLATILE_SET(slot, fresh);
+    EntrustTable(former);
+}
+
+} // namespace
+
 AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TabAt(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Integer i)
 {
+    NodeReadGuard guard;
+
     VOLATILE_GET(AutoPtr<Node> node, tab[i]);
     return node;
 }
@@ -115,9 +332,9 @@ Boolean ConcurrentHashMap::CasTabAt(
     /* [in] */ Node* v)
 {
     Boolean success = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], c, v);
-    if (success) {
+    if (success && (c != v)) {
         REFCOUNT_ADD(v);
-        REFCOUNT_RELEASE(c);
+        HandOverToTheLimbo(c);
     }
     return success;
 }
@@ -127,7 +344,19 @@ void ConcurrentHashMap::SetTabAt(
     /* [in] */ Integer i,
     /* [in] */ Node* v)
 {
-    VOLATILE_ARRAY_SET(tab, i, v);
+    Node* former;
+    while (true) {
+        VOLATILE_GET(former, tab[i]);
+        Boolean swapped = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], former, v);
+        if (swapped) {
+            break;
+        }
+    }
+
+    if (former != v) {
+        REFCOUNT_ADD(v);
+        HandOverToTheLimbo(former);
+    }
 }
 
 ECode ConcurrentHashMap::Constructor(
@@ -215,7 +444,7 @@ ECode ConcurrentHashMap::Get(
     Integer n, eh;
     AutoPtr<IInterface> ek;
     Integer h = Spread(Object::GetHashCode(key));
-    VOLATILE_GET(tab, mTable);
+    tab = ReadTheTable(mTable);
     if (!tab.IsNull() && (n = tab.GetLength()) > 0 && nullptr != (e = TabAt(tab, (n - 1) & h))) {
         if ((eh = e->mHash) == h) {
             if (((ek = e->mKey), IInterface::Equals(ek, key)) ||
@@ -269,7 +498,7 @@ ECode ConcurrentHashMap::ContainsValue(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -304,7 +533,7 @@ ECode ConcurrentHashMap::PutVal(
 
     Integer hash = Spread(Object::GetHashCode(key));
     Integer binCount = 0;
-    VOLATILE_GET(Array<Node*> tab, mTable);
+    Array<Node*> tab = ReadTheTable(mTable);
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -424,7 +653,7 @@ ECode ConcurrentHashMap::ReplaceNode(
     /* [out] */ IInterface** prevValue)
 {
     Integer hash = Spread(Object::GetHashCode(key));
-    VOLATILE_GET(Array<Node*> tab, mTable);
+    Array<Node*> tab = ReadTheTable(mTable);
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -516,7 +745,7 @@ ECode ConcurrentHashMap::Clear()
 {
     Long delta = 0ll;  // negative number of deletions
     Integer i = 0;
-    VOLATILE_GET(Array<Node*> tab, mTable);
+    Array<Node*> tab = ReadTheTable(mTable);
     while (!tab.IsNull() && i < tab.GetLength()) {
         Integer fh;
         AutoPtr<Node> f = TabAt(tab, i);
@@ -604,7 +833,7 @@ ECode ConcurrentHashMap::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -618,7 +847,7 @@ ECode ConcurrentHashMap::GetHashCode(
 ECode ConcurrentHashMap::ToString(
     /* [out] */ String& desc)
 {
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
     Traverser it(t, f, 0, f);
 
@@ -661,7 +890,7 @@ ECode ConcurrentHashMap::Equals(
             return NOERROR;
         }
         IMap* m = IMap::Probe(obj);
-        VOLATILE_GET(Array<Node*> t, mTable);
+        Array<Node*> t = ReadTheTable(mTable);
         Integer f = t.IsNull() ? 0 : t.GetLength();
         Traverser it(t, f, 0, f);
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -774,7 +1003,7 @@ ECode ConcurrentHashMap::Contains(
 ECode ConcurrentHashMap::Keys(
     /* [out] */ AutoPtr<IEnumeration>& keys)
 {
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     keys = new KeyIterator(t, f, 0, f, this);
@@ -787,7 +1016,7 @@ ECode ConcurrentHashMap::Keys(
 ECode ConcurrentHashMap::Elements(
     /* [out] */ AutoPtr<IEnumeration>& elements)
 {
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     elements = new ValueIterator(t, f, 0, f, this);
@@ -830,16 +1059,16 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
 {
     Array<Node*> tab;
     Integer sc;
-    while (VOLATILE_GET_INLINE(tab, mTable), tab.IsNull() || tab.GetLength() == 0) {
+    while (tab = ReadTheTable(mTable), tab.IsNull() || tab.GetLength() == 0) {
         VOLATILE_GET(sc, mSizeCtl);
         if (sc < 0) {
             CThread::Yield();  // lost initialization race; just spin
         } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
-            VOLATILE_GET(tab, mTable);
+            tab = ReadTheTable(mTable);
             if (tab.IsNull() || tab.GetLength() == 0) {
                 Integer n = (sc > 0) ? sc : DEFAULT_CAPACITY;
                 tab = Array<Node*>(n);
-                VOLATILE_SET(mTable, tab);
+                PutTableIn(mTable, tab);
                 sc = n - (((UInteger)n) >> 2);
             }
             VOLATILE_SET(mSizeCtl, sc);
@@ -878,13 +1107,13 @@ void ConcurrentHashMap::AddCount(
         Array<Node*> tab, nt;
         Integer n, sc;
         while ((VOLATILE_GET_INLINE(sc, mSizeCtl), s >= sc) &&
-               (VOLATILE_GET_INLINE(tab, mTable), !tab.IsNull()) &&
+               (tab = ReadTheTable(mTable), !tab.IsNull()) &&
                (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
             Integer rs = ResizeStamp(n);
             if (sc < 0) {
                 Integer transferIndex;
                 if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
-                    sc == rs + MAX_RESIZERS || (VOLATILE_GET_INLINE(nt, mNextTable), nt.IsNull()) ||
+                    sc == rs + MAX_RESIZERS || (nt = ReadTheTable(mNextTable), nt.IsNull()) ||
                     (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
                     break;
                 }
@@ -923,7 +1152,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
         }
         return nextTab;
     }
-    VOLATILE_GET(Array<Node*> t, mTable);
+    Array<Node*> t = ReadTheTable(mTable);
     return t;
 }
 
@@ -935,14 +1164,14 @@ void ConcurrentHashMap::TryPresize(
                     : TableSizeFor(size + (((UInteger)size) >> 1) + 1);
     Integer sc;
     while (VOLATILE_GET_INLINE(sc, mSizeCtl), sc >= 0) {
-        VOLATILE_GET(Array<Node*> tab, mTable);
+        Array<Node*> tab = ReadTheTable(mTable);
         Integer n;
         if (tab.IsNull() || (n = tab.GetLength()) == 0) {
             n = (sc > c) ? sc : c;
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
                 if (VOLATILE_EQUALS(mTable, tab)) {
                     Array<Node*> nt(n);
-                    VOLATILE_SET(mTable, nt);
+                    PutTableIn(mTable, nt);
                     sc = n - (((UInteger)n) >> 2);
                 }
                 VOLATILE_SET(mSizeCtl, sc);
@@ -976,7 +1205,7 @@ void ConcurrentHashMap::Transfer(
     if (nullptr == nextTab) {
         nt = Array<Node*>(n << 1);
         nextTab = &nt;
-        VOLATILE_SET(mNextTable, nt);
+        PutTableIn(mNextTable, nt);
         VOLATILE_SET(mTransferIndex, n);
     }
     Integer nextn = nextTab->GetLength();
@@ -1004,8 +1233,8 @@ void ConcurrentHashMap::Transfer(
         if (i < 0 || i >= n || i + n >= nextn) {
             Integer sc;
             if (finishing) {
-                VOLATILE_SET(mNextTable, Array<Node*>::Null());
-                VOLATILE_SET(mTable, *nextTab);
+                PutTableIn(mNextTable, Array<Node*>::Null());
+                PutTableIn(mTable, *nextTab);
                 VOLATILE_SET(mSizeCtl, (n << 1) - (((UInteger)n) >> 1));
                 return;
             }
@@ -1341,7 +1570,7 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::ForwardingNode::Find(
     /* [in] */ IInterface* k)
 {
     // loop to avoid arbitrarily deep recursion on forwarding nodes
-    Array<Node*> tab = mNextTable;
+    Array<Node*> tab = ReadTheTable(mNextTable);
 OUTER:
     for (;;) {
         AutoPtr<Node> e;
@@ -2459,7 +2688,7 @@ ECode ConcurrentHashMap::KeySetView::Remove(
 ECode ConcurrentHashMap::KeySetView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    VOLATILE_GET(Array<Node*> t, mMap->mTable);
+    Array<Node*> t = ReadTheTable(mMap->mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new KeyIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2626,7 +2855,7 @@ ECode ConcurrentHashMap::ValuesView::Remove(
 ECode ConcurrentHashMap::ValuesView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    VOLATILE_GET(Array<Node*> t, mMap->mTable);
+    Array<Node*> t = ReadTheTable(mMap->mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new ValueIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2715,7 +2944,7 @@ ECode ConcurrentHashMap::EntrySetView::Remove(
 ECode ConcurrentHashMap::EntrySetView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    VOLATILE_GET(Array<Node*> t, mMap->mTable);
+    Array<Node*> t = ReadTheTable(mMap->mTable);
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new EntryIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2765,7 +2994,7 @@ ECode ConcurrentHashMap::EntrySetView::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    VOLATILE_GET(Array<Node*> t, mMap->mTable);
+    Array<Node*> t = ReadTheTable(mMap->mTable);
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
