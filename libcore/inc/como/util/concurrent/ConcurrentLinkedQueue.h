@@ -25,6 +25,10 @@
 #include <comosp.h>
 #include <comoobj.h>
 #include <comoref.h>
+#include <atomic>
+#include <mutex>
+#include <utility>
+#include <vector>
 
 using como::io::ISerializable;
 
@@ -185,6 +189,73 @@ public:
         /* [out] */ Boolean* changed = nullptr) override;
 
 private:
+    /**
+     * What is taken out of the chain waits here before it is let go of.
+     *
+     * A node, or the thing a node holds, is read out of the chain in two
+     * steps: the pointer is read first and a reference is added to what it
+     * points at afterwards. In between the two the slot it came from may
+     * already have handed its own reference on, and if that was the last
+     * one there was, what the second step adds to is already gone. So what
+     * is taken out is handed over to this limbo instead of being let go
+     * of: it keeps standing until no thread can be inside that stretch any
+     * more. java has no such stretch - there a value read into a local
+     * variable is a root from the moment it is read.
+     */
+    struct Limbo
+    {
+        std::atomic<Long> readerCount;
+        std::atomic<Long> quietEpoch;
+        std::atomic<Boolean> anyWaiting;
+        std::mutex guardian;
+        std::vector<std::pair<Long, Node*>> nodes;
+        std::vector<std::pair<Long, IInterface*>> things;
+
+        Limbo()
+            : readerCount(0)
+            , quietEpoch(0)
+            , anyWaiting(false)
+        {}
+    };
+
+    static Limbo& TheLimbo();
+
+    /**
+     * Stands over the short stretch between reading a pointer out of the
+     * chain and adding a reference to what it points at.
+     */
+    struct ReadGuard
+    {
+        ReadGuard();
+
+        ~ReadGuard();
+    };
+
+    static void HandOver(
+        /* [in] */ Node* former);
+
+    static void HandOver(
+        /* [in] */ IInterface* former);
+
+    static void Reclaim();
+
+    /**
+     * Takes the thing a node holds out of that node without letting go of
+     * it there and then.
+     */
+    void TakeTheThingOutOf(
+        /* [in] */ Node* node);
+
+    AutoPtr<Node> ReadTheHead();
+
+    AutoPtr<Node> ReadTheTail();
+
+    AutoPtr<Node> ReadTheNextOf(
+        /* [in] */ Node* p);
+
+    AutoPtr<IInterface> ReadTheItemOf(
+        /* [in] */ Node* p);
+
     Array<IInterface*> ToArrayInternal();
 
     Array<IInterface*> ToArrayInternal(

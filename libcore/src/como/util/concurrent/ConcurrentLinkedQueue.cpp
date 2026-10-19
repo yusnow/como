@@ -28,6 +28,160 @@ namespace concurrent {
 
 COMO_INTERFACE_IMPL_2(ConcurrentLinkedQueue, AbstractQueue, IConcurrentLinkedQueue, ISerializable);
 
+//-------------------------------------------------------------------------
+// The limbo, and the guard that stands over the short stretch it exists
+// for. See the note on struct Limbo in the header.
+//-------------------------------------------------------------------------
+
+ConcurrentLinkedQueue::Limbo& ConcurrentLinkedQueue::TheLimbo()
+{
+    static Limbo* theOnlyOne = new Limbo();
+    return *theOnlyOne;
+}
+
+ConcurrentLinkedQueue::ReadGuard::ReadGuard()
+{
+    Limbo& limbo = TheLimbo();
+    limbo.readerCount.fetch_add(1, std::memory_order_acquire);
+}
+
+ConcurrentLinkedQueue::ReadGuard::~ReadGuard()
+{
+    Limbo& limbo = TheLimbo();
+    limbo.readerCount.fetch_sub(1, std::memory_order_release);
+    if (limbo.anyWaiting.load(std::memory_order_acquire)) {
+        Reclaim();
+    }
+}
+
+void ConcurrentLinkedQueue::Reclaim()
+{
+    Limbo& limbo = TheLimbo();
+    const Long epoch = limbo.quietEpoch.load(std::memory_order_acquire);
+    std::vector<Node*> dueNodes;
+    std::vector<IInterface*> dueThings;
+    {
+        std::lock_guard<std::mutex> held(limbo.guardian);
+        size_t read = 0, kept = 0;
+        for (; read < limbo.nodes.size(); read++) {
+            if (limbo.nodes[read].first < epoch) {
+                dueNodes.push_back(limbo.nodes[read].second);
+            } else {
+                limbo.nodes[kept++] = limbo.nodes[read];
+            }
+        }
+        limbo.nodes.resize(kept);
+        read = 0;
+        kept = 0;
+        for (; read < limbo.things.size(); read++) {
+            if (limbo.things[read].first < epoch) {
+                dueThings.push_back(limbo.things[read].second);
+            } else {
+                limbo.things[kept++] = limbo.things[read];
+            }
+        }
+        limbo.things.resize(kept);
+        if (limbo.nodes.empty() && limbo.things.empty()) {
+            limbo.anyWaiting.store(false, std::memory_order_release);
+        }
+        if (0 == limbo.readerCount.load(std::memory_order_acquire)) {
+            limbo.quietEpoch.store(epoch + 1, std::memory_order_release);
+        }
+    }
+    for (size_t i = 0; i < dueNodes.size(); i++) {
+        REFCOUNT_RELEASE(dueNodes[i]);
+    }
+    for (size_t i = 0; i < dueThings.size(); i++) {
+        REFCOUNT_RELEASE(dueThings[i]);
+    }
+}
+
+void ConcurrentLinkedQueue::HandOver(
+    /* [in] */ Node* former)
+{
+    if (nullptr == former) {
+        return;
+    }
+    REFCOUNT_ADD(former);
+    REFCOUNT_RELEASE(former);
+
+    Limbo& limbo = TheLimbo();
+    const Long epoch = limbo.quietEpoch.load(std::memory_order_acquire);
+    {
+        std::lock_guard<std::mutex> held(limbo.guardian);
+        limbo.nodes.push_back(std::make_pair(epoch, former));
+    }
+    limbo.anyWaiting.store(true, std::memory_order_release);
+    Reclaim();
+}
+
+void ConcurrentLinkedQueue::HandOver(
+    /* [in] */ IInterface* former)
+{
+    if (nullptr == former) {
+        return;
+    }
+    REFCOUNT_ADD(former);
+    REFCOUNT_RELEASE(former);
+
+    Limbo& limbo = TheLimbo();
+    const Long epoch = limbo.quietEpoch.load(std::memory_order_acquire);
+    {
+        std::lock_guard<std::mutex> held(limbo.guardian);
+        limbo.things.push_back(std::make_pair(epoch, former));
+    }
+    limbo.anyWaiting.store(true, std::memory_order_release);
+    Reclaim();
+}
+
+void ConcurrentLinkedQueue::TakeTheThingOutOf(
+    /* [in] */ Node* node)
+{
+    AutoPtr<IInterface> former = ReadTheItemOf(node);
+    if (nullptr == former) {
+        return;
+    }
+    // Stand in for the reference the slot itself holds before the slot
+    // lets go of it, so that the last reference is never dropped here.
+    REFCOUNT_ADD(former);
+    VOLATILE_SET(node->mItem, nullptr);
+    HandOver(former);
+}
+
+AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::ReadTheHead()
+{
+    ReadGuard guard;
+    AutoPtr<Node> answer;
+    VOLATILE_GET(answer, mHead);
+    return answer;
+}
+
+AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::ReadTheTail()
+{
+    ReadGuard guard;
+    AutoPtr<Node> answer;
+    VOLATILE_GET(answer, mTail);
+    return answer;
+}
+
+AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::ReadTheNextOf(
+    /* [in] */ Node* p)
+{
+    ReadGuard guard;
+    AutoPtr<Node> answer;
+    VOLATILE_GET(answer, p->mNext);
+    return answer;
+}
+
+AutoPtr<IInterface> ConcurrentLinkedQueue::ReadTheItemOf(
+    /* [in] */ Node* p)
+{
+    ReadGuard guard;
+    AutoPtr<IInterface> answer;
+    VOLATILE_GET(answer, p->mItem);
+    return answer;
+}
+
 AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::NewNode(
     /* [in] */ IInterface* item)
 {
@@ -44,7 +198,7 @@ Boolean ConcurrentLinkedQueue::CasItem(
     Boolean success = COMPARE_AND_SWAP_OBJECT(node, mItem, cmp, val);
     if (success) {
         REFCOUNT_ADD(val);
-        REFCOUNT_RELEASE(cmp);
+        HandOver(cmp);
     }
     return success;
 }
@@ -71,7 +225,7 @@ Boolean ConcurrentLinkedQueue::CasNext(
     Boolean success = COMPARE_AND_SWAP_OBJECT(node, mNext, cmp, val);
     if (success) {
         REFCOUNT_ADD(val);
-        REFCOUNT_RELEASE(cmp);
+        HandOver(cmp);
     }
     return success;
 }
@@ -142,9 +296,9 @@ AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::Succ(
     VOLATILE_GET(Boolean off, p->mIsOff);
     AutoPtr<Node> next;
     if (off) {
-        VOLATILE_GET(next, mHead);
+        next = ReadTheHead();
     } else {
-        VOLATILE_GET(next, p->mNext);
+        next = ReadTheNextOf(p);
     }
     return next;
 }
@@ -159,9 +313,9 @@ ECode ConcurrentLinkedQueue::Offer(
 
     AutoPtr<Node> newNode = NewNode(e);
 
-    VOLATILE_GET(AutoPtr<Node> t, mTail);
+    AutoPtr<Node> t = ReadTheTail();
     for (AutoPtr<Node> p = t;;) {
-        VOLATILE_GET(AutoPtr<Node> q, p->mNext);
+        AutoPtr<Node> q = ReadTheNextOf(p);
         if (nullptr == q) {
             // p is last node
             if (CasNext(p, nullptr, newNode)) {
@@ -185,17 +339,17 @@ ECode ConcurrentLinkedQueue::Offer(
                 // jump to head, from which all live nodes are always
                 // reachable.  Else the new tail is a better bet.
                 AutoPtr<Node> oldT = t;
-                VOLATILE_GET(t, mTail);
+                t = ReadTheTail();
                 if (oldT != t) {
                     p = t;
                 } else {
-                    VOLATILE_GET(p, mHead);
+                    p = ReadTheHead();
                 }
             } else {
                 // Check for tail updates after two hops.
                 if (p != t) {
                     AutoPtr<Node> oldT = t;
-                    VOLATILE_GET(t, mTail);
+                    t = ReadTheTail();
                     p = (oldT != t) ? t : q;
                 } else {
                     p = q;
@@ -210,21 +364,21 @@ ECode ConcurrentLinkedQueue::Poll(
 {
 RESTART_FROM_HEAD:
     for (;;) {
-        VOLATILE_GET(AutoPtr<Node> h, mHead);
+        AutoPtr<Node> h = ReadTheHead();
         for (AutoPtr<Node> p = h, q;;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
 
             if (nullptr != item && CasItem(p, item, nullptr)) {
                 // Successful CAS is the linearization point
                 // for item to be removed from this queue.
                 if (p != h) {  // hop two nodes at a time
-                    VOLATILE_GET(q, p->mNext);
+                    q = ReadTheNextOf(p);
                     UpdateHead(h, (nullptr != q) ? q : p);
                 }
                 head = item;
                 return NOERROR;
             } else {
-                VOLATILE_GET(q, p->mNext);
+                q = ReadTheNextOf(p);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     head = nullptr;
@@ -247,15 +401,15 @@ ECode ConcurrentLinkedQueue::Peek(
 {
 RESTART_FROM_HEAD:
     for (;;) {
-        VOLATILE_GET(AutoPtr<Node> h, mHead);
+        AutoPtr<Node> h = ReadTheHead();
         for (AutoPtr<Node> p = h, q;;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 UpdateHead(h, p);
                 head = std::move(item);
                 return NOERROR;
             } else {
-                VOLATILE_GET(q, p->mNext);
+                q = ReadTheNextOf(p);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     head = std::move(item);
@@ -277,15 +431,15 @@ AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::First()
 {
 RESTART_FROM_HEAD:
     for (;;) {
-        VOLATILE_GET(AutoPtr<Node> h, mHead);
+        AutoPtr<Node> h = ReadTheHead();
         for (AutoPtr<Node> p = h, q;;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             Boolean hasItem = nullptr != item;
             if (hasItem) {
                 UpdateHead(h, p);
                 return p;
             } else {
-                VOLATILE_GET(q, p->mNext);
+                q = ReadTheNextOf(p);
                 if (nullptr == q) {
                     UpdateHead(h, p);
                     return nullptr;
@@ -316,7 +470,7 @@ RESTART_FROM_HEAD:
     for (;;) {
         Integer count = 0;
         for (AutoPtr<Node> p = First(); nullptr != p;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 if (++count == IInteger::MAX_VALUE) {
                     break;
@@ -326,7 +480,7 @@ RESTART_FROM_HEAD:
             if (off) {
                 goto RESTART_FROM_HEAD;
             }
-            VOLATILE_GET(p, p->mNext);
+            p = ReadTheNextOf(p);
         }
         size = count;
         return NOERROR;
@@ -339,7 +493,7 @@ ECode ConcurrentLinkedQueue::Contains(
 {
     if (nullptr != obj) {
         for (AutoPtr<Node> p = First(); nullptr != p; p = Succ(p)) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item && Object::Equals(obj, item)) {
                 result = true;
                 return NOERROR;
@@ -358,7 +512,7 @@ ECode ConcurrentLinkedQueue::Remove(
         AutoPtr<Node> next, pred;
         for (AutoPtr<Node> p = First(); nullptr != p; pred = p, p = next) {
             Boolean removed = false;
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 if (!Object::Equals(obj, item)) {
                     next = Succ(p);
@@ -421,9 +575,9 @@ ECode ConcurrentLinkedQueue::AddAll(
     }
 
     // Atomically append the chain at the tail of this collection
-    VOLATILE_GET(AutoPtr<Node> t, mTail);
+    AutoPtr<Node> t = ReadTheTail();
     for (AutoPtr<Node> p = t;;) {
-        VOLATILE_GET(AutoPtr<Node> q, p->mNext);
+        AutoPtr<Node> q = ReadTheNextOf(p);
         if (nullptr == q) {
             // p is last node
             if (CasNext(p, nullptr, beginningOfTheEnd)) {
@@ -432,7 +586,7 @@ ECode ConcurrentLinkedQueue::AddAll(
                 if (!CasTail(t, last)) {
                     // Try a little harder to update tail,
                     // since we may be adding many elements.
-                    VOLATILE_GET(t, mTail);
+                    t = ReadTheTail();
                     VOLATILE_GET(Node * next, last->mNext);
                     if (nullptr == next) {
                         CasTail(t, last);
@@ -452,17 +606,17 @@ ECode ConcurrentLinkedQueue::AddAll(
                 // jump to head, from which all live nodes are always
                 // reachable.  Else the new tail is a better bet.
                 AutoPtr<Node> oldT = t;
-                VOLATILE_GET(t, mTail);
+                t = ReadTheTail();
                 if (oldT != t) {
                     p = t;
                 } else {
-                    VOLATILE_GET(p, mHead);
+                    p = ReadTheHead();
                 }
             } else {
                 // Check for tail updates after two hops.
                 if (p != t) {
                     AutoPtr<Node> oldT = t;
-                    VOLATILE_GET(t, mTail);
+                    t = ReadTheTail();
                     p = (oldT != t) ? t : q;
                 } else {
                     p = q;
@@ -482,7 +636,7 @@ RESTART_FROM_HEAD:
         Integer charLength = 0;
         Integer size = 0;
         for (AutoPtr<Node> p = First(); nullptr != p;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 if (a.IsNull()) {
                     a = Array<String>(4);
@@ -498,7 +652,7 @@ RESTART_FROM_HEAD:
             if (off) {
                 goto RESTART_FROM_HEAD;
             }
-            VOLATILE_GET(p, p->mNext);
+            p = ReadTheNextOf(p);
         }
 
         if (size == 0) {
@@ -519,7 +673,7 @@ RESTART_FROM_HEAD:
     for (;;) {
         Integer size = 0;
         for (AutoPtr<Node> p = First(); nullptr != p;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
@@ -533,7 +687,7 @@ RESTART_FROM_HEAD:
             if (off) {
                 goto RESTART_FROM_HEAD;
             }
-            VOLATILE_GET(p, p->mNext);
+            p = ReadTheNextOf(p);
         }
         if (x.IsNull()) {
             return Array<IInterface*>(0);
@@ -557,7 +711,7 @@ RESTART_FROM_HEAD:
     for (;;) {
         Integer size = 0;
         for (AutoPtr<Node> p = First(); nullptr != p;) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = ReadTheItemOf(p);
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
@@ -571,7 +725,7 @@ RESTART_FROM_HEAD:
             if (off) {
                 goto RESTART_FROM_HEAD;
             }
-            VOLATILE_GET(p, p->mNext);
+            p = ReadTheNextOf(p);
         }
         if (x.IsNull()) {
             return Array<IInterface*>(0);
@@ -619,7 +773,7 @@ Boolean ConcurrentLinkedQueue::CasTail(
     Boolean success = COMPARE_AND_SWAP_OBJECT(this, mTail, cmp, val);
     if (success) {
         REFCOUNT_ADD(val);
-        REFCOUNT_RELEASE(cmp);
+        HandOver(cmp);
     }
     return success;
 }
@@ -631,7 +785,7 @@ Boolean ConcurrentLinkedQueue::CasHead(
     Boolean success = COMPARE_AND_SWAP_OBJECT(this, mHead, cmp, val);
     if (success) {
         REFCOUNT_ADD(val);
-        REFCOUNT_RELEASE(cmp);
+        HandOver(cmp);
     }
     return success;
 }
@@ -698,15 +852,15 @@ ConcurrentLinkedQueue::Itr::Itr(
 RESTART_FROM_HEAD:
     for (;;) {
         AutoPtr<Node> h, p, q;
-        VOLATILE_GET(h, mOwner->mHead);
+        h = mOwner->ReadTheHead();
         for (p = h;; p = q) {
-            VOLATILE_GET(AutoPtr<IInterface> item, p->mItem);
+            AutoPtr<IInterface> item = mOwner->ReadTheItemOf(p);
             if (nullptr != item) {
                 mNextNode = p;
                 mNextItem = item;
                 break;
             }
-            VOLATILE_GET(q, p->mNext);
+            q = mOwner->ReadTheNextOf(p);
             if (nullptr == q) {
                 break;
             } else {
@@ -745,7 +899,7 @@ ECode ConcurrentLinkedQueue::Itr::Next(
             mNextItem = item;
             return NOERROR;
         }
-        VOLATILE_GET(item, p->mItem);
+        item = mOwner->ReadTheItemOf(p);
         if (nullptr != item) {
             mNextNode = p;
             object = mNextItem;
@@ -766,7 +920,7 @@ ECode ConcurrentLinkedQueue::Itr::Remove()
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }
     // rely on a future traversal to relink.
-    VOLATILE_SET(l->mItem, nullptr);
+    mOwner->TakeTheThingOutOf(l);
     mLastRet = nullptr;
     return NOERROR;
 }
