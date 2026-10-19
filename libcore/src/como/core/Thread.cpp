@@ -447,6 +447,7 @@ ECode Thread::SetName(
 ECode Thread::GetName(
     /* [out] */ String& name)
 {
+    AutoLock lock(this);
     VOLATILE_GET(name, mName);
     return NOERROR;
 }

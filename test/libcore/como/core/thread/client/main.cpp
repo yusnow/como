@@ -25,6 +25,8 @@
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
+#include <atomic>
+#include <string.h>
 #include <gtest/gtest.h>
 
 using como::core::CSystem;
@@ -35,6 +37,8 @@ using como::core::IThread;
 using como::core::IID_ISystem;
 using como::core::IID_IThread;
 using como::core::Math;
+using como::String;
+using como::core::Thread;
 using como::core::Thread;
 using como::util::concurrent::atomic::CAtomicBoolean;
 using como::util::concurrent::atomic::IAtomicBoolean;
@@ -171,6 +175,98 @@ TEST(ThreadTest, TestThreadRestart)
     EXPECT_EQ(ec, NOERROR);
     ec = thread->Start();
     EXPECT_NE(ec, NOERROR);
+}
+
+
+// What a thread's name is asked while it is being given another one.
+//
+// The name is written inside AutoLock lock(this) (Thread.cpp:437) and read
+// with no lock at all (:450). The reading side is two steps: the pointer is
+// taken out of the field and only then counted in, so a rename that lets go
+// of the name that was standing there can come between the two.
+class Renamer
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sRounds; i++) {
+            SetName(0 == (i & 1) ? String("first-name-of-it")
+                                 : String("second-name-of-it"));
+        }
+        return NOERROR;
+    }
+
+    static Integer sRounds;
+};
+
+COMO_INTERFACE_IMPL_1(Renamer, Thread, IThread);
+
+Integer Renamer::sRounds = 0;
+
+class NameAsker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < Renamer::sRounds; i++) {
+            String name;
+            ECode ec = mAsked->GetName(name);
+            if (FAILED(ec) || nullptr == name.string()) {
+                sEmpty++;
+                continue;
+            }
+            if (0 != strcmp(name.string(), "first-name-of-it") &&
+                    0 != strcmp(name.string(), "second-name-of-it")) {
+                sOther++;
+            }
+        }
+        return NOERROR;
+    }
+
+    AutoPtr<IThread> mAsked;
+
+    static std::atomic<Integer> sEmpty;
+    static std::atomic<Integer> sOther;
+};
+
+COMO_INTERFACE_IMPL_1(NameAsker, Thread, IThread);
+
+std::atomic<Integer> NameAsker::sEmpty(0);
+std::atomic<Integer> NameAsker::sOther(0);
+
+TEST(ThreadTest, WhatIsAskedOfANameWhileItIsBeingGivenAnotherOne)
+{
+    Renamer::sRounds = 200000;
+    NameAsker::sEmpty = 0;
+    NameAsker::sOther = 0;
+
+    AutoPtr<Renamer> renamed = new Renamer();
+    renamed->Constructor();
+    ASSERT_EQ(NOERROR, renamed->SetName(String("first-name-of-it")));
+    ASSERT_EQ(NOERROR, renamed->Start());
+
+    const Integer ASKERS = 12;
+    AutoPtr<NameAsker> askers[ASKERS];
+    for (Integer i = 0; i < ASKERS; i++) {
+        askers[i] = new NameAsker();
+        askers[i]->Constructor();
+        askers[i]->mAsked = IThread::Probe((IInterface*)(IThread*)renamed.Get());
+        ASSERT_EQ(NOERROR, askers[i]->Start());
+    }
+
+    ASSERT_EQ(NOERROR, renamed->Join(120000));
+    for (Integer i = 0; i < ASKERS; i++) {
+        ASSERT_EQ(NOERROR, askers[i]->Join(120000));
+    }
+
+    EXPECT_EQ(0, NameAsker::sEmpty.load());
+    EXPECT_EQ(0, NameAsker::sOther.load());
 }
 
 int main(int argc, char **argv)

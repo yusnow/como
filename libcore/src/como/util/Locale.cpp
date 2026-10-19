@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include <mutex>
 #include "como/core/CoreUtils.h"
 #include "como/core/CStringBuilder.h"
 #include "como/core/NativeAtomic.h"
@@ -204,10 +205,18 @@ AutoPtr<ILocale> Locale::GetROOT()
     return ROOT;
 }
 
+// What is standing here is read by many threads at once while one of them
+// replaces it, and reading an AutoPtr is two steps - the pointer is taken out
+// of the field and only then counted in - so both of them are done holding
+// this lock, and letting go of what was standing here happens holding it too.
+static std::mutex sDefaultLocaleLock;
+
 AutoPtr<ILocale> Locale::GetOrSetDefaultLocale(
     /* [in] */ ILocale* locale)
 {
     static AutoPtr<ILocale> sDefaultLocale = InitDefault();
+
+    std::lock_guard<std::mutex> guard(sDefaultLocaleLock);
     if (nullptr != locale) {
         VOLATILE_SET(sDefaultLocale, locale);
     }
@@ -306,26 +315,22 @@ AutoPtr<ILocale> Locale::GetDefault(
     /* [in] */ ILocaleCategory* category)
 {
     if (category == Category::GetDISPLAY()) {
-        VOLATILE_GET(AutoPtr<ILocale> l, sDefaultDisplayLocale);
+        AutoLock lock(GetClassLock());
+        AutoPtr<ILocale> l;
+        VOLATILE_GET(l, sDefaultDisplayLocale);
         if (nullptr == l) {
-            AutoLock lock(GetClassLock());
-            VOLATILE_GET(l, sDefaultDisplayLocale);
-            if (nullptr == l) {
-                l = InitDefault(category);
-                VOLATILE_SET(sDefaultDisplayLocale, l);
-            }
+            l = InitDefault(category);
+            VOLATILE_SET(sDefaultDisplayLocale, l);
         }
         return l;
     }
     if (category == Category::GetFORMAT()) {
-        VOLATILE_GET(AutoPtr<ILocale> l, sDefaultFormatLocale);
+        AutoLock lock(GetClassLock());
+        AutoPtr<ILocale> l;
+        VOLATILE_GET(l, sDefaultFormatLocale);
         if (nullptr == l) {
-            AutoLock lock(GetClassLock());
-            VOLATILE_GET(l, sDefaultFormatLocale);
-            if (nullptr == l) {
-                l = InitDefault(category);
-                VOLATILE_SET(sDefaultFormatLocale, l);
-            }
+            l = InitDefault(category);
+            VOLATILE_SET(sDefaultFormatLocale, l);
         }
         return l;
     }
@@ -591,10 +596,17 @@ ECode Locale::ToString(
 ECode Locale::ToLanguageTag(
     /* [out] */ String& langTag)
 {
-    VOLATILE_GET(String languageTag, mLanguageTag);
-    if (!languageTag.IsNull()) {
-        langTag = languageTag;
-        return NOERROR;
+    // The tag is kept once it has been built, and it is written while holding
+    // the lock on this object; it has to be read while holding that same lock,
+    // because reading it is two steps and a build in between can leave what
+    // was taken out of the field standing for nothing.
+    {
+        AutoLock lock(this);
+        VOLATILE_GET(String languageTag, mLanguageTag);
+        if (!languageTag.IsNull()) {
+            langTag = languageTag;
+            return NOERROR;
+        }
     }
 
     AutoPtr<ILanguageTag> tag = LanguageTag::ParseLocale(mBaseLocale, mLocaleExtensions);
@@ -660,8 +672,8 @@ ECode Locale::ToLanguageTag(
             VOLATILE_SET(mLanguageTag, langTag);
             return NOERROR;
         }
+        langTag = languageTag;
     }
-    VOLATILE_GET(langTag, languageTag);
     return NOERROR;
 }
 

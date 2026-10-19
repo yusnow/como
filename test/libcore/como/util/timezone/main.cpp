@@ -29,10 +29,17 @@
 #include <comosp.h>
 #include "libcore/util/CZoneInfoWallTime.h"
 #include "libcore.util.IZoneInfo.h"
+#include <atomic>
+#include <string.h>
+#include "como/core/Thread.h"
 #include <gtest/gtest.h>
 #include <fstream>
 #include <string>
 
+using como::core::IID_IThread;
+using como::core::IThread;
+using como::core::Thread;
+using como::String;
 using namespace como;
 using como::IMetaCoclass;
 using como::IMetaComponent;
@@ -428,4 +435,114 @@ TEST(TimeZoneTest, ANowhereWhoseRulesToUseIsRefusedRatherThanRead)
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
               wallTime->Mktime((IZoneInfo*)nullptr, &moment));
     EXPECT_EQ(-1, moment);
+}
+
+
+// What the default time zone is asked while it is being given another one.
+//
+// GetDefaultRef reads sDefaultTimeZone with no lock (TimeZone.cpp:432) while
+// SetDefault writes it under GetClassLock() (:461). The read is two steps, so
+// a SetDefault that lets go of the zone that was standing there can come
+// between them.
+class ZoneSetter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sRounds; i++) {
+            if (0 == (i & 1)) {
+                TimeZone::SetDefault(mFirst.Get());
+            }
+            else {
+                TimeZone::SetDefault(mSecond.Get());
+            }
+        }
+        return NOERROR;
+    }
+
+    AutoPtr<ITimeZone> mFirst;
+    AutoPtr<ITimeZone> mSecond;
+
+    static Integer sRounds;
+};
+
+COMO_INTERFACE_IMPL_1(ZoneSetter, Thread, IThread);
+
+Integer ZoneSetter::sRounds = 0;
+
+class ZoneAsker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < ZoneSetter::sRounds; i++) {
+            AutoPtr<ITimeZone> zone = TimeZone::GetDefault();
+            if (nullptr == zone) {
+                sEmpty++;
+                continue;
+            }
+            String id;
+            if (FAILED(zone->GetID(id)) || nullptr == id.string() ||
+                    (0 != strcmp(id.string(), "GMT+03:00") &&
+                     0 != strcmp(id.string(), "GMT+05:00"))) {
+                sOther++;
+            }
+        }
+        return NOERROR;
+    }
+
+    static std::atomic<Integer> sEmpty;
+    static std::atomic<Integer> sOther;
+};
+
+COMO_INTERFACE_IMPL_1(ZoneAsker, Thread, IThread);
+
+std::atomic<Integer> ZoneAsker::sEmpty(0);
+std::atomic<Integer> ZoneAsker::sOther(0);
+
+TEST(TimeZoneTest, WhatIsAskedOfTheDefaultWhileItIsBeingGivenAnotherOne)
+{
+    AutoPtr<ISimpleTimeZone> firstZone;
+    ASSERT_EQ(NOERROR, CSimpleTimeZone::New(10800000, String("GMT+03:00"),
+            IID_ISimpleTimeZone, (IInterface**)&firstZone));
+    AutoPtr<ISimpleTimeZone> secondZone;
+    ASSERT_EQ(NOERROR, CSimpleTimeZone::New(18000000, String("GMT+05:00"),
+            IID_ISimpleTimeZone, (IInterface**)&secondZone));
+
+    // What the machine is set to is not one of the two this case is going to
+    // alternate between, so it is told which one is the default before any of
+    // the threads start.
+    ASSERT_EQ(NOERROR, TimeZone::SetDefault(ITimeZone::Probe(firstZone)));
+    ZoneSetter::sRounds = 200000;
+    ZoneAsker::sEmpty = 0;
+    ZoneAsker::sOther = 0;
+
+    AutoPtr<ZoneSetter> setter = new ZoneSetter();
+    setter->Constructor();
+    setter->mFirst = ITimeZone::Probe(firstZone);
+    setter->mSecond = ITimeZone::Probe(secondZone);
+    ASSERT_EQ(NOERROR, setter->Start());
+
+    const Integer ASKERS = 12;
+    AutoPtr<ZoneAsker> askers[ASKERS];
+    for (Integer i = 0; i < ASKERS; i++) {
+        askers[i] = new ZoneAsker();
+        askers[i]->Constructor();
+        ASSERT_EQ(NOERROR, askers[i]->Start());
+    }
+
+    ASSERT_EQ(NOERROR, setter->Join(120000));
+    for (Integer i = 0; i < ASKERS; i++) {
+        ASSERT_EQ(NOERROR, askers[i]->Join(120000));
+    }
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
+
+    EXPECT_EQ(0, ZoneAsker::sEmpty.load());
+    EXPECT_EQ(0, ZoneAsker::sOther.load());
 }

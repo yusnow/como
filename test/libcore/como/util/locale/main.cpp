@@ -60,6 +60,10 @@
 #include <como/core/CoreUtils.h>
 #include <comosp.h>
 #include <comoobj.h>
+#include <atomic>
+#include <string.h>
+#include "como/core/Thread.h"
+#include "como/util/Locale.h"
 #include <gtest/gtest.h>
 #include <como/util/LocaleFactory.h>
 
@@ -72,6 +76,11 @@ using como::util::E_ILLFORMED_LOCALE_EXCEPTION;
 using como::util::IID_ILocale;
 using como::util::IID_ILocaleBuilder;
 using como::util::IIterator;
+using como::core::IID_IThread;
+using como::core::IThread;
+using como::core::Thread;
+using como::util::ILocale;
+using como::util::Locale;
 using como::util::ILocale;
 using como::util::ILocaleBuilder;
 using como::util::ISet;
@@ -652,6 +661,202 @@ TEST(LocaleTest, TestTheCacheKeepsAnswering)
     LocaleFactory::GetUS(&second);
     ASSERT_NE(nullptr, first.Get());
     EXPECT_EQ(first.Get(), second.Get());
+}
+
+
+// What the default locale is asked while it is being given another one.
+//
+// GetDefault reads the default without the lock that SetDefault writes it
+// under (Locale.cpp:214 read / :212 write for the plain default, :309 and
+// :321 for the two categories). The read is two steps, so a SetDefault that
+// lets go of the locale that was standing there can come between them.
+class LocaleSetter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sRounds; i++) {
+            // Made fresh every time on purpose: what is standing in the field
+            // has to be the last thing that is holding on to it, otherwise
+            // letting go of it lets go of nothing.
+            AutoPtr<ILocale> next = NewLocale(0 == (i & 1) ? "en" : "fr",
+                                              0 == (i & 1) ? "US" : "FR");
+            Locale::SetDefault(next);
+        }
+        return NOERROR;
+    }
+
+    static Integer sRounds;
+};
+
+COMO_INTERFACE_IMPL_1(LocaleSetter, Thread, IThread);
+
+Integer LocaleSetter::sRounds = 0;
+
+class LocaleAsker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < LocaleSetter::sRounds; i++) {
+            AutoPtr<ILocale> locale = Locale::GetDefault();
+            if (nullptr == locale) {
+                sEmpty++;
+                continue;
+            }
+            String language;
+            String country;
+            ECode ec = locale->GetLanguage(language);
+            if (FAILED(ec)) {
+                ec = NOERROR;
+                sRefused++;
+            }
+            locale->GetCountry(country);
+            Boolean english = (0 == strcmp(language.string(), "en")) &&
+                              (0 == strcmp(country.string(), "US"));
+            Boolean french = (0 == strcmp(language.string(), "fr")) &&
+                             (0 == strcmp(country.string(), "FR"));
+            if (!english && !french) {
+                sOther++;
+            }
+        }
+        return NOERROR;
+    }
+
+    static std::atomic<Integer> sEmpty;
+    static std::atomic<Integer> sRefused;
+    static std::atomic<Integer> sNoTag;
+    static std::atomic<Integer> sOther;
+    static String sSample;
+};
+
+COMO_INTERFACE_IMPL_1(LocaleAsker, Thread, IThread);
+
+String LocaleAsker::sSample;
+
+std::atomic<Integer> LocaleAsker::sEmpty(0);
+std::atomic<Integer> LocaleAsker::sRefused(0);
+std::atomic<Integer> LocaleAsker::sNoTag(0);
+std::atomic<Integer> LocaleAsker::sOther(0);
+
+TEST(LocaleTest, WhatIsAskedOfTheDefaultWhileItIsBeingGivenAnotherOne)
+{
+    AutoPtr<ILocale> first = NewLocale("en", "US");
+    AutoPtr<ILocale> second = NewLocale("fr", "FR");
+    ASSERT_TRUE(first != nullptr);
+    ASSERT_TRUE(second != nullptr);
+
+    // What the machine is set to is not one of the two this case is going to
+    // alternate between, so it is told which one is the default before any of
+    // the threads start.
+    ASSERT_EQ(NOERROR, Locale::SetDefault(first));
+    LocaleSetter::sRounds = 50000;
+    LocaleAsker::sEmpty = 0;
+    LocaleAsker::sRefused = 0;
+    LocaleAsker::sNoTag = 0;
+    LocaleAsker::sOther = 0;
+
+    AutoPtr<LocaleSetter> setter = new LocaleSetter();
+    setter->Constructor();
+    ASSERT_EQ(NOERROR, setter->Start());
+
+    const Integer ASKERS = 12;
+    AutoPtr<LocaleAsker> askers[ASKERS];
+    for (Integer i = 0; i < ASKERS; i++) {
+        askers[i] = new LocaleAsker();
+        askers[i]->Constructor();
+        ASSERT_EQ(NOERROR, askers[i]->Start());
+    }
+
+    ASSERT_EQ(NOERROR, setter->Join(120000));
+    for (Integer i = 0; i < ASKERS; i++) {
+        ASSERT_EQ(NOERROR, askers[i]->Join(120000));
+    }
+
+    EXPECT_EQ(0, LocaleAsker::sEmpty.load());
+    EXPECT_EQ(0, LocaleAsker::sRefused.load());
+    EXPECT_EQ(0, LocaleAsker::sNoTag.load());
+    EXPECT_EQ(0, LocaleAsker::sOther.load()) << LocaleAsker::sSample.string();
+}
+
+
+// The tag of a locale is built the first time it is asked for and then kept
+// (Locale::ToLanguageTag writes mLanguageTag under AutoLock lock(this) but
+// reads it with no lock at all). Whether that is a race of its own is what
+// this case asks: many threads ask two locales for their tags at once, and
+// nobody is changing the default while they do it.
+class TagAsker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < sRounds; i++) {
+            AutoPtr<ILocale> locale = (0 == (i & 1)) ? mFirst : mSecond;
+            String tag;
+            ECode ec = locale->ToLanguageTag(tag);
+            if (FAILED(ec) || nullptr == tag.string()) {
+                sNoTag++;
+                continue;
+            }
+            if (0 != strcmp(tag.string(), "en-US") &&
+                    0 != strcmp(tag.string(), "fr-FR")) {
+                sOther++;
+            }
+        }
+        return NOERROR;
+    }
+
+    AutoPtr<ILocale> mFirst;
+    AutoPtr<ILocale> mSecond;
+
+    static Integer sRounds;
+
+    static std::atomic<Integer> sNoTag;
+    static std::atomic<Integer> sOther;
+};
+
+COMO_INTERFACE_IMPL_1(TagAsker, Thread, IThread);
+
+Integer TagAsker::sRounds = 0;
+
+std::atomic<Integer> TagAsker::sNoTag(0);
+std::atomic<Integer> TagAsker::sOther(0);
+
+TEST(LocaleTest, WhatIsAskedOfATagWhileManyThreadsAskForItAtOnce)
+{
+    AutoPtr<ILocale> first = NewLocale("en", "US");
+    AutoPtr<ILocale> second = NewLocale("fr", "FR");
+    ASSERT_TRUE(first != nullptr);
+    ASSERT_TRUE(second != nullptr);
+
+    TagAsker::sRounds = 20000;
+    TagAsker::sNoTag = 0;
+    TagAsker::sOther = 0;
+
+    const Integer ASKERS = 8;
+    AutoPtr<TagAsker> askers[ASKERS];
+    for (Integer i = 0; i < ASKERS; i++) {
+        askers[i] = new TagAsker();
+        askers[i]->Constructor();
+        askers[i]->mFirst = first;
+        askers[i]->mSecond = second;
+        ASSERT_EQ(NOERROR, askers[i]->Start());
+    }
+    for (Integer i = 0; i < ASKERS; i++) {
+        ASSERT_EQ(NOERROR, askers[i]->Join(120000));
+    }
+
+    EXPECT_EQ(0, TagAsker::sNoTag.load());
+    EXPECT_EQ(0, TagAsker::sOther.load());
 }
 
 int main(int argc, char **argv)

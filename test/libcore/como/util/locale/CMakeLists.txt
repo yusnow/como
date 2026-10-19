@@ -18,9 +18,11 @@ project(LocaleTest CXX)
 
 set(LIBCORE_COMO_UTIL_LOCALE_SRC_DIR ${LIBCORE_COMO_UTIL_SRC_DIR}/locale)
 set(LIBCORE_COMO_UTIL_LOCALE_OBJ_DIR ${LIBCORE_COMO_UTIL_OBJ_DIR}/locale)
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
 
 include_directories(
     ./
+    ${LIBCORE_DIR}/inc
     ${INC_DIR}
     ${LIBCORE_COMO_UTIL_LOCALE_OBJ_DIR})
 

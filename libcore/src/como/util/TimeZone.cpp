@@ -429,6 +429,8 @@ AutoPtr<ITimeZone> TimeZone::GetDefault()
 
 AutoPtr<ITimeZone> TimeZone::GetDefaultRef()
 {
+    AutoLock lock(GetClassLock());
+
     VOLATILE_GET(AutoPtr<ITimeZone> tz, sDefaultTimeZone);
     if (nullptr == tz) {
         AutoPtr<ITimeZoneGetter> tzGetter = TimeZoneGetter::GetInstance();
