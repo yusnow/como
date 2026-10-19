@@ -268,6 +268,28 @@ Array<T>::Array()
     mType = Type2Kind<T>::Kind();
 }
 
+#if defined(__SANITIZE_ADDRESS__)
+/**
+ * A weak hook through which a build with the sanitizer can be told about
+ * every reference a counted array takes and lets go of. Whoever provides a
+ * strong definition of it receives (data, op) at each of those moments;
+ * everybody else keeps running exactly as before, because an undefined
+ * weak symbol reads as null and the call is skipped.
+ */
+extern "C" void ComoArrayProbe(
+    /* [in] */ void* data,
+    /* [in] */ const char* op) __attribute__((weak));
+
+#define ARRAY_REF_PROBE(data, op) \
+    do { \
+        if ((nullptr != &ComoArrayProbe) && (nullptr != (data))) { \
+            ComoArrayProbe((void*)(data), (op)); \
+        } \
+    } while (false)
+#else
+#define ARRAY_REF_PROBE(data, op) ((void)0)
+#endif
+
 template<typename T>
 Array<T>::Array(
     /* [in] */ Long size)
@@ -281,6 +303,7 @@ Array<T>::Array(
 
     // In case of an error, function Alloc has already printed log
     (void)Alloc(size);
+    ARRAY_REF_PROBE(mData, "ctor-alloc");
 }
 
 template<typename T>
@@ -293,6 +316,7 @@ Array<T>::Array(
     mData = other.mData;
     mSize = other.mSize;
     mType = other.mType;
+    ARRAY_REF_PROBE(mData, "ctor-copy");
 }
 
 template<typename T>
@@ -304,6 +328,7 @@ Array<T>::Array(
     mType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
+    ARRAY_REF_PROBE(mData, "ctor-move");
 }
 
 template<typename T>
@@ -328,6 +353,7 @@ Array<T>::~Array()
 {
     if (mData != nullptr) {
         SharedBuffer* sb = SharedBuffer::GetBufferFromData(mData);
+        ARRAY_REF_PROBE(mData, sb->OnlyOwner() ? "dtor-free" : "dtor-rel");
         if (sb->OnlyOwner()) {
             DeleteFunc<T> deleteF;
             for (Long i = 0;  i < mSize;  i++) {
@@ -768,9 +794,11 @@ Array<T>& Array<T>::operator=(
 
     if (other.mData != nullptr) {
         SharedBuffer::GetBufferFromData(other.mData)->AddRef();
+        ARRAY_REF_PROBE(other.mData, "asgn-take");
     }
     if (mData != nullptr) {
         SharedBuffer* sb = SharedBuffer::GetBufferFromData(mData);
+        ARRAY_REF_PROBE(mData, sb->OnlyOwner() ? "asgn-free" : "asgn-rel");
         if (sb->OnlyOwner()) {
             DeleteFunc<T> deleteF;
             for (Long i = 0;  i < mSize;  i++) {
@@ -820,6 +848,7 @@ Array<T>& Array<T>::operator=(
                 }
             }
         }
+        ARRAY_REF_PROBE(mData, sb->OnlyOwner() ? "mvasgn-free" : "mvasgn-rel");
         sb->Release();
     }
     mData = other.mData;
