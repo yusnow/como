@@ -361,7 +361,37 @@ struct WhatWasFound
  * write down is answered by this library stopping. Locks are what these
  * rounds are made of, so every thread in them is one of these.
  */
-static const Long JOIN_AFTER_MS = 600000;
+/*
+ * How long a round waits for one of the threads it started. It has to be
+ * shorter than the time the caller gives the whole run: Thread::Join answers
+ * NOERROR both when the thread is gone and when it simply waited out the
+ * time it was given, so a round that leaves a thread behind is told apart
+ * from one that does not only by how long it took. Left at ten minutes it
+ * was known solely by the caller's own timeout killing the run, and that
+ * looks exactly like a crash.
+ */
+static const Long JOIN_AFTER_MS = 20000;
+
+/*
+ * Waits for one thread and counts it when it is still alive afterwards, so
+ * a thread a round left behind is written down as such instead of holding
+ * the whole run up until something kills it.
+ */
+static std::atomic<Long> gThreadsLeftRunning(0);
+
+static void WaitForOne(
+    /* [in] */ AutoPtr<Thread>& one)
+{
+    if (nullptr == one) {
+        return;
+    }
+    one->Join(JOIN_AFTER_MS);
+    Boolean alive = false;
+    one->IsAlive(alive);
+    if (alive) {
+        gThreadsLeftRunning++;
+    }
+}
 
 static AutoPtr<Thread> StartedOne(
     /* [in] */ std::function<void()> body)
@@ -446,7 +476,7 @@ static void RoundOverTheQueues(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     Long putIn = (Long)PRODUCERS * number;
     found.putInQueues += putIn;
@@ -594,7 +624,7 @@ static void RoundOverTheLocks(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
 
     if (atOnce.load() > 1) {
@@ -654,7 +684,7 @@ static void RoundOverTheAtomics(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
 
     Long expected = (Long)threads * number;
@@ -740,7 +770,7 @@ static void RoundOverTheCopiesAndTheKeys(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
 
     Integer size = 0;
@@ -824,7 +854,7 @@ static void RoundOverTheMeetings(
             found.lostFromMeetings++;
         }
         for (AutoPtr<Thread>& one : all) {
-            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+            WaitForOne(one);
         }
         all.clear();
         Long left = -1;
@@ -860,7 +890,7 @@ static void RoundOverTheMeetings(
             }));
         }
         for (AutoPtr<Thread>& one : all) {
-            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+            WaitForOne(one);
         }
         all.clear();
         Boolean broken = true;
@@ -915,7 +945,7 @@ static void RoundOverTheMeetings(
             }));
         }
         for (AutoPtr<Thread>& one : all) {
-            if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+            WaitForOne(one);
         }
         all.clear();
         found.metInMeetings += handed.load();
@@ -986,7 +1016,7 @@ static void RoundOverTheMaps(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     all.clear();
 
@@ -1020,7 +1050,7 @@ static void RoundOverTheMaps(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     all.clear();
 
@@ -1056,7 +1086,7 @@ static void RoundOverTheMaps(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     all.clear();
 
@@ -1175,7 +1205,7 @@ static void RoundOverTheWaysInAndDown(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     all.clear();
 
@@ -1201,7 +1231,7 @@ static void RoundOverTheWaysInAndDown(
         }));
     }
     for (AutoPtr<Thread>& one : all) {
-        if (nullptr != one) { one->Join(JOIN_AFTER_MS); }
+        WaitForOne(one);
     }
     all.clear();
     if (rounds.load() != (Long)threads * ROUNDS) {
@@ -1389,6 +1419,7 @@ ECode Main(Array<String>& args)
     fprintf(stderr, "  lost from maps %ld\n", found.lostFromMaps.load());
     fprintf(stderr, "  not let through %ld\n", found.notLetThrough.load());
     fprintf(stderr, "  bodies not run %ld\n", found.bodiesNotRun.load());
+    fprintf(stderr, "  threads left running %ld\n", gThreadsLeftRunning.load());
     fprintf(stderr, "  %s\\n", 0 == broken ? "nothing was lost"
             : "something came back other than it had to");
 
