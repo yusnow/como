@@ -79,6 +79,13 @@
 #include "como.util.concurrent.atomic.ILongAdder.h"
 #include "como.util.concurrent.locks.CReentrantLock.h"
 #include "como.util.concurrent.locks.ILock.h"
+#include "como.util.concurrent.CConcurrentLinkedDeque.h"
+#include "como.util.concurrent.CConcurrentLinkedQueue.h"
+#include "como.util.concurrent.CConcurrentSkipListSet.h"
+#include "como.util.concurrent.CPriorityBlockingQueue.h"
+#include "como.util.concurrent.IConcurrentLinkedDeque.h"
+#include "como.util.concurrent.IConcurrentLinkedQueue.h"
+#include "como.util.concurrent.IConcurrentSkipListSet.h"
 #include <comosp.h>
 
 #include <atomic>
@@ -109,8 +116,18 @@ using como::util::concurrent::CCopyOnWriteArrayList;
 using como::util::concurrent::CCountDownLatch;
 using como::util::concurrent::CCyclicBarrier;
 using como::util::concurrent::CExchanger;
+using como::util::concurrent::CConcurrentLinkedDeque;
+using como::util::concurrent::CConcurrentLinkedQueue;
 using como::util::concurrent::CConcurrentSkipListMap;
+using como::util::concurrent::CConcurrentSkipListSet;
 using como::util::concurrent::CExecutors;
+using como::util::concurrent::CPriorityBlockingQueue;
+using como::util::concurrent::IConcurrentLinkedDeque;
+using como::util::concurrent::IConcurrentLinkedQueue;
+using como::util::concurrent::IConcurrentSkipListSet;
+using como::util::concurrent::IID_IConcurrentLinkedDeque;
+using como::util::concurrent::IID_IConcurrentLinkedQueue;
+using como::util::concurrent::IID_IConcurrentSkipListSet;
 using como::util::concurrent::CLinkedBlockingQueue;
 using como::util::concurrent::atomic::CLongAdder;
 using como::util::concurrent::CSemaphore;
@@ -335,6 +352,17 @@ struct WhatWasFound
     std::atomic<Long> lostFromMaps;
     std::atomic<Long> notLetThrough;
     std::atomic<Long> bodiesNotRun;
+    // A ledger beside the counts: which of the meeting sites a lost meeting
+    // came from, so a count that is not nothing says where to look.
+    std::atomic<Long> lostLatchAwait;
+    std::atomic<Long> lostLatchCount;
+    std::atomic<Long> lostBarrierAwait;
+    std::atomic<Long> lostBarrierBroken;
+    std::atomic<Long> lostExchanger;
+    std::atomic<Long> lostFromChains;
+    std::atomic<Long> handedTwice;
+    std::atomic<Long> sizeSaidOtherwise;
+    std::atomic<Long> outOfOrder;
 
     WhatWasFound()
         : putInQueues(0)
@@ -349,6 +377,15 @@ struct WhatWasFound
         , lostFromMaps(0)
         , notLetThrough(0)
         , bodiesNotRun(0)
+        , lostLatchAwait(0)
+        , lostLatchCount(0)
+        , lostBarrierAwait(0)
+        , lostBarrierBroken(0)
+        , lostExchanger(0)
+        , lostFromChains(0)
+        , handedTwice(0)
+        , sizeSaidOtherwise(0)
+        , outOfOrder(0)
     {}
 };
 
@@ -852,6 +889,7 @@ static void RoundOverTheMeetings(
         ECode ecL = latch->Await(PATIENCE, millis, &opened);
         if (FAILED(ecL) || !opened) {
             found.lostFromMeetings++;
+            found.lostLatchAwait++;
         }
         for (AutoPtr<Thread>& one : all) {
             WaitForOne(one);
@@ -861,6 +899,7 @@ static void RoundOverTheMeetings(
         latch->GetCount(left);
         if (0 != left) {
             found.lostFromMeetings++;
+            found.lostLatchCount++;
         }
         found.metInMeetings += counted.load();
     }
@@ -883,6 +922,7 @@ static void RoundOverTheMeetings(
                     ECode ecB = barrier->Await(PATIENCE, millis, index);
                     if (FAILED(ecB)) {
                         found.lostFromMeetings++;
+                        found.lostBarrierAwait++;
                         continue;
                     }
                     rounds++;
@@ -897,6 +937,7 @@ static void RoundOverTheMeetings(
         barrier->IsBroken(broken);
         if (broken) {
             found.lostFromMeetings++;
+            found.lostBarrierBroken++;
         }
         found.metInMeetings += rounds.load();
     }
@@ -938,6 +979,7 @@ static void RoundOverTheMeetings(
                         // A turn was taken and the meeting did not happen:
                         // what was brought was not handed to anybody.
                         found.lostFromMeetings++;
+                        found.lostExchanger++;
                         break;
                     }
                     handed++;
@@ -949,6 +991,306 @@ static void RoundOverTheMeetings(
         }
         all.clear();
         found.metInMeetings += handed.load();
+    }
+}
+
+//-------------------------------------------------------------------------
+/**
+ * A round over the things no other round here asks about: the two chains, a
+ * queue that hands out at the head and a deque that hands out at both ends,
+ * the two that keep what they hold in order, a map and a set, and the queue
+ * that hands out the smallest first.
+ *
+ * Every thing handed in boxes a number of its own, so one that comes out
+ * twice is seen, and so is one that never comes out at all. What has to
+ * hold in all of them: nothing handed in is lost, nothing comes out twice,
+ * what is left when the threads are gone is what the count says is left, and
+ * the queue that hands out the smallest first does hand out the smallest
+ * first.
+ */
+static void RoundOverTheChains(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    const Integer total = threads * number;
+
+    // The queue: in at the tail, out at the head.
+    {
+        AutoPtr<IConcurrentLinkedQueue> queue;
+        if (FAILED(CConcurrentLinkedQueue::New(IID_IConcurrentLinkedQueue,
+                (IInterface**)&queue)) || nullptr == queue) {
+            found.callsRefused++;
+            return;
+        }
+
+        std::vector<std::atomic<Boolean>> seen((size_t)total);
+        for (Integer i = 0; i < total; i++) {
+            seen[(size_t)i].store(false);
+        }
+        std::atomic<Long> handedIn(0);
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&queue, &handedIn, number, i] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(i * number + j, IID_IInteger,
+                            (IInterface**)&thing);
+                    if (FAILED(queue->Offer(thing, nullptr))) {
+                        return;
+                    }
+                    handedIn++;
+                }
+            }));
+        }
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&queue, &seen, &taken, &handedIn, total,
+                    &found] {
+                while (true) {
+                    AutoPtr<IInterface> head;
+                    if (FAILED(queue->Poll(head))) {
+                        break;
+                    }
+                    if (nullptr == head.Get()) {
+                        // Empty, and everything that is going to be handed in
+                        // has been handed in: there is nothing to wait for.
+                        if (handedIn.load() >= (Long)total) {
+                            break;
+                        }
+                        std::this_thread::yield();
+                        continue;
+                    }
+                    AutoPtr<IInteger> asNumber = IInteger::Probe(head);
+                    Integer value = -1;
+                    if (nullptr == asNumber
+                            || FAILED(asNumber->GetValue(value))) {
+                        found.handedTwice++;
+                        continue;
+                    }
+                    if (value < 0 || value >= total) {
+                        found.handedTwice++;
+                        continue;
+                    }
+                    if (seen[(size_t)value].exchange(true)) {
+                        found.handedTwice++;
+                    }
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        all.clear();
+
+        if (taken.load() != (Long)total) {
+            found.lostFromChains += (Long)total - taken.load();
+        }
+        Integer left = -1;
+        queue->GetSize(left);
+        if (left != total - (Integer)taken.load()) {
+            found.sizeSaidOtherwise++;
+        }
+    }
+
+    // The deque: in at both ends and out at both ends.
+    {
+        AutoPtr<IConcurrentLinkedDeque> bothEnds;
+        if (FAILED(CConcurrentLinkedDeque::New(IID_IConcurrentLinkedDeque,
+                (IInterface**)&bothEnds)) || nullptr == bothEnds) {
+            found.callsRefused++;
+            return;
+        }
+
+        std::vector<std::atomic<Boolean>> seen((size_t)total);
+        for (Integer i = 0; i < total; i++) {
+            seen[(size_t)i].store(false);
+        }
+        std::atomic<Long> handedIn(0);
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&bothEnds, &handedIn, number, i] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(i * number + j, IID_IInteger,
+                            (IInterface**)&thing);
+                    ECode ec = (0 == (j & 1)) ? bothEnds->AddLast(thing)
+                            : bothEnds->AddFirst(thing);
+                    if (FAILED(ec)) {
+                        return;
+                    }
+                    handedIn++;
+                }
+            }));
+        }
+        for (Integer i = 0; i < threads; i++) {
+            const Boolean fromTheFront = (0 == (i & 1));
+            all.push_back(StartedOne([&bothEnds, &seen, &taken, &handedIn,
+                    total, fromTheFront, &found] {
+                while (true) {
+                    AutoPtr<IInterface> thing;
+                    ECode ec = fromTheFront ? bothEnds->PollFirst(thing)
+                            : bothEnds->PollLast(thing);
+                    if (FAILED(ec)) {
+                        break;
+                    }
+                    if (nullptr == thing.Get()) {
+                        if (handedIn.load() >= (Long)total) {
+                            break;
+                        }
+                        std::this_thread::yield();
+                        continue;
+                    }
+                    AutoPtr<IInteger> asNumber = IInteger::Probe(thing);
+                    Integer value = -1;
+                    if (nullptr == asNumber
+                            || FAILED(asNumber->GetValue(value))) {
+                        found.handedTwice++;
+                        continue;
+                    }
+                    if (value < 0 || value >= total) {
+                        found.handedTwice++;
+                        continue;
+                    }
+                    if (seen[(size_t)value].exchange(true)) {
+                        found.handedTwice++;
+                    }
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        all.clear();
+
+        if (taken.load() != (Long)total) {
+            found.lostFromChains += (Long)total - taken.load();
+        }
+        Integer left = -1;
+        bothEnds->GetSize(left);
+        if (left != total - (Integer)taken.load()) {
+            found.sizeSaidOtherwise++;
+        }
+    }
+
+    // The map that keeps its keys in order, and the set that is made of it.
+    {
+        AutoPtr<IConcurrentSkipListMap> map;
+        if (FAILED(CConcurrentSkipListMap::New(IID_IConcurrentSkipListMap,
+                (IInterface**)&map)) || nullptr == map) {
+            found.callsRefused++;
+            return;
+        }
+        AutoPtr<IConcurrentSkipListSet> set;
+        if (FAILED(CConcurrentSkipListSet::New(IID_IConcurrentSkipListSet,
+                (IInterface**)&set)) || nullptr == set) {
+            found.callsRefused++;
+            return;
+        }
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&map, &set, number, i] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(i * number + j, IID_IInteger,
+                            (IInterface**)&thing);
+                    AutoPtr<IInterface> prev;
+                    map->Put(thing, thing, prev);
+                    set->Add(thing, nullptr);
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        all.clear();
+
+        Integer mapSize = -1;
+        map->GetSize(mapSize);
+        if (mapSize != total) {
+            found.sizeSaidOtherwise++;
+        }
+        Integer setSize = -1;
+        set->GetSize(setSize);
+        if (setSize != total) {
+            found.sizeSaidOtherwise++;
+        }
+        for (Integer i = 0; i < total; i++) {
+            AutoPtr<IInterface> key;
+            CInteger::New(i, IID_IInteger, (IInterface**)&key);
+            Boolean there = false;
+            if (FAILED(map->ContainsKey(key, there)) || !there) {
+                found.lostFromChains++;
+            }
+            Boolean inIt = false;
+            if (FAILED(set->Contains(key, inIt)) || !inIt) {
+                found.lostFromChains++;
+            }
+        }
+    }
+
+    // The queue that hands out the smallest first. Everything is put in
+    // before anything is taken out: what makes this one right is the order
+    // it comes out in, and that order is one order only when nothing is
+    // being handed in at the same time.
+    {
+        AutoPtr<IBlockingQueue> queue;
+        if (FAILED(CPriorityBlockingQueue::New(IID_IBlockingQueue,
+                (IInterface**)&queue)) || nullptr == queue) {
+            found.callsRefused++;
+            return;
+        }
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&queue, number, i, total] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    // Handed in from the largest down, on purpose.
+                    CInteger::New(total - 1 - (i * number + j), IID_IInteger,
+                            (IInterface**)&thing);
+                    IQueue::Probe(queue.Get())->Offer(thing, nullptr);
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        all.clear();
+
+        AutoPtr<ITimeUnit> millis;
+        CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+                (IInterface**)&millis);
+
+        Integer last = -1;
+        Integer takenOut = 0;
+        while (true) {
+            AutoPtr<IInterface> head;
+            ECode ec = queue->Poll(200, millis, head);
+            if (FAILED(ec) || nullptr == head.Get()) {
+                break;
+            }
+            AutoPtr<IInteger> asNumber = IInteger::Probe(head);
+            Integer value = -1;
+            if (nullptr == asNumber || FAILED(asNumber->GetValue(value))) {
+                found.handedTwice++;
+                break;
+            }
+            if (takenOut > 0 && value < last) {
+                found.outOfOrder++;
+            }
+            last = value;
+            takenOut++;
+        }
+        if (takenOut != total) {
+            found.lostFromChains += (Long)(total - takenOut);
+        }
     }
 }
 
@@ -1370,6 +1712,7 @@ ECode Main(Array<String>& args)
         RoundOverTheAtomics(asked.threads, number, found);
         RoundOverTheCopiesAndTheKeys(asked.threads, number, found);
         RoundOverTheMeetings(asked.threads, number / 8 + 1, found);
+        RoundOverTheChains(asked.threads, number / 2 + 1, found);
         RoundOverTheMaps(asked.threads, number, found);
         RoundOverTheWaysInAndDown(asked.threads, number, found);
         RoundOverThePoolsAndTheirEnds(asked.threads, number / 4 + 1, found);
@@ -1394,6 +1737,15 @@ ECode Main(Array<String>& args)
                     found.callsRefused.load(),
                     using_.rssKB, using_.heapHeldKB, using_.heapFreeKB,
                     using_.threads);
+            fprintf(stderr,
+                    "    ledger: latch await %ld / count %ld, barrier await %ld"
+                    " / broken %ld, exchanger %ld, chains lost %ld / twice %ld"
+                    " / size %ld / order %ld\\n",
+                    found.lostLatchAwait.load(), found.lostLatchCount.load(),
+                    found.lostBarrierAwait.load(), found.lostBarrierBroken.load(),
+                    found.lostExchanger.load(), found.lostFromChains.load(),
+                    found.handedTwice.load(), found.sizeSaidOtherwise.load(),
+                    found.outOfOrder.load());
             fflush(stderr);
             nextSay = now + std::chrono::seconds(10);
         }
@@ -1404,6 +1756,8 @@ ECode Main(Array<String>& args)
             + found.lostFromMeetings.load()
             + found.lostFromMaps.load() + found.notLetThrough.load()
             + found.bodiesNotRun.load()
+            + found.lostFromChains.load() + found.handedTwice.load()
+            + found.sizeSaidOtherwise.load() + found.outOfOrder.load()
             + found.callsRefused.load();
 
     fprintf(stderr, "\\ncomoConcurrentSoak: over\\n");
@@ -1419,6 +1773,15 @@ ECode Main(Array<String>& args)
     fprintf(stderr, "  lost from maps %ld\n", found.lostFromMaps.load());
     fprintf(stderr, "  not let through %ld\n", found.notLetThrough.load());
     fprintf(stderr, "  bodies not run %ld\n", found.bodiesNotRun.load());
+    fprintf(stderr, "  ledger: latch await %ld / count %ld, barrier await %ld"
+            " / broken %ld, exchanger %ld\n",
+            found.lostLatchAwait.load(), found.lostLatchCount.load(),
+            found.lostBarrierAwait.load(), found.lostBarrierBroken.load(),
+            found.lostExchanger.load());
+    fprintf(stderr, "  lost from chains %ld, handed out twice %ld,"
+            " count said otherwise %ld, out of order %ld\n",
+            found.lostFromChains.load(), found.handedTwice.load(),
+            found.sizeSaidOtherwise.load(), found.outOfOrder.load());
     fprintf(stderr, "  threads left running %ld\n", gThreadsLeftRunning.load());
     fprintf(stderr, "  %s\\n", 0 == broken ? "nothing was lost"
             : "something came back other than it had to");
