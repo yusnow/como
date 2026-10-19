@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "coredef.h"
+#include <mutex>
 #include "como/core/AutoLock.h"
 #include "como/core/CoreUtils.h"
 #include "como/core/CThreadLocal.h"
@@ -72,6 +73,22 @@ namespace io {
 namespace charset {
 
 VOLATILE AutoPtr<IMapEntry> Charset::sCache1;
+
+//-------------------------------------------------------------------------
+// What the one name kept on its own is kept behind.
+//
+// Getting the entry out of that field is two steps: the pointer is read
+// first and a reference is added to what it points at afterwards. Writing
+// over the field lets go of what was in it, and for the entry in it that
+// is the last reference there is, so a thread still between those two
+// steps would be handed an entry that is already gone. Both the read and
+// the writing over are done under this lock, which is what makes the two
+// steps one. It is not the lock over the whole cache: that one is held
+// while names are looked up and put in, and this field is read for the
+// sake of not having to go that far.
+//-------------------------------------------------------------------------
+static std::mutex sCache1Lock;
+
 AutoPtr<ICharset> Charset::sDefaultCharset;
 SyncObject Charset::sLock;
 
@@ -168,7 +185,10 @@ void Charset::Cache(
     AutoPtr<IMapEntry> entry;
     CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry,
                                (IInterface**)&entry);
-    VOLATILE_SET(sCache1, entry);
+    {
+        std::lock_guard<std::mutex> held(sCache1Lock);
+        VOLATILE_SET(sCache1, entry);
+    }
 }
 
 AutoPtr<IIterator> Charset::GetProviders()
@@ -363,15 +383,21 @@ ECode Charset::Lookup(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    VOLATILE_GET(AutoPtr<IMapEntry> cached, sCache1);
-    if (nullptr != cached) {
-        AutoPtr<IInterface> k;
-        cached->GetKey(k);
-        if (charsetName.Equals(CoreUtils::Unbox(ICharSequence::Probe(k)))) {
-            AutoPtr<IInterface> v;
-            ECode ec = cached->GetValue(v);
-            cs = std::move(v);
-            return ec;
+    {
+        // Not VOLATILE_GET: what is wanted here is the whole of the two
+        // steps it takes to get the entry out of the field, and the lock
+        // is what makes them one.
+        std::lock_guard<std::mutex> held(sCache1Lock);
+        AutoPtr<IMapEntry> cached = sCache1;
+        if (nullptr != cached) {
+            AutoPtr<IInterface> k;
+            cached->GetKey(k);
+            if (charsetName.Equals(CoreUtils::Unbox(ICharSequence::Probe(k)))) {
+                AutoPtr<IInterface> v;
+                ECode ec = cached->GetValue(v);
+                cs = std::move(v);
+                return ec;
+            }
         }
     }
     return Lookup2(charsetName, cs);
@@ -392,7 +418,10 @@ ECode Charset::Lookup2(
             AutoPtr<IMapEntry> entry;
             CSimpleImmutableEntry::New(CoreUtils::Box(charsetName), cs, IID_IMapEntry,
                                        (IInterface**)&entry);
-            VOLATILE_SET(sCache1, entry);
+            {
+                std::lock_guard<std::mutex> held(sCache1Lock);
+                VOLATILE_SET(sCache1, entry);
+            }
             return NOERROR;
         }
     }
