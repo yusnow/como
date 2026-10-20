@@ -19,6 +19,7 @@
 #include "como/util/concurrent/Helpers.h"
 #include "como/util/concurrent/ConcurrentLinkedQueue.h"
 #include "como.util.IIterator.h"
+#include <thread>
 
 using como::io::IID_ISerializable;
 
@@ -39,16 +40,54 @@ ConcurrentLinkedQueue::Limbo& ConcurrentLinkedQueue::TheLimbo()
     return *theOnlyOne;
 }
 
+namespace {
+/**
+ * Set on the thread that is inside Reclaim with the flag up. It is what lets
+ * that thread walk into the stretch while it is harvesting: what it is
+ * letting go of can have destructors, and a destructor is free to come back
+ * to a queue.
+ */
+thread_local Boolean gTheHarvestIsThisThreads = false;
+}
+
 ConcurrentLinkedQueue::ReadGuard::ReadGuard()
+    : counted(false)
 {
     Limbo& limbo = TheLimbo();
-    limbo.readerCount.fetch_add(1, std::memory_order_acquire);
+    for (;;) {
+        Long seen = limbo.state.load(std::memory_order_acquire);
+        if (0 != (seen & Limbo::Harvesting)) {
+            if (gTheHarvestIsThisThreads) {
+                /**
+                 * The harvest is this thread's own, and whatever is being let
+                 * go of down there can have a destructor that comes back to a
+                 * queue. A guard that stood still here would never be
+                 * answered, because the thread that could answer it is this
+                 * one. Nobody else can walk in while the flag is up, and this
+                 * thread is not going to be walking beside itself, so the
+                 * count has nothing left to say.
+                 */
+                return;
+            }
+            std::this_thread::yield();
+            continue;
+        }
+        if (limbo.state.compare_exchange_weak(seen, seen + 1,
+                                              std::memory_order_acq_rel,
+                                              std::memory_order_acquire)) {
+            counted = true;
+            return;
+        }
+        // compare_exchange has put the word it found back into `seen`.
+    }
 }
 
 ConcurrentLinkedQueue::ReadGuard::~ReadGuard()
 {
     Limbo& limbo = TheLimbo();
-    limbo.readerCount.fetch_sub(1, std::memory_order_release);
+    if (counted) {
+        limbo.state.fetch_sub(1, std::memory_order_acq_rel);
+    }
     if (limbo.anyWaiting.load(std::memory_order_acquire)) {
         Reclaim();
     }
@@ -57,26 +96,62 @@ ConcurrentLinkedQueue::ReadGuard::~ReadGuard()
 void ConcurrentLinkedQueue::Reclaim()
 {
     Limbo& limbo = TheLimbo();
-
-    /**
-     * A harvest is only done at a moment when nothing at all is being read.
-     * Being due never goes away again once it has happened: what was retired
-     * before the epoch last moved stays older than the epoch for good, so a
-     * harvest done while somebody is in his guard hands whatever he has just
-     * read out of the structure - and nothing but read out - to whoever
-     * comes next. Whoever finds somebody still reading leaves the lot in the
-     * limbo; the last one out empties it.
-     */
-    if (0 != limbo.readerCount.load(std::memory_order_acquire)) {
-        limbo.anyWaiting.store(true, std::memory_order_release);
+    if (! limbo.anyWaiting.load(std::memory_order_acquire)) {
         return;
     }
 
-    const Long epoch = limbo.quietEpoch.load(std::memory_order_acquire);
+    /**
+     * Being due never goes away again once it has happened: what was retired
+     * before the epoch last moved stays older than the epoch for good.
+     * Moving the epoch on lets nothing go by itself - it only says that a
+     * moment at which nobody was inside the stretch has passed, and every
+     * entry retired before it is old enough to be let go of at the next such
+     * moment. So it needs no quietness of its own, and is done here where
+     * nobody is held up.
+     */
+    const Long epoch = limbo.quietEpoch.fetch_add(1, std::memory_order_acq_rel) + 1;
+
+    /**
+     * A harvest lets go for good, so it may only run while nobody can be
+     * inside the stretch - and that has to hold for the whole of it, not
+     * merely at the head of it. Counting alone cannot arrange that: the
+     * count would be read here and the entries let go of further down, and
+     * a reader walking in between would stand there holding nothing but a
+     * pointer to one of them, watching it go. The flag is what shuts the
+     * stretch; see the note on Limbo. Nothing is shut, and no reader is held
+     * up, unless there is something old enough to let go of.
+     */
+    if (limbo.oldestEpoch.load(std::memory_order_acquire) >= epoch) {
+        return;
+    }
+    Long seen = limbo.state.load(std::memory_order_acquire);
+    if (0 != (seen & Limbo::NoHarvest)) {
+        // Somebody is inside the stretch, or another harvest is going on.
+        // The lot stays where it is; the thread that walks out last - or the
+        // harvest that is already going on - takes it.
+        limbo.anyWaiting.store(true, std::memory_order_release);
+        return;
+    }
+    if (0 == limbo.state.compare_exchange_strong(seen,
+                                                 seen | Limbo::Harvesting,
+                                                 std::memory_order_acq_rel,
+                                                 std::memory_order_acquire)) {
+        // A reader walked in between the word above and this exchange, or
+        // another harvest got there first. Either way the harvest comes round
+        // again: the reader that walked in will call it on its way out.
+        return;
+    }
+
+    gTheHarvestIsThisThreads = true;
     std::vector<Node*> dueNodes;
     std::vector<IInterface*> dueThings;
     {
         std::lock_guard<std::mutex> held(limbo.guardian);
+
+        /**
+         * Both lists are retired in the order they are made, so their epochs
+         * never go down, and this stops at the first one still too young.
+         */
         size_t read = 0, kept = 0;
         for (; read < limbo.nodes.size(); read++) {
             if (limbo.nodes[read].first < epoch) {
@@ -96,11 +171,21 @@ void ConcurrentLinkedQueue::Reclaim()
             }
         }
         limbo.things.resize(kept);
+
+        Long oldest = Limbo::NoEpoch;
+        for (size_t k = 0; k < limbo.nodes.size(); k++) {
+            if (limbo.nodes[k].first < oldest) {
+                oldest = limbo.nodes[k].first;
+            }
+        }
+        for (size_t k = 0; k < limbo.things.size(); k++) {
+            if (limbo.things[k].first < oldest) {
+                oldest = limbo.things[k].first;
+            }
+        }
+        limbo.oldestEpoch.store(oldest, std::memory_order_release);
         if (limbo.nodes.empty() && limbo.things.empty()) {
             limbo.anyWaiting.store(false, std::memory_order_release);
-        }
-        if (0 == limbo.readerCount.load(std::memory_order_acquire)) {
-            limbo.quietEpoch.store(epoch + 1, std::memory_order_release);
         }
     }
     for (size_t i = 0; i < dueNodes.size(); i++) {
@@ -109,6 +194,11 @@ void ConcurrentLinkedQueue::Reclaim()
     for (size_t i = 0; i < dueThings.size(); i++) {
         REFCOUNT_RELEASE(dueThings[i]);
     }
+    // Only now may a reader walk in. Everything that has just been let go of
+    // was already out of every slot when it came here, so a reader that
+    // comes now cannot come by it - see the note on Limbo.
+    limbo.state.fetch_and(Limbo::NoHarvest, std::memory_order_release);
+    gTheHarvestIsThisThreads = false;
 }
 
 void ConcurrentLinkedQueue::HandOver(
@@ -125,6 +215,16 @@ void ConcurrentLinkedQueue::HandOver(
     {
         std::lock_guard<std::mutex> held(limbo.guardian);
         limbo.nodes.push_back(std::make_pair(epoch, former));
+    }
+    /**
+     * What the harvest looks at to see whether anything is old enough to let
+     * go of. A push that loses this race can only leave it too new, which
+     * makes the harvest wait one round longer than it had to - and the round
+     * after it the epoch has moved on past it anyway.
+     */
+    Long wasOldest = limbo.oldestEpoch.load(std::memory_order_relaxed);
+    if (epoch < wasOldest) {
+        limbo.oldestEpoch.store(epoch, std::memory_order_relaxed);
     }
     limbo.anyWaiting.store(true, std::memory_order_release);
     Reclaim();
@@ -144,6 +244,16 @@ void ConcurrentLinkedQueue::HandOver(
     {
         std::lock_guard<std::mutex> held(limbo.guardian);
         limbo.things.push_back(std::make_pair(epoch, former));
+    }
+    /**
+     * What the harvest looks at to see whether anything is old enough to let
+     * go of. A push that loses this race can only leave it too new, which
+     * makes the harvest wait one round longer than it had to - and the round
+     * after it the epoch has moved on past it anyway.
+     */
+    Long wasOldest = limbo.oldestEpoch.load(std::memory_order_relaxed);
+    if (epoch < wasOldest) {
+        limbo.oldestEpoch.store(epoch, std::memory_order_relaxed);
     }
     limbo.anyWaiting.store(true, std::memory_order_release);
     Reclaim();

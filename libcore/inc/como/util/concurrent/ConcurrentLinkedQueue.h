@@ -204,16 +204,44 @@ private:
      */
     struct Limbo
     {
-        std::atomic<Long> readerCount;
+        /**
+         * How many threads are inside the stretch between reading a pointer
+         * out of the chain and adding a reference to it, and whether a
+         * harvest is going on, are kept in the one word. Counting on its own
+         * cannot arrange what the note above asks for: the count would be
+         * read at the head of a harvest and the entries let go of further
+         * down, and a reader walking in between would stand there holding
+         * nothing but a pointer to one of them. One word closes that - a
+         * reader is let in only while the flag is down, a harvest begins
+         * only while the count stands at zero, and so the two can never hold
+         * at the same time. Winning that exchange is what says no reader can
+         * walk in, and none does until the flag is taken down again.
+         */
+        enum : Long
+        {
+            Harvesting = 1LL << 62,
+            NoHarvest = ~Harvesting,
+            NoEpoch = 0x7FFFFFFFFFFFFFFFLL
+        };
+
+        std::atomic<Long> state;
         std::atomic<Long> quietEpoch;
+        /**
+         * The youngest epoch still waiting here, or NoEpoch when both lists
+         * are empty. A harvest reads it to see whether shutting the stretch
+         * would have anything at all to let go of - which is most of what
+         * keeps the readers from being held up in vain.
+         */
+        std::atomic<Long> oldestEpoch;
         std::atomic<Boolean> anyWaiting;
         std::mutex guardian;
         std::vector<std::pair<Long, Node*>> nodes;
         std::vector<std::pair<Long, IInterface*>> things;
 
         Limbo()
-            : readerCount(0)
+            : state(0)
             , quietEpoch(0)
+            , oldestEpoch(NoEpoch)
             , anyWaiting(false)
         {}
     };
@@ -229,6 +257,10 @@ private:
         ReadGuard();
 
         ~ReadGuard();
+
+    private:
+        /** Whether this one was let into the count, or waved through. */
+        Boolean counted;
     };
 
     static void HandOver(
