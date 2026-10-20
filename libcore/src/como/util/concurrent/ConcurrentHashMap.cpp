@@ -35,6 +35,7 @@
 #include <comolog.h>
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 #if defined(__SANITIZE_ADDRESS__)
@@ -600,16 +601,44 @@ struct TableLedgerBoot
 
 struct NodeLimbo
 {
-    std::atomic<Long> readerCount;
+    /**
+     * How many threads are inside that stretch, and whether a harvest is
+     * going on, are kept in the one word. Counting on its own cannot
+     * arrange what the note above asks for: the count would be read at the
+     * head of a harvest and the entries let go of further down, and a
+     * reader walking in between would stand there holding nothing but a
+     * pointer to one of them - which is the very thing this limbo exists
+     * to keep from happening. One word closes that: a reader is let in
+     * only while the flag is down, a harvest begins only while the count
+     * stands at zero, and so the two can never hold at the same time.
+     * Winning that exchange is what says no reader can walk in, and none
+     * does until the flag is taken down again.
+     */
+    enum : Long
+    {
+        Harvesting = 1LL << 62,
+        NoHarvest = ~Harvesting,
+        NoEpoch = 0x7FFFFFFFFFFFFFFFLL
+    };
+
+    std::atomic<Long> state;
     std::atomic<Long> quietEpoch;
+    /**
+     * The youngest epoch still waiting here, or NoEpoch when both lists
+     * are empty. A harvest reads it to see whether shutting the stretch
+     * for a while would have anything at all to let go of - which is most
+     * of what keeps the readers from being held up in vain.
+     */
+    std::atomic<Long> oldestEpoch;
     std::atomic<Boolean> anyWaiting;
     std::mutex guardian;
     std::vector<std::pair<Long, ConcurrentHashMap::Node*>> entries;
     std::vector<std::pair<Long, Array<ConcurrentHashMap::Node*>>> tables;
 
     NodeLimbo()
-        : readerCount(0)
+        : state(0)
         , quietEpoch(0)
+        , oldestEpoch(NoEpoch)
         , anyWaiting(false)
     {}
 };
@@ -623,6 +652,16 @@ NodeLimbo& TheLimbo()
      */
     static NodeLimbo* limbo = new NodeLimbo();
     return *limbo;
+}
+
+namespace {
+/**
+ * Set on the thread that is inside Reclaim with the flag up. It is what
+ * lets that thread walk into the stretch while it is harvesting: what it
+ * is letting go of can have destructors, and a destructor is free to come
+ * back to this map - or to any other that shares this limbo.
+ */
+thread_local Boolean gTheHarvestIsThisThreads = false;
 }
 
 void TakeBack(
@@ -653,11 +692,48 @@ void Reclaim()
     if (! limbo.anyWaiting.load(std::memory_order_relaxed)) {
         return;
     }
-    if (0 != limbo.readerCount.load(std::memory_order_seq_cst)) {
+
+    /**
+     * Being due never goes away again once it has happened: what was
+     * retired before the epoch last moved stays older than the epoch for
+     * good. Moving the epoch on lets nothing go by itself - it only says
+     * that a moment at which nobody was inside the stretch has passed, and
+     * every entry retired before it is old enough to be let go of at the
+     * next such moment. So it needs no quietness of its own, and is done
+     * here where nobody is held up.
+     */
+    const Long now = limbo.quietEpoch.fetch_add(1, std::memory_order_seq_cst) + 1;
+
+    /**
+     * A harvest lets go for good, so it may only run while nobody can be
+     * inside the stretch - and that has to hold for the whole of it, not
+     * merely at the head of it. Counting alone cannot arrange that: the
+     * count would be read here and the entries let go of further down, and
+     * a reader walking in between would stand there holding nothing but a
+     * pointer to one of them, watching it go. The flag is what shuts the
+     * stretch - see the note on NodeLimbo. Nothing is shut, and no reader
+     * is held up, unless there is something old enough to let go of.
+     */
+    if (limbo.oldestEpoch.load(std::memory_order_seq_cst) >= now) {
         return;
     }
-
-    const Long now = limbo.quietEpoch.load(std::memory_order_seq_cst);
+    Long seen = limbo.state.load(std::memory_order_seq_cst);
+    if (0 != (seen & NodeLimbo::NoHarvest)) {
+        // Somebody is inside the stretch, or another harvest is going on.
+        // The lot stays where it is; the thread that walks out last - or
+        // the harvest that is already going on - takes it.
+        return;
+    }
+    if (0 == limbo.state.compare_exchange_strong(seen,
+                                                 seen | NodeLimbo::Harvesting,
+                                                 std::memory_order_seq_cst,
+                                                 std::memory_order_seq_cst)) {
+        // A reader walked in between the word above and this exchange, or
+        // another harvest got there first. Either way the harvest comes
+        // round again.
+        return;
+    }
+    gTheHarvestIsThisThreads = true;
     std::vector<ConcurrentHashMap::Node*> dueNodes;
     std::vector<Array<ConcurrentHashMap::Node*>> dueTables;
     {
@@ -689,6 +765,24 @@ void Reclaim()
                                limbo.tables.begin() + uptoTables);
         }
 
+        /**
+         * The two lists are retired in the order they are made, but two
+         * hands can be in that order at once, so the youngest is looked
+         * for over the whole of what is left rather than taken off the
+         * head of either.
+         */
+        Long youngest = NodeLimbo::NoEpoch;
+        for (size_t k = 0; k < limbo.entries.size(); k++) {
+            if (limbo.entries[k].first < youngest) {
+                youngest = limbo.entries[k].first;
+            }
+        }
+        for (size_t k = 0; k < limbo.tables.size(); k++) {
+            if (limbo.tables[k].first < youngest) {
+                youngest = limbo.tables[k].first;
+            }
+        }
+        limbo.oldestEpoch.store(youngest, std::memory_order_seq_cst);
         if (limbo.entries.empty() && limbo.tables.empty()) {
             limbo.anyWaiting.store(false, std::memory_order_relaxed);
         }
@@ -721,6 +815,13 @@ void Reclaim()
     dueTables.clear();
     --gLegitTableDrop;
 #endif
+    /**
+     * Only now may a reader walk in. Everything that has just been let go
+     * of was already out of every slot when it came here, so a reader that
+     * comes now cannot come by it - see the note on NodeLimbo.
+     */
+    limbo.state.fetch_and(NodeLimbo::NoHarvest, std::memory_order_seq_cst);
+    gTheHarvestIsThisThreads = false;
 }
 
 void Entrust(
@@ -732,6 +833,15 @@ void Entrust(
         std::lock_guard<std::mutex> hold(limbo.guardian);
         limbo.entries.push_back(std::make_pair(seen, node));
         limbo.anyWaiting.store(true, std::memory_order_relaxed);
+        /**
+         * What the harvest looks at to see whether anything is old enough
+         * to let go of. Written with the guardian held, so the youngest
+         * epoch waiting here is kept exactly.
+         */
+        Long wasYoungest = limbo.oldestEpoch.load(std::memory_order_relaxed);
+        if (seen < wasYoungest) {
+            limbo.oldestEpoch.store(seen, std::memory_order_relaxed);
+        }
     }
     Reclaim();
 }
@@ -768,18 +878,60 @@ void HandOverToTheLimbo(
 struct NodeReadGuard
 {
     NodeReadGuard()
+        : counted(false)
     {
-        TheLimbo().readerCount.fetch_add(1, std::memory_order_seq_cst);
+        NodeLimbo& limbo = TheLimbo();
+        for (;;) {
+            Long seen = limbo.state.load(std::memory_order_seq_cst);
+            if (0 != (seen & NodeLimbo::Harvesting)) {
+                if (gTheHarvestIsThisThreads) {
+                    /**
+                     * The harvest is this thread's own, and whatever is
+                     * being let go of down there can have a destructor
+                     * that comes back to a map. A guard that stood still
+                     * here would never be answered, because the thread
+                     * that could answer it is this one. Nobody else can
+                     * walk in while the flag is up, and this thread is not
+                     * going to be walking beside itself, so the count has
+                     * nothing left to say.
+                     */
+                    return;
+                }
+                std::this_thread::yield();
+                continue;
+            }
+            if (limbo.state.compare_exchange_weak(seen, seen + 1,
+                                                  std::memory_order_seq_cst,
+                                                  std::memory_order_seq_cst)) {
+                counted = true;
+                return;
+            }
+            // compare_exchange has put the word it found back into `seen`.
+        }
     }
 
     ~NodeReadGuard()
     {
         NodeLimbo& limbo = TheLimbo();
-        if (limbo.readerCount.fetch_sub(1, std::memory_order_seq_cst) == 1) {
-            limbo.quietEpoch.fetch_add(1, std::memory_order_seq_cst);
+        Long left = 1;
+        if (counted) {
+            left = (limbo.state.fetch_sub(1, std::memory_order_seq_cst)
+                    & NodeLimbo::NoHarvest);
+        }
+        /**
+         * Only the one that walks out last asks for the harvest: while
+         * anybody else is still inside, the flag could not be won anyway,
+         * and the epoch has moved on for the next one to come.
+         */
+        if (0 == left
+                && limbo.anyWaiting.load(std::memory_order_seq_cst)) {
             Reclaim();
         }
     }
+
+private:
+    /** Whether this one was let into the count, or waved through. */
+    Boolean counted;
 };
 
 
@@ -808,6 +960,11 @@ void EntrustTable(
         std::lock_guard<std::mutex> hold(limbo.guardian);
         limbo.tables.push_back(std::make_pair(seen, std::move(table)));
         limbo.anyWaiting.store(true, std::memory_order_relaxed);
+        /** The same, for a table: see the note on Entrust above. */
+        Long wasYoungest = limbo.oldestEpoch.load(std::memory_order_relaxed);
+        if (seen < wasYoungest) {
+            limbo.oldestEpoch.store(seen, std::memory_order_relaxed);
+        }
     }
     Reclaim();
 }
