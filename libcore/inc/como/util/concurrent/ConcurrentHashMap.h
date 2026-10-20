@@ -109,6 +109,10 @@ public:
             /* [in] */ Array<Node*>& tab)
             : Node(MOVED, nullptr, nullptr, nullptr), mNextTable(tab) {}
 
+        // The table it carries is not let go of when this one goes: it is
+        // handed to the limbo, which keeps it until nobody is reading it.
+        ~ForwardingNode();
+
         IInterface* Probe(
             /* [in] */ const InterfaceID& iid) override;
 
@@ -275,6 +279,9 @@ public:
         Integer mLength;
         Integer mIndex;
         Array<Node*> mTab;
+        // What it carries is handed over, not dropped: a table may
+        // still be read by somebody else when this one goes.
+        ~TableStack();
         AutoPtr<TableStack> mNext;
     };
 
@@ -332,6 +339,7 @@ public:
 
     public:
         Array<Node*> mTab;                   // current table; updated if resized
+        ~Traverser();
         AutoPtr<Node> mNext;                 // the next entry to use
         AutoPtr<TableStack> mStack, mSpare;  // to save/restore on ForwardingNodes
         Integer mIndex;                      // index of bin to use next
@@ -753,6 +761,8 @@ public:
         /* [in] */ Integer initialCapacity,
         /* [in] */ Float loadFactor,
         /* [in] */ Integer concurrencyLevel);
+
+    ~ConcurrentHashMap();
 
     ECode GetSize(
         /* [out] */ Integer& size) override;

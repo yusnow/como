@@ -37,6 +37,13 @@
 #include <mutex>
 #include <utility>
 #include <vector>
+#if defined(__SANITIZE_ADDRESS__)
+#include <pthread.h>
+#include <sanitizer/asan_interface.h>
+#include <unordered_map>
+#include <cstdio>
+#include <cstring>
+#endif
 
 using como::core::AutoLock;
 using como::core::CStringBuilder;
@@ -124,6 +131,473 @@ namespace {
  * counter is not zero and the epoch cannot move past the number that was
  * written down when the node was retired here.
  */
+#if defined(__SANITIZE_ADDRESS__)
+/**
+ * A ledger of the tables of this map, kept only in sanitizer builds: every
+ * hand-over, every read, every release through the limbo, with the count as
+ * it stood and the thread that did it. When the sanitizer stops the process
+ * the whole life of the last table touched is printed, so that the one
+ * release too many - the one that lets a table go while somebody still
+ * holds it - can be read straight off the page instead of guessed at.
+ */
+struct TableLedgerEvent
+{
+    int cnt;
+    int expected;
+    const char* op;
+    unsigned long tid;
+};
+
+/**
+ * How each kind of event the probe in comoarray.h reports moves the count
+ * of a buffer. A move of an array from one variable to another and the
+ * plain notes this file makes of its own moves touch nothing. The count
+ * is read after a take and before a drop, which is why the two sides of
+ * the check below are taken in that order.
+ *
+ * Two is not a delta but a fresh start: a buffer that has just been made
+ * stands at one and at nothing else.
+ */
+int DeltaOfOp(
+    /* [in] */ const char* op)
+{
+    if (nullptr != strstr(op, "ctor-alloc")) {
+        return 2;
+    }
+    if ((nullptr != strstr(op, "ctor-copy"))
+            || (nullptr != strstr(op, "asgn-take"))) {
+        return 1;
+    }
+    if ((nullptr != strstr(op, "dtor-rel")) || (nullptr != strstr(op, "dtor-free"))
+            || (nullptr != strstr(op, "asgn-rel")) || (nullptr != strstr(op, "asgn-free"))
+            || (nullptr != strstr(op, "mvasgn-rel"))
+            || (nullptr != strstr(op, "mvasgn-free"))) {
+        return -1;
+    }
+    return 0;
+}
+
+/**
+ * The ledger is made the first time anything asks for it and is never
+ * taken apart: during the static construction of this very library arrays
+ * are already being made (a factory registers itself by creating an
+ * object, metadata is loaded, ...), and the probe can therefore be walked
+ * into before this file's own statics would have been built.
+ */
+struct TableLedger
+{
+    std::mutex mutex;
+    std::unordered_map<void*, std::vector<TableLedgerEvent>> events;
+
+    /**
+     * What the count of each buffer has to be, worked out from the
+     * events themselves. It is one thing to write down the count and
+     * another to be able to say what it should have been: with both, the
+     * one event that takes a count somewhere it cannot have got to on
+     * its own can be named.
+     */
+    std::unordered_map<void*, int> expected;
+};
+
+TableLedger& TheTableLedger()
+{
+    static TableLedger* ledger = new TableLedger();
+    return *ledger;
+}
+
+thread_local void* gLastTableTouched = nullptr;
+thread_local const char* gLastTableOp = "";
+
+/**
+ * Not zero while this thread is letting go of tables along a road the
+ * ledger knows is safe: the limbo's Reclaim (the epoch has said that no
+ * reader is out there any more) and the taking apart of a whole map
+ * (every thread that used it has been joined by then). A release to
+ * nothing along any other road is the one around the epoch, so those are
+ * the ones shouted about.
+ */
+thread_local int gLegitTableDrop = 0;
+
+unsigned long LedgerTid()
+{
+    return (unsigned long)pthread_self();
+}
+
+/**
+ * Whether the ledger and the hands write anything down at all. It is off
+ * unless it is asked for by name: what it writes down is a diagnosis, and
+ * reading a buffer's count is itself a read of that buffer - an instrument
+ * left on becomes the thing that stops the process, and stops it somewhere
+ * other than the thing being looked for. CHM_TABLE_PROBE in the
+ * environment turns the whole of it back on.
+ */
+Boolean TheTableProbeIsOn()
+{
+    static std::atomic<int> answer(-1);
+    int on = answer.load(std::memory_order_relaxed);
+    if (on < 0) {
+        on = (nullptr != getenv("CHM_TABLE_PROBE")) ? 1 : 0;
+        answer.store(on, std::memory_order_relaxed);
+    }
+    return (1 == on);
+}
+
+void* BufferOf(const Array<ConcurrentHashMap::Node*>& table)
+{
+    return (void*)table.GetPayload();
+}
+
+int CountOfTable(void* payload)
+{
+    if (nullptr == payload) {
+        return -1;
+    }
+    SharedBuffer* sb = SharedBuffer::GetBufferFromData(payload);
+    return *(const volatile int*)(const void*)sb;
+}
+
+void MarkLastTable(void* payload, const char* op)
+{
+    gLastTableTouched = payload;
+    gLastTableOp = op;
+}
+
+/**
+ * One line in the life of a buffer: what the count was read as, what it
+ * has to be after this event moves it, who wrote it and on which thread.
+ * The two numbers being told apart is the point of the whole ledger - a
+ * count that stands somewhere it cannot have got to by the moves that
+ * were written down is the release too many, caught in the act instead
+ * of at the other end of a crash.
+ */
+void PushEvent(
+    /* [in] */ void* payload,
+    /* [in] */ int cnt,
+    /* [in] */ int delta,
+    /* [in] */ const char* op)
+{
+    TableLedger& ledger = TheTableLedger();
+    std::lock_guard<std::mutex> hold(ledger.mutex);
+
+    int expected;
+    auto at = ledger.expected.find(payload);
+    if (ledger.expected.end() == at) {
+        /** The first thing written down about a buffer is where it stands. */
+        expected = cnt;
+        ledger.expected[payload] = cnt;
+    }
+    else {
+        expected = at->second;
+    }
+
+    if (2 == delta) {
+        expected = 1;
+        ledger.expected[payload] = 1;
+    }
+    else if (delta > 0) {
+        expected += delta;
+        ledger.expected[payload] = expected;
+    }
+    else {
+        /** The drop happens after the count was read, so it is not in it. */
+        ledger.expected[payload] = expected + delta;
+    }
+
+    std::vector<TableLedgerEvent>& history = ledger.events[payload];
+    TableLedgerEvent ev;
+    ev.cnt = cnt;
+    ev.expected = expected;
+    ev.op = op;
+    ev.tid = LedgerTid();
+    history.push_back(ev);
+
+    if (cnt != expected) {
+        fprintf(stderr, "LEDGER-IMBALANCE %p %s cnt=%d expected=%d tid=%lu\n",
+                payload, op, cnt, expected, LedgerTid());
+    }
+}
+
+void NoteTableEvent(
+    /* [in] */ void* payload,
+    /* [in] */ const char* op)
+{
+    if (nullptr == payload) {
+        return;
+    }
+    if (! TheTableProbeIsOn()) {
+        return;
+    }
+    /**
+     * The count is read here and not by whoever calls: a caller that read
+     * it first would be reading the buffer even when nothing is going to
+     * be written down, and a read of a buffer that is on its way out is
+     * the very thing this instrument exists to point at.
+     */
+    MarkLastTable(payload, op);
+    PushEvent(payload, CountOfTable(payload), 0, op);
+}
+
+void DumpTableLedgerOnDeath()
+{
+    if (! TheTableProbeIsOn()) {
+        return;
+    }
+    void* victim = gLastTableTouched;
+    fprintf(stderr, "LEDGER dying op=%s buf=%p tid=%lu\n",
+            gLastTableOp, victim, LedgerTid());
+    if (nullptr == victim) {
+        return;
+    }
+    TableLedger& ledger = TheTableLedger();
+    std::lock_guard<std::mutex> hold(ledger.mutex);
+    auto it = ledger.events.find(victim);
+    if (ledger.events.end() == it) {
+        fprintf(stderr, "LEDGER no history for %p\n", victim);
+        return;
+    }
+    size_t total = it->second.size();
+    fprintf(stderr, "LEDGER history %zu events\n", total);
+    size_t from = (total > 150) ? (total - 150) : 0;
+    for (size_t k = 0; k < total; k++) {
+        if ((k >= 6) && (k < from)) {
+            continue;
+        }
+        const TableLedgerEvent& ev = it->second[k];
+        fprintf(stderr, "LEDGER %p [%zu] %-13s cnt=%d exp=%d tid=%lu\n",
+                victim, k, ev.op, ev.cnt, ev.expected, ev.tid);
+    }
+}
+
+/**
+ * The strong side of the weak hook in comoarray.h. Every counted move on
+ * every array in this process lands here; the ones about our own tables
+ * are kept, the rest are told apart by one lookup and dropped. A release
+ * that would take a table to nothing OUTSIDE the limbo is the one road
+ * around the epoch, so it is shouted about the moment it happens.
+ */
+/** Told apart by where the definition stands, not by the compiler. */
+void ShoutAboutTheHandsLeftOnIt(void* payload);
+
+extern "C" void ComoArrayProbe(
+    /* [in] */ void* data,
+    /* [in] */ const char* op)
+{
+    if (! TheTableProbeIsOn()) {
+        return;
+    }
+    MarkLastTable(data, op);
+    int cnt = CountOfTable(data);
+    TableLedger& ledger = TheTableLedger();
+    {
+        std::lock_guard<std::mutex> hold(ledger.mutex);
+        auto it = ledger.events.find(data);
+        if (ledger.events.end() == it) {
+            return;
+        }
+    }
+    PushEvent(data, cnt, DeltaOfOp(op), op);
+    if (nullptr != strstr(op, "-free")) {
+        /**
+         * Whatever is still written down against it here is the hand that
+         * was never let go of, or the one that was let go of twice: the
+         * answer to "who was still holding it", which the count alone
+         * could never tell.
+         */
+        ShoutAboutTheHandsLeftOnIt(data);
+    }
+    if ((cnt <= 1) && (nullptr != strstr(op, "-free"))
+            && (0 == gLegitTableDrop)) {
+        /**
+         * The tail of the life is printed here as well: the last eight
+         * events before the fatal one, oldest first, so that the alarm
+         * can be told apart from a crashing run alone.
+         */
+        std::lock_guard<std::mutex> hold(ledger.mutex);
+        std::vector<TableLedgerEvent>& history = ledger.events[data];
+        size_t total = history.size();
+        size_t from = (total > 8) ? (total - 8) : 0;
+        fprintf(stderr, "LEDGER-ALARM %p %s cnt=%d tid=%lu "
+                "(direct free of a table) tail:", data, op, cnt, LedgerTid());
+        for (size_t k = from; k + 1 < total; k++) {
+            fprintf(stderr, " %s/%d", history[k].op, history[k].cnt);
+        }
+        fprintf(stderr, "\n");
+    }
+}
+
+/**
+ * Every life, written out at the end of a run that was not stopped by the
+ * sanitizer. The imbalance check above shouts while it happens, but a
+ * whole run written down can be gone over afterwards with every thread
+ * and every count side by side, which is how the one event that does not
+ * add up is told from the ones around it.
+ */
+/** Told apart by where the definition stands, not by the compiler. */
+void DumpTheHandsLeft(FILE* out);
+
+void DumpEveryTableLife()
+{
+    const char* where = getenv("LEDGER_DUMP");
+    if (nullptr == where) {
+        return;
+    }
+    FILE* out = fopen(where, "w");
+    if (nullptr == out) {
+        return;
+    }
+    TableLedger& ledger = TheTableLedger();
+    std::lock_guard<std::mutex> hold(ledger.mutex);
+    DumpTheHandsLeft(out);
+    for (auto& one : ledger.events) {
+        fprintf(out, "LIFE %p %zu events\n", one.first, one.second.size());
+        for (size_t k = 0; k < one.second.size(); k++) {
+            const TableLedgerEvent& ev = one.second[k];
+            fprintf(out, "%p [%zu] %-13s cnt=%d exp=%d tid=%lu\n",
+                    one.first, k, ev.op, ev.cnt, ev.expected, ev.tid);
+        }
+    }
+    fclose(out);
+}
+
+/**
+ * Who is holding which table.
+ *
+ * A count can only say how many references there are, not whose they are,
+ * and the one thing that has to be known to say a table was let go of too
+ * early is: was anybody still holding it? So every place that takes a
+ * table into its own keeping writes a hand down here, and every place
+ * that lets it go crosses one out. The moment a table is about to be
+ * destroyed, whatever is still written down against it is the answer -
+ * the hand that was never let go of, or the one that was let go of twice.
+ */
+struct HandRegistry
+{
+    std::mutex mutex;
+    std::unordered_map<void*, std::vector<std::pair<unsigned long, const char*>>> hands;
+
+    /** How many of each kind were written down and how many crossed out. */
+    std::unordered_map<const char*, long> noted;
+    std::unordered_map<const char*, long> dropped;
+};
+
+HandRegistry& TheHands()
+{
+    static HandRegistry* registry = new HandRegistry();
+    return *registry;
+}
+
+void NoteHand(
+    /* [in] */ void* payload,
+    /* [in] */ const char* where)
+{
+    if (nullptr == payload) {
+        return;
+    }
+    if (! TheTableProbeIsOn()) {
+        return;
+    }
+    HandRegistry& registry = TheHands();
+    std::lock_guard<std::mutex> hold(registry.mutex);
+    registry.hands[payload].push_back(std::make_pair(LedgerTid(), where));
+    registry.noted[where] += 1;
+}
+
+/**
+ * The whole account of the hands, written at the end: how many of each
+ * kind were written down, how many crossed out, and how many are still
+ * standing. If the account is a true one, what is left over at the end of
+ * a run tells the instrument apart from the thing it is measuring.
+ */
+void DumpTheHandsLeft(
+    /* [in] */ FILE* out)
+{
+    HandRegistry& registry = TheHands();
+    std::lock_guard<std::mutex> hold(registry.mutex);
+    for (auto& one : registry.noted) {
+        fprintf(out, "HANDS %s noted=%ld dropped=%ld\n",
+                one.first, one.second, registry.dropped[one.first]);
+    }
+    size_t left = 0;
+    for (auto& one : registry.hands) {
+        left += one.second.size();
+        for (size_t k = 0; k < one.second.size(); k++) {
+            fprintf(out, "HAND-LEFT %p %s tid=%lu\n",
+                    one.first, one.second[k].second, one.second[k].first);
+        }
+    }
+    fprintf(out, "HANDS-LEFT %zu\n", left);
+}
+
+/**
+ * Written out when a table is destroyed while hands are still down
+ * against it: whose they are, and the whole life of the buffer.
+ */
+void ShoutAboutTheHandsLeftOnIt(
+    /* [in] */ void* payload)
+{
+    HandRegistry& registry = TheHands();
+    std::lock_guard<std::mutex> hold(registry.mutex);
+    auto it = registry.hands.find(payload);
+    if (registry.hands.end() == it) {
+        return;
+    }
+    fprintf(stderr, "FREED-WHILE-HELD %p by tid=%lu, %zu hand(s) still on it:",
+            payload, LedgerTid(), it->second.size());
+    for (size_t k = 0; k < it->second.size(); k++) {
+        fprintf(stderr, " (%s,tid=%lu)", it->second[k].second, it->second[k].first);
+    }
+    fprintf(stderr, "\n");
+}
+
+/**
+ * The kind of hand is named on both sides on purpose: a buffer can be
+ * held by a hand, by a slot of the map, by a forwarding node and by the
+ * limbo all at once, and a drop that crosses one out has to say which,
+ * or it would cross out one of the others instead and the whole account
+ * would be wrong in a way that hides the very thing being looked for.
+ */
+void DropHand(
+    /* [in] */ void* payload,
+    /* [in] */ const char* kind)
+{
+    if (nullptr == payload) {
+        return;
+    }
+    if (! TheTableProbeIsOn()) {
+        return;
+    }
+    HandRegistry& registry = TheHands();
+    std::lock_guard<std::mutex> hold(registry.mutex);
+    registry.dropped[kind] += 1;
+    auto it = registry.hands.find(payload);
+    if (registry.hands.end() == it) {
+        fprintf(stderr, "HAND-GHOST %p %s tid=%lu (a hand that was never written down)\n",
+                payload, kind, LedgerTid());
+        return;
+    }
+    for (size_t k = it->second.size(); k-- > 0;) {
+        if (0 == strcmp(it->second[k].second, kind)) {
+            it->second.erase(it->second.begin() + k);
+            if (it->second.empty()) {
+                registry.hands.erase(it);
+            }
+            return;
+        }
+    }
+    fprintf(stderr, "HAND-STRANGE %p %s tid=%lu (no hand of this kind is on it)\n",
+            payload, kind, LedgerTid());
+}
+
+struct TableLedgerBoot
+{
+    TableLedgerBoot()
+    {
+        __asan_set_death_callback(DumpTableLedgerOnDeath);
+        atexit(DumpEveryTableLife);
+    }
+} gTableLedgerBoot;
+#endif
+
 struct NodeLimbo
 {
     std::atomic<Long> readerCount;
@@ -208,8 +682,34 @@ void Reclaim()
             limbo.anyWaiting.store(false, std::memory_order_relaxed);
         }
     }
+#if defined(__SANITIZE_ADDRESS__)
+    if (TheTableProbeIsOn()) {
+        for (size_t k = 0; k < dueTables.size(); k++) {
+            void* payload = BufferOf(dueTables[k]);
+            int cnt = CountOfTable(payload);
+            NoteTableEvent(payload,
+                           (cnt <= 0) ? "reclaim-zero"
+                                      : ((1 == cnt) ? "reclaim-free" : "reclaim-drop"));
+            /** The limbo is letting go of it, so its hand goes. */
+            DropHand(payload, "limbo");
+        }
+    }
+#endif
     /** Nothing here is let go of while the guardian is held. */
+#if defined(__SANITIZE_ADDRESS__)
+    /**
+     * Everything let go of from here to the end of this function goes
+     * along the epoch-checked road: the tables out of the limbo, the
+     * nodes out of the limbo, and the tables those nodes carry. The
+     * ledger is told so it does not shout about any of them.
+     */
+    ++gLegitTableDrop;
+#endif
     TakeBack(dueNodes);
+#if defined(__SANITIZE_ADDRESS__)
+    dueTables.clear();
+    --gLegitTableDrop;
+#endif
 }
 
 void Entrust(
@@ -238,9 +738,16 @@ void HandOverToTheLimbo(
     if (nullptr == former) {
         return;
     }
+    /**
+     * The caller's own drop happens before the limbo takes it over, not
+     * after: between the Entrust and a drop that follows it, the limbo's
+     * Reclaim can already have let go of what it was given, and a drop
+     * after that lands on memory nobody owns any more. Dropping first
+     * leaves exactly one reference standing, the one the limbo owns.
+     */
     REFCOUNT_ADD(former);
-    Entrust(former);
     REFCOUNT_RELEASE(former);
+    Entrust(former);
 }
 
 /**
@@ -264,20 +771,57 @@ struct NodeReadGuard
     }
 };
 
+
+/**
+ * A real transfer: the reference count does not move at all. Whoever
+ * hands a table in has let go of it by the time this returns, so nothing
+ * of the caller's is subtracted after the limbo may already have let go
+ * of the very same table inside Reclaim - a drop that late, on a count
+ * that might have reached zero here, was the use-after-free of the old
+ * copy-and-drop hand-over.
+ */
 void EntrustTable(
-    /* [in] */ Array<ConcurrentHashMap::Node*> table)
+    /* [in] */ Array<ConcurrentHashMap::Node*>&& table)
 {
     if (table.IsNull()) {
         return;
     }
+#if defined(__SANITIZE_ADDRESS__)
+    NoteTableEvent(BufferOf(table), "entrust");
+    /** From here on it is the limbo that holds it. */
+    NoteHand(BufferOf(table), "limbo");
+#endif
     NodeLimbo& limbo = TheLimbo();
     const Long seen = limbo.quietEpoch.load(std::memory_order_seq_cst);
     {
         std::lock_guard<std::mutex> hold(limbo.guardian);
-        limbo.tables.push_back(std::make_pair(seen, table));
+        limbo.tables.push_back(std::make_pair(seen, std::move(table)));
         limbo.anyWaiting.store(true, std::memory_order_relaxed);
     }
     Reclaim();
+}
+
+
+/**
+ * How many nodes the buffer of this table holds.
+ *
+ * A table is two things standing next to each other: the pointer to its
+ * buffer, and how long it is. They are not written as one, so a read of
+ * the table that lands between the two writes comes away with the
+ * pointer of one table and the length of the other - and an index
+ * worked out from a length that belongs to the longer of the two reads
+ * past the end of the buffer that came with it. What the buffer itself
+ * says it holds is the one length that cannot belong to another buffer,
+ * so it is what the length read beside it is held against.
+ */
+Long HowManyTheBufferHolds(
+    /* [in] */ const Array<ConcurrentHashMap::Node*>& table)
+{
+    if (table.IsNull()) {
+        return 0;
+    }
+    SharedBuffer* sb = SharedBuffer::GetBufferFromData((void*)table.GetPayload());
+    return (Long)(sb->GetCapacity() / sizeof(ConcurrentHashMap::Node*));
 }
 
 /**
@@ -292,10 +836,175 @@ Array<ConcurrentHashMap::Node*> ReadTheTable(
     /* [in] */ const Array<ConcurrentHashMap::Node*>& slot)
 {
     NodeReadGuard guard;
-
-    VOLATILE_GET(Array<ConcurrentHashMap::Node*> answer, slot);
+#if defined(__SANITIZE_ADDRESS__)
+    MarkLastTable((void*)slot.GetPayload(), "read-table");
+#endif
+    /**
+     * Taken again until the length is the one that belongs to the buffer
+     * standing beside it: the swap writes the two halves one after the
+     * other, so a read in between is not a table that was ever in this
+     * map. Neither half of such a read is harmless - the length of the
+     * longer table beside the older buffer reads past its end, and the
+     * length of the older table beside the newer buffer works out an
+     * index that lands in another bucket, so a pair that was put in is
+     * then not found. The count of tries is there so that a length that
+     * never agrees - which would say the two can disagree for another
+     * reason - is answered as it always was rather than keeping the
+     * thread here.
+     */
+    for (Integer taken = 0; taken < 64; taken++) {
+        VOLATILE_GET(Array<ConcurrentHashMap::Node*> answer, slot);
+        if (answer.GetLength() == HowManyTheBufferHolds(answer)) {
+#if defined(__SANITIZE_ADDRESS__)
+            NoteTableEvent(BufferOf(answer), "read-table");
+#endif
+            return answer;
+        }
+    }
+    Array<ConcurrentHashMap::Node*> answer;
+    VOLATILE_GET(answer, slot);
+#if defined(__SANITIZE_ADDRESS__)
+    NoteTableEvent(BufferOf(answer), "read-table");
+#endif
     return answer;
 }
+
+/**
+ * Read the table a forwarding node carries. It is the same short stretch:
+ * the raw buffer is read out of the node before its count is raised, and
+ * the node - and with it that buffer - may be let go of in between. What
+ * keeps it whole is that the node hands the table to the limbo instead of
+ * letting it go, so the guard here has something to hold back.
+ */
+Array<ConcurrentHashMap::Node*> ReadTheNextTableOf(
+    /* [in] */ ConcurrentHashMap::ForwardingNode* fwd)
+{
+    NodeReadGuard guard;
+#if defined(__SANITIZE_ADDRESS__)
+    MarkLastTable((void*)fwd->mNextTable.GetPayload(), "read-next");
+#endif
+    /** The same two halves, read the same way: see ReadTheTable. */
+    for (Integer taken = 0; taken < 64; taken++) {
+        VOLATILE_GET(Array<ConcurrentHashMap::Node*> answer, fwd->mNextTable);
+        if (answer.GetLength() == HowManyTheBufferHolds(answer)) {
+#if defined(__SANITIZE_ADDRESS__)
+            NoteTableEvent(BufferOf(answer), "read-next");
+#endif
+            return answer;
+        }
+    }
+    Array<ConcurrentHashMap::Node*> answer;
+    VOLATILE_GET(answer, fwd->mNextTable);
+#if defined(__SANITIZE_ADDRESS__)
+    NoteTableEvent(BufferOf(answer), "read-next");
+#endif
+    return answer;
+}
+
+/**
+ * Hand what a variable of ours holds to the limbo before the variable
+ * takes another table. Dropping it here would destroy it, and somebody
+ * reading that very table out of a node may not have added its reference
+ * yet. Always answers false, so it can stand at the head of a comma
+ * stretch without deciding anything.
+ */
+Boolean GiveTheTableBack(
+    /* [in] */ Array<ConcurrentHashMap::Node*>& held)
+{
+    if (held.IsNull()) {
+        return false;
+    }
+#if defined(__SANITIZE_ADDRESS__)
+    MarkLastTable(BufferOf(held), "give-back");
+    NoteTableEvent(BufferOf(held), "give-back");
+#endif
+    /**
+     * The copy is there only so that the count never stands at nothing
+     * while the variable is emptied: a hand is not wanted for it, because
+     * what it holds is the very same table the caller's hand is on, and
+     * that hand is what the limbo takes over below.
+     */
+    Array<ConcurrentHashMap::Node*> carried = held;
+    held = Array<ConcurrentHashMap::Node*>::Null();
+    EntrustTable(std::move(carried));
+    return false;
+}
+
+/**
+ * A table of the map's, held by a caller. What it holds is handed to the
+ * limbo rather than dropped, both when another table is taken and when
+ * this one goes out of scope - a plain drop would destroy a buffer that
+ * somebody may still be about to raise the count of.
+ */
+class TableInHand
+{
+public:
+    TableInHand() {}
+
+    TableInHand(const Array<ConcurrentHashMap::Node*>& held)
+        : mHeld(held)
+    {
+#if defined(__SANITIZE_ADDRESS__)
+        NoteHand(BufferOf(mHeld), "hand@ctor");
+#endif
+    }
+
+    TableInHand(const TableInHand& other)
+        : mHeld(other.mHeld)
+    {
+#if defined(__SANITIZE_ADDRESS__)
+        NoteHand(BufferOf(mHeld), "hand@ctor");
+#endif
+    }
+
+    ~TableInHand()
+    {
+#if defined(__SANITIZE_ADDRESS__)
+        void* payload = BufferOf(mHeld);
+#endif
+        GiveTheTableBack(mHeld);
+#if defined(__SANITIZE_ADDRESS__)
+        /**
+         * What this hand was holding is the limbo's now, so the hand
+         * itself is crossed out - the one written down by EntrustTable
+         * stands in its place.
+         */
+        DropHand(payload, "hand@dtor");
+#endif
+    }
+
+    TableInHand& operator=(const Array<ConcurrentHashMap::Node*>& held)
+    {
+#if defined(__SANITIZE_ADDRESS__)
+        void* oldPayload = BufferOf(mHeld);
+#endif
+        GiveTheTableBack(mHeld);
+#if defined(__SANITIZE_ADDRESS__)
+        /**
+         * What was on the right side of the old `mHeld` is the limbo's
+         * now, so this hand on it stands for nothing. A new hand is
+         * written for what is going to be on the right side next.
+         */
+        DropHand(oldPayload, "hand@op=asgn");
+#endif
+        mHeld = held;
+#if defined(__SANITIZE_ADDRESS__)
+        NoteTableEvent(BufferOf(mHeld), "take-in-hand");
+        NoteHand(BufferOf(mHeld), "hand@ctor");
+#endif
+        return *this;
+    }
+
+    operator Array<ConcurrentHashMap::Node*>&() { return mHeld; }
+
+    Boolean IsNull() const { return mHeld.IsNull(); }
+    Array<ConcurrentHashMap::Node*>& Get() { return mHeld; }
+    Integer GetLength() const { return mHeld.GetLength(); }
+    ConcurrentHashMap::Node*& operator[](Integer i) { return mHeld[i]; }
+
+private:
+    Array<ConcurrentHashMap::Node*> mHeld;
+};
 
 /**
  * Put a table into one of the map's slots. What was there is handed to the
@@ -310,7 +1019,18 @@ void PutTableIn(
     Array<ConcurrentHashMap::Node*> former = ReadTheTable(slot);
 
     VOLATILE_SET(slot, fresh);
-    EntrustTable(former);
+#if defined(__SANITIZE_ADDRESS__)
+    NoteTableEvent(BufferOf(former), "slot-swap");
+    /**
+     * The slot now holds the new table - that is a hand - and it has let
+     * go of the one it was holding, which is a hand fewer. The former is
+     * the limbo's from the next line on, which is another hand: the same
+     * one, handed over rather than dropped.
+     */
+    NoteHand(BufferOf(slot), "slot");
+    DropHand(BufferOf(former), "slot");
+#endif
+    EntrustTable(std::move(former));
 }
 
 } // namespace
@@ -409,6 +1129,27 @@ ECode ConcurrentHashMap::Constructor(
     return NOERROR;
 }
 
+ConcurrentHashMap::~ConcurrentHashMap()
+{
+#if defined(__SANITIZE_ADDRESS__)
+    /**
+     * The tables the members hold are handed over to the limbo here
+     * rather than dropped, and the ledger is told that this is a map on
+     * its way out: every thread that used it has been joined (or was
+     * never started) by the time a map is taken apart, so a direct drop
+     * would be safe - but the limbo is the one road the ledger trusts,
+     * and in a sanitizer build the last thing wanted is an unexplained
+     * alarm from the taking apart of a healthy map. In a build without
+     * the sanitizer nothing happens here at all: the members let go of
+     * what they hold, as before.
+     */
+    ++gLegitTableDrop;
+    PutTableIn(mTable, Array<Node*>::Null());
+    PutTableIn(mNextTable, Array<Node*>::Null());
+    --gLegitTableDrop;
+#endif
+}
+
 ECode ConcurrentHashMap::GetSize(
     /* [out] */ Integer& size)
 {
@@ -439,7 +1180,7 @@ ECode ConcurrentHashMap::Get(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    Array<Node*> tab;
+    TableInHand tab;
     AutoPtr<Node> e, p;
     Integer n, eh;
     AutoPtr<IInterface> ek;
@@ -498,7 +1239,7 @@ ECode ConcurrentHashMap::ContainsValue(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -533,7 +1274,7 @@ ECode ConcurrentHashMap::PutVal(
 
     Integer hash = Spread(Object::GetHashCode(key));
     Integer binCount = 0;
-    Array<Node*> tab = ReadTheTable(mTable);
+    TableInHand tab(ReadTheTable(mTable));
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -653,7 +1394,7 @@ ECode ConcurrentHashMap::ReplaceNode(
     /* [out] */ IInterface** prevValue)
 {
     Integer hash = Spread(Object::GetHashCode(key));
-    Array<Node*> tab = ReadTheTable(mTable);
+    TableInHand tab(ReadTheTable(mTable));
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -745,7 +1486,7 @@ ECode ConcurrentHashMap::Clear()
 {
     Long delta = 0ll;  // negative number of deletions
     Integer i = 0;
-    Array<Node*> tab = ReadTheTable(mTable);
+    TableInHand tab(ReadTheTable(mTable));
     while (!tab.IsNull() && i < tab.GetLength()) {
         Integer fh;
         AutoPtr<Node> f = TabAt(tab, i);
@@ -833,7 +1574,7 @@ ECode ConcurrentHashMap::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -847,7 +1588,7 @@ ECode ConcurrentHashMap::GetHashCode(
 ECode ConcurrentHashMap::ToString(
     /* [out] */ String& desc)
 {
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
     Traverser it(t, f, 0, f);
 
@@ -890,7 +1631,7 @@ ECode ConcurrentHashMap::Equals(
             return NOERROR;
         }
         IMap* m = IMap::Probe(obj);
-        Array<Node*> t = ReadTheTable(mTable);
+        TableInHand t(ReadTheTable(mTable));
         Integer f = t.IsNull() ? 0 : t.GetLength();
         Traverser it(t, f, 0, f);
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -1003,7 +1744,7 @@ ECode ConcurrentHashMap::Contains(
 ECode ConcurrentHashMap::Keys(
     /* [out] */ AutoPtr<IEnumeration>& keys)
 {
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     keys = new KeyIterator(t, f, 0, f, this);
@@ -1016,7 +1757,7 @@ ECode ConcurrentHashMap::Keys(
 ECode ConcurrentHashMap::Elements(
     /* [out] */ AutoPtr<IEnumeration>& elements)
 {
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     elements = new ValueIterator(t, f, 0, f, this);
@@ -1057,7 +1798,7 @@ Integer ConcurrentHashMap::ResizeStamp(
 
 Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
 {
-    Array<Node*> tab;
+    TableInHand tab;
     Integer sc;
     while (tab = ReadTheTable(mTable), tab.IsNull() || tab.GetLength() == 0) {
         VOLATILE_GET(sc, mSizeCtl);
@@ -1068,6 +1809,9 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
             if (tab.IsNull() || tab.GetLength() == 0) {
                 Integer n = (sc > 0) ? sc : DEFAULT_CAPACITY;
                 tab = Array<Node*>(n);
+#if defined(__SANITIZE_ADDRESS__)
+                NoteTableEvent(BufferOf(tab.Get()), "alloc-init");
+#endif
                 PutTableIn(mTable, tab);
                 sc = n - (((UInteger)n) >> 2);
             }
@@ -1104,21 +1848,21 @@ void ConcurrentHashMap::AddCount(
         s = SumCount();
     }
     if (check > 0) {
-        Array<Node*> tab, nt;
+        TableInHand tab, nt;
         Integer n, sc;
         while ((VOLATILE_GET_INLINE(sc, mSizeCtl), s >= sc) &&
-               (tab = ReadTheTable(mTable), !tab.IsNull()) &&
+               (GiveTheTableBack(tab), tab = ReadTheTable(mTable), !tab.IsNull()) &&
                (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
             Integer rs = ResizeStamp(n);
             if (sc < 0) {
                 Integer transferIndex;
                 if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
-                    sc == rs + MAX_RESIZERS || (nt = ReadTheTable(mNextTable), nt.IsNull()) ||
+                    sc == rs + MAX_RESIZERS || (GiveTheTableBack(nt), nt = ReadTheTable(mNextTable), nt.IsNull()) ||
                     (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
                     break;
                 }
                 if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
-                    Transfer(tab, &nt);
+                    Transfer(tab, &nt.Get());
                 }
             } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, (rs << RESIZE_STAMP_SHIFT) + 2)) {
                 Transfer(tab, nullptr);
@@ -1132,12 +1876,12 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Node* f)
 {
-    Array<Node*> nextTab;
+    TableInHand nextTab;
     Integer sc;
     if (!tab.IsNull() && nullptr != f->Probe(IID_ForwardingNode) &&
-        (nextTab = ((ForwardingNode*)f)->mNextTable, !nextTab.IsNull())) {
+        (nextTab = ReadTheNextTableOf((ForwardingNode*)f), !nextTab.IsNull())) {
         Integer rs = ResizeStamp(tab.GetLength());
-        while (VOLATILE_EQUALS(nextTab, mNextTable) && VOLATILE_EQUALS(mTable, tab) &&
+        while (VOLATILE_EQUALS(nextTab.Get(), mNextTable) && VOLATILE_EQUALS(mTable, tab) &&
                (VOLATILE_GET_INLINE(sc, mSizeCtl), sc < 0)) {
             Integer transferIndex;
             if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
@@ -1146,13 +1890,13 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
                 break;
             }
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
-                Transfer(tab, &nextTab);
+                Transfer(tab, &nextTab.Get());
                 break;
             }
         }
         return nextTab;
     }
-    Array<Node*> t = ReadTheTable(mTable);
+    TableInHand t(ReadTheTable(mTable));
     return t;
 }
 
@@ -1164,13 +1908,16 @@ void ConcurrentHashMap::TryPresize(
                     : TableSizeFor(size + (((UInteger)size) >> 1) + 1);
     Integer sc;
     while (VOLATILE_GET_INLINE(sc, mSizeCtl), sc >= 0) {
-        Array<Node*> tab = ReadTheTable(mTable);
+        TableInHand tab(ReadTheTable(mTable));
         Integer n;
         if (tab.IsNull() || (n = tab.GetLength()) == 0) {
             n = (sc > c) ? sc : c;
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
-                if (VOLATILE_EQUALS(mTable, tab)) {
-                    Array<Node*> nt(n);
+                if (VOLATILE_EQUALS(mTable, tab.Get())) {
+                    TableInHand nt((Array<Node*>(n)));
+#if defined(__SANITIZE_ADDRESS__)
+                    NoteTableEvent(BufferOf(nt.Get()), "alloc-presize");
+#endif
                     PutTableIn(mTable, nt);
                     sc = n - (((UInteger)n) >> 2);
                 }
@@ -1178,7 +1925,7 @@ void ConcurrentHashMap::TryPresize(
             }
         } else if (c <= sc || n >= MAXIMUM_CAPACITY) {
             break;
-        } else if (VOLATILE_EQUALS(tab, mTable)) {
+        } else if (VOLATILE_EQUALS(tab.Get(), mTable)) {
             Integer rs = ResizeStamp(n);
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, (rs << RESIZE_STAMP_SHIFT) + 2)) {
                 Transfer(tab, nullptr);
@@ -1196,7 +1943,7 @@ void ConcurrentHashMap::Transfer(
      * hand one in. It has to outlive the if below: nextTab is made to point
      * at it, and it is used - as nextTab - for the rest of the transfer.
      */
-    Array<Node*> nt;
+    TableInHand nt;
     Integer n = tab.GetLength();
     Integer stride;
     if ((stride = (GetNCPU() > 1) ? (((UInteger)n) >> 3) / GetNCPU() : n) < MIN_TRANSFER_STRIDE) {
@@ -1204,12 +1951,19 @@ void ConcurrentHashMap::Transfer(
     }
     if (nullptr == nextTab) {
         nt = Array<Node*>(n << 1);
-        nextTab = &nt;
+#if defined(__SANITIZE_ADDRESS__)
+        NoteTableEvent(BufferOf(nt.Get()), "alloc-resize");
+#endif
+        nextTab = &nt.Get();
         PutTableIn(mNextTable, nt);
         VOLATILE_SET(mTransferIndex, n);
     }
     Integer nextn = nextTab->GetLength();
     AutoPtr<ForwardingNode> fwd = new ForwardingNode(*nextTab);
+#if defined(__SANITIZE_ADDRESS__)
+    /** The node holds the next table: a hand of its own. */
+    NoteHand(BufferOf(*nextTab), "fwd");
+#endif
     Boolean advance = true;
     Boolean finishing = false;  // to ensure sweep before committing nextTab
     for (Integer i = 0, bound = 0;;) {
@@ -1570,7 +2324,7 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::ForwardingNode::Find(
     /* [in] */ IInterface* k)
 {
     // loop to avoid arbitrarily deep recursion on forwarding nodes
-    Array<Node*> tab = ReadTheTable(mNextTable);
+    TableInHand tab(ReadTheTable(mNextTable));
 OUTER:
     for (;;) {
         AutoPtr<Node> e;
@@ -1588,7 +2342,7 @@ OUTER:
             }
             if (eh < 0) {
                 if (nullptr != e->Probe(IID_ForwardingNode)) {
-                    tab = ((ForwardingNode*)e.Get())->mNextTable;
+                    tab = ReadTheNextTableOf((ForwardingNode*)e.Get());
                     goto OUTER;
                 } else {
                     return e->Find(h, k);
@@ -2194,7 +2948,7 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Traverser::Advance()
         VOLATILE_GET(e, e->mNext);
     }
     for (;;) {
-        Array<Node*> t;
+        TableInHand t;
         Integer i, n;  // must use locals in checks
         if (nullptr != e) {
             return mNext = e;
@@ -2205,7 +2959,15 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Traverser::Advance()
         }
         if (nullptr != (e = TabAt(t, i)) && e->mHash < 0) {
             if (nullptr != e->Probe(IID_ForwardingNode)) {
-                mTab = ((ForwardingNode*)e.Get())->mNextTable;
+                /**
+                 * The old table is handed to the limbo rather than let go
+                 * of by the plain assignment below: a reader may this very
+                 * moment be holding the raw pointer it read out of a slot
+                 * of it, and a direct drop is not held back by any epoch.
+                 */
+                Array<Node*> next = ReadTheNextTableOf((ForwardingNode*)e.Get());
+                GiveTheTableBack(mTab);
+                mTab = next;
                 e = nullptr;
                 PushState(t, i, n);
                 continue;
@@ -2249,7 +3011,9 @@ void ConcurrentHashMap::Traverser::RecoverState(
     while (nullptr != (s = mStack) && (mIndex += (len = s->mLength)) >= n) {
         n = len;
         mIndex = s->mIndex;
-        mTab = s->mTab;
+        Array<Node*> back = s->mTab;
+        GiveTheTableBack(mTab);
+        mTab = back;
         s->mTab = Array<Node*>::Null();
         AutoPtr<TableStack> next = s->mNext;
         s->mNext = mSpare;  // save for reuse
@@ -2688,7 +3452,7 @@ ECode ConcurrentHashMap::KeySetView::Remove(
 ECode ConcurrentHashMap::KeySetView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    Array<Node*> t = ReadTheTable(mMap->mTable);
+    TableInHand t(ReadTheTable(mMap->mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new KeyIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2855,7 +3619,7 @@ ECode ConcurrentHashMap::ValuesView::Remove(
 ECode ConcurrentHashMap::ValuesView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    Array<Node*> t = ReadTheTable(mMap->mTable);
+    TableInHand t(ReadTheTable(mMap->mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new ValueIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2944,7 +3708,7 @@ ECode ConcurrentHashMap::EntrySetView::Remove(
 ECode ConcurrentHashMap::EntrySetView::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    Array<Node*> t = ReadTheTable(mMap->mTable);
+    TableInHand t(ReadTheTable(mMap->mTable));
     Integer f = t.IsNull() ? 0 : t.GetLength();
     it = new EntryIterator(t, f, 0, f, mMap);
     return NOERROR;
@@ -2994,7 +3758,7 @@ ECode ConcurrentHashMap::EntrySetView::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    Array<Node*> t = ReadTheTable(mMap->mTable);
+    TableInHand t(ReadTheTable(mMap->mTable));
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -3073,3 +3837,45 @@ ECode ConcurrentHashMap::EntrySetView::ToArray(
 }  // namespace concurrent
 }  // namespace util
 }  // namespace como
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+ConcurrentHashMap::ForwardingNode::~ForwardingNode()
+{
+    // Whatever this one carries is not destroyed here: it is given to the
+    // limbo, which lets it go only once nobody is reading it. This one still
+    // holds a reference of its own while it does so.
+#if defined(__SANITIZE_ADDRESS__)
+    NoteTableEvent(BufferOf(mNextTable), "fwd-dtor");
+#endif
+    Array<Node*> carried = mNextTable;
+    mNextTable = Array<Node*>::Null();
+#if defined(__SANITIZE_ADDRESS__)
+    DropHand(BufferOf(carried), "fwd");
+#endif
+    EntrustTable(std::move(carried));
+}
+
+} // namespace concurrent
+} // namespace util
+} // namespace como
+
+namespace como {
+namespace util {
+namespace concurrent {
+
+ConcurrentHashMap::TableStack::~TableStack()
+{
+    GiveTheTableBack(mTab);
+}
+
+ConcurrentHashMap::Traverser::~Traverser()
+{
+    GiveTheTableBack(mTab);
+}
+
+} // namespace concurrent
+} // namespace util
+} // namespace como
