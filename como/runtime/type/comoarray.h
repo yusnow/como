@@ -310,12 +310,24 @@ template<typename T>
 Array<T>::Array(
     /* [in] */ const Array<T>& other)
 {
-    if (nullptr != other.mData) {
-        SharedBuffer::GetBufferFromData(other.mData)->AddRef();
+    /**
+     * What is being brought over is read out of the right-hand side once,
+     * into locals, before anything is done with it: the right-hand side can
+     * be a slot that another thread is swapping at this very moment, and a
+     * second read of it can take the count up on one buffer while the
+     * pointer of another is kept - which is that other buffer let go of
+     * while this side still points at it. AutoPtr's constructor follows the
+     * same discipline for the same reason.
+     */
+    T* incoming = static_cast<T*>(other.mData);
+    Long incomingSize = other.mSize;
+    TypeKind incomingType = other.mType;
+    if (nullptr != incoming) {
+        SharedBuffer::GetBufferFromData(incoming)->AddRef();
     }
-    mData = other.mData;
-    mSize = other.mSize;
-    mType = other.mType;
+    mData = incoming;
+    mSize = incomingSize;
+    mType = incomingType;
     ARRAY_REF_PROBE(mData, "ctor-copy");
 }
 
@@ -323,11 +335,15 @@ template<typename T>
 Array<T>::Array(
     /* [in] */ Array<T>&& other)
 {
-    mData = other.mData;
-    mSize = other.mSize;
-    mType = other.mType;
+    /** The same one read, for the same reason: see the copy constructor. */
+    T* incoming = static_cast<T*>(other.mData);
+    Long incomingSize = other.mSize;
+    TypeKind incomingType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
+    mData = incoming;
+    mSize = incomingSize;
+    mType = incomingType;
     ARRAY_REF_PROBE(mData, "ctor-move");
 }
 
@@ -786,15 +802,29 @@ template<typename T>
 Array<T>& Array<T>::operator=(
     /* [in] */ const Array<T>& other)
 {
-    if (mData == other.mData) {
-        mSize = other.mSize;
-        mType = other.mType;
+    /**
+     * The same one read, and this is where it matters most: this side can
+     * be a slot that another thread is swapping while the assignment runs,
+     * so the buffer the count is raised on and the buffer the pointer is
+     * taken from have to be settled once, here, before anything else.
+     * Reading the right-hand side twice has the count go up on the buffer
+     * that was there first and the pointer of the one that came after -
+     * and that second buffer is then let go of while this side, and the
+     * limbo, and anybody else, still point at it.
+     */
+    T* incoming = static_cast<T*>(other.mData);
+    Long incomingSize = other.mSize;
+    TypeKind incomingType = other.mType;
+
+    if (mData == incoming) {
+        mSize = incomingSize;
+        mType = incomingType;
         return *this;
     }
 
-    if (other.mData != nullptr) {
-        SharedBuffer::GetBufferFromData(other.mData)->AddRef();
-        ARRAY_REF_PROBE(other.mData, "asgn-take");
+    if (incoming != nullptr) {
+        SharedBuffer::GetBufferFromData(incoming)->AddRef();
+        ARRAY_REF_PROBE(incoming, "asgn-take");
     }
     if (mData != nullptr) {
         SharedBuffer* sb = SharedBuffer::GetBufferFromData(mData);
@@ -809,14 +839,14 @@ Array<T>& Array<T>::operator=(
         }
         sb->Release();
     }
-    mData = other.mData;
-    mSize = other.mSize;
+    mData = incoming;
+    mSize = incomingSize;
     // mType is the kind of the ELEMENTS.  It has to travel with the data: the
     // element slot on the left-hand side may be raw, unconstructed memory
     // (that is what the payload of an Array<Array<...>> is), in which case it
     // holds no kind of its own and nothing but this assignment can give it
     // one.  Triple::operator= does the same.
-    mType = other.mType;
+    mType = incomingType;
     return *this;
 }
 
@@ -851,12 +881,16 @@ Array<T>& Array<T>::operator=(
         ARRAY_REF_PROBE(mData, sb->OnlyOwner() ? "mvasgn-free" : "mvasgn-rel");
         sb->Release();
     }
-    mData = other.mData;
-    mSize = other.mSize;
-    mType = other.mType;
+    /** The same one read, for the same reason: see the copy assignment. */
+    T* incoming = static_cast<T*>(other.mData);
+    Long incomingSize = other.mSize;
+    TypeKind incomingType = other.mType;
     other.mData = nullptr;
     other.mSize = 0;
     other.mType = TypeKind::Unknown;
+    mData = incoming;
+    mSize = incomingSize;
+    mType = incomingType;
     return *this;
 }
 
