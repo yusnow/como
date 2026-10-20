@@ -638,11 +638,22 @@ void TakeBack(
  * only moves when the count of readers has been seen to fall to nothing, so
  * by the time an entry is older than the current epoch there cannot be a
  * reader holding it whose reference has not been added yet.
+ *
+ * Being due is not enough, though: being due never goes away again, so a
+ * harvest done while somebody is reading lets go of whatever came due while
+ * he was still holding nothing but the pointer of it. A harvest therefore
+ * belongs to a moment at which nothing at all is being read - the harvest
+ * itself is the quiet point, not merely the counting of one. Whoever finds
+ * somebody still reading leaves the lot where it is: the thread that walks
+ * out last is the one that empties it.
  */
 void Reclaim()
 {
     NodeLimbo& limbo = TheLimbo();
     if (! limbo.anyWaiting.load(std::memory_order_relaxed)) {
+        return;
+    }
+    if (0 != limbo.readerCount.load(std::memory_order_seq_cst)) {
         return;
     }
 
