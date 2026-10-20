@@ -101,21 +101,34 @@ Triple& Triple::operator=(
      * shares the buffer that is not there) stays at its old count however
      * often it is assigned to.
      */
-    if (mData == other.mData) {
-        mSize = other.mSize;
-        mType = other.mType;
+    /**
+     * The right-hand side is read once, into locals, before anything is done
+     * with it: it can be a slot that another thread is swapping at this very
+     * moment, and a second read of it can take the count up on one buffer
+     * while the pointer of another is kept - which is that other buffer let
+     * go of while this side still points at it. Array, AutoPtr and String
+     * follow the same discipline for the same reason.
+     */
+    void* incoming = other.mData;
+    Long incomingSize = other.mSize;
+    TypeKind incomingType = other.mType;
+    void* mine = mData;
+
+    if (mine == incoming) {
+        mSize = incomingSize;
+        mType = incomingType;
         return *this;
     }
 
-    if (other.mData != nullptr) {
-        SharedBuffer::GetBufferFromData(other.mData)->AddRef();
+    if (incoming != nullptr) {
+        SharedBuffer::GetBufferFromData(incoming)->AddRef();
     }
-    if (mData != nullptr) {
-        SharedBuffer::GetBufferFromData(mData)->Release();
+    if (mine != nullptr) {
+        SharedBuffer::GetBufferFromData(mine)->Release();
     }
-    mData = other.mData;
-    mSize = other.mSize;
-    mType = other.mType;
+    mData = incoming;
+    mSize = incomingSize;
+    mType = incomingType;
     return *this;
 }
 

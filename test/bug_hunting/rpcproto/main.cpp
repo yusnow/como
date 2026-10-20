@@ -1580,3 +1580,79 @@ TEST(RPCProto, AnArrayOfStringsComesBackElementByElement)
     EXPECT_TRUE(String("aa").Equals(strings[0]));
     EXPECT_TRUE(String("bb").Equals(strings[1]));
 }
+
+/**
+ * An array record whose kind of element is not one of the kinds there are.
+ *
+ * A kind and a count are what an array says of itself, and both are believed
+ * when they are read: the count is what is read, and the kind is what the
+ * bytes are taken as. A kind nobody knows is bytes nothing can be made of, and
+ * there is no count of nothing - answering "read" and leaving the caller's
+ * Triple as it was is what an array that came over does not look like: the
+ * caller then goes on with whatever it had there before the call.
+ */
+TEST(RPCProto, AnArrayOfAKindNobodyKnowsIsNotAnsweredAsOneThatCameOver)
+{
+    AutoPtr<IParcel> writer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+    ASSERT_TRUE(writer != nullptr);
+
+    ASSERT_EQ(NOERROR, writer->WriteInteger(99));
+    ASSERT_EQ(NOERROR, writer->WriteLong(1));
+    /**
+     * Four bytes behind the header, so that the record is not turned away for
+     * being longer than what is left in the parcel: what is being asked here
+     * is what happens when there are bytes to read and no kind to read them
+     * as - a count of one element that takes no bytes of any kind there is.
+     */
+    ASSERT_EQ(NOERROR, writer->WriteInteger(0));
+    ASSERT_EQ(NOERROR, writer->SetDataPosition(0));
+
+    Triple t;
+    ECode ec = writer->ReadArray(&t);
+    EXPECT_TRUE(FAILED(ec)) << "an array of a kind nobody knows was answered as"
+                            << " read: ec is 0x"
+                            << std::hex << (unsigned long)ec;
+    EXPECT_EQ(0, t.mSize) << "an array that was not read still says it holds "
+                          << t.mSize;
+    EXPECT_TRUE(nullptr == t.mData)
+              << "an array that was not read still points at something";
+}
+
+/**
+ * And the same kind of element on the way out. What is written before the kind
+ * is looked at is the kind and the count - so a write that is refused has to
+ * be a refusal of the whole record, not of the elements behind a header that
+ * says they are there: whoever reads the parcel afterwards would take the
+ * bytes of the argument behind it as those elements.
+ */
+TEST(RPCProto, AnArrayOfAKindNobodyKnowsLeavesTheParcelAsItWas)
+{
+    AutoPtr<IParcel> writer;
+    ASSERT_EQ(NOERROR, CoCreateParcel(RPCType::Local, writer));
+    ASSERT_TRUE(writer != nullptr);
+
+    Array<Char> backing(4);
+    Triple t;
+    t.mData = backing.GetPayload();
+    t.mSize = 1;
+    t.mType = (TypeKind)99;
+
+    Long before = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(before));
+
+    ECode ec = writer->WriteArray(t);
+    EXPECT_TRUE(FAILED(ec)) << "an array of a kind nobody knows was written as"
+                            << " if it were one: ec is 0x"
+                            << std::hex << (unsigned long)ec;
+
+    Long after = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataPosition(after));
+    EXPECT_EQ(before, after) << "a write that was refused left the position at "
+                             << after << " instead of " << before;
+
+    Long size = 0;
+    ASSERT_EQ(NOERROR, writer->GetDataSize(size));
+    EXPECT_EQ(0, size) << "a write that was refused left " << size
+                       << " byte(s) behind";
+}

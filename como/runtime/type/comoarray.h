@@ -502,9 +502,21 @@ Long Array<T>::Copy(
     if ((mData == srcData) && (thisPos == srcPos)) {
         return N;
     }
+    /**
+     * Whether what is being copied from is this array's own memory is a
+     * question about the pointer that came in, before the source position is
+     * added to it. Asked afterwards, of the moved pointer, the answer is
+     * "somewhere else" as soon as that position is not zero - and an overlap
+     * is then walked forwards. Writing forwards with the destination above the
+     * source overwrites elements that are still to be read: [0 1 2 3 4] asked
+     * to copy three from 1 to 2 comes back [0 1 1 1 1] instead of [0 1 1 2 3].
+     * (The copy asked of an Array compares buffers, which do not move, so this
+     * was the only one of the eight Copy()s that could not see its source.)
+     */
+    T const* srcBase = srcData;
     T* array = static_cast<T*>(mData) + thisPos;
     srcData += srcPos;
-    if ((mData != srcData) || (thisPos < srcPos)) {
+    if ((mData != srcBase) || (thisPos < srcPos)) {
         for (Long i = 0;  i < N;  i++) {
             AssignFunc<T> assignF;
             assignF(&array[i], srcData[i], mData);

@@ -788,8 +788,17 @@ ECode CZMQParcel::ReadArray(
             break;
         }
         default:
-            Logger::E("CZMQParcel", "Cannot read array with %d type from parcel", t->mType);
-            break;
+            /**
+             * A kind of element this side does not know how to read is bytes
+             * it cannot make anything of. Answering NOERROR and leaving the
+             * caller's Triple as it was says the array came over when nothing
+             * of it did: whoever asked for a call then goes on with whatever
+             * the Triple happened to hold. A refusal is a refusal.
+             */
+            Logger::E("CZMQParcel", "Cannot read array with %d type from parcel",
+                      (Integer)kind);
+            t->FreeData();
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     return ec;
@@ -800,6 +809,14 @@ ECode CZMQParcel::WriteArray(
 {
     const Triple* t = &array;
     VALIDATE_NOT_NULL(t);
+
+    /**
+     * Where the record of this array begins, so that a refusal can put the
+     * parcel back: what is written before a refusal is known - the kind and
+     * the count - is not an array either.
+     */
+    Long startPos = mDataPos;
+    Long startSize = mDataSize;
 
     ECode ec = WriteInteger((Integer)t->mType);
     if (FAILED(ec)) {
@@ -903,10 +920,32 @@ ECode CZMQParcel::WriteArray(
             break;
         }
         default:
-            Logger::E("CZMQParcel", "Cannot write array with %d type into parcel", t->mType);
+            /**
+             * An array of a kind this side does not know how to write is an
+             * array whose elements cannot be written. The kind and the count
+             * are already in the parcel by now, and the elements are not:
+             * answering NOERROR hands over a parcel that says it holds what it
+             * does not, and whoever reads it takes the bytes of the arguments
+             * behind it as those elements.
+             */
+            Logger::E("CZMQParcel", "Cannot write array with %d type into parcel",
+                      (Integer)t->mType);
+            ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
             break;
     }
 
+    if (FAILED(ec)) {
+        /**
+         * A refusal is a refusal and not half of a write: the record of this
+         * array began at startPos, and what was written of it before the
+         * refusal was known - an element, or the kind and the count of an
+         * array inside this one - is taken back. The positions are what the
+         * next write would land on, and a caller that tries something else
+         * after a refusal is then not writing behind half a record.
+         */
+        mDataPos = startPos;
+        mDataSize = startSize;
+    }
     return ec;
 }
 

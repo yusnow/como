@@ -786,8 +786,14 @@ ECode CDBusParcel::ReadArray(
             break;
         }
         default:
-            Logger::E("CDBusParcel", "Cannot read array with %d type from parcel", t->mType);
-            break;
+            /**
+             * The same refusal the ZeroMQ parcel makes: a kind of element this
+             * side cannot read is not an array that came over empty.
+             */
+            Logger::E("CDBusParcel", "Cannot read array with %d type from parcel",
+                      (Integer)kind);
+            t->FreeData();
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     return ec;
@@ -798,6 +804,10 @@ ECode CDBusParcel::WriteArray(
 {
     const Triple* t = &array;
     VALIDATE_NOT_NULL(t);
+
+    /** Where this array's record begins; see the ZeroMQ parcel. */
+    Long startPos = mDataPos;
+    Long startSize = mDataSize;
 
     ECode ec = WriteInteger((Integer)t->mType);
     if (FAILED(ec)) {
@@ -901,10 +911,22 @@ ECode CDBusParcel::WriteArray(
             break;
         }
         default:
-            Logger::E("CDBusParcel", "Cannot write array with %d type into parcel", t->mType);
+            /**
+             * And the same on the way out: the kind and the count are in the
+             * parcel, the elements are not, and saying NOERROR hands over a
+             * parcel that lies about what it holds.
+             */
+            Logger::E("CDBusParcel", "Cannot write array with %d type into parcel",
+                      (Integer)t->mType);
+            ec = E_ILLEGAL_ARGUMENT_EXCEPTION;
             break;
     }
 
+    if (FAILED(ec)) {
+        /** A refusal is a refusal and not half of a write; see the ZeroMQ parcel. */
+        mDataPos = startPos;
+        mDataSize = startSize;
+    }
     return ec;
 }
 

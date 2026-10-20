@@ -629,8 +629,15 @@ ECode CBinderParcel::ReadArray(
             break;
         }
         default:
-            Logger::E("CBinderParcel", "Cannot read array with %d type from parcel", t->mType);
-            break;
+            /**
+             * A kind of element this side cannot read is bytes it can make
+             * nothing of; see the ZeroMQ parcel for why answering NOERROR and
+             * leaving the caller's Triple alone is not an answer.
+             */
+            Logger::E("CBinderParcel", "Cannot read array with %d type from parcel",
+                      (Integer)kind);
+            t->FreeData();
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     return st == android::NO_ERROR ? NOERROR : E_RUNTIME_EXCEPTION;
@@ -641,6 +648,10 @@ ECode CBinderParcel::WriteArray(
 {
     const Triple* t = &array;
     VALIDATE_NOT_NULL(t);
+
+    /** Where this array's record begins; see the ZeroMQ parcel. */
+    size_t startPos = mData->dataPosition();
+    size_t startSize = mData->dataSize();
 
     mData->writeInt32((Integer)t->mType);
     mData->writeInt64(t->mSize);
@@ -742,8 +753,17 @@ ECode CBinderParcel::WriteArray(
             break;
         }
         default:
-            Logger::E("CBinderParcel", "Cannot write array with %d type into parcel", t->mType);
-            break;
+            /**
+             * An array whose elements cannot be written is not a parcel that
+             * holds them; see the ZeroMQ parcel. What was written of it before
+             * the refusal was known - the kind and the count - is taken back,
+             * so that a reader is not told of elements that are not there.
+             */
+            Logger::E("CBinderParcel", "Cannot write array with %d type into parcel",
+                      (Integer)t->mType);
+            mData->setDataSize(startSize);
+            mData->setDataPosition(startPos);
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     return st == android::NO_ERROR ? NOERROR : E_RUNTIME_EXCEPTION;

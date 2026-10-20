@@ -832,6 +832,70 @@ TEST(RuntimeArray, ACopyThatLandsWhereItIsToldToStillCopies)
 }
 
 /**
+ * A copy that moves a run of elements up within the array it comes from, asked
+ * with that array's own pointer and a source position - the one Copy() that is
+ * given its source as raw elements rather than as an Array.
+ *
+ * Where the two runs overlap, the direction they are copied in decides the
+ * answer: with the destination above the source, walking forwards writes over
+ * elements that have not been read yet. Whether the source is this array's own
+ * memory is a question about the pointer that came in, not about the pointer
+ * left after the source position is added to it - asked of the latter, the
+ * answer is "somewhere else" for every source position above zero.
+ */
+TEST(RuntimeArray, ACopyThatOverlapsItsOwnSourceKeepsWhatItHasNotReadYet)
+{
+    Array<Integer> up(5);
+    for (Integer i = 0;  i < 5;  i++) {
+        up[i] = i;
+    }
+
+    /**
+     * Three of them, from 1 to 2: the last one is read only after the first
+     * two have been written where it stands. Walking forwards answers
+     * [0 1 1 1 1] where what was there was [0 1 1 2 3].
+     */
+    EXPECT_EQ(3, up.Copy(2, up.GetPayload(), 1, 3));
+    EXPECT_EQ(0, up[0]);
+    EXPECT_EQ(1, up[1]);
+    EXPECT_EQ(1, up[2]);
+    EXPECT_EQ(2, up[3]);
+    EXPECT_EQ(3, up[4])
+              << "a copy that lands above what it copies from wrote over"
+              << " elements it had not read yet";
+
+    // The other way round, which walks forwards and was already right.
+    Array<Integer> down(5);
+    for (Integer i = 0;  i < 5;  i++) {
+        down[i] = i;
+    }
+    EXPECT_EQ(3, down.Copy(0, down.GetPayload(), 2, 3));
+    EXPECT_EQ(2, down[0]);
+    EXPECT_EQ(3, down[1]);
+    EXPECT_EQ(4, down[2]);
+    EXPECT_EQ(3, down[3]);
+    EXPECT_EQ(4, down[4]);
+
+    /**
+     * The same overlap asked of an Array rather than of raw elements, which
+     * compares buffers and so always knew: kept here so that the two forms
+     * are seen to answer the same thing.
+     */
+    Array<Integer> from(5);
+    for (Integer i = 0;  i < 5;  i++) {
+        from[i] = i;
+    }
+    EXPECT_EQ(3, from.Copy(2, from, 1, 3));
+    EXPECT_EQ(0, from[0]);
+    EXPECT_EQ(1, from[1]);
+    EXPECT_EQ(1, from[2]);
+    EXPECT_EQ(2, from[3]);
+    EXPECT_EQ(3, from[4])
+              << "the copy asked of an Array answers differently from the one"
+              << " asked of its elements";
+}
+
+/**
  * Reading an element asked for by name, instead of by brackets: Get() says
  * whether there was an element there to read, which brackets cannot. Those
  * answer an index that is not one of the array's with the stand-in
