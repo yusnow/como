@@ -249,9 +249,19 @@ struct CopyConstructorImpl<U, Y, true>
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ const AutoPtr<Y>& rvalue)
     {
-        lvalue->mPtr = (U*)rvalue.mPtr;
-        if (rvalue.mPtr != nullptr) {
-            rvalue->AddRef(reinterpret_cast<HANDLE>(this));
+        /**
+         * What is brought over is read out of the right-hand side once,
+         * into a local, before it is put anywhere: the right-hand side
+         * can be a slot another thread is swapping at this very moment,
+         * and reading it twice puts the count up on one pointer while
+         * the other is kept - which is that other one let go of while
+         * this side still points at it. The same discipline AutoPtr's
+         * own same-type constructor follows, for the same reason.
+         */
+        U* wanted = (U*)rvalue.mPtr;
+        lvalue->mPtr = wanted;
+        if (wanted != nullptr) {
+            wanted->AddRef(reinterpret_cast<HANDLE>(this));
         }
     }
 
@@ -358,13 +368,15 @@ struct MoveAssignImpl<U, Y, true>
         /* [in] */ AutoPtr<U>* lvalue,
         /* [in] */ const AutoPtr<Y>& rvalue)
     {
-        if (rvalue.mPtr != nullptr) {
-            rvalue.mPtr->AddRef(reinterpret_cast<HANDLE>(this));
+        /** The same one read, for the same reason: see CopyConstructorImpl. */
+        U* wanted = (U*)rvalue.mPtr;
+        if (wanted != nullptr) {
+            wanted->AddRef(reinterpret_cast<HANDLE>(this));
         }
         if (lvalue->mPtr != nullptr) {
             lvalue->mPtr->Release(reinterpret_cast<HANDLE>(this));
         }
-        lvalue->mPtr = (U*)rvalue.mPtr;
+        lvalue->mPtr = wanted;
         return *lvalue;
     }
 

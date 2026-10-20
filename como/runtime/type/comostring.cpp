@@ -110,10 +110,20 @@ String::String(
 String::String(
     /* [in] */ const String& other)
 {
-    mString = other.mString;
-    mCharCount = other.mCharCount;
-    if (mString != nullptr) {
-        SharedBuffer::GetBufferFromData(mString)->AddRef();
+    /**
+     * Both halves are read out of the right-hand side once, into locals, and
+     * the count is taken on what was read: the right-hand side can be a
+     * variable another thread is overwriting at this very moment, and a
+     * second read of it takes the count up on one buffer while the pointer
+     * of another is kept - which is that other buffer let go of while this
+     * side still points at it.
+     */
+    char* incoming = other.mString;
+    Integer incomingCount = other.mCharCount;
+    mString = incoming;
+    mCharCount = incomingCount;
+    if (incoming != nullptr) {
+        SharedBuffer::GetBufferFromData(incoming)->AddRef();
     }
 }
 
@@ -731,19 +741,28 @@ Boolean String::EndsWith(
 String& String::operator=(
     /* [in] */ const String& other)
 {
-    if (mString == other.mString) {
+    /**
+     * The same one read, and this is where it matters most: the count used
+     * to be taken on one reading of the right-hand side and the pointer kept
+     * from another, so a swap in between left this side pointing at a buffer
+     * whose count nobody had raised. Both halves come from this one read.
+     */
+    char* incoming = other.mString;
+    Integer incomingCount = other.mCharCount;
+
+    if (mString == incoming) {
         return *this;
     }
 
-    if (other.mString != nullptr) {
-        SharedBuffer::GetBufferFromData(other.mString)->AddRef();
+    if (incoming != nullptr) {
+        SharedBuffer::GetBufferFromData(incoming)->AddRef();
     }
 
     if (mString != nullptr) {
         SharedBuffer::GetBufferFromData(mString)->Release();
     }
-    mString = other.mString;
-    mCharCount = other.mCharCount;
+    mString = incoming;
+    mCharCount = incomingCount;
     return *this;
 }
 
@@ -754,9 +773,12 @@ String& String::operator=(
         SharedBuffer::GetBufferFromData(mString)->Release();
     }
 
-    mString = other.mString;
-    mCharCount = other.mCharCount;
+    /** The same one read, for the same reason: see the copy assignment. */
+    char* incoming = other.mString;
+    Integer incomingCount = other.mCharCount;
     other.mString = nullptr;
+    mString = incoming;
+    mCharCount = incomingCount;
     return *this;
 }
 
