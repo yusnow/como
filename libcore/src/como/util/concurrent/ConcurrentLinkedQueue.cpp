@@ -57,6 +57,21 @@ ConcurrentLinkedQueue::ReadGuard::~ReadGuard()
 void ConcurrentLinkedQueue::Reclaim()
 {
     Limbo& limbo = TheLimbo();
+
+    /**
+     * A harvest is only done at a moment when nothing at all is being read.
+     * Being due never goes away again once it has happened: what was retired
+     * before the epoch last moved stays older than the epoch for good, so a
+     * harvest done while somebody is in his guard hands whatever he has just
+     * read out of the structure - and nothing but read out - to whoever
+     * comes next. Whoever finds somebody still reading leaves the lot in the
+     * limbo; the last one out empties it.
+     */
+    if (0 != limbo.readerCount.load(std::memory_order_acquire)) {
+        limbo.anyWaiting.store(true, std::memory_order_release);
+        return;
+    }
+
     const Long epoch = limbo.quietEpoch.load(std::memory_order_acquire);
     std::vector<Node*> dueNodes;
     std::vector<IInterface*> dueThings;
@@ -141,11 +156,15 @@ void ConcurrentLinkedQueue::TakeTheThingOutOf(
     if (nullptr == former) {
         return;
     }
-    // Stand in for the reference the slot itself holds before the slot
-    // lets go of it, so that the last reference is never dropped here.
-    REFCOUNT_ADD(former);
-    VOLATILE_SET(node->mItem, nullptr);
-    HandOver(former);
+    /**
+     * The reference the slot itself holds goes over into the limbo with the
+     * HandOver of whoever wins the race for the slot below, so the slot is
+     * only ever emptied by the CAS that wins it. Emptying it here as well -
+     * which is what letting go of it without a CAS does - hands out one
+     * release too many when the race is lost, and what was held by the slot
+     * is then let go of once too often.
+     */
+    CasItem(node, former, nullptr);
 }
 
 AutoPtr<ConcurrentLinkedQueue::Node> ConcurrentLinkedQueue::ReadTheHead()
