@@ -2001,8 +2001,13 @@ Integer Formatter::FormatSpecifier::AdjustWidth(
     /* [in] */ Flags* f,
     /* [in] */ Boolean neg)
 {
-    Integer newW = mWidth;
-    if (newW != -1 && neg && mF->Contains(Flags::GetPARENTHESES())) {
+    // What the caller worked out, which is not always the width of the
+    // format: a conversion that writes something of its own beside the
+    // figures - the exponent of a scientific one - takes its room out of the
+    // width first, and padding the figures to the whole width would then put
+    // out a line longer than the width asked for.
+    Integer newW = width;
+    if (newW != -1 && neg && f->Contains(Flags::GetPARENTHESES())) {
         newW--;
     }
     return newW;

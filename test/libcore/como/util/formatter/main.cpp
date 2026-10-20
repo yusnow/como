@@ -15,7 +15,10 @@
 //=========================================================================
 
 #include "como/core/CoreUtils.h"
+#include "como/core/Math.h"
 #include "como/core/StringUtils.h"
+#include "como.util.CFormatter.h"
+#include "como.util.IFormatter.h"
 #include "como/text/NumberFormatFactory.h"
 #include "como/util/CalendarFactory.h"
 #include "como/util/LocaleFactory.h"
@@ -47,6 +50,9 @@ using como::text::INumberFormat;
 using como::text::NumberFormatFactory;
 using como::util::CalendarFactory;
 using como::util::CLocale;
+using como::util::CFormatter;
+using como::util::IFormatter;
+using como::util::IID_IFormatter;
 using como::util::IID_ILocale;
 using como::util::ICalendar;
 using como::util::ILocale;
@@ -495,6 +501,132 @@ TEST(FormatterTest, TestTheDateAndTheTime)
     EXPECT_STREQ("01", StringUtils::Format(String("%tm"), &args).string());
     EXPECT_STREQ("01", StringUtils::Format(String("%td"), &args).string());
     EXPECT_STREQ("00", StringUtils::Format(String("%tH"), &args).string());
+}
+
+/**
+ * A width is how wide the whole conversion comes out, and the exponent of a
+ * scientific conversion is part of that width: the figures are filled out to
+ * what is left of it once the exponent has taken its own room. Padding them
+ * to the whole width instead puts out a line longer than the width asked for.
+ *
+ * What java.util.Formatter answers for each of these, from
+ * String.format(Locale.US, spec, value).
+ */
+struct ZeroPaddedFloatCase
+{
+    const char* spec;
+    Long bits;
+    const char* expected;
+};
+
+static const ZeroPaddedFloatCase THE_ZERO_PADDED_FLOATS[] = {
+    { "%+012.4e", (Long)0x0ULL, "+00.0000e+00" },
+    { "%012.4e", (Long)0x0ULL, "000.0000e+00" },
+    { "% 012.4e", (Long)0x0ULL, " 00.0000e+00" },
+    { "%016.4e", (Long)0x0ULL, "0000000.0000e+00" },
+    { "%012.4E", (Long)0x0ULL, "000.0000E+00" },
+    { "%+013.4e", (Long)0x0ULL, "+000.0000e+00" },
+    { "%013.4g", (Long)0x0ULL, "000000000.000" },
+    { "%+012.4e", (Long)0x8000000000000000ULL, "-00.0000e+00" },
+    { "%012.4e", (Long)0x8000000000000000ULL, "-00.0000e+00" },
+    { "% 012.4e", (Long)0x8000000000000000ULL, "-00.0000e+00" },
+    { "%016.4e", (Long)0x8000000000000000ULL, "-000000.0000e+00" },
+    { "%012.4E", (Long)0x8000000000000000ULL, "-00.0000E+00" },
+    { "%+013.4e", (Long)0x8000000000000000ULL, "-000.0000e+00" },
+    { "%013.4g", (Long)0x8000000000000000ULL, "-00000000.000" },
+    { "%+012.4e", (Long)0x3ff0000000000000ULL, "+01.0000e+00" },
+    { "%012.4e", (Long)0x3ff0000000000000ULL, "001.0000e+00" },
+    { "% 012.4e", (Long)0x3ff0000000000000ULL, " 01.0000e+00" },
+    { "%016.4e", (Long)0x3ff0000000000000ULL, "0000001.0000e+00" },
+    { "%012.4E", (Long)0x3ff0000000000000ULL, "001.0000E+00" },
+    { "%+013.4e", (Long)0x3ff0000000000000ULL, "+001.0000e+00" },
+    { "%013.4g", (Long)0x3ff0000000000000ULL, "000000001.000" },
+    { "%+012.4e", (Long)0xbff0000000000000ULL, "-01.0000e+00" },
+    { "%012.4e", (Long)0xbff0000000000000ULL, "-01.0000e+00" },
+    { "% 012.4e", (Long)0xbff0000000000000ULL, "-01.0000e+00" },
+    { "%016.4e", (Long)0xbff0000000000000ULL, "-000001.0000e+00" },
+    { "%012.4E", (Long)0xbff0000000000000ULL, "-01.0000E+00" },
+    { "%+013.4e", (Long)0xbff0000000000000ULL, "-001.0000e+00" },
+    { "%013.4g", (Long)0xbff0000000000000ULL, "-00000001.000" },
+    { "%+012.4e", (Long)0x3fe0000000000000ULL, "+05.0000e-01" },
+    { "%012.4e", (Long)0x3fe0000000000000ULL, "005.0000e-01" },
+    { "% 012.4e", (Long)0x3fe0000000000000ULL, " 05.0000e-01" },
+    { "%016.4e", (Long)0x3fe0000000000000ULL, "0000005.0000e-01" },
+    { "%012.4E", (Long)0x3fe0000000000000ULL, "005.0000E-01" },
+    { "%+013.4e", (Long)0x3fe0000000000000ULL, "+005.0000e-01" },
+    { "%013.4g", (Long)0x3fe0000000000000ULL, "00000000.5000" },
+    { "%+012.4e", (Long)0x3ff0147ae147ae14ULL, "+01.0050e+00" },
+    { "%012.4e", (Long)0x3ff0147ae147ae14ULL, "001.0050e+00" },
+    { "% 012.4e", (Long)0x3ff0147ae147ae14ULL, " 01.0050e+00" },
+    { "%016.4e", (Long)0x3ff0147ae147ae14ULL, "0000001.0050e+00" },
+    { "%012.4E", (Long)0x3ff0147ae147ae14ULL, "001.0050E+00" },
+    { "%+013.4e", (Long)0x3ff0147ae147ae14ULL, "+001.0050e+00" },
+    { "%013.4g", (Long)0x3ff0147ae147ae14ULL, "000000001.005" },
+    { "%+012.4e", (Long)0x4023ffbe76c8b439ULL, "+09.9995e+00" },
+    { "%012.4e", (Long)0x4023ffbe76c8b439ULL, "009.9995e+00" },
+    { "% 012.4e", (Long)0x4023ffbe76c8b439ULL, " 09.9995e+00" },
+    { "%016.4e", (Long)0x4023ffbe76c8b439ULL, "0000009.9995e+00" },
+    { "%012.4E", (Long)0x4023ffbe76c8b439ULL, "009.9995E+00" },
+    { "%+013.4e", (Long)0x4023ffbe76c8b439ULL, "+009.9995e+00" },
+    { "%013.4g", (Long)0x4023ffbe76c8b439ULL, "0000000010.00" },
+    { "%+012.4e", (Long)0x3e80823f71155233ULL, "+01.2300e-07" },
+    { "%012.4e", (Long)0x3e80823f71155233ULL, "001.2300e-07" },
+    { "% 012.4e", (Long)0x3e80823f71155233ULL, " 01.2300e-07" },
+    { "%016.4e", (Long)0x3e80823f71155233ULL, "0000001.2300e-07" },
+    { "%012.4E", (Long)0x3e80823f71155233ULL, "001.2300E-07" },
+    { "%+013.4e", (Long)0x3e80823f71155233ULL, "+001.2300e-07" },
+    { "%013.4g", (Long)0x3e80823f71155233ULL, "00001.230e-07" },
+    { "%+012.4e", (Long)0x7e37e43c8800759cULL, "+1.0000e+300" },
+    { "%012.4e", (Long)0x7e37e43c8800759cULL, "01.0000e+300" },
+    { "% 012.4e", (Long)0x7e37e43c8800759cULL, " 1.0000e+300" },
+    { "%016.4e", (Long)0x7e37e43c8800759cULL, "000001.0000e+300" },
+    { "%012.4E", (Long)0x7e37e43c8800759cULL, "01.0000E+300" },
+    { "%+013.4e", (Long)0x7e37e43c8800759cULL, "+01.0000e+300" },
+    { "%013.4g", (Long)0x7e37e43c8800759cULL, "0001.000e+300" },
+    { "%+012.4e", (Long)0x1ULL, "+4.9000e-324" },
+    { "%012.4e", (Long)0x1ULL, "04.9000e-324" },
+    { "% 012.4e", (Long)0x1ULL, " 4.9000e-324" },
+    { "%016.4e", (Long)0x1ULL, "000004.9000e-324" },
+    { "%012.4E", (Long)0x1ULL, "04.9000E-324" },
+    { "%+013.4e", (Long)0x1ULL, "+04.9000e-324" },
+    { "%013.4g", (Long)0x1ULL, "0004.900e-324" },
+    { "%+012.4e", (Long)0x7fefffffffffffffULL, "+1.7977e+308" },
+    { "%012.4e", (Long)0x7fefffffffffffffULL, "01.7977e+308" },
+    { "% 012.4e", (Long)0x7fefffffffffffffULL, " 1.7977e+308" },
+    { "%016.4e", (Long)0x7fefffffffffffffULL, "000001.7977e+308" },
+    { "%012.4E", (Long)0x7fefffffffffffffULL, "01.7977E+308" },
+    { "%+013.4e", (Long)0x7fefffffffffffffULL, "+01.7977e+308" },
+    { "%013.4g", (Long)0x7fefffffffffffffULL, "0001.798e+308" },
+    { "%+012.4e", (Long)0x4341c37937e08000ULL, "+01.0000e+16" },
+    { "%012.4e", (Long)0x4341c37937e08000ULL, "001.0000e+16" },
+    { "% 012.4e", (Long)0x4341c37937e08000ULL, " 01.0000e+16" },
+    { "%016.4e", (Long)0x4341c37937e08000ULL, "0000001.0000e+16" },
+    { "%012.4E", (Long)0x4341c37937e08000ULL, "001.0000E+16" },
+    { "%+013.4e", (Long)0x4341c37937e08000ULL, "+001.0000e+16" },
+    { "%013.4g", (Long)0x4341c37937e08000ULL, "00001.000e+16" },
+};
+
+TEST(FormatterTest, TheWidthOfAScientificConversionIncludesItsExponent)
+{
+    AutoPtr<ILocale> us;
+    CLocale::New(String("en"), String("US"), IID_ILocale, (IInterface**)&us);
+
+    for (const ZeroPaddedFloatCase& c : THE_ZERO_PADDED_FLOATS) {
+        Array<IInterface*> args{ CoreUtils::Box(
+                como::core::Math::LongBitsToDouble(c.bits)) };
+
+        AutoPtr<IFormatter> fmt;
+        ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+        ASSERT_EQ(NOERROR, fmt->Format(String(c.spec), &args));
+        String got;
+        fmt->ToString(got);
+
+        // A conversion that is wider than the width asked for is the defect
+        // itself, so the length is compared first and on its own.
+        EXPECT_EQ((Long)strlen(c.expected), (Long)got.GetLength())
+                << c.spec << " " << c.bits << " got [" << got.string() << "]";
+        EXPECT_STREQ(c.expected, got.string()) << c.spec << " " << c.bits;
+    }
 }
 
 int main(int argc, char **argv)

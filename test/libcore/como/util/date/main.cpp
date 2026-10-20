@@ -892,6 +892,46 @@ TEST(DateTest, WhatTheHashIsMadeOf)
         EXPECT_EQ((Long)c.hash, hash) << c.millis;
     }
 }
+/**
+ * A moment is one number, and what hour of the day it stands for depends on
+ * the zone the fields are worked out in. java.util.Date keeps the date it
+ * last worked out and, before answering a field, works it out again whenever
+ * the default zone is not the one that date holds - so the answer follows the
+ * zone as it is now, not as it was the first time it was asked.
+ */
+TEST(DateTest, TheFieldsFollowTheDefaultZoneWhenItChanges)
+{
+    AutoPtr<ITimeZone> greenwich;
+    ASSERT_EQ(NOERROR, TimeZone::GetTimeZone(String("GMT"), &greenwich));
+    AutoPtr<ITimeZone> east;
+    ASSERT_EQ(NOERROR, TimeZone::GetTimeZone(String("GMT+08:00"), &east));
+    ASSERT_NE(nullptr, greenwich.Get());
+    ASSERT_NE(nullptr, east.Get());
+
+    ASSERT_EQ(NOERROR, TimeZone::SetDefault(greenwich));
+
+    AutoPtr<IDate> date = NewDate(0);
+    ASSERT_NE(nullptr, date.Get());
+
+    // Midnight at the common epoch, in Greenwich.
+    Integer hours = -1;
+    ASSERT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(0, hours);
+
+    // The same moment, once the default zone has been changed to one eight
+    // hours to the east, is eight in the morning.
+    ASSERT_EQ(NOERROR, TimeZone::SetDefault(east));
+    EXPECT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(8, hours);
+
+    // And asking again is the same answer: the fields are in step with the
+    // zone now.
+    EXPECT_EQ(NOERROR, date->GetHours(hours));
+    EXPECT_EQ(8, hours);
+
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

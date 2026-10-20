@@ -805,7 +805,11 @@ AutoPtr<IBaseCalendarDate> Date::Normalize()
     if (cdate->GetZone(zone), tz != zone) {
         cdate->SetZone(tz);
         AutoPtr<IBaseCalendar> cal = GetCalendarSystem(mCdate);
-        ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime, cdate);
+        // The date this one holds is the one to state the parts in, not a new
+        // one: handed an AutoPtr, the call takes the shape that answers a new
+        // date, and what it answers is then thrown away - the fields would
+        // stay as the zone it used to be in worked them out.
+        ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime, cdate.Get());
     }
     return mCdate;
 }
