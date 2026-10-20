@@ -73,6 +73,23 @@ ECode Properties::Constructor(
     return NOERROR;
 }
 
+ECode Properties::CloneImpl(
+    /* [in] */ IProperties* newObj)
+{
+    if (nullptr == newObj) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    IHashtable* asTable = IHashtable::Probe(newObj);
+    if (nullptr == asTable) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    FAIL_RETURN(Hashtable::CloneImpl(asTable));
+
+    ((Properties*)newObj)->mDefaults = mDefaults;
+    return NOERROR;
+}
+
 ECode Properties::SetProperty(
     /* [in] */ const String& key,
     /* [in] */ const String& value,

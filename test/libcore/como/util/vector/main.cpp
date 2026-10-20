@@ -1370,6 +1370,55 @@ static String Apply(
 }
 
 /**
+ * What is cloned of a line is the line and the step it grows by: java's
+ * Vector.clone() is Object.clone() down to the copying of the fields, and
+ * capacityIncrement is one of those fields. A clone that leaves the step
+ * behind grows by doubling where the line it came from grows by its step.
+ *
+ * The same run in java.util.Vector: a Vector(2, 5) holding three elements has
+ * room for seven, its clone has room for three - the copy is cut down to the
+ * elements - and the fourth element grows the clone to eight, where doubling
+ * would answer six.
+ */
+TEST(VectorTest, ACloneGrowsByTheStepItWasMadeWith)
+{
+    AutoPtr<IVector> vector;
+    ASSERT_EQ(NOERROR, CVector::New(2, 5, IID_IVector, (IInterface**)&vector));
+    ASSERT_NE(nullptr, vector.Get());
+
+    for (Integer i = 0;  i < 3;  i++) {
+        Boolean changed = false;
+        EXPECT_EQ(NOERROR, vector->Add(BoxInt(i), &changed));
+    }
+
+    Integer capacity = -1;
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(7, capacity);
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(vector.Get());
+    ASSERT_NE(nullptr, cloneable.Get());
+
+    AutoPtr<IVector> copy;
+    ASSERT_EQ(NOERROR, cloneable->Clone(IID_IVector, (IInterface**)&copy));
+    ASSERT_NE(nullptr, copy.Get());
+
+    // The copy is cut down to the elements it holds, as it is in java.
+    EXPECT_EQ(NOERROR, copy->GetCapacity(capacity));
+    EXPECT_EQ(3, capacity);
+
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, copy->Add(BoxInt(3), &changed));
+    EXPECT_EQ(NOERROR, copy->GetCapacity(capacity));
+    EXPECT_EQ(8, capacity) << "the clone grew by doubling where the line it came"
+                           << " from grows by the step it was made with";
+
+    // And the line the clone came from is not grown by what is put in the
+    // clone.
+    EXPECT_EQ(NOERROR, vector->GetCapacity(capacity));
+    EXPECT_EQ(7, capacity);
+}
+
+/**
  * How much room the line makes for itself: the room it is made with, the step
  * it grows by when it is given one and the doubling it falls back on when it
  * is not, the room it is told to make, the room it gives back, and the length

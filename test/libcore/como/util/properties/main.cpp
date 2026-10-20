@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CoreUtils.h"
+#include "como.core.ICloneable.h"
 #include "como.core.ICharSequence.h"
 #include "como.io.CByteArrayInputStream.h"
 #include "como.io.CPrintWriter.h"
@@ -50,6 +51,7 @@ using namespace como;
 using como::core::CoreUtils;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ICharSequence;
+using como::core::ICloneable;
 using como::core::IInteger;
 using como::io::CByteArrayInputStream;
 using como::io::CByteArrayOutputStream;
@@ -176,6 +178,49 @@ TEST(PropertiesTest, TestDefaultsAreAnsweredLast)
     // The table of the defaults is its own table and answers for itself.
     EXPECT_EQ(NOERROR, defaults->GetProperty(String("one"), value));
     ExpectSameString(String("default"), value);
+}
+
+/**
+ * A clone of a table of settings is a copy of the object, and the chain of
+ * defaults it answers with is one of that object's fields: java's
+ * Properties.clone() is Hashtable.clone() down to Object.clone(), which
+ * copies every field. A clone that carries the pairs across but leaves the
+ * defaults behind answers nothing for every setting only the defaults hold,
+ * and is then not a copy of the table it was cloned from.
+ */
+TEST(PropertiesTest, TestACloneKeepsTheDefaultsItAnswersWith)
+{
+    AutoPtr<IProperties> defaults = NewProperties();
+    EXPECT_EQ(NOERROR, defaults->SetProperty(String("in-the-defaults"),
+            String("d")));
+
+    AutoPtr<IProperties> props;
+    ASSERT_EQ(NOERROR, CProperties::New(defaults, IID_IProperties,
+            (IInterface**)&props));
+    ASSERT_NE(nullptr, props.Get());
+    EXPECT_EQ(NOERROR, props->SetProperty(String("own"), String("o")));
+
+    AutoPtr<ICloneable> cloneable = ICloneable::Probe(props.Get());
+    ASSERT_NE(nullptr, cloneable.Get());
+
+    AutoPtr<IProperties> copy;
+    ASSERT_EQ(NOERROR, cloneable->Clone(IID_IProperties, (IInterface**)&copy));
+    ASSERT_NE(nullptr, copy.Get());
+
+    // What the table itself held came across.
+    String value;
+    EXPECT_EQ(NOERROR, copy->GetProperty(String("own"), value));
+    ExpectSameString(String("o"), value);
+
+    // And so did what the defaults hold.
+    EXPECT_EQ(NOERROR, copy->GetProperty(String("in-the-defaults"), value));
+    ExpectSameString(String("d"), value);
+
+    // The clone is a table of its own: writing in it is not writing in the
+    // one it was cloned from.
+    EXPECT_EQ(NOERROR, copy->SetProperty(String("own"), String("c")));
+    EXPECT_EQ(NOERROR, props->GetProperty(String("own"), value));
+    ExpectSameString(String("o"), value);
 }
 
 TEST(PropertiesTest, TestNamesOfTheSettings)

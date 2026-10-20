@@ -167,6 +167,16 @@ private:
         /* [in] */ Integer nibble);
 
 protected:
+    /**
+     * Carries the table across into newObj and, unlike the table's own
+     * CloneImpl, the chain of defaults it answers with. java's
+     * Properties.clone() goes through Object.clone(), which copies every
+     * field, so the defaults come across as well; a clone that leaves them
+     * behind answers nothing for every setting only the defaults hold.
+     */
+    ECode CloneImpl(
+        /* [in] */ IProperties* newObj);
+
     AutoPtr<IProperties> mDefaults;
 };
 

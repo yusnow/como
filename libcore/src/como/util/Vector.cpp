@@ -558,6 +558,12 @@ ECode Vector::CloneImpl(
     if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
     v->mElementCount = mElementCount;
     v->mElementData = std::move(copy);
+    /**
+     * The step the line grows by is one of its fields, and java's clone
+     * copies every field: what is left behind here is a clone that doubles
+     * where the line it came from grows by its step.
+     */
+    v->mCapacityIncrement = mCapacityIncrement;
     v->mModCount = 0;
     return NOERROR;
 }
