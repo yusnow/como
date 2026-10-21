@@ -42,6 +42,20 @@ coclass CLibcore
 }
 
 /**
+ * The counterpart of libcore.io.IoBridge, see libcore/luni
+ * libcore/io/IoBridge.java. It is a thing a caller makes in order to reach the
+ * calls of the bridge through an interface, the calls themselves being static
+ * on the C++ side and so not reachable through metadata.
+ */
+[
+    version(0.1.0)
+]
+coclass CIoBridge
+{
+    interface IIoBridge;
+}
+
+/**
  * The counterpart of libcore.io.MemoryMappedFile, see libcore/luni
  * libcore/io/MemoryMappedFile.java. It is a body of bytes kept by the system
  * and read from a program as though it were a row of bytes; it is made from
@@ -63,6 +77,75 @@ coclass CMemoryMappedFile
 
     interface IMemoryMappedFile;
     interface IAutoCloseable;
+}
+
+/**
+ * The counterpart of libcore.io.Os, see libcore/luni libcore/io/Os.java. It is
+ * the calls the system beneath gives, with nothing put in front of them - the
+ * same calls Libcore::GetRawOs hands out - so that a caller may reach them
+ * through an interface instead of linking to the class that makes them.
+ */
+[
+    version(0.1.0)
+]
+coclass COs
+{
+    interface IOs;
+}
+
+/**
+ * The counterpart of libcore.io.BufferIterator, see libcore/luni
+ * libcore/io/BufferIterator.java. It reads the numbers standing in a body of
+ * bytes one after another, the reading going on from the given address for the
+ * given number of bytes, and the places of a number being taken either as they
+ * lie in memory or the other way round.
+ */
+[
+    version(0.1.0)
+]
+coclass CBufferIterator
+{
+    /**
+     * Builds a reading of the given body of bytes - the body being what keeps
+     * the bytes alive while the reading goes on - beginning at the given
+     * address and going on for the given number of bytes; swap says whether
+     * the places of a number are the other way round from memory.
+     */
+    Constructor(
+        [in] IMemoryMappedFile* file,
+        [in] HANDLE address,
+        [in] Integer length,
+        [in] Boolean swap);
+
+    interface IBufferIterator;
+}
+
+/**
+ * The counterpart of the reporter libcore.io.DropBox hands its events to, see
+ * libcore/luni libcore/io/Reporter.java. The one made here writes what it is
+ * given to the standard output, which is what the reporter the box makes for
+ * itself does.
+ */
+[
+    version(0.1.0)
+]
+coclass CReporter
+{
+    interface IReporter;
+}
+
+/**
+ * The counterpart of libcore.io.SocketOptions, see libcore/luni
+ * libcore/io/SocketOptions.java. It has nothing to do, the selectors being kept
+ * on the interface; it is here so that the selectors may be reached through an
+ * object as well as through the metadata.
+ */
+[
+    version(0.1.0)
+]
+coclass CSocketOptions
+{
+    interface ISocketOptions;
 }
 
 }

@@ -37,7 +37,7 @@ namespace io {
 [
     version(0.1.0)
 ]
-interface IoBridge
+interface IIoBridge
 {
     /**
      * Answers how many bytes may be read at once from the given file without
@@ -60,7 +60,7 @@ interface IoBridge
         [in] IInetAddress* address,
         [in] Integer port);
 
-    //@IoBridge_1#
+    //@IIoBridge_1#
     /**
      * Joins the given socket to the given address and port, waiting as long
      * as it takes.
@@ -72,7 +72,7 @@ interface IoBridge
         [in] IInetAddress* inetAddress,
         [in] Integer port);
 
-    //@IoBridge_2#
+    //@IIoBridge_2#
     /**
      * Joins the given socket to the given address and port, giving up after
      * the given number of milliseconds.
@@ -108,7 +108,7 @@ interface IoBridge
         [in] Integer port,
         [in] Integer timeoutMs,
         [in] Integer remainingTimeoutMs,
-        [out] Boolean connected);
+        [out] Boolean& connected);
 
     /**
      * Answers the address and port this end of the given socket is known by.
@@ -163,12 +163,12 @@ interface IoBridge
      */
     Read(
         [in] IFileDescriptor* fd,
-        [out] Array<Byte> bytes,
+        [out] Array<Byte>& bytes,
         [in] Integer byteOffset,
         [in] Integer byteCount,
         [out] Integer* number);
 
-    //@IoBridge_1#
+    //@IIoBridge_1#
     /**
      * Reads one message from the given socket into the given row of bytes,
      * together with the address it came from, and answers how many bytes the
@@ -179,7 +179,7 @@ interface IoBridge
     Recvfrom(
         [in] Boolean isRead,
         [in] IFileDescriptor* fd,
-        [out] Array<Byte> bytes,
+        [out] Array<Byte>& bytes,
         [in] Integer byteOffset,
         [in] Integer byteCount,
         [in] Integer flags,
@@ -187,7 +187,7 @@ interface IoBridge
         [in] Boolean isConnected,
         [out] Integer* number);
 
-    //@IoBridge_2#
+    //@IIoBridge_2#
     /**
      * Reads one message from the given socket into the given buffer, together
      * with the address it came from, and answers how many bytes the message
@@ -204,7 +204,7 @@ interface IoBridge
         [in] Boolean isConnected,
         [out] Integer* number);
 
-    //@IoBridge_1#
+    //@IIoBridge_1#
     /**
      * Sends the given part of the given row of bytes as one message to the
      * given address and port, and answers how many bytes were sent.
@@ -221,7 +221,7 @@ interface IoBridge
         [in] Integer port,
         [out] Integer* number);
 
-    //@IoBridge_2#
+    //@IIoBridge_2#
     /**
      * Sends the whole of the given buffer as one message to the given address
      * and port, and answers how many bytes were sent.

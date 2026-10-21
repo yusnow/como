@@ -26,7 +26,11 @@ include_directories(
 set(SOURCES
     AsynchronousCloseMonitor.cpp
     BlockGuardOs.cpp
+    CBufferIterator.cpp
     CLibcore.cpp
+    COs.cpp
+    CReporter.cpp
+    CSocketOptions.cpp
     DropBox.cpp
     ForwardingOs.cpp
     IoBridge.cpp

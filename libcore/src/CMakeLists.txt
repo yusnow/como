@@ -214,8 +214,13 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CStampedLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_io_CBufferIterator.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_io_CIoBridge.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CMemoryMappedFile.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_io_COs.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_io_CReporter.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_io_CSocketOptions.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_util_CZoneInfoWallTime.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructAddrinfo.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructCapUserData.cpp
@@ -232,6 +237,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructTimeval.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructUcred.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructUtsname.cpp
+    ${LIBCORE_OBJ_DIR}/_comort_system_CBlockGuard.cpp
     ${LIBCORE_OBJ_DIR}/_comort_system_CPathClassLoader.cpp
     ${LIBCORE_OBJ_DIR}/libcorePub.cpp
     ${LIBCORE_OBJ_DIR}/MetadataWrapper.cpp)

@@ -16,6 +16,7 @@
 
 #include "como/core/ThreadLocal.h"
 #include "comort/system/BlockGuard.h"
+#include "comort/system/CBlockGuard.h"
 #include <comolog.h>
 
 using como::core::ThreadLocal;
@@ -104,6 +105,34 @@ ECode BlockGuard::Policy::GetPolicyMask(
 
     *mask = 0;
     return NOERROR;
+}
+
+//-------------------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_1(CBlockGuard, Object, IBlockGuard);
+
+COMO_OBJECT_IMPL(CBlockGuard);
+
+ECode CBlockGuard::GetLaxPolicy(
+    /* [out] */ IBlockGuardPolicy** policy)
+{
+    VALIDATE_NOT_NULL(policy);
+
+    AutoPtr<IBlockGuardPolicy> p = BlockGuard::GetLAX_POLICY();
+    p.MoveTo(policy);
+    return NOERROR;
+}
+
+ECode CBlockGuard::GetThreadPolicy(
+    /* [out] */ IBlockGuardPolicy** policy)
+{
+    return BlockGuard::GetThreadPolicy(policy);
+}
+
+ECode CBlockGuard::SetThreadPolicy(
+    /* [in] */ IBlockGuardPolicy* policy)
+{
+    return BlockGuard::SetThreadPolicy(policy);
 }
 
 }  // namespace system

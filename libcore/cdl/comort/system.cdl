@@ -24,6 +24,22 @@ namespace comort {
 namespace system {
 
 /**
+ * The counterpart of dalvik.system.BlockGuard, see libcore/luni
+ * dalvik/system/BlockGuard.java. It is the place where the restriction a
+ * thread follows is kept: each thread may be given a policy of its own, and a
+ * thread that is given none follows the policy that lets everything pass. It
+ * has no constructor, being a place from which the policy is taken rather than
+ * a thing a caller makes.
+ */
+[
+    version(0.1.0)
+]
+coclass CBlockGuard
+{
+    interface IBlockGuard;
+}
+
+/**
  * The counterpart of dalvik.system.PathClassLoader, see libcore/luni
  * dalvik/system/PathClassLoader.java. It is a loader that finds classes in
  * the places stated by a row of paths, asking another loader first when one
