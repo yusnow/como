@@ -241,6 +241,66 @@ size_t PriorityQueue::WhereIs(
     return mHeap.size();
 }
 
+ECode PriorityQueue::RemoveAt(
+    /* [in] */ size_t at,
+    /* [out] */ AutoPtr<IInterface>& moved)
+{
+    moved = nullptr;
+
+    if (at >= mHeap.size()) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    mModCount++;
+
+    const size_t last = mHeap.size() - 1;
+    if (last == at) {
+        mHeap.pop_back();
+
+        return NOERROR;
+    }
+
+    // What was last is put where the one taken out stood, and sifted into
+    // place from there, which is how java takes one out of the middle.
+    AutoPtr<IInterface> carried = mHeap[last];
+    mHeap.pop_back();
+    mHeap[at] = carried;
+
+    FAIL_RETURN(SiftDown(at));
+
+    /*
+     * It stayed where it was put, so where it came from is the only thing that
+     * decides whether it has to go up. When it does, it lands in a place the
+     * walk has already been past, and is handed back so that the walk can keep
+     * it rather than lose it, which is what java's own removeAt does.
+     */
+    if (mHeap[at].Get() == carried.Get()) {
+        FAIL_RETURN(SiftUp(at));
+
+        if (mHeap[at].Get() != carried.Get()) {
+            moved = carried;
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode PriorityQueue::TakeOutByIdentity(
+    /* [in] */ IInterface* obj)
+{
+    for (size_t i = 0;  i < mHeap.size();  i++) {
+        if (mHeap[i].Get() == obj) {
+            AutoPtr<IInterface> moved;
+
+            // What a sift-up displaces has nowhere left to be handed over
+            // from here, which is what java leaves unsaid in removeEq.
+            return RemoveAt(i, moved);
+        }
+    }
+
+    return NOERROR;
+}
+
 //---- IQueue --------------------------------------------------------------
 
 ECode PriorityQueue::Offer(
@@ -287,7 +347,7 @@ ECode PriorityQueue::GetSize(
 ECode PriorityQueue::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
-    it = new Itr(this, std::vector<AutoPtr<IInterface>>(mHeap));
+    it = new Itr(this);
     if (nullptr == it.Get()) {
         return E_OUT_OF_MEMORY_ERROR;
     }
@@ -326,13 +386,8 @@ ECode PriorityQueue::Remove(
         return NOERROR;
     }
 
-    mHeap[at] = mHeap[mHeap.size() - 1];
-    mHeap.pop_back();
-    if (at < mHeap.size()) {
-        FAIL_RETURN(SiftDown(at));
-        FAIL_RETURN(SiftUp(at));
-    }
-    mModCount++;
+    AutoPtr<IInterface> moved;
+    FAIL_RETURN(RemoveAt(at, moved));
 
     if (nullptr != changed) {
         *changed = true;
@@ -354,10 +409,8 @@ ECode PriorityQueue::Clear()
 COMO_INTERFACE_IMPL_LIGHT_1(PriorityQueue::Itr, LightRefBase, IIterator);
 
 PriorityQueue::Itr::Itr(
-    /* [in] */ PriorityQueue* owner,
-    /* [in] */ std::vector<AutoPtr<IInterface>>&& held)
+    /* [in] */ PriorityQueue* owner)
     : mOwner(owner)
-    , mHeld(std::move(held))
     , mExpectedModCount(owner->mModCount)
 {}
 
@@ -373,7 +426,7 @@ ECode PriorityQueue::Itr::CheckForComodification()
 ECode PriorityQueue::Itr::HasNext(
     /* [out] */ Boolean& result)
 {
-    result = (mAt < mHeld.size());
+    result = (((size_t)mCursor < mOwner->mHeap.size()) || !mForgetMeNot.empty());
 
     return NOERROR;
 }
@@ -385,27 +438,59 @@ ECode PriorityQueue::Itr::Next(
 
     FAIL_RETURN(CheckForComodification());
 
-    if (mAt >= mHeld.size()) {
-        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    if ((size_t)mCursor < mOwner->mHeap.size()) {
+        mLastRet = mCursor;
+        object = mOwner->mHeap[mCursor];
+        mCursor++;
+
+        return NOERROR;
     }
 
-    mHanded = mHeld[mAt];
-    mAt++;
-    object = mHanded;
+    // What a removal put out of the walk's reach is handed over once the heap
+    // itself has been walked to its end.
+    if (!mForgetMeNot.empty()) {
+        mLastRet = -1;
+        mLastRetElt = mForgetMeNot.front();
+        mForgetMeNot.pop_front();
+        object = mLastRetElt;
 
-    return NOERROR;
+        return NOERROR;
+    }
+
+    return E_NO_SUCH_ELEMENT_EXCEPTION;
 }
 
 ECode PriorityQueue::Itr::Remove()
 {
-    if (nullptr == mHanded.Get()) {
+    FAIL_RETURN(CheckForComodification());
+
+    if (mLastRet != -1) {
+        AutoPtr<IInterface> moved;
+        FAIL_RETURN(mOwner->RemoveAt((size_t)mLastRet, moved));
+        mLastRet = -1;
+
+        /*
+         * When nothing had to be sifted up, what was last now stands where the
+         * walk had got to, and has still to be handed over; when something did,
+         * the place the walk had got to is already behind it, so the walk does
+         * not step back and keeps what was displaced for later instead.
+         */
+        if (nullptr == moved.Get()) {
+            mCursor--;
+        }
+        else {
+            mForgetMeNot.push_back(moved);
+        }
+    }
+    else if (nullptr != mLastRetElt.Get()) {
+        AutoPtr<IInterface> handed = mLastRetElt;
+        mLastRetElt = nullptr;
+        FAIL_RETURN(mOwner->TakeOutByIdentity(handed.Get()));
+    }
+    else {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
 
-    Boolean changed = false;
-    FAIL_RETURN(mOwner->Remove(mHanded, &changed));
-
-    mHanded = nullptr;
     /*
      * What was taken out is a change this walk made itself, so the walk goes on
      * rather than being refused by its own doing.

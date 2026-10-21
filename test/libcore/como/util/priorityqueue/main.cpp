@@ -366,9 +366,11 @@ TEST(PriorityQueueTest, TestAWalkGoesOverTheHeapAndTakesOutWhatItHanded)
     EXPECT_EQ(NOERROR, it->Next(obj));
     EXPECT_EQ(2, Unbox(obj));
 
-    // A change that is not the walk's own is refused by it.
+    // A change that is not the walk's own is refused by it, whether the walk
+    // is asked for what comes next or for what it handed to be taken out.
     EXPECT_EQ(NOERROR, queue->Add(Box(6), nullptr));
     EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->Next(obj));
+    EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->Remove());
 }
 
 TEST(PriorityQueueTest, TestRemoveByValueTakesOutOneOfThem)
@@ -425,4 +427,135 @@ TEST(PriorityQueueTest, TestAddAll)
     EXPECT_EQ(NOERROR, queue->Add(Box(1), nullptr));
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, collection->AddAll(collection, &changed));
     EXPECT_EQ(1, SizeOf(queue.Get()));
+}
+
+/*
+ * What the next four cases hold was taken from java.util.PriorityQueue itself,
+ * one operation at a time: what each step answered and what was left in the
+ * queue afterwards are the answers it gave.
+ */
+
+TEST(PriorityQueueTest, TestAWalkOverRepeatsTakesOutTheOneItHanded)
+{
+    // Read as a heap, {2, 2, 1, 3} stands as 1, 2, 2, 3.
+    AutoPtr<ICollection> source = NewList({2, 2, 1, 3});
+    AutoPtr<IQueue> queue;
+    ASSERT_EQ(NOERROR, CPriorityQueue::New(source, IID_IQueue, (IInterface**)&queue));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetIterator(it));
+
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(1, Unbox(obj));
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(2, Unbox(obj));
+
+    // The second of the two 2s was handed over, and it is the one that goes,
+    // even though the first of them stands earlier in the heap; taking out the
+    // first element that is equal to what was handed over would leave 2 standing
+    // where the walk is going and this step would answer 2 rather than 3.
+    ASSERT_EQ(NOERROR, it->Remove());
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(3, Unbox(obj));
+
+    ASSERT_EQ(NOERROR, it->Remove());
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(2, Unbox(obj));
+    EXPECT_EQ(2, SizeOf(queue.Get()));
+    EXPECT_EQ((std::vector<Integer>{1, 2}), DrainAll(queue.Get()));
+}
+
+TEST(PriorityQueueTest, TestAWalkOverThingsThatAreAllTheSame)
+{
+    AutoPtr<ICollection> source = NewList({1, 1, 1});
+    AutoPtr<IQueue> queue;
+    ASSERT_EQ(NOERROR, CPriorityQueue::New(source, IID_IQueue, (IInterface**)&queue));
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetIterator(it));
+
+    // Each of the three is handed over once and taken out once, and then the
+    // walk has nothing more to give rather than the same one again.
+    AutoPtr<IInterface> obj;
+    for (int i = 0; i < 3; i++) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(1, Unbox(obj));
+        ASSERT_EQ(NOERROR, it->Remove());
+    }
+    EXPECT_EQ(0, SizeOf(queue.Get()));
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+    Boolean more = true;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+}
+
+TEST(PriorityQueueTest, TestWhatASiftUpPutsOutOfTheWalksReachIsHandedOverAtTheEnd)
+{
+    // Read as a heap, these stand as 1, 2, 9, 2, 3, 10, 11, 5, so the last
+    // thing in the heap is 5 while the place just before it, 11, has 9 over it.
+    AutoPtr<IQueue> queue = NewQueue();
+    for (Integer value : {1, 2, 9, 2, 3, 10, 11, 5}) {
+        ASSERT_EQ(NOERROR, queue->Add(Box(value), nullptr));
+    }
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetIterator(it));
+
+    AutoPtr<IInterface> obj;
+    for (Integer expected : {1, 2, 9, 2, 3, 10, 11}) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+        EXPECT_EQ(expected, Unbox(obj));
+    }
+
+    /*
+     * Taking 11 out lifts 5 into a place the walk has already been past, so it
+     * cannot be reached by walking on; java keeps it and hands it over once the
+     * heap itself is exhausted, and this must answer 5 rather than nothing.
+     */
+    ASSERT_EQ(NOERROR, it->Remove());
+    EXPECT_EQ(7, SizeOf(queue.Get()));
+
+    // What it kept is no longer in the heap at all, yet the walk still has one
+    // to hand over, and asking for one more to be taken out at this point is
+    // refused because nothing has been handed over since the last removal.
+    Boolean more = false;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_TRUE(more);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, it->Remove());
+
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(5, Unbox(obj));
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(obj));
+    EXPECT_EQ((std::vector<Integer>{1, 2, 2, 3, 5, 9, 10}), DrainAll(queue.Get()));
+}
+
+TEST(PriorityQueueTest, TestWhatTheWalkKeptTillLastCanBeTakenOutToo)
+{
+    AutoPtr<IQueue> queue = NewQueue();
+    for (Integer value : {1, 2, 9, 2, 3, 10, 11, 5}) {
+        ASSERT_EQ(NOERROR, queue->Add(Box(value), nullptr));
+    }
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetIterator(it));
+
+    AutoPtr<IInterface> obj;
+    for (int i = 0; i < 7; i++) {
+        ASSERT_EQ(NOERROR, it->Next(obj));
+    }
+    ASSERT_EQ(NOERROR, it->Remove());
+    ASSERT_EQ(NOERROR, it->Next(obj));
+    EXPECT_EQ(5, Unbox(obj));
+
+    // It is the 5 that was handed over that goes, wherever the sift up left it.
+    ASSERT_EQ(NOERROR, it->Remove());
+    EXPECT_EQ(6, SizeOf(queue.Get()));
+    Boolean more = true;
+    EXPECT_EQ(NOERROR, it->HasNext(more));
+    EXPECT_FALSE(more);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, it->Remove());
+    EXPECT_EQ((std::vector<Integer>{1, 2, 2, 3, 9, 10}), DrainAll(queue.Get()));
 }

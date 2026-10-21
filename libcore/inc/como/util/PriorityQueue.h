@@ -21,6 +21,7 @@
 #include "como.util.IComparator.h"
 #include "como.util.IIterator.h"
 #include "como.util.IQueue.h"
+#include <deque>
 #include <vector>
 
 namespace como {
@@ -51,19 +52,22 @@ namespace util {
  * rule that says two elements are the same in the order does not make them the
  * same element here.
  *
- * A walk over it is over a copy of what was in it when the walk was asked for,
- * so what is put in afterwards is not seen; its order is the order of the heap
- * rather than the order things come out in, which is what java's own walk of
- * this queue gives too.
+ * A walk goes over the heap as it stands, in the order of the heap rather than
+ * the order things come out in, which is what java's own walk of this queue
+ * gives too. Taking out what it just handed over takes out that very place in
+ * the heap rather than the first element that is equal to it, which is what
+ * java does and which is what tells two equal elements apart; when that leaves
+ * a smaller element sifted up into a place the walk has already been past, it
+ * is kept and handed over at the end of the walk, again as java does.
  */
 class COM_PUBLIC PriorityQueue
     : public AbstractQueue
 {
 private:
     /**
-     * A walk over a copy of what was in the queue when the walk was asked for.
-     * What it has handed over may be taken out of the queue by Remove. A walk
-     * that finds the queue changed behind its back answers
+     * A walk over the heap as it stands. What it has handed over may be taken
+     * out of the queue by Remove, and that takes out the very place it was
+     * handed from. A walk that finds the queue changed behind its back answers
      * E_CONCURRENT_MODIFICATION_EXCEPTION.
      */
     class Itr
@@ -72,8 +76,7 @@ private:
     {
     public:
         Itr(
-            /* [in] */ PriorityQueue* owner,
-            /* [in] */ std::vector<AutoPtr<IInterface>>&& held);
+            /* [in] */ PriorityQueue* owner);
 
         COMO_INTERFACE_DECL();
 
@@ -90,9 +93,22 @@ private:
 
     private:
         AutoPtr<PriorityQueue> mOwner;
-        std::vector<AutoPtr<IInterface>> mHeld;
-        size_t mAt = 0;
-        AutoPtr<IInterface> mHanded;
+
+        /** Where in the heap the walk has got to. */
+        Integer mCursor = 0;
+
+        /** The place the walk last handed over, or -1 when there is none. */
+        Integer mLastRet = -1;
+
+        /** The element last handed over from mForgetMeNot, if that is where. */
+        AutoPtr<IInterface> mLastRetElt;
+
+        /**
+         * What a removal sifted up into a place the walk had already been past,
+         * and which is therefore handed over once the rest is done.
+         */
+        std::deque<AutoPtr<IInterface>> mForgetMeNot;
+
         Integer mExpectedModCount;
     };
 
@@ -219,6 +235,23 @@ private:
      * the heap when there is none.
      */
     size_t WhereIs(
+        /* [in] */ IInterface* obj);
+
+    /**
+     * Takes the element standing at at out of the heap. What is handed back
+     * through moved is the element that had to be sifted up into a place the
+     * walk had already been past, and is a null handle when nothing was, which
+     * is how java's own removeAt tells the two cases apart.
+     */
+    ECode RemoveAt(
+        /* [in] */ size_t at,
+        /* [out] */ AutoPtr<IInterface>& moved);
+
+    /**
+     * Takes out the element that is obj itself rather than one equal to it,
+     * which is where what a walk hands over from its own keeping stands.
+     */
+    ECode TakeOutByIdentity(
         /* [in] */ IInterface* obj);
 
 private:
