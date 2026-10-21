@@ -1153,15 +1153,19 @@ ECode Formatter::FormatSpecifier::CheckInteger()
         Array<Flags*> badFlags(1);
         badFlags.Set(0, Flags::GetALTERNATE());
         return CheckBadFlags(badFlags);
-    } else if (mC == Conversion::OCTAL_INTEGER) {
-        Array<Flags*> badFlags(1);
-        badFlags.Set(0, Flags::GetGROUP());
-        return CheckBadFlags(badFlags);
-    } else {
-        Array<Flags*> badFlags(1);
-        badFlags.Set(0, Flags::GetGROUP());
-        return CheckBadFlags(badFlags);
     }
+
+    /**
+     * An octal or hexadecimal conversion spells out the bits of a number:
+     * it is not a number to read, so a sign, a leading space, a grouping
+     * separator and parentheses around a negative are none of them for it.
+     */
+    Array<Flags*> badFlags(4);
+    badFlags.Set(0, Flags::GetPLUS());
+    badFlags.Set(1, Flags::GetLEADING_SPACE());
+    badFlags.Set(2, Flags::GetGROUP());
+    badFlags.Set(3, Flags::GetPARENTHESES());
+    return CheckBadFlags(badFlags);
 }
 
 ECode Formatter::FormatSpecifier::CheckBadFlags(
