@@ -24,6 +24,10 @@
 #include "como.io.IFile.h"
 #include <comosp.h>
 #include <malloc.h>
+#include <limits.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <gtest/gtest.h>
 
 using namespace como;
@@ -32,6 +36,7 @@ using como::core::ICharSequence;
 using como::core::IComparable;
 using como::core::IID_ICharSequence;
 using como::io::CFile;
+using como::io::E_IO_EXCEPTION;
 using como::io::IFile;
 using como::io::IID_IFile;
 using como::net::CURI;
@@ -597,6 +602,90 @@ TEST(FileTest, WhatCannotStandInAUriIsWrittenAsTheBytesOfIt)
             "x%5By%5Dz%7Bq%7D%7Cw%5Es%60v%22u%3Ct%3Eu%23r%3Fs",
             SaidOfTheUri(escaped).string());
 }
+/**
+ * The canonical path of a place is the place itself with no ".", no "..",
+ * no repeated separator and no symbolic link left in it. A place that is
+ * not there is answered too: the longest prefix that is there is resolved
+ * and what is left over is put back as it was written.
+ *
+ * These are the answers the same paths are given on this machine by the
+ * file system itself, one for each shape: a dot, a dot dot, repeated
+ * separators, a trailing separator, a link, a link at the end of the path,
+ * a place that is not there, a dangling link with something under it and a
+ * plain file.
+ */
+TEST(FileTest, TheCanonicalPathOfAPlaceHasNoDotsAndNoLinksInIt)
+{
+    char rootBuffer[128];
+    snprintf(rootBuffer, sizeof(rootBuffer), "/tmp/como-canon-%d", (int)getpid());
+    String root(rootBuffer);
+    String a = root + String("/a");
+    String b = a + String("/b");
+    String c = b + String("/c");
+    ASSERT_EQ(0, mkdir(root.string(), 0700)) << root.string();
+    ASSERT_EQ(0, mkdir(a.string(), 0700)) << a.string();
+    ASSERT_EQ(0, mkdir(b.string(), 0700)) << b.string();
+    ASSERT_EQ(0, mkdir(c.string(), 0700)) << c.string();
+
+    String file = b + String("/f.txt");
+    FILE* fp = fopen(file.string(), "w");
+    ASSERT_TRUE(nullptr != fp) << file.string();
+    fclose(fp);
+
+    String link = a + String("/link");
+    ASSERT_EQ(0, symlink(b.string(), link.string())) << link.string();
+    String dangling = a + String("/dangling");
+    String nowhere = root + String("/nowhere");
+    ASSERT_EQ(0, symlink(nowhere.string(), dangling.string())) << dangling.string();
+
+    struct CanonicalCase
+    {
+        const char* suffix;
+        const char* expected;
+    };
+    static const CanonicalCase CASES[] = {
+        { "/a/b/../b/./c", "/a/b/c" },
+        { "//a///b///c", "/a/b/c" },
+        { "/a/b/c/", "/a/b/c" },
+        { "/a/link", "/a/b" },
+        { "/a/link/c", "/a/b/c" },
+        { "/a/./b/./", "/a/b" },
+        { "/a/b/f.txt", "/a/b/f.txt" },
+        { "/a/nonexistent/deep", "/a/nonexistent/deep" },
+        { "/a/dangling/x", "/a/dangling/x" },
+    };
+    for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
+        AutoPtr<IFile> f;
+        ASSERT_EQ(NOERROR, CFile::New(root + String(CASES[i].suffix),
+                IID_IFile, (IInterface**)&f)) << CASES[i].suffix;
+        String got;
+        ECode ec = f->GetCanonicalPath(got);
+        EXPECT_EQ(NOERROR, ec) << CASES[i].suffix;
+        EXPECT_STREQ((root + String(CASES[i].expected)).string(), got.string())
+            << CASES[i].suffix;
+    }
+
+    /**
+     * A path longer than a path may be is refused, not cut down to size.
+     */
+    char tooLong[PATH_MAX + 100];
+    memset(tooLong, 'x', sizeof(tooLong) - 1);
+    tooLong[sizeof(tooLong) - 1] = '\0';
+    AutoPtr<IFile> longFile;
+    ASSERT_EQ(NOERROR, CFile::New(String(tooLong), IID_IFile,
+            (IInterface**)&longFile));
+    String longPath;
+    EXPECT_EQ(E_IO_EXCEPTION, longFile->GetCanonicalPath(longPath));
+
+    EXPECT_EQ(0, unlink(file.string()));
+    EXPECT_EQ(0, unlink(link.string()));
+    EXPECT_EQ(0, unlink(dangling.string()));
+    EXPECT_EQ(0, rmdir(c.string()));
+    EXPECT_EQ(0, rmdir(b.string()));
+    EXPECT_EQ(0, rmdir(a.string()));
+    EXPECT_EQ(0, rmdir(root.string()));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
