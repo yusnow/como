@@ -17,3 +17,4 @@
 set(LIBCORE_COMO_MISC_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/misc)
 
 add_subdirectory(fdbiginteger)
+add_subdirectory(floatingdecimal)

@@ -716,7 +716,7 @@ ECode FDBigInteger::RightInplaceSub(
             Arrays::Fill(subData, 0, -offsetDiff, 0);
         } else {
             Array<Integer> r(rLen);
-            subData.Copy(-offsetDiff, subData, 0, subLen);
+            r.Copy(-offsetDiff, subData, 0, subLen);
             subData = r;
             From(newSubtrahend)->mData = r;
         }

@@ -138,7 +138,7 @@ FloatingDecimal::BinaryToASCIIBuffer::BinaryToASCIIBuffer() : mDigits(20), mBuff
 FloatingDecimal::BinaryToASCIIBuffer::BinaryToASCIIBuffer(
     /* [in] */ Boolean isNegative,
     /* [in] */ Array<Char>& digits)
-    : mIsNegative(isNegative), mDigits(digits)
+    : mIsNegative(isNegative), mDigits(digits), mBuffer(26)
 {
     mNDigits = digits.GetLength();
 }
@@ -1558,8 +1558,16 @@ AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_NEGATI
 
 AutoPtr<IFloatingDecimalASCIIToBinaryConverter> FloatingDecimal::Get_A2BC_NOT_A_NUMBER()
 {
+    // Java says "NaN" is taken as Double.NaN, whose figures are
+    // 7ff8000000000000 and 7fc00000. IDouble::NaN and IFloat::NaN are
+    // declared as 0.0 / 0.0 in the cdl, and a machine answers that division
+    // with the quiet NaN that has the sign bit set, so reading them here
+    // would make "NaN" a different number of bits from the one Java takes it
+    // as. What is asked of a NaN (is it one, how is it written) answers the
+    // same either way, which is why this only shows through the figures.
     static AutoPtr<IFloatingDecimalASCIIToBinaryConverter> A2BC_NOT_A_NUMBER =
-        new PreparedASCIIToBinaryBuffer(IDouble::NaN, IFloat::NaN);
+        new PreparedASCIIToBinaryBuffer(Math::LongBitsToDouble(0x7ff8000000000000LL),
+                                        Math::IntegerBitsToFloat(0x7fc00000));
     return A2BC_NOT_A_NUMBER;
 }
 

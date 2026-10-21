@@ -166,6 +166,9 @@ public:
     static Integer NumberOfLeadingZeros(
         /* [in] */ Long value);
 
+    static Integer NumberOfTrailingZeros(
+        /* [in] */ Long value);
+
     static Integer Compare(
         /* [in] */ Double d1,
         /* [in] */ Double d2);

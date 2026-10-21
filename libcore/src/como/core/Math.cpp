@@ -487,6 +487,50 @@ Integer Math::NumberOfTrailingZeros(
     return n;
 }
 
+Integer Math::NumberOfTrailingZeros(
+    /* [in] */ Long value)
+{
+    if (value == 0) {
+        return 64;
+    }
+    // The count is the zeros of one 32 bit half plus 32 when that half is
+    // empty, so the two halves are walked the way the 32 bit version walks
+    // its one half.
+    Integer n;
+    UInteger x;
+    UInteger low = (UInteger)value;
+    if (low != 0) {
+        n = 31;
+        x = low;
+    }
+    else {
+        n = 63;
+        x = (UInteger)((ULong)value >> 32);
+    }
+    UInteger y = x << 16;
+    if (y != 0) {
+        n -= 16;
+        x = y;
+    }
+    y = x << 8;
+    if (y != 0) {
+        n -= 8;
+        x = y;
+    }
+    y = x << 4;
+    if (y != 0) {
+        n -= 4;
+        x = y;
+    }
+    y = x << 2;
+    if (y != 0) {
+        n -= 2;
+        x = y;
+    }
+    n -= static_cast<Integer>((x << 1) >> 31);
+    return n;
+}
+
 Integer Math::BitCount(
     /* [in] */ Integer i)
 {

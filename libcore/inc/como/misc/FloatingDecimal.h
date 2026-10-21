@@ -34,7 +34,7 @@ using como::util::regex::IPattern;
 namespace como {
 namespace misc {
 
-class FloatingDecimal {
+class COM_PUBLIC FloatingDecimal {
 private:
     class ExceptionalBinaryToASCIIBuffer
         : public Object
