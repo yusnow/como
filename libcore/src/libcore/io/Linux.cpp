@@ -348,6 +348,7 @@ ECode Linux::Accept(
     /* [in] */ ISocketAddress* peerAddress,
     /* [out] */ IFileDescriptor** retFd)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(retFd);
 
     // Only an InetSocketAddress carries something that accept can be asked
@@ -410,6 +411,7 @@ ECode Linux::Bind(
     /* [in] */ IInetAddress* address,
     /* [in] */ Integer port)
 {
+    VALIDATE_NOT_NULL(fd);
     sockaddr_storage ss;
     socklen_t sa_len;
     if (!InetAddressToSockaddr(address, port, &ss, &sa_len)) {
@@ -435,6 +437,7 @@ ECode Linux::Bind(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ ISocketAddress* address)
 {
+    VALIDATE_NOT_NULL(fd);
     sockaddr_storage ss;
     socklen_t sa_len;
     if (!SocketAddressToSockaddr(address, &ss, &sa_len)) {
@@ -460,6 +463,7 @@ ECode Linux::Capget(
     /* [in] */ IStructCapUserHeader* hdr,
     /* [out, callee] */ Array<IStructCapUserData*>** data)
 {
+    VALIDATE_NOT_NULL(hdr);
     VALIDATE_NOT_NULL(data);
 
     Integer version, pid;
@@ -571,6 +575,7 @@ ECode Linux::Chown(
 ECode Linux::Close(
     /* [in] */ IFileDescriptor* fd)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     // Clear the FileDescriptor's fd first, so that a failing close() does not
@@ -591,6 +596,7 @@ ECode Linux::Connect(
     /* [in] */ IInetAddress* address,
     /* [in] */ Integer port)
 {
+    VALIDATE_NOT_NULL(fd);
     sockaddr_storage ss;
     socklen_t sa_len;
     if (!InetAddressToSockaddr(address, port, &ss, &sa_len)) {
@@ -616,6 +622,7 @@ ECode Linux::Connect(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ ISocketAddress* address)
 {
+    VALIDATE_NOT_NULL(fd);
     sockaddr_storage ss;
     socklen_t sa_len;
     if (!SocketAddressToSockaddr(address, &ss, &sa_len)) {
@@ -641,6 +648,8 @@ ECode Linux::Dup(
     /* [in] */ IFileDescriptor* oldFd,
     /* [out] */ IFileDescriptor** retFd)
 {
+    VALIDATE_NOT_NULL(oldFd);
+    VALIDATE_NOT_NULL(retFd);
     Integer ofd;
     oldFd->GetInt(ofd);
     int rc = TEMP_FAILURE_RETRY(dup(ofd));
@@ -666,6 +675,8 @@ ECode Linux::Dup2(
     /* [in] */ Integer newFd,
     /* [out] */ IFileDescriptor** retFd)
 {
+    VALIDATE_NOT_NULL(oldFd);
+    VALIDATE_NOT_NULL(retFd);
     Integer ofd;
     oldFd->GetInt(ofd);
     int rc = TEMP_FAILURE_RETRY(dup2(ofd, newFd));
@@ -751,6 +762,7 @@ ECode Linux::Fchmod(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ Integer mode)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(fchmod(nfd, mode)) == -1) {
@@ -765,6 +777,7 @@ ECode Linux::Fchown(
     /* [in] */ Integer uid,
     /* [in] */ Integer gid)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(fchown(nfd, uid, gid)) == -1) {
@@ -780,6 +793,7 @@ ECode Linux::FcntlFlock(
     /* [in] */ IStructFlock* arg,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
     VALIDATE_NOT_NULL(arg);
 
@@ -823,6 +837,7 @@ ECode Linux::FcntlInt(
     /* [in] */ Integer arg,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     Integer nfd;
@@ -842,6 +857,7 @@ ECode Linux::FcntlVoid(
     /* [in] */ Integer cmd,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     Integer nfd;
@@ -859,6 +875,7 @@ ECode Linux::FcntlVoid(
 ECode Linux::Fdatasync(
     /* [in] */ IFileDescriptor* fd)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(fdatasync(nfd)) == -1) {
@@ -872,6 +889,7 @@ ECode Linux::Fstat(
     /* [in] */ IFileDescriptor* fd,
     /* [out] */ IStructStat** stat)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(stat);
 
     Integer nfd;
@@ -892,6 +910,7 @@ ECode Linux::Fstatvfs(
     /* [in] */ IFileDescriptor* fd,
     /* [out] */ IStructStatVfs** statVfs)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(statVfs);
 
     Integer nfd;
@@ -911,6 +930,7 @@ ECode Linux::Fstatvfs(
 ECode Linux::Fsync(
     /* [in] */ IFileDescriptor* fd)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(fsync(nfd)) == -1) {
@@ -924,6 +944,7 @@ ECode Linux::Ftruncate(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ Long length)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(ftruncate64(nfd, length)) == -1) {
@@ -1014,6 +1035,7 @@ ECode Linux::Getpeername(
     /* [in] */ IFileDescriptor* fd,
     /* [out] */ ISocketAddress** name)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(name);
 
     sockaddr_storage ss;
@@ -1075,6 +1097,14 @@ ECode Linux::Getpwnam(
 {
     VALIDATE_NOT_NULL(pwnam);
 
+    // getpwnam reads the name itself rather than answering that it was given
+    // nothing, so a name that is nothing has to be refused here: handed over
+    // as it stands it takes the caller's process with it.
+    if (name.IsNull()) {
+        *pwnam = nullptr;
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     struct passwd* pw = getpwnam(name.string());
     if (nullptr == pw) {
         Logger::E("Linux", "getpwnam failed, reason is: %s", strerror(errno));
@@ -1105,6 +1135,7 @@ ECode Linux::Getsockname(
     /* [in] */ IFileDescriptor* fd,
     /* [out] */ ISocketAddress** socket)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(socket);
 
     sockaddr_storage ss;
@@ -1132,6 +1163,7 @@ ECode Linux::GetsockoptByte(
     /* [in] */ Integer option,
     /* [out] */ Integer* sockopt)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(sockopt);
 
     Integer nfd;
@@ -1153,6 +1185,7 @@ ECode Linux::GetsockoptInAddr(
     /* [in] */ Integer option,
     /* [out] */ IInetAddress** addr)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(addr);
 
     Integer nfd;
@@ -1179,6 +1212,7 @@ ECode Linux::GetsockoptInt(
     /* [in] */ Integer option,
     /* [out] */ Integer* sockopt)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(sockopt);
 
     Integer nfd;
@@ -1200,6 +1234,7 @@ ECode Linux::GetsockoptLinger(
     /* [in] */ Integer option,
     /* [out] */ IStructLinger** linger)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(linger);
 
     Integer nfd;
@@ -1221,6 +1256,7 @@ ECode Linux::GetsockoptTimeval(
     /* [in] */ Integer option,
     /* [out] */ IStructTimeval** timeval)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(timeval);
 
     Integer nfd;
@@ -1242,6 +1278,7 @@ ECode Linux::GetsockoptUcred(
     /* [in] */ Integer option,
     /* [out] */ IStructUcred** ucred)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(ucred);
 
     Integer nfd;
@@ -1446,6 +1483,14 @@ ECode Linux::If_nametoindex(
 {
     VALIDATE_NOT_NULL(index);
 
+    // Same as getpwnam above: the call beneath reads the name itself, so a
+    // name that is nothing is refused here rather than taken with the
+    // caller's process.
+    if (name.IsNull()) {
+        *index = 0;
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     unsigned int result = if_nametoindex(name.string());
     if (result == 0) {
         Logger::E("Linux", "if_nametoindex failed, reason is: %s", strerror(errno));
@@ -1492,6 +1537,7 @@ ECode Linux::IoctlInetAddress(
     /* [in] */ const String& interfaceName,
     /* [out] */ IInetAddress** addr)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(addr);
 
     struct ifreq req;
@@ -1521,6 +1567,7 @@ ECode Linux::IoctlInt(
     /* [in, out] */ Integer* arg,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     Integer nfd;
@@ -1544,6 +1591,7 @@ ECode Linux::IoctlMTU(
     /* [in] */ const String& interfaceName,
     /* [out] */ Integer* mtu)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(mtu);
 
     struct ifreq ifr;
@@ -1565,6 +1613,7 @@ ECode Linux::Isatty(
     /* [in] */ IFileDescriptor* fd,
     /* [out] */ Boolean* isatty)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(isatty);
 
     Integer nfd;
@@ -1611,6 +1660,7 @@ ECode Linux::Listen(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ Integer backlog)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(listen(nfd, backlog)) == -1) {
@@ -1683,6 +1733,7 @@ ECode Linux::Lseek(
     /* [in] */ Integer whence,
     /* [out] */ Long* result)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer ofd;
     fd->GetInt(ofd);
     int rc = TEMP_FAILURE_RETRY(lseek64(ofd, offset, whence));
@@ -1779,6 +1830,7 @@ ECode Linux::Mmap(
     /* [in] */ Long offset,
     /* [out] */ HANDLE* result)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     void* suggestedPtr = reinterpret_cast<void*>(address);
@@ -2085,6 +2137,7 @@ ECode Linux::Posix_fallocate(
     /* [in] */ Long offset,
     /* [in] */ Long length)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     int err;
@@ -2128,6 +2181,7 @@ ECode Linux::Pread(
     /* [in] */ Long offset,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(num);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2154,6 +2208,8 @@ ECode Linux::Pread(
     /* [in] */ Long offset,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(num);
 
     Integer position, remaining;
@@ -2187,6 +2243,7 @@ ECode Linux::Pwrite(
     /* [in] */ Long offset,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(num);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2213,6 +2270,8 @@ ECode Linux::Pwrite(
     /* [in] */ Long offset,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(num);
 
     Integer position, remaining;
@@ -2245,6 +2304,7 @@ ECode Linux::Read(
     /* [in] */ Integer byteCount,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(num);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2269,6 +2329,8 @@ ECode Linux::Read(
     /* [in] */ IByteBuffer* buffer,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(num);
 
     Integer position, remaining;
@@ -2336,6 +2398,7 @@ ECode Linux::Readv(
     /* [out] */ Array<Integer>& byteCounts,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(num);
 
     Integer bufferCount = buffers.GetLength();
@@ -2399,6 +2462,7 @@ ECode Linux::Recvfrom(
     /* [in] */ IInetSocketAddress* srcAddress,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(num);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2447,6 +2511,8 @@ ECode Linux::Recvfrom(
     /* [in] */ IInetSocketAddress* srcAddress,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(num);
 
     Integer position, remaining;
@@ -2527,6 +2593,7 @@ ECode Linux::Sendto(
     /* [in] */ Integer port,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2576,6 +2643,7 @@ ECode Linux::Sendto(
     /* [in] */ ISocketAddress* address,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     // The array goes to the kernel exactly as it is handed over here, so
@@ -2624,6 +2692,8 @@ ECode Linux::Sendto(
     /* [in] */ Integer port,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(result);
 
     Integer position, remaining;
@@ -2665,6 +2735,8 @@ ECode Linux::Sendfile(
     /* [in] */ Long byteCount,
     /* [out] */ Long* result)
 {
+    VALIDATE_NOT_NULL(outFd);
+    VALIDATE_NOT_NULL(inFd);
     VALIDATE_NOT_NULL(result);
 
     Integer outfd, infd;
@@ -2794,6 +2866,7 @@ ECode Linux::SetsockoptByte(
     /* [in] */ Integer option,
     /* [in] */ Integer value)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     Byte byteValue = (Byte)value;
@@ -2810,6 +2883,7 @@ ECode Linux::SetsockoptIfreq(
     /* [in] */ Integer option,
     /* [in] */ const String& value)
 {
+    VALIDATE_NOT_NULL(fd);
     struct ifreq req;
     memset(&req, 0, sizeof(req));
     strncpy(req.ifr_name, value.string(), sizeof(req.ifr_name) - 1);
@@ -2829,6 +2903,7 @@ ECode Linux::SetsockoptInt(
     /* [in] */ Integer option,
     /* [in] */ Integer value)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     int intValue = value;
@@ -2845,6 +2920,7 @@ ECode Linux::SetsockoptIpMreqn(
     /* [in] */ Integer option,
     /* [in] */ Integer value)
 {
+    VALIDATE_NOT_NULL(fd);
     struct ip_mreqn req;
     memset(&req, 0, sizeof(req));
     req.imr_ifindex = value;
@@ -2864,6 +2940,8 @@ ECode Linux::SetsockoptGroupReq(
     /* [in] */ Integer option,
     /* [in] */ IStructGroupReq* value)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(value);
     struct group_req req;
     memset(&req, 0, sizeof(req));
 
@@ -2910,6 +2988,8 @@ ECode Linux::SetsockoptGroupSourceReq(
     /* [in] */ Integer option,
     /* [in] */ IStructGroupSourceReq* value)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(value);
     struct group_source_req req;
     memset(&req, 0, sizeof(req));
 
@@ -2966,6 +3046,7 @@ ECode Linux::SetsockoptLinger(
     /* [in] */ Integer option,
     /* [in] */ IStructLinger* value)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(value);
 
     Integer onoff, ling;
@@ -2991,6 +3072,7 @@ ECode Linux::SetsockoptTimeval(
     /* [in] */ Integer option,
     /* [in] */ IStructTimeval* value)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(value);
 
     Long sec, usec;
@@ -3038,6 +3120,7 @@ ECode Linux::Shutdown(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ Integer how)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(shutdown(nfd, how)) == -1) {
@@ -3075,6 +3158,8 @@ ECode Linux::Socketpair(
     /* [in] */ IFileDescriptor* fd1,
     /* [in] */ IFileDescriptor* fd2)
 {
+    VALIDATE_NOT_NULL(fd1);
+    VALIDATE_NOT_NULL(fd2);
     int fds[2];
     if (TEMP_FAILURE_RETRY(socketpair(socketDomain, type, protocol, fds)) == -1) {
         Logger::E("Linux", "socketpair failed, reason is: %s", strerror(errno));
@@ -3173,6 +3258,7 @@ ECode Linux::Sysconf(
 ECode Linux::Tcdrain(
     /* [in] */ IFileDescriptor* fd)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(tcdrain(nfd)) == -1) {
@@ -3186,6 +3272,7 @@ ECode Linux::Tcsendbreak(
     /* [in] */ IFileDescriptor* fd,
     /* [in] */ Integer duration)
 {
+    VALIDATE_NOT_NULL(fd);
     Integer nfd;
     fd->GetInt(nfd);
     if (TEMP_FAILURE_RETRY(tcsendbreak(nfd, duration)) == -1) {
@@ -3270,6 +3357,7 @@ ECode Linux::Write(
     /* [in] */ Integer byteCount,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
     // The array goes to the kernel exactly as it is handed over here, so
     // these bounds are all that stands between a caller passing a wild
     // offset or count and an access outside of the array.
@@ -3292,6 +3380,8 @@ ECode Linux::Write(
     /* [in] */ IByteBuffer* buffer,
     /* [out] */ Integer* num)
 {
+    VALIDATE_NOT_NULL(fd);
+    VALIDATE_NOT_NULL(buffer);
     VALIDATE_NOT_NULL(num);
 
     Integer position, remaining;
@@ -3324,6 +3414,7 @@ ECode Linux::Writev(
     /* [in] */ const Array<Integer>& byteCounts,
     /* [out] */ Integer* result)
 {
+    VALIDATE_NOT_NULL(fd);
     VALIDATE_NOT_NULL(result);
 
     Integer bufferCount = buffers.GetLength();

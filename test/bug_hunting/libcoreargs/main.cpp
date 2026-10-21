@@ -676,8 +676,15 @@ const char* const kLeftAlone[] = {
      *   stop. Both it and the one an interrupt may end answer to one
      *   name here, and a name is all this has to tell them apart - so
      *   neither of them is asked.
+     *
+     *   Poll and IsConnected wait until something happens on a socket or
+     *   until the time they are given runs out. Given a time far away they
+     *   are waiting still when the child is asked to stop, and that is the
+     *   two of them working: a timeout is a number a caller may give any
+     *   value to, and waiting is what the number is for.
      */
-    "Exit", "Halt", "Park", "SetStdVector", "Exchange", "AwaitAdvance"
+    "Exit", "Halt", "Park", "SetStdVector", "Exchange", "AwaitAdvance",
+    "Poll", "IsConnected"
 };
 
 bool IsLeftAlone(
@@ -911,6 +918,16 @@ TEST(LibcoreArgs, WhateverIsAnsweredToAMethodThatWasNotGivenWhatItWasPromised)
 
                 std::vector<Val> given = plain;
                 given[p] = cands[q];
+                /**
+                 * A candidate is a value of a kind and says nothing about the
+                 * direction the method gave that argument: put in whole it
+                 * would say "in" where the method said "in and out", and the
+                 * runtime answers a given "in and out" by writing the value
+                 * through the place the caller laid out for it - a place this
+                 * call never laid out, since the argument was thought to come
+                 * in only. The direction is the method's, so it is kept.
+                 */
+                given[p].io = kase.params[p].io;
 
                 Outcome oc = InChildOfItsOwn(kase.method, kase.object, given);
                 called++;
