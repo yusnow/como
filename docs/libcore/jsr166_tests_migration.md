@@ -108,8 +108,10 @@ COMO libcore 只实现了很少几个并发类。逐个核对过生成物
 （`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
 executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
 exchanger、synchronousqueue、priorityblockingqueue 十二个目录，
-atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock、stampedlock 三个，另有 linkedblockingdeque、phaser 两个），但 jsr166 的对应测试**一句都还没迁** —— 本文件第 3 节
-起的统计只覆盖已经迁过的那几个目录，新移植的这些类要单开一节去数。
+atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock、stampedlock 三个，另有 linkedblockingdeque、phaser 两个）。这一句原先写的是「jsr166 的对应测试一句都还没迁」，现在已经不对：从那以后逐类迁了
+`SemaphoreTest` 到 `AtomicMarkableReferenceTest` 那一批（见 §3 表与 §4.14 起的各节）。
+**最后一个被漏掉的是 `ThreadPoolExecutorTest`**：它在 §3 里一直被算进「其余：无对应
+实现」，与 §2 上面这张表自相矛盾，本轮补上（§4.33）。
 
 仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
 `CompletableFuture` / `ScheduledExecutorService`、
@@ -167,8 +169,16 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicReferenceTest.java | 10 | `CAtomicReference` | 8（7 → 8） | 6 | 部分迁移（4 条不适用，见 §4.32） |
 | AtomicStampedReferenceTest.java | 7 | `CAtomicStampedReference` | 8（7 → 8） | 5 | 部分迁移（2 条不适用，见 §4.32） |
 | AtomicMarkableReferenceTest.java | 7 | `CAtomicMarkableReference` | 7（6 → 7） | 5 | 部分迁移（2 条不适用，见 §4.32） |
-| 其余 49 个文件 | 1639 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **299** | **983** |
+| ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 33（28 → 33） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
+| ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
+| 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
+| **合计** | **3398** | | **304** | **743** |
+
+（合计这一行本轮按表格逐行重算过：1439 个方法分在 39 个有名有姓的文件里，
+其余 54 个文件 1959 个方法；已迁移一列此前写的是 983，与逐行相加的 689 对不上 ——
+本轮加上新迁的 54 条（`ThreadPoolExecutorTest` 50 + `ExecutorsTest` 4）后是 743，
+以逐行为准。54 个「其余」文件里有 14 个自己一条测试方法都没有，是变体子类
+（`ArrayBlockingQueueFairTest` 一类）与公共基类 `JSR166TestCase`。）
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -1191,6 +1201,82 @@ double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没�
 `testToString`（接口上没有），以及三个 `*InMultipleThreads`（问的是多线程，真值表
 问不出确定的答案，既有的并发用例另有覆盖）。
 
+### 4.33 `ThreadPoolExecutorTest.java`（104 → 迁 50，不适用 54）与 `ExecutorsTest.java`（32 → 迁 4）
+
+**先说要紧的一句：这一类此前被记成「不适用」，是错的。** §2 的对照表里早就写着
+`CThreadPoolExecutor` / `CExecutors` 有 coclass，而 §3 的「其余 49 个文件：无对应
+实现」把它们的测试一起算了进去。本轮把它们挪出来，逐方法对了一遍。
+
+**本轮的起点是先核实、再动手**：工作区上一轮改过 `libcore/src/como/util/Formatter.cpp`
+与 `test/libcore/como/util/formatter/main.cpp`（19:45），而 `testFormatter` 与
+`libcore.so` 还是 19:41 / 19:27 编出来的 —— 用 `-s` 跑套件量到的是**旧二进制**，
+`testFormatter.ProbeOtherConversions` 因此红着（gtest 报的行号 1167 落在数组写入那一句，
+而 `EXPECT_EQ(0, bad)` 实际在 1202 行，这个错位本身就是线索）。整树 `make -j16 -k`
+之后该二进制 18/18，全套 **223 二进制 / 221 passed / 0 failed / 2 skipped / 3156 例**（加上本轮这一批之后是 **3161 例**，`testExecutor` 28 → 33）。
+**结论：那一处不是缺陷，是没重编。**
+
+**新迁的 10 条**（5 个用例，`test/libcore/como/util/concurrent/executor/main.cpp`
+28 → 33）：
+
+| 原方法 | COMO 用例 | 断言的是什么 |
+|---|---|---|
+| `testExecuteNull` | `ExecuteNothingIsRefused` | `Execute(null)` 答 `E_NULL_POINTER_EXCEPTION`，之后照常收活 |
+| `testSaturatedExecute`、`testSaturatedSubmitRunnable` | `AQueueWithNoRoomLeftRefusesWhatIsHandedIn` | 队列只有一格、线程只有一条时的第三个东西：`Execute` 与 `Submit` 都答 `E_ILLEGAL_STATE_EXCEPTION`，`Submit` 不交 future，`GetTaskCount` 不超过 2（被拒的不算收下） |
+| `testConstructor1`、`testConstructor2`、`testConstructorNullPointerException1` | `WhatIsRefusedWhenItIsMadeByHand` | 手工造池：`max < 0` 与 `core < 0` 是 IAE、保留时间为负是 IAE、没有时间单位是 NPE；给对了参数就造得出来，`GetCorePoolSize` / `GetMaximumPoolSize` 交回给它的数 |
+| `testInterruptedSubmit` | `AnInterruptEndsTheWaitForABody` | 一条线程正卡在 `IFuture::Get` 上时被打断：答 `E_INTERRUPTED_EXCEPTION`，**被打断的是等待不是那个 body** —— 之后 body 照常被跑，再问一次答 NOERROR |
+| `testCallerRunsOnShutdown`、`testDiscardOnShutdown`、`testDiscardOldestOnShutdown` | `WhatTheOtherHandlersDoOnceItHasBeenToldToStop` | 三个不拒绝的处理器在**已停**的池上：`Submit` 都答 NOERROR（被处理器收下，不是拒绝），而**一个都不跑** —— `CallerRunsPolicy` 在 java 里也是先看 `isShutdown()`，已停就不在调用方线程上跑 |
+
+**既有 28 个用例已经逐条守住的 40 条**（不改用例，只做对照）：`testExecute`、
+`testSubmitRunnable`、`testSubmitRunnable2`、`testGet_cancelled`、
+`testGetCorePoolSize`、`testGetMaximumPoolSize`、`testGetKeepAliveTime`、
+`testGetPoolSize`、`testGetActiveCount`、`testGetLargestPoolSize`、`testGetTaskCount`、
+`testGetCompletedTaskCount`、`testGetQueue`、`testGetRejectedExecutionHandler`、
+`testSetRejectedExecutionHandler`、`testSetRejectedExecutionHandlerNull`、
+`testIsShutdown`、`testIsTerminated`、`testShutdownNow`（队列那一半）、
+`testAwaitTermination_timesOut`、`testPurge`、`testRemove`、`testPrestartCoreThread`、
+`testPrestartAllCoreThreads`、`testAllowsCoreThreadTimeOut`、
+`testAllowCoreThreadTimeOut_true`、`testAllowCoreThreadTimeOut_false`、
+`testCorePoolSizeIllegalArgumentException`、`testMaximumPoolSizeIllegalArgumentException`、
+`testMaximumPoolSizeIllegalArgumentException2`、`testKeepAliveTimeIllegalArgumentException`、
+`testRejectedExecutionExceptionOnShutdown`、
+`testSaturatedExecute2`（CallerRuns）、`testSaturatedExecute3`（Discard）、
+`testSaturatedExecute4`（DiscardOldest）、`testPoolSizeInvariants`（部分：`largest` 不超过
+`max`、`poolSize` 不超过 `max`）、以及 `testConstructor3` 起的若干组合
+（`max < core`、队列为 null 等）。
+
+**不迁的 54 条，按原因分组**（不是静默跳过）：
+
+- **这一边没有对应 API**：`testInvokeAll1..5`、`testTimedInvokeAll1..6`、
+  `testTimedInvokeAllNullTimeUnit`、`testInvokeAny1..5`、`testTimedInvokeAny1..5`、
+  `testTimedInvokeAnyNullTimeUnit`（`IExecutorService` 上没有 `invokeAll` / `invokeAny`）、
+  `testSubmitCallable`、`testSaturatedSubmitCallable`（没有 `Callable`，交进去的是
+  `IInterface` 包着的 body）、`testGetThreadFactory`、`testSetThreadFactory`、
+  `testSetThreadFactoryNull`、`testFailingThreadFactory`、
+  `testConstructorNullPointerException3` / `8`（造池不收线程工厂；这一边要换工厂得另有入口）、
+  `testConstructorNullPointerException5` / `7`（不收拒绝处理器，默认是 Abort）、
+  `testIsTerminating`（没有 `isTerminating`）、`testBeforeAfter` / `testTerminated`
+  （`beforeExecute` / `afterExecute` / `terminated` 是给子类留的钩子，这一边没有子类化）、
+  以及 `testConstructor11` 起的几条收线程工厂或处理器的构造器组合。
+- **契约不同**（记下来，不改）：`testShutdownNow` 里 java 会**打断正在跑的 body**，
+  这一边只把队列里剩下的取走、正在跑的那个让它跑完（池里的线程是 `std::thread`，
+  body 也不是可打断的 COMO 线程）；`testCastNewSingleThreadExecutor` 在 java 里
+  `newSingleThreadExecutor` 交回的是包了一层的 `DelegatedExecutorService`，转不成
+  `ThreadPoolExecutor`，而这一边交回的就是 `CThreadPoolExecutor`，能探到
+  `IThreadPoolExecutor` 并改尺寸 —— 也就是「只有一个线程」在 java 那边是包装的承诺，
+  在这一边只是造池时给的数。两条都不宜为了对齐而改实现（改法是造一层包装类），
+  如实记在这里。
+
+**`ExecutorsTest.java`（32）**：三个工厂（`newFixedThreadPool` /
+`newSingleThreadExecutor` / `newCachedThreadPool`）在 executor 目录的既有用例里都被用过，
+其中 4 条原方法由它们守住：`testNewFixedThreadPool1`（造出来连交三件都跑）、
+`testNewFixedThreadPool4`（`0` 答 IAE，用例里还有 `-1`）、
+`testNewSingleThreadExecutor1`（一个线程、按交的次序跑）、
+`testNewCachedThreadPool1`（不保留线程的池，三件一起跑）。其余 28 条是 `Callable`、
+线程工厂、特权块、定时池与 `unconfigurable*`，这一边都没有对应物。
+
+**这一轮没有抓到缺陷**：5 个新用例改前改后都绿（它们钉的是既有实现本来就对的
+边界），`testInterruptEndsTheWait` 那一处连「打断的是等待不是 body」都对得上。
+
 ## 5. 待处理目录
 
 按「还能做」排序：
@@ -1200,15 +1286,14 @@ double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没�
 1. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用（这
    棵树没有 Stream）。
 
-其余 74 个文件（2782 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
+其余 54 个文件（1959 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
 补设施**才谈得上迁的，成本与前面几批不是一个量级，单列在这里：`ScheduledExecutorService`
 （现在有了 `IDelayed`，延迟任务队列那一半的地基齐了）、`ForkJoinPool`、`CompletableFuture`。
 
-（这七轮把 `ConcurrentLinkedDequeTest.java`（62）、
-`LinkedTransferQueueTest.java`（56）、`DelayQueueTest.java`（45）、
-`AbstractQueueTest.java`（12）、`EntryTest.java`（8）、
-`BlockingQueueTest.java`（18）与 `TimeUnitTest.java`（17）从中挪出去了，「其余」
-这一行与合计按实测重算：此前 398 + 3072 与合计 3398 对不上，现 616 + 2782 = 3398。）
+（逐轮把能对的类从中挪出去之后，「其余」这一行按表里逐行重算：1439 + 1959 = 3398。
+此前写的 74 个文件 / 2782 个方法与 §3 表里的 49 / 1639 说的是同一件事却对不上 ——
+本轮以逐行为准，并把 `ThreadPoolExecutorTest.java`（104，迁 49）与
+`ExecutorsTest.java`（32，迁 4）从「其余」挪进了表里。）
 
 ## 6. 本轮发现并修复的缺陷
 

@@ -1818,6 +1818,267 @@ TEST(ExecutorTest, NothingHandedInIsLeftLyingInTheQueue)
     EXPECT_TRUE(terminated);
 }
 
+/**
+ * Nothing is not a body: java answers NullPointerException for execute(null),
+ * and the pool is left as it was - what is handed in afterwards is run as
+ * though nothing had happened.
+ */
+TEST(ExecutorTest, ExecuteNothingIsRefused)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, pool));
+    AutoPtr<IExecutor> asExecutor = IExecutor::Probe(pool);
+    ASSERT_NE(nullptr, asExecutor.Get());
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asExecutor->Execute(nullptr));
+
+    Body::sRuns = 0;
+    AutoPtr<Body> body = new Body();
+    EXPECT_EQ(NOERROR, asExecutor->Execute(ObjectOf(body).Get()));
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+    EXPECT_EQ(1, Body::sRuns.load());
+}
+
+/**
+ * A queue with no room left refuses what is handed in - through Execute as
+ * well as through Submit - and what it refused was never taken in: java asks
+ * getTaskCount() there, which counts what the pool took, not what it was
+ * offered. The two ways of handing work in go through the same one.
+ */
+TEST(ExecutorTest, AQueueWithNoRoomLeftRefusesWhatIsHandedIn)
+{
+    // Room for one, and one thread: one body being run, one waiting, and the
+    // third has nowhere to go.
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IExecutor> asExecutor = IExecutor::Probe(pool);
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, asExecutor.Get());
+    ASSERT_NE(nullptr, face.Get());
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    ASSERT_EQ(NOERROR, asExecutor->Execute(ObjectOf(held).Get()));
+    HeldBody::WaitUntilRunning();
+
+    Body::sRuns = 0;
+    AutoPtr<Body> waiting = new Body(0);
+    ASSERT_EQ(NOERROR, asExecutor->Execute(ObjectOf(waiting).Get()));
+
+    // Through Execute: refused, and nothing is answered either way.
+    AutoPtr<Body> throughExecute = new Body(0);
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+            asExecutor->Execute(ObjectOf(throughExecute).Get()));
+
+    // Through Submit: refused, and no future is made for it.
+    AutoPtr<Body> throughSubmit = new Body(0);
+    AutoPtr<IFuture> notMade;
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+            pool->Submit(ObjectOf(throughSubmit).Get(), notMade));
+    EXPECT_TRUE(nullptr == notMade.Get());
+
+    Long tasks = -1;
+    EXPECT_EQ(NOERROR, face->GetTaskCount(tasks));
+    EXPECT_LE(tasks, 2) << "what was refused was not taken in";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    EXPECT_EQ(1, Body::sRuns.load()) << "only the one that had room was run";
+}
+
+/**
+ * What a pool made by hand refuses at its making, beyond the queue that is
+ * not there: fewer threads than none, a time that is negative, and no unit to
+ * count the time in. Java raises IllegalArgumentException for the first two
+ * and NullPointerException for the third; one that is right is made.
+ */
+TEST(ExecutorTest, WhatIsRefusedWhenItIsMadeByHand)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(10, IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+
+    AutoPtr<IExecutorService> made;
+
+    // More threads may be made than are kept, but neither may be negative.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            CThreadPoolExecutor::New(1, -1, 0, millis, queue,
+                    IID_IExecutorService, (IInterface**)&made));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            CThreadPoolExecutor::New(-1, 1, 0, millis, queue,
+                    IID_IExecutorService, (IInterface**)&made));
+
+    // A time a thread is kept for is not negative.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            CThreadPoolExecutor::New(1, 1, -1, millis, queue,
+                    IID_IExecutorService, (IInterface**)&made));
+
+    // A time with no unit to count it in is not a time.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CThreadPoolExecutor::New(1, 1, 0, nullptr, queue,
+                    IID_IExecutorService, (IInterface**)&made));
+
+    // And one that is right is made, with the numbers it was given.
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 2, 30, millis, queue,
+            IID_IExecutorService, (IInterface**)&made));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(made);
+    ASSERT_NE(nullptr, face.Get());
+    Integer core = -1;
+    Integer most = -1;
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(core));
+    EXPECT_EQ(1, core);
+    EXPECT_EQ(NOERROR, face->GetMaximumPoolSize(most));
+    EXPECT_EQ(2, most);
+
+    EXPECT_EQ(NOERROR, made->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, made->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A wait for a body that has not been run yet is ended by an interrupt: that
+ * is what java raises from get() there, and what this library answers as
+ * E_INTERRUPTED_EXCEPTION. The interrupt ends the wait, not the body: what
+ * was handed in is run when the pool may run it, and asking again afterwards
+ * answers what it answered.
+ */
+static AutoPtr<IFuture> sWaitingOn;
+static ECode sWaitingOutcome = NOERROR;
+static AutoPtr<IInterface> sWaitingResult;
+static Boolean sWaitingBack = false;
+
+namespace {
+
+class WaitingOnAFuture
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        sWaitingOutcome = sWaitingOn->Get(sWaitingResult);
+        sWaitingBack = true;
+        return NOERROR;
+    }
+};
+
+}  // namespace
+
+TEST(ExecutorTest, AnInterruptEndsTheWaitForABody)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewSingleThreadExecutor(pool));
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    Body::sRuns = 0;
+    AutoPtr<Body> body = new Body();
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    sWaitingOn = future;
+    sWaitingOutcome = NOERROR;
+    sWaitingResult = nullptr;
+    sWaitingBack = false;
+    AutoPtr<WaitingOnAFuture> waiter = new WaitingOnAFuture();
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    // It is waiting, and nothing has answered it: the body is behind the one
+    // that is being run.
+    Thread::Sleep(300, 0);
+    EXPECT_FALSE(sWaitingBack) << "it waits for a body that has not been run";
+
+    EXPECT_EQ(NOERROR, waiter->Interrupt());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, sWaitingOutcome)
+            << "an interrupt ends the wait";
+    EXPECT_TRUE(nullptr == sWaitingResult.Get());
+
+    // The body was not stopped by that: it is run when it may be, and asking
+    // again answers what it answered.
+    HeldBody::LetGo();
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(NOERROR, future->Get(result));
+    EXPECT_EQ(1, Body::sRuns.load()) << "the interrupt ended the wait, not the body";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * The three handlers that do not refuse, on a pool that has been told to stop:
+ * the one that runs a body on the thread that handed it in does not run it
+ * either - the pool is going, and running it would be running what it was told
+ * not to; the two that drop it answer as though it had gone in and run
+ * nothing. Java asks exactly this of all three, and the difference between them
+ * here is only which of them says so.
+ */
+TEST(ExecutorTest, WhatTheOtherHandlersDoOnceItHasBeenToldToStop)
+{
+    AutoPtr<IRejectedExecutionHandler> onThisThread;
+    ASSERT_EQ(NOERROR, CCallerRunsPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&onThisThread));
+    AutoPtr<IRejectedExecutionHandler> dropper;
+    ASSERT_EQ(NOERROR, CDiscardPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&dropper));
+    AutoPtr<IRejectedExecutionHandler> oldestFirst;
+    ASSERT_EQ(NOERROR, CDiscardOldestPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&oldestFirst));
+
+    AutoPtr<IRejectedExecutionHandler> handlers[3];
+    handlers[0] = onThisThread;
+    handlers[1] = dropper;
+    handlers[2] = oldestFirst;
+    const char* names[3] = { "caller runs", "discard", "discard oldest" };
+
+    for (Integer i = 0; i < 3; i++) {
+        AutoPtr<IBlockingQueue> queue;
+        CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
+        ASSERT_NE(nullptr, queue.Get());
+        AutoPtr<IExecutorService> pool;
+        ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+                IID_IExecutorService, (IInterface**)&pool));
+        AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+        ASSERT_NE(nullptr, face.Get());
+        ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(handlers[i]));
+
+        EXPECT_EQ(NOERROR, pool->Shutdown());
+
+        std::atomic<Integer> runs(0);
+        AutoPtr<Counted> body = new Counted(&runs);
+        AutoPtr<IFuture> future;
+        EXPECT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future))
+                << names[i] << ": taken by the handler, not refused";
+        EXPECT_EQ(0, runs.load()) << names[i] << ": not run after being told to stop";
+
+        Boolean terminated = false;
+        EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+        EXPECT_TRUE(terminated);
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
