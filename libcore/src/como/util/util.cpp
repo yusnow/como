@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/util/CArrayDeque.h"
 #include "como/util/CArrayList.h"
 #include "como/util/CBitSet.h"
 #include "como/util/CDate.h"
@@ -28,6 +29,7 @@
 #include "como/util/CLocale.h"
 #include "como/util/CLocaleBuilder.h"
 #include "como/util/CObservable.h"
+#include "como/util/CPriorityQueue.h"
 #include "como/util/CProperties.h"
 #include "como/util/CPropertyPermission.h"
 #include "como/util/CRandom.h"
@@ -90,6 +92,7 @@
 namespace como {
 namespace util {
 
+COMO_OBJECT_IMPL(CArrayDeque);
 COMO_OBJECT_IMPL(CArrayList);
 ECode CArrayList::Clone(
     /* [in] */ const InterfaceID& iid,
@@ -606,6 +609,7 @@ COMO_OBJECT_IMPL(CLocaleBuilder);
 
 COMO_OBJECT_IMPL(CObservable);
 
+COMO_OBJECT_IMPL(CPriorityQueue);
 COMO_OBJECT_IMPL(CProperties);
 ECode CProperties::Clone(
     /* [in] */ const InterfaceID& iid,

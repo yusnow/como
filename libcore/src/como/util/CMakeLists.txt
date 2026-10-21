@@ -42,6 +42,7 @@ set(SOURCES
     AbstractQueue.cpp
     AbstractSequentialList.cpp
     AbstractSet.cpp
+    ArrayDeque.cpp
     ArrayList.cpp
     Arrays.cpp
     Base64.cpp
@@ -76,6 +77,7 @@ set(SOURCES
     Locale.cpp
     LocaleFactory.cpp
     Observable.cpp
+    PriorityQueue.cpp
     Properties.cpp
     Random.cpp
     SimpleTimeZone.cpp

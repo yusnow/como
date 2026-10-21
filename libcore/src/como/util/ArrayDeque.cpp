@@ -1,0 +1,698 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como/util/ArrayDeque.h"
+
+#include "como.util.ICollection.h"
+#include <comoobj.h>
+
+using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
+
+namespace como {
+namespace util {
+
+/**
+ * How many elements a deque that was asked to make room for wanted of them
+ * holds: a power of two that is at least eight, which is what the ring needs to
+ * wrap round on a mask. It stops at the largest power of two an Integer can
+ * count, so that what cannot be made room for is refused rather than counted
+ * round into nothing.
+ */
+static Integer CapacityFor(
+    /* [in] */ Integer wanted)
+{
+    Integer capacity = 8;
+    while ((capacity < wanted) && (capacity < (1 << 30))) {
+        capacity <<= 1;
+    }
+    if (capacity < wanted) {
+        return -1;
+    }
+    return capacity;
+}
+
+COMO_INTERFACE_IMPL_2(ArrayDeque, AbstractCollection, IDeque, IQueue);
+
+ECode ArrayDeque::Constructor()
+{
+    mElements.resize(CapacityFor(0));
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Constructor(
+    /* [in] */ Integer numElements)
+{
+    if (numElements < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    Integer capacity = CapacityFor(numElements);
+    if (capacity < 0) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    mElements.resize(capacity);
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Constructor(
+    /* [in] */ ICollection* c)
+{
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer held = 0;
+    FAIL_RETURN(c->GetSize(held));
+    Integer capacity = CapacityFor(held);
+    if (capacity < 0) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    mElements.resize(capacity);
+
+    return AbstractCollection::AddAll(c);
+}
+
+Integer ArrayDeque::Capacity() const
+{
+    return (Integer)mElements.size();
+}
+
+ECode ArrayDeque::EnsureCapacity(
+    /* [in] */ Integer wanted)
+{
+    if (wanted <= Capacity()) {
+        return NOERROR;
+    }
+
+    Integer capacity = CapacityFor(wanted);
+    if (capacity < 0) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    std::vector<AutoPtr<IInterface>> bigger((size_t)capacity);
+    for (Integer i = 0;  i < mSize;  i++) {
+        bigger[i] = mElements[SlotOf(i)];
+    }
+
+    mElements.swap(bigger);
+    mHead = 0;
+
+    return NOERROR;
+}
+
+Integer ArrayDeque::SlotOf(
+    /* [in] */ Integer steps) const
+{
+    return (mHead + steps) & (Capacity() - 1);
+}
+
+ECode ArrayDeque::LetInLast(
+    /* [in] */ IInterface* e)
+{
+    FAIL_RETURN(EnsureCapacity(mSize + 1));
+
+    mElements[SlotOf(mSize)] = e;
+    mSize++;
+    mModCount++;
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::LetInFirst(
+    /* [in] */ IInterface* e)
+{
+    FAIL_RETURN(EnsureCapacity(mSize + 1));
+
+    mHead = (mHead - 1) & (Capacity() - 1);
+    mElements[mHead] = e;
+    mSize++;
+    mModCount++;
+
+    return NOERROR;
+}
+
+AutoPtr<IInterface> ArrayDeque::TakeOutFirst()
+{
+    if (0 == mSize) {
+        return nullptr;
+    }
+
+    AutoPtr<IInterface> e = mElements[mHead];
+    mElements[mHead] = nullptr;
+    mHead = (mHead + 1) & (Capacity() - 1);
+    mSize--;
+    mModCount++;
+
+    return e;
+}
+
+AutoPtr<IInterface> ArrayDeque::TakeOutLast()
+{
+    if (0 == mSize) {
+        return nullptr;
+    }
+
+    Integer at = SlotOf(mSize - 1);
+    AutoPtr<IInterface> e = mElements[at];
+    mElements[at] = nullptr;
+    mSize--;
+    mModCount++;
+
+    return e;
+}
+
+ECode ArrayDeque::WhereIs(
+    /* [in] */ IInterface* obj,
+    /* [in] */ Boolean descending,
+    /* [out] */ Integer& steps,
+    /* [out] */ Boolean& found)
+{
+    found = false;
+    steps = 0;
+
+    for (Integer i = 0;  i < mSize;  i++) {
+        Integer at = descending ? (mSize - 1 - i) : i;
+        if (Object::Equals(obj, mElements[SlotOf(at)])) {
+            steps = at;
+            found = true;
+            return NOERROR;
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::RemoveAt(
+    /* [in] */ Integer steps)
+{
+    if ((steps < 0) || (steps >= mSize)) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    if (0 == steps) {
+        TakeOutFirst();
+        return NOERROR;
+    }
+    if (steps == mSize - 1) {
+        TakeOutLast();
+        return NOERROR;
+    }
+
+    /*
+     * The gap is closed from the nearer end, so that only the shorter half of
+     * what is held is moved: the head slides forward over the elements before
+     * the gap, or the elements after it slide back over the gap.
+     */
+    if (steps < (mSize / 2)) {
+        for (Integer i = steps;  i > 0;  i--) {
+            mElements[SlotOf(i)] = mElements[SlotOf(i - 1)];
+        }
+        mElements[mHead] = nullptr;
+        mHead = (mHead + 1) & (Capacity() - 1);
+    }
+    else {
+        for (Integer i = steps;  i < mSize - 1;  i++) {
+            mElements[SlotOf(i)] = mElements[SlotOf(i + 1)];
+        }
+        mElements[SlotOf(mSize - 1)] = nullptr;
+    }
+
+    mSize--;
+    mModCount++;
+
+    return NOERROR;
+}
+
+//---- IDeque --------------------------------------------------------------
+
+ECode ArrayDeque::AddFirst(
+    /* [in] */ IInterface* e)
+{
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    return LetInFirst(e);
+}
+
+ECode ArrayDeque::AddLast(
+    /* [in] */ IInterface* e)
+{
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    return LetInLast(e);
+}
+
+ECode ArrayDeque::GetFirst(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    if (0 == mSize) {
+        e = nullptr;
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    e = mElements[mHead];
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::GetLast(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    if (0 == mSize) {
+        e = nullptr;
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    e = mElements[SlotOf(mSize - 1)];
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::GetDescendingIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    std::vector<AutoPtr<IInterface>> held;
+    held.reserve((size_t)mSize);
+    for (Integer i = mSize - 1;  i >= 0;  i--) {
+        held.push_back(mElements[SlotOf(i)]);
+    }
+
+    it = new Itr(this, std::move(held), true);
+    if (nullptr == it.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::OfferFirst(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    FAIL_RETURN(LetInFirst(e));
+
+    if (nullptr != changed) {
+        *changed = true;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::OfferLast(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    FAIL_RETURN(LetInLast(e));
+
+    if (nullptr != changed) {
+        *changed = true;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::PeekFirst(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    e = (0 == mSize) ? nullptr : mElements[mHead];
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::PeekLast(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    e = (0 == mSize) ? nullptr : mElements[SlotOf(mSize - 1)];
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::PollFirst(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    e = TakeOutFirst();
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::PollLast(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    e = TakeOutLast();
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Pop(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    e = TakeOutFirst();
+    if (nullptr == e) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Push(
+    /* [in] */ IInterface* e)
+{
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    return LetInFirst(e);
+}
+
+ECode ArrayDeque::RemoveFirst(
+    /* [out] */ IInterface** e)
+{
+    AutoPtr<IInterface> taken = TakeOutFirst();
+    if (nullptr == taken) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    if (nullptr != e) {
+        taken.MoveTo(e);
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::RemoveLast(
+    /* [out] */ IInterface** e)
+{
+    AutoPtr<IInterface> taken = TakeOutLast();
+    if (nullptr == taken) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    if (nullptr != e) {
+        taken.MoveTo(e);
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::RemoveFirstOccurrence(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    if (nullptr == e) {
+        return NOERROR;
+    }
+
+    Integer steps = 0;
+    Boolean found = false;
+    FAIL_RETURN(WhereIs(e, false, steps, found));
+    if (!found) {
+        return NOERROR;
+    }
+
+    FAIL_RETURN(RemoveAt(steps));
+
+    if (nullptr != changed) {
+        *changed = true;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::RemoveLastOccurrence(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    if (nullptr == e) {
+        return NOERROR;
+    }
+
+    Integer steps = 0;
+    Boolean found = false;
+    FAIL_RETURN(WhereIs(e, true, steps, found));
+    if (!found) {
+        return NOERROR;
+    }
+
+    FAIL_RETURN(RemoveAt(steps));
+
+    if (nullptr != changed) {
+        *changed = true;
+    }
+
+    return NOERROR;
+}
+
+//---- IQueue --------------------------------------------------------------
+
+ECode ArrayDeque::Add(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    if (nullptr == e) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    FAIL_RETURN(LetInLast(e));
+
+    if (nullptr != changed) {
+        *changed = true;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Element(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    return GetFirst(e);
+}
+
+ECode ArrayDeque::Offer(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    return OfferLast(e, changed);
+}
+
+ECode ArrayDeque::Peek(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    return PeekFirst(e);
+}
+
+ECode ArrayDeque::Poll(
+    /* [out] */ AutoPtr<IInterface>& e)
+{
+    return PollFirst(e);
+}
+
+ECode ArrayDeque::Remove(
+    /* [out] */ IInterface** e)
+{
+    return RemoveFirst(e);
+}
+
+//---- ICollection ---------------------------------------------------------
+
+ECode ArrayDeque::GetSize(
+    /* [out] */ Integer& size)
+{
+    size = mSize;
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    std::vector<AutoPtr<IInterface>> held;
+    held.reserve((size_t)mSize);
+    for (Integer i = 0;  i < mSize;  i++) {
+        held.push_back(mElements[SlotOf(i)]);
+    }
+
+    it = new Itr(this, std::move(held), false);
+    if (nullptr == it.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    result = false;
+    if (nullptr == obj) {
+        return NOERROR;
+    }
+
+    for (Integer i = 0;  i < mSize;  i++) {
+        if (Object::Equals(obj, mElements[SlotOf(i)])) {
+            result = true;
+            break;
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* changed)
+{
+    return RemoveFirstOccurrence(obj, changed);
+}
+
+ECode ArrayDeque::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
+    /*
+     * java walks the collection while letting its elements in, which for the
+     * deque itself would be a walk of what is being changed; this one answers
+     * that the collection cannot be its own source instead, as the queues of
+     * this package do.
+     */
+    if (c == (ICollection*)this) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return AbstractCollection::AddAll(c, changed);
+}
+
+ECode ArrayDeque::Clear()
+{
+    for (size_t i = 0;  i < mElements.size();  i++) {
+        mElements[i] = nullptr;
+    }
+
+    mHead = 0;
+    mSize = 0;
+    /*
+     * Emptying it is a change like any other, so a walk that was asked for
+     * before answers E_CONCURRENT_MODIFICATION_EXCEPTION rather than handing
+     * over what it copied out of a deque that no longer holds it, which is
+     * what java's own clear leaves behind.
+     */
+    mModCount++;
+
+    return NOERROR;
+}
+
+//---- ArrayDeque::Itr -----------------------------------------------------
+
+COMO_INTERFACE_IMPL_LIGHT_1(ArrayDeque::Itr, LightRefBase, IIterator);
+
+ArrayDeque::Itr::Itr(
+    /* [in] */ ArrayDeque* owner,
+    /* [in] */ std::vector<AutoPtr<IInterface>>&& held,
+    /* [in] */ Boolean descending)
+    : mOwner(owner)
+    , mHeld(std::move(held))
+    , mExpectedModCount(owner->mModCount)
+{}
+
+ECode ArrayDeque::Itr::CheckForComodification()
+{
+    if (mOwner->mModCount != mExpectedModCount) {
+        return E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Itr::HasNext(
+    /* [out] */ Boolean& result)
+{
+    result = (mAt < mHeld.size());
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Itr::Next(
+    /* [out] */ AutoPtr<IInterface>& object)
+{
+    object = nullptr;
+
+    FAIL_RETURN(CheckForComodification());
+
+    if (mAt >= mHeld.size()) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    mHanded = mHeld[mAt];
+    mAt++;
+    object = mHanded;
+
+    return NOERROR;
+}
+
+ECode ArrayDeque::Itr::Remove()
+{
+    FAIL_RETURN(CheckForComodification());
+
+    if (nullptr == mHanded.Get()) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
+    Boolean changed = false;
+    FAIL_RETURN(mOwner->Remove(mHanded, &changed));
+
+    mHanded = nullptr;
+    /*
+     * What was taken out is a change this walk made itself, so the walk goes on
+     * rather than being refused by its own doing.
+     */
+    mExpectedModCount = mOwner->mModCount;
+
+    return NOERROR;
+}
+
+}  // namespace util
+}  // namespace como

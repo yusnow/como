@@ -127,6 +127,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_text_CMessageFormat.cpp
     ${LIBCORE_OBJ_DIR}/_como_text_CParsePosition.cpp
     ${LIBCORE_OBJ_DIR}/_como_text_CSimpleDateFormat.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CArrayDeque.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CArrayList.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CBitSet.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CDate.cpp
@@ -141,6 +142,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_CLocale.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CLocaleBuilder.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CObservable.cpp
+    ${LIBCORE_OBJ_DIR}/_como_util_CPriorityQueue.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CProperties.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CPropertyPermission.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_CRandom.cpp

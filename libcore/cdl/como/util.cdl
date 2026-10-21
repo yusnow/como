@@ -155,6 +155,58 @@ namespace como {
 namespace util {
 
 /**
+ * The coclass of the deque that holds what is put in it in an array used as a
+ * ring, the counterpart of java.util.ArrayDeque, see libcore/luni
+ * java/util/ArrayDeque.java. An element goes in at either end and comes out at
+ * either end, so it is a queue and a stack at once.
+ *
+ * Nothing is held as an element: every call that takes an element refuses a
+ * null handle, and what is asked whether it is here answers no for one. It
+ * holds as much as it is given, so neither end is ever full.
+ *
+ * It is not synchronized: a caller that hands one deque to more than one thread
+ * at a time must do the locking itself, and the queues of
+ * como::util::concurrent are the ones that do it.
+ */
+[
+    version(0.1.0)
+]
+coclass CArrayDeque
+{
+    //@CArrayDeque_1#
+    /**
+     * Constructs an empty deque with room for eight elements before it grows.
+     */
+    Constructor();
+
+    //@CArrayDeque_2#
+    /**
+     * Constructs an empty deque with room for numElements elements before it
+     * grows.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when numElements is less than
+     * nothing.
+     */
+    Constructor(
+        [in] Integer numElements);
+
+    //@CArrayDeque_3#
+    /**
+     * Constructs a deque holding the elements of the collection, in the order
+     * its walk answers them.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when there is no collection.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    interface IDeque;
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
+}
+
+/**
  * The coclass of a list that grows as elements are added, the counterpart
  * of java.util.ArrayList, see libcore/luni java/util/ArrayList.java. Elements
  * are answered by index without a walk, and an element may be put in at
@@ -1018,6 +1070,85 @@ coclass CObservable
     Constructor();
 
     interface IObservable;
+}
+
+/**
+ * The coclass of the queue that hands over the least of what it holds first,
+ * the counterpart of java.util.PriorityQueue, see libcore/luni
+ * java/util/PriorityQueue.java.
+ *
+ * The order is the one the elements state by IComparable::CompareTo unless the
+ * queue is made with an IComparator, which states it instead; a lambda cannot
+ * cross a COMO interface, so the rule java is handed as a lambda is handed here
+ * as an argument. An element that cannot be ordered, and there is no rule to
+ * say it, is refused with E_CLASS_CAST_EXCEPTION.
+ *
+ * It holds as much as it is given, so putting in never fails; what comes out of
+ * an empty one is a null handle from Peek and Poll and
+ * E_NO_SUCH_ELEMENT_EXCEPTION from Element and Remove.
+ *
+ * It is not synchronized: a caller that hands one queue to more than one thread
+ * at a time must do the locking itself, and
+ * como::util::concurrent::CPriorityBlockingQueue is the one that does it.
+ */
+[
+    version(0.1.0)
+]
+coclass CPriorityQueue
+{
+    //@CPriorityQueue_1#
+    /**
+     * Constructs an empty queue ordered by what the elements say themselves.
+     */
+    Constructor();
+
+    //@CPriorityQueue_2#
+    /**
+     * Constructs an empty queue ordered by what the elements say themselves.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when initialCapacity is less than
+     * one.
+     */
+    Constructor(
+        [in] Integer initialCapacity);
+
+    //@CPriorityQueue_3#
+    /**
+     * Constructs an empty queue ordered by the rule given, or by what the
+     * elements say themselves when the rule is a null handle.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when initialCapacity is less than
+     * one.
+     */
+    Constructor(
+        [in] Integer initialCapacity,
+        [in] IComparator* comparator);
+
+    //@CPriorityQueue_4#
+    /**
+     * Constructs a queue holding the elements of the collection, ordered by
+     * what they say themselves.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when there is no collection.
+     */
+    Constructor(
+        [in] ICollection* c);
+
+    //@CPriorityQueue_5#
+    /**
+     * Constructs a queue holding the elements of the collection, ordered by the
+     * rule given, or by what the elements say themselves when the rule is a
+     * null handle.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when there is no collection.
+     */
+    Constructor(
+        [in] ICollection* c,
+        [in] IComparator* comparator);
+
+    interface IQueue;
+    interface ICollection;
+    interface IIterable;
 }
 
 /**
