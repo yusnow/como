@@ -161,6 +161,24 @@ static bool shutdown = false;
 int CZMQUtils::ZMQ_RCV_TIMEOUT = ComoConfig::ZMQ_RCV_TIMEOUT_MS;
 
 /**
+ * The timeout a socket is given: the copy above when it has been made, and the
+ * configuration itself when it has not.
+ *
+ * Measured before this fallback was here: a handler thread that won the race
+ * asked for a socket while ZMQ_RCV_TIMEOUT still read zero, the socket was
+ * told to come back empty handed at once, and the idle loop then went round
+ * 600 thousand times a second - 707 MB of one DEBUG line in the nine seconds
+ * that binary lived, and one bare CPU for as long as the process did. Whether
+ * the thread won that race came down to whether the process was the first of
+ * a suite (cold pages) or not, so it looked like an intermittent test hang.
+ */
+int CZMQUtils::GetRecvTimeout()
+{
+    return (ZMQ_RCV_TIMEOUT > 0) ? ZMQ_RCV_TIMEOUT
+                                 : ComoConfig::ZMQ_RCV_TIMEOUT_MS;
+}
+
+/**
  * How many ZMQ_RCV_TIMEOUT windows to wait for the frame that completes a
  * message whose head has already been read. Once a head is in, the socket is
  * in the middle of a message and there is no way out but to keep reading, so
@@ -498,8 +516,9 @@ void *CZMQUtils::CzmqConnectSocket(void *context, const char *endpoint, int type
                   zmq_errno(), zmq_strerror(zmq_errno()));
     }
 
-    if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO,
-                         &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+    const int timeout = CZMQUtils::GetRecvTimeout();
+
+    if (0 != zmq_setsockopt(socket, ZMQ_RCVTIMEO, &timeout, sizeof(int))) {
         Logger::E("CZMQUtils::CzmqConnectSocket",
                   "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
                   zmq_errno(), zmq_strerror(zmq_errno()));
@@ -510,8 +529,7 @@ void *CZMQUtils::CzmqConnectSocket(void *context, const char *endpoint, int type
     // of the whole HWM drain (until a peer reads), which under high churn
     // piles up backlog in CzmqSendBuf's retry loop and eventually drops the
     // socket -- the failure mode the 8-hour soak test sees.
-    if (0 != zmq_setsockopt(socket, ZMQ_SNDTIMEO,
-                         &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+    if (0 != zmq_setsockopt(socket, ZMQ_SNDTIMEO, &timeout, sizeof(int))) {
         Logger::E("CZMQUtils::CzmqConnectSocket",
                   "zmq_setsockopt ZMQ_SNDTIMEO error, errno %d, %s",
                   zmq_errno(), zmq_strerror(zmq_errno()));
@@ -1694,14 +1712,16 @@ void *CZMQUtils::CzmqGetRepSocket(void *context, const char *endpoint)
         // applies to the client-side REQ socket. Without these the worker
         // can block indefinitely on send/recv and accumulate a backlog that
         // eventually drops every new request.
+        const int timeout = CZMQUtils::GetRecvTimeout();
+
         if (0 != zmq_setsockopt(worker, ZMQ_RCVTIMEO,
-                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+                                          &timeout, sizeof(int))) {
             Logger::E("CZMQUtils::CzmqGetRepSocket",
                       "zmq_setsockopt ZMQ_RCVTIMEO error, errno %d, %s",
                       zmq_errno(), zmq_strerror(zmq_errno()));
         }
         if (0 != zmq_setsockopt(worker, ZMQ_SNDTIMEO,
-                             &CZMQUtils::ZMQ_RCV_TIMEOUT, sizeof(int))) {
+                                          &timeout, sizeof(int))) {
             Logger::E("CZMQUtils::CzmqGetRepSocket",
                       "zmq_setsockopt ZMQ_SNDTIMEO error, errno %d, %s",
                       zmq_errno(), zmq_strerror(zmq_errno()));

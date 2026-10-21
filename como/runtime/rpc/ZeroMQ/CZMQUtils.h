@@ -205,6 +205,23 @@ public:
 
     static void *CzmqGetSubSocket(void *context, const char *endpoint);
 
+    /**
+     * How long a socket waits, in milliseconds.
+     *
+     * This is a copy of ComoConfig::ZMQ_RCV_TIMEOUT_MS made by a dynamic
+     * initializer, so it reads zero until that initializer has run. The pool
+     * is built by a global initializer in another translation unit and starts
+     * its handler thread there, and that thread can ask for its socket before
+     * this file's initializer has had its turn.
+     *
+     * Zero is not "wait forever" to ZeroMQ, it is "do not wait at all": a
+     * socket given that one is told to come back empty handed at once, so the
+     * idle loop never sleeps and writes a line for every pass. Every socket is
+     * therefore given GetRecvTimeout(), which falls back to the configuration
+     * - that one is in .data and readable from the first instruction.
+     */
+    static int GetRecvTimeout();
+
     // milliseconds
     static int ZMQ_RCV_TIMEOUT;
 };
