@@ -415,8 +415,14 @@ TEST(PriorityBlockingQueueTest, AnInterruptEndsTheWaitThatLetsIt)
         }
 
     private:
+        /**
+         * Kept, not merely pointed at: the unit is made on the spot by the
+         * caller and dies at the end of that statement, which is well before
+         * this thread is set going. Holding it here so that it is still there
+         * when Run() asks it how many nanoseconds a millisecond is.
+         */
         IBlockingQueue* mQueue;
-        ITimeUnit* mMillis;
+        AutoPtr<ITimeUnit> mMillis;
         ECode* mTook;
         ECode* mPolled;
     };

@@ -148,11 +148,16 @@ public:
         return NOERROR;
     }
 
-    static ICopyOnWriteArrayList* sList;
+    /**
+     * Held, not merely pointed at: this one outlives every test that uses it,
+     * and a test that forgets to point it at its own list would otherwise
+     * leave a thread adding numbers to a list that has already been let go of.
+     */
+    static AutoPtr<ICopyOnWriteArrayList> sList;
     static Integer sTimes;
 };
 
-ICopyOnWriteArrayList* Putter::sList = nullptr;
+AutoPtr<ICopyOnWriteArrayList> Putter::sList;
 Integer Putter::sTimes = 0;
 
 COMO_INTERFACE_IMPL_1(Putter, Thread, IThread);
@@ -196,14 +201,14 @@ public:
         return NOERROR;
     }
 
-    static ICopyOnWriteArrayList* sList;
+    static AutoPtr<ICopyOnWriteArrayList> sList;
     static Integer sRounds;
     static Boolean sEmptyAllowed;
     static std::atomic<Integer> sWalks;
     static std::atomic<Integer> sBroken;
 };
 
-ICopyOnWriteArrayList* Walker::sList = nullptr;
+AutoPtr<ICopyOnWriteArrayList> Walker::sList;
 Integer Walker::sRounds = 0;
 Boolean Walker::sEmptyAllowed = false;
 std::atomic<Integer> Walker::sWalks(0);
@@ -439,6 +444,14 @@ TEST(CopyOnWriteTest, WalkingItWhileOthersChangeItIsNeverDisturbed)
     Walker::sEmptyAllowed = true;
     Walker::sWalks = 0;
     Walker::sBroken = 0;
+
+    /**
+     * The putters change this list too: leaving them pointed at the list of
+     * the test before is changing one nobody is looking at any more, and that
+     * one has been let go of by the time they run.
+     */
+    Putter::sList = list;
+    Putter::sTimes = 200;
 
     const Integer THREADS = 4;
     AutoPtr<Walker> walkers[THREADS];
@@ -1649,14 +1662,14 @@ public:
      * told the same one once they are all going at once. */
     Integer mWhat = 0;
 
-    static ICopyOnWriteArraySet* sSet;
+    static AutoPtr<ICopyOnWriteArraySet> sSet;
 
     static Integer sTimes;
 
     static std::atomic<Integer> sToldItWentIn;
 };
 
-ICopyOnWriteArraySet* SetPutter::sSet = nullptr;
+AutoPtr<ICopyOnWriteArraySet> SetPutter::sSet;
 Integer SetPutter::sTimes = 0;
 std::atomic<Integer> SetPutter::sToldItWentIn(0);
 

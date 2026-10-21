@@ -1602,7 +1602,13 @@ ECode SetInput(
 
             size_t size = 0;
             switch ((TypeKind)elemKind) {
-                case TypeKind::Char:
+                /**
+                 * A Char is one code point, not one byte: sizeof(Char) is
+                 * four. Taking it for a byte allocates an array of a quarter
+                 * of the room the elements are then written into, which is a
+                 * heap of 26 bytes receiving a 4-byte element at offset 24.
+                 */
+                case TypeKind::Char:     size = sizeof(Char); break;
                 case TypeKind::Byte:     size = 1; break;
                 case TypeKind::Short:    size = 2; break;
                 case TypeKind::Integer:

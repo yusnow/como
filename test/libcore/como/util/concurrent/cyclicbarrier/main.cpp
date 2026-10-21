@@ -171,7 +171,7 @@ TEST(CyclicBarrierTest, EveryoneGoesOnWhenTheLastOneComes)
         ASSERT_EQ(NOERROR, comer->Join(10000));
     }
     EXPECT_EQ(PARTIES - 1, gone.load()) << "every one of them went on";
-    for (Integer i = 0; i < PARTIES; i++) {
+    for (Integer i = 0; i < PARTIES - 1; i++) {
         EXPECT_EQ(NOERROR, answers[i]) << "thread " << i << " went on";
     }
 
