@@ -58,10 +58,11 @@ ECode ArrayDeque::Constructor()
 ECode ArrayDeque::Constructor(
     /* [in] */ Integer numElements)
 {
-    if (numElements < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
-    }
-
+    /*
+     * The number is only a hint of the room wanted, so a number less than
+     * nothing asks for no more than nothing and the same empty deque comes of
+     * it, which is what java's own ArrayDeque(int) does with one.
+     */
     Integer capacity = CapacityFor(numElements);
     if (capacity < 0) {
         return E_OUT_OF_MEMORY_ERROR;
@@ -594,13 +595,28 @@ ECode ArrayDeque::AddAll(
     }
 
     /*
-     * java walks the collection while letting its elements in, which for the
-     * deque itself would be a walk of what is being changed; this one answers
-     * that the collection cannot be its own source instead, as the queues of
-     * this package do.
+     * java copies what the deque holds into the room it makes and walks it
+     * while it copies, so asking it to take itself in puts what it held in
+     * once more and only then answers ConcurrentModificationException for the
+     * change the copy made. The same answer is given here, and the same is
+     * left behind, rather than refusing a deque that is its own source.
      */
     if (c == (ICollection*)this) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        std::vector<AutoPtr<IInterface>> held;
+        held.reserve((size_t)mSize);
+        for (Integer i = 0;  i < mSize;  i++) {
+            held.push_back(mElements[SlotOf(i)]);
+        }
+
+        for (AutoPtr<IInterface>& one : held) {
+            FAIL_RETURN(LetInLast(one.Get()));
+        }
+
+        if (nullptr != changed) {
+            *changed = true;
+        }
+
+        return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
 
     return AbstractCollection::AddAll(c, changed);
@@ -635,6 +651,7 @@ ArrayDeque::Itr::Itr(
     /* [in] */ Boolean descending)
     : mOwner(owner)
     , mHeld(std::move(held))
+    , mDescending(descending)
     , mExpectedModCount(owner->mModCount)
 {}
 
@@ -666,9 +683,22 @@ ECode ArrayDeque::Itr::Next(
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
 
-    mHanded = mHeld[mAt];
+    size_t at = mAt;
+    object = mHeld[at];
     mAt++;
-    object = mHanded;
+    /*
+     * Where the element handed over stands in the deque, counted from the
+     * head: what a walk from that head hands over the given number of steps
+     * from it, less the ones this walk has already taken out, and what a walk
+     * from the tail hands over in the other direction, where the places it
+     * has yet to reach are the ones before it and are left where they stand.
+     */
+    if (mDescending) {
+        mHandedAt = (Integer)(mHeld.size() - 1 - at);
+    }
+    else {
+        mHandedAt = (Integer)at - mRemoved;
+    }
 
     return NOERROR;
 }
@@ -677,14 +707,21 @@ ECode ArrayDeque::Itr::Remove()
 {
     FAIL_RETURN(CheckForComodification());
 
-    if (nullptr == mHanded.Get()) {
+    if (mHandedAt < 0) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
 
-    Boolean changed = false;
-    FAIL_RETURN(mOwner->Remove(mHanded, &changed));
+    /*
+     * The place it handed over is the one taken out, so that a deque holding
+     * two things that are equal to one another loses the one this walk came
+     * to rather than the first of them - which is what java's own walk does.
+     */
+    FAIL_RETURN(mOwner->RemoveAt(mHandedAt));
 
-    mHanded = nullptr;
+    mHandedAt = -1;
+    if (!mDescending) {
+        mRemoved++;
+    }
     /*
      * What was taken out is a change this walk made itself, so the walk goes on
      * rather than being refused by its own doing.

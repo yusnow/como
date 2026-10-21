@@ -42,7 +42,6 @@ using como::util::IID_IDeque;
 using como::util::IID_IQueue;
 using como::util::IIterator;
 using como::util::IQueue;
-using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 
@@ -164,13 +163,16 @@ TEST(ArrayDequeTest, TestTheRoomItIsAskedFor)
         EXPECT_EQ(nullptr, head.Get());
     }
 
-    // java's own hint of a room is no more than a hint and a negative one is
-    // ignored, an empty deque coming of it; this one refuses it outright, as
-    // the lists of this package refuse a negative capacity.
-    AutoPtr<IDeque> refused;
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
-            CArrayDeque::New(-1, IID_IDeque, (IInterface**)&refused));
-    EXPECT_EQ(nullptr, refused.Get());
+    // The number is only a hint of the room wanted, so a number less than
+    // nothing is no hint at all: an empty deque it is, and one that grows as
+    // any other, which is what java's own ArrayDeque(int) makes of it.
+    for (Integer room : {-1, -100}) {
+        AutoPtr<IDeque> deque = NewDeque(room);
+        ASSERT_NE(nullptr, deque.Get());
+        EXPECT_EQ(0, SizeOf(deque.Get()));
+        EXPECT_EQ(NOERROR, deque->AddLast(Box(1)));
+        EXPECT_EQ(1, SizeOf(deque.Get()));
+    }
 }
 
 TEST(ArrayDequeTest, TestADequeOfACollection)
@@ -395,6 +397,52 @@ TEST(ArrayDequeTest, TestAWalkTakesOutWhatItHanded)
     EXPECT_EQ(4, Unbox(obj));
     EXPECT_EQ(NOERROR, descending->Remove());
     EXPECT_EQ((std::vector<Integer>{1, 2, 3}), ContentsOf(back.Get()));
+
+    // What is taken out is the place the walk came to, not the first thing
+    // equal to what stands there: [1, 2, 1, 3] walked to its third element
+    // loses that one and not the head, which is what java's own walk does.
+    AutoPtr<ICollection> sameTwice = NewList({1, 2, 1, 3});
+    AutoPtr<IDeque> twice;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(sameTwice, IID_IDeque, (IInterface**)&twice));
+    AutoPtr<IIterator> walk;
+    EXPECT_EQ(NOERROR, twice->GetIterator(walk));
+    EXPECT_EQ(NOERROR, walk->Next(obj));
+    EXPECT_EQ(1, Unbox(obj));
+    EXPECT_EQ(NOERROR, walk->Next(obj));
+    EXPECT_EQ(2, Unbox(obj));
+    EXPECT_EQ(NOERROR, walk->Next(obj));
+    EXPECT_EQ(1, Unbox(obj));
+    EXPECT_EQ(NOERROR, walk->Remove());
+    EXPECT_EQ((std::vector<Integer>{1, 2, 3}), ContentsOf(twice.Get()));
+
+    // Two of them, taken out as the walk moves on: [1, 2, 1, 3] loses both of
+    // its ones and is left holding [2, 3].
+    AutoPtr<ICollection> bothSource = NewList({1, 2, 1, 3});
+    AutoPtr<IDeque> both;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(bothSource, IID_IDeque, (IInterface**)&both));
+    AutoPtr<IIterator> moving;
+    EXPECT_EQ(NOERROR, both->GetIterator(moving));
+    EXPECT_EQ(NOERROR, moving->Next(obj));
+    EXPECT_EQ(NOERROR, moving->Remove());
+    EXPECT_EQ((std::vector<Integer>{2, 1, 3}), ContentsOf(both.Get()));
+    EXPECT_EQ(NOERROR, moving->Next(obj));
+    EXPECT_EQ(2, Unbox(obj));
+    EXPECT_EQ(NOERROR, moving->Next(obj));
+    EXPECT_EQ(1, Unbox(obj));
+    EXPECT_EQ(NOERROR, moving->Remove());
+    EXPECT_EQ((std::vector<Integer>{2, 3}), ContentsOf(both.Get()));
+
+    // From the tail, the same: [1, 2, 1, 3, 1] hands over its last one first
+    // and that is the one that goes.
+    AutoPtr<ICollection> tailSource = NewList({1, 2, 1, 3, 1});
+    AutoPtr<IDeque> fromTail;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(tailSource, IID_IDeque, (IInterface**)&fromTail));
+    AutoPtr<IIterator> down;
+    EXPECT_EQ(NOERROR, fromTail->GetDescendingIterator(down));
+    EXPECT_EQ(NOERROR, down->Next(obj));
+    EXPECT_EQ(1, Unbox(obj));
+    EXPECT_EQ(NOERROR, down->Remove());
+    EXPECT_EQ((std::vector<Integer>{1, 2, 1, 3}), ContentsOf(fromTail.Get()));
 }
 
 TEST(ArrayDequeTest, TestItGrowsAndKeepsTheOrder)
@@ -464,9 +512,15 @@ TEST(ArrayDequeTest, TestAddAll)
 
     EXPECT_EQ(E_NULL_POINTER_EXCEPTION, collection->AddAll(nullptr, &changed));
 
-    // java's own addAll(this) is a walk of what is being changed and answers
-    // ConcurrentModificationException halfway; this one refuses it outright,
-    // as the queues of this package do.
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, collection->AddAll(collection, &changed));
-    EXPECT_EQ((std::vector<Integer>{1, 2, 3, 4}), ContentsOf(deque.Get()));
+    // java takes itself in by copying what it holds and walking that copy, so
+    // what was held stands twice and the answer is
+    // ConcurrentModificationException for the change the copy made, which is
+    // what this one answers and leaves behind too.
+    AutoPtr<ICollection> repeated = NewList({1, 2});
+    AutoPtr<IDeque> self;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(repeated, IID_IDeque, (IInterface**)&self));
+    AutoPtr<ICollection> itself = ICollection::Probe(self.Get());
+    changed = false;
+    EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, itself->AddAll(itself, &changed));
+    EXPECT_EQ((std::vector<Integer>{1, 2, 1, 2}), ContentsOf(self.Get()));
 }

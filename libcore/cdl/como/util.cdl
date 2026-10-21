@@ -184,8 +184,8 @@ coclass CArrayDeque
      * Constructs an empty deque with room for numElements elements before it
      * grows.
      *
-     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when numElements is less than
-     * nothing.
+     * The number is no more than a hint of the room wanted, so a number less
+     * than nothing leaves an empty deque as any other does.
      */
     Constructor(
         [in] Integer numElements);

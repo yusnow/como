@@ -59,7 +59,8 @@ private:
      * A walk over a copy of what the deque held when the walk was asked for,
      * from the head to the tail or, when asked for one that descends, from the
      * tail to the head. What it has handed over may be taken out of the deque
-     * by Remove.
+     * by Remove, which takes out the very one it handed over and not the first
+     * that is equal to it, because what it hands over is a place.
      */
     class Itr
         : public LightRefBase
@@ -88,7 +89,18 @@ private:
         AutoPtr<ArrayDeque> mOwner;
         std::vector<AutoPtr<IInterface>> mHeld;
         size_t mAt = 0;
-        AutoPtr<IInterface> mHanded;
+        /**
+         * How many steps from the head the element handed over last stands,
+         * or -1 when nothing was handed over since the last removal.
+         */
+        Integer mHandedAt = -1;
+        /**
+         * How many of this walk's own removals stand before the place the
+         * walk has got to, which is how far what it has yet to hand over has
+         * slid towards the head.
+         */
+        Integer mRemoved = 0;
+        Boolean mDescending = false;
         Integer mExpectedModCount;
     };
 
@@ -103,8 +115,9 @@ public:
     /**
      * One that is empty and has room for numElements elements before it grows.
      *
-     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when numElements is less than
-     * nothing, the way java raises IllegalArgumentException for it.
+     * The number is no more than a hint of the room wanted, so a number less
+     * than nothing is taken as no hint at all and the deque is empty either
+     * way, which is what java's own ArrayDeque(int) makes of it.
      */
     ECode Constructor(
         /* [in] */ Integer numElements);
