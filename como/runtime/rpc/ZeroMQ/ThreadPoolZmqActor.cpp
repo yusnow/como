@@ -655,28 +655,45 @@ HandleMessage_Object_ReleasePeer:
                 }
 
                 PickWorkerByChannelHandle(hChannel, true, worker);
-                if (nullptr == worker) {
-                    Logger::E("threadHandleMessage",
-                                           "RuntimeMonitor, Bad channel value");
-                    ec = ZMQ_BAD_PACKET;
-                    goto HandleMessage_RuntimeMonitor;
-                }
 
+                /**
+                 * Two of the commands are about an object: they switch the
+                 * watching of the calls of the one whose channel they name, and
+                 * with no worker behind that name there is nothing to switch.
+                 * The rest are about this process - what it has taken of the
+                 * cpu, what one of its queues holds, what it has handed out -
+                 * and are answered whoever asks.
+                 *
+                 * Answered to whoever asks is what this used to refuse: a peer
+                 * that named a worker that is gone (a monitor watching a
+                 * service that has been recycled, say) got nothing at all back,
+                 * and the refusal was written down as an error of this process
+                 * - one line every time the peer asked, for as long as it went
+                 * on asking, which is what a monitor does. The name a peer uses
+                 * is that peer's to get wrong; the status being asked for is
+                 * this process's to answer.
+                 */
                 switch (rtmCommand.command) {
-                    case RTM_CommandType::CMD_Server_Activate_InvokeMethod: {
-                        CStub::From(worker->mStub)->mMonitorInvokeMethod = true;
+                    case RTM_CommandType::CMD_Server_Activate_InvokeMethod:
+                    case RTM_CommandType::CMD_Server_Deactivate_InvokeMethod: {
+                        if (nullptr == worker) {
+                            Logger::D("threadHandleMessage",
+                                      "a monitor command named channel 0x%lX,"
+                                      " which is nobody's any more",
+                                      (unsigned long)(size_t)hChannel);
+                            ec = ZMQ_BAD_PACKET;
+                            goto HandleMessage_RuntimeMonitor;
+                        }
+
+                        CStub::From(worker->mStub)->mMonitorInvokeMethod =
+                              (RTM_CommandType::CMD_Server_Activate_InvokeMethod
+                                                    == rtmCommand.command);
                         /**
                          * The command asks for nothing back but the word that
                          * it was carried out, so that is what has to be said:
                          * `ec` still holds what the request before this one
                          * left in it, which answers no question of this one.
                          */
-                        ec = NOERROR;
-                        goto HandleMessage_RuntimeMonitor;
-                    }
-
-                    case RTM_CommandType::CMD_Server_Deactivate_InvokeMethod: {
-                        CStub::From(worker->mStub)->mMonitorInvokeMethod = false;
                         ec = NOERROR;
                         goto HandleMessage_RuntimeMonitor;
                     }
@@ -691,11 +708,19 @@ HandleMessage_Object_ReleasePeer:
 
                     resData = reinterpret_cast<HANDLE>(resBuffer.GetPayload());
                     resSize = resBuffer.GetLength();
-                    (void)CZMQUtils::CzmqSendBuf(worker->mChannel, ec,
-                                        socket, (const void *)resData, resSize);
+                    (void)CZMQUtils::CzmqSendBuf(
+                            (nullptr != worker) ? worker->mChannel : hChannel,
+                            ec, socket, (const void *)resData, resSize);
                     zmq_msg_close(&msg);
-                    // `ReleaseWorker` will NOT delete this work
-                    worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                    /**
+                     * `ReleaseWorker` will NOT delete this work - and there is
+                     * none to say it of when the command named nobody: what
+                     * was answered above is this process's own, and the worker
+                     * it may have named is nobody's to hold on to here.
+                     */
+                    if (nullptr != worker) {
+                        worker->mWorkerStatus = WORKER_TASK_DAEMON_RUNNING;
+                    }
                     break;
                 }
 
