@@ -21,6 +21,7 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <initializer_list>
 #include <limits.h>
 #include <string.h>
 
@@ -345,4 +346,90 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//--------------------------------------------------------------------------
+// The same bookkeeping the builder was found to get wrong (round 66): a
+// StringBuffer is an AbstractStringBuilder behind a lock, so it went the
+// same way. The expectations are what Java answers for the same calls.
+//--------------------------------------------------------------------------
+
+static Array<Char> BufCharsOf(
+    /* [in] */ std::initializer_list<Char> chars)
+{
+    Array<Char> array((Integer)chars.size());
+    Integer i = 0;
+    for (Char c : chars) {
+        array[i++] = c;
+    }
+    return array;
+}
+
+static void BufExpectChars(
+    /* [in] */ IStringBuffer* sb,
+    /* [in] */ const Array<Char>& expected)
+{
+    Integer length = -1;
+    ASSERT_EQ(NOERROR, sb->GetLength(length));
+    ASSERT_EQ((Integer)expected.GetLength(), length);
+
+    for (Integer i = 0;  i < expected.GetLength();  i++) {
+        Char c = (Char)0xFFFF;
+        ASSERT_EQ(NOERROR, sb->GetCharAt(i, c)) << "index " << i;
+        EXPECT_EQ((Integer)expected[i], (Integer)c) << "index " << i;
+    }
+}
+
+TEST(StringBufferTest, ASetCharacterLeavesTheTextAroundItWhole)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append((Char)'a'));
+    ASSERT_EQ(NOERROR, sb->Append((Char)0x4E2D));
+    ASSERT_EQ(NOERROR, sb->Append((Char)'b'));
+
+    EXPECT_EQ(NOERROR, sb->SetCharAt(0, (Char)0x4E2D));
+    BufExpectChars(sb, BufCharsOf({ (Char)0x4E2D, (Char)0x4E2D, (Char)'b' }));
+    EXPECT_EQ(NOERROR, sb->Append((Char)'z'));
+    BufExpectChars(sb, BufCharsOf({ (Char)0x4E2D, (Char)0x4E2D, (Char)'b', (Char)'z' }));
+}
+
+TEST(StringBufferTest, PuttingInAStringThatIsNotTherePutsInWhatItStandsFor)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append((Char)'a'));
+    ASSERT_EQ(NOERROR, sb->Append((Char)'b'));
+
+    String nothing;
+    ASSERT_TRUE(nothing.IsNull());
+    EXPECT_EQ(NOERROR, sb->Insert(0, nothing));
+    BufExpectChars(sb, BufCharsOf({ (Char)'n', (Char)'u', (Char)'l', (Char)'l',
+                                    (Char)'a', (Char)'b' }));
+}
+
+TEST(StringBufferTest, NULsTheTextGrewByAreCharactersOfIt)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append((Char)'a'));
+    ASSERT_EQ(NOERROR, sb->Append((Char)'b'));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)0 }));
+
+    ASSERT_EQ(NOERROR, sb->Insert(3, String("X")));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'X', (Char)0 }));
+
+    /* "ab\0X\0" shortened to four characters is "ab\0X". */
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'X' }));
+
+    ASSERT_EQ(NOERROR, sb->Replace(2, 3, String("X")));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)'X', (Char)'X' }));
+
+    ASSERT_EQ(NOERROR, sb->DeleteCharAt(2));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)'X' }));
+
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(3));
+    BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)'X' }));
 }

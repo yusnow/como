@@ -5009,9 +5009,10 @@ TEST(ReflectStressReport, WhatThisRunAskedAndWhatItLeftBehind)
  * looking for the fifth, it finds neither of the two it was told to stop at,
  * and what it moved was a size worked out from two places it never found.
  *
- * What is asked of it here is an answer instead: the characters asked about
- * are not all there, and that is said with a refusal and not with a move of
- * something nobody measured.
+ * What SetLength leaves behind is characters, though: Java makes the builder
+ * ten characters long and every one of the seven it filled out with is a NUL
+ * character of the text, so throwing away five of them is answered and not
+ * refused. A range whose first place is past its second one is still refused.
  */
 TEST(ReflectStressFault, APlaceThatIsNotInTheTextIsAnsweredAndNotWalkedInto)
 {
@@ -5062,8 +5063,20 @@ TEST(ReflectStressFault, APlaceThatIsNotInTheTextIsAnsweredAndNotWalkedInto)
         ASSERT_EQ(NOERROR, del->CreateArgumentList(args));
         ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 0));
         ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 5));
-        ECode ec = del->Invoke(object, args);
-        EXPECT_TRUE(FAILED(ec)) << "threw away characters that are not there";
+        EXPECT_EQ(NOERROR, del->Invoke(object, args))
+                        << "five of the NULs SetLength left are characters too";
+    }
+
+    /**
+     * A range that begins after it ends is not a range, and that is refused.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, del->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 1));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 0));
+        EXPECT_TRUE(FAILED(del->Invoke(object, args)))
+                        << "a place ahead of one that is behind it";
     }
 
     /**
@@ -5097,11 +5110,11 @@ TEST(ReflectStressFault, APlaceThatIsNotInTheTextIsAnsweredAndNotWalkedInto)
  * never found, and the length was then a distance backwards: less than
  * nothing.
  *
- * A length of less than nothing was not refused, either: it was handed to a
- * String as the number of bytes to take, and a String asked for fewer than
- * none measures the whole buffer with strlen instead - and this buffer need
- * not end with a null. What is asked of it here is a refusal, and not a
- * reading of the block it stands in.
+ * What SetLength filled out with is characters of the text, though: Java
+ * answers substring(1, 5) of the ten-character builder with four characters,
+ * the last two of them NULs. A COMO String is cut at its first NUL, so what
+ * comes back is "bc" - answered, and not measured off the block. A range that
+ * reaches past the ten characters is still refused.
  */
 TEST(ReflectStressFault, WhatIsTakenOutOfATextThatIsNotAllThereIsAnswered)
 {
@@ -5154,8 +5167,22 @@ TEST(ReflectStressFault, WhatIsTakenOutOfATextThatIsNotAllThereIsAnswered)
         String got;
         ASSERT_EQ(NOERROR, args->SetOutputArgumentOfString(2,
                                     reinterpret_cast<HANDLE>(&got)));
-        ECode ec = substring->Invoke(object, args);
-        EXPECT_TRUE(FAILED(ec)) << "handed over text that was not all there";
+        EXPECT_EQ(NOERROR, substring->Invoke(object, args)) << "answered, not refused";
+        EXPECT_STREQ("bc", got.string()) << "cut at the first NUL it holds";
+    }
+
+    /**
+     * Eight to twelve, when it holds ten: past the last character, refused.
+     */
+    {
+        AutoPtr<IArgumentList> args;
+        ASSERT_EQ(NOERROR, substring->CreateArgumentList(args));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, 8));
+        ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, 12));
+        String got;
+        ASSERT_EQ(NOERROR, args->SetOutputArgumentOfString(2,
+                                    reinterpret_cast<HANDLE>(&got)));
+        EXPECT_TRUE(FAILED(substring->Invoke(object, args))) << "past the last character";
     }
 }
 

@@ -165,8 +165,10 @@ ECode AbstractStringBuilder::SetLength(
         Integer byteSize, i = 0;
         const char* p = mValue;
         const char* end = mValue + mByteCount;
-        while (i < newLength && p < end && *p) {
-            byteSize = String::UTF8SequenceLength(*p);
+        while (i < newLength && p < end) {
+            /* A NUL is a character this text may hold (the growing branch
+               above puts them there), not the end of it. */
+            GetCharInternal(p, end, &byteSize);
             if ((0 == byteSize) || (p + byteSize > end)) {
                 break;
             }
@@ -266,6 +268,19 @@ ECode AbstractStringBuilder::GetChars(
         Logger::E("AbstractStringBuilder", "start > end.");
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
+    /**
+     * Where the characters are to be written is part of what is asked: a
+     * range that does not fit in the array it is to be written into is a
+     * bug of the caller, and answering that it was done while some of the
+     * characters were dropped is the worst of the answers. Java answers
+     * IndexOutOfBoundsException here.
+     */
+    if ((dstStart < 0) ||
+            ((Long)(srcEnd - srcStart) > (Long)dst.GetLength() - (Long)dstStart)) {
+        Logger::E("AbstractStringBuilder", "dstStart %d, count %d, dst.length %d",
+                  dstStart, srcEnd - srcStart, dst.GetLength());
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
 
     /**
      * As in GetCharAt: every byte in the range is walked, and a NUL
@@ -302,32 +317,51 @@ ECode AbstractStringBuilder::SetCharAt(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    /**
+     * The room the character needs and the room the one it replaces took are
+     * compared before anything is moved: a wider character pushes the rest
+     * of the text back, a narrower one pulls it forward, and one of the same
+     * width leaves it where it is. The count of bytes has to follow either
+     * move - what is appended afterwards would otherwise land in the middle
+     * of the last character, and ToString would stop short of it.
+     *
+     * The walk goes over every character there is, NULs included: SetLength
+     * puts NULs into the text and they are characters like any other, so
+     * taking one for the end of the text left the character asked for
+     * untouched while this still answered that it had been set.
+     */
     Integer chByteSize = String::GetByteSize(ch);
+    if (0 == chByteSize) {
+        Logger::E("AbstractStringBuilder", "Not a character: 0x%x", (Integer)ch);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
-        byteSize = String::UTF8SequenceLength(*p);
+    while (p < end) {
+        GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
         if (0 == index) {
-            if (chByteSize > byteSize) {
-                ptrdiff_t offset = p - mValue;
+            ptrdiff_t offset = p - mValue;
+            if (chByteSize != byteSize) {
                 FAIL_RETURN(EnsureCapacityInternal(mByteCount + chByteSize - byteSize));
                 p = mValue + offset;
-            } else if (chByteSize < byteSize) {
                 memmove(const_cast<char*>(p) + chByteSize, p + byteSize,
-                        mByteCount - (p - mValue + byteSize));
+                        mByteCount - (offset + byteSize));
+                mByteCount += chByteSize - byteSize;
             }
             String::WriteUTF8Bytes(const_cast<char*>(p), ch, chByteSize);
-            break;
+            return NOERROR;
         }
         p += byteSize;
         index -= 1;
     }
 
-    return NOERROR;
+    /* The bytes ran out before the characters did: there is no character at
+       the place that was asked for. */
+    return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 }
 
 ECode AbstractStringBuilder::Append(
@@ -385,28 +419,39 @@ ECode AbstractStringBuilder::Append(
     /* [in] */ Integer start,
     /* [in] */ Integer end)
 {
-    if (nullptr == s) {
-        return AppendNull();
+    /**
+     * What is not there stands for the four characters "null", and the range
+     * is taken out of those: Java answers append(null, 0, 0) with nothing
+     * appended and append(null, 1, 3) with "ul". Appending the whole of
+     * "null" whatever the range is, and answering nothing for a range past
+     * it, would be neither of them.
+     */
+    String str("null");
+    Integer len = 4;
+    if (nullptr != s) {
+        FAIL_RETURN(s->GetLength(len));
+        FAIL_RETURN(s->ToString(str));
     }
-    Integer len;
-    s->GetLength(len);
     if ((start < 0) || (start > end) || (end > len)) {
         Logger::E("AbstractStringBuilder", "start %d, end %d, length %d", start, end, len);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
-    String str;
-    s->ToString(str);
-    String substr = str.Substring(start, end);
-    return Append(substr);
+    return Append(str.Substring(start, end));
 }
 
 ECode AbstractStringBuilder::Append(
     /* [in] */ const Array<Char>& str)
 {
+    /* An array that is not there is not an array of no characters: Java
+       answers NullPointerException for append((char[]) null). */
+    if (str.IsNull()) {
+        Logger::E("AbstractStringBuilder", "The characters must not be null.");
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer len = str.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
     for (Integer i = 0;  i < len;  i++) {
-        Append(str[i]);
+        FAIL_RETURN(Append(str[i]));
     }
     return NOERROR;
 }
@@ -416,12 +461,20 @@ ECode AbstractStringBuilder::Append(
     /* [in] */ Integer offset,
     /* [in] */ Integer len)
 {
-    if ((offset < 0) || (offset >= str.GetLength()) || (len < 0) || (offset + len > str.GetLength())) {
+    if (str.IsNull()) {
+        Logger::E("AbstractStringBuilder", "The characters must not be null.");
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    /* A range of no characters after the last one is a range all the same:
+       Java answers nothing for append(str, str.length, 0). The room left is
+       asked of the two numbers rather than worked out as offset + len, which
+       can wrap around. */
+    if ((offset < 0) || (len < 0) || (offset > str.GetLength() - len)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + len * 4));
     for (Integer i = offset;  i < offset + len;  i++) {
-        Append(str[i]);
+        FAIL_RETURN(Append(str[i]));
     }
     return NOERROR;
 }
@@ -451,7 +504,17 @@ ECode AbstractStringBuilder::Append(
 ECode AbstractStringBuilder::Append(
     /* [in] */ Char c)
 {
+    /**
+     * A character that a string cannot hold has no room to be given: the
+     * count of characters would go up by one while not one byte was written,
+     * and everything asked of this builder afterwards would be answered from
+     * a text shorter than the count says. It is refused rather than dropped.
+     */
     Integer byteSize = String::GetByteSize(c);
+    if (0 == byteSize) {
+        Logger::E("AbstractStringBuilder", "Not a character: 0x%x", (Integer)c);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + byteSize));
     String::WriteUTF8Bytes(mValue + mByteCount, c, byteSize);
     mCount++;
@@ -515,7 +578,9 @@ ECode AbstractStringBuilder::Delete(
         char* charEnd = nullptr;
         const char* p = mValue;
         const char* pend = mValue + mByteCount;
-        while ((p < pend) && *p) {
+        while (p < pend) {
+            /* NULs are characters this text may hold (see SetLength), so the
+               walk stops when the characters run out and not at a NUL. */
             Char unicode = GetCharInternal(p, pend, &byteSize);
             if ((0 == byteSize) || (p + byteSize > pend)) {
                 return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -556,15 +621,17 @@ ECode AbstractStringBuilder::Delete(
 ECode AbstractStringBuilder::DeleteCharAt(
     /* [in] */ Integer index)
 {
-    if (index < 0 || index > mCount) {
+    /* One past the last character is not a character: Java answers
+       StringIndexOutOfBoundsException for it, and so does this. */
+    if (index < 0 || index >= mCount) {
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
-        byteSize = String::UTF8SequenceLength(*p);
+    while (p < end) {
+        GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -572,12 +639,15 @@ ECode AbstractStringBuilder::DeleteCharAt(
             memmove(const_cast<char*>(p), p + byteSize, mByteCount - (p + byteSize - mValue));
             mCount--;
             mByteCount -= byteSize;
-            break;
+            return NOERROR;
         }
         p += byteSize;
         index -= 1;
     }
-    return NOERROR;
+
+    /* The count and the bytes say different things: there is no character
+       at the place that was asked for. */
+    return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 }
 
 ECode AbstractStringBuilder::Replace(
@@ -596,7 +666,19 @@ ECode AbstractStringBuilder::Replace(
     Integer byteSize, i = 0, byteStart = 0, byteEnd = mByteCount;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
-    while ((p < pend) && *p) {
+    /**
+     * A piece of no characters begins where the text is to be put in, and
+     * what is asked for is an insertion: Java answers replace(5, 5, "a") of
+     * a ten-character text with the text one character longer standing where
+     * it stood. The walk therefore stops at the place the piece begins when
+     * the two places are the same - stopping at the character before it, as
+     * it does for a piece of some characters, left the start of the piece at
+     * the beginning of the text and put the new text over the first five
+     * characters instead.
+     */
+    Integer stop = (start == end) ? start : (end - 1);
+    while (p < pend) {
+        /* NULs are characters this text may hold (see SetLength). */
         Char unicode = GetCharInternal(p, pend, &byteSize);
         if ((0 == byteSize) || (p + byteSize > pend)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -604,9 +686,9 @@ ECode AbstractStringBuilder::Replace(
         if (i == start) {
             byteStart = p - mValue;
         }
-        if (i == end - 1) {
+        if (i == stop) {
             // One past the last character replaced, not the start of it
-            byteEnd = p - mValue + byteSize;
+            byteEnd = (start == end) ? byteStart : (p - mValue + byteSize);
             break;
         }
         p += byteSize;
@@ -614,6 +696,9 @@ ECode AbstractStringBuilder::Replace(
     }
     if (start == mCount) {
         byteStart = mByteCount;
+        if (start == end) {
+            byteEnd = mByteCount;
+        }
     }
 
     Integer len = str.GetByteLength();
@@ -654,11 +739,25 @@ ECode AbstractStringBuilder::Substring(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    /**
+     * A piece of no characters is empty, wherever it begins: there is no
+     * character to walk to, and Java answers "" for substring(3) of a text
+     * of three characters. The walk used to look for the character before
+     * the place the piece stops at - which is behind the place it starts at
+     * when the two are the same - and came back with everything from the
+     * beginning of the text up to it.
+     */
+    if (start == end) {
+        str = String("");
+        return NOERROR;
+    }
+
     Integer byteSize, i = 0, byteStart = 0, byteEnd = 0;
     Boolean foundEnd = false;
     const char* p = mValue;
     const char* pend = mValue + mByteCount;
-    while ((p < pend) && *p) {
+    while (p < pend) {
+        /* NULs are characters this text may hold (see SetLength). */
         Char unicode = GetCharInternal(p, pend, &byteSize);
         if ((0 == byteSize) || (p + byteSize > pend)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -701,6 +800,11 @@ ECode AbstractStringBuilder::Insert(
     if ((index < 0) || (index > mCount)) {
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
+    /* Java answers NullPointerException for insert(0, (char[]) null). */
+    if (str.IsNull()) {
+        Logger::E("AbstractStringBuilder", "The characters must not be null.");
+        return E_NULL_POINTER_EXCEPTION;
+    }
     if ((offset < 0) || (len < 0) || (offset > str.GetLength() - len)) {
         Logger::E("AbstractStringBuilder", "offset %d, len %d, str.length %d", offset, len,
                   str.GetLength());
@@ -711,17 +815,26 @@ ECode AbstractStringBuilder::Insert(
         /**
          * The size of every character put in, and not the size of the last
          * one: room is made for all of them, and what is written past the
-         * room that was made is written past the end of the block.
+         * room that was made is written past the end of the block. A
+         * character that is no character at all is refused here rather than
+         * counted and not written.
          */
-        totalByteSize += String::GetByteSize(str[offset + i]);
+        Integer byteSizeOfOne = String::GetByteSize(str[offset + i]);
+        if (0 == byteSizeOfOne) {
+            Logger::E("AbstractStringBuilder", "Not a character: 0x%x",
+                      (Integer)str[offset + i]);
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        totalByteSize += byteSizeOfOne;
     }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + totalByteSize));
 
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
-        byteSize = String::UTF8SequenceLength(*p);
+    while (p < end) {
+        /* NULs are characters this text may hold (see SetLength). */
+        GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -768,8 +881,9 @@ ECode AbstractStringBuilder::Insert(
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
-        byteSize = String::UTF8SequenceLength(*p);
+    while (p < end) {
+        /* NULs are characters this text may hold (see SetLength). */
+        GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -782,7 +896,12 @@ ECode AbstractStringBuilder::Insert(
 
     memmove(const_cast<char*>(p) + len, p, mByteCount - (p - mValue));
     memcpy(const_cast<char*>(p), string.string(), len);
-    mCount += str.GetLength();
+    /**
+     * What was put in is `string`, which is "null" when nothing was handed
+     * over: counting the characters of `str` counts none of those four, and
+     * the text and the count of characters would then say different things.
+     */
+    mCount += string.GetLength();
     mByteCount += len;
     return NOERROR;
 }
@@ -836,14 +955,27 @@ ECode AbstractStringBuilder::Insert(
     /* [in] */ Integer offset,
     /* [in] */ Char c)
 {
+    /* Where it goes is part of what is asked: a place before the first
+       character or past the last one is a bug of the caller and not an
+       invitation to put it at the end. Java answers
+       StringIndexOutOfBoundsException for both. */
+    if ((offset < 0) || (offset > mCount)) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     Integer totalByteSize = String::GetByteSize(c);
+    if (0 == totalByteSize) {
+        Logger::E("AbstractStringBuilder", "Not a character: 0x%x", (Integer)c);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     FAIL_RETURN(EnsureCapacityInternal(mByteCount + totalByteSize));
 
     Integer byteSize;
     const char* p = mValue;
     const char* end = mValue + mByteCount;
-    while ((p < end) && *p) {
-        byteSize = String::UTF8SequenceLength(*p);
+    while (p < end) {
+        /* NULs are characters this text may hold (see SetLength). */
+        GetCharInternal(p, end, &byteSize);
         if ((0 == byteSize) || (p + byteSize > end)) {
             return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
@@ -903,6 +1035,17 @@ ECode AbstractStringBuilder::IndexOf(
 {
     idx = -1;
     /**
+     * A text of no characters is found wherever the search is told to begin:
+     * Java answers indexOf("", 1) with 1 and indexOf("", 5) of a three-
+     * character text with 3. String::IndexOf() answers -1 for a text of no
+     * characters (it takes the empty needle for "nothing to look for"), so
+     * that case is answered here.
+     */
+    if (str.IsNull() || (0 == str.GetByteLength())) {
+        idx = (fromIndex < 0) ? 0 : ((fromIndex > mCount) ? mCount : fromIndex);
+        return NOERROR;
+    }
+    /**
      * mValue holds mByteCount bytes and is not null-terminated, so strstr()
      * cannot be asked to search it: it reads past the end of the buffer
      * looking for the null. Same as LastIndexOf() below, search a String
@@ -924,6 +1067,15 @@ ECode AbstractStringBuilder::LastIndexOf(
     /* [in] */ Integer fromIndex,
     /* [out] */ Integer& idx)
 {
+    /**
+     * As with IndexOf: a text of no characters is at the place the search is
+     * told to begin, and Java answers lastIndexOf("") with the length of the
+     * text, lastIndexOf("", 1) with 1 and lastIndexOf("", -1) with -1.
+     */
+    if (str.IsNull() || (0 == str.GetByteLength())) {
+        idx = (fromIndex < 0) ? -1 : ((fromIndex > mCount) ? mCount : fromIndex);
+        return NOERROR;
+    }
     idx = String(mValue, mByteCount).LastIndexOf(str, fromIndex);
     return NOERROR;
 }
@@ -946,7 +1098,11 @@ ECode AbstractStringBuilder::Reverse()
         const char* p = tmpStr;
         const char* end = tmpStr + mByteCount;
         const char* t = mValue + mByteCount;
-        while ((p < end) && *p) {
+        while (p < end) {
+            /* Every byte there is has to be carried over, NUL bytes
+               included: a NUL is one character of this text like any other
+               (see SetLength), and stopping at one left the bytes behind it
+               where they were - the text came back reversed only in part. */
             byteSize = String::UTF8SequenceLength(*p);
             // A sequence that is cut off by the end of the text, or that
             // is not a sequence at all, is carried over a byte at a time

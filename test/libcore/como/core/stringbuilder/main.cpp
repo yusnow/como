@@ -21,6 +21,7 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <initializer_list>
 #include <limits>
 #include <string.h>
 
@@ -493,4 +494,348 @@ TEST(StringBuilderTest, ALengthAskedForBeyondTheTextIsFilledOutWithNothing)
         EXPECT_EQ(NOERROR, sb->GetCharAt(i, c)) << "index " << i;
         EXPECT_EQ(U'\0', c) << "index " << i;
     }
+}
+
+//--------------------------------------------------------------------------
+// Found while reading the byte-count bookkeeping of a builder (round 66).
+// Every expectation below was taken from a run of the same operations on a
+// Java StringBuilder; the operations are named in each test.
+//--------------------------------------------------------------------------
+
+static Array<Char> CharsOf(
+    /* [in] */ std::initializer_list<Char> chars)
+{
+    Array<Char> array((Integer)chars.size());
+    Integer i = 0;
+    for (Char c : chars) {
+        array[i++] = c;
+    }
+    return array;
+}
+
+/** The text, the count of characters and the characters themselves agree. */
+static void ExpectChars(
+    /* [in] */ IStringBuilder* sb,
+    /* [in] */ const Array<Char>& expected)
+{
+    Integer length = -1;
+    ASSERT_EQ(NOERROR, sb->GetLength(length));
+    ASSERT_EQ((Integer)expected.GetLength(), length);
+
+    Integer expectedBytes = 0;
+    for (Integer i = 0;  i < expected.GetLength();  i++) {
+        Char c = (Char)0xFFFF;
+        ASSERT_EQ(NOERROR, sb->GetCharAt(i, c)) << "index " << i;
+        EXPECT_EQ((Integer)expected[i], (Integer)c) << "index " << i;
+        if ((0 == expected[i]) || (expectedBytes < 0)) {
+            expectedBytes = -1;  // what comes back is cut at the first NUL
+        }
+        else if (expectedBytes >= 0) {
+            expectedBytes += String::GetByteSize(expected[i]);
+        }
+    }
+
+    /**
+     * A COMO String is cut at its first NUL: ToString() of a text holding one
+     * answers the bytes before it, so only those are compared.
+     */
+    String text;
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    if (expectedBytes >= 0) {
+        ASSERT_EQ(expectedBytes, text.GetByteLength());
+    }
+}
+
+static AutoPtr<IStringBuilder> ABuilderOf(
+    /* [in] */ const Array<Char>& chars)
+{
+    AutoPtr<IStringBuilder> sb;
+    EXPECT_EQ(NOERROR, CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        EXPECT_EQ(NOERROR, sb->Append(chars[i]));
+    }
+    return sb;
+}
+
+/**
+ * Java: "a\u4e2db".setCharAt(0, '\u4e2d') is "\u4e2d\u4e2db", and appending
+ * after that still lands behind the last character. The other way round, a
+ * character of three bytes replaced by one, leaves nothing behind either.
+ */
+TEST(StringBuilderTest, ASetCharacterLeavesTheTextAroundItWhole)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)0x4E2D, (Char)'b' }));
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->SetCharAt(0, (Char)0x4E2D));
+    ExpectChars(sb, CharsOf({ (Char)0x4E2D, (Char)0x4E2D, (Char)'b' }));
+    EXPECT_EQ(NOERROR, sb->Append((Char)'z'));
+    ExpectChars(sb, CharsOf({ (Char)0x4E2D, (Char)0x4E2D, (Char)'b', (Char)'z' }));
+
+    sb = ABuilderOf(CharsOf({ (Char)0x4E2D, (Char)'a' }));
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->SetCharAt(0, (Char)'x'));
+    ExpectChars(sb, CharsOf({ (Char)'x', (Char)'a' }));
+    EXPECT_EQ(NOERROR, sb->Append((Char)0x4E2D));
+    ExpectChars(sb, CharsOf({ (Char)'x', (Char)'a', (Char)0x4E2D }));
+}
+
+/**
+ * Java: "ab".insert(0, (String) null) is "nullab" and its length is 6.
+ */
+TEST(StringBuilderTest, PuttingInAStringThatIsNotTherePutsInWhatItStandsFor)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    String nothing;
+    ASSERT_TRUE(nothing.IsNull());
+    EXPECT_EQ(NOERROR, sb->Insert(0, nothing));
+    ExpectChars(sb, CharsOf({ (Char)'n', (Char)'u', (Char)'l', (Char)'l',
+                              (Char)'a', (Char)'b' }));
+}
+
+/**
+ * Java: "abc".deleteCharAt(3) is a StringIndexOutOfBoundsException; one past
+ * the last character is not a character that can be taken out.
+ */
+TEST(StringBuilderTest, ACharacterPastTheEndCannotBeTakenOut)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(3));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(-1));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    EXPECT_EQ(NOERROR, sb->DeleteCharAt(2));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b' }));
+}
+
+/**
+ * Java: "ab".setLength(4) is "ab\0\0", and a NUL the text grew by is a
+ * character of it: substring(2, 4) is two NULs, delete(2, 4) leaves "ab",
+ * deleteCharAt(2) leaves "ab\0", replace(2, 3, "X") is "abX\0",
+ * insert(3, "X") is "ab\0X\0", setCharAt(3, 'x') is "ab\0x", and
+ * "ab\0c".reverse() is "c\0ba".
+ */
+TEST(StringBuilderTest, NULsTheTextGrewByAreCharactersOfIt)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)0 }));
+
+    /* The piece itself is cut at the NUL it holds (a COMO String cannot keep
+       one), but it is answered rather than refused: the characters asked for
+       are there. */
+    String piece;
+    ASSERT_EQ(NOERROR, sb->Substring(1, 4, piece));
+    ASSERT_NE(nullptr, piece.string());
+    EXPECT_EQ((Integer)'b', (Integer)piece.string()[0]);
+
+    Array<Char> dst(2);
+    dst[0] = (Char)'x';
+    dst[1] = (Char)'x';
+    ASSERT_EQ(NOERROR, sb->GetChars(2, 4, dst, 0));
+    EXPECT_EQ(0, (Integer)dst[0]);
+    EXPECT_EQ(0, (Integer)dst[1]);
+
+    ASSERT_EQ(NOERROR, sb->SetCharAt(3, (Char)'x'));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'x' }));
+    ASSERT_EQ(NOERROR, sb->Append((Char)'z'));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'x', (Char)'z' }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ASSERT_EQ(NOERROR, sb->Insert(3, String("X")));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'X', (Char)0 }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ASSERT_EQ(NOERROR, sb->Replace(2, 3, String("X")));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'X', (Char)0 }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ASSERT_EQ(NOERROR, sb->Delete(2, 4));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b' }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ASSERT_EQ(NOERROR, sb->DeleteCharAt(2));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0 }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_EQ(NOERROR, sb->SetLength(4));
+    ASSERT_EQ(NOERROR, sb->SetLength(3));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0 }));
+
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)'c' }));
+    ASSERT_EQ(NOERROR, sb->Reverse());
+    ExpectChars(sb, CharsOf({ (Char)'c', (Char)0, (Char)'b', (Char)'a' }));
+}
+
+/**
+ * Java: "abcdef".getChars(0, 3, dst, 0) with a dst of two characters is an
+ * IndexOutOfBoundsException, and nothing is written.
+ */
+TEST(StringBuilderTest, GetCharsRefusesAnArrayItCannotFill)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    Array<Char> dst(2);
+    dst[0] = (Char)'x';
+    dst[1] = (Char)'x';
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              sb->GetChars(0, 3, dst, 0));
+    EXPECT_EQ((Integer)'x', (Integer)dst[0]);
+    EXPECT_EQ((Integer)'x', (Integer)dst[1]);
+
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              sb->GetChars(0, 2, dst, -1));
+
+    ASSERT_EQ(NOERROR, sb->GetChars(0, 2, dst, 0));
+    EXPECT_EQ((Integer)'a', (Integer)dst[0]);
+    EXPECT_EQ((Integer)'b', (Integer)dst[1]);
+}
+
+/**
+ * Java: "abc".append(new char[] { 'x', 'y', 'z' }, 3, 0) is still "abc".
+ */
+TEST(StringBuilderTest, ARangeOfNoCharactersAtTheEndGoesInAnyway)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    Array<Char> tail(3);
+    tail[0] = (Char)'x';
+    tail[1] = (Char)'y';
+    tail[2] = (Char)'z';
+    EXPECT_EQ(NOERROR, sb->Append(tail, 3, 0));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+}
+
+/**
+ * A Char that no string can hold (a surrogate on its own, or one past the
+ * last code point) used to be counted as a character while not one byte was
+ * written: the count said more than the text held. It is refused instead.
+ */
+TEST(StringBuilderTest, ACharacterNoStringCanHoldIsRefusedNotDropped)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a' }));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, sb->Append((Char)0xD800));
+    ExpectChars(sb, CharsOf({ (Char)'a' }));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, sb->Insert(0, (Char)0xD800));
+    ExpectChars(sb, CharsOf({ (Char)'a' }));
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, sb->SetCharAt(0, (Char)0x110000));
+    ExpectChars(sb, CharsOf({ (Char)'a' }));
+}
+
+/**
+ * Java: "abc".insert(3, 'x') is "abcx", while insert(4, 'x') and
+ * insert(-1, 'x') are StringIndexOutOfBoundsException; "abc".insert(3, null)
+ * is "abcnull" and insert(4, null) is refused the same way.
+ */
+TEST(StringBuilderTest, ACharacterIsPutInOnlyWhereItCanStand)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->Insert(3, (Char)'x'));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c', (Char)'x' }));
+
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Insert(5, (Char)'y'));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c', (Char)'x' }));
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Insert(-1, (Char)'y'));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c', (Char)'x' }));
+
+    String nothing;
+    sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    EXPECT_EQ(NOERROR, sb->Insert(3, nothing));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c', (Char)'n', (Char)'u',
+                              (Char)'l', (Char)'l' }));
+    EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Insert(8, nothing));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c', (Char)'n', (Char)'u',
+                              (Char)'l', (Char)'l' }));
+}
+
+/**
+ * Java: append((CharSequence) null, 0, 0) appends nothing, append(null, 0, 4)
+ * is "null", append(null, 1, 3) is "ul", and a range past those four is an
+ * IndexOutOfBoundsException. An array that is not there at all is a
+ * NullPointerException, not an array of no characters.
+ */
+TEST(StringBuilderTest, WhatIsNotThereIsAppendedAsThePartOfItAskedFor)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b' }));
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->Append((ICharSequence*)nullptr, 0, 0));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b' }));
+    EXPECT_EQ(NOERROR, sb->Append((ICharSequence*)nullptr, 1, 3));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'u', (Char)'l' }));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              sb->Append((ICharSequence*)nullptr, 0, 5));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'u', (Char)'l' }));
+    EXPECT_EQ(NOERROR, sb->Append((ICharSequence*)nullptr, 0, 4));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'u', (Char)'l',
+                              (Char)'n', (Char)'u', (Char)'l', (Char)'l' }));
+
+    Array<Char> noChars;
+    ASSERT_TRUE(noChars.IsNull());
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, sb->Append(noChars));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, sb->Append(noChars, 0, 0));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, sb->Insert(0, noChars));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'u', (Char)'l',
+                              (Char)'n', (Char)'u', (Char)'l', (Char)'l' }));
+}
+
+/**
+ * Java: substring(3) and substring(3, 3) of "abc" are both ""; and a piece
+ * of no characters given to replace() is an insertion - replace(1, 1, "X")
+ * of "abc" is "aXbc", replace(3, 3, "X") is "abcX", replace(0, 0, "X") is
+ * "Xabc".
+ */
+TEST(StringBuilderTest, APieceOfNoCharactersIsEmptyAndPutsTextInWhereItSits)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    ASSERT_NE(nullptr, sb.Get());
+    String piece;
+    ASSERT_EQ(NOERROR, sb->Substring(3, 3, piece));
+    EXPECT_EQ(0, piece.GetLength());
+    ASSERT_EQ(NOERROR, sb->Substring(3, piece));
+    EXPECT_EQ(0, piece.GetLength());
+    ASSERT_EQ(NOERROR, sb->Substring(1, 1, piece));
+    EXPECT_EQ(0, piece.GetLength());
+    ASSERT_EQ(NOERROR, sb->Substring(0, 0, piece));
+    EXPECT_EQ(0, piece.GetLength());
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+
+    ASSERT_EQ(NOERROR, sb->Replace(1, 1, String("X")));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'X', (Char)'b', (Char)'c' }));
+    ASSERT_EQ(NOERROR, sb->Replace(4, 4, String("Y")));
+    ExpectChars(sb, CharsOf({ (Char)'a', (Char)'X', (Char)'b', (Char)'c', (Char)'Y' }));
+    ASSERT_EQ(NOERROR, sb->Replace(0, 0, String("Z")));
+    ExpectChars(sb, CharsOf({ (Char)'Z', (Char)'a', (Char)'X', (Char)'b', (Char)'c', (Char)'Y' }));
+}
+
+/**
+ * Java: a text of no characters is found wherever the search is told to
+ * begin - indexOf("", 1) is 1 and indexOf("", 5) of a three-character text
+ * is 3 - and lastIndexOf("") is the length of the text, lastIndexOf("", 1)
+ * is 1, while a negative place answers -1.
+ */
+TEST(StringBuilderTest, ATextOfNoCharactersIsFoundWhereTheSearchBegins)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({ (Char)'a', (Char)'b', (Char)'c' }));
+    ASSERT_NE(nullptr, sb.Get());
+
+    Integer at = -2;
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(""), 1, at));
+    EXPECT_EQ(1, at);
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(""), 5, at));
+    EXPECT_EQ(3, at);
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(""), -3, at));
+    EXPECT_EQ(0, at);
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(""), at));
+    EXPECT_EQ(0, at);
+
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), at));
+    EXPECT_EQ(3, at);
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), 1, at));
+    EXPECT_EQ(1, at);
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), 5, at));
+    EXPECT_EQ(3, at);
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), -1, at));
+    EXPECT_EQ(-1, at);
 }
