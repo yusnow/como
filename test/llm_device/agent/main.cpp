@@ -826,6 +826,49 @@ bool WaitsForAnotherThread(
 }
 
 /**
+ * Whether a method ends the process it is called in: a runtime that is told to
+ * exit does so there and then, so the run would stop half way and the summary
+ * of the whole run would never be written. Java's Runtime.exit and
+ * Runtime.halt are the same, so nothing is wrong with the method - it is only
+ * that an agent which calls what the metadata says, and nothing more, has no
+ * capability left to look at once the process is gone.
+ */
+bool EndsTheProcess(
+    /* [in] */ const std::string& name)
+{
+    return ("Exit" == name) || ("Halt" == name);
+}
+
+/**
+ * One method of a capability the agent may call at all, chosen by chance
+ * from what the device said it offers.
+ *
+ * Every place that calls something the metadata names has to come through
+ * here rather than roll over the whole list: one roll that lands on
+ * Runtime.halt takes the process away there and then, and the run that was
+ * meant to say something about the runtime never says it. The answer is -1
+ * when the capability offers nothing that can be called this way.
+ */
+Integer OneThatCanBeCalled(
+    /* [in] */ const CapModel& cap,
+    /* [in] */ Rng& rng)
+{
+    std::vector<int> mayBeCalled;
+
+    for (size_t m = 0; m < cap.methods.size(); m++) {
+        if (! EndsTheProcess(cap.methods[m].name)) {
+            mayBeCalled.push_back((int)m);
+        }
+    }
+
+    if (mayBeCalled.empty()) {
+        return -1;
+    }
+
+    return mayBeCalled[rng.Below((int)mayBeCalled.size())];
+}
+
+/**
  * The arguments of one call, made by the agent from what the device said
  * about the method.
  */
@@ -1226,7 +1269,8 @@ TEST(LlmRealComponent, WhatCanBeDoneWithAComponentNobodyWroteThisAgentFor)
             std::vector<int> own;
             for (size_t m = 0; m < cap.methods.size(); m++) {
                 if (! ComesWithEveryInterface(cap.methods[m].name)
-                        && ! WaitsForAnotherThread(cap.methods[m].name)) {
+                        && ! WaitsForAnotherThread(cap.methods[m].name)
+                        && ! EndsTheProcess(cap.methods[m].name)) {
                     own.push_back((int)m);
                 }
             }
@@ -2494,7 +2538,10 @@ TEST(LlmLongRun, TenThousandOperationsChosenByChance)
             continue;
         }
 
-        int methodAt = rng.Below((int)cap.methods.size());
+        Integer methodAt = OneThatCanBeCalled(cap, rng);
+        if (methodAt < 0) {
+            continue;
+        }
         const MethodModel& mm = cap.methods[methodAt];
 
         std::string capability = agent.Capabilities()[at];
@@ -2695,7 +2742,11 @@ TEST(LlmResources, WhatIsLeftBehindAfterTenThousandOperations)
             }
         }
 
-        const MethodModel& mm = cap.methods[rng.Below((int)cap.methods.size())];
+        Integer methodAt = OneThatCanBeCalled(cap, rng);
+        if (methodAt < 0) {
+            continue;
+        }
+        const MethodModel& mm = cap.methods[methodAt];
         ECode ec = NOERROR;
         bool called = false;
         (void)agent.Call(handle, agent.Capabilities()[at], mm.name,
@@ -2822,8 +2873,11 @@ TEST(LlmConcurrent, SeveralAgentsOnTheSameDeviceAtOnce)
                     }
                 }
 
-                const MethodModel& mm =
-                                cap.methods[rng.Below((int)cap.methods.size())];
+                Integer methodAt = OneThatCanBeCalled(cap, rng);
+                if (methodAt < 0) {
+                    continue;
+                }
+                const MethodModel& mm = cap.methods[methodAt];
 
                 int flaw = 0;
                 if (rng.Chance(25)) {
