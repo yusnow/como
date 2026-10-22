@@ -1,0 +1,95 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::security::ISecureRandom;
+interface como::security::IProvider;
+
+namespace como {
+namespace security {
+
+/**
+ * The static members of java.security.SecureRandom (see libcore/luni
+ * java/security/SecureRandom.java), declared on the interface COMO sets aside
+ * for the purpose: Class, served by coclass CSecureRandom in security.cdl.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same.
+ */
+
+/*
+ * @Involve interface como::security::ISecureRandom
+ * @Involve interface como::security::IProvider
+ */
+
+namespace SecureRandomStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    //@ISecureRandom_1#
+    /**
+     * Answers a source of numbers that cannot be guessed, the working for the
+     * given algorithm being looked for among the suppliers on the roll, in the
+     * order they were registered. What java calls
+     * SecureRandom.getInstance(String).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when no supplier offers the algorithm,
+     * which is the answer InstanceFactory::GetInstance() gives; java throws
+     * NoSuchAlgorithmException there.
+     */
+    GetInstance(
+        [in] String algorithm,
+        [out] como::security::ISecureRandom&& sr);
+
+    //@ISecureRandom_2#
+    /**
+     * Answers a source of numbers that cannot be guessed, the working for the
+     * given algorithm being looked for among the workings of the supplier of
+     * the given name. What java calls
+     * SecureRandom.getInstance(String, String).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the name is nothing, when no
+     * supplier of that name is on the roll, or when that supplier does not
+     * offer the algorithm; java tells the three apart by which exception it
+     * throws, and this contract has one answer for all of them.
+     */
+    GetInstance(
+        [in] String algorithm,
+        [in] String provider,
+        [out] como::security::ISecureRandom&& sr);
+
+    //@ISecureRandom_3#
+    /**
+     * Answers a source of numbers that cannot be guessed, the working for the
+     * given algorithm being looked for among the workings of the given
+     * supplier. What java calls SecureRandom.getInstance(String, Provider).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the supplier is null, or when it
+     * does not offer the algorithm.
+     */
+    GetInstance(
+        [in] String algorithm,
+        [in] como::security::IProvider* provider,
+        [out] como::security::ISecureRandom&& sr);
+}
+
+} // namespace SecureRandomStatic
+
+}
+}

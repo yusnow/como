@@ -18,13 +18,32 @@
 #define COMO_SECURITY_CSECURERANDOM_H_
 
 #include "como/security/SecureRandom.h"
+#include "como.security.SecureRandomStatic.Class.h"
 #include "_como_security_CSecureRandom.h"
 
 namespace como {
 namespace security {
 
-Coclass(CSecureRandom), public SecureRandom {
+/* The macro takes an interface by plain name, so bring the one it needs - the
+ * interface and its InterfaceID - into scope unqualified. */
+using como::security::SecureRandomStatic::Class;
+using como::security::SecureRandomStatic::IID_Class;
+
+/**
+ * The coclass of ISecureRandom. Besides the source of numbers itself it serves
+ * the statics of the class - the three ways of asking the suppliers on the roll
+ * for one - which is what libcore::icu's CICU does for ICU.
+ *
+ * The static calls live on SecureRandom, as they do in java; the members
+ * declared here only carry them over to the interface metadata can reach.
+ */
+Coclass(CSecureRandom)
+    , public SecureRandom
+    , public SecureRandomStatic::Class
+{
 public:
+    COMO_INTERFACE_DECL();
+
     COMO_OBJECT_DECL();
 
     static ECode New(
@@ -35,6 +54,20 @@ public:
         /* [out] */ IInterface** object);
 
     using _CSecureRandom::New;
+
+    ECode GetInstance(
+        /* [in] */ const String& algorithm,
+        /* [out] */ AutoPtr<ISecureRandom>& sr) override;
+
+    ECode GetInstance(
+        /* [in] */ const String& algorithm,
+        /* [in] */ const String& provider,
+        /* [out] */ AutoPtr<ISecureRandom>& sr) override;
+
+    ECode GetInstance(
+        /* [in] */ const String& algorithm,
+        /* [in] */ IProvider* provider,
+        /* [out] */ AutoPtr<ISecureRandom>& sr) override;
 };
 
 }  // namespace security

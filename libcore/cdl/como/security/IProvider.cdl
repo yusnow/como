@@ -47,6 +47,18 @@ interface IProviderService
      */
     GetType(
         [out] String& type);
+
+    /**
+     * Makes the working this service stands for - a new one every time, so
+     * that two callers are handed two workings of their own rather than one
+     * shared between them. What java calls Provider.Service.newInstance().
+     *
+     * Returns E_UNSUPPORTED_OPERATION_EXCEPTION when this service cannot make
+     * one: a supplier may offer a working in name only, and the roll is then
+     * walked on to the next supplier that offers it.
+     */
+    NewInstance(
+        [out] IInterface&& instance);
 }
 
 /**
@@ -70,6 +82,16 @@ interface IProviderService
 ]
 interface IProvider
 {
+    /**
+     * Answers the name this supplier is known by: the name a caller names it
+     * with, and the name two suppliers offering the same working are told
+     * apart by. What java calls Provider.getName().
+     *
+     * Always answers NOERROR.
+     */
+    GetName(
+        [out] String& name);
+
     /**
      * Answers every working this supplier offers, gathered together so that
      * none of them appears twice.

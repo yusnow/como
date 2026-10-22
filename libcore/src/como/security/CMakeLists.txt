@@ -32,7 +32,9 @@ set(SOURCES
     SecureRandom.cpp
     security.cpp
     action/GetPropertyAction.cpp
+    cca/Instance.cpp
     cca/InstanceFactory.cpp
+    cca/ProviderList.cpp
     cca/Providers.cpp)
 
 add_library(como_security STATIC

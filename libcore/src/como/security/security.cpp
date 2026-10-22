@@ -25,6 +25,10 @@ namespace security {
 
 COMO_OBJECT_IMPL(CPermissions);
 COMO_OBJECT_IMPL(CSecureRandom);
+
+/* The coclass serves the source of numbers and the statics of the class, so the
+ * one interface the base answers is asked for here together with the other. */
+COMO_INTERFACE_IMPL_2(CSecureRandom, SecureRandom, ISecureRandom, Class);
 ECode CSecureRandom::New(
     /* [in] */ ISecureRandomSpi* secureRandomSpi,
     /* [in] */ IProvider* provider,
@@ -55,6 +59,29 @@ ECode CSecureRandom::New(
     REFCOUNT_ADD(*object);
     return NOERROR;
 };
+
+ECode CSecureRandom::GetInstance(
+    /* [in] */ const String& algorithm,
+    /* [out] */ AutoPtr<ISecureRandom>& sr)
+{
+    return SecureRandom::GetInstance(algorithm, sr);
+}
+
+ECode CSecureRandom::GetInstance(
+    /* [in] */ const String& algorithm,
+    /* [in] */ const String& provider,
+    /* [out] */ AutoPtr<ISecureRandom>& sr)
+{
+    return SecureRandom::GetInstance(algorithm, provider, sr);
+}
+
+ECode CSecureRandom::GetInstance(
+    /* [in] */ const String& algorithm,
+    /* [in] */ IProvider* provider,
+    /* [out] */ AutoPtr<ISecureRandom>& sr)
+{
+    return SecureRandom::GetInstance(algorithm, provider, sr);
+}
 
 namespace action {
 

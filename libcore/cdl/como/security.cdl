@@ -21,6 +21,7 @@ include "como/security/IPrivilegedAction.cdl"
 include "como/security/IProvider.cdl"
 include "como/security/ISecureRandom.cdl"
 include "como/security/ISecureRandomSpi.cdl"
+include "como/security/SecureRandomClass.cdl"
 include "como/security/cca/IInstanceFactory.cdl"
 include "como/security/cca/IProviderList.cdl"
 
@@ -75,6 +76,7 @@ coclass CSecureRandom
     interface ISecureRandom;
     interface IRandom;
     interface ISerializable;
+    interface como::security::SecureRandomStatic::Class;
 }
 
 namespace action {
