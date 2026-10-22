@@ -229,16 +229,16 @@ static Long MsOfTheWord(
 static void SayHowItIsAsked()
 {
     fprintf(stderr,
-        "comoConcurrentSoak - the long run over the concurrent library\\n"
-        "\\n"
-        "  --duration <n[s|m|h|d]>   how long to run, 10m by default\\n"
-        "  --threads <n>             how many threads to run it with, 4\\n"
+        "comoConcurrentSoak - the long run over the concurrent library\n"
+        "\n"
+        "  --duration <n[s|m|h|d]>   how long to run, 10m by default\n"
+        "  --threads <n>             how many threads to run it with, 4\n"
         "  --seed <n>                the seed of the run, so it can be asked"
-        " for again\\n"
-        "  --help\\n"
-        "\\n"
-        "It answers 1 when anything it asked of the library came back other\\n"
-        "than it had to.\\n");
+        " for again\n"
+        "  --help\n"
+        "\n"
+        "It answers 1 when anything it asked of the library came back other\n"
+        "than it had to.\n");
 }
 
 static WhatIsAsked WhatWasAsked(
@@ -1685,7 +1685,7 @@ ECode Main(Array<String>& args)
         return NOERROR;
     }
 
-    fprintf(stderr, "comoConcurrentSoak: %ld ms, %d threads, seed %u\\n",
+    fprintf(stderr, "comoConcurrentSoak: %lld ms, %d threads, seed %u\n",
             asked.durationMs, asked.threads, asked.seed);
 
     std::chrono::steady_clock::time_point start =
@@ -1725,9 +1725,9 @@ ECode Main(Array<String>& args)
             Long soFar = (Long)std::chrono::duration_cast
                     <std::chrono::milliseconds>(now - start).count();
             fprintf(stderr,
-                    "  %ld s  rounds %ld  queued %ld (lost %ld)  "
-                    "totals %ld (lost %ld)  locks %ld  walks %ld  "
-                    "met %ld (lost %ld)  refused %ld  rss %ld KB  heap %ld+%ld KB  threads %d\\n",
+                    "  %lld s  rounds %lld  queued %lld (lost %lld)  "
+                    "totals %lld (lost %lld)  locks %lld  walks %lld  "
+                    "met %lld (lost %lld)  refused %lld  rss %lld KB  heap %lld+%lld KB  threads %d\n",
                     soFar / 1000, found.rounds,
                     found.putInQueues.load(), found.lostFromQueues.load(),
                     found.addedToTotals.load(), found.lostFromTotals.load(),
@@ -1738,9 +1738,9 @@ ECode Main(Array<String>& args)
                     using_.rssKB, using_.heapHeldKB, using_.heapFreeKB,
                     using_.threads);
             fprintf(stderr,
-                    "    ledger: latch await %ld / count %ld, barrier await %ld"
-                    " / broken %ld, exchanger %ld, chains lost %ld / twice %ld"
-                    " / size %ld / order %ld\\n",
+                    "    ledger: latch await %lld / count %lld, barrier await %lld"
+                    " / broken %lld, exchanger %lld, chains lost %lld / twice %lld"
+                    " / size %lld / order %lld\n",
                     found.lostLatchAwait.load(), found.lostLatchCount.load(),
                     found.lostBarrierAwait.load(), found.lostBarrierBroken.load(),
                     found.lostExchanger.load(), found.lostFromChains.load(),
@@ -1760,30 +1760,30 @@ ECode Main(Array<String>& args)
             + found.sizeSaidOtherwise.load() + found.outOfOrder.load()
             + found.callsRefused.load();
 
-    fprintf(stderr, "\\ncomoConcurrentSoak: over\\n");
-    fprintf(stderr, "  rounds        %ld\\n", found.rounds);
-    fprintf(stderr, "  put in queues %ld, lost %ld\\n",
+    fprintf(stderr, "\ncomoConcurrentSoak: over\n");
+    fprintf(stderr, "  rounds        %lld\n", found.rounds);
+    fprintf(stderr, "  put in queues %lld, lost %lld\n",
             found.putInQueues.load(), found.lostFromQueues.load());
-    fprintf(stderr, "  added to totals %ld, lost %ld\\n",
+    fprintf(stderr, "  added to totals %lld, lost %lld\n",
             found.addedToTotals.load(), found.lostFromTotals.load());
-    fprintf(stderr, "  held by more than one %ld\\n",
+    fprintf(stderr, "  held by more than one %lld\n",
             found.heldByMoreThanOne.load());
-    fprintf(stderr, "  walks disturbed %ld\\n", found.walksDisturbed.load());
-    fprintf(stderr, "  calls refused %ld\\n", found.callsRefused.load());
-    fprintf(stderr, "  lost from maps %ld\n", found.lostFromMaps.load());
-    fprintf(stderr, "  not let through %ld\n", found.notLetThrough.load());
-    fprintf(stderr, "  bodies not run %ld\n", found.bodiesNotRun.load());
-    fprintf(stderr, "  ledger: latch await %ld / count %ld, barrier await %ld"
-            " / broken %ld, exchanger %ld\n",
+    fprintf(stderr, "  walks disturbed %lld\n", found.walksDisturbed.load());
+    fprintf(stderr, "  calls refused %lld\n", found.callsRefused.load());
+    fprintf(stderr, "  lost from maps %lld\n", found.lostFromMaps.load());
+    fprintf(stderr, "  not let through %lld\n", found.notLetThrough.load());
+    fprintf(stderr, "  bodies not run %lld\n", found.bodiesNotRun.load());
+    fprintf(stderr, "  ledger: latch await %lld / count %lld, barrier await %lld"
+            " / broken %lld, exchanger %lld\n",
             found.lostLatchAwait.load(), found.lostLatchCount.load(),
             found.lostBarrierAwait.load(), found.lostBarrierBroken.load(),
             found.lostExchanger.load());
-    fprintf(stderr, "  lost from chains %ld, handed out twice %ld,"
-            " count said otherwise %ld, out of order %ld\n",
+    fprintf(stderr, "  lost from chains %lld, handed out twice %lld,"
+            " count said otherwise %lld, out of order %lld\n",
             found.lostFromChains.load(), found.handedTwice.load(),
             found.sizeSaidOtherwise.load(), found.outOfOrder.load());
-    fprintf(stderr, "  threads left running %ld\n", gThreadsLeftRunning.load());
-    fprintf(stderr, "  %s\\n", 0 == broken ? "nothing was lost"
+    fprintf(stderr, "  threads left running %lld\n", gThreadsLeftRunning.load());
+    fprintf(stderr, "  %s\n", 0 == broken ? "nothing was lost"
             : "something came back other than it had to");
 
     return 0 == broken ? NOERROR : E_FAILED_EXCEPTION;
