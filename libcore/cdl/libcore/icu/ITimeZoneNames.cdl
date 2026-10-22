@@ -17,5 +17,84 @@
 namespace libcore {
 namespace icu {
 
+/*
+ * The COMO counterpart of libcore.icu.TimeZoneNames: the names the zones of
+ * the world are known by, written out as one place writes them.
+ *
+ * java hands those names out as an object rather than as a set of static
+ * calls, one object for the place it is asked for - forLocale for a place
+ * stated, forDefault for the place the program runs in. Those two are the
+ * statics of the class, declared on libcore::icu::TimeZoneNamesStatic::Class;
+ * what an object answers is here.
+ *
+ * An object that has not been given a place answers for the place the program
+ * runs in, which is what the class behind this does when it is asked for the
+ * names of no place in particular.
+ *
+ * @Involve interface como::util::ILocale
+ */
+[
+    version(0.1.0)
+]
+interface ITimeZoneNames
+{
+    /**
+     * Answers the name the zone of the given id is known by in this place,
+     * written out at length or short, and as the zone is called while the
+     * summer time is in force or while it is not.
+     *
+     * Answers nothing when the data knows no zone of that id.
+     *
+     * Always answers NOERROR.
+     */
+    GetDisplayName(
+        [in] String id,
+        [in] Boolean daylight,
+        [in] Integer style,
+        [out] String& name);
+
+    /**
+     * Answers the names of every zone the data knows of, in this place, one
+     * row for each zone: the first column of a row is the Olson name of the
+     * zone, the rest are its names in the order the constants below give.
+     *
+     * Always answers NOERROR.
+     */
+    GetZoneStrings(
+        [out, callee] Array<Array<String>>* zoneStrings);
+
+    /**
+     * Where the Olson name of a zone stands in a row.
+     */
+    const Integer OLSON_NAME = 0;
+
+    /**
+     * Where the long name of a zone stands in a row.
+     */
+    const Integer LONG_NAME = 1;
+
+    /**
+     * Where the short name of a zone stands in a row.
+     */
+    const Integer SHORT_NAME = 2;
+
+    /**
+     * Where the long name of a zone stands in a row while the summer time is
+     * in force.
+     */
+    const Integer LONG_NAME_DST = 3;
+
+    /**
+     * Where the short name of a zone stands in a row while the summer time is
+     * in force.
+     */
+    const Integer SHORT_NAME_DST = 4;
+
+    /**
+     * How many columns a row has.
+     */
+    const Integer NAME_COUNT = 5;
+}
+
 }
 }

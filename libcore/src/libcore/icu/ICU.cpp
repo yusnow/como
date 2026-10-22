@@ -45,8 +45,12 @@
 #include <unicode/uloc.h>
 #include <unicode/ures.h>
 
-#include <unicode/utypes.h>
+#include <unicode/uchar.h>
+#include <unicode/timezone.h>
 #include <unicode/udata.h>
+#include <unicode/ulocdata.h>
+#include <unicode/utypes.h>
+#include <unicode/uversion.h>
 
 using como::core::AutoLock;
 using como::core::CInteger;
@@ -741,6 +745,13 @@ AutoPtr<ILocale> ICU::LocaleFromIcuLocaleId(
 Array<ILocale*> ICU::LocalesFromStrings(
     /* [in] */ const Array<String>& localeNames)
 {
+    /* Nothing in the metadata stops a caller from handing an array that says
+     * it holds more than it was given - no bytes at all and a size of its own
+     * choosing - and walking one reads where nothing is. */
+    if (localeNames.IsNull()) {
+        return Array<ILocale*>();
+    }
+
     AutoPtr<ISet> set;
     CLinkedHashSet::New(IID_ISet, (IInterface**)&set);
     for (String localeName : localeNames) {
@@ -767,7 +778,9 @@ String ICU::GetBestDateTimePattern(
     /* [in] */ ILocale* locale)
 {
     String languageTag;
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
     String key = skeleton + "\t" + languageTag;
     AutoPtr<BasicLruCache> cache = GetCACHED_PATTERNS();
     {
@@ -873,7 +886,9 @@ String ICU::GetCurrencyDisplayName(
     /* [in] */ const String& currencyCode)
 {
     String languageTag;
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
     return GetCurrencyDisplayName(languageTag, currencyCode);
 }
 
@@ -910,7 +925,9 @@ String ICU::GetCurrencySymbol(
     /* [in] */ const String& currencyCode)
 {
     String languageTag;
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
     return GetCurrencySymbol(languageTag, currencyCode);
 }
 
@@ -926,10 +943,14 @@ String ICU::GetDisplayCountry(
     /* [in] */ ILocale* locale)
 {
     String targetLanguageTag, languageTag;
-    targetLocale->ToLanguageTag(targetLanguageTag);
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != targetLocale) {
+        targetLocale->ToLanguageTag(targetLanguageTag);
+    }
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
 
-    if (languageTag.IsNull()) {
+    if (languageTag.IsNull() || targetLanguageTag.IsNull()) {
         return String();
     }
 
@@ -959,10 +980,14 @@ String ICU::GetDisplayLanguage(
     /* [in] */ ILocale* locale)
 {
     String targetLanguageTag, languageTag;
-    targetLocale->ToLanguageTag(targetLanguageTag);
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != targetLocale) {
+        targetLocale->ToLanguageTag(targetLanguageTag);
+    }
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
 
-    if (languageTag.IsNull()) {
+    if (languageTag.IsNull() || targetLanguageTag.IsNull()) {
         return String();
     }
 
@@ -992,10 +1017,14 @@ String ICU::GetDisplayVariant(
     /* [in] */ ILocale* locale)
 {
     String targetLanguageTag, languageTag;
-    targetLocale->ToLanguageTag(targetLanguageTag);
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != targetLocale) {
+        targetLocale->ToLanguageTag(targetLanguageTag);
+    }
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
 
-    if (languageTag.IsNull()) {
+    if (languageTag.IsNull() || targetLanguageTag.IsNull()) {
         return String();
     }
 
@@ -1025,10 +1054,14 @@ String ICU::GetDisplayScript(
     /* [in] */ ILocale* locale)
 {
     String targetLanguageTag, languageTag;
-    targetLocale->ToLanguageTag(targetLanguageTag);
-    locale->ToLanguageTag(languageTag);
+    if (nullptr != targetLocale) {
+        targetLocale->ToLanguageTag(targetLanguageTag);
+    }
+    if (nullptr != locale) {
+        locale->ToLanguageTag(languageTag);
+    }
 
-    if (languageTag.IsNull()) {
+    if (languageTag.IsNull() || targetLanguageTag.IsNull()) {
         return String();
     }
 
@@ -1089,11 +1122,88 @@ String ICU::GetISO3Language(
     return String(locale.getISO3Language());
 }
 
+/**
+ * Writes a version the way the services write one, such as 62.1 or 34.0.
+ */
+static String VersionString(
+    /* [in] */ const UVersionInfo& version)
+{
+    char buffer[U_MAX_VERSION_STRING_LENGTH] = { 0 };
+    u_versionToString(version, buffer);
+    return String(buffer);
+}
+
+String ICU::GetCldrVersion()
+{
+    UErrorCode status = U_ZERO_ERROR;
+    UVersionInfo version;
+    ulocdata_getCLDRVersion(version, &status);
+    if (FAILED(MaybeThrowIcuException("ulocdata_getCLDRVersion", status))) {
+        return String();
+    }
+
+    return VersionString(version);
+}
+
+String ICU::GetICUVersion()
+{
+    UVersionInfo version;
+    u_getVersion(version);
+    return VersionString(version);
+}
+
+String ICU::GetUnicodeVersion()
+{
+    UVersionInfo version;
+    u_getUnicodeVersion(version);
+    return VersionString(version);
+}
+
+String ICU::GetTZDataVersion()
+{
+    UErrorCode status = U_ZERO_ERROR;
+    const char* version = ::icu::TimeZone::getTZDataVersion(status);
+    if (FAILED(MaybeThrowIcuException("icu::TimeZone::getTZDataVersion", status))) {
+        return String();
+    }
+
+    return String(version);
+}
+
+String ICU::GetDefaultLocale()
+{
+    // The name rather than the language tag, which is what java's
+    // getDefaultLocale answers: en_US and not en-US.
+    return String(::icu::Locale::getDefault().getName());
+}
+
+String ICU::ToLowerCase(
+    /* [in] */ const String& str,
+    /* [in] */ ILocale* locale)
+{
+    if (str.IsNull()) {
+        return String();
+    }
+
+    ::icu::Locale icuLocale = ::icu::Locale::getDefault();
+    if (nullptr != locale) {
+        String languageTag;
+        locale->ToLanguageTag(languageTag);
+        if (!languageTag.IsNull()) {
+            icuLocale = ::icu::Locale::createFromName(languageTag.string());
+        }
+    }
+
+    ::icu::UnicodeString text = ::icu::UnicodeString::fromUTF8(str.string());
+    text.toLower(icuLocale);
+    return ToUTF8String(text);
+}
+
 Boolean ICU::InitLocaleData(
     /* [in] */ const String& languageTag,
     /* [in] */ LocaleData* result)
 {
-    if (languageTag.IsNull()) {
+    if (languageTag.IsNull() || (nullptr == result)) {
         return false;
     }
     if (languageTag.GetLength() >= ULOC_FULLNAME_CAPACITY) {

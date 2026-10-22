@@ -1,0 +1,77 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace libcore {
+namespace icu {
+
+/**
+ * The static members of libcore.icu.LocaleData (see libcore/luni
+ * libcore/icu/LocaleData.java), declared on the interface COMO sets aside for
+ * the purpose: Class, served by coclass CLocaleData in libcore/icu.cdl.
+ *
+ * Why its own namespace: libcore::icu holds three classes with static members
+ * of their own, and the one reserved name cannot serve them all at once. This
+ * one keeps to the statics of LocaleData; the getters are members of
+ * libcore::icu::ILocaleData and stay there.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same.
+ */
+
+/*
+ * @Involve interface libcore::icu::ILocaleData
+ * @Involve interface como::util::ILocale
+ */
+
+namespace LocaleDataStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers the data of the place the given place stands for - the words and
+     * the forms that place writes its days, its months and its sums with. What
+     * java calls LocaleData.get(Locale).
+     *
+     * The data is kept per place, so two callers asking for the same place are
+     * handed the same object rather than each loading one of its own.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given place is null.
+     */
+    Get(
+        [in] como::util::ILocale* locale,
+        [out] libcore::icu::ILocaleData&& data);
+
+    /**
+     * Answers the place the data is to be looked up for, the given place being
+     * the one a caller stands for: a place of no language at all (und) stands
+     * for the root place, and nothing at all stands for the place the program
+     * is running in.
+     *
+     * Always answers NOERROR.
+     */
+    MapInvalidAndNullLocales(
+        [in] como::util::ILocale* locale,
+        [out] como::util::ILocale&& mapped);
+}
+
+} // namespace LocaleDataStatic
+
+}
+}

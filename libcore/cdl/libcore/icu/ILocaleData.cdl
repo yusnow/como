@@ -31,6 +31,10 @@ namespace icu {
  *
  * The names of months and days come in several sets, since a name written on
  * its own may take a different form than the same name written inside a date.
+ *
+ * How one of these is come by is not stated here: getting the data of a place
+ * and mapping the place a caller stands for are static in java, and are
+ * declared on libcore::icu::LocaleDataStatic::Class.
  */
 [
     version(0.1.0)

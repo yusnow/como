@@ -41,6 +41,7 @@ include_directories(
     ../inc/como/util/concurrent/locks
     ../inc/como/util/regex
     ../inc/como/util/typescript
+    ../inc/libcore/icu
     ../inc/libcore/io
     ../inc/libcore/util
     ../inc/jing/system
@@ -214,6 +215,9 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_util_concurrent_locks_CStampedLock.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CArrayBuffer.cpp
     ${LIBCORE_OBJ_DIR}/_como_util_typescript_CDataView.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_icu_CICU.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_icu_CLocaleData.cpp
+    ${LIBCORE_OBJ_DIR}/_libcore_icu_CTimeZoneNames.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CBufferIterator.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CIoBridge.cpp
     ${LIBCORE_OBJ_DIR}/_libcore_io_CLibcore.cpp

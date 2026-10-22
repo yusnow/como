@@ -16,4 +16,62 @@
 
 include "libcore/icu/IICU.cdl"
 include "libcore/icu/ILocaleData.cdl"
+include "libcore/icu/ICUClass.cdl"
+include "libcore/icu/LocaleDataClass.cdl"
 include "libcore/icu/ITimeZoneNames.cdl"
+include "libcore/icu/TimeZoneNamesClass.cdl"
+
+namespace libcore {
+namespace icu {
+
+/**
+ * The coclass of IICU, the way to the ICU4C services the locale, currency and
+ * date time classes are founded on. libcore.icu.ICU is a utility class whose
+ * members are all static, so they are declared on the interface COMO sets
+ * aside for that, libcore::icu::ICUStatic::Class. A client makes one object
+ * and reaches either interface on it - the error codes of IICU, or the methods
+ * of ICUStatic::Class.
+ */
+[
+    version(0.1.0)
+]
+coclass CICU
+{
+    interface IICU;
+    interface libcore::icu::ICUStatic::Class;
+}
+
+/**
+ * The coclass of ILocaleData, the words and forms of one place gathered
+ * together. In java the class is not made by a caller either: LocaleData.get
+ * answers the data of a place, keeping what it has already read. So the object
+ * is taken through libcore::icu::LocaleDataStatic::Class, and its getters are
+ * the members of ILocaleData.
+ */
+[
+    version(0.1.0)
+]
+coclass CLocaleData
+{
+    interface ILocaleData;
+    interface libcore::icu::LocaleDataStatic::Class;
+}
+
+/**
+ * The coclass of ITimeZoneNames, the names the zones of the world are known by
+ * as one place writes them. The object answers for one place, which is what
+ * libcore::icu::TimeZoneNamesStatic::Class states - ForLocale for a place
+ * given, ForDefault for the place the program runs in; an object made here
+ * directly answers for the place the program runs in.
+ */
+[
+    version(0.1.0)
+]
+coclass CTimeZoneNames
+{
+    interface ITimeZoneNames;
+    interface libcore::icu::TimeZoneNamesStatic::Class;
+}
+
+}
+}

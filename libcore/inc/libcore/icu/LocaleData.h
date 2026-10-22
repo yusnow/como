@@ -154,9 +154,13 @@ public:
     ECode GetZeroDigit(
         /* [out] */ Char* zeroDigit) override;
 
-private:
+protected:
+    /* Only something built on this class may make one, which is what the
+     * coclass CLocaleData does; a caller comes by the data of a place through
+     * Get instead of making one. */
     inline LocaleData() {}
 
+private:
     static ECode GetInner(
         /* [in] */ ILocale* locale,
         /* [out] */ ILocaleData** data);

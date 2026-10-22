@@ -109,6 +109,33 @@ public:
     static ECode SetDefaultLocale(
         /* [in] */ const String& languageTag);
 
+    /**
+     * The versions of what the services are founded on, each written the way
+     * the services write a version, such as 62.1 or 34.0 for the data.
+     */
+    static String GetCldrVersion();
+
+    static String GetICUVersion();
+
+    static String GetUnicodeVersion();
+
+    static String GetTZDataVersion();
+
+    /**
+     * The place the program is running in, in the form the services use for
+     * places - a name such as en_US rather than a language tag such as en-US.
+     */
+    static String GetDefaultLocale();
+
+    /**
+     * The given text with every letter made a small letter, the letters being
+     * those of the given place; the place the program runs in when none is
+     * given.
+     */
+    static String ToLowerCase(
+        /* [in] */ const String& str,
+        /* [in] */ ILocale* locale);
+
 private:
     ICU();
 

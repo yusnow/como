@@ -1,0 +1,355 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace libcore {
+namespace icu {
+
+/**
+ * The static members of libcore.icu.ICU (see libcore/luni
+ * libcore/icu/ICU.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CICU in libcore/icu.cdl.
+ *
+ * Why its own namespace: libcore::icu holds three classes with static members
+ * of their own, and the one reserved name cannot serve them all at once. This
+ * one keeps to the statics of ICU; nothing of LocaleData or of TimeZoneNames
+ * is declared here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same.
+ *
+ * Nothing here refuses either: a caller who gives no place, or a name of
+ * nothing, is answered with nothing - the same thing the name of a place that
+ * is not in the data brings. So is a caller who hands an array that says it
+ * holds more than it was given, which nothing in the metadata can stop.
+ */
+
+/*
+ * @Involve interface como::util::ILocale
+ * @Involve interface libcore::icu::ILocaleData
+ */
+
+namespace ICUStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers the codes of every currency the data knows of.
+     *
+     * Always answers NOERROR.
+     */
+    GetAvailableCurrencyCodes(
+        [out, callee] Array<String>* codes);
+
+    /**
+     * Answers every place the data knows of.
+     *
+     * Always answers NOERROR.
+     */
+    GetAvailableLocales(
+        [out, callee] Array<como::util::ILocale*>* locales);
+
+    //@IICU_1#
+    /**
+     * Answers the pattern that best fits the given wanting, the wanting being
+     * a skeleton of the parts of a date a caller cares for rather than a
+     * pattern itself; the forms are those of the given place.
+     *
+     * Always answers NOERROR.
+     */
+    GetBestDateTimePattern(
+        [in] String skeleton,
+        [in] como::util::ILocale* locale,
+        [out] String& pattern);
+
+    //@IICU_4#
+    /**
+     * Answers the pattern that best fits the given wanting, the forms being
+     * those of the place the given name stands for.
+     *
+     * Always answers NOERROR.
+     */
+    GetBestDateTimePattern(
+        [in] String skeleton,
+        [in] String languageTag,
+        [out] String& pattern);
+
+    /**
+     * Answers the version of the data on which the names, the forms and the
+     * keeping of time are founded.
+     *
+     * Always answers NOERROR.
+     */
+    GetCldrVersion(
+        [out] String& ver);
+
+    /**
+     * Answers the code of the currency used in the country the given code
+     * stands for.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencyCode(
+        [in] String countryCode,
+        [out] String& code);
+
+    //@IICU_2#
+    /**
+     * Answers the name a reader in the given place knows the given currency
+     * by.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencyDisplayName(
+        [in] como::util::ILocale* locale,
+        [in] String currencyCode,
+        [out] String& name);
+
+    //@IICU_5#
+    /**
+     * Answers the name a reader in the place the given name stands for knows
+     * the given currency by.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencyDisplayName(
+        [in] String languageTag,
+        [in] String currencyCode,
+        [out] String& name);
+
+    /**
+     * Answers how many digits beyond the point a sum of the given currency is
+     * written with.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencyFractionDigits(
+        [in] String currencyCode,
+        [out] Integer& digits);
+
+    /**
+     * Answers the number the given currency is known by apart from its three
+     * letters.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencyNumericCode(
+        [in] String currencyCode,
+        [out] Integer& code);
+
+    //@IICU_3#
+    /**
+     * Answers the sign a sum of money is written with in the given place.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencySymbol(
+        [in] como::util::ILocale* locale,
+        [in] String currencyCode,
+        [out] String& symbol);
+
+    //@IICU_6#
+    /**
+     * Answers the sign a sum of money is written with in the place the given
+     * name stands for.
+     *
+     * Always answers NOERROR.
+     */
+    GetCurrencySymbol(
+        [in] String languageTag,
+        [in] String currencyCode,
+        [out] String& symbol);
+
+    /**
+     * Answers the place the program is running in, in the form the services
+     * use for places - a name such as en_US rather than a language tag such as
+     * en-US, which is what java's getDefaultLocale answers.
+     *
+     * Always answers NOERROR.
+     */
+    GetDefaultLocale(
+        [out] String& name);
+
+    /**
+     * Answers the name of the country the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
+    GetDisplayCountry(
+        [in] como::util::ILocale* targetLocale,
+        [in] como::util::ILocale* locale,
+        [out] String& name);
+
+    /**
+     * Answers the name of the language the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
+    GetDisplayLanguage(
+        [in] como::util::ILocale* targetLocale,
+        [in] como::util::ILocale* locale,
+        [out] String& name);
+
+    /**
+     * Answers the name of the writing the given place stands for, written in
+     * the words of the other place.
+     *
+     * Always answers NOERROR.
+     */
+    GetDisplayScript(
+        [in] como::util::ILocale* targetLocale,
+        [in] como::util::ILocale* locale,
+        [out] String& name);
+
+    /**
+     * Answers the name of the other parts of the given place, written in the
+     * words of the other place.
+     *
+     * Always answers NOERROR.
+     */
+    GetDisplayVariant(
+        [in] como::util::ILocale* targetLocale,
+        [in] como::util::ILocale* locale,
+        [out] String& name);
+
+    /**
+     * Answers the version of the services this gateway stands for.
+     *
+     * Always answers NOERROR.
+     */
+    GetICUVersion(
+        [out] String& ver);
+
+    /**
+     * Answers the three letters the given place's country is known by.
+     *
+     * Always answers NOERROR.
+     */
+    GetISO3Country(
+        [in] String languageTag,
+        [out] String& code);
+
+    /**
+     * Answers the three letters the given place's language is known by.
+     *
+     * Always answers NOERROR.
+     */
+    GetISO3Language(
+        [in] String languageTag,
+        [out] String& code);
+
+    /**
+     * Answers every two letters a country is known by.
+     *
+     * Always answers NOERROR.
+     */
+    GetISOCountries(
+        [out, callee] Array<String>* countries);
+
+    /**
+     * Answers every two letters a language is known by.
+     *
+     * Always answers NOERROR.
+     */
+    GetISOLanguages(
+        [out, callee] Array<String>* languages);
+
+    /**
+     * Answers the version of the data that says where the places that keep
+     * time fall.
+     *
+     * Always answers NOERROR.
+     */
+    GetTZDataVersion(
+        [out] String& ver);
+
+    /**
+     * Answers the version of the standard that says which numbers stand for
+     * which characters.
+     *
+     * Always answers NOERROR.
+     */
+    GetUnicodeVersion(
+        [out] String& ver);
+
+    /**
+     * Fills the given place's data with the words and forms of the place the
+     * given name stands for, and tells whether the filling was done.
+     *
+     * Always answers NOERROR.
+     */
+    InitLocaleData(
+        [in] String languageTag,
+        [in] libcore::icu::ILocaleData* localeData,
+        [out] Boolean& initialized);
+
+    /**
+     * Answers the place that the given name, written in the form the services
+     * use for places, stands for.
+     *
+     * Always answers NOERROR.
+     */
+    LocaleFromIcuLocaleId(
+        [in] String localeId,
+        [out] como::util::ILocale&& locale);
+
+    /**
+     * Answers the places the given names stand for.
+     *
+     * Always answers NOERROR.
+     */
+    LocalesFromStrings(
+        [in] Array<String> localeNames,
+        [out, callee] Array<como::util::ILocale*>* locales);
+
+    /**
+     * States the place the program is running in.
+     *
+     * Always answers NOERROR.
+     */
+    SetDefaultLocale(
+        [in] String languageTag);
+
+    /**
+     * Answers the given text with every letter made a small letter, the
+     * letters being those of the given place.
+     *
+     * Always answers NOERROR.
+     */
+    ToLowerCase(
+        [in] String str,
+        [in] como::util::ILocale* locale,
+        [out] String& lower);
+
+    /**
+     * Tells whether the given code stands for a working that did not go as
+     * asked.
+     *
+     * Always answers NOERROR.
+     */
+    U_FAILURE(
+        [in] Integer error,
+        [out] Boolean& failure);
+}
+
+} // namespace ICUStatic
+} // namespace icu
+} // namespace libcore

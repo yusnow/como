@@ -1,0 +1,69 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace libcore {
+namespace icu {
+
+/**
+ * The static members of libcore.icu.TimeZoneNames (see libcore/luni
+ * libcore/icu/TimeZoneNames.java), declared on the interface COMO sets aside
+ * for the purpose: Class, served by coclass CTimeZoneNames in libcore/icu.cdl.
+ *
+ * The names of the zones are not answered by a class: java hands them out as
+ * an object, made for one place, and the object answers for that place alone.
+ * The making is what is static on the class, and that is all there is here.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same.
+ */
+
+/*
+ * @Involve interface libcore::icu::ITimeZoneNames
+ * @Involve interface como::util::ILocale
+ */
+
+namespace TimeZoneNamesStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers the names of the zones of the world as the given place writes
+     * them. What java calls TimeZoneNames.forLocale(Locale).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given place is null: a caller
+     * states the place it means, and ForDefault is the way to say the place
+     * the program runs in.
+     */
+    ForLocale(
+        [in] como::util::ILocale* locale,
+        [out] libcore::icu::ITimeZoneNames&& names);
+
+    /**
+     * Answers the names of the zones of the world as the place the program
+     * runs in writes them. What java calls TimeZoneNames.forDefault().
+     */
+    ForDefault(
+        [out] libcore::icu::ITimeZoneNames&& names);
+}
+
+} // namespace TimeZoneNamesStatic
+
+}
+}

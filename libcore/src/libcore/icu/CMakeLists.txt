@@ -31,6 +31,9 @@ include_directories(
     ${LIBCORE_OBJ_DIR})
 
 set(SOURCES
+    CICU.cpp
+    CLocaleData.cpp
+    CTimeZoneNames.cpp
     ICU.cpp
     LocaleData.cpp
     NativeConverter.cpp
