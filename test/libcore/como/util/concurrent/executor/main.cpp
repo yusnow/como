@@ -67,6 +67,8 @@ using como::core::IThread;
 using como::core::IID_IRunnable;
 using como::core::IRunnable;
 using como::core::Runnable;
+using como::core::E_INTERRUPTED_EXCEPTION;
+using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::Thread;
 using como::util::concurrent::CExecutors;
 using como::util::concurrent::CLinkedBlockingQueue;
@@ -112,6 +114,17 @@ static AutoPtr<ITimeUnit> seconds()
     return unit;
 }
 
+/**
+ * The queue a pool is made with here: one with no end, unless a case says
+ * otherwise.
+ */
+static AutoPtr<IBlockingQueue> NewQueue()
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    return queue;
+}
+
 static AutoPtr<ITimeUnit> NewMilliseconds()
 {
     AutoPtr<ITimeUnit> unit;
@@ -142,9 +155,9 @@ public:
         while (inside > most && !sMostInside.compare_exchange_weak(most, inside)) {
         }
         if (mSleepMs > 0) {
-            // Not Thread::Sleep: the threads of a pool are not COMO threads,
-            // and Thread::Sleep asks which COMO thread is asking, which
-            // nobody who is not one can answer.
+            // A sleep of the plain kind, and not Thread::Sleep: what these
+            // bodies are asked to do is to be inside for a while, and the
+            // tests that want a sleep an interrupt ends use Sleeper.
             std::this_thread::sleep_for(std::chrono::milliseconds(mSleepMs));
         }
         sInside--;
@@ -169,6 +182,46 @@ COMO_INTERFACE_IMPL_1(Body, Runnable, IRunnable);
 std::atomic<Integer> Body::sRuns;
 std::atomic<Integer> Body::sInside;
 std::atomic<Integer> Body::sMostInside;
+
+/**
+ * A body that sleeps the way a thread of this runtime sleeps, which is a sleep
+ * an interrupt ends: what a stop of the pool reaches for when it is told to
+ * stop what is running, see ShutdownNow().
+ */
+class Sleeper
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    Sleeper(
+        /* [in] */ Long sleepMs)
+        : mSleepMs(sleepMs)
+        , mOutcome(NOERROR)
+    {}
+
+    ECode Run() override
+    {
+        Integer inside = ++sInside;
+        Integer most = sMostInside.load();
+        while (inside > most && !sMostInside.compare_exchange_weak(most, inside)) {
+        }
+        mOutcome = Thread::Sleep(mSleepMs);
+        sInside--;
+        return NOERROR;
+    }
+
+    Long mSleepMs;
+    ECode mOutcome;
+
+    static std::atomic<Integer> sInside;
+    static std::atomic<Integer> sMostInside;
+};
+
+COMO_INTERFACE_IMPL_1(Sleeper, Runnable, IRunnable);
+
+std::atomic<Integer> Sleeper::sInside;
+std::atomic<Integer> Sleeper::sMostInside;
 
 /**
  * A body that waits until it is told to go on, which is how this test holds
@@ -1156,6 +1209,126 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
     EXPECT_EQ(2000, kept);
 
     EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A pool told to stop right out stops what it is running: java's shutdownNow()
+ * interrupts every thread it has, and a body waiting for something comes out of
+ * it. What the body is waiting for here is a sleep of four seconds, and what is
+ * being asked is that it be over long before that - an interrupt, and not the
+ * end of the sleep.
+ */
+TEST(ExecutorTest, AStopRightOutEndsWhatIsRunning)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 0, NewMilliseconds(),
+            NewQueue(), IID_IExecutorService, (IInterface**)&pool));
+
+    AutoPtr<Sleeper> body = new Sleeper(4000);
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    for (Integer i = 0; (i < 2000) && (0 == Sleeper::sInside.load()); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    ASSERT_EQ(1, Sleeper::sInside.load()) << "nothing came in to be run";
+
+    Integer dropped = 0;
+    ASSERT_EQ(NOERROR, pool->ShutdownNow(&dropped));
+
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, future->Get(result));
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, body->mOutcome)
+            << "what was running is interrupted";
+
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A pool told to stop taking work in - and nothing more - leaves what it is
+ * running alone: java's shutdown() interrupts the threads that are waiting for
+ * a body, not the ones that are running one. The body runs to its end and the
+ * pool is over once it has.
+ */
+TEST(ExecutorTest, ATellingToStopThatLeavesWhatRunsAlone)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 0, NewMilliseconds(),
+            NewQueue(), IID_IExecutorService, (IInterface**)&pool));
+
+    AutoPtr<Sleeper> body = new Sleeper(200);
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    for (Integer i = 0; (i < 2000) && (0 == Sleeper::sInside.load()); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    ASSERT_EQ(1, Sleeper::sInside.load()) << "nothing came in to be run";
+
+    ASSERT_EQ(NOERROR, pool->Shutdown());
+
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, future->Get(result));
+    EXPECT_EQ(NOERROR, body->mOutcome) << "a body that is running is not"
+            << " interrupted by being told to stop taking work in";
+
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A future stopped with mayInterruptIfRunning: the thread running it is
+ * interrupted, and the answer that was going to be given is dropped - java
+ * calls that CancellationException, which this one answers as
+ * E_ILLEGAL_STATE_EXCEPTION.
+ */
+TEST(ExecutorTest, AStopThatMayInterruptEndsWhatIsRunning)
+{
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 0, NewMilliseconds(),
+            NewQueue(), IID_IExecutorService, (IInterface**)&pool));
+
+    AutoPtr<Sleeper> body = new Sleeper(4000);
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+
+    for (Integer i = 0; (i < 2000) && (0 == Sleeper::sInside.load()); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    ASSERT_EQ(1, Sleeper::sInside.load()) << "nothing came in to be run";
+
+    Boolean cancelled = false;
+    ASSERT_EQ(NOERROR, future->Cancel(true, &cancelled));
+    EXPECT_TRUE(cancelled) << "a body that is running is stopped too";
+
+    /**
+     * The answer is there at once, and the body is not: a stopped body is
+     * answered as stopped while it is still winding down (java answers it the
+     * same way), so what it comes to is waited for here rather than read the
+     * moment the answer is.
+     */
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, future->Get(result));
+
+    for (Integer i = 0; (i < 2000) && (0 != Sleeper::sInside.load()); i++) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT_EQ(0, Sleeper::sInside.load()) << "the body is still in there: an"
+            << " interrupt was supposed to end what it was waiting for";
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, body->mOutcome)
+            << "the thread running it was interrupted";
+
+    Boolean done = false;
+    EXPECT_EQ(NOERROR, future->IsDone(done));
+    EXPECT_TRUE(done);
+
+    ASSERT_EQ(NOERROR, pool->Shutdown());
     Boolean terminated = false;
     EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
     EXPECT_TRUE(terminated);

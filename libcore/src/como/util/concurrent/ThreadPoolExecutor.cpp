@@ -57,13 +57,57 @@ ECode FutureTask::Constructor(
     return NOERROR;
 }
 
+void FutureTask::SetRunner(
+    /* [in] */ IThread* runner)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    mRunner = runner;
+}
+
 ECode FutureTask::Cancel(
     /* [in] */ Boolean mayInterruptIfRunning,
     /* [out] */ Boolean* cancelled)
 {
-    Boolean stopped = Stop();
+    AutoPtr<IThread> runner;
+    {
+        std::unique_lock<std::mutex> guard(mMutex);
+
+        // What is over is over, and a body that has been run to the end is not
+        // stopped after the fact. Everything else is what java stops: it holds
+        // the body in one state from the moment it is handed in until it is
+        // over, so a body that is being run right now is stopped too - its
+        // answer is dropped, and get() raises what java calls
+        // CancellationException, which this one answers as
+        // E_ILLEGAL_STATE_EXCEPTION.
+        if (mDone) {
+            if (nullptr != cancelled) {
+                *cancelled = false;
+            }
+            return NOERROR;
+        }
+
+        mCancelled = true;
+        mDone = true;
+
+        // Held while the interrupt is given, and given outside the lock: what
+        // is interrupted is a thread that may be a moment away from letting go
+        // of itself here.
+        runner = mRunner;
+    }
+
+    if (mayInterruptIfRunning && (nullptr != runner.Get())) {
+        runner->Interrupt();
+    }
+
+    /**
+     * Whoever waits for the answer is woken here and not when the body, which
+     * keeps running to whatever end it comes to, is over: java answers a
+     * stopped body as soon as it is stopped, and the body is not run again.
+     */
+    mOver.notify_all();
+
     if (nullptr != cancelled) {
-        *cancelled = stopped;
+        *cancelled = true;
     }
     return NOERROR;
 }
@@ -280,11 +324,16 @@ ThreadPoolExecutor::~ThreadPoolExecutor()
             if (allGone) {
                 // Nothing is going any more, so what is left in their places
                 // is nobody's to hand over and can be waited for here.
-                for (auto& thread : mThreads) {
+                for (AutoPtr<IThread>& thread : mThreads) {
+                    thread->Join();
+                }
+                mThreads.clear();
+                for (std::unique_ptr<std::thread>& thread : mPlainThreads) {
                     if (thread->joinable()) {
                         thread->join();
                     }
                 }
+                mPlainThreads.clear();
             }
         }
         if (allGone) {
@@ -441,10 +490,31 @@ ECode ThreadPoolExecutor::Submit(
 
 ECode ThreadPoolExecutor::Shutdown()
 {
+    std::vector<AutoPtr<IThread>> idle;
     {
         std::unique_lock<std::mutex> guard(mMutex);
         mShutdown = true;
+
+        /**
+         * The threads that are waiting for a body are woken the way java wakes
+         * them - ThreadPoolExecutor.shutdown() interrupts the idle ones - so
+         * that a wait that is not on this pool's condition variable (a queue
+         * that waits inside itself, as a SynchronousQueue does) is ended too.
+         * The ones that are running something are left alone: java only
+         * interrupts those when the pool is stopped outright.
+         */
+        for (AutoPtr<IThread>& one : mThreads) {
+            PoolThread* mine = static_cast<PoolThread*>(one.Get());
+            if (!mine->mRunning) {
+                idle.push_back(one);
+            }
+        }
     }
+
+    for (AutoPtr<IThread>& one : idle) {
+        one->Interrupt();
+    }
+
     mWork.notify_all();
     return NOERROR;
 }
@@ -453,6 +523,7 @@ ECode ThreadPoolExecutor::ShutdownNow(
     /* [out] */ Integer* number)
 {
     Integer dropped = 0;
+    std::vector<AutoPtr<IThread>> all;
     {
         std::unique_lock<std::mutex> guard(mMutex);
         mShutdown = true;
@@ -465,7 +536,24 @@ ECode ThreadPoolExecutor::ShutdownNow(
         if (nullptr != into) {
             mWorkQueue->DrainTo(ICollection::Probe(into), &dropped);
         }
+
+        /**
+         * Every thread is interrupted, the ones running something included:
+         * "attempts to stop all actively executing tasks" is what java says
+         * shutdownNow() does, and the interrupt is the whole of that attempt.
+         * A body that is waiting for something - a queue, a lock, a future -
+         * comes out of it; one that never looks at the flag runs to its end,
+         * as it does in java.
+         */
+        for (AutoPtr<IThread>& one : mThreads) {
+            all.push_back(one);
+        }
     }
+
+    for (AutoPtr<IThread>& one : all) {
+        one->Interrupt();
+    }
+
     mWork.notify_all();
     if (nullptr != number) {
         *number = dropped;
@@ -840,8 +928,23 @@ ECode ThreadPoolExecutor::SetRejectedExecutionHandler(
 
 //---- The threads --------------------------------------------------------
 
+ThreadPoolExecutor::PoolThread::PoolThread(
+    /* [in] */ ThreadPoolExecutor* pool,
+    /* [in] */ AutoPtr<IInterface> firstTask)
+    : mRunning(false)
+    , mPool(pool)
+    , mFirstTask(firstTask)
+{}
+
+ECode ThreadPoolExecutor::PoolThread::Run()
+{
+    mPool->Work(this, nullptr, mFirstTask);
+    return NOERROR;
+}
+
 void ThreadPoolExecutor::Work(
-    /* [in] */ std::thread* mine,
+    /* [in] */ PoolThread* asThread,
+    /* [in] */ std::thread* asPlain,
     /* [in] */ AutoPtr<IInterface> firstTask)
 {
     /**
@@ -859,6 +962,17 @@ void ThreadPoolExecutor::Work(
         }
 
         if (nullptr == head) {
+            /**
+             * An interrupt that ended the wait for a body is used up here: it
+             * was meant for this thread sitting idle (a stop that wakes the
+             * ones that are not running anything, see Shutdown()), and what it
+             * would otherwise do is make the next wait answer at once - a
+             * thread that spins - or, worse, be handed on to whatever body this
+             * thread runs next, which never asked to be interrupted. java's
+             * own getTask() is woken the same way, and clears it the same way.
+             */
+            (void)Thread::Interrupted();
+
             std::unique_lock<std::mutex> guard(mMutex);
 
             // Told to stop and nothing left to do: this thread is over. It
@@ -868,7 +982,7 @@ void ThreadPoolExecutor::Work(
             ICollection::Probe(mWorkQueue)->IsEmpty(empty);
             if (mShutdown && empty) {
                 mThreadCount--;
-                LetGoOf(mine);
+                LetGoOf(asThread, asPlain);
                 mFinished.notify_all();
                 return;
             }
@@ -882,7 +996,7 @@ void ThreadPoolExecutor::Work(
             // straight away, where this one kept all four).
             if (mThreadCount > mMaximumPoolSize) {
                 mThreadCount--;
-                LetGoOf(mine);
+                LetGoOf(asThread, asPlain);
                 mFinished.notify_all();
                 return;
             }
@@ -922,7 +1036,7 @@ void ThreadPoolExecutor::Work(
                 IQueue::Probe(mWorkQueue)->Poll(again);
                 if (nullptr == again) {
                     mThreadCount--;
-                    LetGoOf(mine);
+                    LetGoOf(asThread, asPlain);
                     mFinished.notify_all();
                     return;
                 }
@@ -943,12 +1057,21 @@ void ThreadPoolExecutor::Work(
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount++;
+            if (nullptr != asThread) { asThread->mRunning = true; }
         }
+        /**
+         * Said before the body is run and not after: what is running it is
+         * what a stop that may interrupt reaches for, and a stop that came
+         * while it was being started would find nobody to interrupt.
+         */
+        task->SetRunner(asThread);
         Boolean ran = false;
         task->Run(&ran);
+        task->SetRunner(nullptr);
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount--;
+            if (nullptr != asThread) { asThread->mRunning = false; }
             if (ran) {
                 mCompletedTasks++;
             }
@@ -972,41 +1095,81 @@ void ThreadPoolExecutor::MakeAThread(
 
     SeeHomeThoseThatHaveGone();
 
-    // Let go of the places of the ones that have gone: a place whose thread
-    // handed itself over holds nothing but the memory of it.
-    for (auto it = mThreads.begin(); it != mThreads.end();) {
-        if (!(*it)->joinable()) {
-            it = mThreads.erase(it);
-        }
-        else {
-            ++it;
-        }
-    }
-
     mThreadCount++;
     if (mThreadCount > mLargestPoolSize) {
         mLargestPoolSize = mThreadCount;
     }
 
-    // A deque, and not a vector: a thread is given where its own std::thread
-    // stands, and a vector would move that out from under it when it grew.
-    mThreads.push_back(std::unique_ptr<std::thread>(new std::thread()));
-    std::thread* mine = mThreads.back().get();
-    *mine = std::thread(&ThreadPoolExecutor::Work, this, mine, firstTask);
+    AutoPtr<IThread> self;
+    Thread::GetCurrentThread(&self);
+    if (nullptr != self) {
+        AutoPtr<PoolThread> mine = new PoolThread(this, firstTask);
+        if (nullptr == mine) {
+            mThreadCount--;
+            return;
+        }
+        if (FAILED(mine->Constructor())) {
+            mThreadCount--;
+            return;
+        }
+        mThreads.push_back(mine);
+
+        /**
+         * A thread of this runtime, started the way every other one is: that is
+         * what gives it a NativeThread, and with it an interrupt that reaches
+         * it and an Interrupted() that answers for it.
+         */
+        if (FAILED(mine->Start())) {
+            mThreads.pop_back();
+            mThreadCount--;
+        }
+        return;
+    }
+
+    /**
+     * A thread that is not one of ours asked for this one, and cannot make one:
+     * making a thread takes a group, and taking a group takes a monitor, and
+     * such a thread is kept out of monitors. What it gets is a std::thread,
+     * which runs the work all the same and cannot be interrupted - see
+     * mPlainThreads.
+     */
+    for (auto it = mPlainThreads.begin();  it != mPlainThreads.end();  ) {
+        if (!(*it)->joinable()) {
+            it = mPlainThreads.erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+    mPlainThreads.push_back(std::unique_ptr<std::thread>(new std::thread()));
+    std::thread* mine = mPlainThreads.back().get();
+    *mine = std::thread(&ThreadPoolExecutor::Work, this, nullptr, mine, firstTask);
 }
 
 void ThreadPoolExecutor::LetGoOf(
-    /* [in] */ std::thread* mine)
+    /* [in] */ PoolThread* asThread,
+    /* [in] */ std::thread* asPlain)
 {
+    if (nullptr == asThread) {
+        if ((nullptr != asPlain) && asPlain->joinable()) {
+            mGonePlain.push_back(std::move(*asPlain));
+        }
+        return;
+    }
+
     // The mutex is held by the caller.
     //
-    // A thread that is on its way out hands its own std::thread over, so that
-    // whoever comes next sees it home: a thread nobody has waited for keeps
-    // its place - and the room it was given for its stack - in this process
-    // for as long as it runs. Two hundred of them left unwaited for was
-    // measured at sixteen hundred megabytes against thirty-five.
-    if (nullptr != mine && mine->joinable()) {
-        mGone.push_back(std::move(*mine));
+    // A thread that is on its way out hands itself over, so that whoever comes
+    // next sees it home: a thread nobody has waited for keeps its place - and
+    // the room it was given for its stack - in this process for as long as it
+    // runs. Two hundred of them left unwaited for was measured at sixteen
+    // hundred megabytes against thirty-five.
+    for (auto it = mThreads.begin(); it != mThreads.end(); ++it) {
+        if ((*it).Get() == (IThread*)asThread) {
+            mGone.push_back(*it);
+            mThreads.erase(it);
+            return;
+        }
     }
 }
 
@@ -1016,12 +1179,17 @@ void ThreadPoolExecutor::SeeHomeThoseThatHaveGone()
     // going with the mutex held, so none of them needs the mutex again:
     // waiting for one of them is waiting for nothing that is still to be
     // done.
-    for (std::thread& gone : mGone) {
+    for (AutoPtr<IThread>& gone : mGone) {
+        gone->Join();
+    }
+    mGone.clear();
+
+    for (std::thread& gone : mGonePlain) {
         if (gone.joinable()) {
             gone.join();
         }
     }
-    mGone.clear();
+    mGonePlain.clear();
 }
 
 Integer ThreadPoolExecutor::TakeOutWhatWasStopped()

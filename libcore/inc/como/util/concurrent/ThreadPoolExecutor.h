@@ -26,6 +26,7 @@
 #include "como.util.concurrent.ExecutorsStatic.Class.h"
 
 #include "como/core/SyncObject.h"
+#include "como/core/Thread.h"
 #include "como.core.IRunnable.h"
 #include <condition_variable>
 #include <deque>
@@ -35,6 +36,8 @@
 #include <vector>
 
 using como::core::IRunnable;
+using como::core::IThread;
+using como::core::Thread;
 using como::core::SyncObject;
 using como::util::concurrent::ExecutorsStatic::Class;
 
@@ -109,6 +112,14 @@ public:
         /* [in] */ IRunnable* body);
 
     /**
+     * Says which thread is running the body right now, so that a stop that may
+     * interrupt finds it. Set and cleared by the pool's threads; nothing else
+     * has any business saying it.
+     */
+    void SetRunner(
+        /* [in] */ IThread* runner);
+
+    /**
      * Answers whether this one was stopped before its body was run.
      */
     Boolean WasCancelled();
@@ -122,6 +133,13 @@ private:
 private:
     std::mutex mMutex;
     std::condition_variable_any mOver;
+
+    /**
+     * The thread running the body, when one is, kept so that it may be
+     * interrupted; held so that it cannot be let go of while it is being
+     * interrupted.
+     */
+    AutoPtr<IThread> mRunner;
 
     AutoPtr<IRunnable> mTask;
     Boolean mCancelled;
@@ -261,6 +279,40 @@ public:
 
 private:
     /**
+     * One thread of the pool.
+     *
+     * A thread of this runtime, not a std::thread: only a thread of this
+     * runtime can be interrupted, and being able to interrupt is the whole of
+     * what java's shutdownNow() and a future's cancel(true) mean. A std::thread
+     * has no NativeThread behind it, so asking whether it has been interrupted
+     * is answered no for ever (see Thread::Interrupted()) and nobody holds
+     * anything to interrupt it by.
+     */
+    class PoolThread : public Thread
+    {
+    public:
+        PoolThread(
+            /* [in] */ ThreadPoolExecutor* pool,
+            /* [in] */ AutoPtr<IInterface> firstTask);
+
+        ECode Run() override;
+
+        /**
+         * Whether it is running a body right now, which is what tells a thread
+         * that is waiting for one from a thread that has work in hand: only the
+         * ones waiting are woken by a plain end to taking work in, see
+         * Shutdown().
+         *
+         * Guarded by the pool's mutex.
+         */
+        Boolean mRunning;
+
+    private:
+        ThreadPoolExecutor* mPool;
+        AutoPtr<IInterface> mFirstTask;
+    };
+
+    /**
      * The body of a thread of the pool: takes what is waiting and runs it,
      * until it is told to stop and there is nothing left, or until it has
      * had nothing to do for longer than it is kept and there are more
@@ -271,7 +323,8 @@ private:
      * for keeps its place - and the room it was given - in this process.
      */
     void Work(
-        /* [in] */ std::thread* mine,
+        /* [in] */ PoolThread* asThread,
+        /* [in] */ std::thread* asPlain,
         /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
@@ -321,7 +374,8 @@ private:
      * held.
      */
     void LetGoOf(
-        /* [in] */ std::thread* mine);
+        /* [in] */ PoolThread* asThread,
+        /* [in] */ std::thread* asPlain);
 
     /**
      * Waits for the threads that have said they are going, and lets go of what
@@ -340,14 +394,27 @@ private:
      * place in it, and a vector would move that place out from under it when
      * it grew.
      */
-    std::deque<std::unique_ptr<std::thread>> mThreads;
+    std::deque<AutoPtr<IThread>> mThreads;
+
+    /**
+     * The threads of a pool that was made by a thread that is not one of this
+     * runtime's, which cannot make one of its own: making a thread takes a
+     * group, and taking a group takes a monitor, and a thread this library has
+     * never been told about is kept out of monitors (see
+     * NativeMonitor::MonitorEnter). Such a pool runs its work on threads of
+     * std::thread, and cannot interrupt what they run - there is nothing to
+     * interrupt them by. A pool made by one of this runtime's threads, which is
+     * what a service or a test main is, is all PoolThread.
+     */
+    std::deque<std::unique_ptr<std::thread>> mPlainThreads;
 
     /**
      * What the threads that have gone handed over, so that somebody may see
      * them home. Waited for by whoever makes a thread next, and by this one
      * when it is let go of.
      */
-    std::vector<std::thread> mGone;
+    std::vector<AutoPtr<IThread>> mGone;
+    std::vector<std::thread> mGonePlain;
 
     Integer mCorePoolSize;
     Integer mMaximumPoolSize;
