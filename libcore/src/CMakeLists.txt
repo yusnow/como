@@ -356,7 +356,11 @@ if($ENV{PLATFORM} STREQUAL "linux")
         icui18n
     #   ${EXTERNAL_DIR}/fdlibm53/lib/libm.a)
         $ENV{OUT_PATH}/external/fdlibm/libfdlibm.a)
-    add_dependencies(libcore deploy_boringssl_libraries)
+    # fdlibm is named by its place in the build tree rather than by target, so
+    # make sees a file it has no rule for; the library that writes it has to
+    # be built first, or a build running several jobs at a time stops on
+    # "No rule to make target ... libfdlibm.a".
+    add_dependencies(libcore deploy_boringssl_libraries fdlibm)
 elseif($ENV{PLATFORM} STREQUAL "openEuler")
     target_link_libraries(libcore
         ${LIBCORE_LINK_LIBS}
@@ -369,7 +373,11 @@ elseif($ENV{PLATFORM} STREQUAL "openEuler")
         ${EXTERNAL_DIR}/../prebuilt/icu4c/como_export/lib/libicui18n.so
     #   ${EXTERNAL_DIR}/fdlibm53/lib/libm.a)
         $ENV{OUT_PATH}/external/fdlibm/libfdlibm.a)
-    add_dependencies(libcore deploy_boringssl_libraries)
+    # fdlibm is named by its place in the build tree rather than by target, so
+    # make sees a file it has no rule for; the library that writes it has to
+    # be built first, or a build running several jobs at a time stops on
+    # "No rule to make target ... libfdlibm.a".
+    add_dependencies(libcore deploy_boringssl_libraries fdlibm)
 elseif($ENV{PLATFORM} STREQUAL "android")
     target_link_libraries(libcore
         ${LIBCORE_LINK_LIBS}

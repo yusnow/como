@@ -99,6 +99,12 @@ add_library(util STATIC
 # try to compile this one before it is there.
 add_dependencies(util cdl rebuild_if_header_changes component)
 
+# The two archives below are named by their place in the build tree rather than
+# by target, so make sees a file it has no rule for: unless the libraries that
+# write them are built first, a build that runs several jobs at a time stops on
+# "No rule to make target ... libEasyLogger.a".
+add_dependencies(util EasyLogger LibCRC)
+
 target_link_libraries(util
     $ENV{OUT_PATH}/external/EasyLogger/export_como/libEasyLogger.a
     $ENV{OUT_PATH}/external/libcrc/export_como/libLibCRC.a

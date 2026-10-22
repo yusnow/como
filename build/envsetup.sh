@@ -18,7 +18,8 @@ cat <<EOF
 - como_openEuler_riscv:     Switch to build como for openEuler RISC-V.
 - debug:                    Switch to build debug version.
 - release:                  Switch to build release version.
-- build:                    Build source codes.
+- build:                    Build source codes, as many jobs at a time as there are cores.
+- build -j <n>:             Build source codes with n jobs at a time, for example build -j 8.
 - build install:            Build source codes and install the building results.
 - rebuild:                  Rebuild source codes.
 - rebuild install:          Rebuild source codes and install the building results.
@@ -29,17 +30,17 @@ EOF
 
 function check()
 {
-    if [ -z "PRODUCT" ]; then
-        echo "PRODUCT not defined"
-        return 0
+    if [ -z "$PRODUCT" ]; then
+        echo "PRODUCT not defined, choose a target first, for example: como_linux_x64"
+        return 1
     fi
 
-    if [ -z "PLATFORM" ]; then
-        echo "PLATFORM not defined"
-        return 0
+    if [ -z "$PLATFORM" ]; then
+        echo "PLATFORM not defined, choose a target first, for example: como_linux_x64"
+        return 1
     fi
 
-    return 1
+    return 0
 }
 
 function root()
@@ -49,7 +50,7 @@ function root()
 
 function out()
 {
-    if [ ! check ]; then
+    if ! check; then
         return
     fi
 
@@ -62,7 +63,7 @@ function out()
 
 function bin()
 {
-    if [ ! check ]; then
+    if ! check; then
         return
     fi
 
@@ -447,16 +448,18 @@ function como_openEuler_riscv()
 
 function debug()
 {
-    if [ ! check ]; then
-        return
-    fi
-
     if [ "$VERSION" == "dbg" ]; then
         return
     fi
 
     echo "Change to debug version"
     export VERSION=dbg
+
+    # There is nothing to build again until a target has been chosen; the
+    # version just set is the one that target will build with.
+    if [ -z "$PRODUCT" ]; then
+        return
+    fi
 
     if [ "$PRODUCT" == "comotools" ]; then
         rm -fr $HOST_OUT_PATH
@@ -477,16 +480,18 @@ function debug()
 
 function release()
 {
-    if [ ! check ]; then
-        return
-    fi
-
     if [ "$VERSION" == "rls" ]; then
         return
     fi
 
     echo "Change to release version"
     export VERSION=rls
+
+    # There is nothing to build again until a target has been chosen; the
+    # version just set is the one that target will build with.
+    if [ -z "$PRODUCT" ]; then
+        return
+    fi
 
     if [ "$PRODUCT" == "comotools" ]; then
         rm -fr $HOST_OUT_PATH
@@ -507,12 +512,60 @@ function release()
 
 function build()
 {
-    if [ ! check ]; then
+    if ! check; then
         return
     fi
 
-    echo "Building $BUILD"
-    make $@
+    # How many jobs to run at a time: the number of cores unless -j says
+    # otherwise, so that "build" alone already builds in parallel.
+    local jobs=$(nproc 2>/dev/null)
+    if [ -z "$jobs" ]; then
+        jobs=1
+    fi
+    local args=()
+
+    # -j <n> and -j<n> are taken here, everything else is handed to make as it
+    # stands (install, a target name, ...), so that they may come in any order.
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -j)
+                if [ $# -lt 2 ] || ! [[ "$2" =~ ^[0-9]+$ ]] || [ "$2" -lt 1 ]; then
+                    echo "build: -j takes the number of jobs to run at a time, for example: build -j 8"
+                    return 1
+                fi
+                jobs=$2
+                shift 2
+                ;;
+            -j[0-9]*)
+                jobs=${1#-j}
+                if [ "$jobs" -lt 1 ]; then
+                    echo "build: -j takes the number of jobs to run at a time, for example: build -j 8"
+                    return 1
+                fi
+                shift
+                ;;
+            *)
+                args+=("$1")
+                shift
+                ;;
+        esac
+    done
+
+    echo "Building $BUILD with -j$jobs"
+
+    # Three steps rather than one, because the rest of the tree is built against
+    # what the first two hand out, and a job that starts before they are done
+    # stops on what it cannot find:
+    #   cdl   writes _comointfs.h into $BIN_PATH/inc, and comoapi.h, comorpc.h,
+    #         reflection.h and the rest of the runtime all include it;
+    #   the libraries, because every component's metadata is read out of
+    #         $BIN_PATH/libcore.so while the tree is being built.
+    if ! make -j"$jobs" cdl || ! make -j"$jobs" libcore comort libentry libservicemanager; then
+        echo "build: what the rest of the tree is built against could not be built"
+        return 1
+    fi
+
+    make -j"$jobs" "${args[@]}"
 }
 
 function clobber()
@@ -549,7 +602,7 @@ function clobber()
 
 function rebuild()
 {
-    if [ ! check ]; then
+    if ! check; then
         return
     fi
 

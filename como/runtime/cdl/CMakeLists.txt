@@ -43,3 +43,15 @@ add_custom_command(
     COMMAND
         "${CMAKE_COMMAND}"
         -E copy ${CDL_OBJ_DIR}/_comointfs.h ${INC_DIR})
+
+# The header above is handed out by the command that generates it, so it only
+# reaches $INC_DIR when that command runs - and it does not run again once its
+# outputs are there. A tree whose inc directory was emptied would then compile
+# nothing that includes comoapi.h. Put what a build before has already written
+# back where the compiles look for it, while the tree is configured.
+if (EXISTS ${CDL_OBJ_DIR}/_comointfs.h)
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            ${CDL_OBJ_DIR}/_comointfs.h ${INC_DIR}
+        ERROR_QUIET)
+endif()

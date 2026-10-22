@@ -1,6 +1,20 @@
 SET(CMAKE_ALLOW_LOOSE_LOOP_CONSTRUCTS ON)
 
 macro(COPY target file dest)
+    # A header is put where the compiles of the tree look for it when the tree
+    # is configured, as well as after the target is built: with the copy below
+    # alone, a build that runs several jobs at a time compiles something that
+    # needs the header before the library handing it out has been linked, and
+    # then stops on a header it cannot find. A file that is not there yet - one
+    # that gets generated while building - is left to the copy below.
+    if ("${dest}" MATCHES "^${INC_DIR}")
+        file(MAKE_DIRECTORY "${dest}")
+        execute_process(
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${file}" "${dest}"
+            RESULT_VARIABLE fileNotThereYet
+            ERROR_QUIET)
+    endif()
+
     add_custom_command(
         TARGET ${target}
         POST_BUILD
@@ -31,17 +45,18 @@ macro(IMPORT_ANY_LIBRARY dir target)
 endmacro()
 
 macro(IMPORT_GTEST)
-    add_library(libgtest.a UNKNOWN IMPORTED)
-    set_property(TARGET libgtest.a PROPERTY IMPORTED_LOCATION $ENV{OUT_PATH}/lib/gtest.a)
-    add_library(libgtest_main.a UNKNOWN IMPORTED)
-    set_property(TARGET libgtest_main.a PROPERTY IMPORTED_LOCATION $ENV{OUT_PATH}/lib/gtest_main.a)
+    # The two libraries external/googletest builds, named by their targets rather
+    # than by the files they end up in: a file named by its place in the build
+    # tree is one make has no rule for, so a job scheduled before the library is
+    # built stops on "No rule to make target ... lib/gtest.a". Naming the targets
+    # lets the build put them in front of whoever links them.
     include_directories(${EXTERNAL_DIR}/googletest/include)
 if("$ENV{PLATFORM}" STREQUAL "linux")
-    set(GTEST_LIBS libgtest.a libgtest_main.a pthread)
+    set(GTEST_LIBS gtest gtest_main pthread)
 elseif("$ENV{PLATFORM}" STREQUAL "openEuler")
-    set(GTEST_LIBS libgtest.a libgtest_main.a pthread)
+    set(GTEST_LIBS gtest gtest_main pthread)
 elseif("$ENV{PLATFORM}" STREQUAL "android")
-    set(GTEST_LIBS libgtest.a libgtest_main.a)
+    set(GTEST_LIBS gtest gtest_main)
 endif()
 endmacro()
 
