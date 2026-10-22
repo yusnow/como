@@ -271,13 +271,15 @@ private:
      * for keeps its place - and the room it was given - in this process.
      */
     void Work(
-        /* [in] */ std::thread* mine);
+        /* [in] */ std::thread* mine,
+        /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
      * Makes another thread, when there is room for one and no thread is
      * sitting idle. The mutex is held by the caller.
      */
-    void MakeAThread();
+    void MakeAThread(
+        /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
      * Whether everything is over: told to stop, nothing waiting, no thread
@@ -474,13 +476,15 @@ private:
         /* [in] */ Integer corePoolSize,
         /* [in] */ Integer maximumPoolSize,
         /* [in] */ Long keepAliveTime,
+        /* [in] */ AutoPtr<IBlockingQueue> queue,
         /* [out] */ AutoPtr<IExecutorService>& executor);
 
 private:
     /**
-     * The queue each pool made here is given: one with no end, so that what
-     * is handed in beyond what the threads can take at once waits instead of
-     * being refused, which is what all three of these pools hold.
+     * The queue the pools that wait for room are made with: one with no end, so
+     * that what is handed in beyond what the threads can take at once waits
+     * instead of being refused. The cached pool is not one of them - it is made
+     * with a queue that holds nothing, see NewCachedThreadPool().
      */
     AutoPtr<IBlockingQueue> NewQueue();
 };

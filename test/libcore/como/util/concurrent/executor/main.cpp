@@ -33,6 +33,9 @@
 #include "como.util.concurrent.ITimeUnit.h"
 #include "como.util.concurrent.CTimeUnit.h"
 #include "como.util.concurrent.CLinkedBlockingQueue.h"
+#include "como.util.concurrent.CSynchronousQueue.h"
+
+using como::util::concurrent::CSynchronousQueue;
 #include "como.util.concurrent.IBlockingQueue.h"
 #include "como.util.concurrent.IThreadPoolExecutor.h"
 #include "como.util.concurrent.IRejectedExecutionHandler.h"
@@ -1159,6 +1162,52 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
 }
 
 /**
+ * A most that is never reached while the queue has room: more threads than the
+ * pool keeps are made only when there is nowhere left to put the body. An
+ * endless queue always has room, so a pool made with one runs with the threads
+ * it keeps and never with the most it may have - what java says of it is that
+ * "maximumPoolSize has no effect" when the queue never fills.
+ *
+ * Before this was looked at the pool made a thread for every body handed in
+ * while the queue was not empty, which is not a rule java has: a cached pool
+ * (which keeps none) grew by a thread per body even with threads sitting idle.
+ */
+TEST(ExecutorTest, AMostThatIsNeverReachedWhileTheQueueHasRoom)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(2, 4, 60, seconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[4];
+    AutoPtr<IFuture> futures[4];
+    for (Integer i = 0; i < 4; i++) {
+        bodies[i] = new Body(100);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    EXPECT_EQ(2, WaitedForThisManyThreads(face, 2))
+            << "the queue has room for all four, so the two it keeps are"
+            << " all it makes";
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(4, Body::sRuns.load());
+    EXPECT_EQ(2, WaitedForThisManyThreads(face, 2));
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
  * A thread beyond the most the pool may have: it is let go there and then, and
  * not after it has had nothing to do for as long as a thread is kept. The most
  * is made smaller than how many it has, and the time a thread is kept is an
@@ -1172,8 +1221,10 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
 TEST(ExecutorTest, AThreadBeyondTheMostItMayHaveIsLetGoAtOnce)
 {
     const Integer FEW = 4;
+    // Room for one: a thread beyond the ones it keeps is made only when
+    // there is nowhere left to put the body, see the doc above.
     AutoPtr<IBlockingQueue> queue;
-    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
     AutoPtr<IExecutorService> pool;
     ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(2, FEW, 3600000,
             NewMilliseconds(), queue, IID_IExecutorService, (IInterface**)&pool));
@@ -1183,17 +1234,20 @@ TEST(ExecutorTest, AThreadBeyondTheMostItMayHaveIsLetGoAtOnce)
     Body::sRuns = 0;
     Body::sInside = 0;
     Body::sMostInside = 0;
-    AutoPtr<Body> bodies[FEW];
-    AutoPtr<IFuture> futures[FEW];
-    for (Integer i = 0; i < FEW; i++) {
+    // Two fill the threads it keeps, one waits, and the two after them
+    // find the queue full and are given threads of their own.
+    const Integer BODIES = FEW + 1;
+    AutoPtr<Body> bodies[BODIES];
+    AutoPtr<IFuture> futures[BODIES];
+    for (Integer i = 0; i < BODIES; i++) {
         bodies[i] = new Body(100);
         ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
     }
-    for (Integer i = 0; i < FEW; i++) {
+    for (Integer i = 0; i < BODIES; i++) {
         AutoPtr<IInterface> result;
         ASSERT_EQ(NOERROR, futures[i]->Get(result));
     }
-    EXPECT_EQ(FEW, Body::sRuns.load());
+    EXPECT_EQ(BODIES, Body::sRuns.load());
     EXPECT_EQ(FEW, WaitedForThisManyThreads(face, FEW));
 
     EXPECT_EQ(NOERROR, face->SetMaximumPoolSize(2));
@@ -1567,8 +1621,15 @@ TEST(ExecutorTest, WhatIsHandedToAPoolThatHasBeenToldToStopIsLeftToTheHandler)
 static void SeeManyThreadsComeAndGo()
 {
     const Integer MANY = 200;
+    /**
+     * A queue that holds nothing: a pool that keeps no thread runs what it is
+     * handed only because there is no room to keep it in, which is why java
+     * makes its cached pool with a SynchronousQueue too. Given a queue that
+     * holds work, java's own pool would take the body in and never run it -
+     * there is no thread to run it and none is made, the queue having had room.
+     */
     AutoPtr<IBlockingQueue> queue;
-    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    CSynchronousQueue::New(false, IID_IBlockingQueue, (IInterface**)&queue);
     AutoPtr<IExecutorService> pool;
     ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(0, MANY, 1, NewMilliseconds(),
             queue, IID_IExecutorService, (IInterface**)&pool));

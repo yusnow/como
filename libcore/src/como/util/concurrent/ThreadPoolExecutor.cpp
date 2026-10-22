@@ -19,6 +19,7 @@
 #include "como/util/CArrayList.h"
 #include "como/util/concurrent/CTimeUnit.h"
 #include "como/util/concurrent/CLinkedBlockingQueue.h"
+#include "como/util/concurrent/CSynchronousQueue.h"
 #include "como/util/concurrent/CThreadPoolExecutor.h"
 #include "como/util/concurrent/CAbortPolicy.h"
 #include "como/util/concurrent/CCallerRunsPolicy.h"
@@ -379,22 +380,40 @@ ECode ThreadPoolExecutor::Submit(
             refused = true;
         }
         else {
-            Boolean queued = QueueIt(made);
-
-            // Another thread while there are fewer than the pool keeps; and,
-            // for work waiting that no thread is running, while there are
-            // fewer than it may make. The second half is what makes a pool
-            // that keeps no thread run everything at once: what it holds
-            // waiting work in takes everything in, so without it there would
-            // be one thread and one body at a time. It is also what gives a
-            // body the queue had no room for a thread to be handed to, which
-            // is what java does.
-            if (mThreadCount < mCorePoolSize
-                    || (mThreadCount < mMaximumPoolSize && WorkIsWaiting())) {
-                MakeAThread();
-                if (!queued) {
-                    queued = QueueIt(made);
-                }
+            /**
+             * What java does, in the order it does it (ThreadPoolExecutor's
+             * execute()):
+             *
+             *   fewer threads than it keeps        -> a thread, handed the body
+             *   else, the queue has room for it    -> the queue
+             *   else, fewer threads than it may    -> a thread, handed the body
+             *   else                               -> refused
+             *
+             * The body is handed straight to a thread that is made for it
+             * rather than put in the queue for it to find: a queue that takes
+             * nothing in without somebody already waiting on it - a
+             * SynchronousQueue, which is what java's cached pool holds - would
+             * otherwise refuse a body that this pool has a thread for, and a
+             * pool that keeps none would make a thread for every body it is
+             * given rather than reuse the ones it has.
+             *
+             * Being handed to a thread it was made for is also why a body is
+             * not queued first and taken out again: the two are the same body,
+             * but only one of them leaves the queue empty when a thread was
+             * there for it.
+             */
+            AutoPtr<IInterface> body2 = made->Probe(IID_IInterface);
+            Boolean queued = false;
+            if (mThreadCount < mCorePoolSize) {
+                MakeAThread(body2);
+                queued = true;
+            }
+            else if (QueueIt(made)) {
+                queued = true;
+            }
+            else if (mThreadCount < mMaximumPoolSize) {
+                MakeAThread(body2);
+                queued = true;
             }
 
             refused = !queued;
@@ -573,7 +592,7 @@ ECode ThreadPoolExecutor::SetCorePoolSize(
     // handed in.
     if (WorkIsWaiting()) {
         while (mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
-            MakeAThread();
+            MakeAThread(nullptr);
         }
     }
     mWork.notify_all();
@@ -703,7 +722,7 @@ ECode ThreadPoolExecutor::PrestartCoreThread(
     std::unique_lock<std::mutex> guard(mMutex);
     Boolean made = false;
     if (!mShutdown && mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
-        MakeAThread();
+        MakeAThread(nullptr);
         made = true;
     }
     if (nullptr != started) {
@@ -719,7 +738,7 @@ ECode ThreadPoolExecutor::PrestartAllCoreThreads(
     Integer made = 0;
     while (!mShutdown && mThreadCount < mCorePoolSize
             && mThreadCount < mMaximumPoolSize) {
-        MakeAThread();
+        MakeAThread(nullptr);
         made++;
     }
     if (nullptr != started) {
@@ -822,11 +841,22 @@ ECode ThreadPoolExecutor::SetRejectedExecutionHandler(
 //---- The threads --------------------------------------------------------
 
 void ThreadPoolExecutor::Work(
-    /* [in] */ std::thread* mine)
+    /* [in] */ std::thread* mine,
+    /* [in] */ AutoPtr<IInterface> firstTask)
 {
+    /**
+     * A thread made for a body has it already, and does not go looking for one
+     * first: that is what makes a pool whose queue takes nothing in - a
+     * SynchronousQueue, which is what java's cached pool is made with - able to
+     * run anything at all, and what keeps a body from being queued behind the
+     * thread that is about to be made for it.
+     */
+    AutoPtr<IInterface> head = firstTask;
+
     while (true) {
-        AutoPtr<IInterface> head;
-        IQueue::Probe(mWorkQueue)->Poll(head);
+        if (nullptr == head) {
+            IQueue::Probe(mWorkQueue)->Poll(head);
+        }
 
         if (nullptr == head) {
             std::unique_lock<std::mutex> guard(mMutex);
@@ -906,6 +936,7 @@ void ThreadPoolExecutor::Work(
 
         FutureTask* task = static_cast<FutureTask*>(IFuture::Probe(head));
         if (nullptr == task) {
+            head = nullptr;
             continue;
         }
 
@@ -922,10 +953,20 @@ void ThreadPoolExecutor::Work(
                 mCompletedTasks++;
             }
         }
+
+        /**
+         * The reference the queue gave is let go of here and not before: what
+         * is being run is held by it, and letting go of the head as soon as it
+         * was taken out of the queue would leave the body running with nothing
+         * keeping it alive (measured: a pool that had run empty was asked for
+         * its queue and the process was taken with it).
+         */
+        head = nullptr;
     }
 }
 
-void ThreadPoolExecutor::MakeAThread()
+void ThreadPoolExecutor::MakeAThread(
+    /* [in] */ AutoPtr<IInterface> firstTask)
 {
     // The mutex is held by the caller.
 
@@ -951,7 +992,7 @@ void ThreadPoolExecutor::MakeAThread()
     // stands, and a vector would move that out from under it when it grew.
     mThreads.push_back(std::unique_ptr<std::thread>(new std::thread()));
     std::thread* mine = mThreads.back().get();
-    *mine = std::thread(&ThreadPoolExecutor::Work, this, mine);
+    *mine = std::thread(&ThreadPoolExecutor::Work, this, mine, firstTask);
 }
 
 void ThreadPoolExecutor::LetGoOf(
@@ -1172,7 +1213,7 @@ ECode Executors::NewFixedThreadPool(
     }
     // Keeps that many, never makes more, and keeps them for ever: what is
     // handed in beyond them waits.
-    return NewPool(nThreads, nThreads, 0, executor);
+    return NewPool(nThreads, nThreads, 0, NewQueue(), executor);
 }
 
 ECode Executors::NewSingleThreadExecutor(
@@ -1180,7 +1221,7 @@ ECode Executors::NewSingleThreadExecutor(
 {
     // One thread, so that what is handed in is run one thing at a time, in
     // the order it was handed in.
-    return NewPool(1, 1, 0, executor);
+    return NewPool(1, 1, 0, NewQueue(), executor);
 }
 
 ECode Executors::NewCachedThreadPool(
@@ -1189,16 +1230,32 @@ ECode Executors::NewCachedThreadPool(
     // Keeps none, so a thread is made for each thing handed in when no
     // thread is free, and lets one that has had nothing to do for a minute
     // go.
-    return NewPool(0, IInteger::MAX_VALUE, 60, executor);
+    //
+    // What it holds the work in takes nothing in: java makes this pool with a
+    // SynchronousQueue, and that is the whole of how it works - a body is
+    // either handed to a thread that is waiting for one, or a thread is made
+    // for it. A queue that holds work would keep the body instead, and the
+    // pool would then have to make a thread for every body handed in rather
+    // than reuse the ones it already has (measured: this is what it did).
+    AutoPtr<IBlockingQueue> queue;
+    ECode ec = CSynchronousQueue::New(false, IID_IBlockingQueue,
+                                            (IInterface**)&queue);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    if (nullptr == queue) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    return NewPool(0, IInteger::MAX_VALUE, 60, queue, executor);
 }
 
 ECode Executors::NewPool(
     /* [in] */ Integer corePoolSize,
     /* [in] */ Integer maximumPoolSize,
     /* [in] */ Long keepAliveTime,
+    /* [in] */ AutoPtr<IBlockingQueue> queue,
     /* [out] */ AutoPtr<IExecutorService>& executor)
 {
-    AutoPtr<IBlockingQueue> queue = NewQueue();
     if (nullptr == queue) {
         return E_OUT_OF_MEMORY_ERROR;
     }
