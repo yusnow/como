@@ -2572,6 +2572,119 @@ TEST(MonitorOwner, AMonitorLeftByAThreadThatIsLeavingIsGivenToTheNextCaller)
     ASSERT_EQ(NOERROR, leaver->Join());
 }
 
+/**
+ * Where the runtime monitor is running it takes every log line for itself, see
+ * RuntimeMonitor::StartRuntimeMonitor() and Logger::SetLoggerWriteLog(): what is
+ * written goes into a buffer that only a monitor client can read, and is lost
+ * when that buffer wraps. That is what the line of a call is for, and it is not
+ * what an error is for - a service that cannot do what it was asked said nothing
+ * about it anywhere its own log could show it, and the failures of a long run
+ * were invisible because of it.
+ */
+static std::atomic<int> sLinesGivenToTheMonitor(0);
+
+static int TakeALineForTheMonitor(
+    /* [in] */ const char* log,
+    /* [in] */ size_t size)
+{
+    (void)log;
+    (void)size;
+    sLinesGivenToTheMonitor.fetch_add(1);
+    return NOERROR;
+}
+
+static String ReadWhatWasWritten(
+    /* [in] */ const char* path)
+{
+    FILE* file = fopen(path, "r");
+    if (nullptr == file) {
+        return String();
+    }
+
+    std::string text;
+    char buffer[1024];
+    size_t got;
+    while ((got = fread(buffer, 1, sizeof(buffer), file)) > 0) {
+        text.append(buffer, got);
+    }
+    fclose(file);
+
+    return String(text.c_str());
+}
+
+TEST(MonitorLogs, AnErrorLineIsWrittenWhereItsOwnLogCanShowIt)
+{
+    int savedLevel = Logger::GetLevel();
+    Logger::SetLevel(Logger::DEBUG);
+
+    /**
+     * What the terminal is is taken away for the length of this case: the line
+     * is written where stdout goes, and where that is has to be somewhere it can
+     * be read back from.
+     */
+    int savedOut = dup(STDOUT_FILENO);
+    ASSERT_NE(-1, savedOut);
+
+    char path[] = "/tmp/comoLogLineXXXXXX";
+    int fd = mkstemp(path);
+    ASSERT_NE(-1, fd);
+    ASSERT_NE(-1, dup2(fd, STDOUT_FILENO));
+
+    sLinesGivenToTheMonitor = 0;
+    Logger::SetLoggerWriteLog(TakeALineForTheMonitor);
+
+    const char* WHAT_WAS_SAID = "an error that has to be seen anyway";
+    Logger::E("MonitorLogs", "%s", WHAT_WAS_SAID);
+    fflush(stdout);
+
+    Logger::SetLoggerWriteLog(nullptr);
+    ASSERT_NE(-1, dup2(savedOut, STDOUT_FILENO));
+    close(savedOut);
+    close(fd);
+
+    String written = ReadWhatWasWritten(path);
+    unlink(path);
+    Logger::SetLevel(savedLevel);
+
+    /**
+     * The monitor still gets its own copy: what is being asked here is not
+     * whether the line is taken away from it, but whether that is the only place
+     * it goes.
+     */
+    EXPECT_EQ(1, sLinesGivenToTheMonitor.load());
+    EXPECT_NE(-1, written.IndexOf(String(WHAT_WAS_SAID)));
+}
+
+TEST(MonitorLogs, AnErrorLineIsWrittenWhenNobodyIsListeningToo)
+{
+    int savedLevel = Logger::GetLevel();
+    Logger::SetLevel(Logger::DEBUG);
+
+    int savedOut = dup(STDOUT_FILENO);
+    ASSERT_NE(-1, savedOut);
+
+    char path[] = "/tmp/comoLogLineXXXXXX";
+    int fd = mkstemp(path);
+    ASSERT_NE(-1, fd);
+    ASSERT_NE(-1, dup2(fd, STDOUT_FILENO));
+
+    Logger::SetLoggerWriteLog(nullptr);
+
+    const char* WHAT_WAS_SAID = "an error with no monitor within earshot";
+    Logger::E("MonitorLogs", "%s", WHAT_WAS_SAID);
+    fflush(stdout);
+
+    ASSERT_NE(-1, dup2(savedOut, STDOUT_FILENO));
+    close(savedOut);
+    close(fd);
+
+    String written = ReadWhatWasWritten(path);
+    unlink(path);
+    Logger::SetLevel(savedLevel);
+
+    EXPECT_NE(-1, written.IndexOf(String(WHAT_WAS_SAID)));
+}
+
 int main(
     /* [in] */ int argc,
     /* [in] */ char** argv)

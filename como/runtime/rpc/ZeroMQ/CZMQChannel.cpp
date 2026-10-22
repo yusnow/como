@@ -967,11 +967,25 @@ ECode CZMQChannel::StartListening(
         /**
          * TPZA_Executor::GetInstance() just takes the variable that has already
          * been initialized, there is no need to determine whether it is nullptr.
+         *
+         * No place in the list is not the same thing as no memory: the list is
+         * what bounds how many objects this process may have handed out and not
+         * been given back at once, and it is a number of its own, see
+         * ComoConfig::MAX_SIZE_WorkerList. Answered as E_OUT_OF_MEMORY_ERROR it
+         * is indistinguishable from a failed allocation - a service that hands
+         * out an object per call to a caller that holds more of them than the
+         * list has places then answers "out of memory" to every call, for good,
+         * and nothing in that answer says what to do about it. The reason is
+         * what goes back instead, and it is said out loud here as well: whoever
+         * reads this log learns that the objects handed out were not given back.
          */
         if (TPZA_Executor::GetInstance()->RunTask(worker) < 0) {
             Logger::E("CZMQChannel::StartListening",
-                                                "Too much Task in WorkerList");
-            return E_OUT_OF_MEMORY_ERROR;
+                      "no room for another object on the export table: all %d"
+                      " places are taken (ComoConfig::MAX_SIZE_WorkerList), and"
+                      " what was handed out has not been given back",
+                      ComoConfig::MAX_SIZE_WorkerList);
+            return E_TOO_MANY_CONNECTION_EXCEPTION;
         }
     }
 

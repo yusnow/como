@@ -93,6 +93,34 @@ static int parse_keywords(char* keyword_str, char* keywords[], int max_keywords)
     return count;
 }
 
+/**
+ * A line that has to be seen whether or not anybody is watching.
+ *
+ * Where the runtime monitor is running it takes every line for itself, see
+ * RuntimeMonitor::StartRuntimeMonitor() and Logger::SetLoggerWriteLog(): what
+ * is written is collected in a buffer that only a monitor client can read, and
+ * is lost when that buffer wraps. A line of a call is what it is for; an error
+ * is not - a service that cannot do what it was asked has to say so somewhere
+ * its own log shows it, and until this was split it said nothing at all. The
+ * monitor still gets the line, and the terminal gets it too.
+ */
+static void OutputALine(
+    /* [in] */ uint8_t level,
+    /* [in] */ const char* buf,
+    /* [in] */ va_list args)
+{
+    if (nullptr == g_loggerWriteLog) {
+        elog_output_args_simple(level, buf, nullptr, args);
+        return;
+    }
+
+    va_list toTerminal;
+    va_copy(toTerminal, args);
+    elog_output_args_simple(level, buf, g_loggerWriteLog, args);
+    elog_output_args_simple(level, buf, nullptr, toTerminal);
+    va_end(toTerminal);
+}
+
 Logger::Logger() {
     /* close printf buffer */
     setbuf(stdout, NULL);
@@ -164,7 +192,7 @@ void Logger::E(
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s ERROR %s]: %s", szSamplingTag,
                                  ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
-    elog_output_args_simple(ELOG_LVL_ERROR, buf, g_loggerWriteLog, argList);
+    OutputALine(ELOG_LVL_ERROR, buf, argList);
     va_end(argList);
 }
 
@@ -204,7 +232,7 @@ void Logger::W(
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s WARNING %s]: %s", szSamplingTag,
                                  ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
-    elog_output_args_simple(ELOG_LVL_WARN, buf, g_loggerWriteLog, argList);
+    OutputALine(ELOG_LVL_WARN, buf, argList);
     va_end(argList);
 }
 
@@ -244,7 +272,12 @@ void Logger::Log(
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s LOG %s]: %s", szSamplingTag,
                                  ThisThreadId(), currentTime, tag, format);
     va_start(argList, format);
-    elog_output_args_simple(level, buf, g_loggerWriteLog, argList);
+    if (level <= WARNING) {
+        OutputALine((uint8_t)level, buf, argList);
+    }
+    else {
+        elog_output_args_simple((uint8_t)level, buf, g_loggerWriteLog, argList);
+    }
     va_end(argList);
 }
 
@@ -264,7 +297,12 @@ void Logger::Log(
     char buf[256];
     snprintf(buf, sizeof(buf)-1, "[%s %ld %s LOG %s]: %s", szSamplingTag,
                                  ThisThreadId(), currentTime, tag, format);
-    elog_output_args_simple(level, buf, g_loggerWriteLog, argList);
+    if (level <= WARNING) {
+        OutputALine((uint8_t)level, buf, argList);
+    }
+    else {
+        elog_output_args_simple((uint8_t)level, buf, g_loggerWriteLog, argList);
+    }
 }
 
 void Logger::SetLevel(
