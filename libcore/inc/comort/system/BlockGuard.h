@@ -29,15 +29,25 @@ namespace comort {
 namespace system {
 
 /**
- * IBlockGuardPolicy, interface that enables to install callbacks to implement
- * its policy detection and penalty behavior in libcore}code.
+ * The place where the restriction a thread follows is kept, the counterpart of
+ * dalvik.system.BlockGuard, see libcore/dalvik dalvik/system/BlockGuard.java.
+ *
+ * Each thread follows a policy of its own: stating one for this thread changes
+ * nothing for any other, which is what a variable that has one value per thread
+ * is for. A thread that has stated none follows the policy that lets everything
+ * pass, and so does a thread the runtime does not back with a managed Thread -
+ * such a thread has nowhere to keep a value, so it reads the initial one.
+ *
+ * What a thread follows is never nothing. This is a place from which the policy
+ * is taken rather than a thing a caller makes, which is why the class cannot be
+ * made either - the counterpart of the private constructor in Java.
  */
 class BlockGuard {
 public:
     /**
-     * Per-thread interface used to implement.
-     *      AutoPtr<IBlockGuardPolicy> policy;
-     *      BlockGuard::GetThreadPolicy(&policy);
+     * The policy that lets everything pass, the counterpart of
+     * BlockGuard.LAX_POLICY: none of the four calls it answers does anything,
+     * and the mask it stands for is nought.
      */
     class Policy
         : public Object
@@ -59,15 +69,40 @@ public:
     };
 
 public:
+    /**
+     * Answers the policy the thread in hand follows. Never answers nothing: a
+     * thread that has stated none answers the permissive policy.
+     *
+     * Always answers NOERROR.
+     */
     static ECode GetThreadPolicy(
         /* [out] */ IBlockGuardPolicy** policy);
 
+    /**
+     * States the policy the thread in hand follows, the thread in hand being
+     * the one that calls this. A policy that is nothing is refused rather than
+     * taken; to let this thread through again, state the permissive policy.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the given policy is null.
+     */
     static ECode SetThreadPolicy(
         /* [in] */ IBlockGuardPolicy* policy);
 
+    /**
+     * Answers the policy that lets everything pass, the one a thread follows
+     * when it has stated none. It is one policy for the whole program, so that
+     * two threads that have stated nothing follow the very same one.
+     */
     static AutoPtr<IBlockGuardPolicy> GetLAX_POLICY();
 
 private:
+    /**
+     * Answers the variable that keeps the policy of each thread, making the
+     * variable the first time it is asked for. The variable is one for the
+     * whole program - the threads share it and each keeps its own value in it -
+     * and the value a thread reads before it states one is the permissive
+     * policy.
+     */
     static AutoPtr<IThreadLocal> GetPolicyThreadLocal();
 
 private:

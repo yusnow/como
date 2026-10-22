@@ -40,6 +40,48 @@ coclass CBlockGuard
 }
 
 /**
+ * The counterpart of dalvik.system.CloseGuard, see libcore/luni
+ * dalvik/system/CloseGuard.java. It is the thing a caller keeps beside a thing
+ * that must be closed: it is told where that thing was obtained, it is told
+ * when that thing is closed, and it is asked, as the caller itself is dropped,
+ * whether anything was left open - a thing left open being reported so that
+ * the fault is seen rather than passing unnoticed. Guarding is on by default
+ * and may be turned off for the whole program; a guard made while it is off
+ * does nothing at all.
+ */
+[
+    version(0.1.0)
+]
+coclass CCloseGuard
+{
+    /**
+     * Builds a guard, which is what CloseGuard.get() answers: a guard that
+     * does nothing when guarding has been turned off, and one that notes where
+     * a thing was obtained when it has not.
+     */
+    Constructor();
+
+    interface ICloseGuard;
+}
+
+/**
+ * The counterpart of dalvik.system.SocketTagger, see libcore/luni
+ * dalvik/system/SocketTagger.java. It is the thing that marks a socket so
+ * that what flows through it is counted as belonging to the thread that opened
+ * it, which keeps the reading and the writing a program does in the background
+ * from being counted against the thread that draws and answers. The tagger is
+ * one for the whole program and is taken rather than made: a program that must
+ * count differently states its own for the whole program to use.
+ */
+[
+    version(0.1.0)
+]
+coclass CSocketTagger
+{
+    interface ISocketTagger;
+}
+
+/**
  * The counterpart of dalvik.system.PathClassLoader, see libcore/luni
  * dalvik/system/PathClassLoader.java. It is a loader that finds classes in
  * the places stated by a row of paths, asking another loader first when one

@@ -16,7 +16,6 @@
 
 #include "como/core/ThreadLocal.h"
 #include "comort/system/BlockGuard.h"
-#include "comort/system/CBlockGuard.h"
 #include <comolog.h>
 
 using como::core::ThreadLocal;
@@ -26,6 +25,10 @@ namespace system {
 
 AutoPtr<IBlockGuardPolicy> BlockGuard::GetLAX_POLICY()
 {
+    // The one policy that lets everything pass. It is made the first time it is
+    // asked for and kept for as long as the program runs, so that every thread
+    // that has stated nothing follows the very same one - which is what Java
+    // means by its LAX_POLICY being a single object.
     static AutoPtr<IBlockGuardPolicy> LAX_POLICY = new Policy();
     if (nullptr == LAX_POLICY) {
         Logger::E("BlockGuard", "policy == null");
@@ -34,17 +37,46 @@ AutoPtr<IBlockGuardPolicy> BlockGuard::GetLAX_POLICY()
     return LAX_POLICY;
 }
 
+namespace {
+
 /**
- * The comort ThreadLocal based policy storage crashes when first touched from
- * non-comort threads (e.g. ark_js_vm JS threads): constructing the
- * comort ThreadLocal dereferences runtime state that is never initialized in
- * the embedded scenario. All policy implementations shipped with this libcore
- * are no-op LAX policies, so a process-wide static storage is equivalent.
+ * The variable that keeps the policy of each thread. The value a thread reads
+ * before stating one is the permissive policy, which is the counterpart of the
+ * initialValue() the Java class overrides its thread local with.
  */
-static AutoPtr<IBlockGuardPolicy>& GetPolicyRef()
+class PolicyThreadLocal
+    : public ThreadLocal
 {
-    static AutoPtr<IBlockGuardPolicy> sPolicy;
-    return sPolicy;
+protected:
+    AutoPtr<IInterface> InitialValue() override
+    {
+        return BlockGuard::GetLAX_POLICY().Get();
+    }
+};
+
+AutoPtr<IThreadLocal> CreatePolicyThreadLocal()
+{
+    AutoPtr<PolicyThreadLocal> policyThreadLocal = new PolicyThreadLocal();
+    if (nullptr == policyThreadLocal) {
+        Logger::E("BlockGuard", "no place to keep the policy of a thread");
+        return nullptr;
+    }
+
+    // Without this the variable has no place of its own in the map of the
+    // thread, and every lookup would start from a number nobody gave it.
+    policyThreadLocal->Constructor();
+    return policyThreadLocal.Get();
+}
+
+}  // namespace
+
+AutoPtr<IThreadLocal> BlockGuard::GetPolicyThreadLocal()
+{
+    // A variable of this kind is made once, the first time control reaches
+    // this, and the language sees to it that two threads reaching it at the
+    // same moment still make one.
+    static AutoPtr<IThreadLocal> sThreadPolicy = CreatePolicyThreadLocal();
+    return sThreadPolicy;
 }
 
 ECode BlockGuard::GetThreadPolicy(
@@ -52,26 +84,45 @@ ECode BlockGuard::GetThreadPolicy(
 {
     VALIDATE_NOT_NULL(policy);
 
-    AutoPtr<IBlockGuardPolicy> p = GetPolicyRef();
-    if (nullptr == p) {
-        p = GetLAX_POLICY();
+    AutoPtr<IThreadLocal> threadPolicy = GetPolicyThreadLocal();
+    if (nullptr == threadPolicy) {
+        // Nowhere to keep a value, so the only thing that can be followed is
+        // the policy that lets everything pass. A caller is never handed
+        // nothing, which is what Java states for this call.
+        AutoPtr<IBlockGuardPolicy> permissive = GetLAX_POLICY();
+        permissive.MoveTo(policy);
+        return NOERROR;
     }
-    *policy = p.Get();
-    if (nullptr != *policy) {
-        REFCOUNT_ADD(*policy);
+
+    AutoPtr<IInterface> stated;
+    FAIL_RETURN(threadPolicy->Get(stated));
+
+    AutoPtr<IBlockGuardPolicy> followed = IBlockGuardPolicy::Probe(stated);
+    if (nullptr == followed) {
+        followed = GetLAX_POLICY();
     }
+    followed.MoveTo(policy);
     return NOERROR;
 }
 
 ECode BlockGuard::SetThreadPolicy(
     /* [in] */ IBlockGuardPolicy* policy)
 {
+    // A policy that is nothing is refused rather than taken: the place a thread
+    // keeps its policy is never empty, so a thread that must be let through
+    // again states the permissive policy instead.
     if (nullptr == policy) {
         Logger::E("BlockGuard", "policy == null");
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
-    GetPolicyRef() = policy;
-    return NOERROR;
+
+    AutoPtr<IThreadLocal> threadPolicy = GetPolicyThreadLocal();
+    if (nullptr == threadPolicy) {
+        Logger::E("BlockGuard", "no place to keep the policy of a thread");
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return threadPolicy->Set(policy);
 }
 
 //-------------------------------------------------------------------------
@@ -105,34 +156,6 @@ ECode BlockGuard::Policy::GetPolicyMask(
 
     *mask = 0;
     return NOERROR;
-}
-
-//-------------------------------------------------------------------------
-
-COMO_INTERFACE_IMPL_1(CBlockGuard, Object, IBlockGuard);
-
-COMO_OBJECT_IMPL(CBlockGuard);
-
-ECode CBlockGuard::GetLaxPolicy(
-    /* [out] */ IBlockGuardPolicy** policy)
-{
-    VALIDATE_NOT_NULL(policy);
-
-    AutoPtr<IBlockGuardPolicy> p = BlockGuard::GetLAX_POLICY();
-    p.MoveTo(policy);
-    return NOERROR;
-}
-
-ECode CBlockGuard::GetThreadPolicy(
-    /* [out] */ IBlockGuardPolicy** policy)
-{
-    return BlockGuard::GetThreadPolicy(policy);
-}
-
-ECode CBlockGuard::SetThreadPolicy(
-    /* [in] */ IBlockGuardPolicy* policy)
-{
-    return BlockGuard::SetThreadPolicy(policy);
 }
 
 }  // namespace system

@@ -25,8 +25,11 @@ include_directories(
 
 set(SOURCES
     BlockGuard.cpp
+    CBlockGuard.cpp
+    CCloseGuard.cpp
     CloseGuard.cpp
     CPathClassLoader.cpp
+    CSocketTagger.cpp
     SocketTagger.cpp)
 
 add_library(comort_system STATIC

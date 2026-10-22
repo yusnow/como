@@ -238,7 +238,9 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructUcred.cpp
     ${LIBCORE_OBJ_DIR}/_jing_system_CStructUtsname.cpp
     ${LIBCORE_OBJ_DIR}/_comort_system_CBlockGuard.cpp
+    ${LIBCORE_OBJ_DIR}/_comort_system_CCloseGuard.cpp
     ${LIBCORE_OBJ_DIR}/_comort_system_CPathClassLoader.cpp
+    ${LIBCORE_OBJ_DIR}/_comort_system_CSocketTagger.cpp
     ${LIBCORE_OBJ_DIR}/libcorePub.cpp
     ${LIBCORE_OBJ_DIR}/MetadataWrapper.cpp)
 

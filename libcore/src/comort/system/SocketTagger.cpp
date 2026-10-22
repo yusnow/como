@@ -53,10 +53,15 @@ AutoPtr<ISocketTagger> SocketTagger::GetOrSet(
 ECode SocketTagger::Tag(
     /* [in] */ ISocket* socket)
 {
-    Boolean closed;
-    if (socket->IsClosed(closed), !closed) {
+    if (nullptr == socket) {
+        Logger::E("SocketTagger", "socket == null");
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean closed = false;
+    FAIL_RETURN(socket->IsClosed(closed));
+    if (!closed) {
         AutoPtr<IFileDescriptor> fd;
-        socket->GetFileDescriptor(fd);
+        FAIL_RETURN(socket->GetFileDescriptor(fd));
         return Tag(fd);
     }
     return NOERROR;
@@ -65,10 +70,15 @@ ECode SocketTagger::Tag(
 ECode SocketTagger::Untag(
     /* [in] */ ISocket* socket)
 {
-    Boolean closed;
-    if (socket->IsClosed(closed), !closed) {
+    if (nullptr == socket) {
+        Logger::E("SocketTagger", "socket == null");
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean closed = false;
+    FAIL_RETURN(socket->IsClosed(closed));
+    if (!closed) {
         AutoPtr<IFileDescriptor> fd;
-        socket->GetFileDescriptor(fd);
+        FAIL_RETURN(socket->GetFileDescriptor(fd));
         return Untag(fd);
     }
     return NOERROR;
@@ -77,10 +87,15 @@ ECode SocketTagger::Untag(
 ECode SocketTagger::Tag(
     /* [in] */ IDatagramSocket* socket)
 {
-    Boolean closed;
-    if (socket->IsClosed(closed), !closed) {
+    if (nullptr == socket) {
+        Logger::E("SocketTagger", "socket == null");
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean closed = false;
+    FAIL_RETURN(socket->IsClosed(closed));
+    if (!closed) {
         AutoPtr<IFileDescriptor> fd;
-        socket->GetFileDescriptor(fd);
+        FAIL_RETURN(socket->GetFileDescriptor(fd));
         return Tag(fd);
     }
     return NOERROR;
@@ -89,10 +104,15 @@ ECode SocketTagger::Tag(
 ECode SocketTagger::Untag(
     /* [in] */ IDatagramSocket* socket)
 {
-    Boolean closed;
-    if (socket->IsClosed(closed), !closed) {
+    if (nullptr == socket) {
+        Logger::E("SocketTagger", "socket == null");
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean closed = false;
+    FAIL_RETURN(socket->IsClosed(closed));
+    if (!closed) {
         AutoPtr<IFileDescriptor> fd;
-        socket->GetFileDescriptor(fd);
+        FAIL_RETURN(socket->GetFileDescriptor(fd));
         return Untag(fd);
     }
     return NOERROR;
