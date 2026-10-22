@@ -1215,12 +1215,46 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
 }
 
 /**
- * A pool told to stop right out stops what it is running: java's shutdownNow()
- * interrupts every thread it has, and a body waiting for something comes out of
- * it. What the body is waiting for here is a sleep of four seconds, and what is
- * being asked is that it be over long before that - an interrupt, and not the
- * end of the sleep.
+ * A thread that is not one of this runtime's is brought in by asking for it,
+ * and taken back out the same way; while it is in, it is the thread this
+ * library has standing for it, and after it is out, there is none again.
+ *
+ * This is what a caller in another library's thread asks for before it uses
+ * this one at all: making any object of this library takes a monitor, and a
+ * thread this library was never told about is kept out of monitors.
  */
+TEST(ExecutorTest, AThreadThatIsNotOneOfOursIsBroughtInAndTakenBackOut)
+{
+    std::atomic<Integer> broughtIn((Integer)0x80000001);
+    std::atomic<Integer> sameOne(0);
+    std::atomic<Integer> takenBack((Integer)0x80000001);
+    std::atomic<Integer> noneAfter(0);
+
+    std::thread giver([&]() {
+        AutoPtr<IThread> me;
+        broughtIn = Thread::AttachCurrentThread(me);
+
+        AutoPtr<IThread> asked;
+        Thread::GetCurrentThread(&asked);
+        sameOne = ((nullptr != asked.Get()) && (asked.Get() == me.Get())) ? 1 : 0;
+
+        me = nullptr;
+        takenBack = Thread::DetachCurrentThread();
+
+        AutoPtr<IThread> after;
+        Thread::GetCurrentThread(&after);
+        noneAfter = (nullptr == after.Get()) ? 1 : 0;
+    });
+    giver.join();
+
+    EXPECT_EQ(NOERROR, (ECode)broughtIn.load());
+    EXPECT_EQ(1, sameOne.load()) << "what was answered is the thread this"
+            << " library has standing for the caller";
+    EXPECT_EQ(NOERROR, (ECode)takenBack.load());
+    EXPECT_EQ(1, noneAfter.load()) << "once taken out, it is not one of ours"
+            << " any more";
+}
+
 TEST(ExecutorTest, AStopRightOutEndsWhatIsRunning)
 {
     AutoPtr<IExecutorService> pool;

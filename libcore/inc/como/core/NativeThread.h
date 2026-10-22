@@ -64,7 +64,34 @@ public:
         /* [in] */ IThreadGroup* threadGroup,
         /* [in] */ Boolean createPeer);
 
+    /**
+     * Gives this thread a como thread of its own (see GetPeerThread), and
+     * puts it in the group it is told - or in the main one when it is told
+     * nothing. Attach() does this for a thread it is bringing in; a thread
+     * that is already in but has none - the main thread is brought in that
+     * way at startup - asks for it here.
+     */
+    ECode CreatePeer(
+        /* [in] */ const String& name,
+        /* [in] */ Boolean asDaemon,
+        /* [in] */ IThreadGroup* threadGroup);
+
     static NativeThread* Current();
+
+    /**
+     * Whether a como thread stands for this one (see GetPeerThread).
+     *
+     * A thread can be attached and have none: the runtime's own startup does
+     * that for the main thread and gives it one a moment later, and a thread
+     * brought in by AttachCurrentThread has one from the start. Asking this
+     * before GetPeerThread() is not the same as asking before Current(): the
+     * second is answered for every thread the library knows, the first only for
+     * the ones it has a thread object for.
+     */
+    Boolean HasPeer() const
+    {
+        return nullptr != mTlsPtr.mOPeer;
+    }
 
     static NativeThread* FromManagedThread(
         /* [in] */ Thread* peer);
@@ -251,10 +278,6 @@ private:
         /* [in] */ Boolean asDaemon,
         /* [in] */ PeerAction p);
 
-    ECode CreatePeer(
-        /* [in] */ const String& name,
-        /* [in] */ Boolean asDaemon,
-        /* [in] */ IThreadGroup* threadGroup);
 
     void Destroy();
 

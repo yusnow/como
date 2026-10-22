@@ -1100,38 +1100,60 @@ void ThreadPoolExecutor::MakeAThread(
         mLargestPoolSize = mThreadCount;
     }
 
+    /**
+     * A thread of this runtime, and not a std::thread: only a thread of this
+     * runtime can be interrupted, and being able to interrupt is the whole of
+     * what java's shutdownNow() and a future's cancel(true) mean.
+     *
+     * A thread that is not one of ours - the caller may be a std::thread, or
+     * any other - is brought in for the length of this call (see
+     * Thread::AttachCurrentThread()): making a thread takes a group, and taking
+     * a group takes a monitor, and a thread this library has never been told
+     * about is kept out of monitors. It is taken back out before this returns,
+     * so what it brought in is not left standing behind it.
+     */
     AutoPtr<IThread> self;
     Thread::GetCurrentThread(&self);
+    Boolean broughtIn = false;
+    if (nullptr == self) {
+        ECode ec = Thread::AttachCurrentThread(self);
+        if (SUCCEEDED(ec) && (nullptr != self)) {
+            broughtIn = true;
+        }
+    }
+
     if (nullptr != self) {
         AutoPtr<PoolThread> mine = new PoolThread(this, firstTask);
-        if (nullptr == mine) {
-            mThreadCount--;
-            return;
+        if (nullptr != mine) {
+            if (SUCCEEDED(mine->Constructor())) {
+                mThreads.push_back(mine);
+                if (FAILED(mine->Start())) {
+                    mThreads.pop_back();
+                    mThreadCount--;
+                }
+            }
+            else {
+                mThreadCount--;
+            }
         }
-        if (FAILED(mine->Constructor())) {
+        else {
             mThreadCount--;
-            return;
         }
-        mThreads.push_back(mine);
 
-        /**
-         * A thread of this runtime, started the way every other one is: that is
-         * what gives it a NativeThread, and with it an interrupt that reaches
-         * it and an Interrupted() that answers for it.
-         */
-        if (FAILED(mine->Start())) {
-            mThreads.pop_back();
-            mThreadCount--;
+        if (broughtIn) {
+            Thread::DetachCurrentThread();
         }
         return;
     }
 
+    if (broughtIn) {
+        Thread::DetachCurrentThread();
+    }
+
     /**
-     * A thread that is not one of ours asked for this one, and cannot make one:
-     * making a thread takes a group, and taking a group takes a monitor, and
-     * such a thread is kept out of monitors. What it gets is a std::thread,
-     * which runs the work all the same and cannot be interrupted - see
-     * mPlainThreads.
+     * Nothing of ours could be made at all - a runtime that is not up, say.
+     * What is left is a thread of std::thread, which runs the work all the
+     * same and cannot be interrupted; see mPlainThreads.
      */
     for (auto it = mPlainThreads.begin();  it != mPlainThreads.end();  ) {
         if (!(*it)->joinable()) {

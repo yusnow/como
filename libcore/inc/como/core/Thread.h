@@ -69,6 +69,40 @@ public:
     static ECode GetCurrentThread(
         /* [out] */ IThread** t);
 
+    /**
+     * Brings the thread that calls this into this runtime, so that it is one of
+     * ours from here on: it may then make its own threads, take a monitor of
+     * this library, and be interrupted while it waits in one.
+     *
+     * A thread that is one of ours already is answered as it stands, and
+     * nothing is done. A thread made some other way - by std::thread, say - has
+     * no NativeThread behind it and no como thread standing for it, and
+     * everything in this library that locks anything says so and stops; this is
+     * how it comes in.
+     *
+     * What is answered is held by the caller: it is a thread of this library's
+     * like any other, and it is let go of like any other. Every call of this
+     * that answers with a thread that was made here has to be given back with
+     * DetachCurrentThread() before the calling thread ends - a thread that is
+     * still on the list after it has gone is a thread the monitors wait for and
+     * never hear from.
+     *
+     * Answers E_OUT_OF_MEMORY_ERROR when no thread can be made, and
+     * E_ILLEGAL_STATE_EXCEPTION when the runtime is on its way down.
+     */
+    static ECode AttachCurrentThread(
+        /* [out] */ AutoPtr<IThread>& thread);
+
+    /**
+     * Takes the thread that calls this off this runtime's list, and lets go of
+     * the como thread that stood for it. A thread that is not one of ours, or
+     * that was never attached, is not an error: nothing happens.
+     *
+     * Called by the thread itself, and by nobody else: what is taken away is
+     * what the calling thread stands on.
+     */
+    static ECode DetachCurrentThread();
+
     static void Yield();
 
     static ECode Sleep(

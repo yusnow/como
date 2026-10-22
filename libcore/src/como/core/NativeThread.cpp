@@ -590,6 +590,17 @@ ECode NativeThread::CreatePeer(
         Thread* tPeer = Thread::From(peer);
         mTlsPtr.mPeer = reinterpret_cast<HANDLE>(tPeer);
         mTlsPtr.mOPeer = reinterpret_cast<NativeObject*>(tPeer->mNativeObject);
+
+        /**
+         * The reference this native thread holds on its peer, taken here and
+         * given back in Destroy() - the same one CreateNativeThread() takes for
+         * the threads it starts. Without it the peer is let go of as soon as
+         * the local AutoPtr above goes out of scope, and Destroy() then gives
+         * back a reference nobody took (measured: "DecStrong() called on ...
+         * too many times", and the heap taken with it, when a pool made its
+         * threads from a thread that had been brought in this way).
+         */
+        peer->AddRef(reinterpret_cast<HANDLE>(this));
     }
     FAIL_RETURN(Thread::From(peer)->Constructor(threadGroup, name, threadPriority, threadIsDaemon));
     threadGroup->Add(peer);

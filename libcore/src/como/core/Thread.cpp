@@ -60,6 +60,79 @@ ECode Thread::BlockedOn(
     return NOERROR;
 }
 
+ECode Thread::AttachCurrentThread(
+    /* [out] */ AutoPtr<IThread>& thread)
+{
+    thread = nullptr;
+
+    NativeRuntime* runtime = NativeRuntime::Current();
+    if (nullptr == runtime) {
+        /**
+         * There is nothing to be brought into: a runtime on its way down takes
+         * no more threads, and one that was never started has no list to be put
+         * on. Said as a state that is not right for it, which is what it is.
+         */
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
+    NativeThread* self = NativeThread::Current();
+    if (nullptr == self) {
+        /**
+         * A thread this library has never been told about: it is brought in
+         * here, and given a como thread of its own in the same breath. That is
+         * what makes it able to take a monitor and to be interrupted while it
+         * waits in one - both of which need a thread id to write down, and a
+         * thread this library knows nothing about has none.
+         */
+        self = NativeThread::Attach(String("attached"), false, nullptr, true);
+        if (nullptr == self) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+    }
+    else if (!self->HasPeer()) {
+        /**
+         * One of ours already, but without a thread object - the main thread is
+         * brought in that way at startup, and gets its own a moment later. A
+         * caller that asks here is answered with one made now.
+         */
+        if (runtime->IsShuttingDown(self)) {
+            return E_ILLEGAL_STATE_EXCEPTION;
+        }
+        ECode ec = self->CreatePeer(String("attached"), false,
+                                    runtime->GetMainThreadGroup());
+        if (FAILED(ec)) {
+            return ec;
+        }
+    }
+
+    thread = self->GetPeerThread();
+    return NOERROR;
+}
+
+ECode Thread::DetachCurrentThread()
+{
+    NativeThread* self = NativeThread::Current();
+    if (nullptr == self) {
+        // Not one of ours: nothing to take off, and nothing to say about it.
+        return NOERROR;
+    }
+
+    NativeRuntime* runtime = NativeRuntime::Current();
+    if (nullptr == runtime) {
+        return NOERROR;
+    }
+
+    /**
+     * The whole of what it takes to leave: the list forgets this thread, the
+     * como thread that stood for it is told its thread is over (and leaves the
+     * group it was put in), the monitors that have it written down as an owner
+     * are told it is gone, and the slot this thread is found in is cleared
+     * before anything is freed.
+     */
+    runtime->GetThreadList()->Unregister(self);
+    return NOERROR;
+}
+
 ECode Thread::GetCurrentThread(
     /* [out] */ IThread** t)
 {
