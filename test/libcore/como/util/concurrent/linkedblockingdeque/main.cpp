@@ -55,6 +55,8 @@ using como::core::CInteger;
 using como::core::IID_IInteger;
 using como::core::IInteger;
 using como::core::Thread;
+using como::core::IThread;
+using como::core::E_INTERRUPTED_EXCEPTION;
 using como::util::CArrayList;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::ICollection;
@@ -1553,6 +1555,79 @@ TEST(LinkedBlockingDequeTest, AWalkOverItWhileOthersPutInAndTakeOutIsNotBroken)
  * A thread that waits for room keeps nobody out: every question is still
  * answered while it waits, and it is given the room the moment there is some.
  */
+/**
+ * An interrupt that came before the call: java's offer and poll that are given
+ * a time take the lock interruptibly, so the interrupt is answered even when
+ * there was nothing to wait for. put and take do not - java takes that lock
+ * plainly - so a take that finds an element answers it with the flag still set.
+ *
+ * Asked of java.util.concurrent.LinkedBlockingDeque (linux x64, OpenJDK 17):
+ * take on a deque holding an element answers 7 and leaves the flag set;
+ * poll(100 ms) answers InterruptedException and clears it; put with room
+ * answers and leaves the flag set; offer(1, 100 ms) with room answers
+ * InterruptedException; offer(1) answers true and leaves the flag set.
+ */
+TEST(LinkedBlockingDequeTest, WhatAnInterruptThatCameBeforeTheCallAnswers)
+{
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    AutoPtr<IThread> me;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread(&me));
+    ASSERT_TRUE(nullptr != me.Get());
+    AutoPtr<IBlockingDeque> deque = NewDeque(4);
+    AutoPtr<IDeque> asDeque = IDeque::Probe(deque);
+    AutoPtr<IBlockingQueue> asQueue = IBlockingQueue::Probe(deque);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(deque);
+
+    // take, with an element there: answered, and the interrupt is not used up.
+    ASSERT_EQ(NOERROR, asDeque->AddLast(NewIntegerObject(7)));
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    AutoPtr<IInterface> taken;
+    EXPECT_EQ(NOERROR, asQueue->Take(taken));
+    EXPECT_EQ(7, ValueOf(taken));
+    EXPECT_TRUE(Thread::Interrupted()) << "java leaves the flag set when it did"
+            << " not have to wait";
+
+    // poll with a time, with an element there: still refused.
+    ASSERT_EQ(NOERROR, asDeque->AddLast(NewIntegerObject(8)));
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    AutoPtr<IInterface> polled;
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, asQueue->Poll(100, millis, polled))
+            << "java takes the lock interruptibly here, element or no element";
+    EXPECT_FALSE(Thread::Interrupted()) << "and the interrupt is used up by it";
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size) << "nothing was taken out";
+
+    // offer with a time, with room: still refused.
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    Boolean changed = true;
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, asQueue->Offer(NewIntegerObject(9), 100, millis, &changed));
+    EXPECT_FALSE(Thread::Interrupted());
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size) << "nothing was put in";
+
+    // offer with a time of nothing: refused all the same (java asks the lock
+    // before it looks at the time).
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    changed = true;
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, asQueue->Offer(NewIntegerObject(9), 0, millis, &changed));
+    EXPECT_FALSE(Thread::Interrupted());
+
+    // put with room: answered, and the interrupt is not used up.
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    EXPECT_EQ(NOERROR, asQueue->Put(NewIntegerObject(10)));
+    EXPECT_TRUE(Thread::Interrupted()) << "put does not look at the interrupt"
+            << " when it does not have to wait";
+
+    // the ones that are asked and answered there and then do not look either.
+    ASSERT_EQ(NOERROR, me->Interrupt());
+    changed = false;
+    EXPECT_EQ(NOERROR, asDeque->Offer(NewIntegerObject(11), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_TRUE(Thread::Interrupted());
+    (void)Thread::Interrupted();
+}
+
 TEST(LinkedBlockingDequeTest, WhatIsAskedOfOneWhileAThreadWaitsForRoom)
 {
     static IBlockingDeque* sDeque = nullptr;

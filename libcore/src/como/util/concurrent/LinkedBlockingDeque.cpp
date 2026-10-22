@@ -666,6 +666,27 @@ ECode LinkedBlockingDeque::PutInAt(
                 + std::chrono::nanoseconds(nanos);
     }
 
+    /**
+     * An interrupt that came before the call, for the ones that were handed a
+     * time: java's offer/poll with a time take the lock interruptibly, so a
+     * thread that came already interrupted is answered with
+     * InterruptedException even when there was room for the element, or one to
+     * take out, and nothing would have been waited for. What is handed no time
+     * at all - put and take, and the offer/poll that are asked and answered
+     * then and there - is not one of those: java takes that lock plainly, and
+     * an interrupt is only reached when the call comes to wait.
+     *
+     * Measured against java.util.concurrent.LinkedBlockingDeque (linux x64,
+     * OpenJDK 17), with the interrupt flag set before the call: take on a deque
+     * holding an element answers the element and leaves the flag set;
+     * poll(100 ms) answers InterruptedException and clears it; put with room
+     * answers and leaves the flag set; offer(1, 100 ms) with room answers
+     * InterruptedException; offer(1) answers true and leaves the flag set.
+     */
+    if (interruptible && (nanos >= 0) && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
+
     // Being asked once, there and then, is about the room in the deque, not
     // about the lock: what cannot be waited for is a place in the deque, and
     // waiting for the lock is nobody's answer to anything.
@@ -716,6 +737,19 @@ ECode LinkedBlockingDeque::TakeOutAt(
 {
     taken = false;
     head = nullptr;
+
+    /**
+     * An interrupt that came before the call, for the ones that were handed a
+     * time: java's poll with a time takes the lock interruptibly, so a thread
+     * that came already interrupted is answered with InterruptedException even
+     * when there was something to take out, and nothing would have been waited
+     * for. take is not one of those - java takes that lock plainly, and an
+     * interrupt is only reached when the call comes to wait (measured: take on
+     * a deque holding an element answers the element with the flag still set).
+     */
+    if (interruptible && (nanos >= 0) && Thread::Interrupted()) {
+        return E_INTERRUPTED_EXCEPTION;
+    }
 
     Boolean timed = (nanos > 0);
     Boolean once = (0 == nanos);
