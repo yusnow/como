@@ -22,6 +22,10 @@
 #include "como/core/NativeRuntime.h"
 #include "como/core/NativeThread.h"
 #include <comolog.h>
+#include <execinfo.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
 
 namespace como {
 namespace core {
@@ -86,6 +90,52 @@ void DumpNativeStack(
     /* [in] */ const char* prefix,
     /* [in] */ void* ucontext)
 {
+    if (nullptr == os) {
+        return;
+    }
+
+    if ((0 != tid) && (tid != GetTid())) {
+        /**
+         * Reading the stack of another thread means catching its registers at a
+         * point of our choosing, which needs a signal taken by that thread and
+         * an unwinder to walk it - neither is in this build. Said, rather than
+         * answered with nothing, so that a line that asked does not look empty.
+         */
+        *os += "  (the stack of another thread cannot be read here)\n";
+        return;
+    }
+
+    void* frames[40];
+    int depth = backtrace(frames, sizeof(frames) / sizeof(frames[0]));
+
+    /**
+     * Where this library was loaded, so that the addresses below may be named
+     * afterwards without the process being at hand:
+     *     addr2line -f -C -e libcore.so <addr - base>
+     * (or with the same objects relinked without --strip-all).
+     */
+    unsigned long base = 0;
+    FILE* maps = fopen("/proc/self/maps", "r");
+    if (nullptr != maps) {
+        char line[512];
+        while (nullptr != fgets(line, sizeof(line), maps)) {
+            if (nullptr != strstr(line, "libcore")) {
+                base = strtoul(line, nullptr, 16);
+                break;
+            }
+        }
+        fclose(maps);
+    }
+
+    if (nullptr == prefix) {
+        prefix = "";
+    }
+
+    *os += String::Format("  %sbase=0x%lx depth=%d\n", prefix, base, depth);
+    for (int i = 0;  i < depth;  i++) {
+        *os += String::Format("  %s#%02d 0x%lx\n", prefix, i,
+                              (unsigned long)frames[i]);
+    }
 }
 
 HANDLE CreateNativeObject(
