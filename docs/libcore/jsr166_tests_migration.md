@@ -2284,3 +2284,57 @@ jsr166 迁的、没有 java 真值表）。
 **2026-10-17（这一轮：`CConcurrentLinkedDeque` 的 78 行真值）**：223 二进制 /
 221 passed / 0 failed / 2 skipped / **3129** 例（上一轮 3128，正好 +1）。本轮涉及的
 分项目标：`testConcurrentLinkedDeque` 13/13（12 → 13）。
+
+**2026-10-23（这一轮：`CThreadPoolExecutor` 的工作线程与保留数，4 处偏离 Android/Java）**：
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3254** 例。本轮涉及的分项目标：
+`testExecutor` 44/44（40 → 44）。**这一轮的判据都来自「读 Android 源码 + 在本机 JDK
+上量真值」，而不是照 jsr166 的方法清单补用例** —— jsr166 的 `ThreadPoolExecutorTest`
+里根本没有 `setCorePoolSize` 的用例，也没有「保留时间为 0」的用例，所以 §4.33 那张
+「不适用」的表不受影响，新加的 4 例不对应任何原方法。
+
+真值机：`/home/xilong/hd8t/tmp/jprobe/TPE70.java`（保留时间为 0、`remove`、
+被停掉的 body 算不算跑过、shutdown 之后什么形状）与 `TPE70b.java`（保留数改小时
+「当场走」还是「等保留时间用完」）。**Android 与桌面 JDK 在这一类上不是一回事**，
+所以两者都读了：`libcore/ojluni/.../ThreadPoolExecutor.java` 的源码与
+`jsr166-tests` 里 `ThreadPoolExecutorTest.testPoolSizeInvariants` 的
+`Android-changed` 注记。
+
+**四处偏离（都在 `libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp`，详见
+`docs/ai/known-issues.md` B91–B94）**：
+
+| # | 症状 | 真值 | 判据用例 |
+|---|---|---|---|
+| B91 | 保留时间为 0 时，多出来的工作线程**空转**（两条等待都不走），池子永不回到保留数 | 池子回到 1（OpenJDK 17） | `AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo`（改前 `poolSize=3`、20.5 s 里 user 24.6 s / sys 26.5 s；改后 `poolSize=1`、user 0.00 s） |
+| B92 | 保留数改小时，多出来的线程**当场走** | 保留 60 s 的四个线程改小到 2：**1.3 s 后仍是 4**；保留 100 ms 的同一场景 300 ms 内变 2 | `ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps`（改成「200 ms 时仍是 4，随后变 2」） |
+| B93 | `setCorePoolSize` 拒绝「比最大数还大」的数，`Prestart*` 也拿最大数当上界 | **Android 收下**（`Android-changed`：上游 JDK 的 IAE 被回退，理由是常见第三方库先设保留数再设最大数）；`addWorker(null, true)` 只与保留数比 | `WhatIsRefusedWhenItsSizeIsChanged`（改成 Android 的契约）+ 新增 `AKeptNumberAboveTheMostStillMakesItsThreads` |
+| B94 | 在队列里被停掉的 body 被取走之后不算进 `GetCompletedTaskCount` | java 算（`runWorker` 的 `finally` 对每个取出的 body 都加一） | `ABodyStoppedWhileItWaitedIsCountedWhenAThreadTakesIt` |
+
+**改法都照 java 的形状**：`Work()` 里把「时间到了」做成跨轮的 `timedOut`（每轮重新
+算「我是不是超出保留数」才决定走不走，这样不会被同一批被叫醒的线程一起走光、把池子
+清到 0）；`setCorePoolSize` 的预启动改成 `min(delta, 队列里等着的个数)`，并且每造一个
+就看一眼队列是否已经空了。
+
+**说明一处旧注记不成立（已连同用例改正）**：`ANumberKeptThatIsMadeSmaller…` 原本的
+注释写「四改二，java 当场剩两个」，还标着 (measured)。在本机 OpenJDK 17 上按同样
+配置量出来的却是「一秒后仍是 4」—— java 的 `interruptIdleWorkers()` 只是把空闲线程
+叫醒，它们回到 `getTask()` 里按新的保留数重新 `poll(keepAliveTime)`，时间到了才走。
+用例现在同时钉住两半（不早于、也不晚于保留时间）。
+
+**记下来、但不改的两处差别（实现差异，不是语义差异的唯一选择）**：①
+`remove(body)` 对 `submit()` 交进去的 body，java 答 `false`（队列里放的是
+`FutureTask`，不是那个 Runnable），这一边一律答 `true` —— 这一边的 `Execute` 也把
+body 包成 `FutureTask`，要一致就得让队列直接持有裸 body，是把 `Execute`/`Work` 的
+形状换掉，不是一处判断的事；② 因此 `getQueue()` 里装的东西也不同（java：`execute`
+交进去的是裸 Runnable，`submit` 交进去的是 FutureTask；这一边一律是 FutureTask）。
+
+**顺带更正 §4.33 的一句旧记录**：那里写着「`testShutdownNow` 里 java 会打断正在跑的
+body，这一边只把队列里剩下的取走」—— 这已经不对了：`d6207312` 把工作线程换成运行时
+的 `Thread` 之后，`ShutdownNow()` 逐个 `Interrupt()`，正在跑的 body 只要看标志（或
+阻塞在队列/锁/未来上）就会被结束。
+
+**变异 7 组全部转红，没有等价变异**（`/home/xilong/hd8t/tmp/mut70.py`）：
+「保留时间为 0 时两条等待都不走」（回到空转）、「把 `>` 写成 `>=`」（池子被清到 0）、
+「预启动照保留数造满而不是照等着的 body 数」、「重新拒绝超过最大数的保留数」、
+「`PrestartAllCoreThreads` 拿最大数当上界」、「被停掉的 body 不计入完成数」、
+「时间到了也不放线程走」。脚本自身踩到的两个坑（`shell=True` 走的是 dash、`make`
+的失败被管道吞掉）写进 `docs/ai/testing.md` §5.14。

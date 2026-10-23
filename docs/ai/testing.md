@@ -393,6 +393,24 @@ NOERROR 却什么都没给的函数比崩更难查。
    release 树跑更省心。
 ```
 
+### 5.14 变异脚本自身的两个「假绿」坑（2026-10-23）
+
+```text
+1. subprocess.run(cmd, shell=True) 用的是 /bin/sh，而本机是 dash：里面没有 source，
+   于是 `source build/envsetup.sh && ...` 当场 127 退出，测试根本没跑 —— 五组变异
+   一致报「RED 127」，看起来像全都抓到了，其实一行都没执行。一律加
+   executable="/bin/bash"。判据：RED 那一列要打印出具体的 FAILED 用例名。
+
+2. 变异脚本里 `make libcore | grep ...` 这样接管道时，make 的退出码不是管道的退出码；
+   如果这一组把代码改坏了（编译失败），脚本照样 cp 上一份 .so 去跑测试，于是
+   「绿」是旧库的绿。**编译失败必须当场报出来并跳过这一组**，而不是拿旧库下结论。
+   本轮的教训：一组变异编译失败 → 报告 GREEN；随后「恢复后跑基线」显示 43 passed +
+   1 failed，才发现最后那次 rebuild 也没真的成功（拿的是上一组的 .so）。
+
+3. 变异构造本身也要能编译：把一段循环的开头换成另一个循环、留下后面的 `left--`，
+   就是「undeclared identifier」。改整块，不要只改第一行。
+```
+
 ## 6. 探针（instrument）规则
 
 ```text
