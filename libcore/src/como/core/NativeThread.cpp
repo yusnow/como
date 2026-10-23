@@ -35,6 +35,7 @@
 #include "como/core/NativeRuntimeCallbacks.h"
 #include "como/core/NativeThread.h"
 #include "como/core/NativeThreadList.h"
+#include <comothreadstate.h>
 #include "como/core/NativeTimeUtils.h"
 #include "como/core/Thread.h"
 #include <comolog.h>
@@ -353,8 +354,22 @@ ECode NativeThread::CreateNativeThread(
     pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
     pthread_attr_setstacksize(&attr, stackSize);
     pthread_t newPthread;
-    int pthreadCreateResult =
-        pthread_create(&newPthread, &attr, NativeThread::CreateCallback, childThread);
+    /**
+     * Making a thread is a system call, plus a stack made for it, and this
+     * thread runs nothing of the object graph while it is at it. Said here
+     * because it is done with the thread group's monitor held (a thread asks
+     * the group before it starts): a second thread that wants that monitor
+     * finds it thin, tries to inflate it, and cannot suspend the one holding it
+     * while it is inside pthread_create - it waited out a whole suspension
+     * timeout and tried again (measured: the stack of such a waiter is
+     * InflateThinLocked <- MonitorEnter <- ... <- pthread_create).
+     */
+    int pthreadCreateResult;
+    {
+        ScopedComoNativeBlocking blocking;
+        pthreadCreateResult =
+            pthread_create(&newPthread, &attr, NativeThread::CreateCallback, childThread);
+    }
     pthread_attr_destroy(&attr);
 
     if (pthreadCreateResult == 0) {

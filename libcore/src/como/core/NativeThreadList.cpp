@@ -282,17 +282,11 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
                 const uint64_t totalDelay = NanoTime() - startTime;
                 if (totalDelay >= ((0ULL != timeoutNs) ? timeoutNs : mThreadSuspendTimeoutNs)) {
                     /**
-                     * Who it was that could not be suspended, and what it was
-                     * doing: the id alone says nothing about why a thread does not
-                     * come to a place where it can be suspended, and the state does
-                     * (a thread in native code is one inside a syscall).
-                     */
-                    /**
-                     * Said loudly only when the one asking meant to keep the thread
-                     * suspended - the debugger, the thread list itself. A caller
-                     * that asked for a short window (a lock inflation that will
-                     * come back and ask again) is told quietly: that is a "not now"
-                     * and not something that went wrong.
+                     * Said loudly only when the one asking meant to keep the
+                     * thread suspended - the debugger, the thread list itself.
+                     * A caller that asked for a short window (a lock inflation
+                     * that will come back and ask again) is told quietly: that is
+                     * a "not now", and not something that went wrong.
                      */
                     if (0ULL == timeoutNs) {
                         Logger::W("NativeThreadList", "Thread suspension timed out: %d (%s)",
