@@ -737,7 +737,25 @@ Boolean NativeThread::InitStackHwm()
 
 String NativeThread::ShortDump() const
 {
-    return String();
+    /**
+     * A thread looked at from the outside - the lines that say a suspension
+     * timed out, or that a monitor was handed over - is asked about here, and
+     * until this answered nothing at all every one of those lines ended in
+     * "(null)" and said nothing about anybody.
+     *
+     * What is said is the thread id and the state, and not the name. The name
+     * cannot be read from here safely: the copy the native side keeps is
+     * written under the peer thread's lock (Thread::SetName), and this is
+     * called with the thread list lock held - asking the peer for it there is
+     * a lock order the other way round (measured: deadlock in the test that
+     * renames a thread while another asks its name), and reading the copy
+     * without any lock is worse (measured: the heap was taken with it). The id
+     * and the state are written once and never again, so they can be read
+     * from here.
+     */
+    return String::Format("thread %d: state=%d",
+                          (int)GetThreadId(),
+                          (int)mTls32.mStateAndFlags.mAsStruct.mState);
 }
 
 String NativeThread::GetThreadName()

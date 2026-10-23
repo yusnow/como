@@ -280,7 +280,14 @@ NativeThread* NativeThreadList::SuspendThreadByThreadId(
                 }
                 const uint64_t totalDelay = NanoTime() - startTime;
                 if (totalDelay >= mThreadSuspendTimeoutNs) {
-                    Logger::W("NativeThreadList", "Thread suspension timed out: %d", threadId);
+                    /**
+                     * Who it was that could not be suspended, and what it was
+                     * doing: the id alone says nothing about why a thread does not
+                     * come to a place where it can be suspended, and the state does
+                     * (a thread in native code is one inside a syscall).
+                     */
+                    Logger::W("NativeThreadList", "Thread suspension timed out: %d (%s)",
+                              threadId, thread->ShortDump().string());
                     if (nullptr != suspendedThread) {
                         Boolean updated =
                             thread->ModifySuspendCount(soa.Self(), -1, nullptr, debugSuspension);
