@@ -269,17 +269,38 @@ Long ThreadLocalRandom::InternalNextLong(
 {
     Long r = Mix64(NextSeed());
     if (origin < bound) {
-        Long n = bound - origin, m = n - 1;
-        if ((n & m) == 0ll) {  // power of two
-            r = (r & m) + origin;
-        } else if (n > 0ll) {                          // reject over-represented candidates
+        /**
+         * java's "long n = bound - origin" wraps when the two ends are further
+         * apart than a long can hold, and what it does next is chosen by what
+         * that wrapped number is: a power of two, positive, or neither. The
+         * difference is taken here in unsigned numbers, because a signed one
+         * that passes the top is undefined in C++ and a compiler may then take
+         * "n > 0" to be true whatever the numbers are (measured, with -O3:
+         * nextLong(Long.MIN_VALUE + 2, Long.MAX_VALUE) never left
+         * [origin, origin + 2] - the four thousand values drawn were all
+         * within three of the bottom of a range that spans the whole of a
+         * long).
+         */
+        ULong distance = (ULong)bound - (ULong)origin;
+        ULong m = distance - 1;
+        if ((distance & m) == 0ULL) {  // power of two
+            r = (Long)(((ULong)r & m) + (ULong)origin);
+        }
+        else if ((0ULL != distance) && (0ULL == (distance & 0x8000000000000000ULL))) {
+            // reject over-represented candidates
             for (Long u = ((ULong)r) >> 1;             // ensure nonnegative
-                 u + m - (r = u % n) < 0ll;            // rejection check
-                 u = ((ULong)Mix64(NextSeed())) >> 1)  // retry
-                ;
-            r += origin;
-        } else {  // range not representable as long
-            while (r < origin || r >= bound) {
+                 ;                                     // retry
+                 u = ((ULong)Mix64(NextSeed())) >> 1) {
+                r = (Long)((ULong)u % distance);        // rejection check
+                ULong gap = (ULong)u + m - (ULong)r;
+                if (0ULL == (gap & 0x8000000000000000ULL)) {
+                    break;
+                }
+            }
+            r = (Long)((ULong)r + (ULong)origin);
+        }
+        else {  // range not representable as long
+            while ((r < origin) || (r >= bound)) {
                 r = Mix64(NextSeed());
             }
         }
@@ -293,16 +314,27 @@ Integer ThreadLocalRandom::InternalNextInt(
 {
     Integer r = Mix32(NextSeed());
     if (origin < bound) {
-        Integer n = bound - origin, m = n - 1;
-        if ((n & m) == 0) {
-            r = (r & m) + origin;
-        } else if (n > 0) {
-            for (Integer u = ((UInteger)r) >> 1; u + m - (r = u % n) < 0;
-                 u = ((UInteger)Mix32(NextSeed())) >> 1)
-                ;
-            r += origin;
-        } else {
-            while (r < origin || r >= bound) {
+        // See InternalNextLong() for why the difference is taken in unsigned
+        // numbers: java's wraps, and a signed difference that does is undefined
+        // in C++ (measured: nextInt(Integer.MIN_VALUE + 2, Integer.MAX_VALUE)
+        // never left the first few values of its range).
+        UInteger distance = (UInteger)bound - (UInteger)origin;
+        UInteger m = distance - 1;
+        if ((distance & m) == 0U) {
+            r = (Integer)(((UInteger)r & m) + (UInteger)origin);
+        }
+        else if ((0U != distance) && (0U == (distance & 0x80000000U))) {
+            for (Integer u = ((UInteger)r) >> 1; ; u = ((UInteger)Mix32(NextSeed())) >> 1) {
+                r = (Integer)((UInteger)u % distance);
+                UInteger gap = (UInteger)u + m - (UInteger)r;
+                if (0U == (gap & 0x80000000U)) {
+                    break;
+                }
+            }
+            r = (Integer)((UInteger)r + (UInteger)origin);
+        }
+        else {
+            while ((r < origin) || (r >= bound)) {
                 r = Mix32(NextSeed());
             }
         }
@@ -346,9 +378,21 @@ ECode ThreadLocalRandom::NextInteger(
     if ((bound & m) == 0) {  // power of two
         r &= m;
     } else {  // reject over-represented candidates
-        for (Integer u = (UInteger)r >> 1; u + m - (r = u % bound) < 0;
-             u = (UInteger)Mix32(NextSeed()) >> 1)
-            ;
+        /**
+         * java's "u + m - (r = u % bound) < 0" written so that the sum is taken
+         * as it wraps and not as it overflows: in C++ a signed sum that passes
+         * the top is undefined, and a compiler is free to make the test answer
+         * something that was never meant (or to drop the loop), while java
+         * means exactly "the wrapped sum has its top bit set". The same
+         * arithmetic, said in unsigned numbers:
+         */
+        for (Integer u = (UInteger)r >> 1; ; u = (UInteger)Mix32(NextSeed()) >> 1) {
+            r = u % bound;
+            UInteger gap = (UInteger)u + (UInteger)m - (UInteger)r;
+            if (0U == (gap & 0x80000000U)) {
+                break;
+            }
+        }
     }
     value = r;
     return NOERROR;
@@ -387,9 +431,14 @@ ECode ThreadLocalRandom::NextLong(
     if ((bound & m) == 0ll) {  // power of two
         r &= m;
     } else {  // reject over-represented candidates
-        for (Long u = (ULong)r >> 1; u + m - (r = u % bound) < 0ll;
-             u = (ULong)Mix64(NextSeed()) >> 1)
-            ;
+        // See NextInteger(bound): java's wrapped sum, said in unsigned numbers.
+        for (Long u = (ULong)r >> 1; ; u = (ULong)Mix64(NextSeed()) >> 1) {
+            r = u % bound;
+            ULong gap = (ULong)u + (ULong)m - (ULong)r;
+            if (0ULL == (gap & 0x8000000000000000ULL)) {
+                break;
+            }
+        }
     }
     value = r;
     return NOERROR;
