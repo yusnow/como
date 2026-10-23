@@ -379,6 +379,8 @@ ECode ThreadPoolExecutor::Constructor(
     mThreadCount = 0;
     mBusyCount = 0;
     mShutdown = false;
+    mIdleCount = 0;
+    mHandover = nullptr;
     mLargestPoolSize = 0;
     mCompletedTasks = 0;
     mAllowCoreThreadTimeOut = false;
@@ -498,6 +500,26 @@ ECode ThreadPoolExecutor::HandIn(
             if (!queued && QueueIt(entry)) {
                 queued = true;
             }
+            /**
+             * A queue that takes nothing in unless a thread is already waiting
+             * inside it - a SynchronousQueue, which is what a pool that keeps
+             * no thread is made with - refuses a body that a thread of this
+             * pool is sitting idle for. java hands it to that thread directly:
+             * its threads wait inside the queue. Here the waiting is done on
+             * this pool's own condition variable, so the body is left in the
+             * one place an idle thread looks before it looks in the queue.
+             *
+             * One body, and no more: a thread that is handed a body is a thread
+             * with work in hand, and java's next offer finds nobody waiting and
+             * makes another thread (measured on linux x64, OpenJDK 17: a pool
+             * that keeps no thread, given a body and then a second one after the
+             * first is over, is left with the one thread it made; given three
+             * at once it makes three).
+             */
+            if (!queued && (mIdleCount > 0) && (nullptr == mHandover.Get())) {
+                mHandover = entry;
+                queued = true;
+            }
             if (!queued && (mThreadCount < mMaximumPoolSize)) {
                 queued = MakeAThread(entry);
             }
@@ -584,6 +606,12 @@ ECode ThreadPoolExecutor::ShutdownNow(
         CArrayList::New(IID_IArrayList, (IInterface**)&into);
         if (nullptr != into) {
             mWorkQueue->DrainTo(ICollection::Probe(into), &dropped);
+        }
+        // And one that was waiting to be handed to an idle thread is left to be
+        // waited for by whoever handed it in, as one that was in the queue is.
+        if (nullptr != mHandover) {
+            mHandover = nullptr;
+            dropped++;
         }
 
         /**
@@ -894,6 +922,11 @@ ECode ThreadPoolExecutor::GetTaskCount(
     std::unique_lock<std::mutex> guard(mMutex);
     Integer waiting = 0;
     ICollection::Probe(mWorkQueue)->GetSize(waiting);
+    if (nullptr != mHandover) {
+        // One that has been handed over to an idle thread but not yet taken by
+        // it is a body the pool has taken in, and counted as such.
+        waiting++;
+    }
     count = mCompletedTasks + mBusyCount + waiting;
     return NOERROR;
 }
@@ -1076,6 +1109,32 @@ void ThreadPoolExecutor::Work(
     Boolean timedOut = false;
 
     while (true) {
+        // Whether this turn has already counted the taking of a body as work in
+        // hand (see the slot below).
+        Boolean countedAsBusy = false;
+
+        if (nullptr == head) {
+            /**
+             * What an idle thread was handed while it sat waiting is taken
+             * first: it is here and not in the queue because the waiting is
+             * done on mWork, and a queue that takes nothing in without a thread
+             * waiting inside it would never have held it (see HandIn()).
+             *
+             * Taken while the count of busy threads is raised, in the same
+             * breath: a thread that has been handed a body has work in hand,
+             * and the next body handed in has to find nobody waiting rather
+             * than put itself behind this one.
+             */
+            std::unique_lock<std::mutex> guard(mMutex);
+            if (nullptr != mHandover) {
+                head = mHandover;
+                mHandover = nullptr;
+                mBusyCount++;
+                mine->mRunning = true;
+                countedAsBusy = true;
+            }
+            guard.unlock();
+        }
         if (nullptr == head) {
             IQueue::Probe(mWorkQueue)->Poll(head);
         }
@@ -1099,7 +1158,9 @@ void ThreadPoolExecutor::Work(
             // own, and the pool is over when the last of them is gone.
             Boolean empty = false;
             ICollection::Probe(mWorkQueue)->IsEmpty(empty);
-            if (mShutdown && empty) {
+            // A body waiting to be handed over is work left to do as much as
+            // one in the queue: no thread goes while there is one here.
+            if (mShutdown && empty && (nullptr == mHandover.Get())) {
                 mThreadCount--;
                 LetGoOf(mine);
                 mFinished.notify_all();
@@ -1154,7 +1215,7 @@ void ThreadPoolExecutor::Work(
              */
             Boolean mayBeLetGo = (mThreadCount > mCorePoolSize)
                     || mAllowCoreThreadTimeOut;
-            if (mayBeLetGo && timedOut) {
+            if (mayBeLetGo && timedOut && (nullptr == mHandover.Get())) {
                 mThreadCount--;
                 LetGoOf(mine);
                 mFinished.notify_all();
@@ -1163,14 +1224,21 @@ void ThreadPoolExecutor::Work(
 
             if (!mayBeLetGo) {
                 timedOut = false;
+                mIdleCount++;
                 mWork.wait(guard);
+                mIdleCount--;
             }
-            else if (mKeepAliveNanos <= 0) {
-                timedOut = true;
-            }
-            else {
+            else if (mKeepAliveNanos > 0) {
+                // Counted as waiting for as long as the wait lasts, and not a
+                // moment longer: what is handed over is handed to a thread that
+                // is waiting now, not to one that is about to go.
+                mIdleCount++;
                 timedOut = (std::cv_status::timeout == mWork.wait_for(
                         guard, std::chrono::nanoseconds(mKeepAliveNanos)));
+                mIdleCount--;
+            }
+            else {
+                timedOut = true;
             }
 
             if (nullptr == head) {
@@ -1197,7 +1265,9 @@ void ThreadPoolExecutor::Work(
 
         {
             std::unique_lock<std::mutex> guard(mMutex);
-            mBusyCount++;
+            if (!countedAsBusy) {
+                mBusyCount++;
+            }
             mine->mRunning = true;
         }
         /**
@@ -1366,7 +1436,8 @@ Boolean ThreadPoolExecutor::AllOver()
     }
     Boolean empty = false;
     ICollection::Probe(mWorkQueue)->IsEmpty(empty);
-    return empty && (0 == mThreadCount);
+    // A body waiting to be handed over is not over either.
+    return empty && (nullptr == mHandover.Get()) && (0 == mThreadCount);
 }
 
 Boolean ThreadPoolExecutor::QueueIt(

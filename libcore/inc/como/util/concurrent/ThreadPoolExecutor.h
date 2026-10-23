@@ -438,6 +438,25 @@ private:
     Boolean mShutdown;
 
     /**
+     * How many threads are sitting on mWork, with nothing to do. Counted and
+     * uncounted under the mutex, and only for the wait an idle thread makes:
+     * a body handed in while one of them is waiting is put in mHandover for it
+     * rather than in a queue that takes nothing in without a thread already
+     * waiting inside it (a SynchronousQueue, which is what a pool that keeps no
+     * thread is made with).
+     */
+    Integer mIdleCount;
+
+    /**
+     * The one body an idle thread is about to be handed: what java's queue
+     * hands over directly, and what is held here instead because the waiting is
+     * done on mWork rather than inside the queue. One, and not a list: java's
+     * waiting thread turns busy the moment it is handed a body, so a second
+     * body handed in while the first is not yet taken gets a thread of its own.
+     */
+    AutoPtr<IInterface> mHandover;
+
+    /**
      * What is kept about how it has gone, none of which is begun again by a
      * change of size or by being told to stop: the most threads it has ever
      * had at once, and how many bodies it has run.

@@ -2960,6 +2960,79 @@ TEST(ExecutorTest, WhatAHandlerThatRunsItHereIsHanded)
     }
 }
 
+/**
+ * A pool that keeps no thread hands a body to the one that is waiting for it
+ * rather than making another, which is what a cached pool is for.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17,
+ * jprobe/TPE70d.java): one body of ten milliseconds, and a hundred milliseconds
+ * later another one, leave the pool with the one thread that was made for the
+ * first - a hundred milliseconds is well inside the minute a thread is kept for
+ * - and the most it ever had was one. Three bodies handed in at once make
+ * three, and none is left after it has been told to stop.
+ */
+TEST(ExecutorTest, APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting)
+{
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewCachedThreadPool(pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    AutoPtr<Body> first = new Body(10);
+    AutoPtr<IFuture> firstFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(first).Get(), firstFuture));
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, firstFuture->Get(result));
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    Integer size = -1;
+    Integer most = -1;
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(1, size) << "the one thread it made is waiting for another body";
+    EXPECT_EQ(NOERROR, face->GetLargestPoolSize(most));
+    EXPECT_EQ(1, most);
+
+    AutoPtr<Body> second = new Body(10);
+    AutoPtr<IFuture> secondFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(second).Get(), secondFuture));
+    ASSERT_EQ(NOERROR, secondFuture->Get(result));
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(1, size) << "the body was handed to the thread that was waiting"
+            << " for it, and no other was made";
+    EXPECT_EQ(NOERROR, face->GetLargestPoolSize(most));
+    EXPECT_EQ(1, most) << "and there was never a second one";
+
+    // Three at once, and none of them can be handed to the waiting one, so
+    // three threads are made.
+    AutoPtr<Body> together[3];
+    AutoPtr<IFuture> futures[3];
+    for (Integer i = 0; i < 3; i++) {
+        together[i] = new Body(200);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(together[i]).Get(), futures[i]));
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(3, size) << "one for each body that nobody was waiting for";
+
+    for (Integer i = 0; i < 3; i++) {
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(5, Body::sRuns.load());
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
