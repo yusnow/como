@@ -31,6 +31,7 @@
  */
 
 #include "mutex.h"
+#include "comothreadstate.h"
 #include "comolog.h"
 #include <limits>
 #include <errno.h>
@@ -112,12 +113,30 @@ void Mutex::Lock()
             }
             else {
                 mNumContenders++;
-                if (futex((int32_t*)&mState, FUTEX_WAIT, 1, nullptr, nullptr, 0) != 0) {
-                    // EAGAIN and EINTR both indicate a spurious failure, try again from the beginning.
-                    // We don't use TEMP_FAILURE_RETRY so we can intentionally retry to acquire the lock.
-                    if ((errno != EAGAIN) && (errno != EINTR)) {
-                        Logger::E("Mutex", "futex wait failed: errno %d, state %d",
-                                errno, curState);
+                /**
+                 * What waits on the futex waits, and does not run: nothing of the
+                 * object graph is touched while it is asleep, so the runtime may
+                 * treat this thread the way it treats one in native code and
+                 * suspend it where it stands (see comothreadstate.h). What made
+                 * this worth saying is a monitor whose holder was here: it looked
+                 * unsuspendable, and the thread that wanted to inflate that
+                 * monitor waited out a whole suspension timeout (measured: every
+                 * one of those owners was asleep on futex_wait_queue).
+                 *
+                 * Said around the wait only, and not around the taking of the
+                 * lock: a thread that comes back out of a suspension while
+                 * holding this lock would keep whoever wants it waiting for the
+                 * one that resumes it.
+                 */
+                {
+                    ScopedComoNativeBlocking blocking;
+                    if (futex((int32_t*)&mState, FUTEX_WAIT, 1, nullptr, nullptr, 0) != 0) {
+                        // EAGAIN and EINTR both indicate a spurious failure, try again from the beginning.
+                        // We don't use TEMP_FAILURE_RETRY so we can intentionally retry to acquire the lock.
+                        if ((errno != EAGAIN) && (errno != EINTR)) {
+                            Logger::E("Mutex", "futex wait failed: errno %d, state %d",
+                                    errno, curState);
+                        }
                     }
                 }
                 mNumContenders--;

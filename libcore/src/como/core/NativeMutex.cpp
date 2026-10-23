@@ -19,6 +19,7 @@
 #include <linux/futex.h>
 #include "como/core/globals.h"
 #include "como/core/NativeMutex.h"
+#include <comothreadstate.h>
 #include "como/core/NativeThread.h"
 #include "como/core/NativeTimeUtils.h"
 #include "comolog.h"
@@ -125,12 +126,22 @@ void NativeMutex::ExclusiveLock(
                 done = mState.CompareExchangeWeakAcquire(0 /* cur_state */, 1 /* new state */);
             } else {
                 mNumContenders++;
-                if (futex(mState.Address(), FUTEX_WAIT, 1, nullptr, nullptr, 0) != 0) {
-                    // EAGAIN and EINTR both indicate a spurious failure, try
-                    // again from the beginning. We don't use TEMP_FAILURE_RETRY
-                    // so we can intentionally retry to acquire the lock.
-                    if ((errno != EAGAIN) && (errno != EINTR)) {
-                        Logger::E("NativeMutex", "futex wait failed for %s", mName.string());
+                /**
+                 * Said around the wait only (see comothreadstate.h, and the same
+                 * note in comort's Mutex::Lock): a thread asleep on this futex is
+                 * not running anything, and a monitor it holds may be inflated by
+                 * another thread only if that thread can suspend it - it could
+                 * not, and waited out a suspension timeout instead.
+                 */
+                {
+                    ScopedComoNativeBlocking blocking;
+                    if (futex(mState.Address(), FUTEX_WAIT, 1, nullptr, nullptr, 0) != 0) {
+                        // EAGAIN and EINTR both indicate a spurious failure, try
+                        // again from the beginning. We don't use TEMP_FAILURE_RETRY
+                        // so we can intentionally retry to acquire the lock.
+                        if ((errno != EAGAIN) && (errno != EINTR)) {
+                            Logger::E("NativeMutex", "futex wait failed for %s", mName.string());
+                        }
                     }
                 }
                 mNumContenders--;

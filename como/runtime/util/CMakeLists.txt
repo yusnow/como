@@ -47,6 +47,7 @@ endif()
 set(SOURCES
     comoclsobj.cpp
     comolog.cpp
+    comothreadstate.cpp
     comoobj.cpp
     comolock.cpp
     comoref.cpp
@@ -113,6 +114,7 @@ target_link_libraries(util
 COPY(util ${UTIL_SRC_DIR}/comosp.h ${INC_DIR})
 COPY(util ${UTIL_SRC_DIR}/comoclsobj.h ${INC_DIR})
 COPY(util ${UTIL_SRC_DIR}/comolog.h ${INC_DIR})
+COPY(util ${UTIL_SRC_DIR}/comothreadstate.h ${INC_DIR})
 COPY(util ${UTIL_SRC_DIR}/comoobj.h ${INC_DIR})
 COPY(util ${UTIL_SRC_DIR}/comoref.h ${INC_DIR})
 COPY(util ${UTIL_SRC_DIR}/comolock.h ${INC_DIR})

@@ -20,6 +20,7 @@
 #include "como/core/NativeMonitorPool.h"
 #include "como/core/NativeMutex.h"
 #include "como/core/NativeRuntime.h"
+#include <comothreadstate.h>
 #include "como/core/NativeThread.h"
 #include "como/core/NativeThreadList.h"
 #include "como/core/System.h"
@@ -70,6 +71,43 @@ Boolean NativeRuntime::Create()
     return true;
 }
 
+/**
+ * Said by the code that sits below this runtime - comort's sockets, whose
+ * receives park a thread for as long as the receive timeout - that the thread
+ * that calls is about to wait in a system call, and that it is back out of it.
+ *
+ * A thread in native code may be suspended where it stands, which is what lets
+ * another thread take a monitor it is holding and turn it into one that may be
+ * waited on. Without this the state of such a thread says runnable all the
+ * while it waits, it is never brought to a place where it can be suspended, and
+ * a thread that wants to inflate that monitor waits out a whole suspension
+ * timeout - ten seconds - before trying again (measured: every one of those
+ * timeouts had its owner in state 67, kRunnable, sitting in a socket).
+ */
+static thread_local Boolean sSaidBlocking = false;
+
+static void OnThreadBlockingEnter()
+{
+    NativeThread* self = NativeThread::Current();
+    if (!sSaidBlocking && (nullptr != self) && (kRunnable == self->GetState())) {
+        self->TransitionFromRunnableToSuspended(kNative);
+        sSaidBlocking = true;
+    }
+}
+
+static void OnThreadBlockingLeave()
+{
+    if (!sSaidBlocking) {
+        return;
+    }
+    sSaidBlocking = false;
+
+    NativeThread* self = NativeThread::Current();
+    if ((nullptr != self) && (kNative == self->GetState())) {
+        self->TransitionFromSuspendedToRunnable();
+    }
+}
+
 Boolean NativeRuntime::Start()
 {
     Logger::V("NativeRuntime", "Start entering");
@@ -82,6 +120,12 @@ Boolean NativeRuntime::Start()
         return false;
 
     self->TransitionFromRunnableToSuspended(kNative);
+
+    /**
+     * What waits in a socket is said to be in native code from here on (see
+     * OnThreadBlockingEnter() above).
+     */
+    SetComoThreadBlockingHooks(&OnThreadBlockingEnter, &OnThreadBlockingLeave);
 
     mStarted = true;
 

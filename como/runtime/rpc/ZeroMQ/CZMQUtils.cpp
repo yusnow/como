@@ -19,6 +19,7 @@
 #include <atomic>
 #include <dirent.h>
 #include "util/mutex.h"
+#include "util/comothreadstate.h"
 #include "mistring.h"
 #include "checksum.h"
 #include "ComoConfig.h"
@@ -760,6 +761,16 @@ static void DropStuckSocket(void *socket)
 Integer CZMQUtils::CzmqSendBuf(HANDLE hChannel, Integer eventCode, void *socket,
                                                 const void *buf, size_t bufSize)
 {
+    /**
+     * What waits inside here waits in a socket: a message that has not come
+     * yet parks this thread for as long as the receive timeout, and for the
+     * reply of a call that is being served, that is seconds. Saying so lets
+     * the runtime treat this thread the way it treats one in native code -
+     * it may be suspended there and then, and a monitor it holds may be
+     * turned into one that others wait on instead of spinning at it.
+     */
+    ScopedComoNativeBlocking blocking;
+
     if (0 == bufSize) {
         return -1;
     }
@@ -832,6 +843,16 @@ Integer CZMQUtils::CzmqSendBuf(HANDLE hChannel, Integer eventCode, void *socket,
 Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
                           void *socket, void *buf, size_t bufSize, int flags)
 {
+    /**
+     * What waits inside here waits in a socket: a message that has not come
+     * yet parks this thread for as long as the receive timeout, and for the
+     * reply of a call that is being served, that is seconds. Saying so lets
+     * the runtime treat this thread the way it treats one in native code -
+     * it may be suspended there and then, and a monitor it holds may be
+     * turned into one that others wait on instead of spinning at it.
+     */
+    ScopedComoNativeBlocking blocking;
+
     if (0 == bufSize) {
         return -1;
     }
@@ -948,6 +969,16 @@ Integer CZMQUtils::CzmqRecvBuf(HANDLE& hChannel, Integer& eventCode,
 Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
                                      void *socket, zmq_msg_t& msg, int flags)
 {
+    /**
+     * What waits inside here waits in a socket: a message that has not come
+     * yet parks this thread for as long as the receive timeout, and for the
+     * reply of a call that is being served, that is seconds. Saying so lets
+     * the runtime treat this thread the way it treats one in native code -
+     * it may be suspended there and then, and a monitor it holds may be
+     * turned into one that others wait on instead of spinning at it.
+     */
+    ScopedComoNativeBlocking blocking;
+
     int numberOfBytes;
     COMO_ZMQ_RPC_MSG_HEAD funCodeAndCRC64;
 
