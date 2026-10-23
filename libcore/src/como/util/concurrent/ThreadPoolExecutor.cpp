@@ -684,6 +684,24 @@ ECode ThreadPoolExecutor::SetCorePoolSize(
             MakeAThread(nullptr);
         }
     }
+
+    /**
+     * Fewer than it has: the ones sitting idle are woken so that they may look
+     * again and go - java interrupts the idle ones there, and a thread beyond
+     * what the pool keeps is gone at once rather than after having had nothing
+     * to do for as long as a thread is kept (measured: four kept and the kept
+     * number made two, java is left with two of them straight away, where this
+     * one kept all four for the whole hour they were kept for).
+     */
+    if (mThreadCount > mCorePoolSize) {
+        for (AutoPtr<IThread>& one : mThreads) {
+            PoolThread* mine = static_cast<PoolThread*>(one.Get());
+            if (!mine->mRunning) {
+                one->Interrupt();
+            }
+        }
+    }
+
     mWork.notify_all();
     return NOERROR;
 }
@@ -708,6 +726,18 @@ ECode ThreadPoolExecutor::SetMaximumPoolSize(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mMaximumPoolSize = size;
+
+    // Fewer than it has: the idle ones are woken to look again and go, the
+    // same way java's setMaximumPoolSize() interrupts them.
+    if (mThreadCount > mMaximumPoolSize) {
+        for (AutoPtr<IThread>& one : mThreads) {
+            PoolThread* mine = static_cast<PoolThread*>(one.Get());
+            if (!mine->mRunning) {
+                one->Interrupt();
+            }
+        }
+    }
+
     mWork.notify_all();
     return NOERROR;
 }
@@ -971,7 +1001,7 @@ void ThreadPoolExecutor::Work(
              * thread runs next, which never asked to be interrupted. java's
              * own getTask() is woken the same way, and clears it the same way.
              */
-            (void)Thread::Interrupted();
+            Boolean roused = Thread::Interrupted();
 
             std::unique_lock<std::mutex> guard(mMutex);
 
@@ -1022,8 +1052,19 @@ void ThreadPoolExecutor::Work(
             // a time of nothing and is answered at once.
             Boolean mayBeLetGo = (mThreadCount > mCorePoolSize)
                     || mAllowCoreThreadTimeOut;
-            Boolean waitedLongEnough = mayBeLetGo;
-            if (mayBeLetGo && mKeepAliveNanos > 0) {
+
+            /**
+             * Woken by an interrupt, and there is nothing for it: a thread the
+             * pool no longer keeps is let go there and then. What wakes the
+             * idle ones is either a stop (see Shutdown()) or the pool being
+             * made to keep fewer (see SetCorePoolSize()), and java's getTask()
+             * comes out of its wait on an interrupt the same way - what it
+             * caught sets timedOut, and a thread beyond what the pool keeps is
+             * gone on its next turn round the loop instead of after having had
+             * nothing to do for as long as a thread is kept.
+             */
+            Boolean waitedLongEnough = mayBeLetGo && roused;
+            if (!waitedLongEnough && mayBeLetGo && mKeepAliveNanos > 0) {
                 waitedLongEnough = (std::cv_status::timeout == mWork.wait_for(
                         guard, std::chrono::nanoseconds(mKeepAliveNanos)));
             }

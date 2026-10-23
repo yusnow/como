@@ -1457,6 +1457,56 @@ TEST(ExecutorTest, AStopThatMayInterruptEndsWhatIsRunning)
 }
 
 /**
+ * The number it keeps made smaller: the threads that are idle go there and
+ * then, and not after having had nothing to do for as long as a thread is kept.
+ * Java wakes them (setCorePoolSize() interrupts the idle ones) and lets go of
+ * the ones now beyond what the pool keeps as they come round again (measured:
+ * four kept, the kept number made two, java is left with two straight away).
+ */
+TEST(ExecutorTest, ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps)
+{
+    const Integer KEPT = 4;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(KEPT, KEPT, 3600000,
+            NewMilliseconds(), queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[KEPT];
+    AutoPtr<IFuture> futures[KEPT];
+    for (Integer i = 0; i < KEPT; i++) {
+        bodies[i] = new Body(10);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < KEPT; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(KEPT, Body::sRuns.load());
+    EXPECT_EQ(KEPT, WaitedForThisManyThreads(face, KEPT));
+
+    ASSERT_EQ(NOERROR, face->SetCorePoolSize(2));
+
+    /**
+     * Straight away: what is being asked is that the two no longer kept have
+     * gone, and the hour they are kept for is far longer than this waits.
+     */
+    EXPECT_EQ(2, WaitedForThisManyThreads(face, 2))
+            << "a thread beyond what the pool keeps goes as soon as it is"
+            << " woken, and not when the time it is kept runs out";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
  * A most that is never reached while the queue has room: more threads than the
  * pool keeps are made only when there is nowhere left to put the body. An
  * endless queue always has room, so a pool made with one runs with the threads
