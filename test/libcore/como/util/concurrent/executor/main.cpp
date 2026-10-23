@@ -3033,6 +3033,119 @@ TEST(ExecutorTest, APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting)
     EXPECT_TRUE(terminated);
 }
 
+/**
+ * Many threads handing bodies in at once to a pool that keeps no thread: every
+ * body is run once, and none is lost on the way to a thread.
+ *
+ * This is the pool whose queue takes nothing in unless a thread is waiting, so
+ * what is handed in goes one of two ways - to a thread that is waiting, or to a
+ * thread made for it - and the way the first one is chosen is the place a body
+ * could be dropped. java loses none either: eight threads handing in fifty
+ * bodies each is four hundred run.
+ */
+TEST(ExecutorTest, ACachedPoolLosesNothingWhenManyThreadsHandThingsIn)
+{
+    const Integer THREADS = 8;
+    const Integer EACH = 50;
+
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewCachedThreadPool(pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    // One body each, so that no two threads of the test share one.
+    AutoPtr<Body> bodies[THREADS * EACH];
+    for (Integer i = 0; i < THREADS * EACH; i++) {
+        bodies[i] = new Body(0);
+    }
+
+    std::thread* givers[THREADS];
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t] = new std::thread([pool, &bodies, t, EACH]() {
+            for (Integer i = 0; i < EACH; i++) {
+                AutoPtr<IFuture> future;
+                if (FAILED(pool->Submit(
+                        ObjectOf(bodies[t * EACH + i]).Get(), future))) {
+                    continue;
+                }
+                AutoPtr<IInterface> result;
+                future->Get(result);
+            }
+        });
+    }
+    for (Integer t = 0; t < THREADS; t++) {
+        givers[t]->join();
+        delete givers[t];
+    }
+
+    EXPECT_EQ(THREADS * EACH, Body::sRuns.load()) << "no body was lost";
+    EXPECT_EQ(0, Body::sInside.load());
+    EXPECT_EQ(THREADS * EACH, WaitedForThisManyRun(face, THREADS * EACH));
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A body handed to a thread that is waiting for one is run even when the pool
+ * is told to stop right afterwards: it was taken in before the stop, and what
+ * was taken in is run - which is what shutdown does with what is waiting in a
+ * queue too.
+ *
+ * java makes no difference between the two: a body is handed to a waiting
+ * thread or put in the queue, and either way shutdown lets it finish. Here the
+ * body waits in the pool's own hand-over place for a moment, so no thread may go
+ * while there is one there.
+ */
+TEST(ExecutorTest, ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce)
+{
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewCachedThreadPool(pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    // One body first, so that the pool has a thread with nothing to do.
+    AutoPtr<Body> first = new Body(0);
+    AutoPtr<IFuture> firstFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(first).Get(), firstFuture));
+    AutoPtr<IInterface> result;
+    ASSERT_EQ(NOERROR, firstFuture->Get(result));
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    AutoPtr<Body> waiting = new Body(0);
+    AutoPtr<IFuture> waitingFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(waiting).Get(), waitingFuture));
+
+    // Told to stop with the body not yet taken by the thread it was handed to.
+    ASSERT_EQ(NOERROR, pool->Shutdown());
+
+    // Waited for with a stretch of time in hand, and not for ever: if the body
+    // were dropped by the stop this is answered as a time that ran out rather
+    // than left hanging, which is what a test that failed here would otherwise
+    // do (the pool's own threads are waited for when the pool is let go of).
+    EXPECT_EQ(NOERROR, waitingFuture->Get(5000, NewMilliseconds(), result))
+            << "a body taken in before the stop is run";
+    EXPECT_EQ(2, Body::sRuns.load());
+
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
