@@ -1058,6 +1058,51 @@ static Integer WaitedForThisManyBusy(
     return busy;
 }
 
+/**
+ * Waits for how many bodies a pool says it has run to come to wanted, and
+ * answers what it came to. A thread counts a body once the body is over, and
+ * the body is over - and the future that stands for it has answered - before
+ * the thread gets round to counting it, so a count taken the moment a future
+ * answers is not an answer to how many have been counted. java counts them in
+ * the same order, in a finally that runs after the body (and after the future
+ * of the body has been marked over).
+ */
+static Long WaitedForThisManyRun(
+    /* [in] */ IThreadPoolExecutor* face,
+    /* [in] */ Long wanted)
+{
+    Long done = -1;
+    for (Integer tries = 0; tries < 2000; tries++) {
+        if (SUCCEEDED(face->GetCompletedTaskCount(done)) && done == wanted) {
+            return done;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    face->GetCompletedTaskCount(done);
+    return done;
+}
+
+/**
+ * Waits for a pool's queue to hold wanted bodies, and answers how many it
+ * holds now.
+ */
+static Integer WaitedForThisManyWaiting(
+    /* [in] */ IThreadPoolExecutor* face,
+    /* [in] */ Integer wanted)
+{
+    Integer waiting = -1;
+    for (Integer tries = 0; tries < 2000; tries++) {
+        AutoPtr<IBlockingQueue> queue;
+        if (SUCCEEDED(face->GetQueue(queue)) && nullptr != queue.Get()
+                && SUCCEEDED(ICollection::Probe(queue)->GetSize(waiting))
+                && waiting == wanted) {
+            return waiting;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return waiting;
+}
+
 //-------------------------------------------------------------------------
 
 /**
@@ -1126,8 +1171,8 @@ TEST(ExecutorTest, WhatAPoolSaysAboutItself)
         ASSERT_EQ(NOERROR, futures[i]->Get(result));
     }
     EXPECT_EQ(4, Body::sRuns.load());
-    EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
-    EXPECT_EQ(4, done);
+    EXPECT_EQ(4, WaitedForThisManyRun(face, 4))
+            << "a body is counted once it is over, and not before";
     EXPECT_EQ(NOERROR, face->GetActiveCount(busy));
     EXPECT_EQ(0, busy);
     EXPECT_EQ(NOERROR, face->GetLargestPoolSize(largest));
@@ -1153,14 +1198,29 @@ TEST(ExecutorTest, WhatIsRefusedWhenItsSizeIsChanged)
     ASSERT_NE(nullptr, face.Get());
 
     EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetCorePoolSize(-1));
-    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetCorePoolSize(4))
-            << "more than it may make";
     EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(0));
     EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(-3));
     EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, face->SetMaximumPoolSize(1))
             << "fewer than it keeps";
 
+    /**
+     * More than it may make is taken, and the most is left as it was. This is
+     * what Android's own java.util.concurrent does and what the upstream JDK
+     * does not: Android reverted that refusal (see the "Android-changed" note
+     * above setCorePoolSize in its ThreadPoolExecutor.java) because a commonly
+     * used library sets the number it keeps before the most it may make. What
+     * this one is a counterpart of is the Android class.
+     */
     Integer size = -1;
+    EXPECT_EQ(NOERROR, face->SetCorePoolSize(4)) << "more than it may make";
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(size));
+    EXPECT_EQ(4, size);
+    EXPECT_EQ(NOERROR, face->GetMaximumPoolSize(size));
+    EXPECT_EQ(2, size) << "the most is left as it was";
+    EXPECT_EQ(NOERROR, face->SetCorePoolSize(2));
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(size));
+    EXPECT_EQ(2, size);
+
     EXPECT_EQ(NOERROR, face->SetCorePoolSize(1));
     EXPECT_EQ(NOERROR, face->GetCorePoolSize(size));
     EXPECT_EQ(1, size);
@@ -1457,11 +1517,21 @@ TEST(ExecutorTest, AStopThatMayInterruptEndsWhatIsRunning)
 }
 
 /**
- * The number it keeps made smaller: the threads that are idle go there and
- * then, and not after having had nothing to do for as long as a thread is kept.
- * Java wakes them (setCorePoolSize() interrupts the idle ones) and lets go of
- * the ones now beyond what the pool keeps as they come round again (measured:
- * four kept, the kept number made two, java is left with two straight away).
+ * The number it keeps made smaller: the threads that are idle are woken, and
+ * the ones now beyond what the pool keeps go when the time a thread is kept
+ * has run out - and not before.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17): four threads
+ * kept for a minute, the kept number made two, is still four a second later,
+ * and four a second and a third later; with the time a thread is kept made a
+ * tenth of a second, the same pool is left with two within three hundred
+ * milliseconds. What setCorePoolSize() does is interrupt the idle ones - it
+ * does not let them go: each of them comes round, finds itself beyond the
+ * number the pool keeps, and waits out the time a thread is kept.
+ *
+ * (This was written the other way round, on a measurement that is not
+ * repeatable: a pool whose threads are kept for an hour does not drop to the
+ * new number at once, and a test that says it does is a test of nothing.)
  */
 TEST(ExecutorTest, ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps)
 {
@@ -1469,7 +1539,7 @@ TEST(ExecutorTest, ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps)
     AutoPtr<IBlockingQueue> queue;
     CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
     AutoPtr<IExecutorService> pool;
-    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(KEPT, KEPT, 3600000,
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(KEPT, KEPT, 1000,
             NewMilliseconds(), queue, IID_IExecutorService, (IInterface**)&pool));
     AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
     ASSERT_NE(nullptr, face.Get());
@@ -1492,13 +1562,16 @@ TEST(ExecutorTest, ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps)
 
     ASSERT_EQ(NOERROR, face->SetCorePoolSize(2));
 
-    /**
-     * Straight away: what is being asked is that the two no longer kept have
-     * gone, and the hour they are kept for is far longer than this waits.
-     */
+    // Not at once: a tenth of a second is less than the second a thread is
+    // kept for, so all four are still there.
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(KEPT, size) << "a thread beyond what the pool keeps waits out the"
+            << " time a thread is kept, and does not go the moment it is woken";
+
     EXPECT_EQ(2, WaitedForThisManyThreads(face, 2))
-            << "a thread beyond what the pool keeps goes as soon as it is"
-            << " woken, and not when the time it is kept runs out";
+            << "and then it goes, when the time it is kept has run out";
 
     EXPECT_EQ(NOERROR, pool->Shutdown());
     Boolean terminated = false;
@@ -2483,6 +2556,255 @@ TEST(ExecutorTest, WhatTheOtherHandlersDoOnceItHasBeenToldToStop)
         EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
         EXPECT_TRUE(terminated);
     }
+}
+
+/**
+ * A thread beyond the ones a pool keeps, when the time a thread is kept is
+ * nothing: it goes as soon as it has nothing to do, and the pool sits with the
+ * threads it keeps and no more.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17): a pool that
+ * keeps one and may make four, with room for one body in its queue, given four
+ * bodies each busy for a hundred and fifty milliseconds, is left with the one
+ * thread it keeps once they are over - a time of nothing is asked of the queue
+ * at once and answered at once, so there is nothing for the other two to wait
+ * for. (The three threads it may make beyond the one it keeps are made only
+ * when the queue has no room, which is why there are three of them and not
+ * four.)
+ *
+ * This one was found spinning: with no time to wait for, a thread considered
+ * for being let go took neither of the two waits and went round the loop
+ * again, so it never left and never stopped asking - two threads at a hundred
+ * percent for as long as the pool was there, and a pool that never came back
+ * to the number of threads it keeps.
+ */
+TEST(ExecutorTest, AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo)
+{
+    const Integer FEW = 4;
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, FEW, 0, NewMilliseconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[FEW];
+    AutoPtr<IFuture> futures[FEW];
+    for (Integer i = 0; i < FEW; i++) {
+        bodies[i] = new Body(150);
+        ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    for (Integer i = 0; i < FEW; i++) {
+        AutoPtr<IInterface> result;
+        ASSERT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(FEW, Body::sRuns.load());
+    EXPECT_EQ(FEW, WaitedForThisManyRun(face, FEW));
+
+    EXPECT_EQ(1, WaitedForThisManyThreads(face, 1))
+            << "a time of nothing keeps none of the ones beyond the ones it keeps";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A number kept made bigger while one body waits: one thread is made for that
+ * body, and not one for each of the threads the pool now keeps.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17): a pool that
+ * keeps one and may make four, with one body running and one waiting, whose
+ * kept number is made four, is left with two threads - the one that was there
+ * and one more, for the one body waiting. java makes min(delta, queue.size())
+ * of them, which is what its own comment calls a heuristic ("we don't really
+ * know how many new threads are needed").
+ */
+TEST(ExecutorTest, ABiggerKeptNumberMakesAThreadOnlyForEachWaitingBody)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 4, 60, seconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    std::atomic<Integer> runs(0);
+    AutoPtr<Counted> waiting = new Counted(&runs);
+    AutoPtr<IFuture> waitingFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(waiting).Get(), waitingFuture));
+    EXPECT_EQ(1, WaitedForThisManyWaiting(face, 1));
+
+    ASSERT_EQ(NOERROR, face->SetCorePoolSize(4));
+
+    // One thread for the one body waiting: the kept number is four, but there
+    // is work for one thread and no more.
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, face->GetPoolSize(size));
+    EXPECT_EQ(2, size) << "a thread for each body waiting, and not for each"
+            << " thread the pool now keeps";
+
+    HeldBody::LetGo();
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(NOERROR, waitingFuture->Get(result));
+    EXPECT_EQ(1, runs.load());
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A body that was stopped while it waited is counted as one the pool has run,
+ * once a thread has taken it out of the queue: what java counts is the taking,
+ * not the running.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17): a pool of one
+ * thread, with one body running and one stopped before it was run, answers two
+ * when asked how many bodies it has run, once the thread has taken the stopped
+ * one out of the queue - a thread adds to its own count in a finally that runs
+ * whether or not the body was still there to be run. The body itself is not
+ * run, and its future says it was stopped.
+ */
+TEST(ExecutorTest, ABodyStoppedWhileItWaitedIsCountedWhenAThreadTakesIt)
+{
+    HeldBody::BeginAgain();
+
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    Body::sRuns = 0;
+    AutoPtr<Body> body = new Body();
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
+    EXPECT_EQ(1, WaitedForThisManyWaiting(face, 1));
+
+    Boolean cancelled = false;
+    EXPECT_EQ(NOERROR, future->Cancel(false, &cancelled));
+    EXPECT_TRUE(cancelled);
+
+    Long done = -1;
+    EXPECT_EQ(NOERROR, face->GetCompletedTaskCount(done));
+    EXPECT_EQ(0, done) << "nothing has been taken out of the queue yet";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(2, WaitedForThisManyRun(face, 2))
+            << "the stopped body is counted when a thread takes it";
+    EXPECT_EQ(0, Body::sRuns.load()) << "and is not run";
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, future->Get(result))
+            << "its future says it was stopped";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * The number it keeps made bigger than the most it may make: the threads it is
+ * told it keeps are made all the same, and the most is not what they are
+ * counted against.
+ *
+ * The counterpart here is Android's own java.util.concurrent, which takes such
+ * a number (see WhatIsRefusedWhenItsSizeIsChanged) and then counts the threads
+ * it makes against the number it keeps when the thread is a kept one:
+ * addWorker() asks "wc >= (core ? corePoolSize : maximumPoolSize)". So a pool
+ * that keeps four and may make two makes four where a thread is made for a body
+ * or beforehand - and then the ones beyond the most are let go again, which is
+ * the other half of the same rule ("wc > maximumPoolSize" sends a thread with
+ * nothing to do away at once).
+ */
+TEST(ExecutorTest, AKeptNumberAboveTheMostStillMakesItsThreads)
+{
+    const Integer KEPT = 4;
+
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 2, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    ASSERT_EQ(NOERROR, face->SetCorePoolSize(KEPT));
+
+    // Threads made beforehand: one for each thread it keeps, and not one for
+    // each it may make - what prestartAllCoreThreads() asks for is the number
+    // the pool keeps. The ones that are beyond the most it may make are then
+    // let go at once, since a thread beyond the most goes as soon as it has
+    // nothing to do (java asks the same in getTask(): "wc > maximumPoolSize"),
+    // so the pool settles back to the most.
+    Integer started = -1;
+    EXPECT_EQ(NOERROR, face->PrestartAllCoreThreads(&started));
+    EXPECT_EQ(KEPT, started) << "one for each thread it keeps";
+    EXPECT_EQ(2, WaitedForThisManyThreads(face, 2))
+            << "and the ones beyond the most are let go at once";
+
+    AutoPtr<IInterface> result;
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    // And a body handed in makes a kept thread the same way: three bodies, and
+    // three threads, while the most it may make is the smaller number.
+    AutoPtr<IBlockingQueue> second;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&second);
+    AutoPtr<IExecutorService> other;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 2, 60, seconds(), second,
+            IID_IExecutorService, (IInterface**)&other));
+    AutoPtr<IThreadPoolExecutor> otherFace = IThreadPoolExecutor::Probe(other);
+    ASSERT_NE(nullptr, otherFace.Get());
+    ASSERT_EQ(NOERROR, otherFace->SetCorePoolSize(KEPT));
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+    AutoPtr<Body> bodies[3];
+    AutoPtr<IFuture> futures[3];
+    for (Integer i = 0; i < 3; i++) {
+        bodies[i] = new Body(500);
+        ASSERT_EQ(NOERROR, other->Submit(ObjectOf(bodies[i]).Get(), futures[i]));
+    }
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, otherFace->GetPoolSize(size));
+    EXPECT_EQ(3, size) << "a kept thread for each body handed in, and not the"
+            << " most it may make";
+
+    for (Integer i = 0; i < 3; i++) {
+        EXPECT_EQ(NOERROR, futures[i]->Get(result));
+    }
+    EXPECT_EQ(3, Body::sRuns.load());
+
+    EXPECT_EQ(NOERROR, other->Shutdown());
+    EXPECT_EQ(NOERROR, other->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
 }
 
 ECode Main(Array<String>& args)

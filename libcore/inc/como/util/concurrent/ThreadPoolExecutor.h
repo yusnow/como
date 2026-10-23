@@ -92,8 +92,10 @@ public:
      * and once only: a body that was stopped is not run.
      *
      * Answered through ran as to whether the body was run: a body that was
-     * stopped before its turn came is not, and is not counted as one the pool
-     * has run.
+     * stopped before its turn came is not. What the pool counts is the taking
+     * of a body out of the queue and not the running of it, which is what java
+     * counts - a thread adds to its own count in a finally that runs either
+     * way (see Work()).
      */
     ECode Run(
         /* [out] */ Boolean* ran = nullptr);

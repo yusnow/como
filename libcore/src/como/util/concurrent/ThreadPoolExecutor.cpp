@@ -666,22 +666,53 @@ ECode ThreadPoolExecutor::GetCorePoolSize(
 ECode ThreadPoolExecutor::SetCorePoolSize(
     /* [in] */ Integer size)
 {
+    /**
+     * Only a negative number is refused. A number more than the most it may
+     * make is taken, and the most is left as it was, which is what Android's
+     * own java.util.concurrent does: it reverted the refusal the upstream JDK
+     * has here, because a commonly used library calls setCorePoolSize(N) and
+     * then setMaximumPoolSize(N). The note is written above setCorePoolSize in
+     * libcore/ojluni/src/main/java/java/util/concurrent/ThreadPoolExecutor.java
+     * ("Android-changed: Reverted code that threw an IAE ..."). The threads it
+     * makes are then counted against the number it keeps and not against the
+     * most, there as here: addWorker() puts the number it keeps in front of the
+     * most when it is asked to make a kept thread.
+     */
     if (size < 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     std::unique_lock<std::mutex> guard(mMutex);
-    if (size > mMaximumPoolSize) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
-    }
+    Integer delta = size - mCorePoolSize;
     mCorePoolSize = size;
 
     // More than it kept before, and work already waiting for a thread: a
     // thread is made for it now rather than left to wait for the next body
-    // handed in.
-    if (WorkIsWaiting()) {
-        while (mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
-            MakeAThread(nullptr);
+    // handed in - one for each body that is waiting, and no more, which is what
+    // java prestarts (setCorePoolSize() makes min(delta, workQueue.size()) of
+    // them, and stops as soon as the queue runs out). Making as many as the new
+    // number it keeps would leave threads with nothing to do for as long as a
+    // thread is kept (measured on linux x64, OpenJDK 17: one body waiting and
+    // the kept number made four, java is left with two threads).
+    if (delta > 0) {
+        Integer waiting = 0;
+        ICollection::Probe(mWorkQueue)->GetSize(waiting);
+        Integer left = (delta < waiting) ? delta : waiting;
+        while (left > 0) {
+            // Counted against the number it keeps, and not against the most it
+            // may make: java's addWorker(null, true) knows only the first of
+            // the two, and the number it keeps may be the larger one (see
+            // SetCorePoolSize()).
+            if (mThreadCount >= mCorePoolSize) {
+                break;
+            }
+            if (!MakeAThread(nullptr)) {
+                break;
+            }
+            left--;
+            if (!WorkIsWaiting()) {
+                break;
+            }
         }
     }
 
@@ -840,7 +871,11 @@ ECode ThreadPoolExecutor::PrestartCoreThread(
 {
     std::unique_lock<std::mutex> guard(mMutex);
     Boolean made = false;
-    if (!mShutdown && mThreadCount < mCorePoolSize && mThreadCount < mMaximumPoolSize) {
+    // Counted against the number it keeps only, which is what java asks
+    // (prestartCoreThread() asks addWorker(null, true), and that one knows only
+    // that number). The most it may make is the smaller of the two when the one
+    // it keeps has been made bigger than it.
+    if (!mShutdown && mThreadCount < mCorePoolSize) {
         MakeAThread(nullptr);
         made = true;
     }
@@ -855,8 +890,7 @@ ECode ThreadPoolExecutor::PrestartAllCoreThreads(
 {
     std::unique_lock<std::mutex> guard(mMutex);
     Integer made = 0;
-    while (!mShutdown && mThreadCount < mCorePoolSize
-            && mThreadCount < mMaximumPoolSize) {
+    while (!mShutdown && mThreadCount < mCorePoolSize) {
         MakeAThread(nullptr);
         made++;
     }
@@ -986,6 +1020,13 @@ void ThreadPoolExecutor::Work(
      */
     AutoPtr<IInterface> head = firstTask;
 
+    /**
+     * Whether the last wait came to nothing: a thread that has had nothing to
+     * do for as long as a thread is kept. java keeps it across the turns of its
+     * getTask() the same way, and forgets it as soon as there is a body to run.
+     */
+    Boolean timedOut = false;
+
     while (true) {
         if (nullptr == head) {
             IQueue::Probe(mWorkQueue)->Poll(head);
@@ -993,15 +1034,15 @@ void ThreadPoolExecutor::Work(
 
         if (nullptr == head) {
             /**
-             * An interrupt that ended the wait for a body is used up here: it
-             * was meant for this thread sitting idle (a stop that wakes the
-             * ones that are not running anything, see Shutdown()), and what it
-             * would otherwise do is make the next wait answer at once - a
-             * thread that spins - or, worse, be handed on to whatever body this
-             * thread runs next, which never asked to be interrupted. java's
-             * own getTask() is woken the same way, and clears it the same way.
+             * An interrupt that came to this thread while it sat idle is used
+             * up here: it was meant for a thread with nothing to do (a stop
+             * that wakes the ones that are not running anything, see
+             * Shutdown()), and what it would otherwise do is stand through the
+             * body this thread runs next, which never asked to be interrupted.
+             * java's own getTask() takes it for what it is and asks the queue
+             * again, and clears it the same way.
              */
-            Boolean roused = Thread::Interrupted();
+            Thread::Interrupted();
 
             std::unique_lock<std::mutex> guard(mMutex);
 
@@ -1043,51 +1084,54 @@ void ThreadPoolExecutor::Work(
                 continue;
             }
 
-            // A thread beyond the ones the pool keeps is let go when it has
-            // had nothing to do for as long as it is kept, and so is one of
-            // the ones it keeps when it has been told that they may be let go
-            // too. A time of nothing is no time to wait: such a one is asked
-            // again there and then and let go at once when there is still
-            // nothing for it, which is what java does - it asks the queue with
-            // a time of nothing and is answered at once.
+            /**
+             * What java decides at the top of every turn round its getTask():
+             * a thread that has waited out the time a thread is kept, and is
+             * beyond the ones the pool keeps (or whose kept ones may be let go
+             * too), goes. Each one decides for itself, with the count as it
+             * stands at that moment, so a pool made to keep fewer of them is
+             * left with the number it keeps and not with none of them - four
+             * threads kept for a minute, the kept number made two, is still
+             * four a second later, and two once the minute has run out
+             * (measured on linux x64, OpenJDK 17).
+             *
+             * A time of nothing is no time to wait: java asks the queue with a
+             * time of nothing and is answered at once, so such a one goes on
+             * its next turn, there and then (measured on the same machine: a
+             * pool that keeps one and may make four, with room for one body in
+             * its queue, is left with the one thread it keeps once the bodies
+             * are over). Waiting for nothing at all was a spin here: neither of
+             * the two waits was taken, so the thread went round the loop again
+             * for as long as the pool was there.
+             */
             Boolean mayBeLetGo = (mThreadCount > mCorePoolSize)
                     || mAllowCoreThreadTimeOut;
-
-            /**
-             * Woken by an interrupt, and there is nothing for it: a thread the
-             * pool no longer keeps is let go there and then. What wakes the
-             * idle ones is either a stop (see Shutdown()) or the pool being
-             * made to keep fewer (see SetCorePoolSize()), and java's getTask()
-             * comes out of its wait on an interrupt the same way - what it
-             * caught sets timedOut, and a thread beyond what the pool keeps is
-             * gone on its next turn round the loop instead of after having had
-             * nothing to do for as long as a thread is kept.
-             */
-            Boolean waitedLongEnough = mayBeLetGo && roused;
-            if (!waitedLongEnough && mayBeLetGo && mKeepAliveNanos > 0) {
-                waitedLongEnough = (std::cv_status::timeout == mWork.wait_for(
-                        guard, std::chrono::nanoseconds(mKeepAliveNanos)));
+            if (mayBeLetGo && timedOut) {
+                mThreadCount--;
+                LetGoOf(mine);
+                mFinished.notify_all();
+                return;
             }
-            else if (!mayBeLetGo) {
+
+            if (!mayBeLetGo) {
+                timedOut = false;
                 mWork.wait(guard);
             }
-
-            if (waitedLongEnough) {
-                AutoPtr<IInterface> again;
-                IQueue::Probe(mWorkQueue)->Poll(again);
-                if (nullptr == again) {
-                    mThreadCount--;
-                    LetGoOf(mine);
-                    mFinished.notify_all();
-                    return;
-                }
-                head = again;
+            else if (mKeepAliveNanos <= 0) {
+                timedOut = true;
+            }
+            else {
+                timedOut = (std::cv_status::timeout == mWork.wait_for(
+                        guard, std::chrono::nanoseconds(mKeepAliveNanos)));
             }
 
             if (nullptr == head) {
                 continue;
             }
         }
+
+        // There is a body to run: what was waited out is over and done with.
+        timedOut = false;
 
         FutureTask* task = static_cast<FutureTask*>(IFuture::Probe(head));
         if (nullptr == task) {
@@ -1106,16 +1150,20 @@ void ThreadPoolExecutor::Work(
          * while it was being started would find nobody to interrupt.
          */
         task->SetRunner(mine);
-        Boolean ran = false;
-        task->Run(&ran);
+        task->Run(nullptr);
         task->SetRunner(nullptr);
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount--;
             mine->mRunning = false;
-            if (ran) {
-                mCompletedTasks++;
-            }
+            /**
+             * Counted whether or not the body was still there to be run, which
+             * is what java counts: a thread adds to its own count for every body
+             * it takes out of the queue, in a finally that runs even when the
+             * body had been stopped while it waited
+             * (ThreadPoolExecutor.runWorker()).
+             */
+            mCompletedTasks++;
         }
 
         /**

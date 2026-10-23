@@ -58,12 +58,18 @@ interface IThreadPoolExecutor
     /**
      * Sets how many threads this one keeps. Setting it to fewer than it has
      * now does not send a thread away there and then: one that has nothing to
-     * do is let go the next time it finds itself with nothing to do, and one
-     * that is busy is left to finish. Setting it to more lets it make threads
-     * for work that is already waiting.
+     * do is let go when the time a thread is kept has run out, and one that is
+     * busy is left to finish. Setting it to more lets it make threads for work
+     * that is already waiting - one for each body waiting, and no more.
      *
-     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when size is negative
-     * or more than the most this one may make.
+     * A number more than the most this one may make is taken, and leaves the
+     * most as it was; only a negative number is refused, which is what Android's
+     * own java.util.concurrent does (its setCorePoolSize carries an
+     * "Android-changed" note saying the refusal the upstream JDK has there was
+     * reverted, because a commonly used library sets the number it keeps before
+     * the most it may make).
+     *
+     * Returns como::core::E_ILLEGAL_ARGUMENT_EXCEPTION when size is negative.
      */
     SetCorePoolSize(
         [in] Integer size);
