@@ -54,10 +54,18 @@ public:
     // the thread terminating. Note that as thread ids are recycled this may not suspend the
     // expected thread, that may be terminating. If the suspension times out then *timeout is set to
     // true.
+    /**
+     * A timeout of nothing is the one this list keeps its threads by (ten
+     * seconds). A caller that is asking because it wants to look at a lock the
+     * thread holds, and that can come back and ask again, passes something
+     * short instead: waiting ten seconds for a thread that is sitting in a
+     * syscall is ten seconds nobody gets back.
+     */
     NativeThread* SuspendThreadByThreadId(
         /* [in] */ uint32_t threadId,
         /* [in] */ Boolean debugSuspension,
-        /* [out] */ Boolean* timedOut);
+        /* [out] */ Boolean* timedOut,
+        /* [in] */ uint64_t timeoutNs = 0);
 
     // Find an existing thread (or self) by its thread id (not tid).
     NativeThread* FindThreadByThreadId(

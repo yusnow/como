@@ -20,6 +20,7 @@
 #include "como/core/NativeMutex.h"
 #include "como/core/NativeObject.h"
 #include "como/core/NativeThreadList.h"
+#include "como/core/NativeTimeUtils.h"
 #include <comolog.h>
 #include <cstdio>
 #include <cstdlib>
@@ -684,7 +685,7 @@ void NativeMonitor::Inflate(
     }
 }
 
-void NativeMonitor::InflateThinLocked(
+Boolean NativeMonitor::InflateThinLocked(
     /* [in] */ NativeThread* self,
     /* [in] */ NativeObject* obj,
     /* [in] */ NativeLockWord lockWord)
@@ -694,13 +695,27 @@ void NativeMonitor::InflateThinLocked(
     if (ownerThreadId == self->GetThreadId()) {
         // We own the monitor, we can easily inflate it.
         Inflate(self, self, obj);
+        return true;
     } else {
         NativeThreadList* threadList = NativeRuntime::Current()->GetThreadList();
         // Suspend the owner, inflate. First change to blocked and give up mutator_lock_.
         self->SetMonitorEnterObject(obj);
         Boolean timedOut;
         self->TransitionFromRunnableToSuspended(kBlocked);
-        NativeThread* owner = threadList->SuspendThreadByThreadId(ownerThreadId, false, &timedOut);
+        /**
+         * A short time is waited for, and not the ten seconds a thread is kept
+         * for: what is being waited for is a lock, and a caller that cannot get
+         * it comes back and asks again. The thread that holds it may be in the
+         * middle of a native call - a queue, a socket, a mutex of the platform -
+         * where it is not at a place it can be suspended, and its state says
+         * kRunnable all the while (measured: every suspension that timed out in
+         * the stress had an owner in state 67, kRunnable, blocked in a
+         * syscall). Ten seconds spent on that is ten seconds of the caller's
+         * life, and it ends where it started: the lock is still thin, the owner
+         * still holds it, and the caller tries again.
+         */
+        NativeThread* owner = threadList->SuspendThreadByThreadId(ownerThreadId,
+                                    false, &timedOut, 2ULL * 1000 * 1000);
         self->TransitionFromSuspendedToRunnable();
         if (nullptr != owner) {
             // We succeeded in suspending the thread, check the lock's status didn't change.
@@ -711,8 +726,11 @@ void NativeMonitor::InflateThinLocked(
                 Inflate(self, owner, obj);
             }
             threadList->Resume(owner, false);
+            self->SetMonitorEnterObject(nullptr);
+            return true;
         }
         self->SetMonitorEnterObject(nullptr);
+        return false;
     }
 }
 
@@ -767,7 +785,7 @@ ECode NativeMonitor::MonitorEnter(
                         return NOERROR;
                     } else {
                         // We'd overflow the recursion count, so inflate the monitor.
-                        InflateThinLocked(self, obj, lockWord);
+                        (void)InflateThinLocked(self, obj, lockWord);
                     }
                 }
                 else {
@@ -791,7 +809,16 @@ ECode NativeMonitor::MonitorEnter(
                         contentionCount = 0;
                         // No ordering required for initial lockword read. Install rereads it
                         // anyway.
-                        InflateThinLocked(self, obj, lockWord);
+                        /**
+                         * What is answered is whether the lock was made fat. When
+                         * the one holding it cannot be brought to a place where it
+                         * can be suspended - it is inside a native call, see
+                         * InflateThinLocked() - nothing is waited for beyond the
+                         * short window that was asked for, and the loop comes
+                         * back round: the lock word is read again, and the day the
+                         * owner comes out of its call the lock is taken here.
+                         */
+                        (void)InflateThinLocked(self, obj, lockWord);
                     }
                 }
                 continue;  // Start from the beginning.

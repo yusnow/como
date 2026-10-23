@@ -74,7 +74,7 @@ public:
     MonitorId GetMonitorId() const;
 
     // Inflate the lock on obj. May fail to inflate for spurious reasons, always re-check.
-    static void InflateThinLocked(
+    static Boolean InflateThinLocked(
         /* [in] */ NativeThread* self,
         /* [in] */ NativeObject* obj,
         /* [in] */ NativeLockWord lockWord);
