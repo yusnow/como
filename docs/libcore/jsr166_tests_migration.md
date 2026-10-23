@@ -1254,17 +1254,20 @@ double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没�
   `testSetThreadFactoryNull`、`testFailingThreadFactory`、
   `testConstructorNullPointerException3` / `8`（造池不收线程工厂；这一边要换工厂得另有入口）、
   `testConstructorNullPointerException5` / `7`（不收拒绝处理器，默认是 Abort）、
-  `testIsTerminating`（没有 `isTerminating`）、`testBeforeAfter` / `testTerminated`
+  ~~`testIsTerminating`~~（**2026-10-23 已补 `IExecutorService::IsTerminating`，见文末**）、
+  `testBeforeAfter` / `testTerminated`
   （`beforeExecute` / `afterExecute` / `terminated` 是给子类留的钩子，这一边没有子类化）、
   以及 `testConstructor11` 起的几条收线程工厂或处理器的构造器组合。
-- **契约不同**（记下来，不改）：`testShutdownNow` 里 java 会**打断正在跑的 body**，
-  这一边只把队列里剩下的取走、正在跑的那个让它跑完（池里的线程是 `std::thread`，
-  body 也不是可打断的 COMO 线程）；`testCastNewSingleThreadExecutor` 在 java 里
+- **契约不同**（记下来，不改）：`testCastNewSingleThreadExecutor` 在 java 里
   `newSingleThreadExecutor` 交回的是包了一层的 `DelegatedExecutorService`，转不成
   `ThreadPoolExecutor`，而这一边交回的就是 `CThreadPoolExecutor`，能探到
   `IThreadPoolExecutor` 并改尺寸 —— 也就是「只有一个线程」在 java 那边是包装的承诺，
-  在这一边只是造池时给的数。两条都不宜为了对齐而改实现（改法是造一层包装类），
+  在这一边只是造池时给的数。这一条不宜为了对齐而改实现（改法是造一层包装类），
   如实记在这里。
+
+  （原文这里还写着「`testShutdownNow` 里 java 会打断正在跑的 body，这一边只把队列里剩下的
+  取走」—— 那句**已经过时**：`d6207312` 把工作线程换成运行时的 `Thread` 之后，
+  `ShutdownNow()` 逐个 `Interrupt()`，正在跑且看标志的 body 会被结束。）
 
 **`ExecutorsTest.java`（32）**：三个工厂（`newFixedThreadPool` /
 `newSingleThreadExecutor` / `newCachedThreadPool`）在 executor 目录的既有用例里都被用过，
@@ -2451,3 +2454,27 @@ body 本身；`submit` 之后是 future，而且正是交回给调用方的那�
 后两组是**防御性守卫，没有确定性的判据**：用例里 body 几乎总是在 `Shutdown()` 之前就被
 那条线程取走了，窗口只有几微秒，测不出来。按本项目的规矩如实写明「不宣称有判据」，不要
 把它们当成「用例没写够」。
+
+**2026-10-23（这一轮：补上 `IExecutorService::IsTerminating`）**：228 二进制 / 226 passed /
+0 failed / 2 skipped / **3262** 例（上一轮 3261，正好 +1）。本轮涉及的分项目标：
+`testExecutor` 50/50（49 → 50）。
+
+java 的 `ThreadPoolExecutor.isTerminating()`（`runStateAtLeast(SHUTDOWN) &&
+runStateLessThan(TERMINATED)`）在这边一直没有对应物，jsr166 的 `testIsTerminating` 因此
+被记在「不迁」里。这一轮补上：`IExecutorService::IsTerminating([out] Boolean&)`，实现是
+`mShutdown && !AllOver()`（与 `IsTerminated` 同一把锁、同一个判据），CDL 的契约里带上真值。
+
+**真值（`/home/xilong/hd8t/tmp/jprobe/TPE70e.java`，OpenJDK 17）**：造出来 false；
+在跑东西但没叫停 false；**叫停而 body 还在跑 true（此时 isTerminated 仍 false）**；全都结束
+false（isTerminated true）；`shutdownNow` 且本来没人跑 —— **false**（当场就 over）。
+
+**判据**：`WhatItAnswersAboutBeingOnItsWayOut`（五个时刻逐个问，含最后那个「立刻结束的
+就不算在收尾」）。**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut75.py`）：写成只看
+`mShutdown`（结束之后仍答 true）、写成只看 `!AllOver()`（没叫停也答 true）。
+
+**构建时踩到的坑（第三次了）**：改了 `IExecutorService.cdl` 之后，`test/libcore/.../executor`
+目录下自己那份生成物（`libcore.cpp` / `_cdlc_generated_all.{h,cpp}` / 逐个接口的 `.h`）不会
+刷新，编译报 `IExecutorService has no member named IsTerminating`。把该目录的 `libcore.cpp`
+与 `_cdlc_generated_all.*` 挪走再 `make` 即可（`mv` 可用，`rm` 会等审批）。**只改这一个
+目录就够**：其余测试目录虽然也拿着旧头，但它们不调这个方法；跑全套确认没有接口布局/元数据
+的错配。
