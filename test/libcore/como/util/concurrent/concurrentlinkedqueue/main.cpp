@@ -968,3 +968,384 @@ TEST(CConcurrentLinkedQueueTest, WhatIsSaidOfTheWholeOfItNamesEveryOne)
     EXPECT_STREQ("[]", desc.string());
 }
 
+
+
+//--------------------------------------------------------------------------
+// What java answers, line by line
+//
+// A row is a series of steps separated by ';', each step one thing asked of one
+// queue, and what java.util.concurrent.ConcurrentLinkedQueue answers to each of
+// them, joined by '|'. The table was read off a JDK on this machine
+// (linux x64, OpenJDK 17, /home/xilong/hd8t/tmp/jprobe/CLQ73.java), not worked
+// out by hand.
+//
+// Steps: n (a new queue), n:a,b,c (a new queue holding those), a:x / o:x (add /
+// offer), p / pk (poll / peek), e / rm (element / remove the head), ro:x
+// (remove that object), c:x (contains), ca:ra:ta: (containsAll / removeAll /
+// retainAll of the ones named), aa: (addAll of the ones named), cl, sz, em, it
+// (a walk), ir (a walk to the end that then lets the last one go), toa, str.
+// '~' is nothing at all; an answer of '~' is no element, and '!Name' is what
+// java raised.
+//--------------------------------------------------------------------------
+
+/** The text of an element, or "~" when there is none. */
+static String TextOf(
+    /* [in] */ IInterface* thing)
+{
+    if (nullptr == thing) {
+        return String("~");
+    }
+    AutoPtr<ICharSequence> text = ICharSequence::Probe(thing);
+    if (nullptr == text) {
+        return String("?");
+    }
+    return CoreUtils::Unbox(text);
+}
+
+/** What the numbers named, joined by commas (the empty string for none). */
+static String JoinedList(
+    /* [in] */ const Array<IInterface*>& things)
+{
+    String out("");
+    for (Long i = 0; i < things.GetLength(); i++) {
+        if (i > 0) {
+            out += String(",");
+        }
+        out += TextOf(things[i]);
+    }
+    return out;
+}
+
+/** A queue holding what the comma list names, in that order. */
+static AutoPtr<IConcurrentLinkedQueue> QueueOf(
+    /* [in] */ const String& commaList)
+{
+    AutoPtr<IConcurrentLinkedQueue> made = NewQueue();
+    if (!commaList.IsEmpty()) {
+        Integer from = 0;
+        while (true) {
+            Integer at = commaList.IndexOf(String(","), from);
+            String one = (at < 0) ? commaList.Substring(from)
+                                  : commaList.Substring(from, at);
+            made->Add(CoreUtils::Box(one));
+            if (at < 0) {
+                break;
+            }
+            from = at + 1;
+        }
+    }
+    return made;
+}
+
+/** What a walk over the queue hands over, joined by commas. */
+static String WalkedList(
+    /* [in] */ IConcurrentLinkedQueue* queue)
+{
+    AutoPtr<IIterator> it;
+    queue->GetIterator(it);
+    String out("");
+    Boolean hasNext = false;
+    Boolean first = true;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        it->Next(one);
+        if (!first) {
+            out += String(",");
+        }
+        out += TextOf(one);
+        first = false;
+    }
+    return out;
+}
+
+/** What java raised there, said the way the table says it. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("!NoSuchElementException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String("!Other");
+}
+
+/** The element a step names: "~" is nothing at all. */
+static AutoPtr<IInterface> ThingOf(
+    /* [in] */ const String& name)
+{
+    if (name.Equals("~")) {
+        return nullptr;
+    }
+    return CoreUtils::Box(name);
+}
+
+/** The gathering a step names, or nothing, or the queue itself ("self"). */
+static AutoPtr<ICollection> GatheringOfStep(
+    /* [in] */ const String& name,
+    /* [in] */ IConcurrentLinkedQueue* queue)
+{
+    if (name.Equals("~")) {
+        return nullptr;
+    }
+    if (name.Equals("self")) {
+        return ICollection::Probe(queue);
+    }
+    return ICollection::Probe(QueueOf(name));
+}
+
+static String AnswerOneStep(
+    /* [in, out] */ AutoPtr<IConcurrentLinkedQueue>& queue,
+    /* [in] */ const String& step)
+{
+    if (step.Equals("n")) {
+        queue = NewQueue();
+        return String("");
+    }
+    if (step.StartsWith("n:")) {
+        queue = QueueOf(step.Substring(2));
+        return String("");
+    }
+    if (step.StartsWith("a:") || step.StartsWith("o:")) {
+        AutoPtr<IInterface> thing = ThingOf(step.Substring(2));
+        Boolean changed = false;
+        ECode ec = step.StartsWith("a:") ? queue->Add(thing, &changed)
+                                         : queue->Offer(thing, &changed);
+        if (FAILED(ec)) {
+            return NameOfWhatWentWrong(ec);
+        }
+        return changed ? String("T") : String("F");
+    }
+    if (step.Equals("p")) {
+        AutoPtr<IInterface> head;
+        queue->Poll(head);
+        return TextOf(head);
+    }
+    if (step.Equals("pk")) {
+        AutoPtr<IInterface> head;
+        queue->Peek(head);
+        return TextOf(head);
+    }
+    if (step.Equals("e")) {
+        AutoPtr<IInterface> head;
+        ECode ec = queue->Element(head);
+        return FAILED(ec) ? NameOfWhatWentWrong(ec) : TextOf(head);
+    }
+    if (step.Equals("rm")) {
+        AutoPtr<IInterface> head;
+        ECode ec = queue->Remove(&head);
+        return FAILED(ec) ? NameOfWhatWentWrong(ec) : TextOf(head);
+    }
+    if (step.StartsWith("ro:")) {
+        Boolean changed = false;
+        ECode ec = queue->Remove(ThingOf(step.Substring(3)), &changed);
+        return FAILED(ec) ? NameOfWhatWentWrong(ec) : (changed ? String("T") : String("F"));
+    }
+    if (step.StartsWith("c:")) {
+        Boolean result = false;
+        ECode ec = queue->Contains(ThingOf(step.Substring(2)), result);
+        return FAILED(ec) ? NameOfWhatWentWrong(ec) : (result ? String("T") : String("F"));
+    }
+    if (step.StartsWith("ca:") || step.StartsWith("ra:")
+            || step.StartsWith("ta:") || step.StartsWith("aa:")) {
+        AutoPtr<ICollection> gathering = GatheringOfStep(step.Substring(3), queue);
+        Boolean result = false;
+        ECode ec = NOERROR;
+        if (step.StartsWith("ca:")) {
+            ec = queue->ContainsAll(gathering, result);
+        }
+        else if (step.StartsWith("ra:")) {
+            ec = queue->RemoveAll(gathering, &result);
+        }
+        else if (step.StartsWith("ta:")) {
+            ec = queue->RetainAll(gathering, &result);
+        }
+        else {
+            ec = queue->AddAll(gathering, &result);
+        }
+        return FAILED(ec) ? NameOfWhatWentWrong(ec) : (result ? String("T") : String("F"));
+    }
+    if (step.Equals("cl")) {
+        queue->Clear();
+        return String("");
+    }
+    if (step.Equals("sz")) {
+        Integer size = -1;
+        queue->GetSize(size);
+        return String::Format("%d", size);
+    }
+    if (step.Equals("em")) {
+        Boolean empty = false;
+        queue->IsEmpty(empty);
+        return empty ? String("T") : String("F");
+    }
+    if (step.Equals("it")) {
+        return WalkedList(queue);
+    }
+    if (step.Equals("ir")) {
+        AutoPtr<IIterator> it;
+        queue->GetIterator(it);
+        Boolean hasNext = false;
+        Boolean any = false;
+        while (it->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> one;
+            it->Next(one);
+            any = true;
+        }
+        if (any) {
+            it->Remove();
+        }
+        return WalkedList(queue);
+    }
+    if (step.Equals("toa")) {
+        Array<IInterface*>* held = nullptr;
+        queue->ToArray(&held);
+        Array<IInterface*> things;
+        if (nullptr != held) {
+            things = *held;
+            delete held;
+        }
+        return JoinedList(things);
+    }
+    if (step.Equals("str")) {
+        AutoPtr<IObject> said = IObject::Probe(queue);
+        String desc;
+        if (nullptr == said.Get() || FAILED(said->ToString(desc))) {
+            return String("!Other");
+        }
+        return desc;
+    }
+    return String("!UnknownStep");
+}
+
+/** What is answered to the whole series, joined by '|'. */
+static String AnswersTo(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<IConcurrentLinkedQueue> queue = NewQueue();
+    String out("");
+    Integer from = 0;
+    Boolean first = true;
+    while (true) {
+        Integer at = spec.IndexOf(String(";"), from);
+        String step = (at < 0) ? spec.Substring(from) : spec.Substring(from, at);
+        // The answers are joined by '|' and there is none before the first.
+        if (!first) {
+            out += String("|");
+        }
+        first = false;
+        out += AnswerOneStep(queue, step);
+        if (at < 0) {
+            break;
+        }
+        from = at + 1;
+    }
+    return out;
+}
+
+static const char* CLQ73_ROWS[][2] = {
+    { "n;sz;em;pk;p;e;rm;str;toa;it", "|0|T|~|~|!NoSuchElementException|!NoSuchElementException|[]||" },
+    { "n:a,b,c;sz;em;pk;p;pk;p;sz;it;str;toa", "|3|F|a|a|b|b|1|c|[c]|c" },
+    { "n;a:1;a:2;a:3;sz;it;toa;str;em", "|T|T|T|3|1,2,3|1,2,3|[1, 2, 3]|F" },
+    { "n;a:1;o:2;a:3;o:4;it;p;it;pk;sz", "|T|T|T|T|1,2,3,4|1|2,3,4|2|3" },
+    { "n:a,b,c,d;a:~", "|!NullPointerException" },
+    { "n:a,b,c,d;o:~", "|!NullPointerException" },
+    { "n:a,b,c,d;a:x;it;sz", "|T|a,b,c,d,x|5" },
+    { "n:1,2,3,2,4;ro:2;it;sz;ro:2;it;ro:2;it;ro:9", "|T|1,3,2,4|4|T|1,3,4|F|1,3,4|F" },
+    { "n:1,2,3,2,4;ro:~;c:~;c:4;c:9", "|F|F|T|F" },
+    { "n:1,2,3,2,4;ra:2;it;sz", "|T|1,3,4|3" },
+    { "n:1,2,3,2,4;ra:1,2,3;it;sz;em", "|T|4|1|F" },
+    { "n:1,2,3,2,4;ta:2,4;it;sz", "|T|2,2,4|3" },
+    { "n:1,2,3,2,4;ta:9;it;sz;em", "|T||0|T" },
+    { "n:1,2,3,2,4;ca:3,1;ca:3,9;ca:4", "|T|F|T" },
+    { "n:1,2,3;ca:~", "|!NullPointerException" },
+    { "n:1,2,3;ra:~", "|!NullPointerException" },
+    { "n:1,2,3;ta:~", "|!NullPointerException" },
+    { "n:1,2,3;aa:~", "|!NullPointerException" },
+    { "n:1,2,3;aa:self;it;sz", "|!IllegalArgumentException|1,2,3|3" },
+    { "n:1,2,3;aa:4,5;it;sz;aa:;it", "|T|1,2,3,4,5|5|F|1,2,3,4,5" },
+    { "n;aa:;it;sz;aa:1,2;it", "|F||0|T|1,2" },
+    { "n:1,2,3,4,5;cl;sz;em;it;str;toa", "||0|T||[]|" },
+    { "n:1,2,3;ir;it;sz", "|1,2|1,2|2" },
+    { "n:1,2,3;ir;ir;ir;ir;sz;em", "|1,2|1|||0|T" },
+    { "n:1,2,3,4,5;it;ir;it", "|1,2,3,4,5|1,2,3,4|1,2,3,4" },
+    { "n:1,2,3;p;p;pk;p;p;sz;em;str", "|1|2|3|3|~|0|T|[]" },
+    { "n:1,2,3;e;rm;it;e;rm;it;e", "|1|1|2,3|2|2|3|3" },
+    { "n:1,2,3;str;toa;sz;it;em", "|[1, 2, 3]|1,2,3|3|1,2,3|F" },
+    { "n:1;n:2,3;sz;it;n;sz;em;it;str", "||2|2,3||0|T||[]" },
+    { "n:a,b;ca:;ra:;ta:;it;sz", "|T|F|T||0" },
+    { "n:a,b;ca:self;it", "|T|a,b" },
+    { "n:a,b;ra:self;it;sz;em", "|T||0|T" },
+    { "n:a,b;ta:self;it;sz", "|F|a,b|2" },
+    { "n:a,b;c:self;it", "|F|a,b" },
+    { "n;ro:1;c:1;ra:1;ta:1;it;sz", "|F|F|F|F||0" },
+    { "n:1,2,3,4,5;ro:2;ro:3;toa;it;str;sz", "|T|T|1,4,5|1,4,5|[1, 4, 5]|3" },
+    { "n:1,2,3;ro:1;ro:3;toa;pk;p;it;sz;str", "|T|T|2|2|2||0|[]" },
+    { "n:1,2,3,4;p;p;toa;it;str;sz;pk", "|1|2|3,4|3,4|[3, 4]|2|3" },
+    { "n:1,2,3,4;p;p;ro:3;toa;it;sz;str", "|1|2|T|4|4|1|[4]" },
+    { "n:1,2,3,4,5;ir;ir;ro:2;it;toa;sz", "|1,2,3,4|1,2,3|T|1,3|1,3|2" },
+    { "n:1,2,3,4,5;cl;a:6;it;sz;str;toa", "||T|6|1|[6]|6" },
+    { "n:1,2,3,4,5;cl;it;pk;p;sz;em", "|||~|~|0|T" },
+    { "n:1,2,3;aa:4,5;ro:2;it;toa;sz;str", "|T|T|1,3,4,5|1,3,4,5|4|[1, 3, 4, 5]" },
+    { "n:1,2,3,4,5,6,7,8,9,10;ro:5;it;toa;sz;pk", "|T|1,2,3,4,6,7,8,9,10|1,2,3,4,6,7,8,9,10|9|1" },
+    { "n:1,2,3,4,5;ro:1;ro:5;it;sz;str;toa", "|T|T|2,3,4|3|[2, 3, 4]|2,3,4" },
+};
+
+/**
+ * Every line of the table above, one at a time: what java answers to a series of
+ * steps is what this one must answer, character for character.
+ */
+TEST(CConcurrentLinkedQueueTest, WhatJavaAnswersForEachSeriesOfAsks)
+{
+    const size_t rows = sizeof(CLQ73_ROWS) / sizeof(CLQ73_ROWS[0]);
+    ASSERT_LT((size_t)0, rows);
+    for (size_t row = 0; row < rows; row++) {
+        String spec(CLQ73_ROWS[row][0]);
+        String expected(CLQ73_ROWS[row][1]);
+        String got = AnswersTo(spec);
+        EXPECT_STREQ(expected.string(), got.string())
+                << "the spec was: " << spec.string();
+    }
+}
+
+/**
+ * Two queues holding the same elements are not the same queue: what equals
+ * answers here is the identity of the handle, which is what java answers - its
+ * ConcurrentLinkedQueue has no equality of its own, and neither has
+ * java.util.AbstractCollection under it (measured on linux x64, OpenJDK 17,
+ * /home/xilong/hd8t/tmp/jprobe/CLQ73.java: two queues holding 1, 2, 3 are not
+ * equal, and a queue is equal to itself). The lists of this library are the
+ * ones that answer an equality by what is held.
+ */
+TEST(CConcurrentLinkedQueueTest, TwoQueuesHoldingTheSameAreNotTheSameQueue)
+{
+    AutoPtr<IConcurrentLinkedQueue> one = NewQueue();
+    AutoPtr<IConcurrentLinkedQueue> two = NewQueue();
+    one->Add(CoreUtils::Box(String("1")));
+    one->Add(CoreUtils::Box(String("2")));
+    two->Add(CoreUtils::Box(String("1")));
+    two->Add(CoreUtils::Box(String("2")));
+
+    Boolean equal = true;
+    EXPECT_EQ(NOERROR, one->Equals(static_cast<IInterface*>(two.Get()), equal));
+    EXPECT_FALSE(equal) << "the same elements are not the same queue";
+
+    equal = false;
+    EXPECT_EQ(NOERROR, one->Equals(static_cast<IInterface*>(one.Get()), equal));
+    EXPECT_TRUE(equal) << "a queue is equal to itself";
+
+    // And an emptied one is still not the other.
+    AutoPtr<IConcurrentLinkedQueue> empty = NewQueue();
+    equal = true;
+    EXPECT_EQ(NOERROR, one->Equals(static_cast<IInterface*>(empty.Get()), equal));
+    EXPECT_FALSE(equal);
+
+    one->Clear();
+    equal = true;
+    EXPECT_EQ(NOERROR, one->Equals(static_cast<IInterface*>(empty.Get()), equal));
+    EXPECT_FALSE(equal) << "two empty queues are still two queues";
+}

@@ -100,9 +100,22 @@ interface IConcurrentLinkedQueue
         [out] IInterface&& head);
 
     /**
-     * Tells whether the given object is a queue with the same elements in
-     * the same order, which is the equality of java.util.Collection rather
-     * than the identity of the handle.
+     * Tells whether the given object is this very queue, which is the
+     * equality of java.lang.Object rather than an equality of what is held.
+     *
+     * Two queues holding the same elements in the same order are not the same
+     * thing: java's ConcurrentLinkedQueue answers no equality of its own, and
+     * neither does java.util.AbstractCollection, so what is answered is the
+     * identity - which is what the deque of the other concurrent collection
+     * here answers too. An equality by what is held is answered by the lists
+     * of this library, as java.util.AbstractList answers it, so the two are
+     * not the same call for every gathering in it.
+     *
+     * (This was written the other way round here - "a queue with the same
+     * elements in the same order" - which is not what is answered and not what
+     * java answers; measured on linux x64, OpenJDK 17,
+     * /home/xilong/hd8t/tmp/jprobe/CLQ73.java: two queues holding 1, 2, 3 are
+     * not equal, and a queue is equal to itself.)
      *
      * Always answers NOERROR.
      */
@@ -111,8 +124,11 @@ interface IConcurrentLinkedQueue
         [out] Boolean& result);
 
     /**
-     * Answers the hash of the queue, computed from the hashes of its
-     * elements, so that two equal queues answer the same hash.
+     * Answers the hash of the queue, which is the hash of the handle and not
+     * one computed from the elements: java's ConcurrentLinkedQueue answers no
+     * hashCode of its own either, so two queues holding the same elements
+     * answer different hashes, as they do in java (measured on the same
+     * machine).
      *
      * Always answers NOERROR.
      */
