@@ -323,15 +323,14 @@ private:
      * for keeps its place - and the room it was given - in this process.
      */
     void Work(
-        /* [in] */ PoolThread* asThread,
-        /* [in] */ std::thread* asPlain,
+        /* [in] */ PoolThread* mine,
         /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
      * Makes another thread, when there is room for one and no thread is
      * sitting idle. The mutex is held by the caller.
      */
-    void MakeAThread(
+    Boolean MakeAThread(
         /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
@@ -374,8 +373,7 @@ private:
      * held.
      */
     void LetGoOf(
-        /* [in] */ PoolThread* asThread,
-        /* [in] */ std::thread* asPlain);
+        /* [in] */ IThread* mine);
 
     /**
      * Waits for the threads that have said they are going, and lets go of what
@@ -396,17 +394,6 @@ private:
      */
     std::deque<AutoPtr<IThread>> mThreads;
 
-    /**
-     * The threads of a pool that was made by a thread that is not one of this
-     * runtime's, which cannot make one of its own: making a thread takes a
-     * group, and taking a group takes a monitor, and a thread this library has
-     * never been told about is kept out of monitors (see
-     * NativeMonitor::MonitorEnter). Such a pool runs its work on threads of
-     * std::thread, and cannot interrupt what they run - there is nothing to
-     * interrupt them by. A pool made by one of this runtime's threads, which is
-     * what a service or a test main is, is all PoolThread.
-     */
-    std::deque<std::unique_ptr<std::thread>> mPlainThreads;
 
     /**
      * What the threads that have gone handed over, so that somebody may see
@@ -414,7 +401,7 @@ private:
      * when it is let go of.
      */
     std::vector<AutoPtr<IThread>> mGone;
-    std::vector<std::thread> mGonePlain;
+
 
     Integer mCorePoolSize;
     Integer mMaximumPoolSize;

@@ -328,12 +328,6 @@ ThreadPoolExecutor::~ThreadPoolExecutor()
                     thread->Join();
                 }
                 mThreads.clear();
-                for (std::unique_ptr<std::thread>& thread : mPlainThreads) {
-                    if (thread->joinable()) {
-                        thread->join();
-                    }
-                }
-                mPlainThreads.clear();
             }
         }
         if (allGone) {
@@ -453,16 +447,23 @@ ECode ThreadPoolExecutor::Submit(
              */
             AutoPtr<IInterface> body2 = made->Probe(IID_IInterface);
             Boolean queued = false;
+
+            /**
+             * java's order, with its fall-through: a thread is made when there
+             * are fewer than the pool keeps, and when one cannot be made the
+             * body is put in the queue instead (ThreadPoolExecutor.execute()'s
+             * "if (addWorker(command, true)) return;"). What is left over when
+             * the queue has no room either gets a thread if the pool may have
+             * one, and is refused when it may not.
+             */
             if (mThreadCount < mCorePoolSize) {
-                MakeAThread(body2);
+                queued = MakeAThread(body2);
+            }
+            if (!queued && QueueIt(made)) {
                 queued = true;
             }
-            else if (QueueIt(made)) {
-                queued = true;
-            }
-            else if (mThreadCount < mMaximumPoolSize) {
-                MakeAThread(body2);
-                queued = true;
+            if (!queued && (mThreadCount < mMaximumPoolSize)) {
+                queued = MakeAThread(body2);
             }
 
             refused = !queued;
@@ -938,13 +939,12 @@ ThreadPoolExecutor::PoolThread::PoolThread(
 
 ECode ThreadPoolExecutor::PoolThread::Run()
 {
-    mPool->Work(this, nullptr, mFirstTask);
+    mPool->Work(this, mFirstTask);
     return NOERROR;
 }
 
 void ThreadPoolExecutor::Work(
-    /* [in] */ PoolThread* asThread,
-    /* [in] */ std::thread* asPlain,
+    /* [in] */ PoolThread* mine,
     /* [in] */ AutoPtr<IInterface> firstTask)
 {
     /**
@@ -982,7 +982,7 @@ void ThreadPoolExecutor::Work(
             ICollection::Probe(mWorkQueue)->IsEmpty(empty);
             if (mShutdown && empty) {
                 mThreadCount--;
-                LetGoOf(asThread, asPlain);
+                LetGoOf(mine);
                 mFinished.notify_all();
                 return;
             }
@@ -996,7 +996,7 @@ void ThreadPoolExecutor::Work(
             // straight away, where this one kept all four).
             if (mThreadCount > mMaximumPoolSize) {
                 mThreadCount--;
-                LetGoOf(asThread, asPlain);
+                LetGoOf(mine);
                 mFinished.notify_all();
                 return;
             }
@@ -1036,7 +1036,7 @@ void ThreadPoolExecutor::Work(
                 IQueue::Probe(mWorkQueue)->Poll(again);
                 if (nullptr == again) {
                     mThreadCount--;
-                    LetGoOf(asThread, asPlain);
+                    LetGoOf(mine);
                     mFinished.notify_all();
                     return;
                 }
@@ -1057,21 +1057,21 @@ void ThreadPoolExecutor::Work(
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount++;
-            if (nullptr != asThread) { asThread->mRunning = true; }
+            mine->mRunning = true;
         }
         /**
          * Said before the body is run and not after: what is running it is
          * what a stop that may interrupt reaches for, and a stop that came
          * while it was being started would find nobody to interrupt.
          */
-        task->SetRunner(asThread);
+        task->SetRunner(mine);
         Boolean ran = false;
         task->Run(&ran);
         task->SetRunner(nullptr);
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount--;
-            if (nullptr != asThread) { asThread->mRunning = false; }
+            mine->mRunning = false;
             if (ran) {
                 mCompletedTasks++;
             }
@@ -1088,97 +1088,69 @@ void ThreadPoolExecutor::Work(
     }
 }
 
-void ThreadPoolExecutor::MakeAThread(
+Boolean ThreadPoolExecutor::MakeAThread(
     /* [in] */ AutoPtr<IInterface> firstTask)
 {
     // The mutex is held by the caller.
 
     SeeHomeThoseThatHaveGone();
 
-    mThreadCount++;
-    if (mThreadCount > mLargestPoolSize) {
-        mLargestPoolSize = mThreadCount;
-    }
-
     /**
      * A thread of this runtime, and not a std::thread: only a thread of this
      * runtime can be interrupted, and being able to interrupt is the whole of
      * what java's shutdownNow() and a future's cancel(true) mean.
      *
-     * A thread that is not one of ours - the caller may be a std::thread, or
-     * any other - is brought in for the length of this call (see
+     * A caller that is not one of ours - a std::thread, or any thread of
+     * another library - is brought in for the length of this call (see
      * Thread::AttachCurrentThread()): making a thread takes a group, and taking
-     * a group takes a monitor, and a thread this library has never been told
-     * about is kept out of monitors. It is taken back out before this returns,
-     * so what it brought in is not left standing behind it.
+     * a group takes a monitor, and this library keeps out of its monitors a
+     * thread it was never told about. It is taken back out before this returns,
+     * so nothing is left standing behind the caller.
+     *
+     * When none can be brought in - a runtime that is not up, or is going down
+     * - no thread is made, and it says so: what was handed in is then the
+     * caller's to be told about, which is what java does when its addWorker
+     * fails (see Submit()).
      */
     AutoPtr<IThread> self;
     Thread::GetCurrentThread(&self);
     Boolean broughtIn = false;
     if (nullptr == self) {
         ECode ec = Thread::AttachCurrentThread(self);
-        if (SUCCEEDED(ec) && (nullptr != self)) {
-            broughtIn = true;
+        if (FAILED(ec) || (nullptr == self)) {
+            return false;
         }
+        broughtIn = true;
     }
 
-    if (nullptr != self) {
-        AutoPtr<PoolThread> mine = new PoolThread(this, firstTask);
-        if (nullptr != mine) {
-            if (SUCCEEDED(mine->Constructor())) {
-                mThreads.push_back(mine);
-                if (FAILED(mine->Start())) {
-                    mThreads.pop_back();
-                    mThreadCount--;
+    Boolean made = false;
+    AutoPtr<PoolThread> mine = new PoolThread(this, firstTask);
+    if (nullptr != mine) {
+        if (SUCCEEDED(mine->Constructor())) {
+            mThreads.push_back(mine);
+            if (SUCCEEDED(mine->Start())) {
+                made = true;
+                mThreadCount++;
+                if (mThreadCount > mLargestPoolSize) {
+                    mLargestPoolSize = mThreadCount;
                 }
             }
             else {
-                mThreadCount--;
+                mThreads.pop_back();
             }
         }
-        else {
-            mThreadCount--;
-        }
-
-        if (broughtIn) {
-            Thread::DetachCurrentThread();
-        }
-        return;
     }
 
     if (broughtIn) {
         Thread::DetachCurrentThread();
     }
 
-    /**
-     * Nothing of ours could be made at all - a runtime that is not up, say.
-     * What is left is a thread of std::thread, which runs the work all the
-     * same and cannot be interrupted; see mPlainThreads.
-     */
-    for (auto it = mPlainThreads.begin();  it != mPlainThreads.end();  ) {
-        if (!(*it)->joinable()) {
-            it = mPlainThreads.erase(it);
-        }
-        else {
-            ++it;
-        }
-    }
-    mPlainThreads.push_back(std::unique_ptr<std::thread>(new std::thread()));
-    std::thread* mine = mPlainThreads.back().get();
-    *mine = std::thread(&ThreadPoolExecutor::Work, this, nullptr, mine, firstTask);
+    return made;
 }
 
 void ThreadPoolExecutor::LetGoOf(
-    /* [in] */ PoolThread* asThread,
-    /* [in] */ std::thread* asPlain)
+    /* [in] */ IThread* mine)
 {
-    if (nullptr == asThread) {
-        if ((nullptr != asPlain) && asPlain->joinable()) {
-            mGonePlain.push_back(std::move(*asPlain));
-        }
-        return;
-    }
-
     // The mutex is held by the caller.
     //
     // A thread that is on its way out hands itself over, so that whoever comes
@@ -1187,7 +1159,7 @@ void ThreadPoolExecutor::LetGoOf(
     // runs. Two hundred of them left unwaited for was measured at sixteen
     // hundred megabytes against thirty-five.
     for (auto it = mThreads.begin(); it != mThreads.end(); ++it) {
-        if ((*it).Get() == (IThread*)asThread) {
+        if ((*it).Get() == mine) {
             mGone.push_back(*it);
             mThreads.erase(it);
             return;
@@ -1206,12 +1178,6 @@ void ThreadPoolExecutor::SeeHomeThoseThatHaveGone()
     }
     mGone.clear();
 
-    for (std::thread& gone : mGonePlain) {
-        if (gone.joinable()) {
-            gone.join();
-        }
-    }
-    mGonePlain.clear();
 }
 
 Integer ThreadPoolExecutor::TakeOutWhatWasStopped()

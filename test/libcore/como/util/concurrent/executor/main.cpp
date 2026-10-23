@@ -1223,6 +1223,94 @@ TEST(ExecutorTest, HowLongAThreadWithNothingToDoIsKept)
  * this one at all: making any object of this library takes a monitor, and a
  * thread this library was never told about is kept out of monitors.
  */
+/**
+ * A pool made and used by a thread that is not one of this runtime's runs its
+ * work on threads that are, and those can be interrupted: the caller is brought
+ * in for the length of making each of them (see Thread::AttachCurrentThread)
+ * and taken back out again. So a library that calls a service from a std::thread
+ * still stops what it is running when the service is told to.
+ */
+TEST(ExecutorTest, APoolMadeByAThreadThatIsNotOneOfOursStopsWhatItRuns)
+{
+    Sleeper::sInside = 0;
+    std::atomic<Integer> created((Integer)0x80000001);
+    std::atomic<Integer> outcome((Integer)NOERROR);
+    std::atomic<Integer> terminated(0);
+
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    std::atomic<Integer> broughtIn((Integer)0x80000001);
+    std::atomic<Integer> takenBack((Integer)0x80000001);
+    std::thread giver([&]() {
+        /**
+         * A thread of another library's is brought in first, and taken back out
+         * at the end: that is what lets it make anything of this library's at
+         * all - making an object takes a monitor, and a thread this library was
+         * never told about is kept out of monitors. What is being asked here is
+         * the pool, not the bringing in: that the workers it makes can be
+         * interrupted even though it was made by a thread that is not one of
+         * ours.
+         */
+        AutoPtr<IThread> me;
+
+        broughtIn = Thread::AttachCurrentThread(me);
+
+
+
+        AutoPtr<IExecutorService> pool;
+        created = CThreadPoolExecutor::New(1, 1, 0, millis, queue,
+                        IID_IExecutorService, (IInterface**)&pool);
+        if (FAILED((ECode)created.load())) {
+            return;
+        }
+
+
+        AutoPtr<Sleeper> body = new Sleeper(4000);
+        AutoPtr<IFuture> future;
+        if (FAILED(pool->Submit(ObjectOf(body).Get(), future))) {
+            return;
+        }
+
+        for (Integer i = 0; (i < 2000) && (0 == Sleeper::sInside.load()); i++) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+
+
+        Integer dropped = 0;
+        pool->ShutdownNow(&dropped);
+
+
+        AutoPtr<IInterface> result;
+        future->Get(result);
+        outcome = body->mOutcome;
+
+        Boolean over = false;
+        pool->AwaitTermination(30, millis, &over);
+        terminated = over ? 1 : 0;
+
+        /**
+         * What it made is let go of before it takes itself out: letting go of
+         * an object of this library takes a monitor, and a thread that has
+         * taken itself out is kept out of monitors again.
+         */
+        pool = nullptr;
+        future = nullptr;
+        body = nullptr;
+
+        me = nullptr;
+        takenBack = Thread::DetachCurrentThread();
+    });
+    giver.join();
+
+    EXPECT_EQ(NOERROR, (ECode)broughtIn.load());
+    EXPECT_EQ(NOERROR, (ECode)takenBack.load());
+    EXPECT_EQ(NOERROR, (ECode)created.load());
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, (ECode)outcome.load())
+            << "the body was interrupted: what ran it is a thread of this"
+            << " runtime even though the pool was made by one that is not";
+    EXPECT_EQ(1, terminated.load());
+}
+
 TEST(ExecutorTest, AThreadThatIsNotOneOfOursIsBroughtInAndTakenBackOut)
 {
     std::atomic<Integer> broughtIn((Integer)0x80000001);
