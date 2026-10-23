@@ -861,6 +861,41 @@ int main(
         serverSamples[0].elapsedMs = 0;
     }
 
+    /**
+     * A last look at the server once the workers have stopped.
+     *
+     * What the periodic samples saw while the workers were running is not what
+     * the server kept: the connections the workers hold are open *because they
+     * are being used*, and the last sample of the run was taken with them open.
+     * Compared with the sample taken before the run began, that reads as growth
+     * even when every one of them is let go of a moment later (measured: a run
+     * said "sockets now held 26, held when the run began 5" where nothing had
+     * been kept - the server was still closing them when it was looked at).
+     *
+     * So it is looked at again, up to two seconds, until it holds no more than
+     * it held when the run began. What a server really kept never settles, and
+     * that is still said.
+     */
+    if (config.serverPid > 0) {
+        Integer heldWhenItBegan = !serverSamples.empty() ? serverSamples[0].socketCount : 0;
+        ResourceSample server;
+        Boolean everRead = false;
+        for (Integer i = 0;  i < 20;  i++) {
+            if (!ReadProcessResources((Integer)config.serverPid, server)) {
+                break;
+            }
+            everRead = true;
+            if (server.socketCount <= heldWhenItBegan) {
+                break;
+            }
+            usleep(100 * 1000);
+        }
+        if (everRead) {
+            server.elapsedMs = finalSelf.elapsedMs;
+            serverSamples.push_back(server);
+        }
+    }
+
     ResourceTrend trend = AnalyzeTrend(samples);
     ResourceTrend serverTrend = AnalyzeTrend(serverSamples);
 
