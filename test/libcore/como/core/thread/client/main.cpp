@@ -19,6 +19,7 @@
 #include "como.core.CSystem.h"
 #include "como.core.CThread.h"
 #include "como.core.ILong.h"
+#include "como.core.ISynchronize.h"
 #include "como.core.ISystem.h"
 #include "como.core.IThread.h"
 #include "como.io.IInterruptible.h"
@@ -33,6 +34,9 @@
 using como::core::CSystem;
 using como::core::CThread;
 using como::core::ILong;
+using como::core::ISynchronize;
+using como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
+using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::ISystem;
 using como::core::IThread;
 using como::core::IID_ISystem;
@@ -251,6 +255,148 @@ std::atomic<Integer> NameAsker::sOther(0);
  * Asked here through the name, because that is what this runtime has a public
  * way in: Thread::GetName() takes the same monitor.
  */
+/**
+ * What the monitor of an object refuses, asked of a JDK first
+ * (/home/xilong/hd8t/tmp/tu/Mon.java):
+ *   notify/notifyAll/wait without holding the monitor -> IllegalMonitorState,
+ *   wait(-1), wait(0,-1), wait(0,1000000) while holding -> IllegalArgument.
+ *
+ * The monitor used here belongs to a thread that is never started: what is
+ * being asked is the monitor machinery, and a Thread is the one object of this
+ * library that a test can take a monitor of through the public interfaces.
+ */
+TEST(ThreadTest, WhatTheMonitorOfAnObjectRefuses)
+{
+    AutoPtr<IThread> thread;
+    CThread::New(IID_IThread, (IInterface**)&thread);
+    ASSERT_TRUE(nullptr != thread.Get());
+    AutoPtr<ISynchronize> monitor = ISynchronize::Probe(thread);
+    ASSERT_TRUE(nullptr != monitor.Get());
+
+    EXPECT_EQ(E_ILLEGAL_MONITOR_STATE_EXCEPTION, monitor->Notify());
+    EXPECT_EQ(E_ILLEGAL_MONITOR_STATE_EXCEPTION, monitor->NotifyAll());
+    EXPECT_EQ(E_ILLEGAL_MONITOR_STATE_EXCEPTION, monitor->Wait(10));
+
+    EXPECT_EQ(NOERROR, monitor->Lock());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, monitor->Wait(-1)) << "java asks"
+            << " about the argument, not about the lock";
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, monitor->Wait(0, -1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, monitor->Wait(0, 1000000));
+    EXPECT_EQ(NOERROR, monitor->Unlock());
+}
+
+/**
+ * A wait lets the monitor go, and the one that takes it may wake the waiter.
+ * Asked of a JDK: synchronized(o) while another thread is inside o.wait() is
+ * taken in 0 ms (/home/xilong/hd8t/tmp/tu/Mon.java).
+ */
+class WaitingThread
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    WaitingThread(
+        /* [in] */ ISynchronize* monitor)
+        : mMonitor(monitor)
+        , mInside(0)
+        , mOutcome(0x7fffffff)
+        , mHeldOnReturn(0)
+        , mFlagLeft(0)
+    {}
+
+    ECode Run() override
+    {
+        mMonitor->Lock();
+        mInside = 1;
+        ECode ec = mMonitor->Wait(0);
+        mOutcome = (Integer)ec;
+        // What an interrupt left behind: java clears the flag it found.
+        mFlagLeft = Thread::Interrupted() ? 1 : 0;
+        // Still holding the monitor on the way out: that is what a wait
+        // promises, and unlocking from here is how it is asked.
+        mHeldOnReturn = (NOERROR == mMonitor->Unlock()) ? 1 : 0;
+        return NOERROR;
+    }
+
+    ISynchronize* mMonitor;
+    std::atomic<Integer> mInside;
+    std::atomic<Integer> mOutcome;
+    std::atomic<Integer> mHeldOnReturn;
+    std::atomic<Integer> mFlagLeft;
+};
+
+COMO_INTERFACE_IMPL_1(WaitingThread, Thread, IThread);
+
+TEST(ThreadTest, AWaitLetsTheMonitorGoAndANotifyWakesIt)
+{
+    AutoPtr<IThread> object;
+    CThread::New(IID_IThread, (IInterface**)&object);
+    ASSERT_TRUE(nullptr != object.Get());
+    AutoPtr<ISynchronize> monitor = ISynchronize::Probe(object);
+    ASSERT_TRUE(nullptr != monitor.Get());
+
+    AutoPtr<WaitingThread> waiter = new WaitingThread(monitor);
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    for (Integer i = 0; (i < 2000) && (0 == waiter->mInside.load()); i++) {
+        Thread::Sleep(1);
+    }
+    ASSERT_EQ(1, waiter->mInside.load()) << "the waiter never took the monitor";
+
+    /**
+     * It is inside wait now: taking the monitor here must not wait for it.
+     */
+    auto started = std::chrono::steady_clock::now();
+    ECode ec = monitor->Lock();
+    auto took = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - started).count();
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(took < 500) << "taking the monitor took " << took
+            << " ms while another thread was waiting on it";
+
+    EXPECT_EQ(NOERROR, monitor->NotifyAll());
+    EXPECT_EQ(NOERROR, monitor->Unlock());
+
+    EXPECT_EQ(NOERROR, waiter->Join());
+    EXPECT_EQ((Integer)NOERROR, waiter->mOutcome.load()) << "a notify is"
+            << " answered by the wait coming back with nothing to report";
+    EXPECT_EQ(1, waiter->mHeldOnReturn.load()) << "the monitor is held again"
+            << " when a wait is over";
+}
+
+/**
+ * An interrupt ends a wait: java answers InterruptedException, leaves the
+ * monitor held, and clears the flag it found (asked of a JDK:
+ * interrupted, flag=false holdsMonitor=true).
+ */
+TEST(ThreadTest, AnInterruptEndsAWaitAndClearsWhatItFound)
+{
+    AutoPtr<IThread> object;
+    CThread::New(IID_IThread, (IInterface**)&object);
+    ASSERT_TRUE(nullptr != object.Get());
+    AutoPtr<ISynchronize> monitor = ISynchronize::Probe(object);
+    ASSERT_TRUE(nullptr != monitor.Get());
+
+    AutoPtr<WaitingThread> waiter = new WaitingThread(monitor);
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    for (Integer i = 0; (i < 2000) && (0 == waiter->mInside.load()); i++) {
+        Thread::Sleep(1);
+    }
+    ASSERT_EQ(1, waiter->mInside.load());
+
+    EXPECT_EQ(NOERROR, waiter->Interrupt());
+    EXPECT_EQ(NOERROR, waiter->Join());
+
+    EXPECT_EQ((Integer)E_INTERRUPTED_EXCEPTION, waiter->mOutcome.load());
+    EXPECT_EQ(1, waiter->mHeldOnReturn.load()) << "the monitor is held when an"
+            << " interrupt ends a wait";
+    EXPECT_EQ(0, waiter->mFlagLeft.load()) << "and the flag it found is cleared";
+}
+
 TEST(ThreadTest, AJoinDoesNotHoldTheThreadItWaitsFor)
 {
     class _Sleeper
