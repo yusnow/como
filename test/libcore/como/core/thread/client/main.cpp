@@ -26,6 +26,7 @@
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
 #include <atomic>
+#include <chrono>
 #include <string.h>
 #include <gtest/gtest.h>
 
@@ -239,6 +240,77 @@ COMO_INTERFACE_IMPL_1(NameAsker, Thread, IThread);
 
 std::atomic<Integer> NameAsker::sEmpty(0);
 std::atomic<Integer> NameAsker::sOther(0);
+
+/**
+ * While one thread is joining another, the object that stands for the one being
+ * waited for is not held: java's join() is a wait() on that object's monitor,
+ * and a wait lets go of it. Asked of a JDK on this machine
+ * (/home/xilong/hd8t/tmp/tu/JoinLock.java): synchronized(b) while another
+ * thread is inside b.join() is taken in 0 ms.
+ *
+ * Asked here through the name, because that is what this runtime has a public
+ * way in: Thread::GetName() takes the same monitor.
+ */
+TEST(ThreadTest, AJoinDoesNotHoldTheThreadItWaitsFor)
+{
+    class _Sleeper
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            Thread::Sleep(2000);
+            return NOERROR;
+        }
+    };
+
+    class _Joiner
+        : public Thread
+    {
+    public:
+        _Joiner(
+            /* [in] */ IThread* sleeper)
+            : mSleeper(sleeper)
+        {}
+
+        ECode Run() override
+        {
+            return mSleeper->Join();
+        }
+
+    private:
+        IThread* mSleeper;
+    };
+
+    AutoPtr<_Sleeper> sleeper = new _Sleeper();
+    ASSERT_EQ(NOERROR, sleeper->Constructor());
+    ASSERT_EQ(NOERROR, sleeper->Start());
+
+    // Let it get going, so that the join below is a wait and not a return.
+    Thread::Sleep(100);
+
+    AutoPtr<IThread> asThread = sleeper;
+    AutoPtr<_Joiner> joiner = new _Joiner(asThread);
+    ASSERT_EQ(NOERROR, joiner->Constructor());
+    ASSERT_EQ(NOERROR, joiner->Start());
+
+    // Let the joiner be inside its wait.
+    Thread::Sleep(200);
+
+    auto started = std::chrono::steady_clock::now();
+    String name;
+    ECode ec = sleeper->GetName(name);
+    auto took = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - started).count();
+
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(took < 500) << "asking the thread its name took " << took
+            << " ms while another thread was joining it: a join must not hold"
+            << " the thread it waits for";
+
+    EXPECT_EQ(NOERROR, joiner->Join());
+    EXPECT_EQ(NOERROR, sleeper->Join());
+}
 
 TEST(ThreadTest, WhatIsAskedOfANameWhileItIsBeingGivenAnotherOne)
 {
