@@ -2367,3 +2367,35 @@ body 本身；`submit` 之后是 future，而且正是交回给调用方的那�
 是「跑到永远」而不是红**：用例里 ASSERT 失败提前 return 时没有先把 HeldBody 放行，池子的
 析构就永远等那条线程 —— 改成「先放行、把池子收掉，再断言」，写进
 `docs/ai/testing.md` §5.14 第 4 条。加上上一轮的 7 组（`mut70.py`）共 12 组，复跑全红。
+
+**2026-10-23（这一轮：`CConcurrentLinkedQueue` 的 45 行真值表，与一处契约写错）**：
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3258** 例（上一轮 3256，正好 +2）。
+本轮涉及的分项目标：`testConcurrentLinkedQueue` 36/36（34 → 36）。
+
+**真值机**：`/home/xilong/hd8t/tmp/jprobe/CLQ73.java` → `clq73.txt`（**45** 行），
+生成器 `/home/xilong/hd8t/tmp/append_clq73.py`，变异 `/home/xilong/hd8t/tmp/mut72.py`。
+架子的形状与前几批一样：一行是一串步骤（`;` 分隔），一步一件事，答案用 `|` 连起来；
+`~` 是「没有」，`!Name` 是被拒。步骤集：`n` / `n:a,b,c` / `a:x` / `o:x` / `p` / `pk` /
+`e` / `rm` / `ro:x` / `c:x` / `ca:` / `ra:` / `ta:` / `aa:`（三种特殊参数 `~`、`self`、空）/
+`cl` / `sz` / `em` / `it` / `ir` / `toa` / `str`。
+
+**没有抓到行为上的缺陷**：45 行逐条相同，包括专门挑出来问的那几族 ——
+①「取走中间的元素之后还剩什么」（`ro:` 之后 `toa`/`it`/`str`/`sz`，以及 `pk`/`p` 跟着看
+头是不是已经跳过墓碑）；②「poll 留下的墓碑」（`p;p;toa;it;str;sz;pk`）；③「清空之后再放
+进去」（`cl;a:6;it;sz;str;toa`，新的结点要接在清空后的头上）；④「走法拿走一个之后再取中
+间」；⑤ 三种「把自己交进去」（`ca:self` 真、`ra:self` 清空并答真、`ta:self` 假且不动、
+`aa:self` IAE）。这几处正是链表队列移植最容易错的地方，而这一边都照 java 答。
+
+**一处契约写错（B97，是文档缺陷不是行为缺陷）**：`IConcurrentLinkedQueue.cdl` 的 `Equals`
+写着「持有相同元素的队列相等……而不是句柄的同一性」，`GetHashCode` 写着「由元素的哈希算出」
+—— 实现与 java 都答**同一性**（`AbstractCollection` 没有内容相等的 `equals`，只有
+`ConcurrentLinkedQueue` 自己的 `toString`）。同一个库里的 `IConcurrentLinkedDeque.cdl`
+早就写对了，只有队列这一份漏了。已按实际改写，并新增
+`TwoQueuesHoldingTheSameAreNotTheSameQueue` 钉住（同内容不相等、与自己相等、两个空队列
+也不相等）。
+
+**变异 8 组全部非绿**：`poll` 答没有、`contains` 只比指针、`remove(obj)` 不清元素、
+`size` 把取走的也算上、走法的 `remove` 空转、`toString` 每个多一个空格、空集合的
+`addAll` 答真、`Equals` 一律答真（最后这一组跑的是**整个二进制**而不是真值表，
+所以第一次报「GREEN」其实是过滤器没跑到它 —— 手工确认它会让新用例红，别被这一条骗了）。
+**真值表本身也被这 7 组证明不是空转**：每一组都报出了具体的 spec 行。
