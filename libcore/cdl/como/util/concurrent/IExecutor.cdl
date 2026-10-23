@@ -36,6 +36,12 @@ interface IExecutor
     /**
      * Runs command, some time after this call answers.
      *
+     * What is handed in is what is kept, and not a future standing for it: a
+     * pool's queue holds the very object it was given, which is what java does
+     * (its execute() hands the queue the Runnable it was given, and only
+     * submit() wraps one). It is why a pool's Remove() finds a body handed in
+     * this way, and a pool's GetQueue() holds it.
+     *
      * Returns E_NULL_POINTER_EXCEPTION when command is null, and
      * E_ILLEGAL_STATE_EXCEPTION when this executor is not taking work in any
      * more, which is what java.util.concurrent raises there as

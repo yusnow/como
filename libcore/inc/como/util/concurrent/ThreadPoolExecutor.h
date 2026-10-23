@@ -58,6 +58,7 @@ namespace concurrent {
 class COM_PUBLIC FutureTask
     : public SyncObject
     , public IFuture
+    , public IRunnable
 {
 public:
     COMO_INTERFACE_DECL();
@@ -101,17 +102,19 @@ public:
         /* [out] */ Boolean* ran = nullptr);
 
     /**
+     * Runs the body as a body of its own, which is what a future is in java:
+     * a RunnableFuture is both, and running it is what makes it answer. This
+     * is the shape that matters when a handler that runs a body it could not
+     * take in is handed one handed in through Submit() - java hands it the
+     * future, and running the future is what runs the body and answers it.
+     */
+    ECode Run() override;
+
+    /**
      * Stops the body without running it, and wakes everyone waiting for it.
      * Answered as to whether this call is the one that stopped it.
      */
     Boolean Stop();
-
-    /**
-     * Answers whether this one stands for body: whether the body that would be
-     * run is that one.
-     */
-    Boolean IsFor(
-        /* [in] */ IRunnable* body);
 
     /**
      * Says which thread is running the body right now, so that a stop that may
@@ -342,12 +345,13 @@ private:
     Boolean AllOver();
 
     /**
-     * Puts the body in the queue it was made with, and answers whether it
-     * went in - a queue that has no room for it says so rather than waiting,
-     * and what that means is looked at by the caller.
+     * Puts what was handed in - a body, or a future standing for one - in the
+     * queue it was made with, and answers whether it went in: a queue that has
+     * no room for it says so rather than waiting, and what that means is
+     * looked at by the caller.
      */
     Boolean QueueIt(
-        /* [in] */ FutureTask* task);
+        /* [in] */ IInterface* entry);
 
     /**
      * Answers whether there is work waiting that no thread is running: the
@@ -356,8 +360,27 @@ private:
     Boolean WorkIsWaiting();
 
     /**
-     * Hands the body to what this one was made to hand a body it cannot take
-     * in to, and answers what that one answers.
+     * Takes what was handed in, in the order java's execute() does: a thread
+     * when there are fewer than the pool keeps, the queue when it has room, a
+     * thread when there are fewer than it may make, and what is left over to
+     * the handler.
+     *
+     * entry is what is to be put in the queue or handed to a thread - the body
+     * for Execute(), the future standing for it for Submit() - and made is that
+     * future, or nullptr when the body was handed in as itself.
+     */
+    ECode HandIn(
+        /* [in] */ AutoPtr<IInterface> entry,
+        /* [in] */ IRunnable* body,
+        /* [in] */ FutureTask* made,
+        /* [out] */ AutoPtr<IFuture>& future);
+
+    /**
+     * Hands what was handed in to what this one was made to hand a body it
+     * cannot take in to, and answers what that one answers. What is handed on
+     * is the future standing for the body when there is one, which is what java
+     * does - its reject() is given the command, and for submit() that command
+     * is the FutureTask.
      */
     ECode Reject(
         /* [in] */ IRunnable* body,

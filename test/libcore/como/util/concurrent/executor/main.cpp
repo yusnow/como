@@ -1819,13 +1819,26 @@ TEST(ExecutorTest, ThreadsMadeBeforehand)
  * A body taken out of the queue before its turn comes is not run, and one that
  * was never handed in, or that has already been taken out, was not there to be
  * taken out. What java calls remove(Runnable).
+ *
+ * What comes out is what was handed in: a body handed in through Execute() is
+ * in the queue as itself and is found, while a body handed in through Submit()
+ * has a future standing for it in the queue, so the body is not found - the
+ * future is. What was taken out is not stopped either: stopping a body is what
+ * its future's cancel() is for.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17,
+ * jprobe/TPE70c.java): remove(body) after execute(body) is true, remove(body)
+ * after submit(body) is false, remove(the future in the queue) is true,
+ * remove(null) is false, and a body that was taken out is not run.
  */
 TEST(ExecutorTest, TakingABodyOutBeforeItIsRun)
 {
     AutoPtr<IExecutorService> pool;
     ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, pool));
     AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    AutoPtr<IExecutor> asExecutor = IExecutor::Probe(pool);
     ASSERT_NE(nullptr, face.Get());
+    ASSERT_NE(nullptr, asExecutor.Get());
 
     HeldBody::BeginAgain();
     AutoPtr<HeldBody> held = new HeldBody();
@@ -1833,19 +1846,34 @@ TEST(ExecutorTest, TakingABodyOutBeforeItIsRun)
     ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
     HeldBody::WaitUntilRunning();
 
+    Boolean removed = false;
+
+    // Handed in through Execute(): the body itself is what is in the queue, and
+    // what comes out of it.
+    Body::sRuns = 0;
+    AutoPtr<Body> executed = new Body(0);
+    ASSERT_EQ(NOERROR, asExecutor->Execute(ObjectOf(executed).Get()));
+    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(executed).Get(), &removed));
+    EXPECT_TRUE(removed) << "a body handed in through Execute() is in the queue"
+            << " as itself";
+    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(executed).Get(), &removed));
+    EXPECT_FALSE(removed) << "it was taken out once already";
+
+    // Handed in through Submit(): what is in the queue is the future standing
+    // for the body, so the body is not found there and the future is.
     std::atomic<Integer> runs(0);
     AutoPtr<Counted> body = new Counted(&runs);
     AutoPtr<IFuture> future;
     ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(body).Get(), future));
-
-    Boolean removed = false;
     EXPECT_EQ(NOERROR, face->Remove(ObjectOf(body).Get(), &removed));
-    EXPECT_TRUE(removed);
+    EXPECT_FALSE(removed) << "the queue holds the future, not the body";
+    EXPECT_EQ(NOERROR, face->Remove(static_cast<IInterface*>(future.Get()), &removed));
+    EXPECT_TRUE(removed) << "the future is what was handed in";
 
-    EXPECT_EQ(NOERROR, face->Remove(ObjectOf(body).Get(), &removed));
-    EXPECT_FALSE(removed) << "it was taken out once already";
-
-    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, face->Remove(nullptr, &removed));
+    // Nothing at all is not a body, and nothing is taken out: java answers
+    // false rather than raising.
+    EXPECT_EQ(NOERROR, face->Remove(nullptr, &removed));
+    EXPECT_FALSE(removed) << "nothing at all was taken out";
 
     AutoPtr<Counted> elsewhere = new Counted(&runs);
     EXPECT_EQ(NOERROR, face->Remove(ObjectOf(elsewhere).Get(), &removed));
@@ -1857,6 +1885,8 @@ TEST(ExecutorTest, TakingABodyOutBeforeItIsRun)
     EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
     EXPECT_TRUE(terminated);
     EXPECT_EQ(0, runs.load()) << "a body taken out before its turn is not run";
+    EXPECT_EQ(0, Body::sRuns.load()) << "and neither is one handed in through"
+            << " Execute()";
 }
 
 /**
@@ -2805,6 +2835,129 @@ TEST(ExecutorTest, AKeptNumberAboveTheMostStillMakesItsThreads)
     EXPECT_EQ(NOERROR, other->Shutdown());
     EXPECT_EQ(NOERROR, other->AwaitTermination(30, seconds(), &terminated));
     EXPECT_TRUE(terminated);
+}
+
+/**
+ * What a pool's queue holds is what was handed in: the body itself for a body
+ * handed in through Execute(), and the future standing for it for one handed in
+ * through Submit().
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17,
+ * jprobe/TPE70c.java): after execute(body) the queue's one element is the body
+ * object itself; after submit(body) it is a future, and not the body.
+ */
+TEST(ExecutorTest, WhatTheQueueHoldsIsWhatWasHandedIn)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(10, IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    AutoPtr<IExecutor> asExecutor = IExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+    ASSERT_NE(nullptr, asExecutor.Get());
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    AutoPtr<Body> throughExecute = new Body(0);
+    ASSERT_EQ(NOERROR, asExecutor->Execute(ObjectOf(throughExecute).Get()));
+    AutoPtr<Body> throughSubmit = new Body(0);
+    AutoPtr<IFuture> submitted;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(throughSubmit).Get(), submitted));
+    EXPECT_EQ(2, WaitedForThisManyWaiting(face, 2))
+            << "the body handed in through Execute() and the future handed in"
+            << " through Submit()";
+
+    Array<IInterface*>* held2 = nullptr;
+    ICollection::Probe(queue)->ToArray(&held2);
+    ASSERT_NE(nullptr, held2);
+    Array<IInterface*> waiting = *held2;
+    delete held2;
+    ASSERT_EQ(2, waiting.GetLength());
+
+    EXPECT_EQ(static_cast<IInterface*>(ObjectOf(throughExecute).Get()), waiting[0])
+            << "a body handed in through Execute() is in the queue as itself";
+    EXPECT_NE(static_cast<IInterface*>(ObjectOf(throughSubmit).Get()), waiting[1])
+            << "a body handed in through Submit() is not: a future is";
+    EXPECT_EQ(static_cast<IInterface*>(submitted.Get()), waiting[1])
+            << "and that future is the one that was answered to the caller";
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
+/**
+ * A handler that runs what it cannot take in here runs it on the thread that
+ * handed it in - and what it is handed is the future for a body handed in
+ * through Submit(), so that the caller's future is answered.
+ *
+ * java's reject() is given the command it was asked to take in, and for
+ * submit() that command is the FutureTask; running it runs the body and makes
+ * the future answer (measured on linux x64, OpenJDK 17, jprobe/TPE70c.java:
+ * the future of a submit() that a CallerRunsPolicy ran answers, done and not
+ * cancelled). Handing this one the body alone would run the body and leave the
+ * caller waiting for an answer that never comes.
+ */
+TEST(ExecutorTest, WhatAHandlerThatRunsItHereIsHanded)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(1, IID_IBlockingQueue, (IInterface**)&queue);
+    ASSERT_NE(nullptr, queue.Get());
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    AutoPtr<IRejectedExecutionHandler> onThisThread;
+    ASSERT_EQ(NOERROR, CCallerRunsPolicy::New(IID_IRejectedExecutionHandler,
+            (IInterface**)&onThisThread));
+    ASSERT_EQ(NOERROR, face->SetRejectedExecutionHandler(onThisThread));
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    // The one place in the queue is taken, so the next body has nowhere to go.
+    AutoPtr<Body> filling = new Body(0);
+    AutoPtr<IFuture> fillingFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(filling).Get(), fillingFuture));
+
+    Body::sRuns = 0;
+    AutoPtr<Body> ranHere = new Body(0);
+    AutoPtr<IFuture> future;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(ranHere).Get(), future));
+    EXPECT_EQ(1, Body::sRuns.load()) << "run on the thread that handed it in";
+
+    // The pool is taken down before what is answered about the future is looked
+    // at: the body that is holding the pool's one thread is let go first, so
+    // that a test that fails here does not leave it holding it for ever.
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    ASSERT_NE(nullptr, future.Get()) << "a handler that took it in leaves the"
+            << " caller with the future it made, which is what java answers";
+    Boolean done = false;
+    EXPECT_EQ(NOERROR, future->IsDone(done));
+    EXPECT_TRUE(done) << "the future of a body a handler ran answers";
+    if (done) {
+        AutoPtr<IInterface> result;
+        EXPECT_EQ(NOERROR, future->Get(result));
+    }
 }
 
 ECode Main(Array<String>& args)

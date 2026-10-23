@@ -91,7 +91,17 @@ interface IExecutorService
 
     /**
      * Hands a body in to be run, and answers the future that stands for it:
-     * what the body answers can be waited for and taken out through it.
+     * what the body answers can be waited for and taken out through it. The
+     * body is wrapped in that future, and the future is what goes into the
+     * queue - which is what java does (its submit() makes a FutureTask and
+     * hands that to execute()).
+     *
+     * What a handler does with a body it cannot take in decides what is
+     * answered: one that takes it in hand - by running it there and then, or by
+     * dropping it - lets the call answer the future it made (and one that ran
+     * it has answered it), while one that refuses answers nothing, which is
+     * what java answers there: submit() answers the future it made unless
+     * execute() raised.
      *
      * Returns E_NULL_POINTER_EXCEPTION when task is null, and
      * como::core::E_ILLEGAL_STATE_EXCEPTION when this one is not taking work

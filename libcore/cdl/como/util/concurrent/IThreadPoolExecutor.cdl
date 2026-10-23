@@ -206,7 +206,14 @@ interface IThreadPoolExecutor
      * already been run, or that was never handed in, is not. What java calls
      * remove(Runnable).
      *
-     * Returns como::core::E_NULL_POINTER_EXCEPTION when task is null.
+     * What is taken out is what was handed in: a body handed in through
+     * Execute() is in the queue as itself, while a body handed in through
+     * Submit() has the future standing for it in the queue - so that body is
+     * not found there, and its future is. What was taken out is not stopped:
+     * stopping a body is what the future's Cancel() is for.
+     *
+     * A task that is null answers that nothing was taken out, which is what
+     * java's queue answers for it; nothing about it is refused.
      */
     Remove(
         [in] IInterface* task,

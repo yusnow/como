@@ -29,6 +29,7 @@
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::IID_IRunnable;
 using como::core::Thread;
 using como::util::CArrayList;
 using como::util::IList;
@@ -41,7 +42,7 @@ namespace concurrent {
 // FutureTask
 //=========================================================================
 
-COMO_INTERFACE_IMPL_1(FutureTask, SyncObject, IFuture);
+COMO_INTERFACE_IMPL_2(FutureTask, SyncObject, IFuture, IRunnable);
 
 ECode FutureTask::Constructor(
     /* [in] */ IRunnable* task)
@@ -261,6 +262,15 @@ ECode FutureTask::Run(
     return outcome;
 }
 
+ECode FutureTask::Run()
+{
+    // A body of its own: running it is running the body it stands for, and
+    // answering it. What java's RunnableFuture does, and what a handler that
+    // runs a body it could not take in is handed one handed in through
+    // Submit() for (see Reject()).
+    return Run(nullptr);
+}
+
 Boolean FutureTask::Stop()
 {
     {
@@ -273,12 +283,6 @@ Boolean FutureTask::Stop()
     }
     mOver.notify_all();
     return true;
-}
-
-Boolean FutureTask::IsFor(
-    /* [in] */ IRunnable* body)
-{
-    return mTask.Get() == body;
 }
 
 Boolean FutureTask::WasCancelled()
@@ -390,8 +394,24 @@ ECode ThreadPoolExecutor::Constructor(
 ECode ThreadPoolExecutor::Execute(
     /* [in] */ IInterface* command)
 {
-    AutoPtr<IFuture> future;
-    return Submit(command, future);
+    if (nullptr == command) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    AutoPtr<IRunnable> body = IRunnable::Probe(command);
+    if (nullptr == body) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    /**
+     * What is put in the queue is the body itself, and not a future standing
+     * for it: java's execute() hands the queue the Runnable it was given, and
+     * only submit() wraps it (in a FutureTask) and calls execute() with that.
+     * It is why java's remove(body) finds a body handed in through execute()
+     * and does not find one handed in through submit(), and why getQueue()
+     * holds what was handed in.
+     */
+    AutoPtr<IFuture> unused;
+    return HandIn(command, body, nullptr, unused);
 }
 
 //---- IExecutorService ---------------------------------------------------
@@ -412,6 +432,23 @@ ECode ThreadPoolExecutor::Submit(
     AutoPtr<FutureTask> made = new FutureTask();
     FAIL_RETURN(made->Constructor(body));
 
+    // The body is wrapped and the future is what is handed in, which is what
+    // java's submit() does: it makes a FutureTask and hands that to execute().
+    return HandIn(made->Probe(IID_IInterface), body, made, future);
+}
+
+/**
+ * What a pool does with what it is handed, whether it is a body or a future
+ * standing for one: the order java does it in, and the one place both ways in
+ * go through.
+ */
+ECode ThreadPoolExecutor::HandIn(
+    /* [in] */ AutoPtr<IInterface> entry,
+    /* [in] */ IRunnable* body,
+    /* [in] */ FutureTask* made,
+    /* [out] */ AutoPtr<IFuture>& future)
+{
+    future = nullptr;
     Boolean refused = false;
     {
         std::unique_lock<std::mutex> guard(mMutex);
@@ -445,7 +482,6 @@ ECode ThreadPoolExecutor::Submit(
              * but only one of them leaves the queue empty when a thread was
              * there for it.
              */
-            AutoPtr<IInterface> body2 = made->Probe(IID_IInterface);
             Boolean queued = false;
 
             /**
@@ -457,13 +493,13 @@ ECode ThreadPoolExecutor::Submit(
              * one, and is refused when it may not.
              */
             if (mThreadCount < mCorePoolSize) {
-                queued = MakeAThread(body2);
+                queued = MakeAThread(entry);
             }
-            if (!queued && QueueIt(made)) {
+            if (!queued && QueueIt(entry)) {
                 queued = true;
             }
             if (!queued && (mThreadCount < mMaximumPoolSize)) {
-                queued = MakeAThread(body2);
+                queued = MakeAThread(entry);
             }
 
             refused = !queued;
@@ -482,7 +518,19 @@ ECode ThreadPoolExecutor::Submit(
     // back - whether it has been told to stop, or how much is waiting - and
     // one of them hands the body back to it to be taken in again.
     if (refused) {
-        return Reject(body, made);
+        ECode ec = Reject(body, made);
+        /**
+         * Answered as java answers it: a handler that takes what was refused in
+         * hand - by running it there and then, or by dropping it - lets the call
+         * come back with the future it made, which is what submit() answers
+         * there (submit() hands the future to execute() and answers the very
+         * future it made, whatever the handler did with it). One that refuses
+         * answers nothing, and neither does one that comes to no good end.
+         */
+        if (SUCCEEDED(ec)) {
+            future = made;
+        }
+        return ec;
     }
 
     future = made;
@@ -926,37 +974,37 @@ ECode ThreadPoolExecutor::Remove(
     /* [in] */ IInterface* task,
     /* [out] */ Boolean* removed)
 {
-    if (nullptr == task) {
-        return E_NULL_POINTER_EXCEPTION;
-    }
     if (nullptr != removed) {
         *removed = false;
     }
 
-    AutoPtr<IRunnable> body = IRunnable::Probe(task);
-    if (nullptr == body) {
+    /**
+     * What is taken out is what was handed in, and not a body that a future
+     * found in the queue stands for: java's remove() is workQueue.remove(task),
+     * which finds a body handed in through Execute() - the queue holds that
+     * very object - and does not find one handed in through Submit(), whose
+     * future is what the queue holds (measured: OpenJDK 17 answers false
+     * there, and true for the future itself).
+     *
+     * Nothing at all is not a body, and nothing is taken out: java's
+     * workQueue.remove(null) answers false rather than raising (measured on the
+     * same machine). What was taken out is not stopped either - stopping a body
+     * is what its future's cancel() is for, and java says so of remove().
+     */
+    if (nullptr == task || nullptr == IRunnable::Probe(task)) {
         return NOERROR;
     }
 
-    std::unique_lock<std::mutex> guard(mMutex);
-
     Boolean gone = false;
-    Array<IInterface*>* held = nullptr;
-    ICollection::Probe(mWorkQueue)->ToArray(&held);
-    if (nullptr != held) {
-        Array<IInterface*> waiting = *held;
-        delete held;
+    {
+        std::unique_lock<std::mutex> guard(mMutex);
+        ICollection::Probe(mWorkQueue)->Remove(task, &gone);
+    }
 
-        for (Long i = 0; i < waiting.GetLength() && !gone; i++) {
-            IInterface* entry = waiting[i];
-            if (nullptr == entry) {
-                continue;
-            }
-            FutureTask* one = static_cast<FutureTask*>(IFuture::Probe(entry));
-            if (nullptr != one && one->IsFor(body)) {
-                ICollection::Probe(mWorkQueue)->Remove(entry, &gone);
-            }
-        }
+    if (gone) {
+        // A thread with nothing to do may be sitting down; what it was waiting
+        // for is not there any more, so it is woken to look again.
+        mWork.notify_all();
     }
 
     if (nullptr != removed) {
@@ -1133,8 +1181,16 @@ void ThreadPoolExecutor::Work(
         // There is a body to run: what was waited out is over and done with.
         timedOut = false;
 
+        /**
+         * What was taken out of the queue is either a body handed in through
+         * Execute() or a future standing for one handed in through Submit():
+         * java asks nothing of what it takes out but that it can be run
+         * (runWorker() calls task.run()), and a body handed in as itself is
+         * run as it is.
+         */
         FutureTask* task = static_cast<FutureTask*>(IFuture::Probe(head));
-        if (nullptr == task) {
+        IRunnable* plain = (nullptr != task) ? nullptr : IRunnable::Probe(head.Get());
+        if (nullptr == task && nullptr == plain) {
             head = nullptr;
             continue;
         }
@@ -1149,9 +1205,14 @@ void ThreadPoolExecutor::Work(
          * what a stop that may interrupt reaches for, and a stop that came
          * while it was being started would find nobody to interrupt.
          */
-        task->SetRunner(mine);
-        task->Run(nullptr);
-        task->SetRunner(nullptr);
+        if (nullptr != task) {
+            task->SetRunner(mine);
+            task->Run(nullptr);
+            task->SetRunner(nullptr);
+        }
+        else {
+            plain->Run();
+        }
         {
             std::unique_lock<std::mutex> guard(mMutex);
             mBusyCount--;
@@ -1309,13 +1370,12 @@ Boolean ThreadPoolExecutor::AllOver()
 }
 
 Boolean ThreadPoolExecutor::QueueIt(
-    /* [in] */ FutureTask* task)
+    /* [in] */ IInterface* entry)
 {
     Boolean changed = false;
     // Without waiting: a queue that has no room for it says so, and the
     // caller decides what that means.
-    ECode ec = IQueue::Probe(mWorkQueue)->Offer(
-            task->Probe(IID_IInterface), &changed);
+    ECode ec = IQueue::Probe(mWorkQueue)->Offer(entry, &changed);
     return SUCCEEDED(ec) && changed;
 }
 
@@ -1339,7 +1399,17 @@ ECode ThreadPoolExecutor::Reject(
     if (nullptr == handler) {
         return E_ILLEGAL_STATE_EXCEPTION;
     }
-    return handler->RejectedExecution(body, (IThreadPoolExecutor*)this);
+
+    /**
+     * What the handler is given is what was handed in: the future standing for
+     * the body when it came in through Submit(), and the body itself when it
+     * came in through Execute() - java's reject() is given the command, and for
+     * submit() that command is the FutureTask. It matters for the handlers that
+     * run it: one that runs a future runs the body and answers the future, and
+     * one that hands it in again hands in the same future.
+     */
+    IRunnable* what = (nullptr != task) ? static_cast<IRunnable*>(task) : body;
+    return handler->RejectedExecution(what, (IThreadPoolExecutor*)this);
 }
 
 //=========================================================================
