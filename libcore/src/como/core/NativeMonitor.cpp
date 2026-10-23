@@ -563,6 +563,22 @@ ECode NativeMonitor::Wait(
      * the monitor.  Aside from that, the order of member updates is
      * not order sensitive as we hold the pthread mutex.
      */
+    /**
+     * A thread that waits is not running, and says so here.
+     *
+     * Two things come of it. Thread::getState() answers WAITING or
+     * TIMED_WAITING the way java's does (until now every thread of this
+     * library answered RUNNABLE while it waited or slept). And a thread in a
+     * wait may be suspended where it stands: a monitor whose owner is here can
+     * be taken over by another thread instead of that thread spinning at it,
+     * where before the owner's state said runnable and nothing brought it to a
+     * place where it could be suspended.
+     */
+    Boolean saidWaiting = (kRunnable == self->GetState());
+    if (saidWaiting) {
+        self->TransitionFromRunnableToSuspended(why);
+    }
+
     AppendToWaitSet(self);
     mNumWaiters++;
     Integer prevLockCount = mLockCount;
@@ -650,6 +666,10 @@ ECode NativeMonitor::Wait(
     RemoveFromWaitSet(self);
 
     mMonitorLock.Unlock(self);
+
+    if (saidWaiting) {
+        self->TransitionFromSuspendedToRunnable();
+    }
 
     return ec;
 }

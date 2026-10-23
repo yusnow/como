@@ -21,6 +21,7 @@
 #include "como.core.ILong.h"
 #include "como.core.ISynchronize.h"
 #include "como.core.ISystem.h"
+#include "libcore.h"
 #include "como.core.IThread.h"
 #include "como.io.IInterruptible.h"
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
@@ -37,6 +38,7 @@ using como::core::ILong;
 using como::core::ISynchronize;
 using como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
+using como::core::ThreadState;
 using como::core::ISystem;
 using como::core::IThread;
 using como::core::IID_ISystem;
@@ -265,6 +267,49 @@ std::atomic<Integer> NameAsker::sOther(0);
  * being asked is the monitor machinery, and a Thread is the one object of this
  * library that a test can take a monitor of through the public interfaces.
  */
+/**
+ * What a thread says it is doing, asked the way java asks it (Thread.getState):
+ * NEW before it is started, TIMED_WAITING while it sleeps, TERMINATED after it
+ * is over. A thread that runs native code is runnable in both.
+ */
+TEST(ThreadTest, WhatStateAThreadSaysItIsIn)
+{
+    AutoPtr<IThread> fresh;
+    ASSERT_EQ(NOERROR, CThread::New(IID_IThread, (IInterface**)&fresh));
+    ThreadState state = ThreadState::RUNNABLE;
+    EXPECT_EQ(NOERROR, fresh->GetState(state));
+    EXPECT_EQ(ThreadState::NEW, state) << "before it is started";
+
+    class _Sleeper
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            Thread::Sleep(600);
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<_Sleeper> sleeper = new _Sleeper();
+    ASSERT_EQ(NOERROR, sleeper->Constructor());
+    ASSERT_EQ(NOERROR, sleeper->Start());
+
+    ThreadState seen = ThreadState::RUNNABLE;
+    for (Integer i = 0;  i < 2000;  i++) {
+        ASSERT_EQ(NOERROR, sleeper->GetState(seen));
+        if (ThreadState::TIMED_WAITING == seen) {
+            break;
+        }
+        Thread::Sleep(1);
+    }
+    EXPECT_EQ(ThreadState::TIMED_WAITING, seen) << "while it sleeps";
+
+    EXPECT_EQ(NOERROR, sleeper->Join());
+    EXPECT_EQ(NOERROR, sleeper->GetState(seen));
+    EXPECT_EQ(ThreadState::TERMINATED, seen) << "once it is over";
+}
+
 TEST(ThreadTest, WhatTheMonitorOfAnObjectRefuses)
 {
     AutoPtr<IThread> thread;
