@@ -340,27 +340,55 @@ ECode Thread::Constructor(
 
 ECode Thread::Start()
 {
-    AutoLock lock(this);
+    {
+        AutoLock lock(this);
 
-    VOLATILE_GET(Integer tstatus, mThreadStatus);
-    if (tstatus != 0 || mStarted) {
-        return E_ILLEGAL_THREAD_STATE_EXCEPTION;
+        VOLATILE_GET(Integer tstatus, mThreadStatus);
+        if (tstatus != 0 || mStarted || mStarting) {
+            return E_ILLEGAL_THREAD_STATE_EXCEPTION;
+        }
+
+        mGroup->Add(this);
+
+        /**
+         * Said before the monitor is let go, so that a second Start() is refused
+         * while the first is still making the thread: two of them making one is
+         * the only thing this monitor had to keep out.
+         */
+        mStarting = true;
+        mStarted = false;
     }
 
-    mGroup->Add(this);
-
-    mStarted = false;
+    /**
+     * The making of the thread is done without this object's monitor held.
+     *
+     * It is a system call and a stack made for it - as long as that takes - and
+     * a thread that is exiting needs this monitor: NativeThread::Destroy()
+     * takes it to wake whoever is joining. Held over the making, that exiting
+     * thread found the monitor thin and contended, had to have this one
+     * suspended before it could inflate it, and could not have it - this thread
+     * was inside pthread_create, where the state says runnable and nothing
+     * brings it to a place where it can be suspended. It waited out a whole
+     * suspension timeout instead (measured: 288 of them in twenty minutes of a
+     * run that makes and ends threads by the million).
+     */
     ECode ec = NativeCreate(this, mStackSize, mDaemon);
-    if (SUCCEEDED(ec)) {
-        mStarted = true;
-    }
 
-    if (!mStarted) {
-        mGroup->ThreadStartFailed(this);
+    {
+        AutoLock lock(this);
+        mStarting = false;
+        if (SUCCEEDED(ec)) {
+            mStarted = true;
+        }
+
+        if (!mStarted) {
+            mGroup->ThreadStartFailed(this);
+        }
     }
 
     return NOERROR;
 }
+
 
 ECode Thread::NativeCreate(
     /* [in] */ Thread* t,

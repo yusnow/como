@@ -288,6 +288,14 @@ private:
 
     Boolean mStarted = false;
 
+    /**
+     * Whether Start() is making this thread right now. It is said while
+     * this object's monitor is held and taken back when the making is
+     * over, so that a second Start() is refused in between without the
+     * monitor being held for the whole of the making (see Thread::Start()).
+     */
+    Boolean mStarting = false;
+
     VOLATILE String mName;
 
     Integer mPriority;
