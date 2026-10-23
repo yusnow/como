@@ -646,6 +646,22 @@ ECode ThreadPoolExecutor::IsShutdown(
     return NOERROR;
 }
 
+ECode ThreadPoolExecutor::IsTerminating(
+    /* [out] */ Boolean& terminating)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+
+    /**
+     * Told to stop and not over yet, which is what java answers
+     * (isTerminating() is "runStateAtLeast(c, SHUTDOWN) && runStateLessThan(c,
+     * TERMINATED)"). A pool that was never told to stop answers no, and one
+     * that is over answers no as well - including one stopped outright with
+     * nothing running, which is over there and then.
+     */
+    terminating = mShutdown && !AllOver();
+    return NOERROR;
+}
+
 ECode ThreadPoolExecutor::IsTerminated(
     /* [out] */ Boolean& terminated)
 {

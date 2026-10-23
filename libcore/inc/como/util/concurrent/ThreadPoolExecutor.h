@@ -209,6 +209,9 @@ public:
     ECode IsTerminated(
         /* [out] */ Boolean& terminated) override;
 
+    ECode IsTerminating(
+        /* [out] */ Boolean& terminating) override;
+
     ECode AwaitTermination(
         /* [in] */ Long timeout,
         /* [in] */ ITimeUnit* unit,

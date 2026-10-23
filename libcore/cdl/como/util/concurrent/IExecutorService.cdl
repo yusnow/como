@@ -74,6 +74,23 @@ interface IExecutorService
         [out] Boolean& terminated);
 
     /**
+     * Answers whether this one has been told to stop and is not over yet: what
+     * java.util.concurrent.ThreadPoolExecutor calls isTerminating(), which is
+     * asked of an ExecutorService here because that is the face a caller of one
+     * of these is given.
+     *
+     * What java answers was asked of it here (linux x64, OpenJDK 17,
+     * /home/xilong/hd8t/tmp/jprobe/TPE70e.java): a pool that was never told to
+     * stop answers false; one told to stop with a body still running answers
+     * true, and answers false once everything is over; one stopped outright
+     * with nothing running is over at once, and answers false.
+     *
+     * Always answers NOERROR.
+     */
+    IsTerminating(
+        [out] Boolean& terminating);
+
+    /**
      * Waits no longer than timeout, counted in the way unit counts, for
      * everything that was handed in to be over. terminated is answered as
      * true when it was over and as false when the time ran out first.

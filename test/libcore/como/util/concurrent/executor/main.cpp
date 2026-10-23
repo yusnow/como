@@ -3146,6 +3146,68 @@ TEST(ExecutorTest, ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce)
     EXPECT_TRUE(terminated);
 }
 
+/**
+ * What it answers about being on its way out: a pool that was never told to
+ * stop answers no; one told to stop with a body still running answers yes, and
+ * answers no once everything is over; one stopped outright with nothing
+ * running is over there and then, and answers no.
+ *
+ * What java answers was asked of it here (linux x64, OpenJDK 17,
+ * jprobe/TPE70e.java, which is the counterpart of
+ * java.util.concurrent.ThreadPoolExecutor.isTerminating()).
+ */
+TEST(ExecutorTest, WhatItAnswersAboutBeingOnItsWayOut)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(1, 1, 60, seconds(), queue,
+            IID_IExecutorService, (IInterface**)&pool));
+
+    Boolean terminating = true;
+    Boolean terminated = true;
+    EXPECT_EQ(NOERROR, pool->IsTerminating(terminating));
+    EXPECT_FALSE(terminating) << "it was never told to stop";
+
+    HeldBody::BeginAgain();
+    AutoPtr<HeldBody> held = new HeldBody();
+    AutoPtr<IFuture> heldFuture;
+    ASSERT_EQ(NOERROR, pool->Submit(ObjectOf(held).Get(), heldFuture));
+    HeldBody::WaitUntilRunning();
+
+    terminating = true;
+    EXPECT_EQ(NOERROR, pool->IsTerminating(terminating));
+    EXPECT_FALSE(terminating) << "still taking work in";
+
+    // Told to stop with the body still running: on its way out, not over.
+    ASSERT_EQ(NOERROR, pool->Shutdown());
+    EXPECT_EQ(NOERROR, pool->IsTerminating(terminating));
+    EXPECT_TRUE(terminating) << "told to stop and a body is still running";
+    EXPECT_EQ(NOERROR, pool->IsTerminated(terminated));
+    EXPECT_FALSE(terminated);
+
+    HeldBody::LetGo();
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+
+    terminating = true;
+    EXPECT_EQ(NOERROR, pool->IsTerminating(terminating));
+    EXPECT_FALSE(terminating) << "over, and not on its way out any more";
+
+    // Stopped outright with nothing running: over there and then.
+    AutoPtr<IExecutorService> other;
+    ASSERT_EQ(NOERROR, NewExecutors()->NewFixedThreadPool(1, other));
+    Integer dropped = -1;
+    ASSERT_EQ(NOERROR, other->ShutdownNow(&dropped));
+    EXPECT_EQ(0, dropped);
+    terminated = false;
+    EXPECT_EQ(NOERROR, other->IsTerminated(terminated));
+    EXPECT_TRUE(terminated);
+    terminating = true;
+    EXPECT_EQ(NOERROR, other->IsTerminating(terminating));
+    EXPECT_FALSE(terminating) << "over, not on its way out";
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
