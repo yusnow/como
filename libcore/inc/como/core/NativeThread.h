@@ -433,6 +433,24 @@ private:
     volatile Boolean mUnregistering = false;
 
     /**
+     * The name of this thread in a form that may be read from outside it.
+     *
+     * The String this library keeps for a thread (mTlsPtr.mName) is written
+     * under the peer thread's own lock, and the readers that look at a thread
+     * from the outside - the lines that say a suspension timed out, the one
+     * that says a thread is leaving - hold the thread list lock and cannot take
+     * that one: taking it there is the wrong order round (Thread::Start takes
+     * the peer's lock and then this one), and reading the String without it is
+     * a race with a rename that takes the heap with it (measured).
+     *
+     * What is kept here is a bounded copy, written by the thread itself and
+     * read without a lock: a reader that catches the middle of a rename sees a
+     * mixed name, which a diagnostic line may say and a heap must not.
+     */
+    char mNameText[64] = { 0 };
+
+
+    /**
      * Who suspended this thread, if anybody has (see GetSuspendRequesterToken).
      * Written under the thread suspend count lock, which is the lock every
      * change of the suspend count is made under.

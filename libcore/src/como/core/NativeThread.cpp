@@ -549,8 +549,7 @@ NativeThread* NativeThread::Attach(
             // These aren't necessary, but they improve diagnostics for unit tests & command-line
             // tools.
             if (!threadName.IsNull()) {
-                *self->mTlsPtr.mName = threadName;
-                ::como::core::SetThreadName(threadName);
+                self->SetThreadName(threadName);
             } else {
                 Logger::W("NativeThread", "%s attached without supplying a name",
                           NativeThread::Current()->ShortDump().string());
@@ -621,6 +620,16 @@ void NativeThread::SetThreadName(
 {
     *mTlsPtr.mName = name;
     ::como::core::SetThreadName(name);
+
+    // The copy that may be read from outside, see mNameText.
+    size_t length = name.GetByteLength();
+    if (length >= sizeof(mNameText)) {
+        length = sizeof(mNameText) - 1;
+    }
+    memset(mNameText, 0, sizeof(mNameText));
+    if ((length > 0) && (nullptr != name.string())) {
+        memcpy(mNameText, name.string(), length);
+    }
 }
 
 Thread* NativeThread::GetPeerThread() const
@@ -753,20 +762,24 @@ String NativeThread::ShortDump() const
      * and the state are written once and never again, so they can be read
      * from here.
      */
-    return String::Format("thread %d: state=%d",
+    String name = const_cast<NativeThread*>(this)->GetThreadName();
+    return String::Format("%s: thread %d, state=%d",
+                          name.IsNull() ? "unnamed" : name.string(),
                           (int)GetThreadId(),
                           (int)mTls32.mStateAndFlags.mAsStruct.mState);
 }
 
 String NativeThread::GetThreadName()
 {
-    if (nullptr == mTlsPtr.mOPeer) {
-        return String();
-    }
-    // See the long comment in GetPeerThread() for why the Thread peer has
-    // to be read from mTlsPtr.mPeer rather than via mOPeer->mCcmObject.
-    Thread* tPeer = reinterpret_cast<Thread*>(mTlsPtr.mPeer);
-    return tPeer->mName;
+    /**
+     * Read from the bounded copy and not from the String the peer keeps: the
+     * one that asks may be holding the thread list lock, and the peer's lock is
+     * the wrong order round from it (see mNameText).
+     */
+    char snapshot[sizeof(mNameText) + 1];
+    memcpy(snapshot, mNameText, sizeof(mNameText));
+    snapshot[sizeof(mNameText)] = '\0';
+    return String(snapshot);
 }
 
 void NativeThread::GetThreadName(
