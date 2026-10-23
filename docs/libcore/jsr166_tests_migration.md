@@ -2399,3 +2399,32 @@ body 本身；`submit` 之后是 future，而且正是交回给调用方的那�
 `addAll` 答真、`Equals` 一律答真（最后这一组跑的是**整个二进制**而不是真值表，
 所以第一次报「GREEN」其实是过滤器没跑到它 —— 手工确认它会让新用例红，别被这一条骗了）。
 **真值表本身也被这 7 组证明不是空转**：每一组都报出了具体的 spec 行。
+
+**2026-10-23（这一轮：`newCachedThreadPool` 没把 body 交给空闲的那条线程）**：
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3259** 例（上一轮 3258，正好 +1）。
+本轮涉及的分项目标：`testExecutor` 47/47（46 → 47）。
+
+**偏离（B98）**：`Executors.newCachedThreadPool()` 是 core 0 + `SynchronousQueue` + 60 秒保留
+时间的池，用它的全部意思就是「有线程闲着就交给它，没有才造一条」。java 的工作线程阻塞在
+`workQueue.take()` **里面**，生产者的 `offer` 于是直接交到它手上；这一边的空闲线程是在池
+自己的条件变量上等（`Work()` 里 `mWork.wait`），`SynchronousQueue::Offer` 找不到正在等的
+人，答 false，于是走「再造一条线程」那一支 —— **隔一会儿来一个的 body 会各造一条线程**，
+每条都要等满 60 秒才走。
+
+**真值（`/home/xilong/hd8t/tmp/jprobe/TPE70d.java`，OpenJDK 17）**：
+一个 10 ms 的 body，100 ms 后再来一个 → `poolSize` **1**、`largestPoolSize` **1**；
+一次交三个 → **3**；shutdown 之后 0。
+
+**改法**：池里加「交割位」`mHandover`（一个 body）与「正在等的线程数」`mIdleCount`，
+两者都在 `mMutex` 下记。`HandIn()` 在「队列不收 + 有线程在等 + 交割位空」时把 body 放进
+交割位（不算进队列）；空闲线程在取队列之前先取交割位，**取的同时**把 `mBusyCount` 抬起来
+—— 这一句是关键：否则第二条 body 会排到同一条线程后面，而 java 那边是造新线程（一次交三个
+那一族就是靠它答 3 的）。退出条件、`AllOver()`、`GetTaskCount()`、`ShutdownNow()` 都把
+交割位算进去，所以不会有 body 卡在那里没人取、也不会有一条线程在交割位非空时走掉。
+
+**判据**：`APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting`（两步：先一个、等 100 ms、
+再一个 → 1/1；再一次三个 → 3；五个 body 都跑过；shutdown 之后收干净）。**改前**这个用例
+答 poolSize 2 / largest 2。
+
+**变异 3 组全部非绿**（`/home/xilong/hd8t/tmp/mut73.py`）：不交割（答 2）、没有线程在等也
+交割（body 卡在交割位没人取 → 跑到永远）、取了交割位却不清（同一条 body 跑两次 → 答 4）。
