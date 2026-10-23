@@ -409,6 +409,12 @@ NOERROR 却什么都没给的函数比崩更难查。
 
 3. 变异构造本身也要能编译：把一段循环的开头换成另一个循环、留下后面的 `left--`，
    就是「undeclared identifier」。改整块，不要只改第一行。
+
+4. 用例里「先断言、后放行」会让变异变成「跑到永远」而不是「红」：一个用 HeldBody 占住
+   池子唯一线程的用例，若在 `LetGo()` 之前 ASSERT 失败而提前 return，池子的析构会一直
+   等那条线程（`~ThreadPoolExecutor` 要等 mThreadCount 归零，而中断唤不醒 cv 上的
+   HeldBody），进程永远不退，脚本只看到 124。**先放行、把池子收掉，再断言**（本轮
+   `WhatAHandlerThatRunsItHereIsHanded` 就是这么改的）。
 ```
 
 ## 6. 探针（instrument）规则

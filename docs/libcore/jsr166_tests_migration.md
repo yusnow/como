@@ -2338,3 +2338,32 @@ body，这一边只把队列里剩下的取走」—— 这已经不对了：`d6
 「`PrestartAllCoreThreads` 拿最大数当上界」、「被停掉的 body 不计入完成数」、
 「时间到了也不放线程走」。脚本自身踩到的两个坑（`shell=True` 走的是 dash、`make`
 的失败被管道吞掉）写进 `docs/ai/testing.md` §5.14。
+
+**2026-10-23（接着上一轮：把「知道但没改」的两处差别也改掉）**：228 二进制 / 226 passed /
+0 failed / 2 skipped / **3256** 例（上一轮 3254，正好 +2）。本轮涉及的分项目标：
+`testExecutor` 46/46（44 → 46）。
+
+上一轮记下的两处「实现差异」经查都是可以改的语义差异，真值同样是
+`/home/xilong/hd8t/tmp/jprobe/TPE70c.java`（OpenJDK 17）：
+
+| # | 原来 | java | 改法 |
+|---|---|---|---|
+| B95 | `Execute()` 转调 `Submit()`，于是**每个 body 都被包成 FutureTask 入队**：`Remove(body)` 对 submit 的 body 答 true、`GetQueue()` 里永远是 future | `execute()` 把调用者给的 Runnable **原样**入队，只有 `submit()` 包成 FutureTask；因此 `remove(submitted body)` = **false**、`remove(executed body)` = **true**、`remove(队列里那个 future)` = **true**、`remove(null)` = **false** | `Execute()` 自己入队（新私有 `HandIn(entry, body, made, future)` 是两个入口唯一的去处）；`Remove()` 改成队列自己的 `Remove`（`Object::Equals`，与 java 的 `workQueue.remove(task)` 同一套），`FutureTask::IsFor()` 随之删掉 |
+| B96 | 拒绝处理器永远只拿到光 body，且被处理器收下的 submit 不交回 future | 处理器拿到的是 `submit()` 包出来的那个 FutureTask（`reject(command)`），跑它就让 future 有答案；`submit()` 是 `execute(ftask); return ftask;`，只要没抛就交回 future | 给 `FutureTask` 补上 `IRunnable` 这一面（java 的 `RunnableFuture` 本来两者都是），`Reject()` 有 future 时交 future；`HandIn()` 在处理器答成功（在这里跑 / 丢掉）时把 future 交回 |
+
+**B96 的两个现象值得记住**：① `CallerRunsPolicy` + `submit()` 在改前**让调用方的 future
+永远不答**（`IsDone` 永远假、`Get()` 永远不返回）—— 这是「读源码才知道」的那一类，
+单看 body 有没有跑是看不出来的（body 确实跑了一次）；② 只修 ① 不修 ② 的话，调用方拿到的
+是 `nullptr`，而 java 那边拿到的是那个（已经答好的）future。
+
+**新加的两例**：`WhatTheQueueHoldsIsWhatWasHandedIn`（`execute` 之后队列里那一个元素就是
+body 本身；`submit` 之后是 future，而且正是交回给调用方的那个）与
+`WhatAHandlerThatRunsItHereIsHanded`（`CallerRunsPolicy` + `submit`：body 在调用方的线程上
+跑了一次、future 有答案且 `Get()` 答 NOERROR，并且交回的不是 `nullptr`）。`TakingABodyOutBeforeItIsRun`
+按真值改写（submit 的 body 找不到、future 找得到、`Remove(null)` 答 false）。
+
+**变异 5 组全部转红**（`/home/xilong/hd8t/tmp/mut71.py`）：Execute 又包一层、`Remove(null)`
+又答 NPE、处理器又只拿 body、被收下时不交回 future、工作线程不认裸 body。**第 4 组第一版
+是「跑到永远」而不是红**：用例里 ASSERT 失败提前 return 时没有先把 HeldBody 放行，池子的
+析构就永远等那条线程 —— 改成「先放行、把池子收掉，再断言」，写进
+`docs/ai/testing.md` §5.14 第 4 条。加上上一轮的 7 组（`mut70.py`）共 12 组，复跑全红。
