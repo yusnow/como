@@ -40,7 +40,7 @@
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 7 条已点名讨论，26 条待归类（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
+| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 27 条已对位（7 + 20）、3 条待补问法、2 条待写线程、1 条不适用（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -957,20 +957,26 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 
 ### 4.26 `SynchronousQueueTest.java`（33 个 distinct 方法；**早先记的「63 → 迁 44，不适用 19」不成立**）
 
-**这 33 条的实际归类进度（2026-10-24 逐条对过一遍）**：正文点名讨论到的 **7 条**是
-`testBlockingPut`、`testDrainTo`、`testDrainToWithActivePut`、`testPutWithTake`、
-`testTimedPoll`、`testTimedPollWithOffer`、`testToArray`；**其余 26 条没有逐条归类**，
-不要拿 14 个 COMO 用例去当「已迁 33 条」的证据。已知的几条分类起点（供下一轮直接用）：
+**这 33 条已逐条归类完（2026-10-24）**：7 + 20 + 3 + 2 + 1 = 33，一分不多一分不少。
 
-- **一定不适用 1 条**：`testSerialization`（这一边没有序列化）。
-- **能用线程对位、但还没写 2 条**：`testOfferInExecutor`、`testPollInExecutor`（java 用
-  单线程 pool 当「另一个线程」，这一边用 `Thread` 即可，与既有「几位选手」那两例同形）。
-- **真值表里已有问法的（可迅速对位，未逐条核）**：`testAdd`、`testAddAll_ISE`、
-  `testAddAll_self`、`testClear`、`testContains`、`testContainsAll`、`testDrainToN`、
-  `testElement`、`testEmptyFull`、`testIterator`、`testIteratorRemove`、`testNeverContainsNull`、
-  `testOffer`、`testPeek`、`testPoll`、`testRemove`、`testRemoveAll`、`testRetainAll`、
-  `testTimedOffer`、`testTimedPoll0`、`testToArray2`、`testToArray_null`、`testToString`。
-- 剩下的一条 `testTimedPollWithOffer` 已在上面 7 条里。
+1. **正文点名讨论过的 7 条**（有对应的用例或真值行）：`testBlockingPut`、`testDrainTo`、
+   `testDrainToWithActivePut`、`testPutWithTake`、`testTimedPoll`、`testTimedPollWithOffer`、
+   `testToArray`。
+2. **真值表里已有问法、可直接对位的 20 条**（问法名见括号）：
+   `testAdd`（`a:1`）、`testAddAll_ISE`（`ac:1`、`ac:1,2`）、`testAddAll_self`（`acs`）、
+   `testClear`（`cl`）、`testContains`（`c:1`、`cn`）、`testContainsAll`（`ca:`、`ca:1`）、
+   `testDrainToN`（`dt`、`dt:0`）、`testElement`（`e`）、`testEmptyFull`（`sz`、`ie`、`rc`）、
+   `testIterator`（`it`）、`testIteratorRemove`（`ir`）、`testNeverContainsNull`（`cn`、`an`、`on`）、
+   `testOffer`（`o:1`、`on`）、`testPeek`（`pp`）、`testPoll`（`p`）、`testRemove`（`rm`）、
+   `testRemoveAll`（`rt:`、`rt:1`）、`testRetainAll`（`ra:`、`ra:1`）、
+   `testTimedOffer`（`ot:1:50`、`ot:1:0`、`ot:1:-5`）、`testTimedPoll0`（`pt:0`）。
+3. **问法还没有、要补 3 条**（java 的答案下一轮先量再写）：
+   `testToArray2`（`toArray(T[])`，容量够时返回同一个数组、一个元素都没有）、
+   `testToArray_null`（`toArray(null)` 答 NPE）、`testToString`（答 `[]`）。
+4. **能用线程对位、还没写 2 条**：`testOfferInExecutor`、`testPollInExecutor`（java 用单线程
+   pool 当「另一个线程」，这一边用 `Thread`，与「几位选手」那两例同形）。
+5. **不适用 1 条**：`testSerialization`（这一边没有序列化）。
+
 
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
