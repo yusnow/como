@@ -443,6 +443,57 @@ NOERROR 却什么都没给的函数比崩更难查。
    `./comoConcurrentSoak --duration 120 --threads 8 --seed <n>`，看 `bodies not run 0`。
 ```
 
+### 5.16 用 TSan 树验并发（2026-10-24）
+
+```text
+建树（只要三个目标就够，别整树 make）：
+  source build/envsetup.sh
+  export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable
+  como_linux_x64_tsan          # OUT=out/target/como.linux.x64.dbg.thread
+  cd $OUT_PATH && cmake .
+  make -j16 libcore && make -j16 comort && make -j16 testExecutor
+
+跑（ASLR 必须关，否则 TSan 开局就 "unexpected memory mapping"）：
+  export LD_LIBRARY_PATH="$BIN_PATH:$OUT_PATH:$OUT_PATH/system"
+  setarch x86_64 -R env TSAN_OPTIONS=\
+    "halt_on_error=0:detect_deadlocks=0:exitcode=0:log_path=<空目录>/r" \
+    ./testExecutor --gtest_output=xml:<某处>.xml
+
+两条都是实测踩出来的：
+
+1. **必须 detect_deadlocks=0**。本库给**每个对象**一份自己的 mutex，TSan 的死锁检测器只有
+   64 个位置（`sanitizer_deadlock_detector.h:67`），跑到第 65 把锁就
+   `FATAL: ThreadSanitizer CHECK failed ... (0x40, 0x40)` 然后 `internal__exit` —— **进程
+   静悄悄没了，gtest 汇总一行都没有**，看起来像「某个用例把进程搞死了」。实测：不带这个参数，
+   `testExecutor` 跑到第 33 例（`ManyThreadsHammeringOnePoolAtOnce`）就死；带上之后 51/51。
+
+2. **结果读 `--gtest_output=xml:`**。TSan 收尾走的是 `internal__exit`，绕过 stdio 的 flush，
+   所以 stdout 尾巴（`[  PASSED  ] N tests`）可能整段丢掉。XML 是在 `RUN_ALL_TESTS` 返回前
+   写的，可靠：`<testsuites tests="51" failures="0" ...>`。
+
+看报告的分辨力：`grep '^SUMMARY' r.* | sort | uniq -c` 看「竞态发生在哪个函数」，
+再看每条块的 `#0` 帧 —— **两者都不落在被验的类里，才算这一类干净**（栈里出现某个类的帧，
+只是说明它调了别人）。
+
+**2026-10-24 的底账（`testExecutor` 51 例跑完，0 例失败）**：报告里**没有一条**的摘要或
+`#0` 帧落在 `libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp` —— 线程池自己的成员
+（含新加的交割位 `mHandover` / `mIdleCount`，都挂在 `mMutex` 上）是干净的。跑出来的都是
+**既存的运行时级**：
+
+| 摘要 | 条数 | 位置 |
+|---|---:|---|
+| double lock of a mutex | 1963 | 运行时的监视器（每个对象一把可重入 mutex，重复加锁在它自己看来是正常设计） |
+| data race in `operator delete(void*)` | 23 | `tsan_new_delete.cpp:126`（释放与读撞） |
+| `RefBase::operator delete` / `~RefBase` | 18 / 13 | `comoref.cpp:1288` / `:920` |
+| data race on vptr (ctor/dtor vs virtual call) | 18 | `core::Thread::~Thread()`（测试自己的 Thread 对象） |
+| `mWorkerList.size()` | 2 | `ThreadPoolZmqActor::threadManager`（静态 vector 与静态初始化撞） |
+| `signal_` / `ZMQ_RCV_TIMEOUT` | 2 | `ThreadPoolZmqActor.cpp:1247`、`CZMQUtils.cpp:178`（静态初始化） |
+| `NativeThread::Destroy` / `ShortDump` / `EndThreadBirth` / `NativeMutex::ExclusiveLock` | 各 1 | 线程簿记与 mutex 包装 |
+| `elog_port_output_lock` | 1 | EasyLogger |
+
+这些是下一批线索（尤其 `comoref.cpp` 那三条与 `Thread::~Thread` 的 vptr 族）。
+```
+
 ## 6. 探针（instrument）规则
 
 ```text

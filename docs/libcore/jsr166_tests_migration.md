@@ -2554,3 +2554,32 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 变异是绿的** —— 因为循环里还有一句同样的检查兜着。要让进门那句成为判据，必须造出
 「已经有人在等」的场：那时进门不查就会把对方的东西拿走并答 NOERROR。**「同一句话在两处
 守着同一件事」时，只有能让两处行为分开的场景才配叫判据。**
+
+**2026-10-24（TSan 验线程池与新的交割位）**：没有改动 libcore；`testExecutor` **51/51**
+在 TSan 树里跑完、0 失败（`--gtest_output=xml:` 报 `tests="51" failures="0"`）。
+
+**结论**：报告里**没有一条**的摘要或 `#0` 帧落在
+`libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp` —— 线程池自己的每一个成员都挂在
+`mMutex` 上（交割位 `mHandover`、在等的线程数 `mIdleCount`、`mBusyCount`、`mThreadCount`、
+`mCompletedTasks`），TSan 没有看见任何看不见的写。参与本次运行的新用例：
+`AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo`、
+`APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting`、
+`ACachedPoolLosesNothingWhenManyThreadsHandThingsIn`（八线程各五十个）、
+`ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce`、
+`WhatItSaysAboutItselfNeverContradictsItself`，以及既有的
+`ManyThreadsHammeringOnePoolAtOnce` 与 `ThreadsThatComeAndGoLeaveNothingBehind`。
+
+**踩到的两个坑（都写进 `docs/ai/testing.md` §5.16）**：
+① TSan 的死锁检测器只有 64 个位置，而本库给每个对象一把 mutex —— 不开
+`detect_deadlocks=0` 的话跑到第 65 把锁就 `FATAL: ThreadSanitizer CHECK failed
+(sanitizer_deadlock_detector.h:67, 0x40/0x40)` 然后静悄悄退出（gtest 汇总一行都没有，
+看着像「某个用例把进程搞死了」；实测死在 33/51 那一例）。
+② TSan 收尾走 `internal__exit`，绕过 stdio flush，`[  PASSED  ] N tests` 会丢；结果读
+`--gtest_output=xml:`。
+
+**跑出来的既存问题（不是这一轮引入，留给下一批）**：`comoref.cpp:920` 的 `~RefBase` 与
+`:1288` 的 `operator delete`（13 + 18 条）、`operator delete` 自己（23 条）、
+`core::Thread::~Thread()` 的 vptr 竞态（18 条）、`ThreadPoolZmqActor::mWorkerList` 与两个
+静态量（4 条）、`NativeThread::Destroy` / `ShortDump` / `NativeRuntime::EndThreadBirth` /
+`NativeMutex::ExclusiveLock`（各 1 条）、EasyLogger 的 `elog_port_output_lock`（1 条），
+以及 1963 条「double lock」（运行时监视器本来就是可重入的，属于它自己的设计）。
