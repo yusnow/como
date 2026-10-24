@@ -560,6 +560,12 @@ stampedlock 16、readwritelock 14、linkedtransferqueue 14 例）：全部通过
 写时复制的在 `copyonwrite/` 叫 `testCopyOnWrite`，`CLinkedBlockingQueue` 的在 `blockingqueue/`
 叫 `testBlockingQueue`。此前按目录名去找，白找了一轮。）
 
+**soak 也要过门禁（2026-10-24 第一次）**：`comoConcurrentSoak` 不在 `runAllTests.sh` 里，也一直
+没在 TSan 下跑过。第一次跑（120 秒、8 线程、种子 20261024）就抓到 `BlockingQueue::TakeOut` 那一族
+（见 known-issues B108）：`mElements` 的 `empty()`/`pop_front()` 与持锁的 `push_back` 撞。
+计数器全 0（`nothing was lost`）—— **计数器干净不等于没有并发问题**，结构性的坏内存不一定当场丢数据。
+配方与门禁一样，只是把二进制换成 `comoConcurrentSoak --duration 120 --threads 8 --seed <n>`。
+
 **「稳定重现」比「读代码猜」值钱得多（B101 的教训）**：那条丢键原来是「见过一次、再也复现不出」，
 靠 TSan 的栈猜是表发布；加了序号之后**仍然 9/20 红**，假设当场被证伪；把同一个用例加厚到
 100 轮之后基线是 13/20 红，于是每次改一行都能立刻量出效果 —— 真正的因（`Transfer` 锁住桶头后
