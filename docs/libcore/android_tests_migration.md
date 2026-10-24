@@ -1549,6 +1549,37 @@ it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒
 
 变异 12 组全部转红（脚本 `/home/xilong/hd8t/tmp/mut34.py`），没有等价变异。
 
+### 5.32 `AbstractMap` 自己那九个「走一遍」的地方跟着空表往下走（已修，2026-10-24）
+
+§5.31 那个桩顺带把基类也照出来了：`AbstractMap` 的 `GetSize`、`ContainsKey`、
+`ContainsValue`、`Get`、`Remove`、`PutAll`、`Clear`、`Equals`、`GetHashCode`、`ToString`
+以及两个视图的 `GetIterator`，十处都是「拿到 `entrySet()` 就往下走」，交回空就解引用
+空指针 —— java 在同样的情形答 `NullPointerException`。这一族里**回答被丢掉**的地方也
+一并收了口（`GetEntrySet`/`GetIterator` 的码现在都交回去）。
+
+改法：文件内加两个小助手
+
+```cpp
+static ECode EntrySetToWalk(IMap* m, AutoPtr<ISet>& entries)   // m 为空 → NPE；交回空 → NPE
+static ECode IteratorToWalk(ISet* entries, AutoPtr<IIterator>& it)  // 交回空 → NPE
+```
+
+把那十处换成 `FAIL_RETURN(EntrySetToWalk(...))` / `FAIL_RETURN(IteratorToWalk(...))`，
+一处也不留。
+
+判据（`test/libcore/como/util/hashmap/main.cpp` 再加 1 例，62 → 63）：
+`WhatTheBaseClassDoesWithAMapThatHandsOverNothing` 拿同一个桩问 `GetHashCode`、`ToString`、
+`ContainsKey`、`ContainsValue`、`Get`、`Equals`（两边对数相同时才走一遍）、`Clear`，
+改前是**段错误**（rc=139），改后八处一律 `E_NULL_POINTER_EXCEPTION`。
+`PutAll` 与「对数不同的 `Equals`」两处**照旧答 NOERROR**：前者走的是被拿来的那张表的
+`entrySet`（给的是空表），后者在比完了对数就返回 —— 这两条是写测试时自己先写错的
+期望，记在这里免得后来人重犯。
+
+变异 2 组：把 `EntrySetToWalk` 的交回空改成答 NOERROR → **段错误**（rc=-11，正是改前的
+形状）；把 `IteratorToWalk` 的交回空改成答 NOERROR → **绿**，这一处**没有用例**：
+要问到得再写一个「`entrySet()` 交得出一张空表、但那表 `GetIterator` 答空」的 `ISet` 桩，
+本轮没写，按「防着」留着，如实记在这里。
+
 ### 5.31 一张说得出自己有几对、却交不出对来的表被当成「没有可拷的」（已修，2026-10-24）
 
 `HashMap::PutMapEntries` 是 `void`，`m->GetEntrySet(entries)` 与
@@ -3116,10 +3147,10 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 目录名不等于目标名）。
 
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3294** 例。
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3295** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
 testLong 22/22、testCChar 4/4、testCString 8/8、testBoolean 11/11、testByte 17/17、
-testShort 16/16、testFloat 19/19、testDouble 19/19、testHashMap 62/62。
+testShort 16/16、testFloat 19/19、testDouble 19/19、testHashMap 63/63。
 **压测（release 树，300 s，8 线程，含 RPC）PASS**：iter 4.87M、local 1493 万 fail 0、
 rpc 2244 万 fail 0、reflection 1.68 亿 fail 0、component create/release 2437396/2437388、
 core 2681 万 fail 0、rpc 对象 2780068/2780066、svcRecycle 15.2 万、crashes/timeouts/errors 全 0；
