@@ -1356,7 +1356,7 @@ ConcurrentHashMap::~ConcurrentHashMap()
      * what they hold, as before.
      */
     ++gLegitTableDrop;
-    PutTheMapTableIn( Array<Node*>::Null());
+    PutTheMapTableIn(Array<Node*>::Null());
     PutTableIn(mNextTable, Array<Node*>::Null());
     --gLegitTableDrop;
 #endif
@@ -2013,7 +2013,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
     TableInHand tab;
     Integer sc;
     while (tab = ReadTheMapTable(), tab.IsNull() || tab.GetLength() == 0) {
-        VOLATILE_GET(sc, mSizeCtl);
+        sc = GET_INT(this, mSizeCtl);
         if (sc < 0) {
             CThread::Yield();  // lost initialization race; just spin
         } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
@@ -2024,10 +2024,12 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
 #if defined(__SANITIZE_ADDRESS__)
                 NoteTableEvent(BufferOf(tab.Get()), "alloc-init");
 #endif
-                PutTheMapTableIn( tab);
+                PutTheMapTableIn(tab);
                 sc = n - (((UInteger)n) >> 2);
             }
-            VOLATILE_SET(mSizeCtl, sc);
+            como::core::QuasiAtomic::ThreadFenceRelease();
+            PUT_INT(this, mSizeCtl, sc);
+            como::core::QuasiAtomic::ThreadFenceSequentiallyConsistent();
             break;
         }
     }
@@ -2062,7 +2064,7 @@ void ConcurrentHashMap::AddCount(
     if (check > 0) {
         TableInHand tab, nt;
         Integer n, sc;
-        while ((VOLATILE_GET_INLINE(sc, mSizeCtl), s >= sc) &&
+        while (((sc = GET_INT(this, mSizeCtl)), s >= sc) &&
                (GiveTheTableBack(tab), tab = ReadTheMapTable(), !tab.IsNull()) &&
                (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
             Integer rs = ResizeStamp(n);
@@ -2094,7 +2096,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
         (nextTab = ReadTheNextTableOf((ForwardingNode*)f), !nextTab.IsNull())) {
         Integer rs = ResizeStamp(tab.GetLength());
         while (VOLATILE_EQUALS(nextTab.Get(), mNextTable) && VOLATILE_EQUALS(mTable, tab) &&
-               (VOLATILE_GET_INLINE(sc, mSizeCtl), sc < 0)) {
+               ((sc = GET_INT(this, mSizeCtl)), sc < 0)) {
             Integer transferIndex;
             if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
                 sc == rs + MAX_RESIZERS ||
@@ -2119,7 +2121,7 @@ void ConcurrentHashMap::TryPresize(
                     ? MAXIMUM_CAPACITY
                     : TableSizeFor(size + (((UInteger)size) >> 1) + 1);
     Integer sc;
-    while (VOLATILE_GET_INLINE(sc, mSizeCtl), sc >= 0) {
+    while ((sc = GET_INT(this, mSizeCtl)), sc >= 0) {
         TableInHand tab(ReadTheMapTable());
         Integer n;
         if (tab.IsNull() || (n = tab.GetLength()) == 0) {
@@ -2130,10 +2132,12 @@ void ConcurrentHashMap::TryPresize(
 #if defined(__SANITIZE_ADDRESS__)
                     NoteTableEvent(BufferOf(nt.Get()), "alloc-presize");
 #endif
-                    PutTheMapTableIn( nt);
+                    PutTheMapTableIn(nt);
                     sc = n - (((UInteger)n) >> 2);
                 }
-                VOLATILE_SET(mSizeCtl, sc);
+                como::core::QuasiAtomic::ThreadFenceRelease();
+                PUT_INT(this, mSizeCtl, sc);
+                como::core::QuasiAtomic::ThreadFenceSequentiallyConsistent();
             }
         } else if (c <= sc || n >= MAXIMUM_CAPACITY) {
             break;
@@ -2200,11 +2204,13 @@ void ConcurrentHashMap::Transfer(
             Integer sc;
             if (finishing) {
                 PutTableIn(mNextTable, Array<Node*>::Null());
-                PutTheMapTableIn( *nextTab);
-                VOLATILE_SET(mSizeCtl, (n << 1) - (((UInteger)n) >> 1));
+                PutTheMapTableIn(*nextTab);
+                como::core::QuasiAtomic::ThreadFenceRelease();
+                PUT_INT(this, mSizeCtl, (n << 1) - (((UInteger)n) >> 1));
+                como::core::QuasiAtomic::ThreadFenceSequentiallyConsistent();
                 return;
             }
-            if (VOLATILE_GET_INLINE(sc, mSizeCtl),
+            if ((sc = GET_INT(this, mSizeCtl)),
                 COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc - 1)) {
                 if ((sc - 2) != ResizeStamp(n) << RESIZE_STAMP_SHIFT) {
                     return;
