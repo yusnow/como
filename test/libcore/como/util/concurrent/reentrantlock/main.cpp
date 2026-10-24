@@ -1319,3 +1319,102 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * Handing back with SignalAll wakes every kind of waiter on that condition at
+ * once: one that waits with no time in it, one that waits with a count of nanos,
+ * and one that waits with a stretch of time. java asks the same three in
+ * ReentrantLockTest.java (testSignalAll_await, ..._awaitNanos, ..._awaitTimed).
+ */
+TEST(ReentrantLockTest, HandingBackWakesEveryKindOfWaiterOnThatCondition)
+{
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    AutoPtr<ILock> lock = NewLock();
+    ASSERT_TRUE(nullptr != lock.Get());
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, lock->NewCondition(condition));
+    ASSERT_TRUE(nullptr != condition.Get());
+
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ILock* lock,
+            /* [in] */ ICondition* condition,
+            /* [in] */ ITimeUnit* unit,
+            /* [in] */ Integer kind)
+            : mLock(lock)
+            , mCondition(condition)
+            , mUnit(unit)
+            , mKind(kind)
+        {}
+
+        ECode Run() override
+        {
+            mLock->Lock();
+            switch (mKind) {
+                case 0:
+                    mAnswered = mCondition->Await();
+                    break;
+                case 1: {
+                    Long left = 0;
+                    mAnswered = mCondition->AwaitNanos(
+                            5000000000LL, left);   // five seconds
+                    break;
+                }
+                default: {
+                    // Five SECONDS, not five milliseconds: the first version of
+                    // this test passed 5, so the timed wait ran out long before
+                    // the signal came and answered "not signalled", which looked
+                    // exactly like a bug in the condition.
+                    Boolean signalled = false;
+                    mAnswered = mCondition->Await(5000, mUnit, &signalled);
+                    mSignalled = signalled;
+                    break;
+                }
+            }
+            mLock->Unlock();
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        Boolean mSignalled = false;
+
+    private:
+        ILock* mLock;
+        ICondition* mCondition;
+        ITimeUnit* mUnit;
+        Integer mKind;
+    };
+
+    const Integer KINDS = 3;
+    AutoPtr<Waiting> waiters[KINDS];
+    for (Integer kind = 0; kind < KINDS; kind++) {
+        waiters[kind] = new Waiting(lock, condition, millis, kind);
+        ASSERT_EQ(NOERROR, waiters[kind]->Constructor());
+        ASSERT_EQ(NOERROR, waiters[kind]->Start());
+    }
+    Thread::Sleep(300, 0);
+
+    ASSERT_EQ(NOERROR, lock->Lock());
+    ASSERT_EQ(NOERROR, condition->SignalAll());
+
+    // Asked while the lock is held, which is what java requires of
+    // getWaitQueueLength(condition).
+    Integer length = -1;
+    EXPECT_EQ(NOERROR, lock->GetWaitQueueLength(condition, length));
+    EXPECT_EQ(0, length) << "nobody is left waiting after the signal";
+
+    ASSERT_EQ(NOERROR, lock->Unlock());
+
+    for (Integer kind = 0; kind < KINDS; kind++) {
+        ASSERT_EQ(NOERROR, waiters[kind]->Join(10000))
+                << "kind " << kind << " was woken";
+        EXPECT_EQ(NOERROR, waiters[kind]->mAnswered) << "kind " << kind;
+    }
+    EXPECT_TRUE(waiters[2]->mSignalled) << "the timed one was told it was signalled";
+}

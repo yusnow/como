@@ -152,7 +152,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
-| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 35 点名 / 7 不适用 / 3 可对位 / 3 待核 | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
+| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 19（13 → 19） | 38 对位 / 7 不适用 / 3 待核 | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
 | ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47（+19 不适用 = 66，71 里剩 5 条未归类） | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
@@ -606,8 +606,10 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 - **不适用 7 条**：`testGetWaitingThreads` 与其 `IAE` / `IMSE` / `NPE` 三个异常变体（这一边的
   `ILock` 上没有 `GetWaitingThreads`，只有 `GetWaitQueueLength`），以及 `testAwaitUntil_Timeout`、
   `testInterruptible_awaitUntil`、`testSignalAll_awaitUntil`（`ICondition` 上没有 `AwaitUntil`）；
-- **可对位、还没写 3 条**：`testSignalAll_await`、`testSignalAll_awaitNanos`、`testSignalAll_awaitTimed`
-  （同一个 `SignalAll` 唤醒三种 `Await` 形式，与信号量那批同形）；
+- **2026-10-24 补上的 3 条**（`HandingBackWakesEveryKindOfWaiterOnThatCondition` 一个用例）：
+  `testSignalAll_await`、`testSignalAll_awaitNanos`、`testSignalAll_awaitTimed` —— 三种等待者
+  （无时限 / `AwaitNanos` / 带时限 `Await`）各一条线程，`SignalAll` 之后全部返回、带时限那条
+  `signalled` 为 true、`GetWaitQueueLength` 在锁内问得 0；
 - **待核 3 条**：`testGetWaitQueueLengthIAE` / `IMSE` / `NPE` —— `GetWaitQueueLength` 有，
   但「传别人的 Condition / 没持锁 / 传 null」这三种在 CDL 里怎么表达（返回码还是断言）还没看。
 
