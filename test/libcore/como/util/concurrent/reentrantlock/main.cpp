@@ -1418,3 +1418,45 @@ TEST(ReentrantLockTest, HandingBackWakesEveryKindOfWaiterOnThatCondition)
     }
     EXPECT_TRUE(waiters[2]->mSignalled) << "the timed one was told it was signalled";
 }
+
+/**
+ * The length of a wait queue is asked about in three ways that are refused, in
+ * java's order: a condition that is null, a condition that is another lock's,
+ * and this lock's condition while the lock is not held
+ * (ReentrantLockTest.java: testGetWaitQueueLengthNPE, ...IAE, ...IMSE).
+ */
+TEST(ReentrantLockTest, TheLengthOfAWaitQueueIsRefusedTheWayJavaRefusesIt)
+{
+    AutoPtr<ILock> lock = NewLock();
+    ASSERT_TRUE(nullptr != lock.Get());
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, lock->NewCondition(condition));
+    ASSERT_TRUE(nullptr != condition.Get());
+
+    AutoPtr<ILock> other = NewLock();
+    ASSERT_TRUE(nullptr != other.Get());
+    AutoPtr<ICondition> theirs;
+    ASSERT_EQ(NOERROR, other->NewCondition(theirs));
+    ASSERT_TRUE(nullptr != theirs.Get());
+
+    Integer length = -1;
+
+    // Null first.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            lock->GetWaitQueueLength(nullptr, length));
+
+    // Then a condition that is not this lock's - and this one is asked before
+    // whether the lock is held, which is java's order.
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            lock->GetWaitQueueLength(theirs, length));
+
+    // And this lock's own, with the lock not held.
+    EXPECT_EQ(como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION,
+            lock->GetWaitQueueLength(condition, length));
+
+    // With the lock held it is answered, and nobody is waiting.
+    ASSERT_EQ(NOERROR, lock->Lock());
+    EXPECT_EQ(NOERROR, lock->GetWaitQueueLength(condition, length));
+    EXPECT_EQ(0, length);
+    ASSERT_EQ(NOERROR, lock->Unlock());
+}
