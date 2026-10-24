@@ -1699,3 +1699,153 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * A thread that holds the write lock may also take the lock for reading (what
+ * java calls downgrading), and what it takes for reading is counted against it:
+ * the read count of the pair goes up and its own read hold count goes up with
+ * it (ReentrantReadWriteLockTest.java: testReadAfterWriteLock,
+ * testReadHoldingWriteLock2, testReadHoldingWriteLock3).
+ */
+TEST(ReadWriteLockTest, AThreadHoldingTheWriteLockMayAlsoTakeItForReading)
+{
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_TRUE(nullptr != pair.Get());
+    AutoPtr<ILock> write;
+    AutoPtr<ILock> read;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    ASSERT_EQ(NOERROR, pair->ReadLock(read));
+
+    ASSERT_EQ(NOERROR, write->Lock());
+    Integer count = -1;
+    EXPECT_EQ(NOERROR, pair->GetReadLockCount(count));
+    EXPECT_EQ(0, count) << "holding it for writing is not holding it for reading";
+
+    ASSERT_EQ(NOERROR, read->Lock());
+    EXPECT_EQ(NOERROR, pair->GetReadLockCount(count));
+    EXPECT_EQ(1, count) << "the read taken while writing is counted";
+
+    Integer mine = -1;
+    EXPECT_EQ(NOERROR, pair->GetReadHoldCount(mine));
+    EXPECT_EQ(1, mine) << "and it is counted against this thread";
+
+    Boolean writing = false;
+    EXPECT_EQ(NOERROR, pair->IsWriteLockedByCurrentThread(writing));
+    EXPECT_TRUE(writing) << "it still holds the write lock";
+
+    // Letting go of the write and then of the read leaves nothing held.
+    EXPECT_EQ(NOERROR, write->Unlock());
+    EXPECT_EQ(NOERROR, read->Unlock());
+    EXPECT_EQ(NOERROR, pair->GetReadLockCount(count));
+    EXPECT_EQ(0, count);
+    EXPECT_EQ(NOERROR, pair->IsWriteLocked(writing));
+    EXPECT_FALSE(writing);
+}
+
+/**
+ * While another thread holds the pair for writing, neither lock can be taken:
+ * asked once the answer is no, asked with a stretch of time the answer is no
+ * once that stretch is over, and a wait that may be interrupted is ended by an
+ * interrupt (ReentrantReadWriteLockTest.java: testWriteTryLockWhenLocked,
+ * ..._Timeout, ..._Interruptible, testReadTryLockWhenLocked,
+ * testReadTryLock_Interruptible, testReadLockInterruptibly_Interruptible).
+ */
+TEST(ReadWriteLockTest, WhatCannotBeTakenWhileSomebodyElseHoldsItForWriting)
+{
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_TRUE(nullptr != pair.Get());
+    AutoPtr<ILock> write;
+    AutoPtr<ILock> read;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    ASSERT_EQ(NOERROR, pair->ReadLock(read));
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    class Holding
+        : public Thread
+    {
+    public:
+        Holding(
+            /* [in] */ ILock* write)
+            : mWrite(write)
+        {}
+
+        ECode Run() override
+        {
+            mWrite->Lock();
+            Thread::Sleep(1000, 0);
+            mWrite->Unlock();
+            return NOERROR;
+        }
+
+    private:
+        ILock* mWrite;
+    };
+
+    AutoPtr<Holding> holding = new Holding(write);
+    ASSERT_EQ(NOERROR, holding->Constructor());
+    ASSERT_EQ(NOERROR, holding->Start());
+    Thread::Sleep(150, 0);
+
+    // Asked once: no.
+    Boolean got = true;
+    EXPECT_EQ(NOERROR, read->TryLock(&got));
+    EXPECT_FALSE(got) << "somebody else holds it for writing";
+    got = true;
+    EXPECT_EQ(NOERROR, write->TryLock(&got));
+    EXPECT_FALSE(got);
+
+    // Asked with a stretch of time: no, once that stretch is over.
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, read->TryLock(200, millis, &got));
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - began).count();
+    EXPECT_FALSE(got);
+    EXPECT_GE(waited, 150) << "the stretch of time was waited out";
+
+    // A wait that may be interrupted is ended by an interrupt.
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ILock* lock)
+            : mLock(lock)
+        {}
+
+        ECode Run() override
+        {
+            mAnswered = mLock->LockInterruptibly();
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+
+    private:
+        ILock* mLock;
+    };
+
+    AutoPtr<Waiting> readers[2];
+    AutoPtr<ILock> locks[2] = { read, write };
+    for (Integer i = 0; i < 2; i++) {
+        readers[i] = new Waiting(locks[i]);
+        ASSERT_EQ(NOERROR, readers[i]->Constructor());
+        ASSERT_EQ(NOERROR, readers[i]->Start());
+    }
+    Thread::Sleep(150, 0);
+    for (Integer i = 0; i < 2; i++) {
+        ASSERT_EQ(NOERROR, readers[i]->Interrupt());
+        ASSERT_EQ(NOERROR, readers[i]->Join(10000));
+        EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, readers[i]->mAnswered)
+                << "the " << (0 == i ? "read" : "write") << " wait was ended";
+    }
+
+    ASSERT_EQ(NOERROR, holding->Join(10000));
+    Integer count = -1;
+    EXPECT_EQ(NOERROR, pair->GetReadLockCount(count));
+    EXPECT_EQ(0, count) << "nothing was taken by the ones that gave up";
+    Boolean writing = true;
+    EXPECT_EQ(NOERROR, pair->IsWriteLocked(writing));
+    EXPECT_FALSE(writing);
+}
