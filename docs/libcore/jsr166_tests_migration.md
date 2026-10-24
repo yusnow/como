@@ -2478,3 +2478,29 @@ false（isTerminated true）；`shutdownNow` 且本来没人跑 —— **false**
 与 `_cdlc_generated_all.*` 挪走再 `make` 即可（`mv` 可用，`rm` 会等审批）。**只改这一个
 目录就够**：其余测试目录虽然也拿着旧头，但它们不调这个方法；跑全套确认没有接口布局/元数据
 的错配。
+
+**2026-10-24（这一轮：并发 soak 加一轮「不保留线程的池 + 边交边改保留数」）**：
+没有改动 libcore；`comoConcurrentSoak` 新增 `RoundOverAPoolThatKeepsNoThread`。
+
+**为什么加**：上一轮的交割位（B98）此前只在用例里单线程、少量 body 地验过。这一轮加的一轮
+是：`newCachedThreadPool` + `threads` 条线程各交若干 body（各自等自己的 future，带 20 秒时限，
+所以丢了是计数而不是挂住），同时主线程在交的过程中反复
+`SetCorePoolSize(0..3)` 与 `AllowCoreThreadTimeOut(on/off)`，最后 `SetCorePoolSize(0)`、
+`Shutdown()`、`AwaitTermination(30 s)`，并要求池子收干净（`GetPoolSize` 归 0）。判据是
+`bodies not run` 必须是 0（futures 答了几次与 body 自己数了几次都算，任何一边漏一个都算丢）。
+
+**跑出来的数**：`--duration 30 --threads 8 --seed 20261024` 与 `--duration 120 --threads 8
+--seed 424242` 两轮都 **0 丢**（120 秒那轮 98 个 round、queued 72664 全中、totals 116584 全中、
+exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）。
+
+**这一轮最大的收获其实是一个构建坑**：加这一轮之后，`comoConcurrentSoak` 一开跑就 SIGSEGV 在
+`ThreadPoolExecutor::AwaitTermination` 里（`call *0x30(%rax)`，`rax=0`；`rdi` 是**栈地址**，
+也就是那个 `AutoPtr<ITimeUnit>` 变量本身）。根因是上一轮给 `IExecutorService` 插了
+`IsTerminating` 在 `IsTerminated` 与 `AwaitTermination` 之间 —— 接口方法表按声明顺序排槽，
+后面的方法（含 `AwaitTermination`、`Submit`）全部后移一格，而 soak 目录还拿着**旧的**生成头。
+**用 HEAD 的测试源码也照样崩**，所以最容易误判成「刚改的实现坏了」。做法：把该目录的
+`libcore.cpp` 与 `_cdlc_generated_all.{h,cpp}` 挪走再 make，崩立刻消失。写进
+`docs/ai/testing.md` §5.15。
+
+**另一个事实**：`comoConcurrentSoak` **不在 `runAllTests.sh` 里**（套件按 `-name 'test*'` 找
+二进制），所以它坏了全套照样报绿 —— 动过线程池就手跑一遍。

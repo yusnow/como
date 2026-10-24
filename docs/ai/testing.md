@@ -417,6 +417,32 @@ NOERROR 却什么都没给的函数比崩更难查。
    `WhatAHandlerThatRunsItHereIsHanded` 就是这么改的）。
 ```
 
+### 5.15 给公开接口**加一个方法**会移动后面每一个方法的位置（2026-10-24）
+
+```text
+比「改了 .cdl 之后生成物不刷新」更凶的一种：接口的方法表是**按声明顺序排的槽位**，
+在 `IsTerminated` 与 `AwaitTermination` 之间插一个 `IsTerminating`，后面每一个方法
+（含 `AwaitTermination`、`Submit`……）的槽位都往后挪一格。凡是拿**旧的**生成头编出来的
+测试二进制，调 `AwaitTermination` 就落到隔壁的槽上 —— **编译期一点提示都没有**，运行时
+把别的函数的参数当自己的用。
+
+症状（本轮实测）：`comoConcurrentSoak` 崩在
+`ThreadPoolExecutor::AwaitTermination(long long, ITimeUnit*, bool*)`，反汇编是
+`call *0x30(%rax)` 而 `rax=0` —— 也就是对着一个空的对象调虚函数；寄存器里 `rdi` 是**栈地址**
+（那个 `AutoPtr<ITimeUnit>` 变量本身），也就是说落到的那个函数把「`ITimeUnit*` 参数」当成了
+别的东西。**用 HEAD 的测试源码也照样崩**（崩的是 .so 与旧头之间的布局错配，不是测试的新代码），
+这一点最容易把人引到「是不是我刚改坏了」上去。
+
+判据与做法：
+1. 改完任何公共 .cdl，**把每个用到那个接口的测试目录**里的 `libcore.cpp` 与
+   `_cdlc_generated_all.{h,cpp}` 挪走再 make（`mv` 可用，`rm` 会等审批）。找目录：
+   `grep -rl "IExecutorService\|IThreadPoolExecutor" --include=*.cpp test/` 之类。
+2. 判据不是「编译过了」，而是那个目录的生成头里有新方法、且测试跑得过。
+3. **`comoConcurrentSoak` 不在 `runAllTests.sh` 里**（套件按 `-name 'test*'` 找二进制），
+   所以它坏了全套也报绿 —— 动过线程池就手跑一遍：
+   `./comoConcurrentSoak --duration 120 --threads 8 --seed <n>`，看 `bodies not run 0`。
+```
+
 ## 6. 探针（instrument）规则
 
 ```text

@@ -615,6 +615,101 @@ static void RoundOverThePools(
 }
 
 /**
+ * A round over a pool that keeps no thread, with the number it keeps being
+ * changed while bodies are being handed in.
+ *
+ * This is the pool whose queue takes nothing in unless a thread is waiting for
+ * it, so what is handed in either goes to a thread that is waiting or to a
+ * thread made for it - and the number it keeps is moved about at the same time,
+ * so a thread is being let go or kept while another is being handed a body.
+ *
+ * Nothing may be lost: every body handed in is run once, which the futures and
+ * the bodies' own count are both asked. A body that is never run is waited for
+ * for twenty seconds and then counted, rather than hanging a run of hours.
+ */
+static void RoundOverAPoolThatKeepsNoThread(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    AutoPtr<Class> makers;
+    if (FAILED(CExecutors::New(IID_Class, (IInterface**)&makers))
+            || nullptr == makers) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<IExecutorService> pool;
+    if (FAILED(makers->NewCachedThreadPool(pool)) || nullptr == pool) {
+        found.callsRefused++;
+        return;
+    }
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    if (nullptr == face) {
+        found.callsRefused++;
+        return;
+    }
+
+    AutoPtr<ITimeUnit> seconds;
+    ECode unitEc = CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&seconds);
+    fprintf(stderr, "M-UNIT ec=0x%x null=%d\n", (unsigned)unitEc,
+            (int)(nullptr == seconds.Get()));
+
+    std::atomic<Long> ran(0);
+    std::atomic<Long> answered(0);
+    const Integer HANDED = number * 2 + 2;
+    const Integer EACH = HANDED / threads + 1;
+
+    std::vector<std::thread> givers;
+    for (Integer t = 0; t < threads; t++) {
+        givers.emplace_back([&]() {
+            for (Integer i = 0; i < EACH; i++) {
+                AutoPtr<Body> body = new Body(&ran);
+                AutoPtr<IFuture> future;
+                if (FAILED(pool->Submit(body->Probe(IID_IInterface), future))) {
+                    found.callsRefused++;
+                    continue;
+                }
+                AutoPtr<IInterface> answer;
+                if (SUCCEEDED(future->Get(20, seconds, answer))) {
+                    answered++;
+                }
+            }
+        });
+    }
+
+    // While they are handing bodies in, the pool is told to keep a different
+    // number of them, and to let even the ones it keeps go.
+    for (Integer i = 0; i < 6; i++) {
+        face->SetCorePoolSize(i % 4);
+        face->AllowCoreThreadTimeOut(0 != (i % 2));
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    face->SetCorePoolSize(0);
+    face->AllowCoreThreadTimeOut(false);
+
+    for (std::thread& one : givers) {
+        one.join();
+    }
+
+    Long handed = (Long)threads * EACH;
+    if (answered.load() != handed || ran.load() != handed) {
+        found.bodiesNotRun++;
+    }
+
+    pool->Shutdown();
+    Boolean over = false;
+    fprintf(stderr, "M-BEFORE-AWAIT null=%d\n", (int)(nullptr == seconds.Get()));
+    if (FAILED(pool->AwaitTermination(30, seconds, &over)) || !over) {
+        found.callsRefused++;
+    }
+    Integer still = -1;
+    if (FAILED(face->GetPoolSize(still)) || 0 != still) {
+        found.bodiesNotRun++;
+    }
+    found.addedToTotals += ran.load();
+}
+
+/**
  * A round over the locks and the semaphores: only one thread holds the lock
  * at a time, and no more than the permits there are get in at once.
  */
@@ -1708,6 +1803,7 @@ ECode Main(Array<String>& args)
 
         RoundOverTheQueues(asked.threads, number, found);
         RoundOverThePools(asked.threads, number / 4 + 1, found);
+        RoundOverAPoolThatKeepsNoThread(asked.threads, number / 4 + 1, found);
         RoundOverTheLocks(asked.threads, number, found);
         RoundOverTheAtomics(asked.threads, number, found);
         RoundOverTheCopiesAndTheKeys(asked.threads, number, found);
