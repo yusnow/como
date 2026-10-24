@@ -82,3 +82,6 @@ race:como::ThreadPoolZmqActor::mWorkerList
 # NOT suppressed, so anything wrong there still shows.
 race:como::util::concurrent::ConcurrentHashMap::ReadTheMapTable
 race:como::util::concurrent::ConcurrentHashMap::PutTheMapTableIn
+# The same, for the counter cells (mCellsSeq): another seqlock, same reason.
+race:como::util::concurrent::ConcurrentHashMap::ReadTheCells
+race:como::util::concurrent::ConcurrentHashMap::PutTheCellsIn

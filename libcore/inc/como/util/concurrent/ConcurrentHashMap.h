@@ -1048,6 +1048,23 @@ private:
      */
     VOLATILE Array<CounterCell*> mCounterCells;
 
+    /**
+     * The same count of writes as mTableSeq, kept for the counter cells: writing
+     * them is writing an Array too - a pointer and a length - and a thread that
+     * sums them up while one is being put in place was reading two halves of
+     * two different arrays (TSan reported SumCount's read against AddCount's
+     * write).
+     */
+    Integer mCellsSeq;
+
+    Array<CounterCell*> ReadTheCells();
+
+    void PutTheCellsIn(
+        /* [in] */ const Array<CounterCell*>& fresh);
+
+    Boolean CellsAre(
+        /* [in] */ Array<CounterCell*>& as);
+
     AutoPtr<KeySetView> mKeySet;
     AutoPtr<ValuesView> mValues;
     AutoPtr<EntrySetView> mEntrySet;

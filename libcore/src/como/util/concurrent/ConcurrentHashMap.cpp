@@ -2042,8 +2042,8 @@ void ConcurrentHashMap::AddCount(
 {
     Array<CounterCell*> as;
     Long b, s = 0;
-    VOLATILE_GET(as, mCounterCells);
-    if (!as.IsNull() || (VOLATILE_GET_INLINE(b, mBaseCount),
+    as = ReadTheCells();
+    if (!as.IsNull() || ((b = GET_LONG(this, mBaseCount)),
                          !COMPARE_AND_SWAP_LONG(this, mBaseCount, b, s = b + x))) {
         AutoPtr<CounterCell> a;
         Long v;
@@ -2311,16 +2311,58 @@ void ConcurrentHashMap::Transfer(
     }
 }
 
+/**
+ * The counter cells, and only a set that was really this map's: the count of
+ * writes is read before and after the copy, the same way ReadTheMapTable() does
+ * it for the table (see mTableSeq).
+ */
+Array<ConcurrentHashMap::CounterCell*> ConcurrentHashMap::ReadTheCells()
+{
+    for (Integer taken = 0; taken < 64; taken++) {
+        Integer before = GET_INT(this, mCellsSeq);
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (0 != (before & 1)) {
+            continue;
+        }
+        Array<CounterCell*> answer;
+        VOLATILE_GET(answer, mCounterCells);
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (before == GET_INT(this, mCellsSeq)) {
+            return answer;
+        }
+    }
+    Array<CounterCell*> answer;
+    VOLATILE_GET(answer, mCounterCells);
+    return answer;
+}
+
+/** Puts a set of counter cells in place, with the count of writes kept around it. */
+void ConcurrentHashMap::PutTheCellsIn(
+    /* [in] */ const Array<CounterCell*>& fresh)
+{
+    GET_AND_ADD_INT(this, mCellsSeq, 1);
+    VOLATILE_SET(mCounterCells, fresh);
+    GET_AND_ADD_INT(this, mCellsSeq, 1);
+}
+
+/** Whether the cells are still the set a thread looked at. */
+Boolean ConcurrentHashMap::CellsAre(
+    /* [in] */ Array<CounterCell*>& as)
+{
+    Array<CounterCell*> now = ReadTheCells();
+    return now == as;
+}
+
 Long ConcurrentHashMap::SumCount()
 {
-    VOLATILE_GET(Array<CounterCell*> as, mCounterCells);
+    Array<CounterCell*> as = ReadTheCells();
     AutoPtr<CounterCell> a;
     // mBaseCount is answered by a compare-and-swap in AddCount, and a
     // plain read of a Long is two reads: on a 32-bit machine the half
     // of it that is read first may come from one value and the other
     // half from the next, which is a count no thread ever held.
     Long sum;
-    VOLATILE_GET(sum, mBaseCount);
+    sum = GET_LONG(this, mBaseCount);
     if (!as.IsNull()) {
         for (Integer i = 0; i < as.GetLength(); ++i) {
             if (nullptr != (a = as[i])) {
@@ -2348,21 +2390,21 @@ void ConcurrentHashMap::FullAddCount(
         AutoPtr<CounterCell> a;
         Integer n;
         Long v;
-        if ((VOLATILE_GET_INLINE(as, mCounterCells), !as.IsNull()) && (n = as.GetLength()) > 0) {
+        if (((as = ReadTheCells()), !as.IsNull()) && (n = as.GetLength()) > 0) {
             if (nullptr == (a = as[(n - 1) & h])) {
-                if (VOLATILE_EQUALS(mCellsBusy, 0)) {  // Try to attach new Cell
+                if ((GET_INT(this, mCellsBusy) == 0)) {  // Try to attach new Cell
                     AutoPtr<CounterCell> r = new CounterCell(x);
-                    if (VOLATILE_EQUALS(mCellsBusy, 0) &&
+                    if ((GET_INT(this, mCellsBusy) == 0) &&
                         COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
                         Boolean created = false;
                         Array<CounterCell*> rs;
                         Integer m, j;
-                        if ((VOLATILE_GET_INLINE(rs, mCounterCells), !rs.IsNull()) &&
+                        if (((rs = ReadTheCells()), !rs.IsNull()) &&
                             (m = rs.GetLength()) > 0 && nullptr == rs[j = (m - 1) & h]) {
                             rs.Set(j, r);
                             created = true;
                         }
-                        VOLATILE_SET(mCellsBusy, 0);
+                        PUT_INT(this, mCellsBusy, 0);
                         if (created) {
                             break;
                         }
@@ -2375,38 +2417,38 @@ void ConcurrentHashMap::FullAddCount(
             } else if (VOLATILE_GET_INLINE(v, a->mValue),
                        COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)) {
                 break;
-            } else if (!VOLATILE_EQUALS(mCounterCells, as) || n >= GetNCPU()) {
+            } else if (!CellsAre(as) || n >= GetNCPU()) {
                 collide = false;  // At max size or stale
             } else if (!collide) {
                 collide = true;
-            } else if (VOLATILE_EQUALS(mCellsBusy, 0) &&
+            } else if ((GET_INT(this, mCellsBusy) == 0) &&
                        COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
-                if (VOLATILE_EQUALS(mCounterCells, as)) {  // Expand table unless stale
+                if (CellsAre(as)) {  // Expand table unless stale
                     Array<CounterCell*> rs(n << 1);
                     for (Integer i = 0; i < n; ++i) {
                         rs.Set(i, as[i]);
                     }
-                    VOLATILE_SET(mCounterCells, rs);
+                    PutTheCellsIn(rs);
                 }
-                VOLATILE_SET(mCellsBusy, 0);
+                PUT_INT(this, mCellsBusy, 0);
                 collide = false;
                 continue;  // Retry with expanded table
             }
             h = ThreadLocalRandom::AdvanceProbe(h);
-        } else if (VOLATILE_EQUALS(mCellsBusy, 0) && VOLATILE_EQUALS(mCounterCells, as) &&
+        } else if ((GET_INT(this, mCellsBusy) == 0) && CellsAre(as) &&
                    COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
             Boolean init = false;
-            if (VOLATILE_EQUALS(mCounterCells, as)) {
+            if (CellsAre(as)) {
                 Array<CounterCell*> rs(2);
                 rs.Set(h & 1, new CounterCell(x));
-                VOLATILE_SET(mCounterCells, rs);
+                PutTheCellsIn(rs);
                 init = true;
             }
-            VOLATILE_GET(mCellsBusy, 0);
+            PUT_INT(this, mCellsBusy, 0);
             if (init) {
                 break;
             }
-        } else if (VOLATILE_GET_INLINE(v, mBaseCount),
+        } else if ((v = GET_LONG(this, mBaseCount)),
                    COMPARE_AND_SWAP_LONG(this, mBaseCount, v, v + x)) {
             break;
         }
