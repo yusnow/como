@@ -1681,3 +1681,49 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * A thread handing one over is not a consumer waiting for one: what is asked
+ * about waiting consumers is answered of the other side only, which is what
+ * java answers ("returns true if there is at least one consumer waiting").
+ *
+ * What it brought does stand in the queue while it waits - that is the other
+ * half of the same question, and the count of what is in the queue says so.
+ */
+TEST(CLinkedTransferQueueTest, AThreadHandingOneOverIsNoWaitingConsumer)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    sQueue = queue;
+    sWaiting = IBlockingQueue::Probe(queue);
+    sGot = nullptr;
+    sOutcome = NOERROR;
+    sBack = false;
+
+    AutoPtr<Giver> giver = new Giver("waiting");
+    ASSERT_EQ(NOERROR, giver->Constructor());
+    ASSERT_EQ(NOERROR, giver->Start());
+    Thread::Sleep(400);
+
+    Boolean waiting = true;
+    Integer count = -1;
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, queue->HasWaitingConsumer(waiting));
+    EXPECT_FALSE(waiting) << "the one waiting is handing one over, not asking for one";
+    EXPECT_EQ(NOERROR, queue->GetWaitingConsumerCount(count));
+    EXPECT_EQ(0, count);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(1, size) << "what it brought is standing in the queue while it waits";
+
+    // And it is taken out of there, which is what ends its wait.
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("waiting", TextOf(got).string());
+    ASSERT_EQ(NOERROR, giver->Join(10000));
+    EXPECT_EQ(NOERROR, sOutcome) << "it was handed over, so there was no error";
+    EXPECT_TRUE(sBack) << "its call came back";
+}
