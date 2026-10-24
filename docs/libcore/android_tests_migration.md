@@ -1580,6 +1580,34 @@ static ECode IteratorToWalk(ISet* entries, AutoPtr<IIterator>& it)  // 交回空
 要问到得再写一个「`entrySet()` 交得出一张空表、但那表 `GetIterator` 答空」的 `ISet` 桩，
 本轮没写，按「防着」留着，如实记在这里。
 
+### 5.33 集合那一族也照 §5.32 收了口（已修，2026-10-24）
+
+同一族：`AbstractCollection`（九个走法：`Contains`、两个 `ToArray`、`Remove`、
+`ContainsAll`、`AddAll`、`RemoveAll`、`RetainAll`、`Clear`）、`AbstractSet`
+（`GetHashCode`、`RemoveAll` 两处）、`AbstractList`（`AddAll`），拿到迭代器就往下走，
+交回空就解引用空指针 —— java 在同样的情形答 `NullPointerException`。改法同 §5.32：
+每个文件一个文件内的 `IteratorToWalk(ICollection* c, AutoPtr<IIterator>& it)`（同文件
+各自一份、匿名 namespace，不会互相撞名），把那一处回答收起来并判空。
+
+判据（`test/libcore/como/util/collections/main.cpp` 新增 1 例）：`SetWithoutAnIterator`
+（`GetIterator` 答空、`GetSize` 答 1）被问 `Contains`（有值/`nullptr` 各一次）、`ToArray`、
+`Remove`、`Clear`、`ContainsAll`、`AddAll`、`RemoveAll`、`RetainAll`、`GetHashCode` ——
+改前**段错误**（rc=139），改后九处一律 `E_NULL_POINTER_EXCEPTION`。
+变异 2 组全红（`/home/xilong/hd8t/tmp/mut75.py`）：`AbstractCollection` 与 `AbstractSet`
+各自把「交回空」改回答 NOERROR，两条都变成段错误（rc=-11）。
+
+**`AbstractList::AddAll` 那一处没有用例**：要问到得有一个真的从 `AbstractList` 派生的
+`IList`（`CArrayList` 是自己实现 `IList` 的，不经过这里），本轮没造，按同一形状改、如实记着。
+
+**两处踩到的坑**：
+1. 从 `AbstractSet` 派生的桩会撞上**菱形**：`AbstractCollection` 与 `ISet` 各带一份
+   `ICollection`，`Contains` 在两边各有一个虚槽，编译器把「`ISet::Contains` 仍是纯虚」
+   报出来。桩里显式写一句 `ECode Contains(...) override { return AbstractCollection::Contains(...); }`
+   就够了（`GetSize`/`GetIterator` 一并显式写）。
+2. `walked->AddAll(walked, &changed)` 这种「把 `AutoPtr<ISet>` 交给要 `ICollection*` 的
+   形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
+   为止。
+
 ### 5.31 一张说得出自己有几对、却交不出对来的表被当成「没有可拷的」（已修，2026-10-24）
 
 `HashMap::PutMapEntries` 是 `void`，`m->GetEntrySet(entries)` 与
@@ -3147,7 +3175,7 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 目录名不等于目标名）。
 
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3295** 例。
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3296** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
 testLong 22/22、testCChar 4/4、testCString 8/8、testBoolean 11/11、testByte 17/17、
 testShort 16/16、testFloat 19/19、testDouble 19/19、testHashMap 63/63。
