@@ -148,7 +148,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
-| SemaphoreTest.java | 40 distinct（88 处定义） | `CSemaphore` | 14（8 → 14） | 40 条全部有归属（23 点名 + 17 变体，变体都由 4 个用例覆盖） | 部分迁移（见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
+| SemaphoreTest.java | 40 distinct（88 处定义） | `CSemaphore` | 15（8 → 15） | 40 条全部有归属（23 点名 + 17 变体，变体都由 5 个用例覆盖） | 已迁移（见 §4.14；28 条多线程场景 2026-10-24 按公平/不公平各问一遍，并抓到一处「先问中断」的缺陷，见 §6.32） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
@@ -172,12 +172,13 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51（28 → 51） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
 | ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
 | 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **308** | **754** |
+| **合计** | **3398** | | **309** | **754** |
 
 （合计这一行按表格逐行重算：1439 个方法分在 39 个有名有姓的文件里，
 其余 54 个文件 1959 个方法。已迁移一列此前写的是 983，与逐行相加的 689 对不上；
 2026-10-24 又按逐行核了一遍三处账目（并发双端队列 +1、交接队列 +7、延迟队列 +3），
-从 743 变成 754，用例从 304 变成 308，仍以逐行为准。54 个「其余」文件里有 14 个
+从 743 变成 754，用例从 304 变成 309（其中 4 条是交接/延迟队列的新例子，1 条是信号量的），
+仍以逐行为准。54 个「其余」文件里有 14 个
 自己一条测试方法都没有，是变体子类（`ArrayBlockingQueueFairTest` 一类）与公共基类
 `JSR166TestCase`。）
 
@@ -550,11 +551,22 @@ Error 这一类回答，另写一条用例，见 §6.4），1 行是要等的（
 - `testFairLocksFifo` 1 条 —— 既有用例 `LetInInTheOrderTheyAskedFor` 守着
   「按先来后到放进来」，与 jsr166 这条问的是同一件事。
 
-另有 28 条多线程场景（`testInterruptible*` 8 条、
-`testReleaseAcquireDifferentThreads_*` 8 条、`testHasQueuedThreads*` 与
-`testGetQueueLength*` 4 条、`testFairLocksFifo` 之外那几条排队观察的）只有既有的
-`InterruptedWhileWaiting` / `LetInInTheOrderTheyAskedFor` 守着其中一部分：本轮
-没有把它们补成逐条的，如实记着。
+**2026-10-24 补上那 28 条多线程场景**：这 28 条是
+
+- `testInterruptible_*` 的 5 个问法 × 公平/不公平（10）；
+- `testReleaseAcquireDifferentThreads_*` 的 7 个问法 × 公平/不公平（14）；
+- `testHasQueuedThreads` 与 `testGetQueueLength` × 公平/不公平（4）。
+
+做法不是加用例，而是把三个既有用例各扩成**公平的那一个也问一遍**，并把它们的形状补全：
+
+| 用例 | 现在问到的 |
+|---|---|
+| `AnInterruptEndsEveryKindOfWaitThatMayBeEnded` | 四种可打断的取法 × 公平/不公平，打断发生在**等的时候**：答 IE、什么都没拿走、许可数不动 |
+| `AnInterruptThatIsStandingEndsItBeforeItBegins`（新） | 同样五种取法（含 `tryAcquire(0 ms)`）× 公平/不公平，打断**已经站着**：答 IE、什么都没拿走；不可打断的那一个照旧拿走一个。这一条抓到一处缺陷，见 §6.32 |
+| `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter` | 四种等待者同时被唤醒 × 公平/不公平，五个许可恰好被拿完 |
+| `AThreadThatWaitsForAPermitIsCounted` | 公平/不公平各一遍，而且**两个等待者**：没人等时 0、来一个 1、来两个 2；打断带走一个 → 1（`HasQueuedThreads` 仍答真）；还回一个 → 0 |
+
+`testGetQueuedThreads*` 仍是 2 条不适用（`ISemaphore` 上没有这个方法）。
 
 变异 5 组，**4 红 1 等价**：摘掉新加的下界检查 → 红；摘掉 `Release` 那一头的
 上界检查 → 红；`CanTake` 的 `mPermits < permits` 改成 `<=` → 红（要 0 个的那几行
@@ -2287,6 +2299,38 @@ jsr166 迁的、没有 java 真值表）。
 `CAtomicLongArray` / `CAtomicReferenceArray`（与 `CAtomicIntegerArray` 同族，后者已有
 真值表）。
 
+### 6.32 这一轮：`CSemaphore` 先问中断，抓到一处缺陷
+
+`Semaphore::Take` 原来只在**等的时候**才问中断（循环里那句
+`if (interruptible && Thread::Interrupted())`），于是「中断已经站着、而许可正好有的」
+那一次调用会**把许可拿走并答 NOERROR**。java 是先问中断再问有没有许可：
+`AQS.acquireSharedInterruptibly` 与 `tryAcquireSharedNanos` 的第一句都是
+`if (Thread.interrupted()) throw new InterruptedException();`，所以答
+`InterruptedException`、一个许可都不动、中断标志被这次回答用掉。
+
+改法是在 `Take` 进门、**查完「要的个数不是负数」之后**加一句：
+
+```cpp
+if (interruptible && Thread::Interrupted()) {
+    remaining = 0;
+    return como::core::E_INTERRUPTED_EXCEPTION;
+}
+```
+
+位置有两处讲究：**在「不等的问法」之前**（`TryAcquire(0, unit)` 也要 IE，java 一样），
+**在负数检查之后**（java 先答 `IllegalArgumentException`）。
+
+真值（`/home/xilong/hd8t/tmp/jprobe/Sem66.java`，JDK 17）：公平与不公平各五种问法
+（`acquire` / `acquire(2)` / `tryAcquire(5000 ms)` / `tryAcquire(2, 5000 ms)` /
+`tryAcquire(0 ms)`）**十条全部**答 `InterruptedException`、许可仍是 3；而
+`acquireUninterruptibly` 拿走一个（剩 2）且中断标志仍站着。
+
+改前：新用例 `AnInterruptThatIsStandingEndsItBeforeItBegins` 的**十条全红**（26 处失败：
+回答、taken、许可数各一处上下）。改后 `testSemaphore` 15/15。变异 2 组全红
+（`/home/xilong/hd8t/tmp/mut66.py`）：摘掉进门那一句；以及「被中断带走的人不从排队数里
+减掉」—— 后者由 `AThreadThatWaitsForAPermitIsCounted` 抓（那条也扩成公平/不公平各一遍、
+两个等待者 2 → 1 → 0）。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -2772,3 +2816,33 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 **脚本自己踩的坑**：判红不能只看 `[  PASSED  ]` 在不在 —— 一条都没过时 gtest 打的是
 `[  PASSED  ] 0 tests.`，第一版因此把两组「全红」读成 GREEN；要取
 `[  PASSED  ] N` 里的 N，并同时断言没有 `[  FAILED  ]`。
+
+
+**2026-10-24（这一轮：信号量把 28 条多线程场景按公平/不公平各问一遍，抓到一处「先问中断」）**：
+改了 `libcore/src/como/util/concurrent/Semaphore.cpp` 一处；`testSemaphore` 14 → **15**。
+
+**缺陷**：`Take` 只在等的时候才问中断，于是「中断已经站着、许可正好有」的那次调用把许可
+拿走并答 NOERROR。java 是先问中断（`AQS.acquireSharedInterruptibly` /
+`tryAcquireSharedNanos` 的第一句），答 IE、一个许可都不动。改法是在查完负数之后、任何
+等待或不等待的分支之前加一句 `if (interruptible && Thread::Interrupted())`。这条与
+第四十一至四十五批那几处（ReentrantLock / ReentrantReadWriteLock / StampedLock /
+DelayQueue）是同一族：**先问哪一件事**。
+
+**怎么发现**：这一轮不是在扩表面，而是把 jsr166 那 28 条多线程场景按 `_fair` 与不带的
+两半逐一对照 —— `testInterruptible_*` 的 5 个问法 × 2、`testReleaseAcquireDifferentThreads_*`
+的 7 个问法 × 2、`testHasQueuedThreads` / `testGetQueueLength` × 2。对照到
+「中断已经站着」这一半时，发现它问的是**有许可可拿**的情形（jsr166 的
+`testInterruptible` 用 `new Semaphore(0)`，只问「没许可时被打断」），于是另写了
+`AnInterruptThatIsStandingEndsItBeforeItBegins`，一问就红（十条全红、26 处失败）。
+
+**真值**（`/home/xilong/hd8t/tmp/jprobe/Sem66.java`）：公平与不公平各五种问法十条全部
+`InterruptedException` 且许可不动；`acquireUninterruptibly` 拿走一个、中断标志仍站着。
+
+**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut66.py`）：摘掉进门那一句；被中断带走的
+人不从排队数里减掉（后者由扩成「两个等待者 2 → 1 → 0」的 `AThreadThatWaitsForAPermitIsCounted` 抓）。
+
+**三个既有用例改成公平/不公平各问一遍**（不加例子数，只加覆盖面）：
+`AnInterruptEndsEveryKindOfWaitThatMayBeEnded`（等的时候被打断，四种取法 × 2）、
+`WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter`（四种等待者同时被唤醒 × 2）、
+`AThreadThatWaitsForAPermitIsCounted`（排队数 0 → 1 → 2 → 1 → 0 × 2，其中「1」是打断
+带走一个之后的数）。`testGetQueuedThreads*` 仍是 2 条不适用。
