@@ -683,6 +683,8 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 
 | 本轮 | CFile | 1 | 1 例自己写的 55 行对照（`WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava`），逐条与 java 相同；见 §6.19 |
 
+| 本轮 | CInteger / CLong | 2 | 新加 5 个「按无符号读」的静态方法（`CompareUnsigned`/`DivideUnsigned`/`RemainderUnsigned` 与两个 `ParseUnsigned*`），49 行逐条与 java 相同；见 §6.20 |
+
 ## 5. 已修复的缺陷
 
 ### 5.1 `CDouble` / `CFloat` 的 `equals` 与自己的 `hashCode` 矛盾（上一轮）
@@ -2639,6 +2641,25 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 三十六（hashset 32 处）、三十四（treeset 25 处）三批的生成器里
 `if (cond) action;` 全部改成 `if (cond) { action; }`（提交 213e3cbb、
 156e1e25，脚本 `/home/xilong/hd8t/tmp/brace_if.py` 按行处理、保留原换行）。
+### 6.20 新加的「按无符号读」那五个：49 行逐条与 java 相同（2026-10-24）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/U67.java` → `u67.txt`，28 行问
+`Integer`、21 行问 `Long`：`compareUnsigned` 的五种组合（含 `(-1, 1)` 与
+`(MIN, MAX)`，它们正是「按无符号读」与「按有符号读」相反的地方）、
+`divideUnsigned`/`remainderUnsigned`（含 `(-1, 2)`、`(MIN, 2)` 与除数为 0）、
+`parseUnsignedInt`/`parseUnsignedLong`（`4294967295` → -1、
+`18446744073709551615` → -1、前导 `+`、前导 `-`、越界一位、`0x10`、空串、
+两个 radix 边界与 `" "` 前导空格）。
+
+**49 行逐条相同，没有抓到答错的**（实现是本轮新写的）。两处「java 有而本库没有」
+的换算是：除数为 0 时 java 抛 `ArithmeticException`，本库答
+`E_ILLEGAL_ARGUMENT_EXCEPTION`（真值表里写成 `!IllegalArgumentException`）；
+其余拒绝都是 `E_NUMBER_FORMAT_EXCEPTION`。
+
+变异 4 组全红（`/home/xilong/hd8t/tmp/mut69.py`）：`CompareUnsigned` 按有符号比、
+`DivideUnsigned` 用有符号除、除数为 0 不拒、`ParseUnsignedLong` 的上界取成
+`0x7FFF…`（于是 `18446744073709551615` 被拒）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2661,10 +2682,18 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    `valueOf` 与 `decode` 交回的是**对象**，声明成 `[out] I<Xxx>&& result`
    即可，与「交回一个值」的那一组是同一套路子。
 
-   仍缺（本轮未做，逐条记在这里）：`Integer`/`Long` 的
-   `compareUnsigned`、`divideUnsigned`、`remainderUnsigned`、
-   `parseUnsignedInt`/`parseUnsignedLong`，以及 `getInteger`/`getLong`
-   （它们读系统属性，COMO 没有属性表，无从照搬）。
+   **2026-10-24 补上那五个「按无符号读」的**：`Integer`/`Long` 的
+   `compareUnsigned`、`divideUnsigned`、`remainderUnsigned` 与两个
+   `parseUnsignedInt`/`parseUnsignedLong`（含 radix 与自己按十的那两个形态），
+   声明加在 `IntegerStatic::Class`（`core2.cdl`）与 `LongStatic::Class`
+   （`core/LongClass.cdl`）上，实现在 `CInteger.cpp`/`CLong.cpp`，解析共用
+   `StringUtils::ParseUnsignedInteger/ParseUnsignedLong`，一条 49 行的逐条对照
+   见 §6.20（全部与 java 相同）。两处行为要先说清楚：
+   - **除数为 0 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`**（java 抛
+     `ArithmeticException`，本库没有这个码，这一条写进了契约注释）；
+   - **只认前导 `+`**：`parseUnsignedInt("-1")` 与 `parseUnsignedInt("4294967296")`
+     都是 `E_NUMBER_FORMAT_EXCEPTION`，与 java 一样。
+   仍缺：`getInteger`/`getLong`（它们读系统属性，COMO 没有属性表，无从照搬）。
    注：`ICharacter`（31 个）与 `IMath`（59 个重载）的静态方法本轮后一半
    已一并迁移到各自的 Class 接口（见下面第 6 条），实例接口只留常量。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
