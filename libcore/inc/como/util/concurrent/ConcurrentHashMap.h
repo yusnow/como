@@ -987,6 +987,31 @@ private:
     VOLATILE Array<Node*> mTable;
 
     /**
+     * How many times mTable has been written: odd while a write is in hand, even
+     * when it is not. A reader copies the table and asks again; two equal even
+     * readings say the copy is a table that really was this map's (see
+     * ReadTheMapTable()).
+     *
+     * What it is for: mTable is an Array - a pointer and a length - and writing
+     * it is two stores rather than one. The check that used to guard that (the
+     * length agreeing with the length the buffer itself remembers) catches a
+     * length from one table beside a buffer from another, but not a copy of a
+     * whole table that has *just* been replaced: a node put into that one is put
+     * into a table this map no longer has, and is never found again.
+     */
+    Integer mTableSeq;
+
+    /**
+     * The map's own table, read only when no write of it is in hand; and the one
+     * way it is written, with the count of writes kept around the two stores
+     * that writing an Array takes (see mTableSeq).
+     */
+    Array<Node*> ReadTheMapTable();
+
+    void PutTheMapTableIn(
+        /* [in] */ Array<Node*>& fresh);
+
+    /**
      * The next table to use; non-null only while resizing.
      */
     VOLATILE Array<Node*> mNextTable;

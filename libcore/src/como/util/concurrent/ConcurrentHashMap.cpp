@@ -1174,6 +1174,7 @@ private:
     Array<ConcurrentHashMap::Node*> mHeld;
 };
 
+
 /**
  * Put a table into one of the map's slots. What was there is handed to the
  * limbo rather than let go of here: a reader may at this very moment be holding
@@ -1202,6 +1203,49 @@ void PutTableIn(
 }
 
 } // namespace
+
+/**
+ * The map's own table, and only a table that was really this map's: the count of
+ * writes is read before and after the copy, and a pair that is equal and even
+ * says nothing was written in between. A pair that is not is copied again.
+ *
+ * Everything ReadTheTable() does is still done - the length agreeing with the
+ * length the buffer remembers, and the bookkeeping the address sanitizer is
+ * given - so this is that plus "and the table was not replaced while it was
+ * being copied".
+ */
+Array<ConcurrentHashMap::Node*> ConcurrentHashMap::ReadTheMapTable()
+{
+    for (Integer taken = 0; taken < 64; taken++) {
+        Integer before = GET_INT(this, mTableSeq);
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (0 != (before & 1)) {
+            // A write of it is in hand: what is there is not to be looked at.
+            continue;
+        }
+        Array<Node*> answer = ReadTheTable(mTable);
+        // Nothing of the copy above may be moved below this line: the count that
+        // closes the window has to be read after the two stores were read.
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (before == GET_INT(this, mTableSeq)) {
+            return answer;
+        }
+    }
+    return ReadTheTable(mTable);
+}
+
+/**
+ * Write the map's own table with the count of writes kept around it: odd while
+ * the two stores are being made, even once they are (see mTableSeq).
+ */
+void ConcurrentHashMap::PutTheMapTableIn(
+    /* [in] */ Array<Node*>& fresh)
+{
+    GET_AND_ADD_INT(this, mTableSeq, 1);
+    PutTableIn(mTable, fresh);
+    GET_AND_ADD_INT(this, mTableSeq, 1);
+}
+
 
 AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TabAt(
     /* [in] */ Array<Node*>& tab,
@@ -1312,7 +1356,7 @@ ConcurrentHashMap::~ConcurrentHashMap()
      * what they hold, as before.
      */
     ++gLegitTableDrop;
-    PutTableIn(mTable, Array<Node*>::Null());
+    PutTheMapTableIn( Array<Node*>::Null());
     PutTableIn(mNextTable, Array<Node*>::Null());
     --gLegitTableDrop;
 #endif
@@ -1353,7 +1397,7 @@ ECode ConcurrentHashMap::Get(
     Integer n, eh;
     AutoPtr<IInterface> ek;
     Integer h = Spread(Object::GetHashCode(key));
-    tab = ReadTheTable(mTable);
+    tab = ReadTheMapTable();
     if (!tab.IsNull() && (n = tab.GetLength()) > 0 && nullptr != (e = TabAt(tab, (n - 1) & h))) {
         if ((eh = e->mHash) == h) {
             if (((ek = e->mKey), IInterface::Equals(ek, key)) ||
@@ -1407,7 +1451,7 @@ ECode ConcurrentHashMap::ContainsValue(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -1442,7 +1486,7 @@ ECode ConcurrentHashMap::PutVal(
 
     Integer hash = Spread(Object::GetHashCode(key));
     Integer binCount = 0;
-    TableInHand tab(ReadTheTable(mTable));
+    TableInHand tab(ReadTheMapTable());
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -1562,7 +1606,7 @@ ECode ConcurrentHashMap::ReplaceNode(
     /* [out] */ IInterface** prevValue)
 {
     Integer hash = Spread(Object::GetHashCode(key));
-    TableInHand tab(ReadTheTable(mTable));
+    TableInHand tab(ReadTheMapTable());
     while (true) {
         AutoPtr<Node> f;
         Integer n, i, fh;
@@ -1654,7 +1698,7 @@ ECode ConcurrentHashMap::Clear()
 {
     Long delta = 0ll;  // negative number of deletions
     Integer i = 0;
-    TableInHand tab(ReadTheTable(mTable));
+    TableInHand tab(ReadTheMapTable());
     while (!tab.IsNull() && i < tab.GetLength()) {
         Integer fh;
         AutoPtr<Node> f = TabAt(tab, i);
@@ -1742,7 +1786,7 @@ ECode ConcurrentHashMap::GetHashCode(
     /* [out] */ Long& hash)
 {
     hash = 0;
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -1756,7 +1800,7 @@ ECode ConcurrentHashMap::GetHashCode(
 ECode ConcurrentHashMap::ToString(
     /* [out] */ String& desc)
 {
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     Integer f = t.IsNull() ? 0 : t.GetLength();
     Traverser it(t, f, 0, f);
 
@@ -1799,7 +1843,7 @@ ECode ConcurrentHashMap::Equals(
             return NOERROR;
         }
         IMap* m = IMap::Probe(obj);
-        TableInHand t(ReadTheTable(mTable));
+        TableInHand t(ReadTheMapTable());
         Integer f = t.IsNull() ? 0 : t.GetLength();
         Traverser it(t, f, 0, f);
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
@@ -1912,7 +1956,7 @@ ECode ConcurrentHashMap::Contains(
 ECode ConcurrentHashMap::Keys(
     /* [out] */ AutoPtr<IEnumeration>& keys)
 {
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     keys = new KeyIterator(t, f, 0, f, this);
@@ -1925,7 +1969,7 @@ ECode ConcurrentHashMap::Keys(
 ECode ConcurrentHashMap::Elements(
     /* [out] */ AutoPtr<IEnumeration>& elements)
 {
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     Integer f = t.IsNull() ? 0 : t.GetLength();
 
     elements = new ValueIterator(t, f, 0, f, this);
@@ -1968,19 +2012,19 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::InitTable()
 {
     TableInHand tab;
     Integer sc;
-    while (tab = ReadTheTable(mTable), tab.IsNull() || tab.GetLength() == 0) {
+    while (tab = ReadTheMapTable(), tab.IsNull() || tab.GetLength() == 0) {
         VOLATILE_GET(sc, mSizeCtl);
         if (sc < 0) {
             CThread::Yield();  // lost initialization race; just spin
         } else if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, -1)) {
-            tab = ReadTheTable(mTable);
+            tab = ReadTheMapTable();
             if (tab.IsNull() || tab.GetLength() == 0) {
                 Integer n = (sc > 0) ? sc : DEFAULT_CAPACITY;
                 tab = Array<Node*>(n);
 #if defined(__SANITIZE_ADDRESS__)
                 NoteTableEvent(BufferOf(tab.Get()), "alloc-init");
 #endif
-                PutTableIn(mTable, tab);
+                PutTheMapTableIn( tab);
                 sc = n - (((UInteger)n) >> 2);
             }
             VOLATILE_SET(mSizeCtl, sc);
@@ -2019,7 +2063,7 @@ void ConcurrentHashMap::AddCount(
         TableInHand tab, nt;
         Integer n, sc;
         while ((VOLATILE_GET_INLINE(sc, mSizeCtl), s >= sc) &&
-               (GiveTheTableBack(tab), tab = ReadTheTable(mTable), !tab.IsNull()) &&
+               (GiveTheTableBack(tab), tab = ReadTheMapTable(), !tab.IsNull()) &&
                (n = tab.GetLength()) < MAXIMUM_CAPACITY) {
             Integer rs = ResizeStamp(n);
             if (sc < 0) {
@@ -2064,7 +2108,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
         }
         return nextTab;
     }
-    TableInHand t(ReadTheTable(mTable));
+    TableInHand t(ReadTheMapTable());
     return t;
 }
 
@@ -2076,7 +2120,7 @@ void ConcurrentHashMap::TryPresize(
                     : TableSizeFor(size + (((UInteger)size) >> 1) + 1);
     Integer sc;
     while (VOLATILE_GET_INLINE(sc, mSizeCtl), sc >= 0) {
-        TableInHand tab(ReadTheTable(mTable));
+        TableInHand tab(ReadTheMapTable());
         Integer n;
         if (tab.IsNull() || (n = tab.GetLength()) == 0) {
             n = (sc > c) ? sc : c;
@@ -2086,7 +2130,7 @@ void ConcurrentHashMap::TryPresize(
 #if defined(__SANITIZE_ADDRESS__)
                     NoteTableEvent(BufferOf(nt.Get()), "alloc-presize");
 #endif
-                    PutTableIn(mTable, nt);
+                    PutTheMapTableIn( nt);
                     sc = n - (((UInteger)n) >> 2);
                 }
                 VOLATILE_SET(mSizeCtl, sc);
@@ -2156,7 +2200,7 @@ void ConcurrentHashMap::Transfer(
             Integer sc;
             if (finishing) {
                 PutTableIn(mNextTable, Array<Node*>::Null());
-                PutTableIn(mTable, *nextTab);
+                PutTheMapTableIn( *nextTab);
                 VOLATILE_SET(mSizeCtl, (n << 1) - (((UInteger)n) >> 1));
                 return;
             }
