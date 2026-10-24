@@ -40,7 +40,7 @@
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 93 | `CSynchronousQueue` | 14（11 → 14） | 44（按旧的 63 计，见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
+| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 待重算（旧记 44/19 不成立） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -950,7 +950,12 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 有「往我给你的这支数组里填」）、`toString`、`serialization`、两个 `*InExecutor`（要 Executor）、
 `drainToWithActivePut`（多线程，另写成上面那条）。
 
-### 4.26 `SynchronousQueueTest.java`（93 → 迁 44，不适用 19；44 + 19 = 63，是按早年「63 条」数的，**剩下 30 条尚未归类**）
+**数法（2026-10-24 定）**：一个 `XTest.java` 的方法数按 **distinct 方法名** 算，去掉 `_fair`
+变体与同一方法的多处定义。`SynchronousQueueTest.java` 就是被这个坑住的：`public void test` 出现
+**93 次**，distinct 只有 **33** 个（每个方法有一份 `_fair` 版本，文件里还重复定义了一轮），
+所以早年按 63 记、按 44/19 分账都不成立 —— 那条账**待重算**，不要拿它当覆盖率。
+
+### 4.26 `SynchronousQueueTest.java`（33 个 distinct 方法；**早先记的「63 → 迁 44，不适用 19」不成立**）
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
 `SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`。**改前 47 行里 3 行红 +
