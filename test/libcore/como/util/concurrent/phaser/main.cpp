@@ -1327,6 +1327,263 @@ TEST(PhaserTest, OneThatWaitsForARoundItDoesNotComeTo)
     EXPECT_EQ(1, phase);
 }
 
+/**
+ * An interrupt that is already standing is asked about only when the call
+ * would have waited: the two waits that may be ended answer InterruptedException
+ * and leave the phaser untouched, the two that may not wait on and keep the
+ * flag, and a round that is already over is answered at once without asking
+ * about the interrupt at all - which is what java does
+ * (PhaserTest.java: testAwaitAdvanceInterruptibly_interruptible,
+ * testAwaitAdvanceAfterInterrupt / ...BeforeInterrupt,
+ * testArriveAndAwaitAdvanceAfterInterrupt / ...BeforeInterrupt).
+ */
+TEST(PhaserTest, AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited)
+{
+    using como::core::E_INTERRUPTED_EXCEPTION;
+    AutoPtr<ITimeUnit> millis = NewMilliseconds();
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    static IPhaser* sPhaser;
+    static ITimeUnit* sUnit;
+    static Integer sPhase;
+    static ECode sEc;
+    static Integer sResult;
+    static Boolean sBack;
+    static Boolean sStillStanding;
+
+    /**
+     * Interrupts itself and then makes the call named by the number: 0 the
+     * wait that may be ended, 1 the same with a stretch of time, 2 the wait
+     * that may not be ended, 3 coming to the round and waiting.
+     */
+    class Standing
+        : public Thread
+    {
+    public:
+        Standing(
+            /* [in] */ Integer which)
+            : mWhich(which) {}
+
+        ECode Run() override
+        {
+            Interrupt();
+            switch (mWhich) {
+                case 0:
+                    sEc = sPhaser->AwaitAdvanceInterruptibly(sPhase, sResult);
+                    break;
+                case 1:
+                    sEc = sPhaser->AwaitAdvanceInterruptibly(
+                            sPhase, 2000, sUnit, sResult);
+                    break;
+                case 2:
+                    sEc = sPhaser->AwaitAdvance(sPhase, sResult);
+                    break;
+                case 3:
+                    sEc = sPhaser->ArriveAndAwaitAdvance(sResult);
+                    break;
+                case 4:
+                    sEc = sPhaser->AwaitAdvanceInterruptibly(sPhase, 0, sUnit, sResult);
+                    break;
+                default:
+                    sEc = sPhaser->AwaitAdvanceInterruptibly(sPhase, -5, sUnit, sResult);
+                    break;
+            }
+            // IsInterrupted does not use the flag up, which is what is asked
+            // here: the waits that may not be ended leave it standing.
+            Boolean standing = false;
+            IsInterrupted(standing);
+            sStillStanding = standing;
+            sBack = true;
+            return NOERROR;
+        }
+
+    private:
+        Integer mWhich;
+    };
+
+    // 1 and 2) The round being gone through, so the call would have waited:
+    //    both of them answer InterruptedException, and nothing is counted.
+    for (Integer which = 0; which < 2; which++) {
+        AutoPtr<IPhaser> phaser = NewPhaser(2);
+        ASSERT_TRUE(nullptr != phaser.Get());
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = 0;
+        sEc = NOERROR;
+        sResult = -1;
+        sBack = false;
+        sStillStanding = true;
+
+        AutoPtr<Standing> thread = new Standing(which);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        ASSERT_EQ(NOERROR, thread->Join(10000))
+                << "which " << which << ": an interrupt standing before the call"
+                << " ends it at once instead of waiting";
+        EXPECT_EQ(E_INTERRUPTED_EXCEPTION, sEc) << "which " << which;
+        EXPECT_TRUE(sBack) << "which " << which;
+        EXPECT_FALSE(sStillStanding) << "which " << which
+                << ": the answer used the flag up";
+
+        Integer phase = -1;
+        Integer parties = -1;
+        Integer arrived = -1;
+        Integer unarrived = -1;
+        Boolean over = true;
+        Ask(phaser, phase, parties, arrived, unarrived, over);
+        EXPECT_EQ(0, phase) << "which " << which << ": the round is not over";
+        EXPECT_EQ(2, parties) << "which " << which;
+        EXPECT_EQ(0, arrived) << "which " << which << ": nothing was counted in";
+        EXPECT_EQ(2, unarrived) << "which " << which;
+        EXPECT_FALSE(over) << "which " << which;
+    }
+
+    // 6 and 7) A wait that is given no time at all: the interrupt is asked
+    //    about before the time is looked at, so it answers InterruptedException
+    //    and not TimeoutException (java's own two cases ask both halves).
+    for (Integer which = 4; which < 6; which++) {
+        AutoPtr<IPhaser> phaser = NewPhaser(2);
+        ASSERT_TRUE(nullptr != phaser.Get());
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = 0;
+        sEc = NOERROR;
+        sResult = -1;
+        sBack = false;
+        sStillStanding = true;
+
+        AutoPtr<Standing> thread = new Standing(which);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        ASSERT_EQ(NOERROR, thread->Join(10000)) << "which " << which;
+        EXPECT_EQ(E_INTERRUPTED_EXCEPTION, sEc)
+                << "which " << which
+                << ": an interrupt standing is asked about before the time";
+        EXPECT_TRUE(sBack) << "which " << which;
+        EXPECT_FALSE(sStillStanding) << "which " << which;
+
+        Integer phase = -1;
+        Integer parties = -1;
+        Integer arrived = -1;
+        Integer unarrived = -1;
+        Boolean over = true;
+        Ask(phaser, phase, parties, arrived, unarrived, over);
+        EXPECT_EQ(0, phase) << "which " << which;
+        EXPECT_EQ(0, arrived) << "which " << which << ": nothing was counted in";
+    }
+
+    // 3) The wait that may not be ended: it waits, and keeps the flag.
+    {
+        AutoPtr<IPhaser> phaser = NewPhaser(1);
+        ASSERT_TRUE(nullptr != phaser.Get());
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = 0;
+        sEc = NOERROR;
+        sResult = -1;
+        sBack = false;
+        sStillStanding = false;
+
+        AutoPtr<Standing> thread = new Standing(2);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        Thread::Sleep(200);
+        EXPECT_FALSE(sBack) << "an interrupt does not end this wait";
+
+        Integer phase = -1;
+        EXPECT_EQ(NOERROR, phaser->Arrive(phase));
+        ASSERT_EQ(NOERROR, thread->Join(10000));
+        EXPECT_EQ(NOERROR, sEc) << "it came back normally";
+        EXPECT_EQ(1, sResult) << "it was answered the round that began";
+        EXPECT_TRUE(sStillStanding) << "the flag is left standing";
+    }
+
+    // 4) Coming to the round and waiting: the same, the flag is left standing.
+    {
+        AutoPtr<IPhaser> phaser = NewPhaser(2);
+        ASSERT_TRUE(nullptr != phaser.Get());
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = 0;
+        sEc = NOERROR;
+        sResult = -1;
+        sBack = false;
+        sStillStanding = false;
+
+        AutoPtr<Standing> thread = new Standing(3);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        Thread::Sleep(200);
+        EXPECT_FALSE(sBack) << "an interrupt does not end this wait";
+
+        Integer phase = -1;
+        EXPECT_EQ(NOERROR, phaser->Arrive(phase));
+        ASSERT_EQ(NOERROR, thread->Join(10000));
+        EXPECT_EQ(NOERROR, sEc);
+        EXPECT_EQ(1, sResult) << "it was answered the round that began";
+        EXPECT_TRUE(sStillStanding) << "the flag is left standing";
+    }
+
+    // 5) The round asked about is already over: answered at once, and the
+    //    interrupt is not asked about at all (the flag stays standing).
+    {
+        AutoPtr<IPhaser> phaser = NewPhaser(1);
+        ASSERT_TRUE(nullptr != phaser.Get());
+
+        Integer began = -1;
+        EXPECT_EQ(NOERROR, phaser->Arrive(began));
+        EXPECT_EQ(0, began);
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = began;
+        sEc = NOERROR;
+        sResult = -1;
+        sBack = false;
+        sStillStanding = false;
+
+        AutoPtr<Standing> thread = new Standing(0);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        ASSERT_EQ(NOERROR, thread->Join(10000))
+                << "a round that is over is answered without waiting";
+        EXPECT_EQ(NOERROR, sEc) << "no interrupt was asked about";
+        EXPECT_EQ(1, sResult) << "it was answered the round being gone through";
+        EXPECT_TRUE(sStillStanding) << "the flag is left standing";
+    }
+
+    // 8) Over already: the call is answered at once, and the interrupt is not
+    //    asked about at all (java's testAwaitAdvance1 and testAwaitAdvance4 ask
+    //    what a terminated one answers; that it does not ask about the
+    //    interrupt either is the other half).
+    {
+        AutoPtr<IPhaser> phaser = NewPhaser(2);
+        ASSERT_TRUE(nullptr != phaser.Get());
+        EXPECT_EQ(NOERROR, phaser->ForceTermination());
+
+        sPhaser = phaser;
+        sUnit = millis;
+        sPhase = 0;
+        sEc = NOERROR;
+        sResult = 0;
+        sBack = false;
+        sStillStanding = false;
+
+        AutoPtr<Standing> thread = new Standing(0);
+        ASSERT_EQ(NOERROR, thread->Constructor());
+        ASSERT_EQ(NOERROR, thread->Start());
+        ASSERT_EQ(NOERROR, thread->Join(10000))
+                << "one that is over is answered without waiting";
+        EXPECT_EQ(NOERROR, sEc) << "no interrupt was asked about";
+        EXPECT_EQ(IInteger::MIN_VALUE, sResult) << "it says that it is over";
+        EXPECT_TRUE(sStillStanding) << "the flag is left standing";
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

@@ -469,12 +469,16 @@ ECode Phaser::WaitForTheNextRound(
     }
 
     while (!Over() && (Root()->mPhase == arrivedAt)) {
+        // The interrupt is asked about before the time is looked at: java's
+        // awaitAdvanceInterruptibly asks it first, so a call that is given no
+        // time at all still answers InterruptedException when an interrupt is
+        // standing.
+        if (interruptible && Thread::Interrupted()) {
+            return E_INTERRUPTED_EXCEPTION;
+        }
         if (once) {
             // Asked once, there and then, and the round is not over yet.
             return E_TIMEOUT_EXCEPTION;
-        }
-        if (interruptible && Thread::Interrupted()) {
-            return E_INTERRUPTED_EXCEPTION;
         }
         if (WaitASlice(guard, interruptible, timed, deadline)) {
             return E_TIMEOUT_EXCEPTION;
