@@ -27,11 +27,13 @@
 
 #include <atomic>
 #include <chrono>
+#include <thread>
 
 using namespace como;
 using como::core::CInteger;
 using como::core::IID_IInteger;
 using como::core::IInteger;
+using como::core::IThread;
 using como::core::Thread;
 using como::util::concurrent::CExchanger;
 using como::util::concurrent::CTimeUnit;
@@ -343,6 +345,247 @@ TEST(ExchangerTest, NothingToCountTheTimeInIsRefused)
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             exchanger->Exchange(mine, 1, nullptr, got));
     EXPECT_TRUE(nullptr == got.Get());
+}
+
+/**
+ * An interrupt that came before the wait ends it before it begins: the wait
+ * answers that it was interrupted, nothing is handed over, no time is spent,
+ * and the interrupt is used up by the answer - which is what java answers
+ * ("If the current thread's interrupted status is set upon entry ... then
+ * InterruptedException is thrown and the current thread's interrupted status is
+ * cleared").
+ */
+TEST(ExchangerTest, AnInterruptThatCameBeforeTheWaitEndsItBeforeItBegins)
+{
+    AutoPtr<IExchanger> exchanger = NewExchanger();
+    ASSERT_NE(nullptr, exchanger.Get());
+    AutoPtr<ITimeUnit> millis = Millis();
+    ASSERT_NE(nullptr, millis.Get());
+
+    AutoPtr<IThread> self;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread(&self));
+    ASSERT_NE(nullptr, self.Get());
+    EXPECT_EQ(NOERROR, self->Interrupt());
+
+    AutoPtr<IInterface> mine = NewNumber(7);
+    AutoPtr<IInterface> got;
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            exchanger->Exchange(mine, 5000, millis, got));
+    Long waited = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - began).count();
+    EXPECT_LT(waited, 1000) << "it did not wait for anybody";
+    EXPECT_TRUE(nullptr == got.Get()) << "nothing was handed over";
+
+    Boolean still = true;
+    EXPECT_EQ(NOERROR, self->IsInterrupted(still));
+    EXPECT_FALSE(still) << "the answer used the interrupt up";
+
+    /**
+     * And with somebody already waiting: what they are offering is not taken.
+     * java looks at the interrupt before it looks at who is waiting, so the one
+     * that came with an interrupt leaves with it and takes nothing; the one that
+     * was waiting is still waiting, and is met by the next thread that comes.
+     */
+    class Trader
+        : public Thread
+    {
+    public:
+        Trader(
+            /* [in] */ IExchanger* exchanger,
+            /* [in] */ Integer brings)
+            : mExchanger(exchanger)
+            , mBrings(brings)
+            , mResult(NOERROR)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> brings = NewNumber(mBrings);
+            mResult = mExchanger->Exchange(brings, mGot);
+            return NOERROR;
+        }
+
+        ECode mResult;
+        AutoPtr<IInterface> mGot;
+
+    private:
+        IExchanger* mExchanger;
+        Integer mBrings;
+    };
+
+    AutoPtr<Trader> trader = new Trader(exchanger.Get(), 99);
+    trader->Constructor();
+    ASSERT_EQ(NOERROR, trader->Start());
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+
+    EXPECT_EQ(NOERROR, self->Interrupt());
+    got = nullptr;
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION,
+            exchanger->Exchange(mine, 10000, millis, got))
+            << "an interrupt is looked at before who is waiting is";
+    EXPECT_TRUE(nullptr == got.Get()) << "what was offered was not taken";
+
+    // The one that was waiting is still waiting, and is met here.
+    AutoPtr<IInterface> whatIGot;
+    EXPECT_EQ(NOERROR, exchanger->Exchange(mine, 10000, millis, whatIGot));
+    ASSERT_EQ(NOERROR, trader->Join(10000));
+    EXPECT_EQ(NOERROR, trader->mResult);
+    EXPECT_EQ(99, NumberOf(whatIGot));
+    EXPECT_EQ(7, NumberOf(trader->mGot));
+}
+
+/**
+ * An interrupt that comes while a thread waits ends its wait: it answers that it
+ * was interrupted, nothing is handed over, and the place is free again for the
+ * next two threads - the one that was interrupted does not leave its own meeting
+ * lying there for somebody else to pick up.
+ */
+TEST(ExchangerTest, AnInterruptWhileWaitingEndsTheWaitAndLeavesThePlaceFree)
+{
+    AutoPtr<IExchanger> exchanger = NewExchanger();
+    ASSERT_NE(nullptr, exchanger.Get());
+    AutoPtr<ITimeUnit> millis = Millis();
+    ASSERT_NE(nullptr, millis.Get());
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        Waiter(
+            /* [in] */ IExchanger* exchanger,
+            /* [in] */ ITimeUnit* millis)
+            : mExchanger(exchanger)
+            , mMillis(millis)
+            , mResult(NOERROR)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> brings = NewNumber(42);
+            mResult = mExchanger->Exchange(brings, 20000, mMillis, mGot);
+            return NOERROR;
+        }
+
+        ECode mResult;
+        AutoPtr<IInterface> mGot;
+
+    private:
+        IExchanger* mExchanger;
+        ITimeUnit* mMillis;
+    };
+
+    AutoPtr<Waiter> waiter = new Waiter(exchanger.Get(), millis.Get());
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    // Given a moment to be waiting in, then interrupted.
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_EQ(NOERROR, waiter->Interrupt());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiter->mResult);
+    EXPECT_TRUE(nullptr == waiter->mGot.Get()) << "nothing was handed over";
+
+    // And the place is free: two threads meet there as on any other day.
+    class Trader
+        : public Thread
+    {
+    public:
+        Trader(
+            /* [in] */ IExchanger* exchanger,
+            /* [in] */ Integer brings)
+            : mExchanger(exchanger)
+            , mBrings(brings)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> brings = NewNumber(mBrings);
+            mExchanger->Exchange(brings, mGot);
+            return NOERROR;
+        }
+
+        AutoPtr<IInterface> mGot;
+
+    private:
+        IExchanger* mExchanger;
+        Integer mBrings;
+    };
+
+    AutoPtr<Trader> trader = new Trader(exchanger.Get(), 99);
+    trader->Constructor();
+    ASSERT_EQ(NOERROR, trader->Start());
+
+    AutoPtr<IInterface> mine = NewNumber(3);
+    AutoPtr<IInterface> whatIGot;
+    EXPECT_EQ(NOERROR, exchanger->Exchange(mine, 10000, millis, whatIGot));
+    ASSERT_EQ(NOERROR, trader->Join(10000));
+    EXPECT_EQ(99, NumberOf(whatIGot));
+    EXPECT_EQ(3, NumberOf(trader->mGot));
+}
+
+/**
+ * The same, in the waiting that was given no time at all: jsr166 asks it as
+ * `testExchange_InterruptedException` (which is `ExchangeInterruptibly` here,
+ * since this library's `Exchange` without a time is the one that cannot be
+ * interrupted - see the contract of IExchanger, the counterparts of what
+ * java.util.concurrent.CyclicBarrier.await is to awaitInterruptibly).
+ */
+TEST(ExchangerTest, AnInterruptWhileWaitingInTheOneWithNoTimeEndsItToo)
+{
+    AutoPtr<IExchanger> exchanger = NewExchanger();
+    ASSERT_NE(nullptr, exchanger.Get());
+    AutoPtr<ITimeUnit> millis = Millis();
+    ASSERT_NE(nullptr, millis.Get());
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        Waiter(
+            /* [in] */ IExchanger* exchanger)
+            : mExchanger(exchanger)
+            , mResult(NOERROR)
+            , mDone(false)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> brings = NewNumber(42);
+            mResult = mExchanger->ExchangeInterruptibly(brings, mGot);
+            mDone = true;
+            return NOERROR;
+        }
+
+        ECode mResult;
+        AutoPtr<IInterface> mGot;
+        std::atomic<bool> mDone;
+
+    private:
+        IExchanger* mExchanger;
+    };
+
+    AutoPtr<Waiter> waiter = new Waiter(exchanger.Get());
+    waiter->Constructor();
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    EXPECT_EQ(NOERROR, waiter->Interrupt());
+    ASSERT_EQ(NOERROR, waiter->Join(10000));
+    EXPECT_TRUE(waiter->mDone.load()) << "the wait ended";
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiter->mResult);
+    EXPECT_TRUE(nullptr == waiter->mGot.Get()) << "nothing was handed over";
+
+    // The place is free for the next two threads.
+    AutoPtr<IInterface> mine = NewNumber(3);
+    AutoPtr<IInterface> whatIGot;
+    AutoPtr<Waiter> second = new Waiter(exchanger.Get());
+    second->Constructor();
+    ASSERT_EQ(NOERROR, second->Start());
+    EXPECT_EQ(NOERROR, exchanger->Exchange(mine, 10000, millis, whatIGot));
+    ASSERT_EQ(NOERROR, second->Join(10000));
+    EXPECT_EQ(42, NumberOf(whatIGot));
+    EXPECT_EQ(3, NumberOf(second->mGot));
 }
 
 /** Many threads at one place: every turn that was taken was a meeting. */

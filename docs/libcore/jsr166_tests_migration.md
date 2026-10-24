@@ -151,7 +151,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
-| ExchangerTest.java | 6 | `CExchanger` | 7（既有） | 6 | 已迁移并通过 |
+| ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
 | ReentrantLockTest.java | 130 | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
 | ReentrantReadWriteLockTest.java | 197 | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 13（9 → 13） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
@@ -573,7 +573,9 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 `AwaitInterruptibly`，CDL 上明写 —— 与 §4.15 末那条差别是同一条）。一个线程问完
 一行里的全部事情，所以还握着东西的门闩只会被「带着时间」地问。覆盖
 `testConstructor`、`testCountDown`、`testAwait`、`testAwait_Timeout`、
-`testAwait_Interrupt`。`CExchanger` 只有 6 条 jsr166 方法，既有 7 例都已盖住，
+`testAwait_Interrupt`。`CExchanger` 只有 6 条 jsr166 方法，既有 7 例里**原本漏了两条中断的**
+（`testExchange_InterruptedException` / `testTimedExchange_InterruptedException`，
+2026-10-24 补上，见文末），其余
 本轮只补了负时间那一问。
 
 **这两处与 `CCyclicBarrier` 是同一族缺陷**（§6.5 / §6.6）：它们的 CDL 都写着
@@ -2525,3 +2527,30 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 报「no more threads than it ever had」；`GetCorePoolSize` 答 `mMaximumPoolSize + 1` →
 报「no more kept than it may make」。两次都靠 `EXPECT_LE` 的说明文字认出来的，所以说明文字
 要写清是哪一条不变量，别只写「assert failed」。
+
+**2026-10-24（这一轮：`CExchanger` 补上两条中断的用例，并改掉一句过了头的说法）**：
+没有改动 libcore；`testExchanger` 7 → **10**。全套 228 二进制 / 226 passed / 0 failed /
+2 skipped / **3266** 例。
+
+**为什么**：`ExchangerTest.java` 有 `testExchange_InterruptedException` 与
+`testTimedExchange_InterruptedException`，而 §4.16 里写着「既有 7 例都已盖住」—— 实际上一例
+中断都没有。这一轮补三例：
+
+1. `AnInterruptThatCameBeforeTheWaitEndsItBeforeItBegins` —— 进门就带着中断：等的是**没有人
+   在等**的场（不该等，立刻答 IE、不花时间、中断被这次回答用掉），以及**已经有人在等**的场
+   （**不许把人家摆出来的东西拿走**，答 IE；那个人仍然在等，由下一个线程来接）。
+2. `AnInterruptWhileWaitingEndsTheWaitAndLeavesThePlaceFree` —— 带时间的等被打断：答 IE、
+   什么都没换出去，而且**退出时要把自己那个「会面」撤走**，否则下两个线程会拿到一个已经不在
+   的栈上对象。
+3. `AnInterruptWhileWaitingInTheOneWithNoTimeEndsItToo` —— 不带时间的那个，对应物是
+   `ExchangeInterruptibly`（这一边的 `Exchange` 不带时间时按 CDL 是**不可打断**的，与
+   `ICyclicBarrier::Await` / `AwaitInterruptibly` 同一套约定）。
+
+**实现没有偏离**：三例都直接通过。**变异 2 组**（`/home/xilong/hd8t/tmp/mut78.py`）：
+① 摘掉「进门先问中断」那句 → **红**（第 1 例，101 ms 就报出来）；② 被打断时不撤走自己的
+「会面」→ **段错误**（rc=-11，下一个线程拿到栈上已失效的对象）—— 这一条正是第 2 例在守的。
+
+**一个方法论上的收获（值得记）**：第 1 例最初只问「没人在等时带着中断来」，**摘掉进门那句
+变异是绿的** —— 因为循环里还有一句同样的检查兜着。要让进门那句成为判据，必须造出
+「已经有人在等」的场：那时进门不查就会把对方的东西拿走并答 NOERROR。**「同一句话在两处
+守着同一件事」时，只有能让两处行为分开的场景才配叫判据。**
