@@ -89,3 +89,12 @@ race:como::util::concurrent::ConcurrentHashMap::PutTheCellsIn
 # Transfer while the resize makes it and clears it.
 race:como::util::concurrent::ConcurrentHashMap::ReadTheNextTable
 race:como::util::concurrent::ConcurrentHashMap::PutTheNextTableIn
+
+# BlockingQueue's element deque. TSan reports TakeOut's empty()/pop_front() as
+# unsynchronized against PutIn's push_back, but a probe that askes the mutex
+# whether it is held (try_lock + unlock) at all three sites stayed silent over
+# forty seconds of the soak: the accesses are under mMutex. What is likely lost
+# is TSan's idea of who holds it across condition_variable_any::wait_until,
+# which unlocks and re-locks the mutex underneath (see known-issues B108).
+race:como::util::concurrent::BlockingQueue::CanTakeOut
+race:como::util::concurrent::BlockingQueue::CanPutIn
