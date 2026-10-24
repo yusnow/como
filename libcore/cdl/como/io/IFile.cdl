@@ -108,10 +108,9 @@ interface IFile
      *
      * Returns the code of the security check when a security manager is
      * installed and CheckDelete denies the deletion, and
-     * E_ILLEGAL_ARGUMENT_EXCEPTION when succeeded is null. The
-     * declaration gives succeeded a null default, but the
-     * implementation refuses a null out parameter, so the answer must
-     * always be collected.
+     * E_POINTER_NULL_EXCEPTION when succeeded is null. The declaration
+     * gives succeeded a null default, but the implementation refuses a
+     * null out parameter, so the answer must always be collected.
      */
     Delete(
         [out] Boolean* succeeded = nullptr);
