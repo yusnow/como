@@ -148,7 +148,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
-| SemaphoreTest.java | 88（40 distinct） | `CSemaphore` | 12（8 → 12） | 31 条已对位 / 2 条卡在 B109 / 7 条待补 | 部分迁移（见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
+| SemaphoreTest.java | 88（40 distinct） | `CSemaphore` | 12（8 → 12） | 33 条已对位 / 7 条待补 | 部分迁移（见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
@@ -503,8 +503,10 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 - **主形已被既有 10 例覆盖 3 条**：`testInterruptible`、`testUninterruptible`、
   `testReleaseAcquireSameThread`（它们各自的主形）；
 - **2026-10-24 补上的 4 条**（`AnInterruptEndsEveryKindOfWaitThatMayBeEnded` 一个用例把四种取法都问了）：`testInterruptible_acquire`、`testInterruptible_acquireN`、`testInterruptible_tryAcquireTimed`、`testInterruptible_tryAcquireTimedN`；
-- **因 B109 卡住的 2 条**（`testUninterruptible_acquireUninterruptibly`、`..._N`）：用例已写（`AnInterruptDoesNotEndTheWaitThatMayNotBeEnded`），但实现「不可中断的等」当场放行，所以按 `COMO_RUN_KNOWN_BUGS=1` 才能跑；
-- **待补 7 条**（都是「同一件事换一种取法」的变体，真值表**不覆盖**它们 —— 那张表只问
+- **2026-10-24 又补上的 2 条**（`AnInterruptDoesNotEndTheWaitThatMayNotBeEnded`）：
+   `testUninterruptible_acquireUninterruptibly`、`..._N` —— 打断之后线程**仍在等**（用 `IsAlive` 问，
+   不是问 `Join(时限)`：它和 java 的 `join(timeout)` 一样不报告超时），`Release` 之后正常拿到；
+   原先以为这是 B109，探针证明不是（见 B109 的撤回记录）；- **待补 7 条**（都是「同一件事换一种取法」的变体，真值表**不覆盖**它们 —— 那张表只问
   `availablePermits` / `isFair` / `hasQueuedThreads` / `getQueueLength` 四种）：
   `testInterruptible_acquire`、`testInterruptible_acquireN`、`testInterruptible_tryAcquireTimed`、
   `testInterruptible_tryAcquireTimedN`、`testUninterruptible_acquireUninterruptibly`、

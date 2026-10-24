@@ -945,17 +945,6 @@ TEST(SemaphoreTest, AnInterruptEndsEveryKindOfWaitThatMayBeEnded)
  */
 TEST(SemaphoreTest, AnInterruptDoesNotEndTheWaitThatMayNotBeEnded)
 {
-    /**
-     * This one reproduces an open bug and is not part of the suite: run it with
-     * COMO_RUN_KNOWN_BUGS=1 (known-issues B109). As it stands, `Acquire()` and
-     * `Acquire(N)` on a semaphore with no permits answer NOERROR at once and
-     * take nothing - they do not wait at all - while `AcquireInterruptibly()`
-     * in the same test does wait.
-     */
-    if (nullptr == getenv("COMO_RUN_KNOWN_BUGS")) {
-        GTEST_SKIP() << "reproduces an open bug (known-issues B109):"
-                << " run with COMO_RUN_KNOWN_BUGS=1";
-    }
 
     for (Integer kind = 0; kind < 2; kind++) {
         AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
@@ -992,9 +981,20 @@ TEST(SemaphoreTest, AnInterruptDoesNotEndTheWaitThatMayNotBeEnded)
         ASSERT_EQ(NOERROR, waiting->Start());
         ASSERT_EQ(NOERROR, waiting->Interrupt());
 
-        // Still waiting: the interrupt did not end it.
-        EXPECT_EQ(como::util::concurrent::E_TIMEOUT_EXCEPTION, waiting->Join(200))
-                << "kind " << kind << ": an interrupt does not end this wait";
+        /**
+         * Still waiting: the interrupt did not end it. Being alive is what is
+         * asked - NOT whether Join(200) answers a timeout: java's join(timeout)
+         * answers nothing (it is void), and this library's Join(Long) answers
+         * NOERROR whether the thread died or the time ran out, which is the same
+         * thing. Reading a timeout out of Join is what this test first did
+         * wrong, and it looked exactly like a bug in the semaphore.
+         */
+        Thread::Sleep(200, 0);
+        Boolean alive = false;
+        EXPECT_EQ(NOERROR, waiting->IsAlive(alive))
+                << "kind " << kind;
+        EXPECT_TRUE(alive) << "kind " << kind
+                << ": an interrupt does not end this wait";
 
         // And now what it waited for comes.
         ASSERT_EQ(NOERROR, (0 == kind) ? semaphore->Release() : semaphore->Release(2));
