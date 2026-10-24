@@ -3104,13 +3104,19 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    猜的那种形状）一问就出来了：**不是解引用空指针，是答 NOERROR 且一个不拷**
    （`AbstractMap` 之外还有一层 `nullptr == entries` 的判断）。同一个桩还试出了
    `GetEntrySet` 答失败码时那个码被吞掉。
-4. **`LinkedHashMap` 的淘汰最老项路径 0% 覆盖（本轮查到，未改）**：
-   `AfterNodeInsertion`（cpp:191-199）里整段「`RemoveEldestEntry` 为真就删掉队首」
-   在现有测试中从没被执行过 —— 基类 `RemoveEldestEntry` 恒 `false`（cpp:285-289），
-   而它是 `protected virtual`，经 CDL 生成的 `CLinkedHashMap` 无从覆写。Android 那三
-   条（`test_remove_eldest`、`test_removeEldestFromSameBucketAsNewEntry`、
-   `test_clone_Mock`）全都靠覆写，因此都判了不适用。要覆盖只能从 C++ 侧派生一个子类
-   直接测，属项目层面决定。
+4. ~~**`LinkedHashMap` 的淘汰最老项路径 0% 覆盖**~~ —— **2026-10-24 已覆盖**。
+   上一版说「只能从 C++ 侧派生，属项目层面决定」，其实派生一次就够了：测试里
+   `class MapThatKeepsOnlyTwo : public LinkedHashMap` 覆写
+   `Boolean RemoveEldestEntry(IMapEntry*)`（`size() > 2`，与 Android 那三条的做法一致），
+   再 `COMO_INTERFACE_IMPL_1(MapThatKeepsOnlyTwo, LinkedHashMap, ILinkedHashMap)`；
+   `Clone` 是纯虚（`IHashMap` 与 `ICloneable` 各一个槽），桩里补一句答
+   `E_UNSUPPORTED_OPERATION_EXCEPTION` 只是为了让类不是抽象 —— 这条路径不问它。
+   用例 `TheEldestIsLetGoOfWhenTheTableSaysTo`（`testLinkedHashMap` 23 → 24）：
+   放四对之后只剩最后两对、走一遍的次序是它们、`Get(1)` 答「没有」；**已存在的键再放一次
+   既不淘汰也不改次序**（java 实测如此：`{k3=33, k4=4}`）。
+   判据：把 `AfterNodeInsertion` 里那句 `RemoveNode(...)` 摘掉，该用例立刻红
+   （`/home/xilong/hd8t/tmp/mut77.py`）。`test_removeEldestFromSameBucketAsNewEntry`
+   那一半仍没迁（要同桶的新条目与最老条目撞在一起，桩里得控制哈希，成本高）。
 5. ~~**`HashMap` 的树化/反树化路径 0% 覆盖**~~ —— **这条是错的，2026-10-24 实测推翻**。
    树化不是「哈希相同」才会走：桶号是 `(哈希 ^ 哈希>>>16) & (表长-1)`，所以
    `0、64、128、…` 这一族整数在表长 64 时**全落桶 0**，一样把那条链撑到八个。第三十七、
@@ -3192,7 +3198,7 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 目录名不等于目标名）。
 
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3296** 例。
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3297** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
 testLong 22/22、testCChar 4/4、testCString 8/8、testBoolean 11/11、testByte 17/17、
 testShort 16/16、testFloat 19/19、testDouble 19/19、testHashMap 63/63。
