@@ -498,6 +498,33 @@ NOERROR 却什么都没给的函数比崩更难查。
 于是结论改成「运行时的线程收尾与引用计数那一族，与线程池无关」。**做法：换一个最小、不相关的
 二进制跑同一个 TSan 配置**，比读代码猜快得多。
 
+**ASan 交叉验证怎么做（vptr 那一族就是这么定性的）**：
+
+```text
+建树：source build/envsetup.sh; export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable
+      como_linux_x64_aubsan; cd $OUT_PATH; cmake .
+      make -j16 libcore && make -j16 comort && make -j16 <那个二进制>
+跑：  ASAN_OPTIONS="detect_leaks=0:halt_on_error=0:detect_odr_violation=0:log_path=<空目录>/r" \
+      UBSAN_OPTIONS="print_stacktrace=1" ./<那个二进制>
+
+detect_odr_violation=0 是必须的：同一份 generated libcore.cpp 既编进构件又编进每个测试目录，
+ASan 会把几百个 CID_* / soMetadataHandle 报成 odr-violation，把真正的报告淹掉。
+判据看 `grep -c 'use-after-free\|heap-buffer-overflow\|SEGV' r.*`，不是看退出码。
+```
+实测：`testThreadCli` 11/11、`testExecutor` 51/51，两边都**一条内存错误都没有** ⇒ TSan 那族
+`~Thread` 的 vptr 报法是「它看不见 `DecStrong` 的 release 与归零侧 acquire 围栏这条边」，
+不是提前释放。
+
+**写 soak 的断言之前，先量 java 的语义**（本轮踩到）：`Future.cancel(false)` 对**正在跑**的 body
+答 **true**（OpenJDK 17 实测：`isCancelled`/`isDone` 都 true、body 照旧跑完、`get()` 抛
+`CancellationException`）。所以「取消答 yes 就等于不会跑」是错的，`ran <= 交进去的 - 取消答 yes 的`
+这条断言会在慢机（ASan）上偶发红；改成「不能跑两遍」（`ran <= 交进去的`）。COMO 的
+`FutureTask::Cancel` 与 java 一致，**不是实现的问题**。
+
+**给 soak 的计数结构加字段时，别忘了写进构造函数的初始化列表**：`WhatWasFound` 的计数器是
+`std::atomic<Long>`、默认构造不初始化，新增两个字段忘了写，打印出来是
+`threads left 128028969936064` —— 差点被当成「叫停之后还剩线程」。
+
 **一条踩过的教训（B99）**：把静态量改成 `std::atomic` **不一定**就消掉报告 —— 如果它的初始化
 仍然是**动态初始化**（`std::atomic<int> X(某个非 constexpr 的东西)`），那 TSan 会立刻换成另一条：
 「Atomic read ... Previous write of size 4 ... `std::atomic<int>::atomic(int)`」，也就是**这次
