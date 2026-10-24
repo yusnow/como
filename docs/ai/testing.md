@@ -498,6 +498,37 @@ NOERROR 却什么都没给的函数比崩更难查。
 于是结论改成「运行时的线程收尾与引用计数那一族，与线程池无关」。**做法：换一个最小、不相关的
 二进制跑同一个 TSan 配置**，比读代码猜快得多。
 
+**把 TSan 变成门禁（2026-10-24，`tools/tsan.supp`）**：报告太多就等于没有报告。现在有一条
+可用的判据：抑制掉「已知且已解释」的那几族，**新出现的竞态必须让门禁失败**。
+
+```text
+setarch x86_64 -R env TSAN_OPTIONS=\
+  "suppressions=tools/tsan.supp:halt_on_error=0:detect_deadlocks=0:report_mutex_bugs=0:\
+   exitcode=66:log_path=<空目录>/r" ./<二进制>
+判据是 rc（0 干净 / 66 有报告）+ 报告文件里的 SUMMARY，不是 stdout。
+```
+
+三条参数缺一不可，都是踩出来的：
+
+1. **`detect_deadlocks=0`** —— 本库每个对象一把 mutex，TSan 的死锁检测器只有 64 个位置，
+   第 65 把锁就 `CHECK failed` 并 `internal__exit`（§5.16 开头那段）。
+2. **`report_mutex_bugs=0`** —— 监视器本来就是「同一把 pthread mutex 被同一线程再拿一次」，
+   每条重入都被报成 `double lock of a mutex`（一轮 1900 条）。**抑制文件压不住这一类**：
+   报告里的栈是 `__gthread_mutex_lock`（内联在测试二进制里），没有库函数名可匹配。
+3. `suppressions=tools/tsan.supp` —— 剩下的运行时族（引用计数收尾、`SharedBuffer`、
+   原生线程簿记、EasyLogger 的锁）逐条带理由写在文件里；**每一条都写了为什么，等理由过期
+   就该把它拿掉**。
+
+**门禁真的会绊人（哨兵验证）**：在 `ThreadPoolExecutor::Work()` 里临时加一个非原子的全局
+计数器自增（两个工作线程抢它），门禁立刻 rc=66，SUMMARY 精确指向
+`ThreadPoolExecutor.cpp:1280 in ThreadPoolExecutor::Work`；撤掉后 rc=0。**抑制没有把真问题
+一起吞掉**，这一点是这套东西能不能用的分界。
+
+现状：`testExecutor` 51/51、`testThreadCli` 11/11 都 **rc=0、零报告**。同时修掉一处**测试
+自身**的竞态：`WakupTestThread::mDone` 是普通 `Boolean`，线程写、测试体读（TSan 直接报出来，
+而且读不到就是挂住），改成 `std::atomic<Boolean>`。EasyLogger 的 `elog_output_lock` 只是
+**为了先把门禁建起来**而抑制，**还没定性**，是后面单独一轮的线索。
+
 **ASan 交叉验证怎么做（vptr 那一族就是这么定性的）**：
 
 ```text

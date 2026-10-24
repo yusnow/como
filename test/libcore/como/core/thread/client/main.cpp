@@ -55,6 +55,10 @@ class WakupTestThread
     : public Thread
 {
 public:
+    WakupTestThread()
+        : mDone(false)
+    {}
+
     ECode Run() override
     {
         mDone = false;
@@ -67,7 +71,14 @@ public:
     }
 
 public:
-    Boolean mDone;
+    /**
+     * An atomic and not a plain flag: it is written by the thread and read by
+     * the thread that started it, which is two threads with nothing ordering
+     * them (TSan reported the write in Run() against the read in TestBody() as
+     * a data race, and a reader that never sees the write is a test that hangs
+     * on a stale value).
+     */
+    std::atomic<Boolean> mDone;
 };
 
 TEST(ThreadTest, TestThreadSleep)
@@ -108,13 +119,13 @@ TEST(ThreadTest, TestThreadWakeup)
 
     t1->Start();
     t2->Start();
-    EXPECT_TRUE(!t1->mDone && !t2->mDone);
+    EXPECT_TRUE(!t1->mDone.load() && !t2->mDone.load());
 
     t1->Interrupt();
     t2->Interrupt();
 
     Thread::Sleep(1000);
-    EXPECT_TRUE(t1->mDone && t2->mDone);
+    EXPECT_TRUE(t1->mDone.load() && t2->mDone.load());
 }
 
 TEST(ThreadTest, TestParkUntilUnderflowValue)
