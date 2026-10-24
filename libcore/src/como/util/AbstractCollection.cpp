@@ -32,6 +32,31 @@ namespace util {
 
 COMO_INTERFACE_IMPL_2(AbstractCollection, SyncObject, ICollection, IIterable);
 
+namespace {
+
+/**
+ * java's collection methods walk the iterator they are given (or the one this
+ * collection answers) and read through it, so a collection that hands over
+ * nothing there is answered with a NullPointerException. Following it into
+ * nothing is not an answer at all.
+ */
+static ECode IteratorToWalk(
+    /* [in] */ ICollection* c,
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(c->GetIterator(it));
+    if (nullptr == it) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+} // namespace
+
+
 ECode AbstractCollection::IsEmpty(
     /* [out] */ Boolean& empty)
 {
@@ -46,7 +71,7 @@ ECode AbstractCollection::Contains(
     /* [out] */ Boolean& result)
 {
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     if (nullptr == obj) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
@@ -82,7 +107,7 @@ ECode AbstractCollection::ToArray(
     GetSize(size);
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     for (Integer i = 0; i < r.GetLength(); i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
@@ -113,7 +138,7 @@ ECode AbstractCollection::ToArray(
     GetSize(size);
     Array<IInterface*> r = Array<IInterface*>(size);
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     for (Integer i = 0; i < r.GetLength(); i++) {
         Boolean hasNext;
         if (it->HasNext(hasNext), !hasNext) {
@@ -226,7 +251,7 @@ ECode AbstractCollection::Remove(
     /* [out] */ Boolean* changed)
 {
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     if (nullptr == obj) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
@@ -265,7 +290,7 @@ ECode AbstractCollection::ContainsAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     AutoPtr<IIterator> it;
-    c->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -289,7 +314,7 @@ ECode AbstractCollection::AddAll(
     }
     Boolean modified = false;
     AutoPtr<IIterator> it;
-    c->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -323,7 +348,7 @@ ECode AbstractCollection::RemoveAll(
     }
     Boolean modified = false;
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -348,7 +373,7 @@ ECode AbstractCollection::RetainAll(
     }
     Boolean modified = false;
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -367,7 +392,7 @@ ECode AbstractCollection::RetainAll(
 ECode AbstractCollection::Clear()
 {
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;

@@ -22,6 +22,31 @@
 namespace como {
 namespace util {
 
+namespace {
+
+/**
+ * java's set methods walk the iterator this collection answers and read through
+ * it, so a collection that hands over nothing there is answered with a
+ * NullPointerException. Following it into nothing is not an answer at all.
+ */
+static ECode IteratorToWalk(
+    /* [in] */ ICollection* c,
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(c->GetIterator(it));
+    if (nullptr == it) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+} // namespace
+
+
+
 class Sublist : public AbstractList {
 public:
     ECode Constructor(
@@ -233,7 +258,7 @@ ECode AbstractList::AddAll(
     FAIL_RETURN(RangeCheckForAdd(index));
     Boolean modified = false;
     AutoPtr<IIterator> it;
-    c->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;

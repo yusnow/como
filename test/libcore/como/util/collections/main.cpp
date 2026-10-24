@@ -16,6 +16,7 @@
 
 #include <como/core/CoreUtils.h>
 #include <como/core/StringUtils.h>
+#include <como/util/AbstractSet.h>
 #include <como/util/Collections.h>
 #include "como.core.ICharSequence.h"
 #include "como.core.IInteger.h"
@@ -37,6 +38,7 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::util::AbstractSet;
 using como::core::ICharSequence;
 using como::core::IInteger;
 using como::core::StringUtils;
@@ -754,4 +756,70 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * A set that says it holds one thing but hands over no walk over it. java walks
+ * the iterator it is answered with, so every ask below is a
+ * NullPointerException there; followed into nothing, it was a segmentation
+ * fault here.
+ */
+class SetWithoutAnIterator
+    : public AbstractSet
+{
+public:
+    COMO_INTERFACE_DECL()
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        it = nullptr;
+        return NOERROR;
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return AbstractCollection::Contains(obj, result);
+    }
+};
+
+COMO_INTERFACE_IMPL_1(SetWithoutAnIterator, AbstractSet, ISet);
+
+TEST(CollectionsTest, ASetThatHandsOverNoWalkIsRefused)
+{
+    AutoPtr<SetWithoutAnIterator> set = new SetWithoutAnIterator();
+    ASSERT_NE(nullptr, set.Get());
+    AutoPtr<ISet> walked = (ISet*)set.Get();
+
+    AutoPtr<IInterface> one = CoreUtils::Box((Integer)1);
+
+    Boolean answer = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->Contains(one, answer));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->Contains(nullptr, answer));
+
+    Array<IInterface*>* held = nullptr;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->ToArray(&held));
+    EXPECT_EQ(nullptr, held);
+
+    Boolean changed = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->Remove(one, &changed));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->Clear());
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            walked->ContainsAll((ICollection*)walked.Get(), answer));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->AddAll((ICollection*)walked.Get(), &changed));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->RemoveAll((ICollection*)walked.Get(), &changed));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, walked->RetainAll((ICollection*)walked.Get(), &changed));
+
+    Long hash = 0;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            IObject::Probe((IInterface*)walked.Get())->GetHashCode(hash));
 }

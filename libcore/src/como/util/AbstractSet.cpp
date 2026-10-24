@@ -24,6 +24,31 @@ namespace util {
 
 COMO_INTERFACE_IMPL_1(AbstractSet, AbstractCollection, ISet);
 
+namespace {
+
+/**
+ * java's set methods walk the iterator this collection answers and read through
+ * it, so a collection that hands over nothing there is answered with a
+ * NullPointerException. Following it into nothing is not an answer at all.
+ */
+static ECode IteratorToWalk(
+    /* [in] */ ICollection* c,
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(c->GetIterator(it));
+    if (nullptr == it) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+} // namespace
+
+
+
 ECode AbstractSet::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
@@ -54,7 +79,7 @@ ECode AbstractSet::GetHashCode(
     // done unsigned, where the wraparound is defined.
     unsigned int hashCode = 0;
     AutoPtr<IIterator> it;
-    GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> obj;
@@ -80,7 +105,7 @@ ECode AbstractSet::RemoveAll(
     Integer othSize, thisSize;
     if (GetSize(thisSize), c->GetSize(othSize), thisSize > othSize) {
         AutoPtr<IIterator> it;
-        c->GetIterator(it);
+        FAIL_RETURN(IteratorToWalk(c, it));
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> obj;
@@ -91,7 +116,7 @@ ECode AbstractSet::RemoveAll(
         }
     } else {
         AutoPtr<IIterator> it;
-        GetIterator(it);
+        FAIL_RETURN(IteratorToWalk(this, it));
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
             AutoPtr<IInterface> obj;
