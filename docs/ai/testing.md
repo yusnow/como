@@ -524,7 +524,12 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 `ThreadPoolExecutor.cpp:1280 in ThreadPoolExecutor::Work`；撤掉后 rc=0。**抑制没有把真问题
 一起吞掉**，这一点是这套东西能不能用的分界。
 
-现状：`testExecutor` 51/51、`testThreadCli` 11/11 都 **rc=0、零报告**。同时修掉一处**测试
+现状：`testExecutor` 51/51、`testThreadCli` 11/11、`testArrayBlockingQueue` 11/11、
+`testConcurrentLinkedQueue` 36/36 都 **rc=0、零报告**；`testConcurrentHashMap`（47 例）与
+`testLinkedTransferQueue`（14 例）**还没有压平**，报告集中在 CHM 的表发布那条路上，见
+known-issues B101 —— 那条路**故意不抑制**，因为真问题可能就在那里。门禁第一次扫就值回了
+成本：它在 CHM 上抓到过一次「put 过的键取不到」（同一次 `GetSize` 仍是 1000，形状是一个 put
+覆盖了另一个），并且把怀疑精确指到了 `PutTableIn` / `ReadTheTable` 这一对。同时修掉一处**测试
 自身**的竞态：`WakupTestThread::mDone` 是普通 `Boolean`，线程写、测试体读（TSan 直接报出来，
 而且读不到就是挂住），改成 `std::atomic<Boolean>`。EasyLogger 的 `elog_output_lock` 只是
 **为了先把门禁建起来**而抑制，**还没定性**，是后面单独一轮的线索。

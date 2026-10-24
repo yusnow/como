@@ -62,8 +62,14 @@ race:como::core::NativeMutex
 race:como::core::NativeRuntime::EndThreadBirth
 race:como::core::NativeThread::ShortDump
 race:elog_port_output_lock
-# The logger's own output lock (external/EasyLogger elog.c). Not classified yet:
-# it is here so that the gate is usable, and it is a candidate for a round of its
-# own - the log is written by the logging thread and by whoever logs.
+# The logger's own output lock (external/EasyLogger elog.c:374, elog_output_lock).
+# Classified 2026-10-24: what the report pairs is the write of
+# `elog.output_is_locked_before_disable = true` made by every thread that writes
+# a line, against the same write by another. Every writer stores the same value,
+# and the flag is only read by the path that *disables* output, which this tree
+# never takes (the only call is commented out, como/runtime/util/comolog.cpp:144).
+# The host's own lock - elog_port_output_lock, a pthread mutex - is what actually
+# serializes output, and that one is taken under elog.output_lock_enabled, which
+# is set once at start-up. A vendored library, and nothing here to fix.
 race:elog_output_lock
 race:como::ThreadPoolZmqActor::mWorkerList
