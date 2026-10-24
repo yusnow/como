@@ -526,10 +526,16 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 
 现状：`testExecutor` 51/51、`testThreadCli` 11/11、`testArrayBlockingQueue` 11/11、
 `testConcurrentLinkedQueue` 36/36 都 **rc=0、零报告**；`testConcurrentHashMap`（47 例）与
-`testLinkedTransferQueue`（14 例）**还没有压平**。CHM 那条路 2026-10-24 加了序号（B101）：
-表拷贝那一族报告（`comoarray.h:322-324`、`:854`）已经消失，剩下的是 seqlock 自身的读写
+`testLinkedTransferQueue`（14 例）**还没有压平**。CHM 那条路 2026-10-24 加了表发布的序号，
+表拷贝那一族报告（`comoarray.h:322-324`、`:854`）随之消失，剩下的是 seqlock 自身的读写
 （`Transfer` / `AddCount` / `TabAt` 各 1-2 条）—— 手写 seqlock 无法被 TSan 建模，属预期，
-**不要用 `atomic_base` / `Transfer` 这类名字去压**，那会把真问题一起压掉。门禁第一次扫就值回了
+**不要用 `atomic_base` / `Transfer` 这类名字去压**，那会把真问题一起压掉。
+
+**「稳定重现」比「读代码猜」值钱得多（B101 的教训）**：那条丢键原来是「见过一次、再也复现不出」，
+靠 TSan 的栈猜是表发布；加了序号之后**仍然 9/20 红**，假设当场被证伪；把同一个用例加厚到
+100 轮之后基线是 13/20 红，于是每次改一行都能立刻量出效果 —— 真正的因（`Transfer` 锁住桶头后
+没再确认这一桶）补上后 **50/50 绿**。**做法**：先用一个「随机但可重复」的形状把失败率打到
+50% 上下，再动手；改完必须量同一个形状的失败率，而不是只跑一次。门禁第一次扫就值回了
 成本：它在 CHM 上抓到过一次「put 过的键取不到」（同一次 `GetSize` 仍是 1000，形状是一个 put
 覆盖了另一个），并且把怀疑精确指到了 `PutTableIn` / `ReadTheTable` 这一对。同时修掉一处**测试
 自身**的竞态：`WakupTestThread::mDone` 是普通 `Boolean`，线程写、测试体读（TSan 直接报出来，
