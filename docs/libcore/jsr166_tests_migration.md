@@ -153,7 +153,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
 | ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 20（13 → 20） | 41 对位 / 7 不适用（48 条全部有归属） | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47（+19 不适用 = 66，71 里剩 5 条未归类） | 已迁移并通过（19 条不适用，见 §4.18） |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 37 点名 / 34 未归类（见 §4.18 的归类表） | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
@@ -661,6 +661,23 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 的那一个）。
 
 ### 4.18 `ReentrantReadWriteLockTest.java`（197 → 迁 47，不适用 19）
+
+**71 条 distinct 归类（2026-10-24；旧记「47 覆盖 + 19 不适用 = 66」两个数都不对）**：
+正文点名讨论过 **37 条**，其余 **34 条**按名字能分成八组，都没写用例：
+
+| 组 | 条数 | 组里有什么 | 判 |
+|---|---:|---|---|
+| 写锁 Condition 的等待 | 9 | `testAwaitLockCount`、`testAwait_Timeout`、`testAwait_IMSE`、`testAwaitUntil_Timeout`、`testInterruptible_awaitNanos`/`_awaitTimed`/`_awaitUntil`、`testSignalAll_awaitTimed`/`_awaitUntil` | **可对位**（这一边有写锁造的 Condition） |
+| `GetWaitingThreads` 一族 | 4 | `testGetWaitingThreads` 与其 `IAE`/`IMSE`/`NPE` | **不适用**（`ILock` 上没有 `GetWaitingThreads`，只有 `GetWaitQueueLength`） |
+| `GetWaitQueueLength` 的三种拒绝 | 3 | `...IAE`/`IMSE`/`NPE` | **可对位**（读读锁那边已有同形成例） |
+| `HasWaiters` 的三种拒绝 | 3 | `...IAE`/`IMSE`/`NPE` | **可对位** |
+| 读锁在写锁之下 | 7 | `testReadAfterWriteLock`、`testReadHoldingWriteLock2`/`3`、`testReadLockInterruptibly_Interruptible`、`testReadTryLockWhenLocked`、`testReadTryLock_Interruptible`、`testReadLockToString` | **可对位**（最后一条要 `ToString`，见下一行） |
+| `TryLock` 的写侧 | 5 | `testWriteTryLockWhenLocked`、`...WhenReadLocked`、`..._Interruptible`、`..._Timeout`、`testWriteLockInterruptibly_Interruptible` | **可对位** |
+| `ToString` | 2 | `testToString`、`testWriteLockToString` | **不适用**（这一边的锁没有把对象变成字符串的方法） |
+| 空指针 | 1 | `testHasQueuedThreadNPE` | **可对位** |
+
+也就是：37 点名 + **6 条不适用**（`GetWaitingThreads` 四条 + `ToString` 两条）+ **28 条可对位但还没写**。
+
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`，**75 行**，
 `ReentrantReadWriteLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
