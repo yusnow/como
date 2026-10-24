@@ -17,6 +17,7 @@
 #ifndef __COMO_THREADPOOLZMQACTOR_H__
 #define __COMO_THREADPOOLZMQACTOR_H__
 
+#include <atomic>
 #include <vector>
 #include "zmq.h"
 #include "comoobj.h"
@@ -146,7 +147,14 @@ class COM_PUBLIC ThreadPoolZmqActor : public LightRefBase
 {
 public:
     static std::vector<TPZA_Executor::Worker*> mWorkerList;     // task list
-    static bool signal_;
+    /**
+     * Whether the manager has been asked to look at the list: written by
+     * whoever hands a body in (under the mutex) and set again by the
+     * constructor after the manager thread is already up, so it is an atomic
+     * rather than a plain bool (measured with TSan: the constructor's write and
+     * the manager's read under the mutex were reported as a data race).
+     */
+    static std::atomic<bool> signal_;
 
     /**
      * Says whether a worker was found, and for `isDaemon` hands out a reference
@@ -180,7 +188,14 @@ private:
     };
     static StopTheThreadsWhenTheProcessLeaves sStopTheThreads;
 
-    static bool shutdown;
+    /**
+     * Set by whoever stops the runtime and looked at by the manager and the
+     * handler threads, some of them with no lock to hold it: an atomic, so that
+     * what one thread writes is what the others read (measured with TSan: a
+     * plain bool was a data race between the last breath of the process and the
+     * manager's look at it).
+     */
+    static std::atomic<bool> shutdown;
     pthread_t   pthread_id_Manager;
 #ifdef COMO_FUNCTION_SAFETY_RTOS
     pthread_t  pthread_id_HandleMessage[ComoConfig::ThreadPoolZmqActor_MAX_THREAD_NUM];

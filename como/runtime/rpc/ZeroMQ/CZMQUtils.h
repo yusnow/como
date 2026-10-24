@@ -17,6 +17,7 @@
 #ifndef __CZMQUTILS_H__
 #define __CZMQUTILS_H__
 
+#include <atomic>
 #include <string>
 #include <pthread.h>
 #include "zmq.h"
@@ -223,7 +224,17 @@ public:
     static int GetRecvTimeout();
 
     // milliseconds
-    static int ZMQ_RCV_TIMEOUT;
+    /**
+     * An atomic, made with nothing in it, and not a copy of the configuration:
+     * it is read by whichever handler thread asks for a socket first, and that
+     * thread may well be up before this file's dynamic initialisation has run.
+     * A copy taken here would be that initialisation, and its own making would
+     * be the write the first reader races with (measured with TSan, twice: a
+     * plain int was a data race with CZMQUtils.cpp:178, and so was an atomic
+     * made dynamically). A reader that finds nothing in it asks the
+     * configuration through GetRecvTimeout().
+     */
+    static std::atomic<int> ZMQ_RCV_TIMEOUT;
 };
 
 } // namespace como

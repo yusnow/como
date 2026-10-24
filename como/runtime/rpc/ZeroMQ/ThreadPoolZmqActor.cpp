@@ -1017,7 +1017,7 @@ void *ThreadPoolZmqActor::threadManager(void *threadData)
 // ThreadPoolZmqActor
 //
 
-bool ThreadPoolZmqActor::shutdown = false;
+std::atomic<bool> ThreadPoolZmqActor::shutdown(false);
 std::vector<TPZA_Executor::Worker*> ThreadPoolZmqActor::mWorkerList;   // task list
 
 /**
@@ -1094,7 +1094,7 @@ ThreadPoolZmqActor::StopTheThreadsWhenTheProcessLeaves::~
     CZMQUtils::CzmqDestroyContext();
 }
 
-bool ThreadPoolZmqActor::signal_;
+std::atomic<bool> ThreadPoolZmqActor::signal_(false);
 
 pthread_mutex_t ThreadPoolZmqActor::pthreadMutex = PTHREAD_MUTEX_INITIALIZER;
 pthread_cond_t ThreadPoolZmqActor::pthreadCond = PTHREAD_COND_INITIALIZER;

@@ -159,7 +159,13 @@ static bool shutdown = false;
 //
 // Note that this is also how long one zmq_recv() call waits: retrying an
 // EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms.
-int CZMQUtils::ZMQ_RCV_TIMEOUT = ComoConfig::ZMQ_RCV_TIMEOUT_MS;
+// Made with nothing in it, so that its own making is not a write: a copy taken
+// from the configuration here would be a dynamic initialisation, and the first
+// handler thread can be up and asking before it has run (measured with TSan:
+// "Atomic read ... Previous write of size 4 by main thread: std::atomic<int>::
+// atomic(int)" on this very line). A reader that finds nothing in it asks the
+// configuration, which is what it was a copy of all along.
+std::atomic<int> CZMQUtils::ZMQ_RCV_TIMEOUT(0);
 
 /**
  * The timeout a socket is given: the copy above when it has been made, and the
@@ -175,8 +181,10 @@ int CZMQUtils::ZMQ_RCV_TIMEOUT = ComoConfig::ZMQ_RCV_TIMEOUT_MS;
  */
 int CZMQUtils::GetRecvTimeout()
 {
-    return (ZMQ_RCV_TIMEOUT > 0) ? ZMQ_RCV_TIMEOUT
-                                 : ComoConfig::ZMQ_RCV_TIMEOUT_MS;
+    // Read once: what is compared and what is answered have to be the same
+    // reading of it, and it is read while another thread may be making it.
+    const int configured = ZMQ_RCV_TIMEOUT.load();
+    return (configured > 0) ? configured : ComoConfig::ZMQ_RCV_TIMEOUT_MS;
 }
 
 /**

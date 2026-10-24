@@ -487,11 +487,16 @@ NOERROR 却什么都没给的函数比崩更难查。
 | `RefBase::operator delete` / `~RefBase` | 18 / 13 | `comoref.cpp:1288` / `:920` |
 | data race on vptr (ctor/dtor vs virtual call) | 18 | `core::Thread::~Thread()`（测试自己的 Thread 对象） |
 | `mWorkerList.size()` | 2 | `ThreadPoolZmqActor::threadManager`（静态 vector 与静态初始化撞） |
-| `signal_` / `ZMQ_RCV_TIMEOUT` | 2 | `ThreadPoolZmqActor.cpp:1247`、`CZMQUtils.cpp:178`（静态初始化） |
+| ~~`signal_` / `ZMQ_RCV_TIMEOUT`~~ | ~~2~~ | **2026-10-24 已修**（换成原子，见 B99）；改后这两条不再出现 |
 | `NativeThread::Destroy` / `ShortDump` / `EndThreadBirth` / `NativeMutex::ExclusiveLock` | 各 1 | 线程簿记与 mutex 包装 |
 | `elog_port_output_lock` | 1 | EasyLogger |
 
 这些是下一批线索（尤其 `comoref.cpp` 那三条与 `Thread::~Thread` 的 vptr 族）。
+
+**一条踩过的教训（B99）**：把静态量改成 `std::atomic` **不一定**就消掉报告 —— 如果它的初始化
+仍然是**动态初始化**（`std::atomic<int> X(某个非 constexpr 的东西)`），那 TSan 会立刻换成另一条：
+「Atomic read ... Previous write of size 4 ... `std::atomic<int>::atomic(int)`」，也就是**这次
+初始化自己就是那个没同步的写**。要么常量初始化（`X(0)`）再由别处回退，要么让它 `constexpr`。
 ```
 
 ## 6. 探针（instrument）规则
