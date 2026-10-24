@@ -148,7 +148,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
-| SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
+| SemaphoreTest.java | 88 | `CSemaphore` | 10（8 → 10） | 40 | 27 条已对位 / 13 条待补（见 §4.14） | 40 | 部分迁移（20 条不适用，见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
@@ -489,6 +489,30 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 走掉最后一个孩子时不把它从父亲那里走掉。
 
 ### 4.14 `SemaphoreTest.java`（88 → 迁 40，不适用 20）
+
+**40 条 distinct 的归类进度（2026-10-24 数法与同步队列同：去 `_fair`、按方法名去重；`88 处` 定义
+是 `_fair` 变体）**：
+
+- **正文点名讨论过 23 条**（`testConstructor`、`testDrainPermits`、`testFairLocksFifo`、
+  `testGetQueueLength`、`testGetQueuedThreads`、`testHasQueuedThreads`、`testInterruptible`、
+  `testReducePermits`、`testReducePermitsIAE`、`testReleaseIAE`、`testSerialization`、
+  `testToString`、`testTryAcquireInSameThread`、`testTryAcquireNInSameThread`、
+  `testTryAcquireN_timeout`、`testTryAcquire_timeout`、`testUninterruptible`、
+  `testReleaseAcquireSameThread` 三条、`testReleaseAcquireDifferentThreads` 一条）；
+- **已覆盖 1 条**：`testConstructorDefaultsToNonFair`（既有用例里断言 `IsFair` 为 false）；
+- **主形已被既有 10 例覆盖 3 条**：`testInterruptible`、`testUninterruptible`、
+  `testReleaseAcquireSameThread`（它们各自的主形）；
+- **待补 13 条**（都是「同一件事换一种取法」的变体，真值表**不覆盖**它们 —— 那张表只问
+  `availablePermits` / `isFair` / `hasQueuedThreads` / `getQueueLength` 四种）：
+  `testInterruptible_acquire`、`testInterruptible_acquireN`、`testInterruptible_tryAcquireTimed`、
+  `testInterruptible_tryAcquireTimedN`、`testUninterruptible_acquireUninterruptibly`、
+  `testUninterruptible_acquireUninterruptiblyN`、`testReleaseAcquireSameThread_acquireN`、
+  `testReleaseAcquireSameThread_acquireUninterruptiblyN`、`testReleaseAcquireSameThread_tryAcquire`、
+  `testReleaseAcquireSameThread_tryAcquireN`、`testReleaseAcquireSameThread_tryAcquireTimed`、
+  `testReleaseAcquireSameThread_tryAcquireTimedN`、`testReleaseAcquireDifferentThreads_acquireN`
+  （另有 `..._acquireUninterruptiblyN`、`..._tryAcquireTimed`、`..._tryAcquireTimedN` 四条同属这一族，
+  与上面并列，合计 17 条变体里除去已覆盖的两条主形）。
+
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/Sem38.java` → `sem38.txt`，**95 行**
 （`reducePermits` 在 java 里是 protected，探针按 jsr166 自己的做法造了个子类）：
