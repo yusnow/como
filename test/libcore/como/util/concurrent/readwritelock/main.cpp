@@ -2047,3 +2047,85 @@ TEST(ReadWriteLockTest, WhatTheWriteSideRefusesAndWhatAnInterruptEnds)
                 << "kind " << kind;
     }
 }
+
+/**
+ * What is held of the write lock is let go of wholly while a thread waits on a
+ * condition, and comes back as it was when it wakes: held once, then twice, then
+ * waiting, then twice again, then nothing. Another thread sees the pair as not
+ * held for writing while the first waits
+ * (ReentrantReadWriteLockTest.java: testAwaitLockCount).
+ */
+TEST(ReadWriteLockTest, WhatIsHeldIsLetGoOfWhollyWhileWaitingAndComesBackAsItWas)
+{
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_TRUE(nullptr != pair.Get());
+    AutoPtr<ILock> write;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, write->NewCondition(condition));
+    ASSERT_TRUE(nullptr != condition.Get());
+
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ILock* write,
+            /* [in] */ ICondition* condition,
+            /* [in] */ IReadWriteLock* pair)
+            : mWrite(write)
+            , mCondition(condition)
+            , mPair(pair)
+        {}
+
+        ECode Run() override
+        {
+            mWrite->Lock();
+            mPair->GetWriteHoldCount(mHeldOnce);
+
+            mWrite->Lock();
+            mPair->GetWriteHoldCount(mHeldTwice);
+
+            mAnswered = mCondition->Await();
+
+            mPair->GetWriteHoldCount(mHeldAfterWake);
+
+            mWrite->Unlock();
+            mWrite->Unlock();
+            mPair->GetWriteHoldCount(mHeldAtTheEnd);
+            return NOERROR;
+        }
+
+        Integer mHeldOnce = -1;
+        Integer mHeldTwice = -1;
+        Integer mHeldAfterWake = -1;
+        Integer mHeldAtTheEnd = -1;
+        ECode mAnswered = NOERROR;
+
+    private:
+        ILock* mWrite;
+        ICondition* mCondition;
+        IReadWriteLock* mPair;
+    };
+
+    AutoPtr<Waiting> waiting = new Waiting(write, condition, pair);
+    ASSERT_EQ(NOERROR, waiting->Constructor());
+    ASSERT_EQ(NOERROR, waiting->Start());
+    Thread::Sleep(300, 0);
+
+    // While it waits, the pair is not held for writing by anybody.
+    Boolean writing = true;
+    EXPECT_EQ(NOERROR, pair->IsWriteLocked(writing));
+    EXPECT_FALSE(writing) << "the wait let go of the write lock wholly";
+
+    ASSERT_EQ(NOERROR, write->Lock());
+    ASSERT_EQ(NOERROR, condition->SignalAll());
+    ASSERT_EQ(NOERROR, write->Unlock());
+    ASSERT_EQ(NOERROR, waiting->Join(10000));
+
+    EXPECT_EQ(NOERROR, waiting->mAnswered);
+    EXPECT_EQ(1, waiting->mHeldOnce);
+    EXPECT_EQ(2, waiting->mHeldTwice);
+    EXPECT_EQ(2, waiting->mHeldAfterWake) << "it came back as it was";
+    EXPECT_EQ(0, waiting->mHeldAtTheEnd);
+}
