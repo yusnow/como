@@ -1930,3 +1930,120 @@ TEST(ReadWriteLockTest, TheWriteLockRefusesToWaitAndHandsBackProperly)
     EXPECT_EQ(NOERROR, waiting->mAnswered);
     EXPECT_TRUE(waiting->mSignalled) << "it was told it was signalled";
 }
+
+/**
+ * Two things the write side refuses and two that an interrupt ends: a thread
+ * holding the read lock cannot take the write lock (asked once or waiting),
+ * a wait for the write lock with a stretch of time is ended by an interrupt,
+ * and so is a wait on a condition through either of the timed forms
+ * (ReentrantReadWriteLockTest.java: testWriteTryLockWhenReadLocked,
+ * testWriteTryLock_Interruptible, testInterruptible_awaitNanos,
+ * testInterruptible_awaitTimed).
+ */
+TEST(ReadWriteLockTest, WhatTheWriteSideRefusesAndWhatAnInterruptEnds)
+{
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_TRUE(nullptr != pair.Get());
+    AutoPtr<ILock> write;
+    AutoPtr<ILock> read;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    ASSERT_EQ(NOERROR, pair->ReadLock(read));
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, write->NewCondition(condition));
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    // Holding it for reading, the write lock is out of reach - even asked once.
+    ASSERT_EQ(NOERROR, read->Lock());
+    Boolean got = true;
+    EXPECT_EQ(NOERROR, write->TryLock(&got));
+    EXPECT_FALSE(got) << "somebody holds it for reading (it is this thread)";
+    ASSERT_EQ(NOERROR, read->Unlock());
+
+    // A wait for the write lock with a stretch of time, ended by an interrupt.
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ILock* lock,
+            /* [in] */ ICondition* condition,
+            /* [in] */ ITimeUnit* unit,
+            /* [in] */ Integer kind)
+            : mLock(lock)
+            , mCondition(condition)
+            , mUnit(unit)
+            , mKind(kind)
+        {}
+
+        ECode Run() override
+        {
+            switch (mKind) {
+                case 0: {
+                    Boolean taken = false;
+                    mAnswered = mLock->TryLock(5000, mUnit, &taken);
+                    mTaken = taken;
+                    break;
+                }
+                case 1: {
+                    // A wait on a condition happens while the lock is held -
+                    // java refuses it otherwise (IMSE), and so does this side.
+                    mLock->Lock();
+                    Long left = 0;
+                    mAnswered = mCondition->AwaitNanos(5000000000LL, left);
+                    mLock->Unlock();
+                    break;
+                }
+                default: {
+                    mLock->Lock();
+                    Boolean signalled = false;
+                    mAnswered = mCondition->Await(5000, mUnit, &signalled);
+                    mLock->Unlock();
+                    break;
+                }
+            }
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        Boolean mTaken = true;
+
+    private:
+        ILock* mLock;
+        ICondition* mCondition;
+        ITimeUnit* mUnit;
+        Integer mKind;
+    };
+
+    const Integer KINDS = 3;
+    AutoPtr<Waiting> waiters[KINDS];
+
+    // One waits for the write lock, which this thread holds.
+    ASSERT_EQ(NOERROR, write->Lock());
+    waiters[0] = new Waiting(write, condition, millis, 0);
+    ASSERT_EQ(NOERROR, waiters[0]->Constructor());
+    ASSERT_EQ(NOERROR, waiters[0]->Start());
+    Thread::Sleep(200, 0);
+    ASSERT_EQ(NOERROR, waiters[0]->Interrupt());
+    ASSERT_EQ(NOERROR, waiters[0]->Join(10000));
+    EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiters[0]->mAnswered);
+    EXPECT_FALSE(waiters[0]->mTaken) << "nothing was taken by a wait that gave up";
+    ASSERT_EQ(NOERROR, write->Unlock());
+
+    // And two wait on its condition - for which they take the lock themselves,
+    // so this thread must not be holding it.
+    for (Integer kind = 1; kind < KINDS; kind++) {
+        waiters[kind] = new Waiting(write, condition, millis, kind);
+        ASSERT_EQ(NOERROR, waiters[kind]->Constructor());
+        ASSERT_EQ(NOERROR, waiters[kind]->Start());
+    }
+    Thread::Sleep(300, 0);
+    for (Integer kind = 1; kind < KINDS; kind++) {
+        ASSERT_EQ(NOERROR, waiters[kind]->Interrupt());
+        ASSERT_EQ(NOERROR, waiters[kind]->Join(10000))
+                << "kind " << kind << ": the wait was ended";
+        EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiters[kind]->mAnswered)
+                << "kind " << kind;
+    }
+}

@@ -153,7 +153,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
 | ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 20（13 → 20） | 41 对位 / 7 不适用（48 条全部有归属） | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 17（9 → 17） | 49 对位（37 + 12）/ 17 不适用 / 5 待写 | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 18（9 → 18） | 53 对位（37 + 16）/ 17 不适用 / 1 待写 | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
@@ -691,7 +691,9 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 共 **7 条**不适用；再加上 `testReadLockToString`（`ToString` 那条已归不适用，它同理）。
 
 **再补一个用例（写锁的 Condition）**：`TheWriteLockRefusesToWaitAndHandsBackProperly` —— 不持写锁时 `Await()` 答 IMSE；持锁时带时限的 `Await` 等满后答「没被 signal」；`SignalAll` 能唤醒带时限的等待者并让它答「被 signal」。覆盖 `testAwait_IMSE`、`testAwait_Timeout`、`testSignalAll_awaitTimed` **3 条**；`AwaitUntil` 的那 3 条（`testAwaitUntil_Timeout`、`testInterruptible_awaitUntil`、`testSignalAll_awaitUntil`）因 `ICondition` 上没有 `AwaitUntil` 而改判**不适用**。
-于是 71 条的最终归属：**49 对位 + 17 不适用 + 5 待写**（`testAwaitLockCount`、`testInterruptible_awaitNanos`、`testInterruptible_awaitTimed`、`testWriteTryLockWhenReadLocked`、`testWriteTryLock_Interruptible`）。
+**再补一个用例（写侧的拒绝与中断）**：`WhatTheWriteSideRefusesAndWhatAnInterruptEnds` —— 持读锁时 `TryLock(write)` 答 false；等写锁的 `TryLock(5s)` 被打断答 IE 且什么都没拿走；`AwaitNanos(5s)` 与 `Await(5s)` 的等待者被打断也答 IE（条件是**它们自己先取锁**再等，否则答 IMSE —— 第一版就是漏了这一步，两个 kind 拿到 IMSE 而不是 IE）。覆盖 `testWriteTryLockWhenReadLocked`、`testWriteTryLock_Interruptible`、`testInterruptible_awaitNanos`、`testInterruptible_awaitTimed` **4 条**。
+
+于是 71 条的最终归属：**53 对位 + 17 不适用 + 1 待写**（只剩 `testAwaitLockCount`：等条件时这个线程的写锁持有数应当先归零、醒来后复原）。
 
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`，**75 行**，
