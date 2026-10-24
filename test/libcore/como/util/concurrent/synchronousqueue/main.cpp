@@ -1488,3 +1488,113 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * The one that was putting in and had its wait ended by an interrupt leaves
+ * nothing behind: what it brought is not there for a taker to be handed, and a
+ * put and a take after it still meet each other as on any other day.
+ *
+ * This is the mirror of AnInterruptThatComesWhileItIsWaitingEndsTheWait, which
+ * asks the same of a taker (an offer after it is answered false, because nobody
+ * is waiting any more). Java's SynchronousQueue takes the node of an interrupted
+ * waiter out of its list for the same reason: left in, it would be matched with
+ * a later thread, which would be handed a value by a thread that has already
+ * given up and gone.
+ */
+TEST(SynchronousQueueTest, APutterThatWasInterruptedLeavesNothingBehind)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    class Putter
+        : public Thread
+    {
+    public:
+        Putter(
+            /* [in] */ IBlockingQueue* queue,
+            /* [out] */ ECode* answered,
+            /* [out] */ Long* waited)
+            : mQueue(queue)
+            , mAnswered(answered)
+            , mWaited(waited)
+        {}
+
+        ECode Run() override
+        {
+            std::chrono::steady_clock::time_point began =
+                    std::chrono::steady_clock::now();
+            *mAnswered = mQueue->Put(NewIntegerObject(7));
+            *mWaited = MillisSince(began);
+            return NOERROR;
+        }
+
+    private:
+        IBlockingQueue* mQueue;
+        ECode* mAnswered;
+        Long* mWaited;
+    };
+
+    ECode answered = NOERROR;
+    Long waited = -1;
+    AutoPtr<Putter> putter = new Putter(queue, &answered, &waited);
+    putter->Constructor();
+    ASSERT_EQ(NOERROR, putter->Start());
+
+    // Waited on first, so that the interrupt lands on a thread that is already
+    // in the call.
+    Thread::Sleep(250, 0);
+    ASSERT_EQ(NOERROR, putter->Interrupt());
+    ASSERT_EQ(NOERROR, putter->Join(10000))
+            << "the wait was ended by the interrupt and did not go on for ever";
+    EXPECT_EQ(E_INTERRUPTED_EXCEPTION, answered);
+    /**
+     * Where the interrupt lands is not what is asked here: before the wait
+     * begins or in the middle of it, both end it (the first is asked of by
+     * AnInterruptThatCameAlreadyEndsTheWaitThatLetsIt), and nothing may be left
+     * behind either way. Waiting a stretch of time and then interrupting is no
+     * handshake: on a loaded machine the thread may not have got as far as its
+     * call, which is what this test was first written wrong about.
+     */
+    EXPECT_LT(waited, 5000) << "it did not sit out the whole of the join";
+
+    // What it brought is not there to be taken: a taker would be handed it by a
+    // thread that has already given up.
+    AutoPtr<IInterface> got = NewIntegerObject(-1);
+    EXPECT_EQ(NOERROR, queue->Poll(50, Millis(), got));
+    EXPECT_TRUE(nullptr == got.Get())
+            << "the value of an interrupted putter is not handed to anybody";
+
+    // And the place is free: a put and a take after it meet as usual.
+    class Taker
+        : public Thread
+    {
+    public:
+        Taker(
+            /* [in] */ IBlockingQueue* queue)
+            : mQueue(queue)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> head;
+            mAnswered = mQueue->Take(head);
+            mGot = head;
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        AutoPtr<IInterface> mGot;
+
+    private:
+        IBlockingQueue* mQueue;
+    };
+
+    AutoPtr<Taker> taker = new Taker(queue);
+    taker->Constructor();
+    ASSERT_EQ(NOERROR, taker->Start());
+    Thread::Sleep(100, 0);
+    EXPECT_EQ(NOERROR, queue->Put(NewIntegerObject(9)));
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_EQ(NOERROR, taker->mAnswered);
+    EXPECT_EQ(9, ValueOf(taker->mGot));
+}

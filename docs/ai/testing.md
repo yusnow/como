@@ -576,6 +576,12 @@ ASan 会把几百个 CID_* / soMetadataHandle 报成 odr-violation，把真正�
 `~Thread` 的 vptr 报法是「它看不见 `DecStrong` 的 release 与归零侧 acquire 围栏这条边」，
 不是提前释放。
 
+**别把 `Thread::Sleep` 当同步（2026-10-24 又踩一次）**：断言「它确实等了一会儿，然后被
+打断」——先 Sleep 250 ms 再 Interrupt——在空载机器上绿，一整套跑（机器更忙）就红：被打断的
+线程还没进到自己的调用里，中断落在门口，`waited` 是 0。**要判「它等了」就得有握手**（队列里
+有没有人在等、计数、future），没有握手就不要断言「等了多久」，只断言「结束得不算离谱、而且
+没留下东西」。
+
 **写 soak 的断言之前，先量 java 的语义**（本轮踩到）：`Future.cancel(false)` 对**正在跑**的 body
 答 **true**（OpenJDK 17 实测：`isCancelled`/`isDone` 都 true、body 照旧跑完、`get()` 抛
 `CancellationException`）。所以「取消答 yes 就等于不会跑」是错的，`ran <= 交进去的 - 取消答 yes 的`
