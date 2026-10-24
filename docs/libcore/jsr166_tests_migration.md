@@ -2504,3 +2504,24 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 
 **另一个事实**：`comoConcurrentSoak` **不在 `runAllTests.sh` 里**（套件按 `-name 'test*'` 找
 二进制），所以它坏了全套照样报绿 —— 动过线程池就手跑一遍。
+
+**2026-10-24（这一轮：池子对自己的描述在跑动中不许自相矛盾）**：没有改动 libcore；
+`testExecutor` 50 → **51**。全套 228 二进制 / 226 passed / 0 failed / 2 skipped / **3263** 例。
+
+**加的是什么**：`WhatItSaysAboutItselfNeverContradictsItself` —— 三个线程不停地交 body
+（每个 1 ms、各自等自己的 future），主线程在 ~300 ms 里问 300 次那七个数，逐条查不变量。
+对应 jsr166 的 `ThreadPoolExecutorTest.testPoolSizeInvariants`，但它那边是**池子静止时**问的，
+这一边是**跑动中**问的。
+
+**只查「无论怎么排序都成立」的那几条**（这是这一轮最要紧的一条方法论）：七个数是七次分别
+加锁问出来的，中间池子在动，所以
+- 查：`size <= largest`、`busy <= largest`、`largest <= most`、`core <= most`、
+  `done <= tasks`（java 的 taskCount = 跑过的 + 在跑的 + 等着的，所以不会低于「跑过的」）；
+- **不查**：`busy <= size` —— 两次问之间可能有一条空闲线程正好被放掉，于是「忙碌 2、线程 1」
+  是一对诚实的数，断言 `busy <= size` 会假红。快照不是原子的，就别断言需要快照才成立的
+  关系（这句话该写进任何并发不变量用例）。
+
+**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut77.py`）：`GetLargestPoolSize` 一律答 0 →
+报「no more threads than it ever had」；`GetCorePoolSize` 答 `mMaximumPoolSize + 1` →
+报「no more kept than it may make」。两次都靠 `EXPECT_LE` 的说明文字认出来的，所以说明文字
+要写清是哪一条不变量，别只写「assert failed」。

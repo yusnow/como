@@ -3208,6 +3208,93 @@ TEST(ExecutorTest, WhatItAnswersAboutBeingOnItsWayOut)
     EXPECT_FALSE(terminating) << "over, not on its way out";
 }
 
+/**
+ * What a pool says about itself never contradicts itself while bodies are being
+ * handed in and run: what java's own testPoolSizeInvariants asks of a pool that
+ * is standing still, asked here while it is moving.
+ *
+ * Only what is true however the answers were ordered is asked, because each of
+ * them is a separate question and the pool moves in between:
+ *   - no more threads than it ever had, and no more than it may make;
+ *   - no more threads busy than it ever had;
+ *   - no more bodies counted as run than it has been handed (java's taskCount
+ *     is the bodies run, the bodies being run and the bodies waiting, so it
+ *     never goes below the count of what has been run).
+ * "No more busy than there are threads" is not asked: a thread may be let go
+ * between the two questions and make an honest pair look wrong.
+ */
+TEST(ExecutorTest, WhatItSaysAboutItselfNeverContradictsItself)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CLinkedBlockingQueue::New(4, IID_IBlockingQueue, (IInterface**)&queue);
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, CThreadPoolExecutor::New(2, 4, 200, NewMilliseconds(),
+            queue, IID_IExecutorService, (IInterface**)&pool));
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Body::sRuns = 0;
+    Body::sInside = 0;
+    Body::sMostInside = 0;
+
+    std::atomic<Boolean> enough(false);
+    std::vector<std::thread> givers;
+    for (Integer t = 0; t < 3; t++) {
+        givers.emplace_back([&]() {
+            while (!enough.load()) {
+                AutoPtr<Body> body = new Body(1);
+                AutoPtr<IFuture> future;
+                if (FAILED(pool->Submit(body->Probe(IID_IInterface), future))) {
+                    continue;
+                }
+                AutoPtr<IInterface> answer;
+                future->Get(answer);
+            }
+        });
+    }
+
+    Integer samples = 0;
+    for (Integer i = 0; i < 300; i++) {
+        Integer core = -1;
+        Integer most = -1;
+        Integer size = -1;
+        Integer busy = -1;
+        Integer largest = -1;
+        Long tasks = -1;
+        Long done = -1;
+        if (FAILED(face->GetCorePoolSize(core))
+                || FAILED(face->GetMaximumPoolSize(most))
+                || FAILED(face->GetPoolSize(size))
+                || FAILED(face->GetActiveCount(busy))
+                || FAILED(face->GetLargestPoolSize(largest))
+                || FAILED(face->GetTaskCount(tasks))
+                || FAILED(face->GetCompletedTaskCount(done))) {
+            continue;
+        }
+        samples++;
+        EXPECT_LE(0, size);
+        EXPECT_LE(0, busy);
+        EXPECT_LE(0, largest);
+        EXPECT_LE(0, done);
+        EXPECT_LE(size, largest) << "no more threads than it ever had";
+        EXPECT_LE(busy, largest) << "no more threads busy than it ever had";
+        EXPECT_LE(largest, most) << "no more threads than it may make";
+        EXPECT_LE(core, most) << "no more kept than it may make";
+        EXPECT_LE(done, tasks) << "no more run than it has been handed";
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    enough = true;
+    for (std::thread& one : givers) {
+        one.join();
+    }
+    EXPECT_LT(0, samples) << "the pool was asked something";
+
+    EXPECT_EQ(NOERROR, pool->Shutdown());
+    Boolean terminated = false;
+    EXPECT_EQ(NOERROR, pool->AwaitTermination(30, seconds(), &terminated));
+    EXPECT_TRUE(terminated);
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
