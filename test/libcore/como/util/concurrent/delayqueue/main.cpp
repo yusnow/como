@@ -1753,6 +1753,163 @@ TEST(CDelayQueueTest, EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn)
     EXPECT_EQ(0, size);
 }
 
+namespace {
+
+/** Puts a few already-due ones in while somebody else is draining. */
+class PutSomeDueIn
+    : public Thread
+{
+public:
+    PutSomeDueIn(
+        /* [in] */ ICollection* into,
+        /* [in] */ Integer howMany,
+        /* [in] */ const char* tag)
+        : mInto(into)
+        , mHowMany(howMany)
+        , mTag(tag) {}
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < mHowMany; i++) {
+            char text[32];
+            snprintf(text, sizeof(text), "%s%d", mTag.string(), (int)i);
+            Boolean changed = false;
+            FAIL_RETURN(mInto->Add(ComingDueIn(text, -1), &changed));
+        }
+        return NOERROR;
+    }
+
+private:
+    ICollection* mInto;
+    Integer mHowMany;
+    String mTag;
+};
+
+}  // namespace
+
+/**
+ * Adding a gathering of them: itself is refused, an empty one changes
+ * nothing, one holding a null handle is refused, and one holding things that
+ * come due goes in whole and comes out by the time it comes due in (java's
+ * testAddAll3, testAddAll5 and testAddAllSelf).
+ */
+TEST(CDelayQueueTest, WhatAddingAGatheringOfThemDoes)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+    ASSERT_TRUE(nullptr != asQueue.Get());
+
+    Integer size = -1;
+
+    // A queue may not be added to itself.
+    Boolean changed = true;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            asCollection->AddAll(asCollection, &changed));
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing was taken in";
+
+    // An empty gathering changes nothing and says so.
+    AutoPtr<IArrayList> empty;
+    CArrayList::New(IID_IArrayList, (IInterface**)&empty);
+    ASSERT_TRUE(nullptr != empty.Get());
+    changed = true;
+    EXPECT_EQ(NOERROR, asCollection->AddAll(ICollection::Probe(empty), &changed));
+    EXPECT_FALSE(changed);
+
+    // One holding a null handle is refused the way java refuses it.
+    AutoPtr<IArrayList> withNothing;
+    CArrayList::New(IID_IArrayList, (IInterface**)&withNothing);
+    ASSERT_TRUE(nullptr != withNothing.Get());
+    ASSERT_EQ(NOERROR, withNothing->Add(nullptr));
+    changed = true;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            asCollection->AddAll(ICollection::Probe(withNothing), &changed));
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing that was refused went in";
+
+    // One holding things that come due goes in whole.
+    AutoPtr<IArrayList> all;
+    CArrayList::New(IID_IArrayList, (IInterface**)&all);
+    ASSERT_TRUE(nullptr != all.Get());
+    ASSERT_EQ(NOERROR, all->Add(ComingDueIn("late", -100)));
+    ASSERT_EQ(NOERROR, all->Add(ComingDueIn("early", -200)));
+    changed = false;
+    EXPECT_EQ(NOERROR, asCollection->AddAll(ICollection::Probe(all), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("early", NameOf(got).string())
+            << "what comes due first comes out first, whatever went in first";
+    EXPECT_EQ(NOERROR, asQueue->Poll(got));
+    EXPECT_STREQ("late", NameOf(got).string());
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * A drain that goes on while another thread is still putting in: everything
+ * that was standing there when the drain began comes out, in the order it was
+ * standing in, and nothing that was put in is lost (java's
+ * testDrainToWithActivePut).
+ */
+TEST(CDelayQueueTest, WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+
+    const Integer BEFORE = 3;
+    const Integer DURING = 3;
+    for (Integer i = 0; i < BEFORE; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "a%d", (int)i);
+        Boolean changed = false;
+        ASSERT_EQ(NOERROR, asCollection->Add(
+                ComingDueIn(text, -300 + 10 * i), &changed));
+        ASSERT_TRUE(changed);
+    }
+
+    AutoPtr<PutSomeDueIn> putter = new PutSomeDueIn(asCollection, DURING, "b");
+    ASSERT_EQ(NOERROR, putter->Constructor());
+    ASSERT_EQ(NOERROR, putter->Start());
+
+    AutoPtr<IArrayList> sink;
+    CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+    ASSERT_TRUE(nullptr != sink.Get());
+    Integer drained = -1;
+    ASSERT_EQ(NOERROR, queue->DrainTo(ICollection::Probe(sink), &drained));
+    EXPECT_GE(drained, BEFORE)
+            << "everything standing there when the drain began comes out";
+
+    AutoPtr<ICollection> into = ICollection::Probe(sink);
+    ASSERT_TRUE(nullptr != into.Get());
+    Array<IInterface*>* objs = nullptr;
+    ASSERT_EQ(NOERROR, into->ToArray(&objs));
+    ASSERT_TRUE(nullptr != objs);
+    ASSERT_GE(objs->GetLength(), BEFORE);
+    for (Integer i = 0; i < BEFORE; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "a%d", (int)i);
+        EXPECT_STREQ(text, NameOf((*objs)[i]).string())
+                << "the order it was standing in is the order it comes out in";
+    }
+    delete objs;
+
+    ASSERT_EQ(NOERROR, putter->Join(10000));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(BEFORE + DURING, size + drained)
+            << "nothing that was put in may be lost";
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);

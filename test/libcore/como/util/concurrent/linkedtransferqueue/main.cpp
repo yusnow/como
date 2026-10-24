@@ -1675,6 +1675,142 @@ TEST(CLinkedTransferQueueTest, WhatJavaAnswersOfAQueueThatHandsOneOver)
     Thread::Interrupted();
 }
 
+namespace {
+
+/** Puts a few in while somebody else is draining the queue. */
+class PutSomeIn
+    : public Thread
+{
+public:
+    PutSomeIn(
+        /* [in] */ ICollection* into,
+        /* [in] */ Integer howMany,
+        /* [in] */ const char* tag)
+        : mInto(into)
+        , mHowMany(howMany)
+        , mTag(tag) {}
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < mHowMany; i++) {
+            char text[32];
+            snprintf(text, sizeof(text), "%s%d", mTag.string(), (int)i);
+            Boolean changed = false;
+            FAIL_RETURN(mInto->Add(Box(text), &changed));
+        }
+        return NOERROR;
+    }
+
+private:
+    ICollection* mInto;
+    Integer mHowMany;
+    String mTag;
+};
+
+}  // namespace
+
+/**
+ * A drain that goes on while another thread is still putting in: everything
+ * that was standing there when the drain began comes out, in the order it was
+ * standing in, and nothing that was put in is lost (java's
+ * testDrainToWithActivePut).
+ */
+TEST(CLinkedTransferQueueTest, WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<IBlockingQueue> asWaiting = IBlockingQueue::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+    ASSERT_TRUE(nullptr != asQueue.Get());
+    ASSERT_TRUE(nullptr != asWaiting.Get());
+
+    const Integer BEFORE = 3;
+    const Integer DURING = 3;
+    for (Integer i = 0; i < BEFORE; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "a%d", (int)i);
+        Boolean changed = false;
+        ASSERT_EQ(NOERROR, asQueue->Add(Box(text), &changed));
+        ASSERT_TRUE(changed);
+    }
+
+    AutoPtr<PutSomeIn> putter = new PutSomeIn(asCollection, DURING, "b");
+    ASSERT_EQ(NOERROR, putter->Constructor());
+    ASSERT_EQ(NOERROR, putter->Start());
+
+    AutoPtr<IArrayList> sink;
+    CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+    ASSERT_TRUE(nullptr != sink.Get());
+    Integer drained = -1;
+    ASSERT_EQ(NOERROR, asWaiting->DrainTo(ICollection::Probe(sink), &drained));
+    EXPECT_GE(drained, BEFORE)
+            << "everything standing there when the drain began comes out";
+
+    AutoPtr<ICollection> into = ICollection::Probe(sink);
+    ASSERT_TRUE(nullptr != into.Get());
+    Array<IInterface*>* objs = nullptr;
+    ASSERT_EQ(NOERROR, into->ToArray(&objs));
+    ASSERT_TRUE(nullptr != objs);
+    ASSERT_GE(objs->GetLength(), BEFORE);
+    for (Integer i = 0; i < BEFORE; i++) {
+        char text[32];
+        snprintf(text, sizeof(text), "a%d", (int)i);
+        EXPECT_STREQ(text, TextOf((*objs)[i]).string())
+                << "the order it was standing in is the order it comes out in";
+    }
+    delete objs;
+
+    ASSERT_EQ(NOERROR, putter->Join(10000));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(BEFORE + DURING, size + drained)
+            << "nothing that was put in may be lost";
+}
+
+/**
+ * What is taken out by what it is equal to, and then put in again: the queue
+ * is empty in between and what goes in next is what comes out next (java's
+ * testRemoveElementAndAdd).
+ */
+TEST(CLinkedTransferQueueTest, WhatIsTakenOutByWhatItIsEqualToAndPutInAgain)
+{
+    AutoPtr<ITransferQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
+    AutoPtr<IQueue> asQueue = IQueue::Probe(queue);
+    AutoPtr<IBlockingQueue> asWaiting = IBlockingQueue::Probe(queue);
+    ASSERT_TRUE(nullptr != asCollection.Get());
+    ASSERT_TRUE(nullptr != asQueue.Get());
+    ASSERT_TRUE(nullptr != asWaiting.Get());
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, asQueue->Add(Box("one"), &changed));
+    ASSERT_TRUE(changed);
+    ASSERT_EQ(NOERROR, asQueue->Add(Box("two"), &changed));
+    ASSERT_TRUE(changed);
+
+    EXPECT_EQ(NOERROR, asCollection->Remove(Box("one"), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(NOERROR, asCollection->Remove(Box("two"), &changed));
+    EXPECT_TRUE(changed);
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size) << "both were taken out";
+
+    ASSERT_EQ(NOERROR, asQueue->Add(Box("three"), &changed));
+    EXPECT_TRUE(changed);
+
+    AutoPtr<IInterface> got;
+    EXPECT_EQ(NOERROR, asWaiting->Take(got));
+    EXPECT_STREQ("three", TextOf(got).string()) << "what went in last comes out";
+    EXPECT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
