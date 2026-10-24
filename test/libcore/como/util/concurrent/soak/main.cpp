@@ -352,6 +352,14 @@ struct WhatWasFound
     std::atomic<Long> lostFromMaps;
     std::atomic<Long> notLetThrough;
     std::atomic<Long> bodiesNotRun;
+    // And the two halves of it, said apart so that a count of one says which:
+    // a body handed in that no future ever answered, and a pool that was not
+    // seen with no threads left after it had been told to stop.
+    std::atomic<Long> bodiesNeverAnswered;
+    std::atomic<Long> threadsLeftAfterTheStop;
+    // A body run a different number of times than it was handed in: twice, or
+    // not at all.
+    std::atomic<Long> runMoreOftenThanHanded;
     // A ledger beside the counts: which of the meeting sites a lost meeting
     // came from, so a count that is not nothing says where to look.
     std::atomic<Long> lostLatchAwait;
@@ -377,6 +385,9 @@ struct WhatWasFound
         , lostFromMaps(0)
         , notLetThrough(0)
         , bodiesNotRun(0)
+        , bodiesNeverAnswered(0)
+        , threadsLeftAfterTheStop(0)
+        , runMoreOftenThanHanded(0)
         , lostLatchAwait(0)
         , lostLatchCount(0)
         , lostBarrierAwait(0)
@@ -650,9 +661,7 @@ static void RoundOverAPoolThatKeepsNoThread(
     }
 
     AutoPtr<ITimeUnit> seconds;
-    ECode unitEc = CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&seconds);
-    fprintf(stderr, "M-UNIT ec=0x%x null=%d\n", (unsigned)unitEc,
-            (int)(nullptr == seconds.Get()));
+    CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&seconds);
 
     std::atomic<Long> ran(0);
     std::atomic<Long> answered(0);
@@ -692,19 +701,24 @@ static void RoundOverAPoolThatKeepsNoThread(
     }
 
     Long handed = (Long)threads * EACH;
-    if (answered.load() != handed || ran.load() != handed) {
+    if (answered.load() != handed) {
         found.bodiesNotRun++;
+        found.bodiesNeverAnswered++;
+    }
+    if (ran.load() != handed) {
+        found.bodiesNotRun++;
+        found.runMoreOftenThanHanded++;
     }
 
     pool->Shutdown();
     Boolean over = false;
-    fprintf(stderr, "M-BEFORE-AWAIT null=%d\n", (int)(nullptr == seconds.Get()));
     if (FAILED(pool->AwaitTermination(30, seconds, &over)) || !over) {
         found.callsRefused++;
     }
     Integer still = -1;
     if (FAILED(face->GetPoolSize(still)) || 0 != still) {
         found.bodiesNotRun++;
+        found.threadsLeftAfterTheStop++;
     }
     found.addedToTotals += ran.load();
 }
@@ -1720,9 +1734,17 @@ static void RoundOverThePoolsAndTheirEnds(
         futures.push_back(future);
     }
 
-    // Half of them are stopped again. How many of them can be stopped is not
-    // a number this round can ask for - one that is already being run cannot
-    // be - but none of them may be lost.
+    /**
+     * Half of them are stopped again. What a stop that answers yes means is not
+     * "this one will not run": java answers yes for a body that is being run
+     * right now too, and that body is left to run to its end - only its answer
+     * is dropped (measured on linux x64, OpenJDK 17: cancel(false) on a body
+     * that is being run answers true, isCancelled and isDone answer true, the
+     * body prints its last line, and get() throws CancellationException). What
+     * a stop that answered yes does promise is that a body it stopped *while it
+     * waited* is not run - and this round cannot tell those apart, so what it
+     * asks is only that nothing is run twice.
+     */
     Long stopped = 0;
     for (size_t i = 0; i < futures.size(); i += 2) {
         Boolean itWas = false;
@@ -1752,13 +1774,17 @@ static void RoundOverThePoolsAndTheirEnds(
     Integer still = -1;
     if (FAILED(face->GetPoolSize(still)) || 0 != still) {
         found.bodiesNotRun++;
+        found.threadsLeftAfterTheStop++;
     }
 
     Long ran_ = ran.load();
-    // None of them may be lost: one that was stopped again is not to be run,
-    // so what ran is at most what was left after those that were stopped.
-    if (ran_ > (Long)HANDED - stopped) {
+    // None of them may be run twice, and none may be lost: what ran is at most
+    // what was handed in. (How many said they were stopped is kept for the
+    // record and is not compared against what ran, for the reason above: a stop
+    // that answered yes may have been one that was already being run.)
+    if (ran_ > (Long)HANDED) {
         found.bodiesNotRun++;
+        found.runMoreOftenThanHanded++;
     }
     found.addedToTotals += ran_;
 }
@@ -1868,7 +1894,10 @@ ECode Main(Array<String>& args)
     fprintf(stderr, "  calls refused %lld\n", found.callsRefused.load());
     fprintf(stderr, "  lost from maps %lld\n", found.lostFromMaps.load());
     fprintf(stderr, "  not let through %lld\n", found.notLetThrough.load());
-    fprintf(stderr, "  bodies not run %lld\n", found.bodiesNotRun.load());
+    fprintf(stderr, "  bodies not run %lld (never answered %lld, threads left %lld,"
+            " run more often than handed %lld)\n", found.bodiesNotRun.load(),
+            found.bodiesNeverAnswered.load(), found.threadsLeftAfterTheStop.load(),
+            found.runMoreOftenThanHanded.load());
     fprintf(stderr, "  ledger: latch await %lld / count %lld, barrier await %lld"
             " / broken %lld, exchanger %lld\n",
             found.lostLatchAwait.load(), found.lostLatchCount.load(),
