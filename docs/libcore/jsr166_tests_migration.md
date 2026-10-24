@@ -32,7 +32,7 @@
 
 | 文件 | 方法 |
 |---|---:|
-| ReentrantReadWriteLockTest.java | 197 |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） |
 | StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
 | LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 16（12 → 16） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
 | DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
@@ -42,12 +42,12 @@
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
 | SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 16（11 → 16） | 29 条已对位（7 + 20 + 2）、1 条一半适用、3 条不适用（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
-| ReentrantLockTest.java | 130 |
+| ReentrantLockTest.java | 48 distinct（130 处定义） |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
 | LinkedBlockingDequeTest.java | 99 |
 | ThreadPoolExecutorSubclassTest.java | 98 |
-| SynchronousQueueTest.java | 93 |
+| SynchronousQueueTest.java | 33 distinct（93 处定义） |
 | ConcurrentSkipListSubMapTest.java | 92 |
 | ForkJoinTask8Test.java | 91 |
 | SemaphoreTest.java | 88 |
@@ -148,12 +148,12 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
 | PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
-| SemaphoreTest.java | 88（40 distinct） | `CSemaphore` | 14（8 → 14） | 40 条全部有归属（23 点名 + 17 变体，变体都由 4 个用例覆盖） | 部分迁移（见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
+| SemaphoreTest.java | 40 distinct（88 处定义） | `CSemaphore` | 14（8 → 14） | 40 条全部有归属（23 点名 + 17 变体，变体都由 4 个用例覆盖） | 部分迁移（见 §4.14；另有 28 条多线程场景只有既有用例守着一部分） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
-| ReentrantLockTest.java | 130 | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
-| ReentrantReadWriteLockTest.java | 197 | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
+| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
@@ -968,7 +968,7 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 **数法（2026-10-24 定）**：一个 `XTest.java` 的方法数按 **distinct 方法名** 算，去掉 `_fair`
 变体与同一方法的多处定义。`SynchronousQueueTest.java` 就是被这个坑住的：`public void test` 出现
 **93 次**，distinct 只有 **33** 个（每个方法有一份 `_fair` 版本，文件里还重复定义了一轮），
-所以早年按 63 记、按 44/19 分账都不成立 —— 那条账**待重算**，不要拿它当覆盖率。
+所以早年按 63 记、按 44/19 分账都不成立 —— 那条账已按 33 重算（29 对位 + 1 半 + 3 不适用）。**同样被坑的还有三处**（2026-10-24 全量核过 51 行才发现）：`ReentrantReadWriteLockTest` 197 处 / **71 distinct**、`ReentrantLockTest` 130 处 / **48 distinct**、`SemaphoreTest` 88 处 / **40 distinct**（它已按 40 重算完：23 点名 + 17 变体，全有出处）。**规矩**：表里第一列一律写 distinct，括号里注明「多少处定义」。
 
 ### 4.26 `SynchronousQueueTest.java`（33 个 distinct 方法；**早先记的「63 → 迁 44，不适用 19」不成立**）
 
