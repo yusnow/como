@@ -366,6 +366,11 @@ TEST(DateTest, TestOneDateIsBeforeOrAfterAnother)
     EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
             earlierOrder->CompareTo(CoreUtils::Box(String("not a date")),
                     result));
+
+    // And there is nothing to put in order with either: java answers a
+    // NullPointerException there.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            earlierOrder->CompareTo(nullptr, result));
 }
 
 /**

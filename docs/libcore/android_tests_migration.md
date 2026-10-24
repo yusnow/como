@@ -1549,7 +1549,7 @@ it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒
 
 变异 12 组全部转红（脚本 `/home/xilong/hd8t/tmp/mut34.py`），没有等价变异。
 
-### 5.30 九个包装类拿「没有」来比的时候不拒绝（已修，2026-10-24）
+### 5.30 十二个类拿「没有」来比的时候不拒绝或答错了码（已修，2026-10-24）
 
 `CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`、`CChar`、
 `CString` 的 `CompareTo` 开头都是「`Probe(other)` 拿不到就 `result = -1; return NOERROR;`」，
@@ -1575,9 +1575,17 @@ if (nullptr == other) {
 它们锁的正是被改掉的行为，已改成断言 `E_NULL_POINTER_EXCEPTION`
 （`test/libcore/como/core/{boolean,byte,char,double,float,integer,long,short,string}/main.cpp`）。
 
-变异 3 组全红（`/home/xilong/hd8t/tmp/mut71.py`）：去掉 `CInteger` 的 null 检查
-（回到 NOERROR）、把「另一种东西」也改成拒（`Integer` 比 `Byte` 那一族立刻红）、
-去掉 `CString` 的 null 检查。
+**同一轮顺着这个线索又查出三个（`Date`、`Calendar`、`UUID`）**：它们的 `CompareTo`
+对 null 答的是 `E_ILLEGAL_ARGUMENT_EXCEPTION`（`UUID` 还顺手写一条 ERROR 日志），
+java 一律是 `NullPointerException`。改法与上面一样（null 先答
+`E_NULL_POINTER_EXCEPTION`，「另一种东西」仍按老规矩答 IAE，日志只在那种情形写），
+断言加在既有的三个 CompareTo 用例里（`testDate` 16/16、`testCalendar` 37/37、
+`testUUID` 19/19）。加上最初的九个，一共 **12 个类**。
+
+变异 6 组全红（`/home/xilong/hd8t/tmp/mut71.py` 三组 + `mut72.py` 三组）：去掉
+`CInteger` 的 null 检查（回到 NOERROR）、把「另一种东西」也改成拒（`Integer` 比 `Byte`
+那一族立刻红）、去掉 `CString` 的 null 检查、以及分别去掉 `Date`/`Calendar`/`UUID`
+的 null 检查。
 
 **这一轮踩到一个「跑错了二进制」的坑（值得记住）**：libcore 的 `CString` 与 `CChar`
 测试目标叫 **`testCString` / `testCChar`**，而 `testString` / `testChar` 是

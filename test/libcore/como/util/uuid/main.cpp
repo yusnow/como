@@ -329,6 +329,11 @@ TEST(UUIDTest, TestCompareTo)
     // A UUID can only be compared with another UUID
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
             smaller->CompareTo(CoreUtils::Box(1), result));
+
+    // And nothing at all is not something to compare with: java answers a
+    // NullPointerException there.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            smaller->CompareTo(nullptr, result));
 }
 
 TEST(UUIDTest, TestFieldsOfAnotherTimeBasedUUID)

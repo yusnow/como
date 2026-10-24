@@ -632,6 +632,12 @@ ECode Date::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: java answers a
+    // NullPointerException there, and so does the rest of this library.
+    if (nullptr == other) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (nullptr == IDate::Probe(other)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

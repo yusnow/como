@@ -849,6 +849,12 @@ ECode Calendar::CompareTo(
     /* [in] */ IInterface* another,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: java answers a
+    // NullPointerException there, and so does the rest of this library.
+    if (nullptr == another) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     if (nullptr == ICalendar::Probe(another)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }

@@ -1382,6 +1382,10 @@ TEST(CalendarTest, TestTheMomentThatIsCompared)
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
               IComparable::Probe(one.Get())->CompareTo(notACalendar, result));
 
+    // Nothing to compare with at all is refused the way java refuses it.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              IComparable::Probe(one.Get())->CompareTo(nullptr, result));
+
     // Two calendars of the same moment are the same calendar: the same zone,
     // the same leniency and the same count of the week are what it takes.
     AutoPtr<ICalendar> again = NewCalendarOn(2026, ICalendar::MARCH, 15);

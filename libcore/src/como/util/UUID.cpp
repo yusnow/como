@@ -248,6 +248,12 @@ ECode UUID::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: java answers a
+    // NullPointerException there, and so does the rest of this library.
+    if (nullptr == other) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     UUID* id = (UUID*)IUUID::Probe(other);
     if (nullptr == id) {
         Logger::E("UUID", "The object to compare with is not a UUID.");
