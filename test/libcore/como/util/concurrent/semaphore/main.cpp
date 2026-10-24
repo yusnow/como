@@ -1007,3 +1007,153 @@ TEST(SemaphoreTest, AnInterruptDoesNotEndTheWaitThatMayNotBeEnded)
         EXPECT_EQ(0, left) << "kind " << kind;
     }
 }
+
+/**
+ * Every way of taking a permit, in one thread, one after another: what is taken
+ * is not there for the next taking, a asking with no time in it is answered at
+ * once, and an asking with a stretch of time in it waits out that stretch when
+ * there is nothing - which is java.util.concurrent.Semaphore's tryAcquire, the
+ * two forms that take several, and both timed forms
+ * (SemaphoreTest.java: testReleaseAcquireSameThread_tryAcquire, ..._tryAcquireN,
+ * ..._tryAcquireTimed, ..._tryAcquireTimedN, ..._acquireN,
+ * ..._acquireUninterruptiblyN).
+ */
+TEST(SemaphoreTest, WhatIsTakenIsNotThereForTheNextTaking)
+{
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    AutoPtr<ISemaphore> semaphore = NewSemaphore(3);
+    ASSERT_TRUE(nullptr != semaphore.Get());
+
+    Boolean taken = false;
+    Integer left = -1;
+    auto since = [](std::chrono::steady_clock::time_point from) {
+        return (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - from).count();
+    };
+
+    // Three are going: one, then two, and then none.
+    EXPECT_EQ(NOERROR, semaphore->TryAcquire(&taken));
+    EXPECT_TRUE(taken);
+    EXPECT_EQ(NOERROR, semaphore->TryAcquire(2, &taken));
+    EXPECT_TRUE(taken) << "two of the three were still going";
+    EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+    EXPECT_EQ(0, left);
+
+    // None are going: asked once, answered no; asked with a stretch of time,
+    // answered no once the stretch is over.
+    EXPECT_EQ(NOERROR, semaphore->TryAcquire(&taken));
+    EXPECT_FALSE(taken);
+
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, semaphore->TryAcquire(100, millis, &taken));
+    Long waited = since(began);
+    EXPECT_FALSE(taken);
+    EXPECT_GE(waited, 80) << "the stretch of time was waited out";
+    EXPECT_LT(waited, 1000);
+
+    began = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, semaphore->TryAcquire(2, 60, millis, &taken));
+    waited = since(began);
+    EXPECT_FALSE(taken);
+    EXPECT_GE(waited, 40) << "the stretch of time was waited out";
+    EXPECT_LT(waited, 1000);
+
+    // Hand three back: the two that take several get them, and the one that
+    // takes one finds nothing.
+    EXPECT_EQ(NOERROR, semaphore->Release(3));
+    EXPECT_EQ(NOERROR, semaphore->Acquire(2));
+    EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+    EXPECT_EQ(1, left);
+    EXPECT_EQ(NOERROR, semaphore->Acquire());
+    EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+    EXPECT_EQ(0, left);
+}
+
+/**
+ * What one thread hands back is taken by threads waiting in every one of the
+ * ways that may be waited in: the one that takes several, the one that may not
+ * be interrupted, and both of the timed ones
+ * (SemaphoreTest.java: testReleaseAcquireDifferentThreads_acquireN,
+ * ..._acquireUninterruptiblyN, ..._tryAcquireTimed, ..._tryAcquireTimedN).
+ */
+TEST(SemaphoreTest, WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter)
+{
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
+    ASSERT_TRUE(nullptr != semaphore.Get());
+
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ISemaphore* semaphore,
+            /* [in] */ ITimeUnit* unit,
+            /* [in] */ Integer kind)
+            : mSemaphore(semaphore)
+            , mUnit(unit)
+            , mKind(kind)
+        {}
+
+        ECode Run() override
+        {
+            Boolean taken = false;
+            switch (mKind) {
+                case 0:
+                    mAnswered = mSemaphore->Acquire(2);
+                    taken = true;
+                    break;
+                case 1:
+                    mAnswered = mSemaphore->Acquire();
+                    taken = true;
+                    break;
+                case 2:
+                    mAnswered = mSemaphore->TryAcquire(5000, mUnit, &taken);
+                    break;
+                default:
+                    mAnswered = mSemaphore->TryAcquire(1, 5000, mUnit, &taken);
+                    break;
+            }
+            mTaken = taken;
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        Boolean mTaken = false;
+
+    private:
+        ISemaphore* mSemaphore;
+        ITimeUnit* mUnit;
+        Integer mKind;
+    };
+
+    const Integer KINDS = 4;
+    AutoPtr<Waiting> waiters[KINDS];
+    for (Integer kind = 0; kind < KINDS; kind++) {
+        waiters[kind] = new Waiting(semaphore, millis, kind);
+        ASSERT_EQ(NOERROR, waiters[kind]->Constructor());
+        ASSERT_EQ(NOERROR, waiters[kind]->Start());
+    }
+    Thread::Sleep(300, 0);
+
+    // Two for the one that takes several, and one for each of the other three.
+    EXPECT_EQ(NOERROR, semaphore->Release(5));
+
+    for (Integer kind = 0; kind < KINDS; kind++) {
+        ASSERT_EQ(NOERROR, waiters[kind]->Join(10000))
+                << "kind " << kind << " was woken";
+        EXPECT_EQ(NOERROR, waiters[kind]->mAnswered) << "kind " << kind;
+        EXPECT_TRUE(waiters[kind]->mTaken) << "kind " << kind
+                << ": it took what it waited for";
+    }
+
+    Integer left = -1;
+    EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+    EXPECT_EQ(0, left) << "everything that was handed back was taken";
+}
