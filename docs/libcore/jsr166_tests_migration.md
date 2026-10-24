@@ -2583,3 +2583,20 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 静态量（4 条）、`NativeThread::Destroy` / `ShortDump` / `NativeRuntime::EndThreadBirth` /
 `NativeMutex::ExclusiveLock`（各 1 条）、EasyLogger 的 `elog_port_output_lock`（1 条），
 以及 1963 条「double lock」（运行时监视器本来就是可重入的，属于它自己的设计）。
+
+**2026-10-24（同一批：`CDelayQueue` 与 `CStampedLock` 的「契约另一半」核对，未发现缺口）**：
+没有改动 libcore；`testDelayQueue` 17、`testStampedLock` 16、`testLinkedTransferQueue` 15
+（本轮 +1）、`testSynchronousQueue` 14（上一轮 +1）。全套 3269 例。
+
+**这一批的做法**：不看「有多少用例」，只看**每一条契约有没有问它的另一半**。这套办法在两处
+找到过缺口（同步队列的 putter 被打断后不留东西、交接队列的「交接者不算等待的消费者」），
+在这一批没有找到：
+
+| 类 | 已问到的另一半 | 结论 |
+|---|---|---|
+| `CDelayQueue` | 中断结束等待之后**元素仍在队列里**（`size` 不回退）、`same`（未到期）时 `Poll` 答空、`Peek` 取出最早到期的那个（不等到期）、到期后才出队、`GetDelay` 每次重问 | 已足（真值表 60 余行，含 `offer` 带时间、`drainTo`、迭代器、移除、到期顺序） |
+| `CStampedLock` | 非自己持有的戳 `Unlock*` 答 false、乐观读在别人写之后 `Validate` 答 false、`TryConvertTo*` 的成功/失败两面、可打断与不可打断的两类等待、同一线程重复拿要重复放 | 已足 |
+
+**留下的是方法，不是用例**：以后每加一个类，先问「这条契约的反面有没有用例」——
+**中断之后东西还在不在**、**说不算的东西会不会被算进去**、**该答 false 的时候会不会答 true**、
+**到期/边界那一侧**。这三轮的三次收获都出自这四个问法。
