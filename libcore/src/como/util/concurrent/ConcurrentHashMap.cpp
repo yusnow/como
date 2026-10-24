@@ -2134,8 +2134,8 @@ void ConcurrentHashMap::AddCount(
         Integer m;
         Boolean uncontended = true;
         if (as.IsNull() || (m = as.GetLength() - 1) < 0 ||
-            nullptr == (a = as[ThreadLocalRandom::GetProbe() & m]) ||
-            (VOLATILE_GET_INLINE(v, a->mValue),
+            nullptr == (a = ReadTheCellSlot(&as[ThreadLocalRandom::GetProbe() & m])) ||
+            ((v = GET_LONG(a, mValue)),
              !(uncontended = COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)))) {
             FullAddCount(x, uncontended);
             return;
@@ -2156,7 +2156,7 @@ void ConcurrentHashMap::AddCount(
                 Integer transferIndex;
                 if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
                     sc == rs + MAX_RESIZERS || (GiveTheTableBack(nt), nt = ReadTheNextTable(), nt.IsNull()) ||
-                    (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
+                    ((transferIndex = GET_INT(this, mTransferIndex)), transferIndex <= 0)) {
                     break;
                 }
                 if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
@@ -2184,7 +2184,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
             Integer transferIndex;
             if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
                 sc == rs + MAX_RESIZERS ||
-                (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
+                ((transferIndex = GET_INT(this, mTransferIndex)), transferIndex <= 0)) {
                 break;
             }
             if (COMPARE_AND_SWAP_INT(this, mSizeCtl, sc, sc + 1)) {
@@ -2256,7 +2256,9 @@ void ConcurrentHashMap::Transfer(
 #endif
         nextTab = &nt.Get();
         PutTheNextTableIn(nt);
-        VOLATILE_SET(mTransferIndex, n);
+        como::core::QuasiAtomic::ThreadFenceRelease();
+        PUT_INT(this, mTransferIndex, n);
+        como::core::QuasiAtomic::ThreadFenceSequentiallyConsistent();
     }
     Integer nextn = nextTab->GetLength();
     AutoPtr<ForwardingNode> fwd = new ForwardingNode(*nextTab);
@@ -2273,7 +2275,7 @@ void ConcurrentHashMap::Transfer(
             Integer nextIndex, nextBound;
             if (--i >= bound || finishing) {
                 advance = false;
-            } else if (VOLATILE_GET_INLINE(nextIndex, mTransferIndex), nextIndex <= 0) {
+            } else if ((nextIndex = GET_INT(this, mTransferIndex)), nextIndex <= 0) {
                 i = -1;
                 advance = false;
             } else if (COMPARE_AND_SWAP_INT(
@@ -2450,7 +2452,7 @@ Long ConcurrentHashMap::SumCount()
     if (!as.IsNull()) {
         for (Integer i = 0; i < as.GetLength(); ++i) {
             if (nullptr != (a = ReadTheCellSlot(&as[i]))) {
-                VOLATILE_GET(Long v, a->mValue);
+                Long v = GET_LONG(a, mValue);
                 sum += v;
             }
         }
@@ -2498,7 +2500,7 @@ void ConcurrentHashMap::FullAddCount(
                 collide = false;
             } else if (!wasUncontended) {  // CAS already known to fail
                 wasUncontended = true;     // Continue after rehash
-            } else if (VOLATILE_GET_INLINE(v, a->mValue),
+            } else if ((v = GET_LONG(a, mValue)),
                        COMPARE_AND_SWAP_LONG(a, mValue, v, v + x)) {
                 break;
             } else if (!CellsAre(as) || n >= GetNCPU()) {
@@ -2510,7 +2512,7 @@ void ConcurrentHashMap::FullAddCount(
                 if (CellsAre(as)) {  // Expand table unless stale
                     Array<CounterCell*> rs(n << 1);
                     for (Integer i = 0; i < n; ++i) {
-                        rs.Set(i, as[i]);
+                        rs.Set(i, ReadTheCellSlot(&as[i]));
                     }
                     PutTheCellsIn(rs);
                 }
