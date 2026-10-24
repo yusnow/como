@@ -535,11 +535,12 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 干净（rc=0、零报告）**25 个** —— `testExecutor`、`testThreadCli`、`testArrayBlockingQueue`、
 `testConcurrentLinkedQueue`、`testConcurrentLinkedDeque`、`testBlockingQueue`、
 `testSemaphore`、`testPhaser`、`testCountDownLatch`、`testSkipList`、`testCopyOnWrite`、
-`testTimeUnit`、`testThreadLocalRandom`、以及 atomic 一包的全部 11 个
-、`testConcurrentHashMap`（2026-10-24 收口：表/nextTable/cells/桶槽/mSizeCtl/mBaseCount/
-mCellsBusy/mTransferIndex/格子的 mValue 全部统一成原子访问）、（`testAtomicBoolean`、`testAtomicInteger`、`testAtomicIntegerArray`、`testAtomicLong`、
-`testAtomicLongArray`、`testAtomicMarkableReference`、`testAtomicReference`、
-`testAtomicReferenceArray`、`testAtomicStampedReference`、`testLongAdder`、`testDoubleAdder`）。
+`testTimeUnit`、`testThreadLocalRandom`、`testConcurrentHashMap`（2026-10-24 收口：表 / nextTable /
+cells / 桶槽 / `mSizeCtl` / `mBaseCount` / `mCellsBusy` / `mTransferIndex` / 格子的 `mValue`
+全部统一成原子访问），以及 atomic 一包的全部 11 个（`testAtomicBoolean`、`testAtomicInteger`、
+`testAtomicIntegerArray`、`testAtomicLong`、`testAtomicLongArray`、`testAtomicMarkableReference`、
+`testAtomicReference`、`testAtomicReferenceArray`、`testAtomicStampedReference`、`testLongAdder`、
+`testDoubleAdder`）。
 
 还有报告的是 **10 个**：`testLinkedTransferQueue`、`testSynchronousQueue`、
 `testPriorityBlockingQueue`、`testDelayQueue`、`testLinkedBlockingDeque`、`testCyclicBarrier`、
