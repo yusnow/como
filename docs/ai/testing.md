@@ -532,16 +532,16 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 **不要用 `atomic_base` / `Transfer` 这类名字去压**，那会把真问题一起压掉。
 
 **门禁扫过哪些二进制（2026-10-24 的完整底账：34 个 gtest 目标全扫过）**：
-干净（rc=0、零报告）**24 个** —— `testExecutor`、`testThreadCli`、`testArrayBlockingQueue`、
+干净（rc=0、零报告）**25 个** —— `testExecutor`、`testThreadCli`、`testArrayBlockingQueue`、
 `testConcurrentLinkedQueue`、`testConcurrentLinkedDeque`、`testBlockingQueue`、
 `testSemaphore`、`testPhaser`、`testCountDownLatch`、`testSkipList`、`testCopyOnWrite`、
 `testTimeUnit`、`testThreadLocalRandom`、以及 atomic 一包的全部 11 个
-（`testAtomicBoolean`、`testAtomicInteger`、`testAtomicIntegerArray`、`testAtomicLong`、
+、`testConcurrentHashMap`（2026-10-24 收口：表/nextTable/cells/桶槽/mSizeCtl/mBaseCount/
+mCellsBusy/mTransferIndex/格子的 mValue 全部统一成原子访问）、（`testAtomicBoolean`、`testAtomicInteger`、`testAtomicIntegerArray`、`testAtomicLong`、
 `testAtomicLongArray`、`testAtomicMarkableReference`、`testAtomicReference`、
 `testAtomicReferenceArray`、`testAtomicStampedReference`、`testLongAdder`、`testDoubleAdder`）。
 
-还有报告的是 **11 个**：`testConcurrentHashMap`（seqlock 两个入口已窄抑制；剩 6 条在计数格子
-与 `Transfer` 的表格写）、`testLinkedTransferQueue`、`testSynchronousQueue`、
+还有报告的是 **10 个**：`testLinkedTransferQueue`、`testSynchronousQueue`、
 `testPriorityBlockingQueue`、`testDelayQueue`、`testLinkedBlockingDeque`、`testCyclicBarrier`、
 `testExchanger`、`testStampedLock`、`testReentrantLock`、`testReadWriteLock` —— 后面这一批的
 报告**只有一族**：`RefBase::IncStrong`
