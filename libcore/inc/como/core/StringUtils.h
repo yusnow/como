@@ -60,6 +60,46 @@ public:
         /* [in] */ const String& s,
         /* [out] */ Long& value);
 
+    /**
+     * Reads the text as a number written in radix and read as though it had no
+     * sign, which is what java.lang.Integer.parseUnsignedInt does: a leading
+     * '+' is allowed, everything else that is not a digit of that radix is
+     * refused with E_NUMBER_FORMAT_EXCEPTION, and so is a number past
+     * 4294967295.
+     */
+    static ECode ParseUnsignedInteger(
+        /* [in] */ const String& s,
+        /* [in] */ Integer radix,
+        /* [out] */ Integer& value);
+
+    /**
+     * As ParseUnsignedInteger above in radix ten, which is what
+     * java.lang.Integer.parseUnsignedInt(String) does.
+     */
+    static ECode ParseUnsignedInteger(
+        /* [in] */ const String& s,
+        /* [out] */ Integer& value);
+
+    /**
+     * Reads the text as a number written in radix and read as though it had no
+     * sign, which is what java.lang.Long.parseUnsignedLong does: a leading '+'
+     * is allowed, everything else that is not a digit of that radix is refused
+     * with E_NUMBER_FORMAT_EXCEPTION, and so is a number past
+     * 18446744073709551615.
+     */
+    static ECode ParseUnsignedLong(
+        /* [in] */ const String& s,
+        /* [in] */ Integer radix,
+        /* [out] */ Long& value);
+
+    /**
+     * As ParseUnsignedLong above in radix ten, which is what
+     * java.lang.Long.parseUnsignedLong(String) does.
+     */
+    static ECode ParseUnsignedLong(
+        /* [in] */ const String& s,
+        /* [out] */ Long& value);
+
     static ECode ParseLong(
         /* [in] */ const String& s,
         /* [in] */ Integer radix,
@@ -198,6 +238,18 @@ inline ECode StringUtils::ParseLong(
     /* [in] */ const String& s,
     /* [out] */ Long& value) {
     return ParseLong(s, 10, value);
+}
+
+inline ECode StringUtils::ParseUnsignedInteger(
+    /* [in] */ const String& s,
+    /* [out] */ Integer& value) {
+    return ParseUnsignedInteger(s, 10, value);
+}
+
+inline ECode StringUtils::ParseUnsignedLong(
+    /* [in] */ const String& s,
+    /* [out] */ Long& value) {
+    return ParseUnsignedLong(s, 10, value);
 }
 
 inline String StringUtils::ToString(

@@ -20,6 +20,8 @@
 #include "como.core.IInteger.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 #include <cstring>
 
@@ -32,6 +34,7 @@
 #include "como.core.IBoolean.h"
 #include "como.core.CBoolean.h"
 using namespace como;
+using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
 
 static AutoPtr<IInteger> NewInteger(
@@ -940,4 +943,125 @@ TEST(IntegerTest, ABoxOfAnotherKindIsNotTheSameBox)
     EXPECT_EQ(-1, result) << "aByte";
     EXPECT_EQ(NOERROR, box->CompareTo(yes.Get(), result));
     EXPECT_EQ(-1, result) << "yes";
+}
+
+
+/**
+ * The read-as-unsigned helpers java.lang.Integer grew in Java 8, asked in one
+ * run against the answers of /home/xilong/hd8t/tmp/jprobe/U67.java:
+ * compareUnsigned, divideUnsigned, remainderUnsigned and the two
+ * parseUnsignedInt forms. A divisor of nothing has no answer in this library
+ * (java raises ArithmeticException, which it has no code for), so what is
+ * asked of it is that the call is refused and says which way.
+ */
+TEST(IntegerTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    std::vector<std::string> got;
+    Integer v = 0;
+    ECode ec = NOERROR;
+    auto say = [&got](const char* tag, ECode code, Integer value) {
+        if (NOERROR != code) {
+            got.push_back(std::string(tag) + "=" + ((E_NUMBER_FORMAT_EXCEPTION == code)
+                    ? "!NumberFormatException" : "!IllegalArgumentException"));
+        }
+        else {
+            got.push_back(std::string(tag) + "=" + std::to_string(value));
+        }
+    };
+
+    ec = cls->CompareUnsigned(-1, 1, v);
+    say("i-compare(-1,1)", ec, v);
+    ec = cls->CompareUnsigned(1, -1, v);
+    say("i-compare(1,-1)", ec, v);
+    ec = cls->CompareUnsigned(0, 0, v);
+    say("i-compare(0,0)", ec, v);
+    ec = cls->CompareUnsigned(IInteger::MIN_VALUE, IInteger::MAX_VALUE, v);
+    say("i-compare(MIN,MAX)", ec, v);
+    ec = cls->CompareUnsigned(-2, -1, v);
+    say("i-compare(-2,-1)", ec, v);
+    ec = cls->DivideUnsigned(-1, 2, v);
+    say("i-divide(-1,2)", ec, v);
+    ec = cls->DivideUnsigned(-1, -1, v);
+    say("i-divide(-1,-1)", ec, v);
+    ec = cls->DivideUnsigned(100, 7, v);
+    say("i-divide(100,7)", ec, v);
+    ec = cls->DivideUnsigned(IInteger::MIN_VALUE, 2, v);
+    say("i-divide(MIN,2)", ec, v);
+    ec = cls->DivideUnsigned(1, 0, v);
+    say("i-divide(1,0)", ec, v);
+    ec = cls->RemainderUnsigned(-1, 2, v);
+    say("i-remainder(-1,2)", ec, v);
+    ec = cls->RemainderUnsigned(100, 7, v);
+    say("i-remainder(100,7)", ec, v);
+    ec = cls->RemainderUnsigned(-1, -1, v);
+    say("i-remainder(-1,-1)", ec, v);
+    ec = cls->RemainderUnsigned(1, 0, v);
+    say("i-remainder(1,0)", ec, v);
+    ec = cls->ParseUnsignedInt(String("4294967295"), v);
+    say("i-parse(4294967295)", ec, v);
+    ec = cls->ParseUnsignedInt(String("0"), v);
+    say("i-parse(0)", ec, v);
+    ec = cls->ParseUnsignedInt(String("2147483648"), v);
+    say("i-parse(2147483648)", ec, v);
+    ec = cls->ParseUnsignedInt(String("+7"), v);
+    say("i-parse(+7)", ec, v);
+    ec = cls->ParseUnsignedInt(String("-1"), v);
+    say("i-parse(-1)", ec, v);
+    ec = cls->ParseUnsignedInt(String("4294967296"), v);
+    say("i-parse(4294967296)", ec, v);
+    ec = cls->ParseUnsignedInt(String("0x10"), v);
+    say("i-parse(0x10)", ec, v);
+    ec = cls->ParseUnsignedInt(String(""), v);
+    say("i-parse(empty)", ec, v);
+    ec = cls->ParseUnsignedInt(String("ff"), 16, v);
+    say("i-parse(ff,16)", ec, v);
+    ec = cls->ParseUnsignedInt(String("FFFFFFFF"), 16, v);
+    say("i-parse(FFFFFFFF,16)", ec, v);
+    ec = cls->ParseUnsignedInt(String("z"), 36, v);
+    say("i-parse(z,36)", ec, v);
+    ec = cls->ParseUnsignedInt(String("7"), 1, v);
+    say("i-parse(7,1)", ec, v);
+    ec = cls->ParseUnsignedInt(String("7"), 37, v);
+    say("i-parse(7,37)", ec, v);
+    ec = cls->ParseUnsignedInt(String(" 7"), v);
+    say("i-parse( 7)", ec, v);
+
+    static const char* JDK[] = {
+        "i-compare(-1,1)="                       "1",
+        "i-compare(1,-1)="                       "-1",
+        "i-compare(0,0)="                        "0",
+        "i-compare(MIN,MAX)="                    "1",
+        "i-compare(-2,-1)="                      "-1",
+        "i-divide(-1,2)="                        "2147483647",
+        "i-divide(-1,-1)="                       "1",
+        "i-divide(100,7)="                       "14",
+        "i-divide(MIN,2)="                       "1073741824",
+        "i-divide(1,0)="                         "!IllegalArgumentException",
+        "i-remainder(-1,2)="                     "1",
+        "i-remainder(100,7)="                    "2",
+        "i-remainder(-1,-1)="                    "0",
+        "i-remainder(1,0)="                      "!IllegalArgumentException",
+        "i-parse(4294967295)="                   "-1",
+        "i-parse(0)="                            "0",
+        "i-parse(2147483648)="                   "-2147483648",
+        "i-parse(+7)="                           "7",
+        "i-parse(-1)="                           "!NumberFormatException",
+        "i-parse(4294967296)="                   "!NumberFormatException",
+        "i-parse(0x10)="                         "!NumberFormatException",
+        "i-parse(empty)="                        "!NumberFormatException",
+        "i-parse(ff,16)="                        "255",
+        "i-parse(FFFFFFFF,16)="                  "-1",
+        "i-parse(z,36)="                         "35",
+        "i-parse(7,1)="                          "!NumberFormatException",
+        "i-parse(7,37)="                         "!NumberFormatException",
+        "i-parse( 7)="                           "!NumberFormatException",
+    };
+    ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size())
+            << "fewer answers came back than java was asked for";
+    for (size_t i = 0; i < got.size(); i++) {
+        EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
+    }
 }

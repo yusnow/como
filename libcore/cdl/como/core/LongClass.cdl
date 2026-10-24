@@ -296,6 +296,58 @@ interface Class
     ValueOf(
         [in] String str,
         [out] como::core::ILong&& result);
+
+    /**
+     * Compares the two numbers as though neither had a sign, the way
+     * java.lang.Long.compareUnsigned does: -1 is the greatest Long there is
+     * read that way, so CompareUnsigned(-1, 1) answers 1. The answer is -1, 0
+     * or 1, as Compare answers.
+     */
+    CompareUnsigned(
+        [in] Long x,
+        [in] Long y,
+        [out] Integer& result);
+
+    /**
+     * Divides the first number by the second as though neither had a sign,
+     * the way java.lang.Long.divideUnsigned does. A divisor of nothing is
+     * refused with E_ILLEGAL_ARGUMENT_EXCEPTION, for the reason DivideUnsigned
+     * of Integer gives.
+     */
+    DivideUnsigned(
+        [in] Long dividend,
+        [in] Long divisor,
+        [out] Long& result);
+
+    /**
+     * As DivideUnsigned above, answering what is left over, the way
+     * java.lang.Long.remainderUnsigned does.
+     */
+    RemainderUnsigned(
+        [in] Long dividend,
+        [in] Long divisor,
+        [out] Long& result);
+
+    /**
+     * Reads the text as a number written in radix and read as though it had
+     * no sign, the way java.lang.Long.parseUnsignedLong(String, int) does:
+     * "18446744073709551615" is -1 read that way. Only a leading '+' sets a
+     * sign. A leading '-', a text that is not such a number, one past
+     * 18446744073709551615 and a radix outside MIN_RADIX to MAX_RADIX are all
+     * refused with E_NUMBER_FORMAT_EXCEPTION.
+     */
+    ParseUnsignedLong(
+        [in] String str,
+        [in] Integer radix,
+        [out] Long& value);
+
+    /**
+     * As ParseUnsignedLong above in radix ten, the way
+     * java.lang.Long.parseUnsignedLong(String) does.
+     */
+    ParseUnsignedLong(
+        [in] String str,
+        [out] Long& value);
 }
 
 } // namespace LongStatic

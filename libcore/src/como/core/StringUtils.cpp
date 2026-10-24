@@ -833,5 +833,90 @@ AutoPtr<IComparator> StringUtils::GetStringCASE_INSENSITIVE_ORDER()
     return CASE_INSENSITIVE_ORDER;
 }
 
+/*
+ * The digits of a number that is read as though it had no sign. What is taken
+ * so far is kept unsigned, and a digit that would carry it past greatest is
+ * refused before it is added, so nothing can wrap round: java refuses the same
+ * texts with NumberFormatException.
+ */
+static ECode DigitsOfAnUnsignedNumber(
+    /* [in] */ const String& s,
+    /* [in] */ Integer radix,
+    /* [in] */ ULong greatest,
+    /* [out] */ ULong& value)
+{
+    if (s.IsNull()) {
+        Logger::E("StringUtils", "s == null");
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+
+    if (radix < Character::MIN_RADIX) {
+        Logger::E("StringUtils", "radix %d less than Character::MIN_RADIX", radix);
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+
+    if (radix > Character::MAX_RADIX) {
+        Logger::E("StringUtils", "radix %d greater than Character::MAX_RADIX", radix);
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+
+    Integer length = s.GetLength();
+    if (length <= 0) {
+        Logger::E("StringUtils", "empty text");
+        return E_NUMBER_FORMAT_EXCEPTION;
+    }
+
+    Integer at = 0;
+    // A leading '-' is not allowed here even though a signed reading allows
+    // it: java's parseUnsignedInt allows only '+' in front.
+    if (U'+' == s.GetChar(at)) {
+        at++;
+        if (at >= length) {
+            Logger::E("StringUtils", "sign without digits");
+            return E_NUMBER_FORMAT_EXCEPTION;
+        }
+    }
+
+    ULong taken = 0;
+    for (; at < length; at++) {
+        Integer digit = Character::Digit(s.GetChar(at), radix);
+        if (digit < 0) {
+            Logger::E("StringUtils", "not a digit of that radix");
+            return E_NUMBER_FORMAT_EXCEPTION;
+        }
+        if (taken > (greatest - static_cast<ULong>(digit)) / static_cast<ULong>(radix)) {
+            Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d",
+                    s.string(), radix);
+            return E_NUMBER_FORMAT_EXCEPTION;
+        }
+        taken = taken * static_cast<ULong>(radix) + static_cast<ULong>(digit);
+    }
+
+    value = taken;
+    return NOERROR;
+}
+
+ECode StringUtils::ParseUnsignedInteger(
+    /* [in] */ const String& s,
+    /* [in] */ Integer radix,
+    /* [out] */ Integer& value)
+{
+    ULong taken = 0;
+    FAIL_RETURN(DigitsOfAnUnsignedNumber(s, radix, 0xFFFFFFFFULL, taken));
+    value = static_cast<Integer>(static_cast<UInteger>(taken));
+    return NOERROR;
+}
+
+ECode StringUtils::ParseUnsignedLong(
+    /* [in] */ const String& s,
+    /* [in] */ Integer radix,
+    /* [out] */ Long& value)
+{
+    ULong taken = 0;
+    FAIL_RETURN(DigitsOfAnUnsignedNumber(s, radix, 0xFFFFFFFFFFFFFFFFULL, taken));
+    value = static_cast<Long>(taken);
+    return NOERROR;
+}
+
 }  // namespace core
 }  // namespace como

@@ -20,6 +20,8 @@
 #include "como.core.ILong.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 #include <cstring>
 
@@ -32,6 +34,7 @@
 #include "como.core.IBoolean.h"
 #include "como.core.CBoolean.h"
 using namespace como;
+using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
 
 static AutoPtr<ILong> NewLong(
@@ -797,4 +800,109 @@ TEST(LongTest, ABoxOfAnotherKindIsNotTheSameBox)
     EXPECT_EQ(-1, result) << "aByte";
     EXPECT_EQ(NOERROR, box->CompareTo(yes.Get(), result));
     EXPECT_EQ(-1, result) << "yes";
+}
+
+
+/**
+ * The same run of questions for java.lang.Long, against the answers of
+ * /home/xilong/hd8t/tmp/jprobe/U67.java.
+ */
+TEST(LongTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    std::vector<std::string> got;
+    Long v = 0;
+    Integer cmp = 0;
+    ECode ec = NOERROR;
+    auto say = [&got](const char* tag, ECode code, Long value) {
+        if (NOERROR != code) {
+            got.push_back(std::string(tag) + "=" + ((E_NUMBER_FORMAT_EXCEPTION == code)
+                    ? "!NumberFormatException" : "!IllegalArgumentException"));
+        }
+        else {
+            got.push_back(std::string(tag) + "=" + std::to_string(value));
+        }
+    };
+    auto sayCmp = [&got](const char* tag, ECode code, Integer value) {
+        if (NOERROR != code) {
+            got.push_back(std::string(tag) + "=!IllegalArgumentException");
+        }
+        else {
+            got.push_back(std::string(tag) + "=" + std::to_string(value));
+        }
+    };
+
+    ec = cls->CompareUnsigned(-1LL, 1LL, cmp);
+    sayCmp("l-compare(-1,1)", ec, cmp);
+    ec = cls->CompareUnsigned(1LL, -1LL, cmp);
+    sayCmp("l-compare(1,-1)", ec, cmp);
+    ec = cls->CompareUnsigned(0LL, 0LL, cmp);
+    sayCmp("l-compare(0,0)", ec, cmp);
+    ec = cls->CompareUnsigned(ILong::MIN_VALUE, ILong::MAX_VALUE, cmp);
+    sayCmp("l-compare(MIN,MAX)", ec, cmp);
+    ec = cls->DivideUnsigned(-1LL, 2LL, v);
+    say("l-divide(-1,2)", ec, v);
+    ec = cls->DivideUnsigned(-1LL, -1LL, v);
+    say("l-divide(-1,-1)", ec, v);
+    ec = cls->DivideUnsigned(100LL, 7LL, v);
+    say("l-divide(100,7)", ec, v);
+    ec = cls->DivideUnsigned(ILong::MIN_VALUE, 2LL, v);
+    say("l-divide(MIN,2)", ec, v);
+    ec = cls->DivideUnsigned(1LL, 0LL, v);
+    say("l-divide(1,0)", ec, v);
+    ec = cls->RemainderUnsigned(-1LL, 2LL, v);
+    say("l-remainder(-1,2)", ec, v);
+    ec = cls->RemainderUnsigned(100LL, 7LL, v);
+    say("l-remainder(100,7)", ec, v);
+    ec = cls->RemainderUnsigned(1LL, 0LL, v);
+    say("l-remainder(1,0)", ec, v);
+    ec = cls->ParseUnsignedLong(String("18446744073709551615"), v);
+    say("l-parse(18446744073709551615)", ec, v);
+    ec = cls->ParseUnsignedLong(String("0"), v);
+    say("l-parse(0)", ec, v);
+    ec = cls->ParseUnsignedLong(String("9223372036854775808"), v);
+    say("l-parse(9223372036854775808)", ec, v);
+    ec = cls->ParseUnsignedLong(String("+7"), v);
+    say("l-parse(+7)", ec, v);
+    ec = cls->ParseUnsignedLong(String("-1"), v);
+    say("l-parse(-1)", ec, v);
+    ec = cls->ParseUnsignedLong(String("18446744073709551616"), v);
+    say("l-parse(18446744073709551616)", ec, v);
+    ec = cls->ParseUnsignedLong(String("ff"), 16, v);
+    say("l-parse(ff,16)", ec, v);
+    ec = cls->ParseUnsignedLong(String("FFFFFFFFFFFFFFFF"), 16, v);
+    say("l-parse(FFFFFFFFFFFFFFFF,16)", ec, v);
+    ec = cls->ParseUnsignedLong(String("7"), 37, v);
+    say("l-parse(7,37)", ec, v);
+
+    static const char* JDK[] = {
+        "l-compare(-1,1)="                       "1",
+        "l-compare(1,-1)="                       "-1",
+        "l-compare(0,0)="                        "0",
+        "l-compare(MIN,MAX)="                    "1",
+        "l-divide(-1,2)="                        "9223372036854775807",
+        "l-divide(-1,-1)="                       "1",
+        "l-divide(100,7)="                       "14",
+        "l-divide(MIN,2)="                       "4611686018427387904",
+        "l-divide(1,0)="                         "!IllegalArgumentException",
+        "l-remainder(-1,2)="                     "1",
+        "l-remainder(100,7)="                    "2",
+        "l-remainder(1,0)="                      "!IllegalArgumentException",
+        "l-parse(18446744073709551615)="         "-1",
+        "l-parse(0)="                            "0",
+        "l-parse(9223372036854775808)="          "-9223372036854775808",
+        "l-parse(+7)="                           "7",
+        "l-parse(-1)="                           "!NumberFormatException",
+        "l-parse(18446744073709551616)="         "!NumberFormatException",
+        "l-parse(ff,16)="                        "255",
+        "l-parse(FFFFFFFFFFFFFFFF,16)="          "-1",
+        "l-parse(7,37)="                         "!NumberFormatException",
+    };
+    ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size())
+            << "fewer answers came back than java was asked for";
+    for (size_t i = 0; i < got.size(); i++) {
+        EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
+    }
 }

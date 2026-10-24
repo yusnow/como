@@ -164,6 +164,30 @@ public:
         /* [in] */ const String& str,
         /* [out] */ AutoPtr<IInteger>& result) override;
 
+    ECode CompareUnsigned(
+        /* [in] */ Integer x,
+        /* [in] */ Integer y,
+        /* [out] */ Integer& result) override;
+
+    ECode DivideUnsigned(
+        /* [in] */ Integer dividend,
+        /* [in] */ Integer divisor,
+        /* [out] */ Integer& result) override;
+
+    ECode RemainderUnsigned(
+        /* [in] */ Integer dividend,
+        /* [in] */ Integer divisor,
+        /* [out] */ Integer& result) override;
+
+    ECode ParseUnsignedInt(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Integer& value) override;
+
+    ECode ParseUnsignedInt(
+        /* [in] */ const String& str,
+        /* [out] */ Integer& value) override;
+
     ECode ByteValue(
         /* [out] */ Byte& value) override;
 

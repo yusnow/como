@@ -16,6 +16,7 @@
 
 #include "como/core/CInteger.h"
 #include "como/core/StringUtils.h"
+#include "innerdef.h"
 
 using como::io::IID_ISerializable;
 
@@ -431,6 +432,60 @@ ECode CInteger::ValueOf(
     Integer value;
     FAIL_RETURN(StringUtils::ParseInteger(str, value));
     return CInteger::New(value, IID_IInteger, (IInterface**)&result);
+}
+
+ECode CInteger::CompareUnsigned(
+    /* [in] */ Integer x,
+    /* [in] */ Integer y,
+    /* [out] */ Integer& result)
+{
+    UInteger left = static_cast<UInteger>(x);
+    UInteger right = static_cast<UInteger>(y);
+    result = (left < right) ? -1 : ((left > right) ? 1 : 0);
+    return NOERROR;
+}
+
+ECode CInteger::DivideUnsigned(
+    /* [in] */ Integer dividend,
+    /* [in] */ Integer divisor,
+    /* [out] */ Integer& result)
+{
+    UInteger bottom = static_cast<UInteger>(divisor);
+    if (0 == bottom) {
+        // java raises ArithmeticException("/ by zero"), which this library has
+        // no code for; the call cannot be answered, and that is what is said.
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    result = static_cast<Integer>(static_cast<UInteger>(dividend) / bottom);
+    return NOERROR;
+}
+
+ECode CInteger::RemainderUnsigned(
+    /* [in] */ Integer dividend,
+    /* [in] */ Integer divisor,
+    /* [out] */ Integer& result)
+{
+    UInteger bottom = static_cast<UInteger>(divisor);
+    if (0 == bottom) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    result = static_cast<Integer>(static_cast<UInteger>(dividend) % bottom);
+    return NOERROR;
+}
+
+ECode CInteger::ParseUnsignedInt(
+    /* [in] */ const String& str,
+    /* [in] */ Integer radix,
+    /* [out] */ Integer& value)
+{
+    return StringUtils::ParseUnsignedInteger(str, radix, value);
+}
+
+ECode CInteger::ParseUnsignedInt(
+    /* [in] */ const String& str,
+    /* [out] */ Integer& value)
+{
+    return StringUtils::ParseUnsignedInteger(str, value);
 }
 
 }  // namespace core

@@ -16,6 +16,7 @@
 
 #include "como/core/CLong.h"
 #include "como/core/StringUtils.h"
+#include "innerdef.h"
 #include "como/core/Math.h"
 
 using como::io::IID_ISerializable;
@@ -440,6 +441,58 @@ ECode CLong::ValueOf(
     Long value;
     FAIL_RETURN(StringUtils::ParseLong(str, value));
     return CLong::New(value, IID_ILong, (IInterface**)&result);
+}
+
+ECode CLong::CompareUnsigned(
+    /* [in] */ Long x,
+    /* [in] */ Long y,
+    /* [out] */ Integer& result)
+{
+    ULong left = static_cast<ULong>(x);
+    ULong right = static_cast<ULong>(y);
+    result = (left < right) ? -1 : ((left > right) ? 1 : 0);
+    return NOERROR;
+}
+
+ECode CLong::DivideUnsigned(
+    /* [in] */ Long dividend,
+    /* [in] */ Long divisor,
+    /* [out] */ Long& result)
+{
+    ULong bottom = static_cast<ULong>(divisor);
+    if (0 == bottom) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    result = static_cast<Long>(static_cast<ULong>(dividend) / bottom);
+    return NOERROR;
+}
+
+ECode CLong::RemainderUnsigned(
+    /* [in] */ Long dividend,
+    /* [in] */ Long divisor,
+    /* [out] */ Long& result)
+{
+    ULong bottom = static_cast<ULong>(divisor);
+    if (0 == bottom) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    result = static_cast<Long>(static_cast<ULong>(dividend) % bottom);
+    return NOERROR;
+}
+
+ECode CLong::ParseUnsignedLong(
+    /* [in] */ const String& str,
+    /* [in] */ Integer radix,
+    /* [out] */ Long& value)
+{
+    return StringUtils::ParseUnsignedLong(str, radix, value);
+}
+
+ECode CLong::ParseUnsignedLong(
+    /* [in] */ const String& str,
+    /* [out] */ Long& value)
+{
+    return StringUtils::ParseUnsignedLong(str, value);
 }
 
 }  // namespace core

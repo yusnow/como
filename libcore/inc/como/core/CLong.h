@@ -153,6 +153,30 @@ public:
         /* [in] */ const String& str,
         /* [out] */ AutoPtr<ILong>& result) override;
 
+    ECode CompareUnsigned(
+        /* [in] */ Long x,
+        /* [in] */ Long y,
+        /* [out] */ Integer& result) override;
+
+    ECode DivideUnsigned(
+        /* [in] */ Long dividend,
+        /* [in] */ Long divisor,
+        /* [out] */ Long& result) override;
+
+    ECode RemainderUnsigned(
+        /* [in] */ Long dividend,
+        /* [in] */ Long divisor,
+        /* [out] */ Long& result) override;
+
+    ECode ParseUnsignedLong(
+        /* [in] */ const String& str,
+        /* [in] */ Integer radix,
+        /* [out] */ Long& value) override;
+
+    ECode ParseUnsignedLong(
+        /* [in] */ const String& str,
+        /* [out] */ Long& value) override;
+
 
     ECode Constructor(
         /* [in] */ Long value);

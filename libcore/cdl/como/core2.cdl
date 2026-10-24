@@ -448,6 +448,59 @@ interface Class
     ValueOf(
         [in] String str,
         [out] como::core::IInteger&& result);
+
+    /**
+     * Compares the two numbers as though neither had a sign, the way
+     * java.lang.Integer.compareUnsigned does: -1 is the greatest Integer
+     * there is read that way, so CompareUnsigned(-1, 1) answers 1. The
+     * answer is -1, 0 or 1, as Compare answers.
+     */
+    CompareUnsigned(
+        [in] Integer x,
+        [in] Integer y,
+        [out] Integer& result);
+
+    /**
+     * Divides the first number by the second as though neither had a sign,
+     * the way java.lang.Integer.divideUnsigned does. A divisor of nothing is
+     * refused with E_ILLEGAL_ARGUMENT_EXCEPTION: java raises
+     * ArithmeticException there, which this library has no code for, so the
+     * closest thing it can say is that the call cannot be answered.
+     */
+    DivideUnsigned(
+        [in] Integer dividend,
+        [in] Integer divisor,
+        [out] Integer& result);
+
+    /**
+     * As DivideUnsigned above, answering what is left over, the way
+     * java.lang.Integer.remainderUnsigned does.
+     */
+    RemainderUnsigned(
+        [in] Integer dividend,
+        [in] Integer divisor,
+        [out] Integer& result);
+
+    /**
+     * Reads the text as a number written in radix and read as though it had
+     * no sign, the way java.lang.Integer.parseUnsignedInt(String, int) does:
+     * "4294967295" is -1 read that way. Only a leading '+' sets a sign. A
+     * leading '-', a text that is not such a number, one past 4294967295 and
+     * a radix outside MIN_RADIX to MAX_RADIX are all refused with
+     * E_NUMBER_FORMAT_EXCEPTION.
+     */
+    ParseUnsignedInt(
+        [in] String str,
+        [in] Integer radix,
+        [out] Integer& value);
+
+    /**
+     * As ParseUnsignedInt above in radix ten, the way
+     * java.lang.Integer.parseUnsignedInt(String) does.
+     */
+    ParseUnsignedInt(
+        [in] String str,
+        [out] Integer& value);
 }
 
 }
