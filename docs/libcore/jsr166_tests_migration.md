@@ -40,7 +40,7 @@
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 63 | `CSynchronousQueue` | 14（11 → 14） | 44 | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
+| SynchronousQueueTest.java | 93 | `CSynchronousQueue` | 14（11 → 14） | 44（按旧的 63 计，见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -140,7 +140,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
 | TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
-| CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
+| CollectionTest.java | 2 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
 | ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 48（30 → 48） | 49 | 已迁移并通过（5 例不适用；两条 2026-10-24 为「扩容时不许丢」与压力表） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20（14 → 20） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 19（13 → 19） | 19 | 已迁移并通过（1 例不适用） |
@@ -950,7 +950,7 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 有「往我给你的这支数组里填」）、`toString`、`serialization`、两个 `*InExecutor`（要 Executor）、
 `drainToWithActivePut`（多线程，另写成上面那条）。
 
-### 4.26 `SynchronousQueueTest.java`（63 → 迁 44，不适用 19）
+### 4.26 `SynchronousQueueTest.java`（93 → 迁 44，不适用 19；44 + 19 = 63，是按早年「63 条」数的，**剩下 30 条尚未归类**）
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
 `SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`。**改前 47 行里 3 行红 +
