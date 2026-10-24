@@ -533,11 +533,16 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 
 **门禁扫过哪些二进制（2026-10-24 的底账）**：干净（rc=0、零报告）的是
 `testExecutor`、`testThreadCli`、`testArrayBlockingQueue`、`testConcurrentLinkedQueue`、
-`testSemaphore`、`testPhaser`、`testCountDownLatch`；还有报告的是
+`testSemaphore`、`testPhaser`、`testCountDownLatch`、`testSkipList`（跳表 Map/Set 10 例）、
+`testCopyOnWrite`（12 例）、`testBlockingQueue`（13 例）；还有报告的是
 `testConcurrentHashMap`（seqlock 自身，预期）、`testLinkedTransferQueue`、
 `testSynchronousQueue`、`testPriorityBlockingQueue`、`testDelayQueue`、
 `testLinkedBlockingDeque`、`testCyclicBarrier`、`testExchanger`、`testStampedLock`、
 `testReentrantLock`、`testReadWriteLock` —— 后面这一批的报告**只有一族**：`RefBase::IncStrong`
+
+（名字对不上目录的那几个，别再当成「没有二进制」：跳表的在 `skiplist/` 叫 `testSkipList`，
+写时复制的在 `copyonwrite/` 叫 `testCopyOnWrite`，`CLinkedBlockingQueue` 的在 `blockingqueue/`
+叫 `testBlockingQueue`。此前按目录名去找，白找了一轮。）
 （或 `atomic fetch_add` 的那次自增）与「别人的 `AutoPtr::operator=` / `std::vector` 拷贝」相撞，
 也就是**一个 `AutoPtr` 从一条线程交到另一条线程手上、另一边同时在拷贝它**。已核对的几处
 （`PriorityBlockingQueue::PutIn` 的 `push_back`、`SynchronousQueue::Meet` 的 `mBrought`）都在

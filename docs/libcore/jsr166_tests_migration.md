@@ -2597,6 +2597,12 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 | `CDelayQueue` | 中断结束等待之后**元素仍在队列里**（`size` 不回退）、`same`（未到期）时 `Poll` 答空、`Peek` 取出最早到期的那个（不等到期）、到期后才出队、`GetDelay` 每次重问 | 已足（真值表 60 余行，含 `offer` 带时间、`drainTo`、迭代器、移除、到期顺序） |
 | `CStampedLock` | 非自己持有的戳 `Unlock*` 答 false、乐观读在别人写之后 `Validate` 答 false、`TryConvertTo*` 的成功/失败两面、可打断与不可打断的两类等待、同一线程重复拿要重复放 | 已足 |
 
+**顺带更正一处**：此前记着「`CConcurrentSkipListMap` 没有独立测试二进制，只能经 CHM/soak 问」
+——不对，它在 `test/libcore/como/util/concurrent/skiplist/` 里，二进制叫 `testSkipList`（10 例，
+含 Map 与 Set 两张真值表、多线程 put 不丢、多线程 add 同一个只有一条被告诉进去了、null 键/值
+一律 NPE）。这一轮把它、`testCopyOnWrite`（12 例）、`testBlockingQueue`（13 例）一起过了 TSan
+门禁：**三个都是 rc=0、零报告**。
+
 **留下的是方法，不是用例**：以后每加一个类，先问「这条契约的反面有没有用例」——
 **中断之后东西还在不在**、**说不算的东西会不会被算进去**、**该答 false 的时候会不会答 true**、
 **到期/边界那一侧**。这三轮的三次收获都出自这四个问法。
