@@ -1849,3 +1849,84 @@ TEST(ReadWriteLockTest, WhatCannotBeTakenWhileSomebodyElseHoldsItForWriting)
     EXPECT_EQ(NOERROR, pair->IsWriteLocked(writing));
     EXPECT_FALSE(writing);
 }
+
+/**
+ * The condition the write lock hands out: waiting on it without holding the
+ * write lock is refused (IMSE, what java calls IllegalMonitorStateException), a
+ * wait with a stretch of time runs out and answers that it was not signalled,
+ * and SignalAll wakes a timed waiter and tells it that it was
+ * (ReentrantReadWriteLockTest.java: testAwait_IMSE, testAwait_Timeout,
+ * testSignalAll_awaitTimed).
+ */
+TEST(ReadWriteLockTest, TheWriteLockRefusesToWaitAndHandsBackProperly)
+{
+    AutoPtr<IReadWriteLock> pair = NewPair();
+    ASSERT_TRUE(nullptr != pair.Get());
+    AutoPtr<ILock> write;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    AutoPtr<ICondition> condition;
+    ASSERT_EQ(NOERROR, write->NewCondition(condition));
+    ASSERT_TRUE(nullptr != condition.Get());
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    // Not holding it: waiting is refused.
+    EXPECT_EQ(como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION, condition->Await());
+
+    // Holding it: a wait with a stretch of time runs out and says so.
+    ASSERT_EQ(NOERROR, write->Lock());
+    Boolean signalled = true;
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, condition->Await(120, millis, &signalled));
+    Long waited = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - began).count();
+    EXPECT_FALSE(signalled) << "nobody signalled";
+    EXPECT_GE(waited, 100) << "the stretch of time was waited out";
+    ASSERT_EQ(NOERROR, write->Unlock());
+
+    // Handing back wakes a timed waiter, and tells it that it was signalled.
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ILock* write,
+            /* [in] */ ICondition* condition,
+            /* [in] */ ITimeUnit* unit)
+            : mWrite(write)
+            , mCondition(condition)
+            , mUnit(unit)
+        {}
+
+        ECode Run() override
+        {
+            mWrite->Lock();
+            Boolean signalled = false;
+            mAnswered = mCondition->Await(5000, mUnit, &signalled);
+            mSignalled = signalled;
+            mWrite->Unlock();
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        Boolean mSignalled = false;
+
+    private:
+        ILock* mWrite;
+        ICondition* mCondition;
+        ITimeUnit* mUnit;
+    };
+
+    AutoPtr<Waiting> waiting = new Waiting(write, condition, millis);
+    ASSERT_EQ(NOERROR, waiting->Constructor());
+    ASSERT_EQ(NOERROR, waiting->Start());
+    Thread::Sleep(300, 0);
+
+    ASSERT_EQ(NOERROR, write->Lock());
+    ASSERT_EQ(NOERROR, condition->SignalAll());
+    ASSERT_EQ(NOERROR, write->Unlock());
+    ASSERT_EQ(NOERROR, waiting->Join(10000));
+    EXPECT_EQ(NOERROR, waiting->mAnswered);
+    EXPECT_TRUE(waiting->mSignalled) << "it was told it was signalled";
+}
