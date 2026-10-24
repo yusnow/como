@@ -152,8 +152,8 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
-| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
+| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | **旧账自相矛盾，待重算**：34 + 22 = 56 > 48（distinct）—— 覆盖数与不适用数至少有一边是把「定义处数」当成了方法数（见 §4.17） |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47（+19 不适用 = 66，71 里剩 5 条未归类） | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
