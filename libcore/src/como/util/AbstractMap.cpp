@@ -33,11 +33,46 @@ namespace util {
 
 COMO_INTERFACE_IMPL_1(AbstractMap, SyncObject, IMap);
 
+namespace {
+
+/**
+ * java's AbstractMap methods walk entrySet() and read through it, so a map that
+ * says it holds pairs but hands over nowhere to read them from is answered with
+ * a NullPointerException. Following it into nothing is not an answer at all.
+ */
+static ECode EntrySetToWalk(
+    /* [in] */ IMap* m,
+    /* [out] */ AutoPtr<ISet>& entries)
+{
+    if (nullptr == m) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    FAIL_RETURN(m->GetEntrySet(entries));
+    if (nullptr == entries) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+static ECode IteratorToWalk(
+    /* [in] */ ISet* entries,
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    FAIL_RETURN(entries->GetIterator(it));
+    if (nullptr == it) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+} // namespace
+
 ECode AbstractMap::GetSize(
     /* [out] */ Integer& size)
 {
     AutoPtr<ISet> entries;
-    FAIL_RETURN(GetEntrySet(entries));
+    FAIL_RETURN(EntrySetToWalk(this, entries));
 
     return entries->GetSize(size);
 }
@@ -56,10 +91,10 @@ ECode AbstractMap::ContainsValue(
     /* [out] */ Boolean& result)
 {
     AutoPtr<ISet> entries;
-    FAIL_RETURN(GetEntrySet(entries));
+    FAIL_RETURN(EntrySetToWalk(this, entries));
 
     AutoPtr<IIterator> it;
-    FAIL_RETURN(entries->GetIterator(it));
+    FAIL_RETURN(IteratorToWalk(entries, it));
 
     if (nullptr == value) {
         Boolean hasNext;
@@ -93,9 +128,9 @@ ECode AbstractMap::ContainsKey(
     /* [out] */ Boolean& result)
 {
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
@@ -128,9 +163,9 @@ ECode AbstractMap::Get(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
         while (it->HasNext(hasNext), hasNext) {
@@ -172,9 +207,9 @@ ECode AbstractMap::Remove(
 
     AutoPtr<IMapEntry> correctEntry;
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
         while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
@@ -216,9 +251,9 @@ ECode AbstractMap::PutAll(
     /* [in] */ IMap* m)
 {
     AutoPtr<ISet> entries;
-    m->GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(m, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -252,7 +287,7 @@ ECode AbstractMap::PutIfAbsent(
 ECode AbstractMap::Clear()
 {
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     return entries->Clear();
 }
 
@@ -339,9 +374,9 @@ ECode AbstractMap::GetKeySet(
                 };
 
                 AutoPtr<ISet> entries;
-                mOwner->GetEntrySet(entries);
+                FAIL_RETURN(EntrySetToWalk(mOwner, entries));
                 AutoPtr<IIterator> eit;
-                entries->GetIterator(eit);
+                FAIL_RETURN(IteratorToWalk(entries, eit));
                 it = new _Iterator(eit);
                 return NOERROR;
             }
@@ -462,9 +497,9 @@ ECode AbstractMap::GetValues(
                 };
 
                 AutoPtr<ISet> entries;
-                mOwner->GetEntrySet(entries);
+                FAIL_RETURN(EntrySetToWalk(mOwner, entries));
                 AutoPtr<IIterator> eit;
-                entries->GetIterator(eit);
+                FAIL_RETURN(IteratorToWalk(entries, eit));
                 it = new _Iterator(eit);
                 return NOERROR;
             }
@@ -523,9 +558,9 @@ ECode AbstractMap::Equals(
     }
 
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -562,9 +597,9 @@ ECode AbstractMap::GetHashCode(
     // unsigned, where the wraparound is defined.
     unsigned int hashCode = 0;
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
@@ -579,9 +614,9 @@ ECode AbstractMap::ToString(
     /* [out] */ String& str)
 {
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
     if (it->HasNext(hasNext), !hasNext) {
         str = "{}";

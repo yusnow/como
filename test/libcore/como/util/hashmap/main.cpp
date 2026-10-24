@@ -5856,3 +5856,56 @@ TEST(HashMapTest, AMapWithNowhereToReadItsPairsFromIsRefused)
     EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
             CHashMap::New(refused.Get(), IID_IHashMap, (IInterface**)&made));
 }
+
+/**
+ * What the base class itself does with a map that hands over nothing: every
+ * walk of it asks this library for the pairs and finds nothing there, which is
+ * a NullPointerException in java - followed into, it was a segmentation fault.
+ */
+TEST(HashMapTest, WhatTheBaseClassDoesWithAMapThatHandsOverNothing)
+{
+    AutoPtr<MapWithoutAnEntrySet> odd = new MapWithoutAnEntrySet();
+    ASSERT_NE(nullptr, odd.Get());
+
+    AutoPtr<IHashMap> hash;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&hash));
+    AutoPtr<IMap> other = IMap::Probe(hash);
+    ASSERT_NE(nullptr, other.Get());
+
+    AutoPtr<IObject> object = IObject::Probe((IInterface*)(IMap*)odd.Get());
+    ASSERT_NE(nullptr, object.Get());
+    Long hashCode = 0;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, object->GetHashCode(hashCode));
+
+    String text;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, object->ToString(text));
+
+    Boolean answer = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            odd->ContainsKey(nullptr, answer));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            odd->ContainsValue(nullptr, answer));
+
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, odd->Get(nullptr, value));
+
+    // A table of nothing put in is nothing to put in, and one that holds
+    // another count is not equal without walking anything: both are answered
+    // without reading the pairs.
+    Boolean same = true;
+    EXPECT_EQ(NOERROR, odd->Equals(other, same));
+    EXPECT_FALSE(same);
+    EXPECT_EQ(NOERROR, odd->PutAll(other));
+
+    // Once the counts agree the pairs have to be read, and there are none to
+    // read: that is where the refusal is.
+    AutoPtr<IHashMap> twin;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&twin));
+    EXPECT_EQ(NOERROR, twin->Put(BoxString(String("one")), BoxInt(1)));
+    EXPECT_EQ(NOERROR, twin->Put(BoxString(String("two")), BoxInt(2)));
+    AutoPtr<IMap> twoPairs = IMap::Probe(twin);
+    ASSERT_NE(nullptr, twoPairs.Get());
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, odd->Equals(twoPairs, same));
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, odd->Clear());
+}
