@@ -2656,9 +2656,19 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 `E_ILLEGAL_ARGUMENT_EXCEPTION`（真值表里写成 `!IllegalArgumentException`）；
 其余拒绝都是 `E_NUMBER_FORMAT_EXCEPTION`。
 
-变异 4 组全红（`/home/xilong/hd8t/tmp/mut69.py`）：`CompareUnsigned` 按有符号比、
+变异 5 组全红（`/home/xilong/hd8t/tmp/mut69.py`）：`CompareUnsigned` 按有符号比、
 `DivideUnsigned` 用有符号除、除数为 0 不拒、`ParseUnsignedLong` 的上界取成
-`0x7FFF…`（于是 `18446744073709551615` 被拒）。
+`0x7FFF…`（于是 `18446744073709551615` 被拒）、以及**把除数为 0 的码换回
+`E_ILLEGAL_ARGUMENT_EXCEPTION`**。
+
+**一处自我更正（值得记住）**：第一版把「除数为 0」答成
+`E_ILLEGAL_ARGUMENT_EXCEPTION`，理由是「java 的 ArithmeticException 本库没有对应码」——
+**根本没查**。本库有 `E_ARITHMETIC_EXCEPTION`（`core/Exceptions.cdl:29`），
+`BigDecimal::Divide`、`BigInteger`、`CMath::FloorDiv` 都用它。改成它之后又把用例里
+「不是 NumberFormat 就写成 !ArithmeticException」的写法收紧成「按码分别写名字，其它
+写出 ECode 数值」，否则答错成 IAE 照样绿 —— 补的那一组变异正是「换回 IAE」，
+现在会红。**「自己人不一致」这条线索这次是被我自己漏掉的：加新 API 之前先 grep
+一遍同族已有的码。**
 
 ## 7. 尚未迁移的原因（按大类）
 
@@ -2689,8 +2699,10 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    （`core/LongClass.cdl`）上，实现在 `CInteger.cpp`/`CLong.cpp`，解析共用
    `StringUtils::ParseUnsignedInteger/ParseUnsignedLong`，一条 49 行的逐条对照
    见 §6.20（全部与 java 相同）。两处行为要先说清楚：
-   - **除数为 0 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`**（java 抛
-     `ArithmeticException`，本库没有这个码，这一条写进了契约注释）；
+   - **除数为 0 答 `E_ARITHMETIC_EXCEPTION`**（java 抛 `ArithmeticException`；
+     这个码本库本来就有，`BigDecimal::Divide`、`BigInteger` 的三处除法、
+     `CMath::FloorDiv` 都用它 —— 我第一版误写成「本库没有这个码」而答了
+     `E_ILLEGAL_ARGUMENT_EXCEPTION`，见 §6.20 末尾那条更正）；
    - **只认前导 `+`**：`parseUnsignedInt("-1")` 与 `parseUnsignedInt("4294967296")`
      都是 `E_NUMBER_FORMAT_EXCEPTION`，与 java 一样。
    仍缺：`getInteger`/`getLong`（它们读系统属性，COMO 没有属性表，无从照搬）。
