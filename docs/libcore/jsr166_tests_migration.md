@@ -147,7 +147,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
 | LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
 | ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
-| PhaserTest.java | 38 | `CPhaser` | 16（13 → 16） | 32 | 已迁移并通过（中断前后那 4 条、回合数回绕、带时间等待被打断这 6 条只有既有用例守着一部分） |
+| PhaserTest.java | 38 | `CPhaser` | 17（13 → 17） | 37 | 已迁移并通过（中断前后那 4 条与带时间等待被打断那条 2026-10-24 补上，并抓到一处「时间不是正数时先看时间」的缺陷，见 §6.33；回合数回绕要走上 21 亿轮，不做） |
 | SemaphoreTest.java | 40 distinct（88 处定义） | `CSemaphore` | 15（8 → 15） | 40 条全部有归属（23 点名 + 17 变体，变体都由 5 个用例覆盖） | 已迁移（见 §4.14；28 条多线程场景 2026-10-24 按公平/不公平各问一遍，并抓到一处「先问中断」的缺陷，见 §6.32） |
 | CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
@@ -172,12 +172,12 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51（28 → 51） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
 | ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
 | 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **309** | **754** |
+| **合计** | **3398** | | **310** | **754** |
 
 （合计这一行按表格逐行重算：1439 个方法分在 39 个有名有姓的文件里，
 其余 54 个文件 1959 个方法。已迁移一列此前写的是 983，与逐行相加的 689 对不上；
 2026-10-24 又按逐行核了一遍三处账目（并发双端队列 +1、交接队列 +7、延迟队列 +3），
-从 743 变成 754，用例从 304 变成 309（其中 4 条是交接/延迟队列的新例子，1 条是信号量的），
+从 743 变成 754，用例从 304 变成 310（其中 4 条是交接/延迟队列的新例子，1 条是信号量的，1 条是相位的），
 仍以逐行为准。54 个「其余」文件里有 14 个
 自己一条测试方法都没有，是变体子类（`ArrayBlockingQueueFairTest` 一类）与公共基类
 `JSR166TestCase`。）
@@ -462,7 +462,7 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
 取出它的 `SyncObject` 再 `Lock`/`Unlock`。既有的那条「不持锁的等待被拒」也是拿
 `CTimeUnit` 当对象问的，它不崩是因为还没等到就被拒了。
 
-### 4.13 `PhaserTest.java`（38 → 迁 32，另有 6 条只有既有用例守着一部分）
+### 4.13 `PhaserTest.java`（38 → 迁 37，回合数回绕那 1 条不做）
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/Ph38.java` → `ph38.txt`，**196 行** spec
 （同一台机器的 JDK；Android 那份 `java/util/concurrent/Phaser.java` 一个
@@ -494,12 +494,19 @@ jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象�
   孩子的回合走完只是把父亲欠着的减一，全族一起走才算一轮；走掉最后一个
   会一路减到根；从最底下叫「结束」是全族一起结束。
 
-只有既有用例守着一部分的 6 条：`testAwaitAdvanceAfterInterrupt` /
-`testAwaitAdvanceBeforeInterrupt` / `testArriveAndAwaitAdvanceAfterInterrupt` /
-`testArriveAndAwaitAdvanceBeforeInterrupt`（「先被中断再调用」那两支这里没写，
-`arriveAndAwaitAdvance` 不被中断打断这一支既有 `WhatAnInterruptDoesNotEnd` 守着）、
-`testPhaseIncrement1` 的回绕（要走上 21 亿轮）、
-`testAwaitAdvanceInterruptibly_interruptible` 里带时间的那一半。
+**2026-10-24 把那 6 条里的 5 条补上了**（`testPhaseIncrement1` 的回绕仍在外面：要真的
+走上 21 亿轮，不做）。新用例
+`AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` 把三件事一次问完：
+
+| 问的是 | 真值（`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`、`P67.java`、`P67b.java`） |
+|---|---|
+| 中断已经站着、要等的这一轮正是当下这一轮：两种「可被打断的等」（带时间与不带时间） | 答 `InterruptedException`，标志被这次回答用掉，相位与人数都不动（`testAwaitAdvanceInterruptibly_interruptible` 的「先中断再调用」那一半） |
+| 中断已经站着、问的是**不可打断**的等（`awaitAdvance` / `arriveAndAwaitAdvance`） | 照旧等下去，答开始的那一轮，**中断标志仍站着**（`testAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`、`testArriveAndAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`） |
+| 问的那一轮已经过去 / 这一族已经结束 | **不问中断**，立刻答当下的相位（结束之后答 `Integer.MIN_VALUE`），标志仍站着 |
+| 时间是 0 或负数、且中断已经站着 | 答 `InterruptedException` 而**不是** `TimeoutException` —— 这一格改前是错的，见 §6.33 |
+
+`testAwaitAdvanceInterruptibly_interruptible` 里带时间的那个入口（`awaitAdvanceInterruptibly(phase, time, unit)`）
+的「先中断」与「时间不是正数」的先后，就是这一批抓到的那处缺陷。
 
 **没有抓到缺陷**：196 行逐条相同。变异 7 组，全部转红
 （`/home/xilong/hd8t/tmp/mut38.py`，每组 `make -j16 libcore` 后单跑这两个用例）：
@@ -2331,6 +2338,29 @@ if (interruptible && Thread::Interrupted()) {
 减掉」—— 后者由 `AThreadThatWaitsForAPermitIsCounted` 抓（那条也扩成公平/不公平各一遍、
 两个等待者 2 → 1 → 0）。
 
+### 6.33 这一轮：`CPhaser` 的带时间等待把「时间不是正数」问在了中断之前
+
+`Phaser::WaitForTheNextRound` 的循环里先看 `once`（时间为 0）再问中断，而负数时间被
+调用处夹成 0（`nanos > 0 ? nanos : 0`），于是 `AwaitAdvanceInterruptibly(phase, 0 或负数, unit)`
+在**中断已经站着**时答的是 `TimeoutException`。java 先问中断：
+`awaitAdvanceInterruptibly` 的两个入口都是先进 `doWaitAdvance` 再判时间，所以答
+`InterruptedException`、标志被这次回答用掉。
+
+改法：把循环里那句 `if (interruptible && Thread::Interrupted())` 挪到 `once` 之前。
+
+真值（JDK 17，`/home/xilong/hd8t/tmp/jprobe/P67.java` 与 `P67b.java`）：中断站着时，
+0 / -5 / 1 毫秒三种都给 `InterruptedException` 且标志被清掉；**没有中断时** 0 与负数
+都立刻答 `TimeoutException`（0 ms 那次实测 18 ms 回来）。
+
+改前改后：新用例 `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` 的
+第 6、7 两格改前红（答 Timeout，标志没被清），改后 `testPhaser` 17/17。
+
+变异 3 组（`/home/xilong/hd8t/tmp/mut67.py`）：把中断挪回时间之后 → 红；把
+`interruptible &&` 摘掉（不可打断的等也被打断）→ 红；在循环**之前**加一次中断检查 →
+**绿**，后一组是等价变异：调用方在进 `WaitForTheNextRound` 之前已经用
+`if (now != phase)` 把「那一轮已经过去 / 这一族已经结束」的调用答掉了，所以循环之前
+那一次检查走不到。
+
 ## 7. 本轮自写、不是从 jsr166 搬来的用例
 
 三处，都写在源文件里并标了来源，不为凑数：
@@ -2846,3 +2876,42 @@ DelayQueue）是同一族：**先问哪一件事**。
 `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter`（四种等待者同时被唤醒 × 2）、
 `AThreadThatWaitsForAPermitIsCounted`（排队数 0 → 1 → 2 → 1 → 0 × 2，其中「1」是打断
 带走一个之后的数）。`testGetQueuedThreads*` 仍是 2 条不适用。
+
+
+**2026-10-24（这一轮：相位的那 6 条补齐 5 条，抓到一处「时间不是正数时先看时间」）**：
+改了 `libcore/src/como/util/concurrent/Phaser.cpp` 一处；`testPhaser` 16 → **17**。
+
+**缺陷**：带时间的那个入口把负数夹成 0（`nanos > 0 ? nanos : 0`），而
+`WaitForTheNextRound` 的循环里先看 `once`（时间为 0）再看中断 —— 于是「时间不是正数
++ 中断已经站着」那一次答的是 `TimeoutException`。java 先问中断：两个
+`awaitAdvanceInterruptibly` 入口都是先进 `doWaitAdvance` 再判时间，答
+`InterruptedException`，标志被这次回答用掉。改法是把循环里那句中断检查挪到 `once`
+之前。这条与信号量那处（§6.32）是同一族的第三次：**先问哪一件事**。
+
+**怎么发现**：这一轮是把 §4.13 里「只有既有用例守着一部分」的 6 条逐条对着 jsr166
+的问法核一遍。其中 `testAwaitAdvanceInterruptibly_interruptible` 是**两条线程一起问**：
+一条不带时间、一条带 `2*LONG_DELAY_MS`，而且每条都先「进门就带着中断」再「等的时候被
+打断」。对照到「进门就带着中断」那一半时，我把时间这一格也问了一遍（0 与 -5 毫秒），
+一问就红。
+
+**真值**（`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`、`P67.java`、`P67b.java`）：
+- 中断站着、要等的那一轮正是当下这一轮 → 两种可打断的等（带时间/不带时间）都 IE、
+  标志清掉、相位与人数不动；
+- 中断站着、不可打断的等（`awaitAdvance` / `arriveAndAwaitAdvance`）→ 照旧等，
+  答开始的那一轮，标志仍站着；
+- 那一轮已经过去 / 这一族已经结束 → **不问中断**，立刻答当下相位（结束答
+  `Integer.MIN_VALUE`），标志仍站着；
+- 时间为 0 或负数：**没有中断**时答 `TimeoutException`（0 ms 实测 18 ms 回来），
+  **有中断**时答 `InterruptedException`。
+
+**改前改后**：新用例 `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited`
+的第 6、7 两格改前红（答 Timeout、标志没被清），改后 17/17（三连）。
+
+**变异 3 组，2 红 1 等价**（`/home/xilong/hd8t/tmp/mut67.py`）：把中断挪回时间之后 →
+红；摘掉 `interruptible &&`（不可打断的等也被打断）→ 红；**在循环之前加一次中断检查
+→ 绿，是等价变异** —— 调用方在进 `WaitForTheNextRound` 之前已经用 `if (now != phase)`
+把「那一轮已经过去 / 这一族已经结束」的调用答掉了，循环之前那一次检查走不到。
+「变异不转红先想有没有可观察的差别」这条老规矩，这一格是新的例子。
+
+**账目**：§4.13 的 6 条里补上 5 条（中断前后 4 条 + 带时间等待被打断），只剩
+`testPhaseIncrement1` 的回绕不做（要走上 21 亿轮）；38 条于是 **37 迁 + 1 不做**。
