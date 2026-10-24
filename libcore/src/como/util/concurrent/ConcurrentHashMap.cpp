@@ -1272,6 +1272,40 @@ static inline void PutTheSlot(
             reinterpret_cast<int64_t>(value));
 }
 
+/**
+ * The next table, and only one that was really this map's: the count of writes
+ * is read before and after the copy, the same way ReadTheMapTable() does it for
+ * the table (see mTableSeq).
+ */
+Array<ConcurrentHashMap::Node*> ConcurrentHashMap::ReadTheNextTable()
+{
+    for (Integer taken = 0; taken < 64; taken++) {
+        Integer before = GET_INT(this, mNextSeq);
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (0 != (before & 1)) {
+            continue;
+        }
+        Array<Node*> answer;
+        VOLATILE_GET(answer, mNextTable);
+        como::core::QuasiAtomic::ThreadFenceAcquire();
+        if (before == GET_INT(this, mNextSeq)) {
+            return answer;
+        }
+    }
+    Array<Node*> answer;
+    VOLATILE_GET(answer, mNextTable);
+    return answer;
+}
+
+/** Puts the next table in place, with the count of writes kept around it. */
+void ConcurrentHashMap::PutTheNextTableIn(
+    /* [in] */ const Array<Node*>& fresh)
+{
+    GET_AND_ADD_INT(this, mNextSeq, 1);
+    PutTableIn(mNextTable, fresh);
+    GET_AND_ADD_INT(this, mNextSeq, 1);
+}
+
 AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TabAt(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Integer i)
@@ -1382,7 +1416,7 @@ ConcurrentHashMap::~ConcurrentHashMap()
      */
     ++gLegitTableDrop;
     PutTheMapTableIn(Array<Node*>::Null());
-    PutTableIn(mNextTable, Array<Node*>::Null());
+    PutTheNextTableIn(Array<Node*>::Null());
     --gLegitTableDrop;
 #endif
 }
@@ -2096,7 +2130,7 @@ void ConcurrentHashMap::AddCount(
             if (sc < 0) {
                 Integer transferIndex;
                 if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
-                    sc == rs + MAX_RESIZERS || (GiveTheTableBack(nt), nt = ReadTheTable(mNextTable), nt.IsNull()) ||
+                    sc == rs + MAX_RESIZERS || (GiveTheTableBack(nt), nt = ReadTheNextTable(), nt.IsNull()) ||
                     (VOLATILE_GET_INLINE(transferIndex, mTransferIndex), transferIndex <= 0)) {
                     break;
                 }
@@ -2120,7 +2154,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::HelpTransfer(
     if (!tab.IsNull() && nullptr != f->Probe(IID_ForwardingNode) &&
         (nextTab = ReadTheNextTableOf((ForwardingNode*)f), !nextTab.IsNull())) {
         Integer rs = ResizeStamp(tab.GetLength());
-        while (VOLATILE_EQUALS(nextTab.Get(), mNextTable) && VOLATILE_EQUALS(mTable, tab) &&
+        while ((nextTab.Get() == ReadTheNextTable()) && VOLATILE_EQUALS(mTable, tab) &&
                ((sc = GET_INT(this, mSizeCtl)), sc < 0)) {
             Integer transferIndex;
             if ((((UInteger)sc) >> RESIZE_STAMP_SHIFT) != rs || sc == rs + 1 ||
@@ -2196,7 +2230,7 @@ void ConcurrentHashMap::Transfer(
         NoteTableEvent(BufferOf(nt.Get()), "alloc-resize");
 #endif
         nextTab = &nt.Get();
-        PutTableIn(mNextTable, nt);
+        PutTheNextTableIn(nt);
         VOLATILE_SET(mTransferIndex, n);
     }
     Integer nextn = nextTab->GetLength();
@@ -2228,7 +2262,7 @@ void ConcurrentHashMap::Transfer(
         if (i < 0 || i >= n || i + n >= nextn) {
             Integer sc;
             if (finishing) {
-                PutTableIn(mNextTable, Array<Node*>::Null());
+                PutTheNextTableIn(Array<Node*>::Null());
                 PutTheMapTableIn(*nextTab);
                 como::core::QuasiAtomic::ThreadFenceRelease();
                 PUT_INT(this, mSizeCtl, (n << 1) - (((UInteger)n) >> 1));

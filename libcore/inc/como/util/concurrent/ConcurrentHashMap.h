@@ -1017,6 +1017,19 @@ private:
     VOLATILE Array<Node*> mNextTable;
 
     /**
+     * The count of writes of mNextTable, as mTableSeq is for the table: it is
+     * made once at the start of a resize and cleared once at the end, and a
+     * thread that reads it while either is happening was reading two halves of
+     * two different arrays.
+     */
+    Integer mNextSeq;
+
+    Array<Node*> ReadTheNextTable();
+
+    void PutTheNextTableIn(
+        /* [in] */ const Array<Node*>& fresh);
+
+    /**
      * Base counter value, used mainly when there is no contention,
      * but also as a fallback during table initialization
      * races. Updated via CAS.

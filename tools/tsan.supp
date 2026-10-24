@@ -85,3 +85,7 @@ race:como::util::concurrent::ConcurrentHashMap::PutTheMapTableIn
 # The same, for the counter cells (mCellsSeq): another seqlock, same reason.
 race:como::util::concurrent::ConcurrentHashMap::ReadTheCells
 race:como::util::concurrent::ConcurrentHashMap::PutTheCellsIn
+# And for the next table (mNextSeq): the same seqlock, read by helpers and by
+# Transfer while the resize makes it and clears it.
+race:como::util::concurrent::ConcurrentHashMap::ReadTheNextTable
+race:como::util::concurrent::ConcurrentHashMap::PutTheNextTableIn
