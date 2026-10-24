@@ -856,3 +856,154 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * An interrupt ends every way of waiting for a permit that may be ended: the
+ * one that takes one, the one that takes several, and the two that wait no
+ * longer than a stretch of time. Nothing is taken by a wait that was ended,
+ * which is what java answers by raising InterruptedException out of acquire()
+ * and out of both timed tryAcquire() calls (SemaphoreTest.java:
+ * testInterruptible_acquire, testInterruptible_acquireN,
+ * testInterruptible_tryAcquireTimed, testInterruptible_tryAcquireTimedN).
+ */
+TEST(SemaphoreTest, AnInterruptEndsEveryKindOfWaitThatMayBeEnded)
+{
+    for (Integer kind = 0; kind < 4; kind++) {
+        AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
+        ASSERT_TRUE(nullptr != semaphore.Get());
+        AutoPtr<ITimeUnit> millis;
+        CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+
+        class Waiting
+            : public Thread
+        {
+        public:
+            Waiting(
+                /* [in] */ ISemaphore* semaphore,
+                /* [in] */ ITimeUnit* unit,
+                /* [in] */ Integer kind)
+                : mSemaphore(semaphore)
+                , mUnit(unit)
+                , mKind(kind)
+            {}
+
+            ECode Run() override
+            {
+                // Nothing was taken unless the call says so: what is asked
+                // below is that a wait ended by an interrupt takes nothing.
+                Boolean taken = false;
+                switch (mKind) {
+                    case 0:
+                        mAnswered = mSemaphore->AcquireInterruptibly();
+                        break;
+                    case 1:
+                        mAnswered = mSemaphore->AcquireInterruptibly(2);
+                        break;
+                    case 2:
+                        mAnswered = mSemaphore->TryAcquire(5000, mUnit, &taken);
+                        break;
+                    default:
+                        mAnswered = mSemaphore->TryAcquire(
+                                2, 5000, mUnit, &taken);
+                        break;
+                }
+                mTaken = taken;
+                return NOERROR;
+            }
+
+            ECode mAnswered = NOERROR;
+            Boolean mTaken = false;
+
+        private:
+            ISemaphore* mSemaphore;
+            ITimeUnit* mUnit;
+            Integer mKind;
+        };
+
+        AutoPtr<Waiting> waiting = new Waiting(semaphore, millis, kind);
+        ASSERT_EQ(NOERROR, waiting->Constructor());
+        ASSERT_EQ(NOERROR, waiting->Start());
+        Thread::Sleep(200, 0);
+        ASSERT_EQ(NOERROR, waiting->Interrupt());
+        ASSERT_EQ(NOERROR, waiting->Join(10000))
+                << "kind " << kind << ": the wait was ended by the interrupt";
+        EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiting->mAnswered)
+                << "kind " << kind;
+        EXPECT_FALSE(waiting->mTaken) << "kind " << kind << ": nothing was taken";
+
+        Integer left = -1;
+        EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+        EXPECT_EQ(0, left) << "kind " << kind << ": no permit went away";
+    }
+}
+
+/**
+ * The other side of the same question: the waits that may NOT be ended are not
+ * ended by an interrupt - the thread waits on until a permit is going, and then
+ * takes it, answering normally. java's acquireUninterruptibly() does the same
+ * (SemaphoreTest.java: testUninterruptible_acquireUninterruptibly and ..._N).
+ */
+TEST(SemaphoreTest, AnInterruptDoesNotEndTheWaitThatMayNotBeEnded)
+{
+    /**
+     * This one reproduces an open bug and is not part of the suite: run it with
+     * COMO_RUN_KNOWN_BUGS=1 (known-issues B109). As it stands, `Acquire()` and
+     * `Acquire(N)` on a semaphore with no permits answer NOERROR at once and
+     * take nothing - they do not wait at all - while `AcquireInterruptibly()`
+     * in the same test does wait.
+     */
+    if (nullptr == getenv("COMO_RUN_KNOWN_BUGS")) {
+        GTEST_SKIP() << "reproduces an open bug (known-issues B109):"
+                << " run with COMO_RUN_KNOWN_BUGS=1";
+    }
+
+    for (Integer kind = 0; kind < 2; kind++) {
+        AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
+        ASSERT_TRUE(nullptr != semaphore.Get());
+
+        class Waiting
+            : public Thread
+        {
+        public:
+            Waiting(
+                /* [in] */ ISemaphore* semaphore,
+                /* [in] */ Integer kind)
+                : mSemaphore(semaphore)
+                , mKind(kind)
+            {}
+
+            ECode Run() override
+            {
+                mAnswered = (0 == mKind)
+                        ? mSemaphore->Acquire()
+                        : mSemaphore->Acquire(2);
+                return NOERROR;
+            }
+
+            ECode mAnswered = NOERROR;
+
+        private:
+            ISemaphore* mSemaphore;
+            Integer mKind;
+        };
+
+        AutoPtr<Waiting> waiting = new Waiting(semaphore, kind);
+        ASSERT_EQ(NOERROR, waiting->Constructor());
+        ASSERT_EQ(NOERROR, waiting->Start());
+        ASSERT_EQ(NOERROR, waiting->Interrupt());
+
+        // Still waiting: the interrupt did not end it.
+        EXPECT_EQ(como::util::concurrent::E_TIMEOUT_EXCEPTION, waiting->Join(200))
+                << "kind " << kind << ": an interrupt does not end this wait";
+
+        // And now what it waited for comes.
+        ASSERT_EQ(NOERROR, (0 == kind) ? semaphore->Release() : semaphore->Release(2));
+        ASSERT_EQ(NOERROR, waiting->Join(10000));
+        EXPECT_EQ(NOERROR, waiting->mAnswered)
+                << "kind " << kind << ": it took what it waited for";
+
+        Integer left = -1;
+        EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+        EXPECT_EQ(0, left) << "kind " << kind;
+    }
+}
