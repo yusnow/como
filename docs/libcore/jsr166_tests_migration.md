@@ -133,9 +133,9 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
 |---|---:|---|---:|---:|---|
 | ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 36（17 → 36） | 35 | 已迁移并通过（3 例不适用） |
-| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 56 | 已迁移并通过（3 例不适用） |
-| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 15（13 → 15） | 43 | 已迁移并通过（4 例不适用；交接者不算等待的消费者那一条 2026-10-24 补上） |
-| DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
+| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 57 | 已迁移并通过（5 例不适用） |
+| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 17（13 → 17） | 50 | 已迁移并通过（6 例不适用；交接者不算等待的消费者、一边放一边倒、取走再放回这 3 条 2026-10-24 补上） |
+| DelayQueueTest.java | 45 | `CDelayQueue` | 19（15 → 19） | 42 | 已迁移并通过（3 例不适用；AddAll 的四张脸与一边放一边倒这 4 条 2026-10-24 补上） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
 | TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
@@ -172,13 +172,14 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51（28 → 51） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
 | ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
 | 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **304** | **743** |
+| **合计** | **3398** | | **308** | **754** |
 
-（合计这一行本轮按表格逐行重算过：1439 个方法分在 39 个有名有姓的文件里，
-其余 54 个文件 1959 个方法；已迁移一列此前写的是 983，与逐行相加的 689 对不上 ——
-本轮加上新迁的 54 条（`ThreadPoolExecutorTest` 50 + `ExecutorsTest` 4）后是 743，
-以逐行为准。54 个「其余」文件里有 14 个自己一条测试方法都没有，是变体子类
-（`ArrayBlockingQueueFairTest` 一类）与公共基类 `JSR166TestCase`。）
+（合计这一行按表格逐行重算：1439 个方法分在 39 个有名有姓的文件里，
+其余 54 个文件 1959 个方法。已迁移一列此前写的是 983，与逐行相加的 689 对不上；
+2026-10-24 又按逐行核了一遍三处账目（并发双端队列 +1、交接队列 +7、延迟队列 +3），
+从 743 变成 754，用例从 304 变成 308，仍以逐行为准。54 个「其余」文件里有 14 个
+自己一条测试方法都没有，是变体子类（`ArrayBlockingQueueFairTest` 一类）与公共基类
+`JSR166TestCase`。）
 
 「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
 COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
@@ -249,17 +250,18 @@ COMO 的 `IThreadLocal` 契约里「没设过值的线程答空句柄」，没�
 可迁的 `testRemove` 在既有的 `test/libcore/como/core/threadlocal/main.cpp`
 里已经由 `ThreadLocalTest.TestRemove` 守住，本轮没有重复写。
 
-### 4.6 `ConcurrentLinkedDequeTest.java`（62 → 迁 56，不适用 3，未覆盖 3）
+### 4.6 `ConcurrentLinkedDequeTest.java`（62 → 迁 57，不适用 5）
 
-不适用：`testToArray_NullArg`、`testToArray1_BadArg`（都要 `toArray(T[])`，这个
-deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个缺口）、
-`testSerialization`（COMO 这一族没有序列化）。
-
-未覆盖：`testConstructor5`（集合里**掺着**空元素——这里在构造时逐个查，答的也是
-`E_NULL_POINTER_EXCEPTION`，但没为「掺着」单写一例）、`testWeaklyConsistentIteration`
+不适用：`testToArray_NullArg`、`testToArray1_BadArg`、`testToArray2`（都要
+`toArray(T[])`，这个 deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个
+缺口）、`testSerialization`（COMO 这一族没有序列化）、`testWeaklyConsistentIteration`
 （这里走的是「要迭代器那一刻的整份拷贝」，比 java 的弱一致性更强，写不出「走着走着
-看见新加的」那一支）、`testToArray2` 的一半（它要的是 `toArray(new Object[0])`，
-这里只能按接口要）。
+看见新加的」那一支）。
+
+`testConstructor5`（集合里**掺着**一个空元素）2026-10-24 重核：真值表里
+`nc:1,z;sz` 那一行问的正是这件事，答 `!NullPointerException`，与 java 相同 ——
+此前把它记成「未覆盖」是账目没对到表上。于是这一类的 62 条到此全部有归属：
+**57 迁 + 5 不适用**。
 
 12 例自写（`/home/xilong/hd8t/tmp/jprobe/St3.java` 与 `St4.java` 上先跑过 JDK）：
 空的时候各答什么、两端的顺序、空句柄一律被拒、按「等于什么」取走（`Remove(obj)`
@@ -291,17 +293,24 @@ java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentL
 换一头之后顺序正好没变。补了 8 行（「先按一头放两个、再用 `o:` 放」这一类）才转红。
 **凡是「两个叫法其实是同一件事」的地方，表里都要有把它们摆在一起的几行。**
 
-### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 43，不适用 4，未覆盖 9）
+### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 50，不适用 6）
 
-不适用：`testSerialization`（COMO 这一族没有序列化）、`testToArray1_BadArg`
-（要 `toArray(T[])`，这个队列只按自己造的数组回答）、`testOfferInExecutor` 与
-`testPollInExecutor`（这棵树没有 Executor）。
+不适用：`testSerialization`（COMO 这一族没有序列化）、`testToArray1_BadArg` 与
+`testToArray2`（要 `toArray(T[])`，这个队列只按自己造的数组回答）、
+`testOfferInExecutor` 与 `testPollInExecutor`（这棵树没有 Executor）、
+`testWeaklyConsistentIteration`（这里走一遍是「要迭代器那一刻的整份拷贝」，比 java
+的弱一致性更强，写不出「走着走着看见新加的」那一支）。
 
-未覆盖：`testRemoveElementAndAdd`、`testDrainToWithActivePut`（一边放一边倒）、
-构造器与迭代器的几种组合。（`testAddAllSelf` 已由 §6.25 那张真值表的
-`n;a:1;ads;ta;sz` 一行覆盖。）
-`testWeaklyConsistentIteration` 的严格形态写不出来：这里走一遍是「要迭代器那一刻的
-整份拷贝」，比 java 的弱一致性更强。
+2026-10-24 重核账目：此前记的 9 条「未覆盖」里，**构造器五种与迭代器四种其实都由真值表
+问到了** —— `n` 与 `nc:` 的五行问构造器（默认 / 有物 / 空 / 不在 / 掺着空），
+`n;a:1;a:2;a:3;it;ta` 问走一遍的次序，`ir` 问「把刚交出来的那个取走，剩 2 3」，
+`iw` 问「连着取两次答 `!IllegalStateException`」，空表上的 `ir` 答
+`!NoSuchElementException`。真正没问到的只剩两条，都补了用例：
+
+| 用例（`testLinkedTransferQueue`） | 覆盖 |
+|---|---|
+| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` —— 一边放一边倒：开倒时在队里的三个按原次序出来，倒完之后「剩的 + 倒出的」恰是放进去的总数，一个不丢 |
+| `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain` | `testRemoveElementAndAdd` —— 按相等取走一个、再取走另一个（队空），再放进去的仍按次序出来 |
 
 14 例自写（`/home/xilong/hd8t/tmp/jprobe/St5.java`、St6.java、St7.java 上先跑过
 JDK）：空的时候各答什么、放进去从不等（无界，一万次照收）、空句柄一律被拒（但
@@ -313,13 +322,22 @@ JDK）：空的时候各答什么、放进去从不等（无界，一万次照�
 等与不等、一次倒进另一个集合、以及四条线程同时交 8000 个（一个不丢、一个不重
 复）。
 
-### 4.8 `DelayQueueTest.java`（45 → 迁 39，不适用 3，未覆盖 3）
+### 4.8 `DelayQueueTest.java`（45 → 迁 42，不适用 3）
 
 不适用：`testToArray2`、`testToArray1_BadArg`（都要 `toArray(T[])`，这个队列只按
 自己造的数组回答）、`testPollInExecutor`（这棵树没有 Executor）。
 
-未覆盖：`testAddAllSelf`（把队列自己加进自己）、`testDrainToWithActivePut`（一边
-放一边倒）、构造器那几个组合里没单写的两支。
+2026-10-24 重核账目：此前记的 3 条「未覆盖」里，「构造器那几个组合」其实在
+`SomethingThatDoesNotSayWhenItComesDue` 里全都问过了（集合不在 / 掺着空元素 /
+掺着不会说到期的），只剩 `testAddAllSelf` 与 `testDrainToWithActivePut` 两条，连同
+同一族的两条 `AddAll` 一起补了两个用例：
+
+| 用例（`testDelayQueue`） | 覆盖 |
+|---|---|
+| `WhatAddingAGatheringOfThemDoes` | `testAddAllSelf`（自己加自己答 `!IllegalArgumentException`，一个不动）、`testAddAll3`（集合里掺着空元素答 `!NullPointerException`，什么都没进去）、`testAddAll5`（空集合答 false；有物的整批进去，按到期先后出来） |
+| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` —— 一边放一边倒：开倒时在队里的三个按原次序出来，倒完之后「剩的 + 倒出的」恰是放进去的总数 |
+
+于是这一类的 45 条到此全部有归属：**42 迁 + 3 不适用**。
 
 15 例自写（`/home/xilong/hd8t/tmp/jprobe/St8.java` 上先跑过 JDK）：空的时候各答
 什么（Take 不问 —— 它会等到永远）、放进去了但还没到期的**也在里头**、Peek 答下一
@@ -2711,3 +2729,46 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 **留下的是方法，不是用例**：以后每加一个类，先问「这条契约的反面有没有用例」——
 **中断之后东西还在不在**、**说不算的东西会不会被算进去**、**该答 false 的时候会不会答 true**、
 **到期/边界那一侧**。这三轮的三次收获都出自这四个问法。
+
+
+**2026-10-24（这一轮：把三处「未覆盖」的账目核到表上，并补上真正没问到的四条）**：
+没有改动 libcore；`testLinkedTransferQueue` 15 → **17**、`testDelayQueue` 17 → **19**。
+
+**怎么核的**：不看「用例有多少」，逐个 jsr166 方法名去问「这一边有没有一处问它」。
+三处账目（并发双端队列 3、交接队列 9、延迟队列 3）里，**大部分是记错了**：
+
+- 并发双端队列的 `testConstructor5`（集合里掺着一个空元素）由真值表的 `nc:1,z;sz`
+  一行问着；`testToArray2` 与 `testWeaklyConsistentIteration` 是结构上做不到
+  （要 `toArray(T[])`；这里的走法是整份拷贝，比弱一致性更强）。62 条于是
+  **57 迁 + 5 不适用**。
+- 交接队列那 9 条里，构造器五种与迭代器四种都由真值表问着（`n` / `nc:` 五行、
+  `it` / `ir` / `iw` 三行）。只剩 `testDrainToWithActivePut` 与
+  `testRemoveElementAndAdd`，补了两个用例。56 条 **50 迁 + 6 不适用**。
+- 延迟队列那 3 条里，「构造器那几个组合」在 `SomethingThatDoesNotSayWhenItComesDue`
+  里已经问过（集合不在 / 掺着空元素 / 掺着不会说到期的）。补的两个用例覆盖
+  `testAddAllSelf` / `testAddAll3` / `testAddAll5` 与 `testDrainToWithActivePut`。
+  45 条 **42 迁 + 3 不适用**。
+
+**新用例问的是什么**：
+
+- `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn`（两个类各一条）：一边放一边倒。
+  判据是两条 —— 开倒时在队里的三个按原次序出来（倒的是队头），倒完之后
+  「剩的 + 倒出的」恰是放进去的总数（一个不丢）。单线程表问不到这一半，因为
+  `drainTo` 只对「这一刻有什么」说话。
+- `WhatAddingAGatheringOfThemDoes`（延迟队列）：`addAll` 的四张脸 —— 自己加自己
+  答 `!IllegalArgumentException` 且一个不动、空集合答 false、掺着空元素答
+  `!NullPointerException` 且什么都没进去、有物的整批进去并按到期先后出来。
+- `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain`（交接队列）：按相等取走一个、
+  再取走另一个（队空），再放进去的仍按次序出来。
+
+**真值先在 JDK 上取**（`/home/xilong/hd8t/tmp/jprobe/LTQ66.java`、`DQ66.java`）：
+`DelayQueue.addAll(self)` 答 `IllegalArgumentException` 且 size 不动（原来那两条还在）；
+`LinkedTransferQueue(Collection)` 保持集合的次序、`toString` 是 `[v0, v1, ...]`、
+`remainingCapacity` 恒 2147483647；`drainTo(list)` 至少把开倒时的那几个倒出来。
+
+**变异 3 组全红**（`/home/xilong/hd8t/tmp/mut79.py`）：`AbstractQueue::AddAll` 不再拒自己
+（红在 `!IllegalArgumentException` 上）、`DelayQueue::DrainTo` 一个不倒、
+`LinkedTransferQueue::DrainTo` 一个不倒（后两组红在「倒出的个数」与「倒出的次序」上）。
+**脚本自己踩的坑**：判红不能只看 `[  PASSED  ]` 在不在 —— 一条都没过时 gtest 打的是
+`[  PASSED  ] 0 tests.`，第一版因此把两组「全红」读成 GREEN；要取
+`[  PASSED  ] N` 里的 N，并同时断言没有 `[  FAILED  ]`。
