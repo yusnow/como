@@ -153,7 +153,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
 | ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 20（13 → 20） | 41 对位 / 7 不适用（48 条全部有归属） | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 16（9 → 16） | 46 对位（37 + 9）/ 14 不适用 / 11 待写 | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
+| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 17（9 → 17） | 49 对位（37 + 12）/ 17 不适用 / 5 待写 | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
@@ -690,8 +690,8 @@ java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明�
 这一边的接口没有），所以 `GetWaitQueueLength` 三种拒绝、`HasWaiters` 三种拒绝、`HasQueuedThreadNPE`
 共 **7 条**不适用；再加上 `testReadLockToString`（`ToString` 那条已归不适用，它同理）。
 
-于是 71 条的最终归属：**46 对位 + 14 不适用 + 11 待写**（写锁 Condition 一族 9 条、写侧
-`TryLock` 的 `WhenReadLocked` 与 `_Interruptible` 2 条）。
+**再补一个用例（写锁的 Condition）**：`TheWriteLockRefusesToWaitAndHandsBackProperly` —— 不持写锁时 `Await()` 答 IMSE；持锁时带时限的 `Await` 等满后答「没被 signal」；`SignalAll` 能唤醒带时限的等待者并让它答「被 signal」。覆盖 `testAwait_IMSE`、`testAwait_Timeout`、`testSignalAll_awaitTimed` **3 条**；`AwaitUntil` 的那 3 条（`testAwaitUntil_Timeout`、`testInterruptible_awaitUntil`、`testSignalAll_awaitUntil`）因 `ICondition` 上没有 `AwaitUntil` 而改判**不适用**。
+于是 71 条的最终归属：**49 对位 + 17 不适用 + 5 待写**（`testAwaitLockCount`、`testInterruptible_awaitNanos`、`testInterruptible_awaitTimed`、`testWriteTryLockWhenReadLocked`、`testWriteTryLock_Interruptible`）。
 
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`，**75 行**，
