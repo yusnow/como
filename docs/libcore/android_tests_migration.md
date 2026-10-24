@@ -2999,12 +2999,12 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    条（`test_remove_eldest`、`test_removeEldestFromSameBucketAsNewEntry`、
    `test_clone_Mock`）全都靠覆写，因此都判了不适用。要覆盖只能从 C++ 侧派生一个子类
    直接测，属项目层面决定。
-5. **`HashMap` 的树化/反树化路径 0% 覆盖（本轮查到，未改）**：`TreeifyBin`
-   （`HashMap.cpp:449`）与 `TreeNode::RemoveTreeNode` 在现有测试里从未被执行 ——
-   要走到就得有「哈希相同但不相等」的键，而 COMO 的键类型（`CInteger`、
-   `CString`…）哈希都随值而变，测试侧造不出成树的桶。Android 那条
-   `test_removeLjava_lang_Object` 里 32768 项的同值替换再反序删除正是为此写的，本轮
-   只迁了它前半（交回旧值、null 键 vs `Integer(0)`），树化那半没迁，记在这里。
+5. ~~**`HashMap` 的树化/反树化路径 0% 覆盖**~~ —— **这条是错的，2026-10-24 实测推翻**。
+   树化不是「哈希相同」才会走：桶号是 `(哈希 ^ 哈希>>>16) & (表长-1)`，所以
+   `0、64、128、…` 这一族整数在表长 64 时**全落桶 0**，一样把那条链撑到八个。第三十七、
+   五十九批的 `testHashMap` / `testLinkedHashMap` 真值表里就有这样的用例（真值里那一对
+   挪到最前，正是树化那一次的记号）。**判据**：把 `HashMap.h` 的 `TREEIFY_THRESHOLD`
+   从 8 改成 1000000（等于关掉树化），`testHashMap` 立刻红；改回重编 61/61。
 
 6. **`Date` 的时刻都对上了，时区的**数据**有一处对不上（本轮查到，未改）**：亚洲/上海在
    1901 年之前，IANA 的时区数据给的是老当地时间 +08:05:43 ——
@@ -3025,13 +3025,12 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    不一定同一个；所以只记差别。受影响的是所有把时区写进文本的地方（`Date.toString`、
    `SimpleDateFormat` 的 `z`）。
 
-8. **`Date::Normalize` 里有同一形状的那一句（本轮查到，未改）**：`Date.cpp:808` 的
-   `ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime, cdate)` 与 §5.27 修掉的那句
-   是同一个形状 —— `cdate` 是 `AutoPtr`，C++ 挑的还是「另交一张新日期」那个重载，于是 java
-   那句「把 `cdate` 就地重算一遍」（`cal.getCalendarDate(fastTime, cdate)`）变成了「另造一张
-   （且带机器默认时区的）日期塞进局部变量，`mCdate` 留着旧字段」。**没有覆盖**：只有
-   「默认时区在运行中被改过」才走到那个分支（`tz != cdate.getZone()`），既有 testDate 15 例
-   一次都没进去过，所以本轮只记不改。
+8. ~~**`Date::Normalize` 里有同一形状的那一句**~~ —— **已经改过了，2026-10-24 核过**：
+   `Date.cpp:812` 现在是
+   `ICalendarSystem::Probe(cal)->GetCalendarDate(mFastTime, cdate.Get());`（交裸指针，
+   于是走「就地重算」那一支），上面还留着一段注释说明为什么。仍是同一个「没有覆盖」的
+   事实：只有「默认时区在运行中被改过」才走到那个分支（`tz != cdate.getZone()`），
+   既有 testDate 一次都没进去过。
 
 9. **`CGregorianCalendar` 有三处不是缺陷但真值机判不了（本轮，都只记）**：
    (1) `hashCode` —— Android 的 `Calendar` 与 `GregorianCalendar` 都没有按值重写它
