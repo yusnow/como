@@ -1178,6 +1178,20 @@ ThreadPoolZmqActor::ThreadPoolZmqActor()
         pthread_condattr_destroy(&condAttr);
     }
 
+    /**
+     * The list and the flag the manager is about to look at are made ready
+     * before there is a manager to look at them. They used to be made ready
+     * after the threads were created, which is a race with no lock in it and a
+     * worse one than a flag being read too early: the manager asks the list how
+     * big it is (see threadManager) while reserve() below may still be moving
+     * its storage, and reading a vector that is being reallocated is reading
+     * memory that may be gone. Measured with TSan: "Read of size 8 ...
+     * std::vector<...>::size() ... at ThreadPoolZmqActor.cpp:979 / Previous
+     * write ... by main thread" on this vector.
+     */
+    signal_ = false;
+    mWorkerList.reserve(ComoConfig::MAX_SIZE_WorkerList);
+
     pthread_attr_t threadAddr;
     pthread_attr_init(&threadAddr);
     pthread_attr_setdetachstate(&threadAddr, PTHREAD_CREATE_DETACHED);
@@ -1243,9 +1257,6 @@ ThreadPoolZmqActor::ThreadPoolZmqActor()
         ComoContext::gThreadsWorking[ComoContext::gThreadsWorkingNum++] =
                                                     pthread_id_HandleMessage[i];
     }
-
-    signal_ = false;
-    mWorkerList.reserve(ComoConfig::MAX_SIZE_WorkerList);
 
     sExitThreadNum = mThreadNum;
     sExitHandleMessage = pthread_id_HandleMessage;
