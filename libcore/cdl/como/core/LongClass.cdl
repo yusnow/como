@@ -348,6 +348,25 @@ interface Class
     ParseUnsignedLong(
         [in] String str,
         [out] Long& value);
+
+    /**
+     * Reads the system property named nm the way java.lang.Long.getLong does:
+     * the text is read with Decode, so "0x10" is sixteen, and a property that
+     * is not there, one whose text is not such a number, and a null name all
+     * answer nothing at all.
+     */
+    GetLong(
+        [in] String nm,
+        [out] como::core::ILong&& result);
+
+    /**
+     * As GetLong above, answering value when nothing was read, the way
+     * java.lang.Long.getLong(String, long) does.
+     */
+    GetLong(
+        [in] String nm,
+        [in] Long value,
+        [out] como::core::ILong&& result);
 }
 
 } // namespace LongStatic

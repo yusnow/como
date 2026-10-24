@@ -177,6 +177,15 @@ public:
         /* [in] */ const String& str,
         /* [out] */ Long& value) override;
 
+    ECode GetLong(
+        /* [in] */ const String& nm,
+        /* [out] */ AutoPtr<ILong>& result) override;
+
+    ECode GetLong(
+        /* [in] */ const String& nm,
+        /* [in] */ Long value,
+        /* [out] */ AutoPtr<ILong>& result) override;
+
 
     ECode Constructor(
         /* [in] */ Long value);

@@ -19,6 +19,7 @@
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
 #include "libcore.h"
+#include "como/core/System.h"
 #include <comoapi.h>
 #include <string>
 #include <vector>
@@ -1069,6 +1070,90 @@ TEST(IntegerTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
     };
     ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size())
             << "fewer answers came back than java was asked for";
+    for (size_t i = 0; i < got.size(); i++) {
+        EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
+    }
+}
+
+/**
+ * What is read of the system properties, against the answers of
+ * /home/xilong/hd8t/tmp/jprobe/G67.java: a property written the way a Java
+ * source writes a number is read with Decode (so "0x10" is sixteen and "010"
+ * is eight), one that is not there and one that is not such a number answer
+ * nothing at all, and so does a null name; the form that is given a default
+ * answers it when nothing was read.
+ */
+TEST(IntegerTest, WhatIsReadOfTheSystemPropertiesAsJavaDoes)
+{
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.plain"), String("42")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.hex"), String("0x10")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.oct"), String("010")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.hash"), String("#11")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.plus"), String("+7")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.minus"), String("-7")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.bad"), String("abc")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.space"), String(" 42")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.empty"), String("")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.big"), String("4294967296")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.longhex"), String("0xFFFFFFFFFFFFFFFF")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.longplain"), String("9223372036854775807")));
+
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    std::vector<std::string> got;
+    auto say = [&got](const char* tag, ECode code, const AutoPtr<IInteger>& value) {
+        if (NOERROR != code) {
+            got.push_back(std::string(tag) + "=!ECode " + std::to_string(code));
+        }
+        else if (nullptr == value.Get()) {
+            got.push_back(std::string(tag) + "=~");
+        }
+        else {
+            Integer number = -1;
+            EXPECT_EQ(NOERROR, value->IntegerValue(number));
+            got.push_back(std::string(tag) + "=" + std::to_string(number));
+        }
+    };
+
+    AutoPtr<IInteger> read;
+    say("plain", cls->GetInteger(String("t67.plain"), read), read);
+    say("hex", cls->GetInteger(String("t67.hex"), read), read);
+    say("oct", cls->GetInteger(String("t67.oct"), read), read);
+    say("hash", cls->GetInteger(String("t67.hash"), read), read);
+    say("plus", cls->GetInteger(String("t67.plus"), read), read);
+    say("minus", cls->GetInteger(String("t67.minus"), read), read);
+    say("bad", cls->GetInteger(String("t67.bad"), read), read);
+    say("space", cls->GetInteger(String("t67.space"), read), read);
+    say("empty", cls->GetInteger(String("t67.empty"), read), read);
+    say("big", cls->GetInteger(String("t67.big"), read), read);
+    say("absent", cls->GetInteger(String("t67.nothere"), read), read);
+    say("null-name", cls->GetInteger(String(), read), read);
+
+    say("plain-default", cls->GetInteger(String("t67.plain"), 5, read), read);
+    say("absent-default", cls->GetInteger(String("t67.nothere"), 5, read), read);
+    say("bad-default", cls->GetInteger(String("t67.bad"), 5, read), read);
+    say("hex-default", cls->GetInteger(String("t67.hex"), 5, read), read);
+
+    static const char* JDK[] = {
+        "plain=42",
+        "hex=16",
+        "oct=8",
+        "hash=17",
+        "plus=7",
+        "minus=-7",
+        "bad=~",
+        "space=~",
+        "empty=~",
+        "big=~",
+        "absent=~",
+        "null-name=~",
+        "plain-default=42",
+        "absent-default=5",
+        "bad-default=5",
+        "hex-default=16",
+    };
+    ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size());
     for (size_t i = 0; i < got.size(); i++) {
         EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
     }

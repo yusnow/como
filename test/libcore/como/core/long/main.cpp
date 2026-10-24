@@ -19,6 +19,7 @@
 #include "como.core.IComparable.h"
 #include "como.core.ILong.h"
 #include "libcore.h"
+#include "como/core/System.h"
 #include <comoapi.h>
 #include <string>
 #include <vector>
@@ -910,6 +911,67 @@ TEST(LongTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
     };
     ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size())
             << "fewer answers came back than java was asked for";
+    for (size_t i = 0; i < got.size(); i++) {
+        EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
+    }
+}
+
+/**
+ * The same questions of java.lang.Long.getLong, against the answers of
+ * /home/xilong/hd8t/tmp/jprobe/G67.java.
+ */
+TEST(LongTest, WhatIsReadOfTheSystemPropertiesAsJavaDoes)
+{
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.plain"), String("42")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.hex"), String("0x10")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.oct"), String("010")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.hash"), String("#11")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.plus"), String("+7")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.minus"), String("-7")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.bad"), String("abc")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.space"), String(" 42")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.empty"), String("")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.big"), String("4294967296")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.longhex"), String("0xFFFFFFFFFFFFFFFF")));
+    ASSERT_EQ(NOERROR, System::SetUnchangeableSystemProperty(String("t67.longplain"), String("9223372036854775807")));
+
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    std::vector<std::string> got;
+    auto say = [&got](const char* tag, ECode code, const AutoPtr<ILong>& value) {
+        if (NOERROR != code) {
+            got.push_back(std::string(tag) + "=!ECode " + std::to_string(code));
+        }
+        else if (nullptr == value.Get()) {
+            got.push_back(std::string(tag) + "=~");
+        }
+        else {
+            Long number = -1;
+            EXPECT_EQ(NOERROR, value->LongValue(number));
+            got.push_back(std::string(tag) + "=" + std::to_string(number));
+        }
+    };
+
+    AutoPtr<ILong> read;
+    say("l-plain", cls->GetLong(String("t67.longplain"), read), read);
+    say("l-plain-small", cls->GetLong(String("t67.plain"), read), read);
+    say("l-longhex", cls->GetLong(String("t67.longhex"), read), read);
+    say("l-bad", cls->GetLong(String("t67.bad"), read), read);
+    say("l-absent", cls->GetLong(String("t67.nothere"), read), read);
+    say("l-absent-default", cls->GetLong(String("t67.nothere"), 5LL, read), read);
+    say("l-bad-default", cls->GetLong(String("t67.bad"), 5LL, read), read);
+
+    static const char* JDK[] = {
+        "l-plain=9223372036854775807",
+        "l-plain-small=42",
+        "l-longhex=~",
+        "l-bad=~",
+        "l-absent=~",
+        "l-absent-default=5",
+        "l-bad-default=5",
+    };
+    ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size());
     for (size_t i = 0; i < got.size(); i++) {
         EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
     }

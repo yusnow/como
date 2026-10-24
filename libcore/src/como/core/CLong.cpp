@@ -17,6 +17,7 @@
 #include "como/core/CLong.h"
 #include "como/core/StringUtils.h"
 #include "innerdef.h"
+#include "como/core/System.h"
 #include "como/core/Math.h"
 
 using como::io::IID_ISerializable;
@@ -495,6 +496,44 @@ ECode CLong::ParseUnsignedLong(
     /* [out] */ Long& value)
 {
     return StringUtils::ParseUnsignedLong(str, value);
+}
+
+ECode CLong::GetLong(
+    /* [in] */ const String& nm,
+    /* [out] */ AutoPtr<ILong>& result)
+{
+    result = nullptr;
+
+    // As GetInteger of Integer does: a null name, a name that is not there and
+    // a text that is not a number all answer nothing, none of them is refused.
+    if (nm.IsNull()) {
+        return NOERROR;
+    }
+
+    String text;
+    if (FAILED(System::GetProperty(nm, text)) || text.IsNull()) {
+        return NOERROR;
+    }
+
+    AutoPtr<ILong> decoded;
+    if (FAILED(Decode(text, decoded)) || (nullptr == decoded.Get())) {
+        return NOERROR;
+    }
+
+    result = decoded;
+    return NOERROR;
+}
+
+ECode CLong::GetLong(
+    /* [in] */ const String& nm,
+    /* [in] */ Long value,
+    /* [out] */ AutoPtr<ILong>& result)
+{
+    FAIL_RETURN(GetLong(nm, result));
+    if (nullptr == result.Get()) {
+        return CLong::New(value, IID_ILong, (IInterface**)&result);
+    }
+    return NOERROR;
 }
 
 }  // namespace core

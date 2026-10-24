@@ -17,6 +17,7 @@
 #include "como/core/CInteger.h"
 #include "como/core/StringUtils.h"
 #include "innerdef.h"
+#include "como/core/System.h"
 
 using como::io::IID_ISerializable;
 
@@ -452,9 +453,10 @@ ECode CInteger::DivideUnsigned(
 {
     UInteger bottom = static_cast<UInteger>(divisor);
     if (0 == bottom) {
-        // java raises ArithmeticException("/ by zero"), which this library has
-        // no code for; the call cannot be answered, and that is what is said.
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // java raises ArithmeticException("/ by zero"), and this is the code
+        // the rest of the library answers a division by nothing with
+        // (BigDecimal::Divide, BigInteger, CMath::FloorDiv).
+        return E_ARITHMETIC_EXCEPTION;
     }
     result = static_cast<Integer>(static_cast<UInteger>(dividend) / bottom);
     return NOERROR;
@@ -467,7 +469,7 @@ ECode CInteger::RemainderUnsigned(
 {
     UInteger bottom = static_cast<UInteger>(divisor);
     if (0 == bottom) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return E_ARITHMETIC_EXCEPTION;
     }
     result = static_cast<Integer>(static_cast<UInteger>(dividend) % bottom);
     return NOERROR;
@@ -486,6 +488,48 @@ ECode CInteger::ParseUnsignedInt(
     /* [out] */ Integer& value)
 {
     return StringUtils::ParseUnsignedInteger(str, value);
+}
+
+ECode CInteger::GetInteger(
+    /* [in] */ const String& nm,
+    /* [out] */ AutoPtr<IInteger>& result)
+{
+    result = nullptr;
+
+    // java asks the property table with the name it was given, is refused for a
+    // null one as much as for a name that is not there, and swallows both: the
+    // answer is "nothing" either way.
+    if (nm.IsNull()) {
+        return NOERROR;
+    }
+
+    String text;
+    if (FAILED(System::GetProperty(nm, text)) || text.IsNull()) {
+        return NOERROR;
+    }
+
+    // What is written may be written the way a Java source writes a number -
+    // java reads it with decode - and a text that is not such a number is
+    // swallowed the same way, leaving the answer as "nothing".
+    AutoPtr<IInteger> decoded;
+    if (FAILED(Decode(text, decoded)) || (nullptr == decoded.Get())) {
+        return NOERROR;
+    }
+
+    result = decoded;
+    return NOERROR;
+}
+
+ECode CInteger::GetInteger(
+    /* [in] */ const String& nm,
+    /* [in] */ Integer value,
+    /* [out] */ AutoPtr<IInteger>& result)
+{
+    FAIL_RETURN(GetInteger(nm, result));
+    if (nullptr == result.Get()) {
+        return CInteger::New(value, IID_IInteger, (IInterface**)&result);
+    }
+    return NOERROR;
 }
 
 }  // namespace core

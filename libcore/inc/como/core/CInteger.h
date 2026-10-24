@@ -188,6 +188,15 @@ public:
         /* [in] */ const String& str,
         /* [out] */ Integer& value) override;
 
+    ECode GetInteger(
+        /* [in] */ const String& nm,
+        /* [out] */ AutoPtr<IInteger>& result) override;
+
+    ECode GetInteger(
+        /* [in] */ const String& nm,
+        /* [in] */ Integer value,
+        /* [out] */ AutoPtr<IInteger>& result) override;
+
     ECode ByteValue(
         /* [out] */ Byte& value) override;
 

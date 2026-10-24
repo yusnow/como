@@ -19,9 +19,14 @@ project(IntegerTest CXX)
 set(LIBCORE_COMO_CORE_INTEGER_SRC_DIR ${LIBCORE_COMO_CORE_SRC_DIR}/integer)
 set(LIBCORE_COMO_CORE_INTEGER_OBJ_DIR ${LIBCORE_COMO_CORE_OBJ_DIR}/integer)
 
+# Besides the coclass, this test asks about the system properties through
+# como::core::System, which is a plain C++ class rather than a coclass, so
+# libcore's own headers are needed as well (as the print stream test does).
 include_directories(
     ./
     ${INC_DIR}
+    ${PROJECT_DIR}/libcore/inc
+    ${OBJ_DIR}/libcore/src
     ${LIBCORE_COMO_CORE_INTEGER_OBJ_DIR})
 
 set(SOURCES
