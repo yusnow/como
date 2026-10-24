@@ -34,13 +34,13 @@
 |---|---:|
 | ReentrantReadWriteLockTest.java | 197 |
 | StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
-| LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 15（12 → 15） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
+| LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 16（12 → 16） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
 | DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
 | PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
-| CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 10（9 → 10） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
-| CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | 12（10 → 12） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
+| CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
+| CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 63 | `CSynchronousQueue` | 13（11 → 13） | 44 | 已迁移并通过（19 条不适用，见 §4.26） |
+| SynchronousQueueTest.java | 63 | `CSynchronousQueue` | 14（11 → 14） | 44 | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -132,16 +132,16 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 
 | jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
 |---|---:|---|---:|---:|---|
-| ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 34（17 → 34） | 35 | 已迁移并通过（3 例不适用） |
+| ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 36（17 → 36） | 35 | 已迁移并通过（3 例不适用） |
 | ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 56 | 已迁移并通过（3 例不适用） |
-| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 14（13 → 14） | 43 | 已迁移并通过（4 例不适用） |
+| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 15（13 → 15） | 43 | 已迁移并通过（4 例不适用；交接者不算等待的消费者那一条 2026-10-24 补上） |
 | DelayQueueTest.java | 45 | `CDelayQueue` | 15（新增） | 39 | 已迁移并通过（3 例不适用） |
 | AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
 | BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
 | TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
 | EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
 | CollectionTest.java | 1 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
-| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 46（30 → 46） | 49 | 已迁移并通过（5 例不适用） |
+| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 48（30 → 48） | 49 | 已迁移并通过（5 例不适用；两条 2026-10-24 为「扩容时不许丢」与压力表） |
 | AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20（14 → 20） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicLongTest.java | 20 | `CAtomicLong` | 19（13 → 19） | 19 | 已迁移并通过（1 例不适用） |
 | AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
@@ -153,7 +153,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
 | ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
 | ReentrantLockTest.java | 130 | `CReentrantLock`（+ 它自己造的 `Condition`） | 18（13 → 18） | 34 | 已迁移并通过（22 条不适用，见 §4.17） |
-| ReentrantReadWriteLockTest.java | 197 | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 13（9 → 13） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
+| ReentrantReadWriteLockTest.java | 197 | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 14（9 → 14） | 47 | 已迁移并通过（19 条不适用，见 §4.18） |
 | ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
 | Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
 | ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
@@ -169,7 +169,7 @@ atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有
 | AtomicReferenceTest.java | 10 | `CAtomicReference` | 8（7 → 8） | 6 | 部分迁移（4 条不适用，见 §4.32） |
 | AtomicStampedReferenceTest.java | 7 | `CAtomicStampedReference` | 8（7 → 8） | 5 | 部分迁移（2 条不适用，见 §4.32） |
 | AtomicMarkableReferenceTest.java | 7 | `CAtomicMarkableReference` | 7（6 → 7） | 5 | 部分迁移（2 条不适用，见 §4.32） |
-| ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 33（28 → 33） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
+| ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51（28 → 51） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
 | ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
 | 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
 | **合计** | **3398** | | **304** | **743** |
