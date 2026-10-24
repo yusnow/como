@@ -531,6 +531,19 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 （`Transfer` / `AddCount` / `TabAt` 各 1-2 条）—— 手写 seqlock 无法被 TSan 建模，属预期，
 **不要用 `atomic_base` / `Transfer` 这类名字去压**，那会把真问题一起压掉。
 
+**门禁扫过哪些二进制（2026-10-24 的底账）**：干净（rc=0、零报告）的是
+`testExecutor`、`testThreadCli`、`testArrayBlockingQueue`、`testConcurrentLinkedQueue`、
+`testSemaphore`、`testPhaser`、`testCountDownLatch`；还有报告的是
+`testConcurrentHashMap`（seqlock 自身，预期）、`testLinkedTransferQueue`、
+`testSynchronousQueue`、`testPriorityBlockingQueue`、`testDelayQueue`、
+`testLinkedBlockingDeque`、`testCyclicBarrier`、`testExchanger`、`testStampedLock`、
+`testReentrantLock`、`testReadWriteLock` —— 后面这一批的报告**只有一族**：`RefBase::IncStrong`
+（或 `atomic fetch_add` 的那次自增）与「别人的 `AutoPtr::operator=` / `std::vector` 拷贝」相撞，
+也就是**一个 `AutoPtr` 从一条线程交到另一条线程手上、另一边同时在拷贝它**。已核对的几处
+（`PriorityBlockingQueue::PutIn` 的 `push_back`、`SynchronousQueue::Meet` 的 `mBrought`）都在
+自己的 mutex 里，所以这一族更像「引用计数的读写在 TSan 眼里没有顺序」（与 vptr 那一族同源），
+但**还没像 vptr 那样用 ASan 逐条定性**——下一步就是拿 ASan 跑这同一批二进制，把真问题挑出来。
+
 **「稳定重现」比「读代码猜」值钱得多（B101 的教训）**：那条丢键原来是「见过一次、再也复现不出」，
 靠 TSan 的栈猜是表发布；加了序号之后**仍然 9/20 红**，假设当场被证伪；把同一个用例加厚到
 100 轮之后基线是 13/20 红，于是每次改一行都能立刻量出效果 —— 真正的因（`Transfer` 锁住桶头后

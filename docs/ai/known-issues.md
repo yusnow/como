@@ -233,6 +233,8 @@ runtime.md §6.1 的「遗留」同步改成已修 |
 ③ 让这个窗口需要「重算出来的长度与旧表相同」之类的条件，所以低频 —— 与实测吻合（单跑 5 次 0、整二进制 3 次 0、rls 下 300 次 0）。
 **下一步（下一轮做）**：把 `mTable` 的发布做成一次能判「我读的这张是不是还是当前这张」的操作 —— 最省事的是给这张表配一个序号（写前后各加一，读者copy 前后各看一眼），或者干脆把「指针 + 长度」放进一个原子字里；改完用 CHM 的 47 例 + `--gtest_repeat` 压力跑作判据，并把 `testConcurrentHashMap` 的门禁压平。**注意**：这条路径的 TSan 报告**不抑制剂**——真问题就在这里。 |
 
+| 观察2 | 13 个并发二进制在 TSan 门禁下的报告 | **只有一族**：`RefBase::IncStrong`（`comoref.cpp:519`）或那次自增的 `atomic fetch_add`，与 `AutoPtr::operator=`、`std::vector` 拷贝（`_M_realloc_insert`）相撞 —— 即「一个 `AutoPtr` 在两条线程之间交接、另一边同时在拷贝它」。涉及 `SynchronousQueue`（`Meet` / `WhoIsWaiting`）、`Exchanger`（`Meet`）、`CyclicBarrier`（`BreakThisRound` / `WaitFor`）、`PriorityBlockingQueue` / `DelayQueue`（vector 拷贝）、`StampedLock` / `ReentrantLock` / `ReentrantReadWriteLock` / `LinkedBlockingDeque`。 | 未定 | **未改**（2026-10-24 记录）。已核对的两处都在自己的 mutex 里（`PriorityBlockingQueue::PutIn` 的 `push_back`、`SynchronousQueue::Meet` 的 `mBrought`），所以它们更像「引用计数的读写在 TSan 眼里没有顺序」（与 `~Thread` 的 vptr 那一族同源），但**还没用 ASan 逐条定性**。**下一步**：拿 ASan 跑这同一批二进制（照 §5.16 的配方），把真问题挑出来；挑不出就照 vptr 那一族写进抑制文件，并写清理由。 |
+
 ## C. 不能碰 / 不要随便改的地方
 
 | 位置 | 约束 |
