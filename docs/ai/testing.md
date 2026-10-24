@@ -486,12 +486,17 @@ NOERROR 却什么都没给的函数比崩更难查。
 | data race in `operator delete(void*)` | 23 | `tsan_new_delete.cpp:126`（释放与读撞） |
 | `RefBase::operator delete` / `~RefBase` | 18 / 13 | `comoref.cpp:1288` / `:920` |
 | data race on vptr (ctor/dtor vs virtual call) | 18 | `core::Thread::~Thread()`（测试自己的 Thread 对象） |
-| `mWorkerList.size()` | 2 | `ThreadPoolZmqActor::threadManager`（静态 vector 与静态初始化撞） |
+| ~~`mWorkerList.size()`~~ | ~~2~~ | **2026-10-24 已修**（`reserve` 挪到建线程之前，见 B100）；改后 0 条 |
 | ~~`signal_` / `ZMQ_RCV_TIMEOUT`~~ | ~~2~~ | **2026-10-24 已修**（换成原子，见 B99）；改后这两条不再出现 |
 | `NativeThread::Destroy` / `ShortDump` / `EndThreadBirth` / `NativeMutex::ExclusiveLock` | 各 1 | 线程簿记与 mutex 包装 |
 | `elog_port_output_lock` | 1 | EasyLogger |
 
 这些是下一批线索（尤其 `comoref.cpp` 那三条与 `Thread::~Thread` 的 vptr 族）。
+
+**「一次报很多条」的那一族要横向验一下是不是本类独有**：`~Thread` 的 vptr 竞态在 executor 套件里报
+19~22 条，看着像线程池的问题；换成纯线程的 `testThreadCli`（不碰线程池）同样报 10 条、形状一致，
+于是结论改成「运行时的线程收尾与引用计数那一族，与线程池无关」。**做法：换一个最小、不相关的
+二进制跑同一个 TSan 配置**，比读代码猜快得多。
 
 **一条踩过的教训（B99）**：把静态量改成 `std::atomic` **不一定**就消掉报告 —— 如果它的初始化
 仍然是**动态初始化**（`std::atomic<int> X(某个非 constexpr 的东西)`），那 TSan 会立刻换成另一条：
