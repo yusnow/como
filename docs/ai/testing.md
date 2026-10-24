@@ -542,10 +542,10 @@ setarch x86_64 -R env TSAN_OPTIONS=\
 也就是**一个 `AutoPtr` 从一条线程交到另一条线程手上、另一边同时在拷贝它**。已核对的几处
 （`PriorityBlockingQueue::PutIn` 的 `push_back`、`SynchronousQueue::Meet` 的 `mBrought`）都在
 自己的 mutex 里，所以这一族更像「引用计数的读写在 TSan 眼里没有顺序」（与 vptr 那一族同源），
-但**还没像 vptr 那样逐条定性**。目前用 ASan+UBSan 跑过其中 4 个
-（`testSynchronousQueue` 13 例、`testPriorityBlockingQueue` 14 例、`testExchanger` 10 例、
-`testReentrantLock` 18 例）：全部通过、内存错误 0 条 —— 与 vptr 那一族同结论。剩下 5 个与
-`testLinkedTransferQueue` 待跑。**这一类先不要抑制剂**：能匹配的名字（`AutoPtr::operator=`、
+但**还没像 vptr 那样逐条定性**。用 ASan+UBSan 把这 10 个**全部跑过**（synchronousqueue 13、priorityblockingqueue 14、
+exchanger 10、reentrantlock 18、cyclicbarrier 9、delayqueue 17、linkedblockingdeque 16、
+stampedlock 16、readwritelock 14、linkedtransferqueue 14 例）：全部通过、内存错误 **0** 条 ——
+与 vptr 那一族同结论：TSan 看不见引用计数的顺序。**这一类先不要抑制剂**：能匹配的名字（`AutoPtr::operator=`、
 `vector::_M_realloc_insert`）到处都是，压下去会把真问题一起压掉。
 
 **「稳定重现」比「读代码猜」值钱得多（B101 的教训）**：那条丢键原来是「见过一次、再也复现不出」，

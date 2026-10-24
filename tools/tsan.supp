@@ -73,3 +73,12 @@ race:elog_port_output_lock
 # is set once at start-up. A vendored library, and nothing here to fix.
 race:elog_output_lock
 race:como::ThreadPoolZmqActor::mWorkerList
+
+# The two entry points that publish and read the map's own table: the count of
+# writes around it is a seqlock (ConcurrentHashMap::mTableSeq), which TSan cannot
+# model - it sees the two stores of an Array and the readers' copies and calls
+# them a race. The count is what makes it safe, and it is checked on both sides.
+# Narrow on purpose: the rest of ConcurrentHashMap (Transfer, TabAt, AddCount) is
+# NOT suppressed, so anything wrong there still shows.
+race:como::util::concurrent::ConcurrentHashMap::ReadTheMapTable
+race:como::util::concurrent::ConcurrentHashMap::PutTheMapTableIn
