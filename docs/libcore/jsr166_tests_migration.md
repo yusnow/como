@@ -970,9 +970,13 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
    `testOffer`（`o:1`、`on`）、`testPeek`（`pp`）、`testPoll`（`p`）、`testRemove`（`rm`）、
    `testRemoveAll`（`rt:`、`rt:1`）、`testRetainAll`（`ra:`、`ra:1`）、
    `testTimedOffer`（`ot:1:50`、`ot:1:0`、`ot:1:-5`）、`testTimedPoll0`（`pt:0`）。
-3. **问法还没有、要补 3 条**（java 的答案下一轮先量再写）：
-   `testToArray2`（`toArray(T[])`，容量够时返回同一个数组、一个元素都没有）、
-   `testToArray_null`（`toArray(null)` 答 NPE）、`testToString`（答 `[]`）。
+3. **问法还没有的 3 条 —— java 的答案已量好**（`jprobe/SQ91.java`，OpenJDK 17）：
+   - `testToArray2`：`q.toArray(new String[0])` 与 `q.toArray(new String[5])` 都**返回同一个数组**
+     （`r == a` 为 true），长度分别是 0 与 5、首元素 null。**这一条只有一半适用**：COMO 的
+     `ToArray` 交回的是新的 `Array<IInterface>`，没有「同一个数组」这件事可断言，只能断言长度与内容。
+   - `testToArray_null`：`q.toArray((Object[]) null)` 答 **NPE**（`toArray(null)` 在 java 里编译
+     期就有歧义、写不出来，jsr166 的用例也是显式转型的）。这一条**可以补问法**。
+   - `testToString`：答 **`[]`**。这一条**可以补问法**。
 4. **能用线程对位、还没写 2 条**：`testOfferInExecutor`、`testPollInExecutor`（java 用单线程
    pool 当「另一个线程」，这一边用 `Thread`，与「几位选手」那两例同形）。
 5. **不适用 1 条**：`testSerialization`（这一边没有序列化）。
