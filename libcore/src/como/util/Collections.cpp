@@ -358,8 +358,14 @@ ECode Collections::UnmodifiableCollection::GetIterator(
         AutoPtr<IIterator> mI;
     };
 
+    // The collection this one is made over is the caller's: a collection that
+    // hands over no walk over it is answered with a NullPointerException in
+    // java, and wrapping nothing in nothing is not an iterator either.
     AutoPtr<IIterator> i;
-    mC->GetIterator(i);
+    FAIL_RETURN(mC->GetIterator(i));
+    if (nullptr == i) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     it = new _Iterator(i);
     return NOERROR;
 }

@@ -1599,6 +1599,13 @@ static ECode IteratorToWalk(ISet* entries, AutoPtr<IIterator>& it)  // 交回空
 **`AbstractList::AddAll` 那一处没有用例**：要问到得有一个真的从 `AbstractList` 派生的
 `IList`（`CArrayList` 是自己实现 `IList` 的，不经过这里），本轮没造，按同一形状改、如实记着。
 
+**同一轮还修了 `Collections::UnmodifiableCollection::GetIterator`**：它把一个
+**调用方给的**集合的迭代器包进自己的 `_Iterator`，交回空那一支没有判 ——
+`CreateUnmodifiableSet(这样的集合)` 之后问迭代器，改前答 NOERROR 并把 `nullptr` 包进去
+（用它就崩），改后答 `E_NULL_POINTER_EXCEPTION`。断言加在同一例里；变异一组（把判空改回
+NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List`/`Map` 都走
+这一个方法，一处修全族。
+
 **两处踩到的坑**：
 1. 从 `AbstractSet` 派生的桩会撞上**菱形**：`AbstractCollection` 与 `ISet` 各带一份
    `ICollection`，`Contains` 在两边各有一个虚槽，编译器把「`ISet::Contains` 仍是纯虚」

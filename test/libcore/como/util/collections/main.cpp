@@ -822,4 +822,11 @@ TEST(CollectionsTest, ASetThatHandsOverNoWalkIsRefused)
     Long hash = 0;
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
             IObject::Probe((IInterface*)walked.Get())->GetHashCode(hash));
+
+    // And one made unchangeable over it has the same nothing to walk.
+    AutoPtr<ISet> frozen = Collections::CreateUnmodifiableSet(walked);
+    ASSERT_NE(nullptr, frozen.Get());
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, frozen->GetIterator(it));
+    EXPECT_EQ(nullptr, it.Get());
 }
