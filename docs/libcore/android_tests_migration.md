@@ -147,7 +147,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      在日期这一层（时区的数据），见 §8.6、§8.7 |
 | CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 4 | 尚未迁移 |  |
-| CHashMap | HashMapTest | 31 | 61 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
+| CHashMap | HashMapTest | 31 | 62 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
                      null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
                      一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
@@ -1548,6 +1548,45 @@ it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒
 拒」这条断言照旧成立，也与 Android 一致。改后 89/89。
 
 变异 12 组全部转红（脚本 `/home/xilong/hd8t/tmp/mut34.py`），没有等价变异。
+
+### 5.31 一张说得出自己有几对、却交不出对来的表被当成「没有可拷的」（已修，2026-10-24）
+
+`HashMap::PutMapEntries` 是 `void`，`m->GetEntrySet(entries)` 与
+`entries->GetIterator(it)` 的回答都被丢掉，只在「交回空」时静默返回。于是
+`new HashMap(oddMap)` 与 `putAll(oddMap)`（`oddMap` 说自己有 2 对、但 `entrySet()`
+交回空）答 **NOERROR 且一个不拷**，甚至造得出一个空表。java 的 `putMapEntries`
+是 `m.size()` 之后直接 `for (Map.Entry e : m.entrySet())`，同样的表答
+`NullPointerException` —— 「办成了」与「没什么可交」不该是同一个回答。
+
+改法：`PutMapEntries` 改成答 `ECode`，`GetSize`/`GetEntrySet`/`GetIterator` 三个回答
+都 `FAIL_RETURN`，两个「交回空」的位置答 `como::core::E_NULL_POINTER_EXCEPTION`；
+四处调用点（`HashMap::Constructor(IMap*)`、`PutAll`、`CloneImpl`、
+`LinkedHashMap::Constructor(IMap*)`）改成把那个码交回去。
+
+判据（`test/libcore/como/util/hashmap/main.cpp` 新增 1 例，61 → 62）：
+- `MapWithoutAnEntrySet`（派生自 `AbstractMap`，`GetSize` 答 2、`GetEntrySet` 答空）：
+  改前 `PutAll` 与 `New` 都答 NOERROR、且 `New` 交回一个空表；改后都答
+  `E_NULL_POINTER_EXCEPTION`、`New` 什么也不交；
+- `MapThatCannotHandOverItsPairs`（`GetEntrySet` 答 `E_UNSUPPORTED_OPERATION_EXCEPTION`）：
+  改前那个码被吞掉，改后原样交回（这一条守的是 `FAIL_RETURN` 本身）。
+
+变异 2 组全红（`/home/xilong/hd8t/tmp/mut73.py`）：把「交回空」改回答 NOERROR、
+把 `FAIL_RETURN(m->GetEntrySet(entries))` 改回丢弃。`testLinkedHashMap` 23/23。
+
+**两处踩到的坑（都会白跑一轮）**：
+1. **`AbstractMap.h` 原先没有部署到 `bin/target/<配置>/inc/como/util/`** —— 测试里
+   `#include <como/util/AbstractMap.h>` 直接编不过。已在
+   `libcore/inc/como/util/CMakeLists.txt` 加一行 `COPY(deploy_libcore_util_headers ...)`
+   （18 个头里原来只部署了 13 个）。另外派生类除了 `COMO_INTERFACE_IMPL_1(...)`
+   还要写 `COMO_INTERFACE_DECL()`，而宏展开里的 `IID_IMap` 要在**文件作用域**看得见
+   （`using como::util::IID_IMap;`），否则报的是 `comodef.h:225` 里的
+   `'IID_IMap' was not declared`。
+2. **`AutoPtr<IMap> p; CHashMap::New(IID_IHashMap, (IInterface**)&p);` 是错的**：
+   交回的是 **IHashMap 脸**，被当成 `IMap*` 存下来，之后每个虚调用都落到错的地方
+   （第一版就这么写，症状是 `PutAll` 走到 `AbstractMap::PutAll` 上、拿 `GetIterator`
+   解引用空表而段错误，看起来像实现崩了）。正确写法是
+   `AutoPtr<IHashMap> hash; New(...); AutoPtr<IMap> p = IMap::Probe(hash);` ——
+   **换脸要问 `Probe`，不要从 `(IInterface**)` 硬塞。**
 
 ### 5.30 十二个类拿「没有」来比的时候不拒绝或答错了码（已修，2026-10-24）
 
@@ -2984,14 +3023,11 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    未改（会牵动 libcore 里同模式的其他集合类）。`Vector` 同模式：`SetSize`、
    `GetElementAt`、`InsertElementAt`、`RemoveElementAt`、`IndexOf(obj,index)`、
    `LastIndexOf(obj,index)`、`Constructor(initialCapacity)` 在返回的当下也各写一条。
-3. **`HashMap::PutMapEntries` 不检查 `GetEntrySet` 的回答（本轮查到，未改）**：
-   `HashMap.cpp:129-137` 只判 `m == nullptr`，并**丢掉 `GetSize` 的 ECode**；拿到
-   `entrySet()` 之后也不看它是不是空的就往下走。`LinkedHashMap::Constructor(IMap*)`
-   同样只判 `m == nullptr`（cpp:54）且丢掉 `PutMapEntries` 的结果（cpp:60，函数返回
-   void）。Android 的 `LinkedHashMapTest.test_putAll_Ljava_util_Map_Null` 正好拿一个
-   「`size()` 答 10、`entrySet()` 答 null」的桩 `IMap` 去试 —— 极可能是解引用空指针
-   而不是答 `E_NULL_POINTER_EXCEPTION`。要试就得在测试侧手写一个 `IMap` 桩，本轮
-   没做，列在这里。
+3. ~~**`HashMap::PutMapEntries` 不检查 `GetEntrySet` 的回答**~~ —— **2026-10-24 已修**
+   （§5.31）。手写一个 `IMap` 桩（`GetSize` 答 2、`GetEntrySet` 答 null，正是上面
+   猜的那种形状）一问就出来了：**不是解引用空指针，是答 NOERROR 且一个不拷**
+   （`AbstractMap` 之外还有一层 `nullptr == entries` 的判断）。同一个桩还试出了
+   `GetEntrySet` 答失败码时那个码被吞掉。
 4. **`LinkedHashMap` 的淘汰最老项路径 0% 覆盖（本轮查到，未改）**：
    `AfterNodeInsertion`（cpp:191-199）里整段「`RemoveEldestEntry` 为真就删掉队首」
    在现有测试中从没被执行过 —— 基类 `RemoveEldestEntry` 恒 `false`（cpp:285-289），
@@ -3080,10 +3116,10 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 目录名不等于目标名）。
 
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3293** 例。
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3294** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
 testLong 22/22、testCChar 4/4、testCString 8/8、testBoolean 11/11、testByte 17/17、
-testShort 16/16、testFloat 19/19、testDouble 19/19。
+testShort 16/16、testFloat 19/19、testDouble 19/19、testHashMap 62/62。
 **压测（release 树，300 s，8 线程，含 RPC）PASS**：iter 4.87M、local 1493 万 fail 0、
 rpc 2244 万 fail 0、reflection 1.68 亿 fail 0、component create/release 2437396/2437388、
 core 2681 万 fail 0、rpc 对象 2780068/2780066、svcRecycle 15.2 万、crashes/timeouts/errors 全 0；
