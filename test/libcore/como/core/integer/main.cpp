@@ -169,8 +169,10 @@ TEST(IntegerTest, TestCompareTo)
     EXPECT_EQ(0, result);
 
     // nobody to compare with
-    EXPECT_EQ(NOERROR, small->CompareTo(nullptr, result));
-    EXPECT_EQ(-1, result);
+    // Nothing is not something to compare with: java answers a
+    // NullPointerException there, and so does this library.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            small->CompareTo(nullptr, result));
 }
 
 /**

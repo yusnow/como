@@ -71,6 +71,12 @@ ECode CString::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: java's String.compareTo
+    // answers a NullPointerException there, and so does this library.
+    if (nullptr == other) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     ICharSequence* o = ICharSequence::Probe(other);
     if (nullptr == o) {
         result = -1;

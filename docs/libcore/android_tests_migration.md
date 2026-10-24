@@ -1549,6 +1549,44 @@ it holds」，空表恰恰一次都没比。改法不是把期望改成「不拒
 
 变异 12 组全部转红（脚本 `/home/xilong/hd8t/tmp/mut34.py`），没有等价变异。
 
+### 5.30 九个包装类拿「没有」来比的时候不拒绝（已修，2026-10-24）
+
+`CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`、`CChar`、
+`CString` 的 `CompareTo` 开头都是「`Probe(other)` 拿不到就 `result = -1; return NOERROR;`」，
+于是 `Integer(3)->CompareTo(nullptr, r)` 答 NOERROR 且 `r = -1`。java 每个 `compareTo`
+对 null 都抛 `NullPointerException`，而本库自己的 `BigInteger::CompareTo`、
+`File::CompareTo`（`File.cpp:1033`，注释里就写着这一条）、`URI::CompareTo` 早就答
+`E_NULL_POINTER_EXCEPTION`。
+
+改法：九个 `CompareTo` 在 `Probe` 之前各加一句
+
+```cpp
+if (nullptr == other) {
+    return E_NULL_POINTER_EXCEPTION;
+}
+```
+
+**只加 null 那一条**：拿「另一种东西」来比照旧答一个比较结果（`Integer` 比 `Byte`、
+`String` 比任意 `ICharSequence`），那是 jsr166 那份文档 §8.1 记下的 **契约差别**，
+按项目层面的决定保留，不顺手改。
+
+**改了既有断言（披露）**：九个测试里原本都有一对
+`EXPECT_EQ(NOERROR, x->CompareTo(nullptr, result)); EXPECT_EQ(-1, result);` ——
+它们锁的正是被改掉的行为，已改成断言 `E_NULL_POINTER_EXCEPTION`
+（`test/libcore/como/core/{boolean,byte,char,double,float,integer,long,short,string}/main.cpp`）。
+
+变异 3 组全红（`/home/xilong/hd8t/tmp/mut71.py`）：去掉 `CInteger` 的 null 检查
+（回到 NOERROR）、把「另一种东西」也改成拒（`Integer` 比 `Byte` 那一族立刻红）、
+去掉 `CString` 的 null 检查。
+
+**这一轮踩到一个「跑错了二进制」的坑（值得记住）**：libcore 的 `CString` 与 `CChar`
+测试目标叫 **`testCString` / `testCChar`**，而 `testString` / `testChar` 是
+`test/runtime/comostring` 等另外的二进制 —— 我照目录名跑 `testString`，那一组变异
+一直绿，直到全套回归报 `libcore/como/core/char/testCChar (3 passed / 2 failed)`
+才露出来（源码改了、编出来的却是另一个目标，跑的还是上一版二进制）。
+**判据：`grep -oE "add_executable\(test[A-Za-z0-9]+" 该目录/CMakeLists.txt` 核一遍目标名，
+别按目录名猜。**
+
 ## 6. 本轮查过但没有缺陷的
 
 **这两批的实现都是对的，如实记录，不因为没红色就略过：**
@@ -2915,10 +2953,11 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
-1. **七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**：
-   `CInteger`、`CLong`、`CByte`、`CShort`、`CFloat`、`CDouble`、`CBoolean`。
-   Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo` 答的是
-   `E_NULL_POINTER_EXCEPTION`，项目内部就不一致。改动面跨七个类。
+1. ~~**七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**~~ ——
+   **2026-10-24 已修**（九个类：七个包装类加上 `CChar` 与 `CString`；见 §5.30）。
+   Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo`、`File::CompareTo`、
+   `URI::CompareTo` 早就答 `E_NULL_POINTER_EXCEPTION` —— 「自己人不一致」这次
+   是照着同族已有的答案改的。
 2. **`StringBuilder` 里的 NUL 字符出不来（`SetLength` 往大设的时候填进去的那些）**：
    `java/lang/StringBuilder.java` 说得很明白：一个 builder 被要求比已经放进去的文字长，
    多出来的每一个字符都填成 U+0000，并且 `charAt(i)` 要答得出来。COMO 也确实把那些

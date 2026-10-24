@@ -299,6 +299,15 @@ ECode CFloat::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: every compareTo of java
+    // answers a NullPointerException there, and so does this library (the
+    // BigInteger of this library already did). A value of another kind is
+    // still answered by comparison - that difference is written down in
+    // docs/libcore/jsr166_tests_migration.md, section 8.
+    if (nullptr == other) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     IFloat* f = IFloat::Probe(other);
     if (nullptr == f) {
         result = -1;

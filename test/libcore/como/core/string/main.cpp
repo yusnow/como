@@ -178,8 +178,10 @@ TEST(StringTest, TestCompareTo)
     EXPECT_EQ(NOERROR, empty->CompareTo(abc, result));
     EXPECT_LT(result, 0);
 
-    EXPECT_EQ(NOERROR, abc->CompareTo(nullptr, result));
-    EXPECT_EQ(-1, result);
+    // Nothing is not something to compare with: java answers a
+    // NullPointerException there, and so does this library.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            abc->CompareTo(nullptr, result));
 }
 
 /**

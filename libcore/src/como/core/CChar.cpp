@@ -43,6 +43,15 @@ ECode CChar::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: every compareTo of java
+    // answers a NullPointerException there, and so does this library (the
+    // BigInteger of this library already did). A value of another kind is
+    // still answered by comparison - that difference is written down in
+    // docs/libcore/jsr166_tests_migration.md, section 8.
+    if (nullptr == other) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     IChar* c = IChar::Probe(other);
     if (nullptr == c) {
         result = -1;
