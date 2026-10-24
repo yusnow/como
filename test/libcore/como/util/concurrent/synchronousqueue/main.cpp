@@ -1603,3 +1603,124 @@ TEST(SynchronousQueueTest, APutterThatWasInterruptedLeavesNothingBehind)
     EXPECT_EQ(NOERROR, taker->mAnswered);
     EXPECT_EQ(9, ValueOf(taker->mGot));
 }
+
+/**
+ * An offer made with a stretch of time is answered as soon as somebody comes to
+ * take, and nothing may be left waiting afterwards. This is java's
+ * testOfferInExecutor put in this library's terms: there the offer runs in a
+ * pool of its own and a second task takes, here the taker is a thread and the
+ * offer is made from the test itself - what is asked is the same thing, that a
+ * timed offer meets a waiter rather than waiting out its time.
+ *
+ * The offer carries a stretch of two seconds, so there is no handshake to get
+ * wrong: if the taker has not arrived yet the offer simply waits for it, and if
+ * it has, the offer is answered there and then.
+ */
+TEST(SynchronousQueueTest, AnOfferThatComesToAThreadTakingIsAnsweredAtOnce)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    // Nobody is taking: an offer with no time in it is answered no.
+    Boolean changed = true;
+    AutoPtr<IInterface> one = NewIntegerObject(1);
+    EXPECT_EQ(NOERROR, IQueue::Probe(queue)->Offer(one, &changed));
+    EXPECT_FALSE(changed) << "there is nobody to hand it to";
+
+    class Taker
+        : public Thread
+    {
+    public:
+        Taker(
+            /* [in] */ IBlockingQueue* queue)
+            : mQueue(queue)
+        {}
+
+        ECode Run() override
+        {
+            AutoPtr<IInterface> head;
+            mAnswered = mQueue->Take(head);
+            mGot = head;
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+        AutoPtr<IInterface> mGot;
+
+    private:
+        IBlockingQueue* mQueue;
+    };
+
+    AutoPtr<Taker> taker = new Taker(queue);
+    ASSERT_EQ(NOERROR, taker->Constructor());
+    ASSERT_EQ(NOERROR, taker->Start());
+
+    // The offer waits for the taker, and is answered as soon as one comes.
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    AutoPtr<IInterface> seven = NewIntegerObject(7);
+    EXPECT_EQ(NOERROR, queue->Offer(seven, 2000, Millis(), &changed));
+    Long waited = MillisSince(began);
+    EXPECT_TRUE(changed) << "the taker came, so it was handed over";
+    EXPECT_LT(waited, 1500) << "and it did not sit out the whole stretch";
+
+    ASSERT_EQ(NOERROR, taker->Join(10000));
+    EXPECT_EQ(NOERROR, taker->mAnswered);
+    EXPECT_EQ(7, ValueOf(taker->mGot));
+
+    // Nothing was left behind, and the queue still holds nothing.
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
+ * The same from the other side: a poll made with a stretch of time is answered
+ * as soon as somebody comes to hand one over (java's testPollInExecutor).
+ */
+TEST(SynchronousQueueTest, APollThatComesToAThreadHandingOverIsAnsweredAtOnce)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    // Nobody is handing anything over: a poll with no time in it is answered
+    // with nothing.
+    AutoPtr<IInterface> got = NewIntegerObject(-1);
+    EXPECT_EQ(NOERROR, IQueue::Probe(queue)->Poll(got));
+    EXPECT_TRUE(nullptr == got.Get()) << "there is nobody to take from";
+
+    class Putter
+        : public Thread
+    {
+    public:
+        Putter(
+            /* [in] */ IBlockingQueue* queue)
+            : mQueue(queue)
+        {}
+
+        ECode Run() override
+        {
+            mAnswered = mQueue->Put(NewIntegerObject(9));
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+
+    private:
+        IBlockingQueue* mQueue;
+    };
+
+    AutoPtr<Putter> putter = new Putter(queue);
+    ASSERT_EQ(NOERROR, putter->Constructor());
+    ASSERT_EQ(NOERROR, putter->Start());
+
+    std::chrono::steady_clock::time_point began = std::chrono::steady_clock::now();
+    AutoPtr<IInterface> taken;
+    EXPECT_EQ(NOERROR, queue->Poll(2000, Millis(), taken));
+    Long waited = MillisSince(began);
+    ASSERT_TRUE(nullptr != taken.Get()) << "the putter came, so there was one to take";
+    EXPECT_EQ(9, ValueOf(taken));
+    EXPECT_LT(waited, 1500) << "and it did not sit out the whole stretch";
+
+    ASSERT_EQ(NOERROR, putter->Join(10000));
+    EXPECT_EQ(NOERROR, putter->mAnswered);
+}

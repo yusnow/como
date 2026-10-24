@@ -40,7 +40,7 @@
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 27 条已对位（7 + 20）、1 条一半适用、3 条不适用、2 条待写线程（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
+| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 16（11 → 16） | 29 条已对位（7 + 20 + 2）、1 条一半适用、3 条不适用（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -982,8 +982,10 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
    - `testToString`：答 **`[]`**。**这一条不适用**：这一边的队列（`BlockingQueue` 一族）在接口
      上根本没有把对象变成字符串的方法（`ICollection` / `IQueue` 里都没有 `ToString`），
      不存在「答什么」的问题。
-4. **能用线程对位、还没写 2 条**：`testOfferInExecutor`、`testPollInExecutor`（java 用单线程
-   pool 当「另一个线程」，这一边用 `Thread`，与「几位选手」那两例同形）。
+4. **用线程对位的 2 条（2026-10-24 已写）**：`testOfferInExecutor` →
+   `AnOfferThatComesToAThreadTakingIsAnsweredAtOnce`、`testPollInExecutor` →
+   `APollThatComesToAThreadHandingOverIsAnsweredAtOnce`（java 用单线程 pool 当「另一个线程」，
+   这一边用 `Thread`；带 2 秒的时限，所以**不需要握手** —— 对方没来就等，来了就当场答）。
 5. **不适用 1 条**：`testSerialization`（这一边没有序列化）。
 
 
