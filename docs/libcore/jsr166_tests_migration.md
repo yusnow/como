@@ -40,7 +40,7 @@
 | CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
 | CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
 | LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 待重算（旧记 44/19 不成立） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
+| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 14（11 → 14） | 7 条已点名讨论，26 条待归类（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
 | ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
 | ReentrantLockTest.java | 130 |
 | CompletableFutureTest.java | 106 |
@@ -956,6 +956,22 @@ weakly consistent（从不被拒）」这条契约这一边是满足的。**这�
 所以早年按 63 记、按 44/19 分账都不成立 —— 那条账**待重算**，不要拿它当覆盖率。
 
 ### 4.26 `SynchronousQueueTest.java`（33 个 distinct 方法；**早先记的「63 → 迁 44，不适用 19」不成立**）
+
+**这 33 条的实际归类进度（2026-10-24 逐条对过一遍）**：正文点名讨论到的 **7 条**是
+`testBlockingPut`、`testDrainTo`、`testDrainToWithActivePut`、`testPutWithTake`、
+`testTimedPoll`、`testTimedPollWithOffer`、`testToArray`；**其余 26 条没有逐条归类**，
+不要拿 14 个 COMO 用例去当「已迁 33 条」的证据。已知的几条分类起点（供下一轮直接用）：
+
+- **一定不适用 1 条**：`testSerialization`（这一边没有序列化）。
+- **能用线程对位、但还没写 2 条**：`testOfferInExecutor`、`testPollInExecutor`（java 用
+  单线程 pool 当「另一个线程」，这一边用 `Thread` 即可，与既有「几位选手」那两例同形）。
+- **真值表里已有问法的（可迅速对位，未逐条核）**：`testAdd`、`testAddAll_ISE`、
+  `testAddAll_self`、`testClear`、`testContains`、`testContainsAll`、`testDrainToN`、
+  `testElement`、`testEmptyFull`、`testIterator`、`testIteratorRemove`、`testNeverContainsNull`、
+  `testOffer`、`testPeek`、`testPoll`、`testRemove`、`testRemoveAll`、`testRetainAll`、
+  `testTimedOffer`、`testTimedPoll0`、`testToArray2`、`testToArray_null`、`testToString`。
+- 剩下的一条 `testTimedPollWithOffer` 已在上面 7 条里。
+
 
 真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
 `SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`。**改前 47 行里 3 行红 +
