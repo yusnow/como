@@ -3049,6 +3049,21 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 
 ## 9. 回归基线
 
+**2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
+228 二进制 / 226 passed / 0 failed / 2 skipped / **3293** 例。
+单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
+testLong 22/22、testCChar 4/4、testCString 8/8、testBoolean 11/11、testByte 17/17、
+testShort 16/16、testFloat 19/19、testDouble 19/19。
+**压测（release 树，300 s，8 线程，含 RPC）PASS**：iter 4.87M、local 1493 万 fail 0、
+rpc 2244 万 fail 0、reflection 1.68 亿 fail 0、component create/release 2437396/2437388、
+core 2681 万 fail 0、rpc 对象 2780068/2780066、svcRecycle 15.2 万、crashes/timeouts/errors 全 0；
+client RSS 38728→43636 KB（+12.7%，既存的分配器碎片，Possible memory leak 判 NO）、
+threads 6→6、fd 27→27、socket 2→2；server RSS 11252→11416 KB、threads 6→6、fd 30→30。
+压测途中出现过一次 `NativeMonitor: waited 3000 ms ... held by thread 5 (waiters 3)` 与
+`NativeThreadList: No such thread id for suspend: 10`，之后照常跑完（既存的孤儿检查日志，
+不是这一批引入的）。
+
+
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
 0 failed / 2 skipped / **2701** 例（本轮 +19：random 7→13、stringtokenizer 7→12、treemap 34→42。上一轮是 2682，再上一轮 2600）
 
