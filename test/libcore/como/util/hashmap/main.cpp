@@ -27,6 +27,7 @@
 #include "como.util.IMapEntry.h"
 #include "como.util.ISet.h"
 #include <como/core/CoreUtils.h>
+#include <como/util/AbstractMap.h>
 #include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
@@ -38,6 +39,8 @@ using como::core::ICloneable;
 using como::core::IDouble;
 using como::core::IInteger;
 using como::core::ILong;
+using como::util::AbstractMap;
+using como::util::IID_IMap;
 using como::util::CHashMap;
 using como::util::CSimpleEntry;
 using como::util::ICollection;
@@ -5762,4 +5765,94 @@ TEST(HashMapTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
                 << " expected=" << HM_ROWS[i].answer
                 << " got=" << got.string();
     }
+}
+
+/**
+ * A map that says it holds pairs but hands over nowhere to read them from.
+ * java's putMapEntries asks m.size() and then walks m.entrySet(), so a map
+ * that answers nothing there is answered with a NullPointerException; this
+ * library used to answer "done" and copy nothing.
+ */
+class MapWithoutAnEntrySet
+    : public AbstractMap
+{
+public:
+    COMO_INTERFACE_DECL()
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 2;
+        fprintf(stderr, "STUB GetSize\n");
+        return NOERROR;
+    }
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        entries = nullptr;
+        fprintf(stderr, "STUB GetEntrySet\n");
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(MapWithoutAnEntrySet, AbstractMap, IMap);
+
+/**
+ * A map that says it holds pairs but cannot hand over the place they are read
+ * from: what it answers is the answer the caller gets, not "done".
+ */
+class MapThatCannotHandOverItsPairs
+    : public AbstractMap
+{
+public:
+    COMO_INTERFACE_DECL()
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 3;
+        return NOERROR;
+    }
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        entries = nullptr;
+        return como::E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(MapThatCannotHandOverItsPairs, AbstractMap, IMap);
+
+TEST(HashMapTest, AMapWithNowhereToReadItsPairsFromIsRefused)
+{
+    AutoPtr<IHashMap> hash;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&hash));
+    AutoPtr<IMap> destination = IMap::Probe(hash);
+    ASSERT_NE(nullptr, destination.Get());
+
+    AutoPtr<MapWithoutAnEntrySet> odd = new MapWithoutAnEntrySet();
+    ASSERT_NE(nullptr, odd.Get());
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            destination->PutAll(odd.Get()));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, destination->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing was copied";
+
+    // Nor is a table made out of one.
+    AutoPtr<IHashMap> made;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CHashMap::New(odd.Get(), IID_IHashMap, (IInterface**)&made));
+    EXPECT_EQ(nullptr, made.Get());
+
+    // And what a map answers when it cannot hand its pairs over is the answer
+    // the caller gets, not "done".
+    AutoPtr<MapThatCannotHandOverItsPairs> refused = new MapThatCannotHandOverItsPairs();
+    ASSERT_NE(nullptr, refused.Get());
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            destination->PutAll(refused.Get()));
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            CHashMap::New(refused.Get(), IID_IHashMap, (IInterface**)&made));
 }

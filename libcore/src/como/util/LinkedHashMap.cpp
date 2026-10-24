@@ -57,8 +57,7 @@ ECode LinkedHashMap::Constructor(
 
     FAIL_RETURN(HashMap::Constructor());
     mAccessOrder = false;
-    PutMapEntries(m, false);
-    return NOERROR;
+    return PutMapEntries(m, false);
 }
 
 ECode LinkedHashMap::Constructor(

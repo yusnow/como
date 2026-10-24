@@ -118,22 +118,27 @@ ECode HashMap::Constructor(
     }
 
     mLoadFactor = DEFAULT_LOAD_FACTOR;
-    PutMapEntries(m, false);
-    return NOERROR;
+    return PutMapEntries(m, false);
 }
 
-void HashMap::PutMapEntries(
+ECode HashMap::PutMapEntries(
     /* [in] */ IMap* m,
     /* [in] */ Boolean evict)
 {
+    // java's putMapEntries dereferences the map it is given and then walks what
+    // m.entrySet() answers, so nothing where a map should be is a
+    // NullPointerException - and so is a map that says it holds pairs but
+    // hands over nowhere to read them from. Both used to be answered "done",
+    // with nothing copied, which is the one thing a caller cannot tell from
+    // "there was nothing to copy".
     if (nullptr == m) {
-        return;
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     Integer s = 0;
-    m->GetSize(s);
+    FAIL_RETURN(m->GetSize(s));
     if (s == 0) {
-        return;
+        return NOERROR;
     }
 
     if (mTable.IsNull()) {
@@ -148,15 +153,15 @@ void HashMap::PutMapEntries(
     }
 
     AutoPtr<ISet> entries;
-    m->GetEntrySet(entries);
+    FAIL_RETURN(m->GetEntrySet(entries));
     if (nullptr == entries) {
-        return;
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(entries->GetIterator(it));
     if (nullptr == it) {
-        return;
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     while (true) {
@@ -179,6 +184,7 @@ void HashMap::PutMapEntries(
         e->GetValue(value);
         PutVal(Hash(key), key, value, false, evict);
     }
+    return NOERROR;
 }
 
 ECode HashMap::GetSize(
@@ -489,8 +495,7 @@ ECode HashMap::PutAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    PutMapEntries(m, true);
-    return NOERROR;
+    return PutMapEntries(m, true);
 }
 
 ECode HashMap::Remove(
@@ -669,8 +674,7 @@ ECode HashMap::CloneImpl(
     HashMap* clone = static_cast<HashMap*>(newObj);
     clone->mLoadFactor = mLoadFactor;
     clone->Reinitialize();
-    clone->PutMapEntries(this, false);
-    return NOERROR;
+    return clone->PutMapEntries(this, false);
 }
 
 Float HashMap::GetLoadFactor()

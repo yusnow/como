@@ -313,7 +313,7 @@ protected:
     static Integer TableSizeFor(
         /* [in] */ Integer cap);
 
-    void PutMapEntries(
+    ECode PutMapEntries(
         /* [in] */ IMap* m,
         /* [in] */ Boolean evict);
 
