@@ -28,6 +28,11 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <algorithm>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string>
+#include <vector>
 #include <gtest/gtest.h>
 
 using namespace como;
@@ -684,6 +689,323 @@ TEST(FileTest, TheCanonicalPathOfAPlaceHasNoDotsAndNoLinksInIt)
     EXPECT_EQ(0, rmdir(b.string()));
     EXPECT_EQ(0, rmdir(a.string()));
     EXPECT_EQ(0, rmdir(root.string()));
+}
+
+/**
+ * The same run of questions that java.io.File is asked in
+ * /home/xilong/hd8t/tmp/jprobe/F67.java, asked of a directory of its own:
+ * making a file twice and writing into it, making and removing directories,
+ * what a directory holds (and what a file answers when asked what it holds),
+ * renaming onto a free name and onto a name already taken, times, hidden, the
+ * permission bits, the room that is left, and the canonical path. Changed so
+ * that nothing about this machine's own directories leaks in: the answers are
+ * only about the names made below.
+ */
+TEST(FileTest, WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava)
+{
+    char base[64];
+    snprintf(base, sizeof(base), "/tmp/como_file_%d_XXXXXX", (int)getpid());
+    ASSERT_TRUE(nullptr != mkdtemp(base));
+    std::string at(base);
+
+    std::vector<std::string> got;
+
+    auto of = [&at](const char* name) -> AutoPtr<IFile> {
+        std::string path = at + "/" + name;
+        AutoPtr<IFile> f;
+        CFile::New(String(path.c_str()), IID_IFile, (IInterface**)&f);
+        return f;
+    };
+    auto sayFlag = [&got](const char* tag, Boolean v) {
+        got.push_back(std::string(tag) + "=" + (v ? "true" : "false"));
+    };
+    auto sayText = [&got](const char* tag, const std::string& v) {
+        got.push_back(std::string(tag) + "=" + v);
+    };
+    auto writeBytes = [](IFile* f, const char* bytes) {
+        String path;
+        f->GetPath(path);
+        FILE* fp = fopen(path.string(), "wb");
+        if (nullptr != fp) {
+            fwrite(bytes, 1, strlen(bytes), fp);
+            fclose(fp);
+        }
+    };
+
+    // Made twice, and written into.
+    AutoPtr<IFile> a = of("a.txt");
+    AutoPtr<IFile> missing = of("nothere");
+    Boolean flag = false;
+    Long len = -1;
+    ASSERT_EQ(NOERROR, a->CreateNewFile(flag));
+    sayFlag("createNewFile", flag);
+    ASSERT_EQ(NOERROR, a->CreateNewFile(flag));
+    sayFlag("createNewFile-again", flag);
+    EXPECT_EQ(NOERROR, a->Exists(flag));
+    sayFlag("exists", flag);
+    EXPECT_EQ(NOERROR, a->IsFile(flag));
+    sayFlag("isFile", flag);
+    EXPECT_EQ(NOERROR, a->IsDirectory(flag));
+    sayFlag("isDirectory", flag);
+    EXPECT_EQ(NOERROR, a->GetLength(len));
+    sayText("length-of-empty", std::to_string(len));
+    EXPECT_EQ(NOERROR, missing->GetLength(len));
+    sayText("length-of-missing", std::to_string(len));
+
+    writeBytes(a, "hello");
+    EXPECT_EQ(NOERROR, a->GetLength(len));
+    sayText("length-of-5", std::to_string(len));
+
+    // Directories, one below the other and otherwise.
+    AutoPtr<IFile> d1 = of("d1");
+    AutoPtr<IFile> d2d3 = of("d2/d3");
+    EXPECT_EQ(NOERROR, d1->Mkdir(flag));
+    sayFlag("mkdir-absent", flag);
+    EXPECT_EQ(NOERROR, d1->Mkdir(flag));
+    sayFlag("mkdir-again", flag);
+    EXPECT_EQ(NOERROR, d2d3->Mkdir(flag));
+    sayFlag("mkdir-nested-without-parent", flag);
+    EXPECT_EQ(NOERROR, d2d3->Mkdirs(flag));
+    sayFlag("mkdirs-nested", flag);
+    EXPECT_EQ(NOERROR, d2d3->Mkdirs(flag));
+    sayFlag("mkdirs-again", flag);
+    EXPECT_EQ(NOERROR, a->Mkdir(flag));
+    sayFlag("mkdir-on-file", flag);
+
+    // What a place holds.
+    writeBytes(of("d1/x"), "1");
+    writeBytes(of("d1/y"), "2");
+    Array<String>* names = nullptr;
+    EXPECT_EQ(NOERROR, d1->List(&names));
+    std::vector<std::string> listed;
+    if (nullptr != names) {
+        for (Long i = 0; i < names->GetLength(); i++) {
+            String one = (*names)[i];
+            listed.push_back((nullptr == one.string()) ? "~" : one.string());
+        }
+        delete names;
+    }
+    std::sort(listed.begin(), listed.end());
+    sayText("list-count", std::to_string(listed.size()));
+    std::string joined;
+    for (size_t i = 0; i < listed.size(); i++) {
+        joined += (0 == i) ? listed[i] : "," + listed[i];
+    }
+    sayText("list", joined.empty() ? "~" : joined);
+
+    Array<IFile*>* files = nullptr;
+    EXPECT_EQ(NOERROR, d1->ListFiles(&files));
+    sayText("listFiles-count",
+            (nullptr == files) ? "~" : std::to_string(files->GetLength()));
+    if (nullptr != files) {
+        delete files;
+    }
+    // An answer of "nothing" is java's null. This library says it with an array
+    // that was handed over but holds nothing, so IsNull() is what stands for
+    // java's null here; both are written as "~" below.
+    Array<IFile*>* fileOfFile = nullptr;
+    EXPECT_EQ(NOERROR, a->ListFiles(&fileOfFile));
+    sayText("listFiles-of-file",
+            ((nullptr == fileOfFile) || fileOfFile->IsNull()) ? "~" : "not-null");
+    if (nullptr != fileOfFile) {
+        delete fileOfFile;
+    }
+    Array<String>* listOfFile = nullptr;
+    EXPECT_EQ(NOERROR, a->List(&listOfFile));
+    sayText("list-of-file",
+            ((nullptr == listOfFile) || listOfFile->IsNull()) ? "~" : "not-null");
+    if (nullptr != listOfFile) {
+        delete listOfFile;
+    }
+    Array<String>* listOfMissing = nullptr;
+    EXPECT_EQ(NOERROR, missing->List(&listOfMissing));
+    sayText("list-of-missing",
+            ((nullptr == listOfMissing) || listOfMissing->IsNull()) ? "~" : "not-null");
+    if (nullptr != listOfMissing) {
+        delete listOfMissing;
+    }
+
+    // Removing: a directory that still holds something cannot go, and the one
+    // below the last file is what makes it empty enough.
+    EXPECT_EQ(NOERROR, d1->Delete(&flag));
+    sayFlag("delete-nonempty-dir", flag);
+    AutoPtr<IFile> x = of("d1/x");
+    EXPECT_EQ(NOERROR, x->Delete(&flag));
+    sayFlag("delete-file", flag);
+    EXPECT_EQ(NOERROR, x->Delete(&flag));
+    sayFlag("delete-file-again", flag);
+    EXPECT_EQ(NOERROR, d1->Delete(&flag));
+    sayFlag("delete-empty-dir", flag);
+    EXPECT_EQ(NOERROR, missing->Delete(&flag));
+    sayFlag("delete-missing", flag);
+
+    // Renaming onto a free name and onto a name already taken.
+    AutoPtr<IFile> r1 = of("r1.txt");
+    AutoPtr<IFile> r2 = of("r2.txt");
+    AutoPtr<IFile> r3 = of("r3.txt");
+    AutoPtr<IFile> r4 = of("nodir/r4.txt");
+    EXPECT_EQ(NOERROR, r1->CreateNewFile(flag));
+    EXPECT_EQ(NOERROR, r1->RenameTo(r2, flag));
+    sayFlag("rename-to-free", flag);
+    EXPECT_EQ(NOERROR, r1->Exists(flag));
+    sayFlag("r1-still-there", flag);
+    EXPECT_EQ(NOERROR, r2->Exists(flag));
+    sayFlag("r2-there", flag);
+    EXPECT_EQ(NOERROR, r3->CreateNewFile(flag));
+    EXPECT_EQ(NOERROR, r2->RenameTo(r3, flag));
+    sayFlag("rename-onto-existing", flag);
+    EXPECT_EQ(NOERROR, r2->Exists(flag));
+    sayFlag("r2-after", flag);
+    EXPECT_EQ(NOERROR, r3->GetLength(len));
+    sayText("r3-length", std::to_string(len));
+    EXPECT_EQ(NOERROR, r3->RenameTo(r4, flag));
+    sayFlag("rename-to-missing-dir", flag);
+
+    // Times.
+    AutoPtr<IFile> t = of("t.txt");
+    EXPECT_EQ(NOERROR, t->CreateNewFile(flag));
+    EXPECT_EQ(NOERROR, t->SetLastModified(1000000000000LL, flag));
+    sayFlag("setLastModified", flag);
+    Long ms = -1;
+    EXPECT_EQ(NOERROR, t->LastModified(ms));
+    sayText("lastModified", std::to_string(ms));
+    EXPECT_EQ(NOERROR, missing->SetLastModified(1000000000000LL, flag));
+    sayFlag("setLastModified-missing", flag);
+    EXPECT_EQ(NOERROR, missing->LastModified(ms));
+    sayText("lastModified-missing", std::to_string(ms));
+
+    // Hidden is about the name, and it is asked whether or not it is there.
+    AutoPtr<IFile> hidden = of(".hidden");
+    EXPECT_EQ(NOERROR, hidden->CreateNewFile(flag));
+    EXPECT_EQ(NOERROR, hidden->IsHidden(flag));
+    sayFlag("isHidden-dot", flag);
+    EXPECT_EQ(NOERROR, t->IsHidden(flag));
+    sayFlag("isHidden-plain", flag);
+    EXPECT_EQ(NOERROR, missing->IsHidden(flag));
+    sayFlag("isHidden-missing", flag);
+
+    // What may be done with it.
+    EXPECT_EQ(NOERROR, t->CanRead(flag));
+    sayFlag("canRead", flag);
+    EXPECT_EQ(NOERROR, t->CanWrite(flag));
+    sayFlag("canWrite", flag);
+    EXPECT_EQ(NOERROR, t->CanExecute(flag));
+    sayFlag("canExecute", flag);
+    EXPECT_EQ(NOERROR, t->SetReadOnly(flag));
+    sayFlag("setReadOnly", flag);
+    EXPECT_EQ(NOERROR, t->CanWrite(flag));
+    sayFlag("canWrite-after-readonly", flag);
+    EXPECT_EQ(NOERROR, t->SetWritable(true, flag));
+    sayFlag("setWritable-true", flag);
+    EXPECT_EQ(NOERROR, t->CanWrite(flag));
+    sayFlag("canWrite-after-setwritable", flag);
+    EXPECT_EQ(NOERROR, t->SetExecutable(true, flag));
+    sayFlag("setExecutable", flag);
+    EXPECT_EQ(NOERROR, t->CanExecute(flag));
+    sayFlag("canExecute-after", flag);
+
+    // The room that is left.
+    AutoPtr<IFile> baseFile;
+    CFile::New(String(at.c_str()), IID_IFile, (IInterface**)&baseFile);
+    Long freeSpace = -1;
+    Long totalSpace = -1;
+    Long usableSpace = -1;
+    EXPECT_EQ(NOERROR, baseFile->GetFreeSpace(freeSpace));
+    EXPECT_EQ(NOERROR, baseFile->GetTotalSpace(totalSpace));
+    EXPECT_EQ(NOERROR, baseFile->GetUsableSpace(usableSpace));
+    sayFlag("free-positive", freeSpace > 0);
+    sayFlag("total-positive", totalSpace > 0);
+    sayFlag("usable-positive", usableSpace > 0);
+    sayFlag("usable-at-most-free", usableSpace <= freeSpace);
+    sayFlag("free-at-most-total", freeSpace <= totalSpace);
+
+    // The absolute one is a whole path, the canonical one has no dots in it.
+    AutoPtr<IFile> dotted = of("d2/../d2");
+    AutoPtr<IFile> absolute;
+    EXPECT_EQ(NOERROR, dotted->GetAbsoluteFile(absolute));
+    EXPECT_EQ(NOERROR, absolute->IsAbsolute(flag));
+    sayFlag("absolute-is-absolute", flag);
+    String canonical;
+    EXPECT_EQ(NOERROR, dotted->GetCanonicalPath(canonical));
+    sayFlag("canonical-has-no-dots",
+            (nullptr != canonical.string()) && (nullptr != strstr(canonical.string(), "..")));
+
+    static const char* JDK[] = {
+        "createNewFile=true",
+        "createNewFile-again=false",
+        "exists=true",
+        "isFile=true",
+        "isDirectory=false",
+        "length-of-empty=0",
+        "length-of-missing=0",
+        "length-of-5=5",
+        "mkdir-absent=true",
+        "mkdir-again=false",
+        "mkdir-nested-without-parent=false",
+        "mkdirs-nested=true",
+        "mkdirs-again=false",
+        "mkdir-on-file=false",
+        "list-count=2",
+        "list=x,y",
+        "listFiles-count=2",
+        "listFiles-of-file=~",
+        "list-of-file=~",
+        "list-of-missing=~",
+        "delete-nonempty-dir=false",
+        "delete-file=true",
+        "delete-file-again=false",
+        "delete-empty-dir=false",
+        "delete-missing=false",
+        "rename-to-free=true",
+        "r1-still-there=false",
+        "r2-there=true",
+        "rename-onto-existing=true",
+        "r2-after=false",
+        "r3-length=0",
+        "rename-to-missing-dir=false",
+        "setLastModified=true",
+        "lastModified=1000000000000",
+        "setLastModified-missing=false",
+        "lastModified-missing=0",
+        "isHidden-dot=true",
+        "isHidden-plain=false",
+        "isHidden-missing=false",
+        "canRead=true",
+        "canWrite=true",
+        "canExecute=false",
+        "setReadOnly=true",
+        "canWrite-after-readonly=false",
+        "setWritable-true=true",
+        "canWrite-after-setwritable=true",
+        "setExecutable=true",
+        "canExecute-after=true",
+        "free-positive=true",
+        "total-positive=true",
+        "usable-positive=true",
+        "usable-at-most-free=true",
+        "free-at-most-total=true",
+        "absolute-is-absolute=true",
+        "canonical-has-no-dots=false",
+    };
+    ASSERT_EQ(sizeof(JDK) / sizeof(JDK[0]), got.size())
+            << "the run answered fewer questions than java was asked";
+    for (size_t i = 0; i < got.size(); i++) {
+        EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
+    }
+
+    // Leave nothing behind. Delete refuses a null out parameter (the contract
+    // says so), so the answer is collected here; t.txt was made read only above
+    // and its directory is still writable, which is enough to remove it.
+    of("t.txt")->SetWritable(true, flag);
+    const char* left[] = {
+        ".hidden", "t.txt", "r3.txt", "a.txt", "d1/y", "d1", "d2/d3", "d2"
+    };
+    for (const char* one : left) {
+        Boolean gone = false;
+        EXPECT_EQ(NOERROR, of(one)->Delete(&gone)) << one;
+        EXPECT_TRUE(gone) << one << " was not removed";
+    }
+    EXPECT_EQ(0, rmdir(at.c_str()));
 }
 
 int main(int argc, char **argv)
