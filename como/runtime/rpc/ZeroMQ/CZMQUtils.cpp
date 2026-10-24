@@ -159,6 +159,8 @@ static bool shutdown = false;
 //
 // Note that this is also how long one zmq_recv() call waits: retrying an
 // EAGAIN from it N times costs N x ZMQ_RCV_TIMEOUT, not N x 1ms.
+//
+// `int CZMQUtils::ZMQ_RCV_TIMEOUT = ComoConfig::ZMQ_RCV_TIMEOUT_MS;`
 // Made with nothing in it, so that its own making is not a write: a copy taken
 // from the configuration here would be a dynamic initialisation, and the first
 // handler thread can be up and asking before it has run (measured with TSan:
