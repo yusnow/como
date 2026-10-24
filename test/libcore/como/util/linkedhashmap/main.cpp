@@ -31,6 +31,7 @@
 #include "como.util.IMap.h"
 #include "como.util.IMapEntry.h"
 #include "como.util.ISet.h"
+#include <como/util/LinkedHashMap.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -51,6 +52,7 @@ using como::util::IID_IMap;
 using como::util::IID_IMapEntry;
 using como::util::IIterator;
 using como::util::ILinkedHashMap;
+using como::util::LinkedHashMap;
 using como::util::IMap;
 using como::util::IMapEntry;
 using como::util::ISet;
@@ -5604,3 +5606,73 @@ TEST(LinkedHashMapTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
     }
 }
 
+
+/**
+ * A table that lets the eldest pair go of once it holds more than two. java's
+ * LinkedHashMap does this through removeEldestEntry, which a subclass answers -
+ * and that path had no test at all, the base one always answering "no".
+ */
+class MapThatKeepsOnlyTwo
+    : public LinkedHashMap
+{
+public:
+    COMO_INTERFACE_DECL()
+
+    Boolean RemoveEldestEntry(
+        /* [in] */ IMapEntry* eldest) override
+    {
+        Integer size = -1;
+        GetSize(size);
+        return size > 2;
+    }
+
+    // Nothing is asked to make a copy of this one.
+    ECode Clone(
+        /* [in] */ const InterfaceID& iid,
+        /* [out] */ IInterface** object) override
+    {
+        return como::E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(MapThatKeepsOnlyTwo, LinkedHashMap, ILinkedHashMap);
+
+TEST(LinkedHashMapTest, TheEldestIsLetGoOfWhenTheTableSaysTo)
+{
+    AutoPtr<MapThatKeepsOnlyTwo> made = new MapThatKeepsOnlyTwo();
+    ASSERT_NE(nullptr, made.Get());
+    AutoPtr<IMap> map = IMap::Probe((IInterface*)(IMap*)made.Get());
+    ASSERT_NE(nullptr, map.Get());
+
+    for (Integer i = 1; i <= 4; i++) {
+        EXPECT_EQ(NOERROR, map->Put(BoxInt(i), BoxInt(i * 10)));
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, map->GetSize(size));
+        EXPECT_EQ((i < 2) ? i : 2, size) << "after " << i << " pairs";
+    }
+
+    // The first two went: what is left is the last two, in that order.
+    AutoPtr<IInterface> value;
+    EXPECT_EQ(NOERROR, map->Get(BoxInt(1), value));
+    EXPECT_EQ(nullptr, value.Get()) << "the eldest pair was let go of";
+    EXPECT_EQ(NOERROR, map->Get(BoxInt(3), value));
+    EXPECT_EQ(30, UnboxInt(value));
+
+    Array<Integer> keys = WalkKeys(map);
+    ASSERT_EQ(2, keys.GetLength());
+    EXPECT_EQ(3, keys[0]);
+    EXPECT_EQ(4, keys[1]);
+
+    // A pair that is already there is put in place: nothing is let go of and
+    // the order stays as it was.
+    EXPECT_EQ(NOERROR, map->Put(BoxInt(3), BoxInt(33)));
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(2, size);
+    keys = WalkKeys(map);
+    ASSERT_EQ(2, keys.GetLength());
+    EXPECT_EQ(3, keys[0]);
+    EXPECT_EQ(4, keys[1]);
+    EXPECT_EQ(NOERROR, map->Get(BoxInt(3), value));
+    EXPECT_EQ(33, UnboxInt(value));
+}
