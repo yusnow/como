@@ -1009,7 +1009,7 @@ private:
     Array<Node*> ReadTheMapTable();
 
     void PutTheMapTableIn(
-        /* [in] */ Array<Node*>& fresh);
+        /* [in] */ const Array<Node*>& fresh);
 
     /**
      * The next table to use; non-null only while resizing.

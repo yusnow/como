@@ -1239,7 +1239,7 @@ Array<ConcurrentHashMap::Node*> ConcurrentHashMap::ReadTheMapTable()
  * the two stores are being made, even once they are (see mTableSeq).
  */
 void ConcurrentHashMap::PutTheMapTableIn(
-    /* [in] */ Array<Node*>& fresh)
+    /* [in] */ const Array<Node*>& fresh)
 {
     GET_AND_ADD_INT(this, mTableSeq, 1);
     PutTableIn(mTable, fresh);
@@ -2219,6 +2219,21 @@ void ConcurrentHashMap::Transfer(
         } else {
             AutoLock lock(f);
             AutoPtr<Node> ln, hn;
+            /**
+             * The bin this thread came to move is looked at again, now that the
+             * lock is held: what was read before taking it may have been moved
+             * by another pass in the meantime, and a pass that moved it has
+             * already written the two halves of this bin into the table being
+             * made. Writing them again from a chain that is one node longer, or
+             * one shorter, puts back a chain that is not what the table had -
+             * the nodes the other pass had moved are lost, while the count of
+             * pairs said they were in. java's transfer() makes the same check
+             * inside its synchronized block ("if (tabAt(tab, i) == f)").
+             */
+            if (TabAt(tab, i) != f) {
+                advance = true;
+                continue;
+            }
             if (fh >= 0) {
                 Integer runBit = fh & n;
                 AutoPtr<Node> lastRun = f;

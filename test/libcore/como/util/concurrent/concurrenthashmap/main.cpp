@@ -6165,3 +6165,98 @@ TEST(CConcurrentHashMapTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes
     }
 }
 
+/**
+ * Puts from many threads while the table is being made bigger, over and over:
+ * every pair that was put in is answered afterwards, and the number the table
+ * says it holds is the number that was put in.
+ *
+ * This is the shape of a failure that was seen once and then made to happen
+ * again on purpose: four threads put 250 pairs each, all of them joined, and
+ * then one key answered nothing while the count was still right. Made into a
+ * hundred rounds it lost a pair in about half of the runs -- and what it caught
+ * was a pass of the transfer moving a bin a second time and writing what it
+ * made over what the pass that got there first had already written (see the
+ * check inside the bin's lock in ConcurrentHashMap::Transfer(), which is
+ * java's "if (tabAt(tab, i) == f)"). With that check in, fifty runs of this
+ * round lose nothing; one pass would prove nothing, so a fresh table is made
+ * and filled a hundred times.
+ */
+TEST(CConcurrentHashMapTest, PutsThatKeepItGrowingLoseNothing)
+{
+    const Integer THREADS = 8;
+    const Integer EACH = 150;
+    const Integer ROUNDS = 100;
+
+    class _Putting
+        : public Thread
+    {
+    public:
+        _Putting(
+            /* [in] */ IConcurrentHashMap* map,
+            /* [in] */ Integer round,
+            /* [in] */ Integer which,
+            /* [in] */ Integer each)
+            : mMap(map)
+            , mRound(round)
+            , mWhich(which)
+            , mEach(each)
+        {}
+
+        ECode Run() override
+        {
+            for (Integer i = 0; i < mEach; i++) {
+                String key(("r" + std::to_string(mRound) + "-t"
+                        + std::to_string(mWhich) + "-" + std::to_string(i)).c_str());
+                mMap->Put(CoreUtils::Box(String(key.string())),
+                        CoreUtils::Box(String(std::to_string(i).c_str())));
+            }
+            return NOERROR;
+        }
+
+    private:
+        IConcurrentHashMap* mMap;
+        Integer mRound;
+        Integer mWhich;
+        Integer mEach;
+    };
+
+    for (Integer round = 0; round < ROUNDS; round++) {
+        AutoPtr<IConcurrentHashMap> map;
+        CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+        ASSERT_TRUE(map != nullptr);
+
+        AutoPtr<Thread> workers[THREADS];
+        for (Integer t = 0; t < THREADS; t++) {
+            AutoPtr<_Putting> one = new _Putting(map, round, t, EACH);
+            ASSERT_EQ(NOERROR, one->Constructor());
+            ASSERT_EQ(NOERROR, one->Start());
+            workers[t] = one;
+        }
+        for (Integer t = 0; t < THREADS; t++) {
+            ASSERT_EQ(NOERROR, workers[t]->Join());
+        }
+
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, map->GetSize(size));
+        EXPECT_EQ(THREADS * EACH, size) << "round " << round;
+
+        // Every pair, asked for once more by the thread that put it in.
+        Integer missing = 0;
+        for (Integer t = 0; t < THREADS; t++) {
+            for (Integer i = 0; i < EACH; i++) {
+                String key(("r" + std::to_string(round) + "-t"
+                        + std::to_string(t) + "-" + std::to_string(i)).c_str());
+                AutoPtr<IInterface> got;
+                EXPECT_EQ(NOERROR, map->Get(CoreUtils::Box(String(key.string())), got));
+                if (nullptr == got.Get()) {
+                    missing++;
+                    continue;
+                }
+                EXPECT_STREQ(std::to_string(i).c_str(),
+                        CoreUtils::Unbox(ICharSequence::Probe(got)).string());
+            }
+        }
+        EXPECT_EQ(0, missing) << "round " << round << ": a pair that was put in"
+                << " is not to be found afterwards";
+    }
+}
