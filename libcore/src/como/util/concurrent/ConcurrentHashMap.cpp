@@ -1247,13 +1247,38 @@ void ConcurrentHashMap::PutTheMapTableIn(
 }
 
 
+/**
+ * A bucket slot - one word that holds a Node* - read as a word, and written as
+ * one. The compare-and-swaps that put nodes in these slots (see CasTabAt and
+ * SetTabAt) are atomic; a plain read or a plain store beside them is a half
+ * atomic access to the same memory, which is undefined behaviour and was what
+ * TSan reported ("Atomic write ... compare_exchange_strong" against "Previous
+ * read ... TabAt"). java has it for free: its table is an array of volatile
+ * elements.
+ */
+static inline ConcurrentHashMap::Node* ReadTheSlot(
+    /* [in] */ ConcurrentHashMap::Node** slot)
+{
+    return reinterpret_cast<ConcurrentHashMap::Node*>(
+            reinterpret_cast<como::core::AtomicLong*>(slot)
+                    ->LoadSequentiallyConsistent());
+}
+
+static inline void PutTheSlot(
+    /* [in] */ ConcurrentHashMap::Node** slot,
+    /* [in] */ ConcurrentHashMap::Node* value)
+{
+    reinterpret_cast<como::core::AtomicLong*>(slot)->StoreRelease(
+            reinterpret_cast<int64_t>(value));
+}
+
 AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TabAt(
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Integer i)
 {
     NodeReadGuard guard;
 
-    VOLATILE_GET(AutoPtr<Node> node, tab[i]);
+    AutoPtr<Node> node = ReadTheSlot(&tab[i]);
     return node;
 }
 
@@ -1278,7 +1303,7 @@ void ConcurrentHashMap::SetTabAt(
 {
     Node* former;
     while (true) {
-        VOLATILE_GET(former, tab[i]);
+        former = ReadTheSlot(&tab[i]);
         Boolean swapped = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], former, v);
         if (swapped) {
             break;
