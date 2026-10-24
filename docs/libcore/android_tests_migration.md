@@ -685,6 +685,8 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 
 | 本轮 | CInteger / CLong | 2 | 新加 5 个「按无符号读」的静态方法（`CompareUnsigned`/`DivideUnsigned`/`RemainderUnsigned` 与两个 `ParseUnsigned*`），49 行逐条与 java 相同；见 §6.20 |
 
+| 本轮 | CInteger / CLong | 2 | 又加 `GetInteger`/`GetLong`（读系统属性 + Decode），23 行逐条与 java 相同；见 §6.21 |
+
 ## 5. 已修复的缺陷
 
 ### 5.1 `CDouble` / `CFloat` 的 `equals` 与自己的 `hashCode` 矛盾（上一轮）
@@ -2670,6 +2672,29 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 现在会红。**「自己人不一致」这条线索这次是被我自己漏掉的：加新 API 之前先 grep
 一遍同族已有的码。**
 
+### 6.21 Integer.getInteger / Long.getLong：23 行逐条与 java 相同（2026-10-24）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/G67.java` → `g67.txt`。探针先往属性表里放十二个
+名字，再问：`42`、`0x10`、`010`、`#11`、`+7`、`-7`、`abc`、`" 42"`（前导空格）、空串、
+`4294967296`（过 Integer）、`0xFFFFFFFFFFFFFFFF`（过 Long）、一个不在表里的名字、
+一个 null 名字，以及四个带默认值的形态。
+
+**23 行逐条相同**。几条 java 事实记下来：`getInteger` 读的是 `Integer.decode`（所以
+`"0x10"` 是 16、`"010"` 是 8、`"#11"` 是 17），**前导空格不认**（`" 42"` 是「没有」），
+**过界的也是「没有」**（`"0xFFFFFFFFFFFFFFFF"` 给 Long 会溢出 decode，于是 null），
+**null 名字不报错**（java 把 NPE 一起吞了，答案还是 null）；带默认值的那一支只在
+「没有读到」时用默认值。
+
+变异 4 组全红（`/home/xilong/hd8t/tmp/mut70.py`）：不调 `Decode`（于是问什么都「没有」）、
+带默认值的不给默认值、null 名字报错、Long 的默认值不给。
+
+**一处流程上的坑（这次真的踩到了，记下来）**：跑变异脚本时它把「上一轮就存在的备份」
+还原回来，**覆盖了我刚手工改好的代码**，而我随后提交的是被覆盖后的版本 —— 于是上一个
+提交说「CInteger 的除数为 0 改成了 E_ARITHMETIC_EXCEPTION」，实际那一半没进去
+（`git show 112d6ab9:libcore/src/como/core/CInteger.cpp` 能看到还是旧版），本轮的
+提交（be5eaf13）把它补上。两条规矩：**变异脚本的备份目录每次新建**（不要复用上一轮
+的），**提交前用 `git show HEAD:文件` / `git diff` 核一眼关键行**。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -2705,7 +2730,12 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
      `E_ILLEGAL_ARGUMENT_EXCEPTION`，见 §6.20 末尾那条更正）；
    - **只认前导 `+`**：`parseUnsignedInt("-1")` 与 `parseUnsignedInt("4294967296")`
      都是 `E_NUMBER_FORMAT_EXCEPTION`，与 java 一样。
-   仍缺：`getInteger`/`getLong`（它们读系统属性，COMO 没有属性表，无从照搬）。
+   **2026-10-24 又补上 `getInteger`/`getLong`**（这是这一档最后一项）：属性表是有的
+   （`System::GetProperty`/`SetUnchangeableSystemProperty`，`file.separator` 这些
+   就是从这里读的），读到的文本交给 `Decode`（所以 `"0x10"` 是 16、`"010"` 是 8）；
+   名字为 null、名字不在表里、文本不是这样的数都答「没有对象」（java 是 null，它把
+   NPE 与 NumberFormatException 都吞掉），带默认值的那一支没有答案时交回默认值。
+   一条 23 行的逐条对照见 §6.21。这一档到此**没有「仍缺」了**。
    注：`ICharacter`（31 个）与 `IMath`（59 个重载）的静态方法本轮后一半
    已一并迁移到各自的 Class 接口（见下面第 6 条），实例接口只留常量。
 2. **COMO 未实现。** `javax.net.ssl`、`org.xml.sax`、`java.util.zip`、
