@@ -314,9 +314,6 @@ TEST(SemaphoreTest, EveryPermitThatIsGoingCanBeTakenAway)
 /** A thread that waits for a permit is counted, and stops being once it has one. */
 TEST(SemaphoreTest, AThreadThatWaitsForAPermitIsCounted)
 {
-    AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
-    ASSERT_NE(nullptr, semaphore.Get());
-
     class Waiter
         : public Thread
     {
@@ -328,7 +325,9 @@ TEST(SemaphoreTest, AThreadThatWaitsForAPermitIsCounted)
 
         ECode Run() override
         {
-            mSemaphore->Acquire();
+            // The wait that may be ended, which is what java's own two cases
+            // put in the queue (their InterruptedLockRunnable calls acquire()).
+            mSemaphore->AcquireInterruptibly();
             return NOERROR;
         }
 
@@ -336,38 +335,71 @@ TEST(SemaphoreTest, AThreadThatWaitsForAPermitIsCounted)
         ISemaphore* mSemaphore;
     };
 
-    AutoPtr<Waiter> waiter = new Waiter(semaphore);
-    waiter->Constructor();
-    ASSERT_EQ(NOERROR, waiter->Start());
+    for (Integer fair = 0; fair < 2; fair++) {
+        AutoPtr<ISemaphore> semaphore = (0 == fair)
+                ? NewSemaphore(0) : NewFairSemaphore(0);
+        ASSERT_TRUE(nullptr != semaphore.Get());
 
-    // Given a moment to get as far as waiting, and asked again until it has.
-    Boolean waiting = false;
-    Integer length = 0;
-    for (Integer i = 0; i < 200 && !waiting; i++) {
+        Boolean waiting = true;
+        Integer length = -1;
         EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
-        if (!waiting) {
-            Thread::Sleep(10, 0);
+        EXPECT_FALSE(waiting) << "fair " << fair << ": nobody waits yet";
+        EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
+        EXPECT_EQ(0, length) << "fair " << fair;
+
+        AutoPtr<Waiter> first = new Waiter(semaphore);
+        ASSERT_EQ(NOERROR, first->Constructor());
+        ASSERT_EQ(NOERROR, first->Start());
+
+        // Given a moment to get as far as waiting, and asked again until it has.
+        for (Integer i = 0; i < 200 && !waiting; i++) {
+            EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
+            if (!waiting) {
+                Thread::Sleep(10, 0);
+            }
         }
-    }
-    EXPECT_TRUE(waiting);
-    EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
-    EXPECT_EQ(1, length);
+        EXPECT_TRUE(waiting) << "fair " << fair;
+        EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
+        EXPECT_EQ(1, length) << "fair " << fair;
 
-    EXPECT_EQ(NOERROR, semaphore->Release());
+        // A second one waits behind the first, and both are counted.
+        AutoPtr<Waiter> second = new Waiter(semaphore);
+        ASSERT_EQ(NOERROR, second->Constructor());
+        ASSERT_EQ(NOERROR, second->Start());
+        for (Integer i = 0; i < 200 && length < 2; i++) {
+            Thread::Sleep(10, 0);
+            EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
+        }
+        EXPECT_EQ(2, length) << "fair " << fair << ": both are counted";
 
-    // The permit handed in is taken by the thread that waits, which stops
-    // being counted; given until that has happened, so that joining it does
-    // not have to wait for a thread that has already gone.
-    for (Integer i = 0; i < 300 && waiting; i++) {
-        Thread::Sleep(10, 0);
+        // An interrupt takes one of them out of the count without a permit
+        // going anywhere - java's testHasQueuedThreads and testGetQueueLength
+        // ask exactly this, of a fair one and an unfair one alike.
+        ASSERT_EQ(NOERROR, first->Interrupt());
+        ASSERT_EQ(NOERROR, first->Join(10000));
+        for (Integer i = 0; i < 200 && length > 1; i++) {
+            Thread::Sleep(10, 0);
+            EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
+        }
+        EXPECT_EQ(1, length) << "fair " << fair << ": one left the count";
         EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
-    }
-    ASSERT_EQ(NOERROR, waiter->Join(10000));
+        EXPECT_TRUE(waiting) << "fair " << fair << ": one still waits";
 
-    EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
-    EXPECT_FALSE(waiting);
-    EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
-    EXPECT_EQ(0, length);
+        // What is handed back goes to the one that is left, and then nobody
+        // waits; given until that has happened, so that joining it does not
+        // have to wait for a thread that has already gone.
+        EXPECT_EQ(NOERROR, semaphore->Release());
+        ASSERT_EQ(NOERROR, second->Join(10000));
+
+        for (Integer i = 0; i < 300 && waiting; i++) {
+            Thread::Sleep(10, 0);
+            EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
+        }
+        EXPECT_EQ(NOERROR, semaphore->HasQueuedThreads(waiting));
+        EXPECT_FALSE(waiting) << "fair " << fair;
+        EXPECT_EQ(NOERROR, semaphore->GetQueueLength(length));
+        EXPECT_EQ(0, length) << "fair " << fair;
+    }
 }
 
 /** No more threads than there are permits get into the work at once. */
@@ -868,72 +900,81 @@ ECode Main(Array<String>& args)
  */
 TEST(SemaphoreTest, AnInterruptEndsEveryKindOfWaitThatMayBeEnded)
 {
-    for (Integer kind = 0; kind < 4; kind++) {
-        AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
-        ASSERT_TRUE(nullptr != semaphore.Get());
-        AutoPtr<ITimeUnit> millis;
-        CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
 
-        class Waiting
-            : public Thread
+    class Waiting
+        : public Thread
+    {
+    public:
+        Waiting(
+            /* [in] */ ISemaphore* semaphore,
+            /* [in] */ ITimeUnit* unit,
+            /* [in] */ Integer kind)
+            : mSemaphore(semaphore)
+            , mUnit(unit)
+            , mKind(kind)
+        {}
+
+        ECode Run() override
         {
-        public:
-            Waiting(
-                /* [in] */ ISemaphore* semaphore,
-                /* [in] */ ITimeUnit* unit,
-                /* [in] */ Integer kind)
-                : mSemaphore(semaphore)
-                , mUnit(unit)
-                , mKind(kind)
-            {}
-
-            ECode Run() override
-            {
-                // Nothing was taken unless the call says so: what is asked
-                // below is that a wait ended by an interrupt takes nothing.
-                Boolean taken = false;
-                switch (mKind) {
-                    case 0:
-                        mAnswered = mSemaphore->AcquireInterruptibly();
-                        break;
-                    case 1:
-                        mAnswered = mSemaphore->AcquireInterruptibly(2);
-                        break;
-                    case 2:
-                        mAnswered = mSemaphore->TryAcquire(5000, mUnit, &taken);
-                        break;
-                    default:
-                        mAnswered = mSemaphore->TryAcquire(
-                                2, 5000, mUnit, &taken);
-                        break;
-                }
-                mTaken = taken;
-                return NOERROR;
+            // Nothing was taken unless the call says so: what is asked below
+            // is that a wait ended by an interrupt takes nothing.
+            Boolean taken = false;
+            switch (mKind) {
+                case 0:
+                    mAnswered = mSemaphore->AcquireInterruptibly();
+                    break;
+                case 1:
+                    mAnswered = mSemaphore->AcquireInterruptibly(2);
+                    break;
+                case 2:
+                    mAnswered = mSemaphore->TryAcquire(5000, mUnit, &taken);
+                    break;
+                default:
+                    mAnswered = mSemaphore->TryAcquire(2, 5000, mUnit, &taken);
+                    break;
             }
+            mTaken = taken;
+            return NOERROR;
+        }
 
-            ECode mAnswered = NOERROR;
-            Boolean mTaken = false;
+        ECode mAnswered = NOERROR;
+        Boolean mTaken = false;
 
-        private:
-            ISemaphore* mSemaphore;
-            ITimeUnit* mUnit;
-            Integer mKind;
-        };
+    private:
+        ISemaphore* mSemaphore;
+        ITimeUnit* mUnit;
+        Integer mKind;
+    };
 
-        AutoPtr<Waiting> waiting = new Waiting(semaphore, millis, kind);
-        ASSERT_EQ(NOERROR, waiting->Constructor());
-        ASSERT_EQ(NOERROR, waiting->Start());
-        Thread::Sleep(200, 0);
-        ASSERT_EQ(NOERROR, waiting->Interrupt());
-        ASSERT_EQ(NOERROR, waiting->Join(10000))
-                << "kind " << kind << ": the wait was ended by the interrupt";
-        EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiting->mAnswered)
-                << "kind " << kind;
-        EXPECT_FALSE(waiting->mTaken) << "kind " << kind << ": nothing was taken";
+    // jsr166 runs each of these twice: once with the fair one and once with
+    // the unfair one (testInterruptible_acquire and ..._acquire_fair, ...).
+    for (Integer fair = 0; fair < 2; fair++) {
+        for (Integer kind = 0; kind < 4; kind++) {
+            AutoPtr<ISemaphore> semaphore = (0 == fair)
+                    ? NewSemaphore(0) : NewFairSemaphore(0);
+            ASSERT_TRUE(nullptr != semaphore.Get());
 
-        Integer left = -1;
-        EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
-        EXPECT_EQ(0, left) << "kind " << kind << ": no permit went away";
+            AutoPtr<Waiting> waiting = new Waiting(semaphore, millis, kind);
+            ASSERT_EQ(NOERROR, waiting->Constructor());
+            ASSERT_EQ(NOERROR, waiting->Start());
+            Thread::Sleep(200, 0);
+            ASSERT_EQ(NOERROR, waiting->Interrupt());
+            ASSERT_EQ(NOERROR, waiting->Join(10000))
+                    << "fair " << fair << ", kind " << kind
+                    << ": the wait was ended by the interrupt";
+            EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, waiting->mAnswered)
+                    << "fair " << fair << ", kind " << kind;
+            EXPECT_FALSE(waiting->mTaken) << "fair " << fair << ", kind " << kind
+                    << ": nothing was taken";
+
+            Integer left = -1;
+            EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+            EXPECT_EQ(0, left) << "fair " << fair << ", kind " << kind
+                    << ": no permit went away";
+        }
     }
 }
 
@@ -1085,9 +1126,6 @@ TEST(SemaphoreTest, WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter)
     CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
     ASSERT_TRUE(nullptr != millis.Get());
 
-    AutoPtr<ISemaphore> semaphore = NewSemaphore(0);
-    ASSERT_TRUE(nullptr != semaphore.Get());
-
     class Waiting
         : public Thread
     {
@@ -1133,27 +1171,159 @@ TEST(SemaphoreTest, WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter)
         Integer mKind;
     };
 
-    const Integer KINDS = 4;
-    AutoPtr<Waiting> waiters[KINDS];
-    for (Integer kind = 0; kind < KINDS; kind++) {
-        waiters[kind] = new Waiting(semaphore, millis, kind);
-        ASSERT_EQ(NOERROR, waiters[kind]->Constructor());
-        ASSERT_EQ(NOERROR, waiters[kind]->Start());
-    }
-    Thread::Sleep(300, 0);
+    // Four waiters of four kinds, woken all at once, on the fair one and on
+    // the unfair one (testReleaseAcquireDifferentThreads_* and ..._fair).
+    for (Integer fair = 0; fair < 2; fair++) {
+        AutoPtr<ISemaphore> semaphore = (0 == fair)
+                ? NewSemaphore(0) : NewFairSemaphore(0);
+        ASSERT_TRUE(nullptr != semaphore.Get());
 
-    // Two for the one that takes several, and one for each of the other three.
-    EXPECT_EQ(NOERROR, semaphore->Release(5));
+        const Integer KINDS = 4;
+        AutoPtr<Waiting> waiters[KINDS];
+        for (Integer kind = 0; kind < KINDS; kind++) {
+            waiters[kind] = new Waiting(semaphore, millis, kind);
+            ASSERT_EQ(NOERROR, waiters[kind]->Constructor());
+            ASSERT_EQ(NOERROR, waiters[kind]->Start());
+        }
+        Thread::Sleep(300, 0);
 
-    for (Integer kind = 0; kind < KINDS; kind++) {
-        ASSERT_EQ(NOERROR, waiters[kind]->Join(10000))
-                << "kind " << kind << " was woken";
-        EXPECT_EQ(NOERROR, waiters[kind]->mAnswered) << "kind " << kind;
-        EXPECT_TRUE(waiters[kind]->mTaken) << "kind " << kind
-                << ": it took what it waited for";
+        // Two for the one that takes several, and one for each of the other three.
+        EXPECT_EQ(NOERROR, semaphore->Release(5));
+
+        for (Integer kind = 0; kind < KINDS; kind++) {
+            ASSERT_EQ(NOERROR, waiters[kind]->Join(10000))
+                    << "fair " << fair << ", kind " << kind << " was woken";
+            EXPECT_EQ(NOERROR, waiters[kind]->mAnswered)
+                    << "fair " << fair << ", kind " << kind;
+            EXPECT_TRUE(waiters[kind]->mTaken) << "fair " << fair << ", kind " << kind
+                    << ": it took what it waited for";
+        }
+
+        Integer left = -1;
+        EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+        EXPECT_EQ(0, left) << "fair " << fair
+                << ": everything that was handed back was taken";
     }
+}
+
+/**
+ * An interrupt that is standing when the call is made ends a wait that may be
+ * ended before it begins - even when there are permits to be had, and even
+ * when the call was not going to wait at all. java asks about the interrupt
+ * before it looks at how many permits are going (AQS.acquireSharedInterruptibly
+ * and tryAcquireSharedNanos), for the fair one and the unfair one alike
+ * (SemaphoreTest.java: testInterruptible_acquire, ..._acquireN,
+ * ..._tryAcquireTimed, ..._tryAcquireTimedN and their _fair halves). The wait
+ * that may not be ended takes the permit and answers normally.
+ */
+TEST(SemaphoreTest, AnInterruptThatIsStandingEndsItBeforeItBegins)
+{
+    AutoPtr<ITimeUnit> millis;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+    ASSERT_TRUE(nullptr != millis.Get());
+
+    for (Integer fair = 0; fair < 2; fair++) {
+        for (Integer kind = 0; kind < 5; kind++) {
+            AutoPtr<ISemaphore> semaphore = (0 == fair)
+                    ? NewSemaphore(3) : NewFairSemaphore(3);
+            ASSERT_TRUE(nullptr != semaphore.Get());
+
+            class Standing
+                : public Thread
+            {
+            public:
+                Standing(
+                    /* [in] */ ISemaphore* semaphore,
+                    /* [in] */ ITimeUnit* unit,
+                    /* [in] */ Integer kind)
+                    : mSemaphore(semaphore)
+                    , mUnit(unit)
+                    , mKind(kind) {}
+
+                ECode Run() override
+                {
+                    // Standing before the call, not during it.
+                    Interrupt();
+                    Boolean taken = false;
+                    switch (mKind) {
+                        case 0:
+                            mAnswered = mSemaphore->AcquireInterruptibly();
+                            break;
+                        case 1:
+                            mAnswered = mSemaphore->AcquireInterruptibly(2);
+                            break;
+                        case 2:
+                            mAnswered = mSemaphore->TryAcquire(5000, mUnit, &taken);
+                            break;
+                        case 3:
+                            mAnswered = mSemaphore->TryAcquire(2, 5000, mUnit, &taken);
+                            break;
+                        default:
+                            mAnswered = mSemaphore->TryAcquire(0, mUnit, &taken);
+                            break;
+                    }
+                    mTaken = taken;
+                    return NOERROR;
+                }
+
+                ECode mAnswered = NOERROR;
+                Boolean mTaken = false;
+
+            private:
+                ISemaphore* mSemaphore;
+                ITimeUnit* mUnit;
+                Integer mKind;
+            };
+
+            AutoPtr<Standing> thread = new Standing(semaphore, millis, kind);
+            ASSERT_EQ(NOERROR, thread->Constructor());
+            ASSERT_EQ(NOERROR, thread->Start());
+            ASSERT_EQ(NOERROR, thread->Join(10000))
+                    << "fair " << fair << ", kind " << kind
+                    << ": an interrupt standing before the call does not make it wait";
+            EXPECT_EQ(como::core::E_INTERRUPTED_EXCEPTION, thread->mAnswered)
+                    << "fair " << fair << ", kind " << kind;
+            EXPECT_FALSE(thread->mTaken) << "fair " << fair << ", kind " << kind;
+
+            Integer left = -1;
+            EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
+            EXPECT_EQ(3, left) << "fair " << fair << ", kind " << kind
+                    << ": no permit went away";
+        }
+    }
+
+    // The wait that may not be ended takes what is going, interrupt standing.
+    AutoPtr<ISemaphore> semaphore = NewSemaphore(3);
+    ASSERT_TRUE(nullptr != semaphore.Get());
+
+    class NotEndable
+        : public Thread
+    {
+    public:
+        NotEndable(
+            /* [in] */ ISemaphore* semaphore)
+            : mSemaphore(semaphore) {}
+
+        ECode Run() override
+        {
+            Interrupt();
+            mAnswered = mSemaphore->Acquire();
+            return NOERROR;
+        }
+
+        ECode mAnswered = NOERROR;
+
+    private:
+        ISemaphore* mSemaphore;
+    };
+
+    AutoPtr<NotEndable> thread = new NotEndable(semaphore);
+    ASSERT_EQ(NOERROR, thread->Constructor());
+    ASSERT_EQ(NOERROR, thread->Start());
+    ASSERT_EQ(NOERROR, thread->Join(10000));
+    EXPECT_EQ(NOERROR, thread->mAnswered) << "it takes what is going";
 
     Integer left = -1;
     EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
-    EXPECT_EQ(0, left) << "everything that was handed back was taken";
+    EXPECT_EQ(2, left);
 }

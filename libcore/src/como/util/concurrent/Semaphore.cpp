@@ -84,6 +84,17 @@ ECode Semaphore::Take(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    // An interrupt that is already standing ends a wait that may be ended
+    // before it begins - whether or not there is a permit to be had, and
+    // whether or not the call was going to wait at all. java asks about the
+    // interrupt before it looks at how many permits are going
+    // (AQS.acquireSharedInterruptibly and tryAcquireSharedNanos), so nothing
+    // is taken by a call that is refused.
+    if (interruptible && Thread::Interrupted()) {
+        remaining = 0;
+        return como::core::E_INTERRUPTED_EXCEPTION;
+    }
+
     // A nanos of nothing is asking without waiting: what is going is taken if
     // there is enough of it, and the answer comes back at once either way.
     // More than nothing is a deadline, and less than nothing waits for ever.
