@@ -3057,6 +3057,14 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 
 ## 9. 回归基线
 
+**§3 的「COMO 用例」那一列以这里的数字为准，它本身滞后。** 2026-10-24 核过几处：
+`CFile` 写 15、实际 17；`CStringBuilder` 写 13、实际 25（`stringbuilder` 目录下
+`grep -c '^TEST('`）；`CDate` 写 15、实际 16；`CGregorianCalendar` 写 19、实际
+`testCalendar` 37（后者那个目录同时放着 `Calendar` 与 `GregorianCalendar` 两族的用例，
+按类名切不开）。逐目录数一遍最快，别相信那张表里的数字：
+`for d in $(find test/libcore -name main.cpp); do …` 加上目标名（见 §5.30 末尾那条坑 ——
+目录名不等于目标名）。
+
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
 228 二进制 / 226 passed / 0 failed / 2 skipped / **3293** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
