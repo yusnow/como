@@ -1273,6 +1273,31 @@ static inline void PutTheSlot(
 }
 
 /**
+ * The same for a slot of the counter cells: an element of that array is written
+ * by AddCount and read by SumCount, and java's CounterCell array is a volatile
+ * element array too (TSan reported SumCount's read against AddCount's Set).
+ */
+static inline ConcurrentHashMap::CounterCell* ReadTheCellSlot(
+    /* [in] */ ConcurrentHashMap::CounterCell** slot)
+{
+    return reinterpret_cast<ConcurrentHashMap::CounterCell*>(
+            reinterpret_cast<como::core::AtomicLong*>(slot)
+                    ->LoadSequentiallyConsistent());
+}
+
+static inline void PutTheCellSlot(
+    /* [in] */ ConcurrentHashMap::CounterCell** slot,
+    /* [in] */ ConcurrentHashMap::CounterCell* value)
+{
+    // A hand of its own is taken before it is put there, which is what Array's
+    // own Set would have done: what the array holds is a reference, and a plain
+    // store would have left the cell to be freed by whoever made it.
+    REFCOUNT_ADD(value);
+    reinterpret_cast<como::core::AtomicLong*>(slot)->StoreRelease(
+            reinterpret_cast<int64_t>(value));
+}
+
+/**
  * The next table, and only one that was really this map's: the count of writes
  * is read before and after the copy, the same way ReadTheMapTable() does it for
  * the table (see mTableSeq).
@@ -2424,7 +2449,7 @@ Long ConcurrentHashMap::SumCount()
     sum = GET_LONG(this, mBaseCount);
     if (!as.IsNull()) {
         for (Integer i = 0; i < as.GetLength(); ++i) {
-            if (nullptr != (a = as[i])) {
+            if (nullptr != (a = ReadTheCellSlot(&as[i]))) {
                 VOLATILE_GET(Long v, a->mValue);
                 sum += v;
             }
@@ -2450,7 +2475,7 @@ void ConcurrentHashMap::FullAddCount(
         Integer n;
         Long v;
         if (((as = ReadTheCells()), !as.IsNull()) && (n = as.GetLength()) > 0) {
-            if (nullptr == (a = as[(n - 1) & h])) {
+            if (nullptr == (a = ReadTheCellSlot(&as[(n - 1) & h]))) {
                 if ((GET_INT(this, mCellsBusy) == 0)) {  // Try to attach new Cell
                     AutoPtr<CounterCell> r = new CounterCell(x);
                     if ((GET_INT(this, mCellsBusy) == 0) &&
@@ -2460,7 +2485,7 @@ void ConcurrentHashMap::FullAddCount(
                         Integer m, j;
                         if (((rs = ReadTheCells()), !rs.IsNull()) &&
                             (m = rs.GetLength()) > 0 && nullptr == rs[j = (m - 1) & h]) {
-                            rs.Set(j, r);
+                            PutTheCellSlot(&rs[j], r.Get());
                             created = true;
                         }
                         PUT_INT(this, mCellsBusy, 0);
@@ -2499,7 +2524,7 @@ void ConcurrentHashMap::FullAddCount(
             Boolean init = false;
             if (CellsAre(as)) {
                 Array<CounterCell*> rs(2);
-                rs.Set(h & 1, new CounterCell(x));
+                PutTheCellSlot(&rs[h & 1], new CounterCell(x));
                 PutTheCellsIn(rs);
                 init = true;
             }
