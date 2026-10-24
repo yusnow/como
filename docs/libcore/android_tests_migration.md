@@ -85,7 +85,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      capacity/setSize/trimToSize/ensureCapacity/copyInto/clone）本轮逐条读源码对过
                      Java，都对；用例早已有。剩 `Clear`、`ContainsAll`/`RetainAll` 等未逐条核 |
 | CMath | MathTest | 60 | 20 | 已迁移并通过 | 本轮：8 例边界；实现正确 |
-| CFile | FileTest | 59 | 15 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。
+| CFile | FileTest | 59 | 17 | 部分迁移 | 前几轮：既有用例的路径形状表从六补到十一（尾斜杠、双斜杠、空路径）。2026-10-24 又加了一条「同一串问法逐条对 java」的对照（55 行，见 §6.19）：建两次、目录、列举、删除、改名、时间、隐藏、权限位、剩余空间、canonical，全部与 java 相同（这一列此前写的 15 落后两条：本轮之前实际已有 16 例）
                      本轮：4 例（getAbsolutePath 的双斜杠归并、list 的三种回答、hashCode/equals/toString、
                      File((File)null, child) 就等于 File(child)），**全部通过** —— 这一层是逐行照
                      java/io/UnixFileSystem.java 搬的，逐条对过。另自己写的 1 例改前红：每次 `List()`
@@ -562,6 +562,34 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 `test_insertI$CII`、`test_insertILjava_lang_CharSequenceII`、`test_insertILjava_lang_Object`，
 以及几个 `StringBuilder(CharSequence)` / `readObject` 之类的构造器用例。
 
+
+### 6.19 CFile 的一整串问法与 java 逐条相同（2026-10-24，55 行）
+
+真值机 `/home/xilong/hd8t/tmp/jprobe/F67.java` → `f67.txt`，在一台临时目录里问同一串问题：
+建一个新文件两次、写进五个字节、`mkdir` 在已存在的目录上/在缺父亲的深路径上、`mkdirs`
+两次、往一个文件上 `mkdir`、列举（`list` / `listFiles`，以及**问一个文件、问一个不存在的
+名字**）、删一个不空的目录/删文件两次/删空目录/删不存在的、改到空名上/改到已占用的名字上/
+改到缺目录的地方、`setLastModified` 与 `lastModified`（含不存在的）、`.hidden` 与普通名字的
+`isHidden`、四个权限位（`setReadOnly` 之后 `canWrite` 为假、`setWritable(true)` 回来、
+`setExecutable(true)` 之后 `canExecute` 为真）、`getFreeSpace`/`getTotalSpace`/
+`getUsableSpace` 的三个正数与两条大小关系、`getAbsoluteFile().isAbsolute()` 与
+`getCanonicalPath()` 里没有 `..`。
+
+**55 行逐条相同，没有抓到答错的。** 两处是**说法不同、意思一样**，一并记下来：
+
+1. **java 的「没有」在这一边是「交回一支装着空的数组」**：问一个文件、或一个不存在的名字
+   「你装着什么」，java 答 `null`，这一边答一个 `Array` 且 `IsNull()` 为真。既有用例
+   `WhatAPlaceHoldsIsAnsweredAndWhatIsNotAPlaceIsNot` 早就把这条契约写下了（「有那个地方
+   但里面是空的」与「没有那个地方」是两种回答），新用例按 `IsNull()` 折算成 `~` 再比。
+2. **`Delete` 收 `[out] Boolean* = nullptr`，但实现拒绝空出参**（`VALIDATE_NOT_NULL`）。
+   契约注释原写「答 `E_ILLEGAL_ARGUMENT_EXCEPTION`」，实测是 `VALIDATE_NOT_NULL` 给的
+   `E_POINTER_NULL_EXCEPTION`，已把那句注释改成实测的那个（`IFile.cdl`）。教训与前面几批
+   一样：**注释里的错误码要按宏实际给的写**，不要按语义猜。
+
+变异 3 组全部转红（`/home/xilong/hd8t/tmp/mut68.py`）：`isHidden` 一律答假（第 37 行）、
+改到已占用的名字上拒掉（第 29、30 行）、问文件「你装着什么」答一支空数组而不是「没有」
+（第 18、19、20 行）。
+
 ## 4. 迁移执行情况汇总
 
 | 轮次 | 目标 | 新增用例 | 执行结果 |
@@ -652,6 +680,8 @@ COMO 的 `String` 没有可传递的空引用，那一半做不了，见 §7）�
 结论：上一次改完源码之后**没有重编**就跑了 `-s`（skip build）的套件，`testFormatter`
 因此红了一例 —— gtest 报的行号与当前源码对不上就是这个的信号。重编后该二进制 18/18，
 那一处不是缺陷。）
+
+| 本轮 | CFile | 1 | 1 例自己写的 55 行对照（`WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava`），逐条与 java 相同；见 §6.19 |
 
 ## 5. 已修复的缺陷
 
