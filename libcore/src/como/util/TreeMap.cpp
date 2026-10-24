@@ -1239,12 +1239,17 @@ ECode TreeMap::AddAllForTreeSet(
     /* [in] */ ISortedSet* set,
     /* [in] */ IInterface* defaultVal)
 {
+    // The set this copies from is the caller's: java walks its iterator, so one
+    // that hands over nothing there is a NullPointerException, and copying
+    // nothing out of nothing is not an answer either.
     Integer size;
-    ISet::Probe(set)->GetSize(size);
+    FAIL_RETURN(ISet::Probe(set)->GetSize(size));
     AutoPtr<IIterator> it;
-    ISet::Probe(set)->GetIterator(it);
-    BuildFromSorted(size, it, nullptr, defaultVal);
-    return NOERROR;
+    FAIL_RETURN(ISet::Probe(set)->GetIterator(it));
+    if (nullptr == it) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return BuildFromSorted(size, it, nullptr, defaultVal);
 }
 
 ECode TreeMap::BuildFromSorted(

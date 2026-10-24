@@ -1599,6 +1599,16 @@ static ECode IteratorToWalk(ISet* entries, AutoPtr<IIterator>& it)  // 交回空
 **`AbstractList::AddAll` 那一处没有用例**：要问到得有一个真的从 `AbstractList` 派生的
 `IList`（`CArrayList` 是自己实现 `IList` 的，不经过这里），本轮没造，按同一形状改、如实记着。
 
+**还有一处同一族、同样没有用例的**：`TreeMap::AddAllForTreeSet`（`TreeSet::AddAll` 在
+「拿来的也是一个同比较器的 `ISortedSet`」时走它）把 `GetSize` 与 `GetIterator` 的回答都丢掉，
+交回空就交给 `BuildFromSorted` 去走。已按同一形状加上判空（答 `E_NULL_POINTER_EXCEPTION`），
+**没有用例**：要问到得手写一个 `ISortedSet` 桩（除了菱形，还要 `Comparator` 与对方相等、
+`GetSize` 答非零、`GetIterator` 答空），本轮没造。
+
+**其余约二十处「丢掉 `GetIterator` 的回答」都是走自己的表**（`TreeMap` 自己的 EntrySet、
+`Hashtable` 自己的 entries、`Locale` 自己的 `HashSet`、`AttributedString` 自己的 map），
+外部输入进不来，除到自身实现坏掉之外问不到，没有跟着改。
+
 **同一轮还修了 `Collections::UnmodifiableCollection::GetIterator`**：它把一个
 **调用方给的**集合的迭代器包进自己的 `_Iterator`，交回空那一支没有判 ——
 `CreateUnmodifiableSet(这样的集合)` 之后问迭代器，改前答 NOERROR 并把 `nullptr` 包进去
