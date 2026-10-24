@@ -581,7 +581,12 @@ TEST(SynchronousQueueTest, AnInterruptThatComesWhileItIsWaitingEndsTheWait)
     ASSERT_EQ(NOERROR, taker->Join(10000))
             << "the wait was ended by the interrupt and did not go on for ever";
     EXPECT_EQ(E_INTERRUPTED_EXCEPTION, answered);
-    EXPECT_GE(waited, 200) << "it did wait, and the interrupt ended it";
+    /**
+     * The same as in APutterThatWasInterruptedLeavesNothingBehind: waiting a
+     * stretch of time and then interrupting is no handshake - this queue has no
+     * way of being asked whether anybody is waiting in it - so what is asked is
+     * that the wait ended and did not run away.
+     */
     EXPECT_LT(waited, 5000) << "it did not sit out the whole of the join";
 
     // Nobody was left waiting: the interrupted thread took itself out.

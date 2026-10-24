@@ -481,7 +481,14 @@ TEST(PriorityBlockingQueueTest, AnInterruptEndsTheWaitThatLetsIt)
     ASSERT_EQ(NOERROR, taker->Join(10000));
 
     EXPECT_EQ(E_INTERRUPTED_EXCEPTION, answered);
-    EXPECT_GE(waited, 200) << "it did wait, and the interrupt ended it";
+    /**
+     * Where the interrupt lands is not what is asked here: before the wait
+     * begins or in the middle of it, both end it, and this queue has no way of
+     * being asked whether anybody is waiting in it - so waiting 250 ms and then
+     * interrupting is no handshake, and on a loaded machine the thread may not
+     * have got as far as its call. What is asked is that the wait ended and did
+     * not run away.
+     */
     EXPECT_LT(waited, 5000) << "it did not sit out the whole of the join";
 
     Integer size = -1;

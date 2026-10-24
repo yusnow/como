@@ -576,6 +576,13 @@ ASan 会把几百个 CID_* / soMetadataHandle 报成 odr-violation，把真正�
 `~Thread` 的 vptr 报法是「它看不见 `DecStrong` 的 release 与归零侧 acquire 围栏这条边」，
 不是提前释放。
 
+**已知的偶发（2026-10-24 记）**：`test/bug_hunting/zeromq` 的
+`ASocketThatAskedAndWasNeverAnsweredGivesEverythingBack`（`main.cpp:486`）偶尔红：
+`afterEventfds <= beforeEventfds + 1`，实测 7 vs 6 —— 它数的是**整个进程的 eventfd**，而运行时的
+几组线程自己也在开合 socket，所以这不是「这个 socket 漏了」，是「数的时候别人也在动」。
+单独重跑一律绿；全套连跑时十次里约一次。**要修就把它改成「只数这个 socket 自己的」**（或者在同一
+线程里先等运行时安静下来），在那之前别把它当成一次真回归。
+
 **别把 `Thread::Sleep` 当同步（2026-10-24 又踩一次）**：断言「它确实等了一会儿，然后被
 打断」——先 Sleep 250 ms 再 Interrupt——在空载机器上绿，一整套跑（机器更忙）就红：被打断的
 线程还没进到自己的调用里，中断落在门口，`waited` 是 0。**要判「它等了」就得有握手**（队列里
