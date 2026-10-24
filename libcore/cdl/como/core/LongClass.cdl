@@ -311,8 +311,8 @@ interface Class
     /**
      * Divides the first number by the second as though neither had a sign,
      * the way java.lang.Long.divideUnsigned does. A divisor of nothing is
-     * refused with E_ILLEGAL_ARGUMENT_EXCEPTION, for the reason DivideUnsigned
-     * of Integer gives.
+     * refused with E_ARITHMETIC_EXCEPTION, for the reason DivideUnsigned of
+     * Integer gives.
      */
     DivideUnsigned(
         [in] Long dividend,

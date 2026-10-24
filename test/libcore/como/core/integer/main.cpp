@@ -34,6 +34,7 @@
 #include "como.core.IBoolean.h"
 #include "como.core.CBoolean.h"
 using namespace como;
+using como::core::E_ARITHMETIC_EXCEPTION;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
 
@@ -963,9 +964,16 @@ TEST(IntegerTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
     Integer v = 0;
     ECode ec = NOERROR;
     auto say = [&got](const char* tag, ECode code, Integer value) {
-        if (NOERROR != code) {
-            got.push_back(std::string(tag) + "=" + ((E_NUMBER_FORMAT_EXCEPTION == code)
-                    ? "!NumberFormatException" : "!IllegalArgumentException"));
+        if (E_NUMBER_FORMAT_EXCEPTION == code) {
+            got.push_back(std::string(tag) + "=!NumberFormatException");
+        }
+        else if (E_ARITHMETIC_EXCEPTION == code) {
+            got.push_back(std::string(tag) + "=!ArithmeticException");
+        }
+        else if (NOERROR != code) {
+            // Any other refusal is said out in full, so that a wrong code is
+            // not taken for one of the two java names.
+            got.push_back(std::string(tag) + "=!ECode " + std::to_string(code));
         }
         else {
             got.push_back(std::string(tag) + "=" + std::to_string(value));
@@ -1039,11 +1047,11 @@ TEST(IntegerTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
         "i-divide(-1,-1)="                       "1",
         "i-divide(100,7)="                       "14",
         "i-divide(MIN,2)="                       "1073741824",
-        "i-divide(1,0)="                         "!IllegalArgumentException",
+        "i-divide(1,0)="                         "!ArithmeticException",
         "i-remainder(-1,2)="                     "1",
         "i-remainder(100,7)="                    "2",
         "i-remainder(-1,-1)="                    "0",
-        "i-remainder(1,0)="                      "!IllegalArgumentException",
+        "i-remainder(1,0)="                      "!ArithmeticException",
         "i-parse(4294967295)="                   "-1",
         "i-parse(0)="                            "0",
         "i-parse(2147483648)="                   "-2147483648",

@@ -34,6 +34,7 @@
 #include "como.core.IBoolean.h"
 #include "como.core.CBoolean.h"
 using namespace como;
+using como::core::E_ARITHMETIC_EXCEPTION;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
 
@@ -817,9 +818,16 @@ TEST(LongTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
     Integer cmp = 0;
     ECode ec = NOERROR;
     auto say = [&got](const char* tag, ECode code, Long value) {
-        if (NOERROR != code) {
-            got.push_back(std::string(tag) + "=" + ((E_NUMBER_FORMAT_EXCEPTION == code)
-                    ? "!NumberFormatException" : "!IllegalArgumentException"));
+        if (E_NUMBER_FORMAT_EXCEPTION == code) {
+            got.push_back(std::string(tag) + "=!NumberFormatException");
+        }
+        else if (E_ARITHMETIC_EXCEPTION == code) {
+            got.push_back(std::string(tag) + "=!ArithmeticException");
+        }
+        else if (NOERROR != code) {
+            // Any other refusal is said out in full, so that a wrong code is
+            // not taken for one of the two java names.
+            got.push_back(std::string(tag) + "=!ECode " + std::to_string(code));
         }
         else {
             got.push_back(std::string(tag) + "=" + std::to_string(value));
@@ -886,10 +894,10 @@ TEST(LongTest, WhatTheUnsignedHelpersAnswerAsJavaDoes)
         "l-divide(-1,-1)="                       "1",
         "l-divide(100,7)="                       "14",
         "l-divide(MIN,2)="                       "4611686018427387904",
-        "l-divide(1,0)="                         "!IllegalArgumentException",
+        "l-divide(1,0)="                         "!ArithmeticException",
         "l-remainder(-1,2)="                     "1",
         "l-remainder(100,7)="                    "2",
-        "l-remainder(1,0)="                      "!IllegalArgumentException",
+        "l-remainder(1,0)="                      "!ArithmeticException",
         "l-parse(18446744073709551615)="         "-1",
         "l-parse(0)="                            "0",
         "l-parse(9223372036854775808)="          "-9223372036854775808",

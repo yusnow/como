@@ -463,9 +463,9 @@ interface Class
     /**
      * Divides the first number by the second as though neither had a sign,
      * the way java.lang.Integer.divideUnsigned does. A divisor of nothing is
-     * refused with E_ILLEGAL_ARGUMENT_EXCEPTION: java raises
-     * ArithmeticException there, which this library has no code for, so the
-     * closest thing it can say is that the call cannot be answered.
+     * refused with E_ARITHMETIC_EXCEPTION, which is what java's
+     * ArithmeticException is called here, and what the rest of the library
+     * answers a division by nothing with.
      */
     DivideUnsigned(
         [in] Integer dividend,

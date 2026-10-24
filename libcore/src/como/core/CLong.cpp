@@ -461,7 +461,8 @@ ECode CLong::DivideUnsigned(
 {
     ULong bottom = static_cast<ULong>(divisor);
     if (0 == bottom) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // The code the rest of the library answers a division by nothing with.
+        return E_ARITHMETIC_EXCEPTION;
     }
     result = static_cast<Long>(static_cast<ULong>(dividend) / bottom);
     return NOERROR;
@@ -474,7 +475,8 @@ ECode CLong::RemainderUnsigned(
 {
     ULong bottom = static_cast<ULong>(divisor);
     if (0 == bottom) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // The code the rest of the library answers a division by nothing with.
+        return E_ARITHMETIC_EXCEPTION;
     }
     result = static_cast<Long>(static_cast<ULong>(dividend) % bottom);
     return NOERROR;
