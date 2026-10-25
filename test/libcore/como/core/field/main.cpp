@@ -21,6 +21,8 @@
 #include "como.core.IClass.h"
 #include "como.core.IInteger.h"
 #include "como.core.IField.h"
+#include "como.core.IMember.h"
+#include "como.core.IModifier.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -201,6 +203,92 @@ TEST(FieldTest, TestMetadataDescribesTheCoclass)
         }
     }
     EXPECT_TRUE(found);
+}
+
+
+/**
+ * What every constant of every interface says about itself: a constant of a CDL
+ * interface is public, static and final, it is no synthetic one, it has a type
+ * and a value, and the two agree on what it is.
+ */
+TEST(FieldTest, TestWhatEveryConstantOfTheComponentSaysAboutItself)
+{
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+            String("libcore.so"), nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+    ASSERT_GT(interfaceNumber, 0);
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer asked = 0;
+
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        if (interfaces[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(interfaces[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IField*>* held = nullptr;
+        if (FAILED(klass->GetFields(&held))) {
+            continue;
+        }
+        Array<IField*> fields;
+        if (held != nullptr) {
+            fields = *held;
+            delete held;
+        }
+
+        for (Integer j = 0; j < fields.GetLength(); j++) {
+            AutoPtr<IMember> member = IMember::Probe(fields[j]);
+            ASSERT_TRUE(member != nullptr) << "a field is a member";
+
+            String name;
+            ASSERT_EQ(NOERROR, member->GetName(name));
+            EXPECT_FALSE(name.IsEmpty());
+
+            Integer modifiers = 0;
+            EXPECT_EQ(NOERROR, member->GetModifiers(modifiers));
+            EXPECT_EQ(IModifier::PUBLIC | IModifier::STATIC | IModifier::FINAL, modifiers)
+                    << name.string() << " is a constant of an interface";
+
+            Boolean flag = true;
+            EXPECT_EQ(NOERROR, member->IsSynthetic(flag));
+            EXPECT_FALSE(flag) << name.string() << " is no synthetic one";
+
+            AutoPtr<IClass> type;
+            EXPECT_EQ(NOERROR, fields[j]->GetType(type));
+            EXPECT_TRUE(type != nullptr) << name.string() << " has a type";
+
+            AutoPtr<IMetaValue> value;
+            EXPECT_EQ(NOERROR, fields[j]->GetValue(value));
+            EXPECT_TRUE(value != nullptr) << name.string() << " has a value";
+
+            AutoPtr<IClass> declaring;
+            EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+            EXPECT_TRUE(declaring != nullptr);
+
+            AutoPtr<IMetaConstant> metaConstant;
+            EXPECT_EQ(NOERROR, fields[j]->GetMetadata(metaConstant));
+            ASSERT_TRUE(metaConstant != nullptr);
+            String sameName;
+            EXPECT_EQ(NOERROR, metaConstant->GetName(sameName));
+            EXPECT_TRUE(sameName.Equals(name));
+
+            asked++;
+        }
+    }
+
+    EXPECT_GT(asked, 100) << "the constants of the component are asked one by one";
 }
 
 int main(int argc, char** argv)

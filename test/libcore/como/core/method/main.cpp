@@ -19,6 +19,11 @@
 #include "como.core.CMethod.h"
 #include "como.core.IClass.h"
 #include "como.core.IMethod.h"
+#include "como.core.IMember.h"
+#include "como.core.IModifier.h"
+#include "como.core.IAnnotation.h"
+#include "como.core.ITypeVariable.h"
+#include "como.core.IType.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -176,6 +181,122 @@ TEST(MethodTest, TestMetadataDescribesTheCoclass)
         }
     }
     EXPECT_TRUE(found);
+}
+
+
+/**
+ * What every method of every interface says about itself, asked one by one:
+ * a method of a CDL interface is public and abstract, it is no bridge, no
+ * default method, no varargs and no synthetic one, it declares no exception
+ * and no type parameter and hands back no annotation, and its text names it.
+ */
+TEST(MethodTest, TestWhatEveryMethodOfTheComponentSaysAboutItself)
+{
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+            String("libcore.so"), nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+    ASSERT_GT(interfaceNumber, 0);
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer asked = 0;
+
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        if (interfaces[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(interfaces[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IMethod*>* held = nullptr;
+        if (FAILED(klass->GetMethods(&held))) {
+            continue;
+        }
+        Array<IMethod*> methods;
+        if (held != nullptr) {
+            methods = *held;
+            delete held;
+        }
+
+        for (Integer j = 0; j < methods.GetLength(); j++) {
+            AutoPtr<IMember> member = IMember::Probe(methods[j]);
+            ASSERT_TRUE(member != nullptr) << "a method is a member";
+
+            String name;
+            ASSERT_EQ(NOERROR, member->GetName(name));
+            EXPECT_FALSE(name.IsEmpty());
+
+            Integer modifiers = 0;
+            EXPECT_EQ(NOERROR, member->GetModifiers(modifiers));
+            EXPECT_EQ(IModifier::PUBLIC | IModifier::ABSTRACT, modifiers)
+                    << name.string() << " is a method of an interface";
+
+            Boolean flag = true;
+            EXPECT_EQ(NOERROR, methods[j]->IsBridge(flag));
+            EXPECT_FALSE(flag) << name.string() << " is no bridge";
+            EXPECT_EQ(NOERROR, methods[j]->IsDefault(flag));
+            EXPECT_FALSE(flag) << name.string() << " is no default method";
+            EXPECT_EQ(NOERROR, methods[j]->IsVarArgs(flag));
+            EXPECT_FALSE(flag) << name.string() << " takes no varargs";
+            EXPECT_EQ(NOERROR, member->IsSynthetic(flag));
+            EXPECT_FALSE(flag) << name.string() << " is no synthetic one";
+
+            AutoPtr<IAnnotation> annotation;
+            EXPECT_EQ(NOERROR, methods[j]->GetDefaultValue(annotation));
+            EXPECT_TRUE(annotation == nullptr) << name.string() << " has no default value";
+
+            AutoPtr<IClass> declaring;
+            EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+            EXPECT_TRUE(declaring != nullptr);
+
+            AutoPtr<IClass> returned;
+            EXPECT_EQ(NOERROR, methods[j]->GetReturnType(returned));
+            EXPECT_TRUE(returned == nullptr)
+                    << "a COMO method answers with an ECode and hands its result over";
+
+            Array<IClass*>* exceptionsHeld = nullptr;
+            EXPECT_EQ(NOERROR, methods[j]->GetExceptionTypes(&exceptionsHeld));
+            if (exceptionsHeld != nullptr) {
+                Array<IClass*> exceptions = *exceptionsHeld;
+                delete exceptionsHeld;
+                EXPECT_EQ(0, exceptions.GetLength());
+            }
+
+            Array<ITypeVariable*>* parametersHeld = nullptr;
+            EXPECT_EQ(NOERROR, methods[j]->GetTypeParameters(&parametersHeld));
+            if (parametersHeld != nullptr) {
+                Array<ITypeVariable*> parameters = *parametersHeld;
+                delete parametersHeld;
+                EXPECT_EQ(0, parameters.GetLength());
+            }
+
+            AutoPtr<IType> asType = IType::Probe(methods[j]);
+            ASSERT_TRUE(asType != nullptr);
+            String text;
+            EXPECT_EQ(NOERROR, asType->GetTypeName(text));
+            EXPECT_FALSE(text.IsEmpty()) << name.string() << " has a type name";
+
+            AutoPtr<IMetaMethod> metaMethod;
+            EXPECT_EQ(NOERROR, methods[j]->GetMetadata(metaMethod));
+            ASSERT_TRUE(metaMethod != nullptr);
+            String sameName;
+            EXPECT_EQ(NOERROR, metaMethod->GetName(sameName));
+            EXPECT_TRUE(sameName.Equals(name));
+
+            asked++;
+        }
+    }
+
+    EXPECT_GT(asked, 1000) << "the methods of the component are asked one by one";
 }
 
 int main(int argc, char** argv)

@@ -42,7 +42,11 @@ ECode Method::Constructor(
      * interface, so it is public; what the declaration does not state is
      * the rest of the mask.
      */
-    mModifiers = IModifier::PUBLIC;
+    /**
+     * What java says of a method of an interface: it is public and it is
+     * abstract, and nothing else of the modifier set.
+     */
+    mModifiers = IModifier::PUBLIC | IModifier::ABSTRACT;
 
     return mMethod->GetName(mName);
 }

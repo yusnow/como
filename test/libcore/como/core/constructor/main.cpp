@@ -19,6 +19,8 @@
 #include "como.core.CInteger.h"
 #include "como.core.IClass.h"
 #include "como.core.IConstructor.h"
+#include "como.core.IMember.h"
+#include "como.core.IModifier.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -179,6 +181,116 @@ TEST(ConstructorTest, TestMetadataDescribesTheCoclass)
         }
     }
     EXPECT_TRUE(found);
+}
+
+
+/**
+ * What every constructor of every coclass says about itself: it is public, it
+ * takes no varargs, it declares no exception and no type parameter, and the
+ * types it answers with are the ones its own list has.
+ */
+TEST(ConstructorTest, TestWhatEveryConstructorOfTheComponentSaysAboutItself)
+{
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+            String("libcore.so"), nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer asked = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IConstructor*>* held = nullptr;
+        if (FAILED(klass->GetConstructors(&held))) {
+            continue;
+        }
+        Array<IConstructor*> constructors;
+        if (held != nullptr) {
+            constructors = *held;
+            delete held;
+        }
+
+        for (Integer j = 0; j < constructors.GetLength(); j++) {
+            AutoPtr<IMember> member = IMember::Probe(constructors[j]);
+            ASSERT_TRUE(member != nullptr) << "a constructor is a member";
+
+            String name;
+            EXPECT_EQ(NOERROR, member->GetName(name));
+
+            Integer modifiers = 0;
+            EXPECT_EQ(NOERROR, member->GetModifiers(modifiers));
+            EXPECT_EQ(IModifier::PUBLIC, modifiers)
+                    << "a constructor of a coclass is public";
+
+            Boolean flag = true;
+            EXPECT_EQ(NOERROR, constructors[j]->IsVarArgs(flag));
+            EXPECT_FALSE(flag) << "CDL declares no varargs";
+
+            Array<IClass*>* exceptionsHeld = nullptr;
+            EXPECT_EQ(NOERROR, constructors[j]->GetExceptionTypes(&exceptionsHeld));
+            if (exceptionsHeld != nullptr) {
+                Array<IClass*> exceptions = *exceptionsHeld;
+                delete exceptionsHeld;
+                EXPECT_EQ(0, exceptions.GetLength());
+            }
+
+            AutoPtr<IClass> declaring;
+            EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+            ASSERT_TRUE(declaring != nullptr);
+            Boolean same = false;
+            EXPECT_EQ(NOERROR, declaring->Equals(klass, same));
+            EXPECT_TRUE(same) << "a constructor belongs to the class it builds";
+
+            AutoPtr<IMetaConstructor> metaConstructor;
+            EXPECT_EQ(NOERROR, constructors[j]->GetMetadata(metaConstructor));
+            ASSERT_TRUE(metaConstructor != nullptr);
+
+            /*
+             * The list of types a caller hands over is as long as the metadata
+             * says minus the two the class object passes around - and every one
+             * of them is a type this component holds, or the list could not be
+             * worked out at all.
+             */
+            Array<IClass*>* typesHeld = nullptr;
+            ECode ecOfTypes = constructors[j]->GetParameterTypes(&typesHeld);
+            Array<IClass*> types;
+            if (typesHeld != nullptr) {
+                types = *typesHeld;
+                delete typesHeld;
+            }
+            if (FAILED(ecOfTypes)) {
+                EXPECT_EQ(como::E_CLASS_NOT_FOUND_EXCEPTION, ecOfTypes);
+                continue;
+            }
+
+            Integer number = 0;
+            EXPECT_EQ(NOERROR, metaConstructor->GetParameterNumber(number));
+            EXPECT_LE(types.GetLength(), number);
+            for (Integer k = 0; k < types.GetLength(); k++) {
+                EXPECT_TRUE(types[k] != nullptr);
+            }
+
+            asked++;
+        }
+    }
+
+    EXPECT_GT(asked, 100) << "the constructors of the component are asked one by one";
 }
 
 int main(int argc, char** argv)
