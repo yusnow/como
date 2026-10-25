@@ -1210,6 +1210,20 @@ String String::ReplaceInternal(
     return newStr;
 }
 
+/**
+ * The characters java's trim() takes away: every one up to and including ' '
+ * (U+0020), which is what String.trim() is defined as. isspace() is not that
+ * set - it leaves out the NUL and the bytes 0x01..0x08, and it has the U+000B
+ * the odd library may not - so the walk asks the byte itself. No UTF-8
+ * sequence begins with a byte that low, so a walk over bytes stops only at
+ * places a character begins: trimming cannot cut one in half.
+ */
+static inline Boolean IsTrimmedAway(
+    /* [in] */ char c)
+{
+    return ((unsigned char)c) <= 0x20;
+}
+
 String String::Trim() const
 {
     if (nullptr == mString) {
@@ -1220,7 +1234,7 @@ String String::Trim() const
 
     const char* limit = mString + byteSize;
     const char* start = mString;
-    while ((start < limit) && isspace(static_cast<unsigned char>(*start))) {
+    while ((start < limit) && IsTrimmedAway(*start)) {
         ++start;
     }
     // Nothing left of it is not a string that is not there: it is a string
@@ -1231,7 +1245,7 @@ String String::Trim() const
     }
 
     const char* end = mString + byteSize - 1;
-    while ((end >= mString) && isspace(static_cast<unsigned char>(*end))) {
+    while ((end >= mString) && IsTrimmedAway(*end)) {
         --end;
     }
     if (end < mString) {
@@ -1250,7 +1264,7 @@ String String::TrimStart() const
 
     const char* limit = mString + byteSize;
     const char* start = mString;
-    while ((start < limit) && isspace(static_cast<unsigned char>(*start))) {
+    while ((start < limit) && IsTrimmedAway(*start)) {
         ++start;
     }
 
@@ -1280,7 +1294,7 @@ String String::TrimEnd() const
     }
 
     const char* end = mString + byteSize - 1;
-    while ((end >= mString) && isspace(static_cast<unsigned char>(*end))) {
+    while ((end >= mString) && IsTrimmedAway(*end)) {
         --end;
     }
 

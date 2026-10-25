@@ -456,3 +456,44 @@ TEST(StringTest, AStringWithANulInItComparesAndEqualsLikeAnyOther)
 }
 
 
+
+/**
+ * Java's trim() takes away every character up to and including ' ' (U+0020) -
+ * the NUL and the other control characters are among them - while a control
+ * character with text on both sides of it is a character of the text and
+ * stays. What is not a space in that sense (U+00A0 among them) stays too.
+ */
+TEST(StringTest, ATextIsTrimmedTheWayJavaTrimsIt)
+{
+    String edged(std::string("\0\0ab\0\0", 6), 6);
+    String trimmed = edged.Trim();
+    EXPECT_EQ(2, trimmed.GetByteLength()) << "the NULs at both ends go";
+    ASSERT_NE(nullptr, trimmed.string());
+    EXPECT_EQ(0, memcmp(trimmed.string(), "ab", 2));
+
+    String head = String(std::string("\x01\tab", 4), 4).TrimStart();
+    EXPECT_EQ(2, head.GetByteLength());
+    ASSERT_NE(nullptr, head.string());
+    EXPECT_EQ(0, memcmp(head.string(), "ab", 2));
+
+    String tail = String(std::string("ab\0\x1f", 4), 4).TrimEnd();
+    EXPECT_EQ(2, tail.GetByteLength());
+    ASSERT_NE(nullptr, tail.string());
+    EXPECT_EQ(0, memcmp(tail.string(), "ab", 2));
+
+    // a NUL with text on both sides of it is inside the text, not at an end
+    String middle(std::string("a\0b", 3), 3);
+    String kept = middle.Trim();
+    EXPECT_EQ(3, kept.GetByteLength());
+    ASSERT_NE(nullptr, kept.string());
+    EXPECT_EQ(0, memcmp(kept.string(), "a\0b", 3));
+
+    // U+00A0 is not a space to trim(), and it is not cut in half either
+    String nbsp(std::string("\xc2\xa0" "ab", 4), 4);
+    String left = nbsp.Trim();
+    EXPECT_EQ(4, left.GetByteLength());
+    ASSERT_NE(nullptr, left.string());
+    EXPECT_EQ(0, memcmp(left.string(), "\xc2\xa0" "ab", 4));
+}
+
+
