@@ -421,17 +421,10 @@ Boolean LinkedList::IsPositionIndex(
     return index >= 0 && index <= mSize;
 }
 
-String LinkedList::OutOfBoundsMsg(
-    /* [in] */ Integer index)
-{
-    return String::Format("Index: %d, Size: %d\n", index, mSize);
-}
-
 ECode LinkedList::CheckElementIndex(
     /* [in] */ Integer index)
 {
     if (!IsElementIndex(index)) {
-        Logger::E("LinkedList", OutOfBoundsMsg(index).string());
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     return NOERROR;
@@ -441,7 +434,6 @@ ECode LinkedList::CheckPositionIndex(
     /* [in] */ Integer index)
 {
     if (!IsPositionIndex(index)) {
-        Logger::E("LinkedList", OutOfBoundsMsg(index).string());
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     return NOERROR;

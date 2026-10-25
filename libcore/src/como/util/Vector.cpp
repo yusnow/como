@@ -37,7 +37,6 @@ ECode Vector::Constructor(
     /* [in] */ Integer capacityIncrement)
 {
     if (initialCapacity < 0) {
-        Logger::E("Vector", "Illegal Capacity: %d", initialCapacity);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mElementData = Array<IInterface*>(initialCapacity);
@@ -64,7 +63,10 @@ ECode Vector::Constructor(
     }
     Array<IInterface*>* mElementDataHeld = nullptr;
     c->ToArray(&mElementDataHeld);
-    if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
+    if (nullptr != mElementDataHeld) {
+        mElementData = *mElementDataHeld;
+        delete mElementDataHeld;
+    }
     mElementCount = mElementData.GetLength();
     return NOERROR;
 }
@@ -80,8 +82,6 @@ ECode Vector::CopyInto(
      * else is written either.
      */
     if (anArray.GetLength() < mElementCount) {
-        Logger::E("Vector", "An array of %d for %d elements.",
-                  anArray.GetLength(), mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -98,7 +98,10 @@ ECode Vector::TrimToSize()
     if (mElementCount < oldCapacity) {
         Array<IInterface*>* mElementDataHeld = nullptr;
         ECode ecOfCopy = Arrays::CopyOf(mElementData, mElementCount, &mElementDataHeld);
-        if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
+        if (nullptr != mElementDataHeld) {
+            mElementData = *mElementDataHeld;
+            delete mElementDataHeld;
+        }
         return ecOfCopy;
     }
     return NOERROR;
@@ -129,8 +132,6 @@ ECode Vector::EnsureCapacityHelper(
      */
     if ((minCapacity > MAX_ARRAY_SIZE) ||
             ((Long)minCapacity * sizeof(IInterface*) > (Long)MAX_ARRAY_SIZE)) {
-        Logger::E("Vector", "A capacity of %d is beyond what a table can hold",
-                  minCapacity);
         return como::E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -160,7 +161,10 @@ ECode Vector::Grow(
      */
     Array<IInterface*>* mElementDataHeld = nullptr;
     ECode ecOfCopy = Arrays::CopyOf(mElementData, newCapacity, &mElementDataHeld);
-    if (nullptr != mElementDataHeld) { mElementData = *mElementDataHeld; delete mElementDataHeld; }
+    if (nullptr != mElementDataHeld) {
+        mElementData = *mElementDataHeld;
+        delete mElementDataHeld;
+    }
     return ecOfCopy;
 }
 
@@ -181,7 +185,6 @@ ECode Vector::SetSize(
      * is asked for is then measured against that.
      */
     if (newSize < 0) {
-        Logger::E("Vector", "A size of %d is not one.", newSize);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -270,7 +273,7 @@ ECode Vector::GetElements(
         ECode HasMoreElements(
             /* [out] */ Boolean& result) override
         {
-            result = mCount < mOwner->mElementCount;
+            result = (mCount < mOwner->mElementCount);
             return NOERROR;
         }
 
@@ -291,7 +294,6 @@ ECode Vector::GetElements(
                 mCount++;
                 return NOERROR;
             }
-            Logger::E("Vector", "Vector Enumeration");
             return E_NO_SUCH_ELEMENT_EXCEPTION;
         }
 
@@ -342,7 +344,6 @@ ECode Vector::IndexOf(
      * itself and not of the line - even when the line holds nothing at all.
      */
     if (fromIndex < 0) {
-        Logger::E("Vector", "%d < 0", fromIndex);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -380,7 +381,6 @@ ECode Vector::LastIndexOf(
     AutoLock lock(this);
 
     if (fromIndex >= mElementCount) {
-        Logger::E("Vector", "%d >= %d", fromIndex, mElementCount);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -413,7 +413,6 @@ ECode Vector::GetElementAt(
     // the array behind this one answers the first element for either, which
     // is not what was asked for.
     if ((index < 0) || (index >= mElementCount)) {
-        Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -452,7 +451,6 @@ ECode Vector::SetElementAt(
     AutoLock lock(this);
 
     if ((index < 0) || (index >= mElementCount)) {
-        Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     mElementData.Set(index, obj);
@@ -466,7 +464,6 @@ ECode Vector::RemoveElementAt(
 
     mModCount++;
     if (index >= mElementCount) {
-        Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     } else if (index < 0) {
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -490,7 +487,6 @@ ECode Vector::InsertElementAt(
     // One past the end is where an element is added; one before the beginning
     // is not a place at all.
     if ((index < 0) || (index > mElementCount)) {
-        Logger::E("Vector", "%d >= %d", index, mElementCount);
         return E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     FAIL_RETURN(EnsureCapacityHelper(mElementCount + 1));
@@ -555,7 +551,10 @@ ECode Vector::CloneImpl(
     Array<IInterface*> copy;
     Array<IInterface*>* copyHeld = nullptr;
     FAIL_RETURN(Arrays::CopyOf(mElementData, mElementCount, &copyHeld));
-    if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
+    if (nullptr != copyHeld) {
+        copy = *copyHeld;
+        delete copyHeld;
+    }
     v->mElementCount = mElementCount;
     v->mElementData = std::move(copy);
     /**
@@ -782,7 +781,10 @@ ECode Vector::AddAll(
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     FAIL_RETURN(c->ToArray(&aHeld));
-    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+    if (nullptr != aHeld) {
+        a = *aHeld;
+        delete aHeld;
+    }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
 
@@ -838,7 +840,6 @@ ECode Vector::SubList(
      * way java answers it.
      */
     if ((fromIndex >= 0) && (toIndex <= mElementCount) && (fromIndex > toIndex)) {
-        Logger::E("Vector", "fromIndex: %d > toIndex: %d", fromIndex, toIndex);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -862,8 +863,6 @@ ECode Vector::RemoveRange(
      * would walk the count down past nothing, and keep going.
      */
     if ((fromIndex < 0) || (toIndex > mElementCount) || (toIndex < fromIndex)) {
-        Logger::E("Vector", "fromIndex: %d, toIndex: %d",
-                fromIndex, toIndex);
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -885,7 +884,6 @@ ECode Vector::GetListIterator(
     AutoLock lock(this);
 
     if (index < 0 || index > mElementCount) {
-        Logger::E("Vector", "Index: %d", index);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     it = new ListItr(this, index);

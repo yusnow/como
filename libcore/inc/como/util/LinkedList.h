@@ -306,9 +306,6 @@ private:
     Boolean IsPositionIndex(
         /* [in] */ Integer index);
 
-    String OutOfBoundsMsg(
-        /* [in] */ Integer index);
-
     ECode CheckElementIndex(
         /* [in] */ Integer index);
 

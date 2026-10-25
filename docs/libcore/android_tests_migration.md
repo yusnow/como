@@ -3127,14 +3127,15 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    真要改得先动 `como/runtime/type/comostring.cpp` 那一层，再回来删
    `AbstractStringBuilder` 里剩下那十处 `&& *p`。本轮没动它，只把这个差异留住。
 
-2. **`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**：`CheckElementIndex` 与
-   `CheckPositionIndex` 在返回的当下还调
-   `Logger::E("LinkedList", OutOfBoundsMsg(index))`。越界是契约里定义好的
-   回答（调用方能从 ECode 拿到），每撞一次就写一条 ERROR 是噪声；按本任务
-   的要求「不要把预期中的边界条件当错误日志输出」，这里宜降级或不写。本轮
-   未改（会牵动 libcore 里同模式的其他集合类）。`Vector` 同模式：`SetSize`、
-   `GetElementAt`、`InsertElementAt`、`RemoveElementAt`、`IndexOf(obj,index)`、
-   `LastIndexOf(obj,index)`、`Constructor(initialCapacity)` 在返回的当下也各写一条。
+2. ~~**`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**~~ —— **2026-10-25 已改**。
+   `LinkedList::CheckElementIndex`/`CheckPositionIndex`（各一条，连带 `OutOfBoundsMsg`
+   这个只给它们用的私有函数一起删掉）与 `Vector.cpp` 里 **14 条** `Logger::E`
+   （`Constructor(initialCapacity)`、`ToArray` 的窄数组、扩容上限、`SetSize` 的负数、
+   枚举走完、`GetElementAt`/`InsertElementAt`/`RemoveElementAt`/`IndexOf`/`LastIndexOf`
+   的越界）全部删掉：越界与容量不是正数都是契约里定义好的回答，调用方从 ECode 就拿到了，
+   再写一条 ERROR 只是噪声（本项目的规矩：预期内的边界条件不进错误日志）。
+   没有用例，也不需要：删的是日志，返回值一个没动 —— `testLinkedList` 64/64、
+   `testVector` 27/27、`testArrayList` 34/34、`testCollections` 11/11 与全套照旧。
 3. ~~**`HashMap::PutMapEntries` 不检查 `GetEntrySet` 的回答**~~ —— **2026-10-24 已修**
    （§5.31）。手写一个 `IMap` 桩（`GetSize` 答 2、`GetEntrySet` 答 null，正是上面
    猜的那种形状）一问就出来了：**不是解引用空指针，是答 NOERROR 且一个不拷**
