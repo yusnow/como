@@ -53,7 +53,6 @@ ECode StringUtils::ParseByte(
     Integer i;
     FAIL_RETURN(ParseInteger(s, radix, i));
     if (i < IByte::MIN_VALUE || i > IByte::MAX_VALUE) {
-        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d", s.string(), radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = static_cast<Byte>(i);
@@ -68,7 +67,6 @@ ECode StringUtils::ParseShort(
     Integer i;
     FAIL_RETURN(ParseInteger(s, radix, i));
     if (i < IShort::MIN_VALUE || i > IShort::MAX_VALUE) {
-        Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d", s.string(), radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = static_cast<Short>(i);
@@ -81,17 +79,14 @@ ECode StringUtils::ParseInteger(
     /* [out] */ Integer& value)
 {
     if (s.IsNull()) {
-        Logger::E("StringUtils", "s == null");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix < Character::MIN_RADIX) {
-        Logger::E("StringUtils", "radix %d less than Character::MIN_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix > Character::MAX_RADIX) {
-        Logger::E("StringUtils", "radix %d greater than Character::MAX_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
@@ -109,12 +104,10 @@ ECode StringUtils::ParseInteger(
                 negative = true;
                 limit = IInteger::MIN_VALUE;
             } else if (firstChar != U'+') {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
 
             if (len == 1) {  // Cannot have lone "+" or "-"
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             i++;
@@ -124,22 +117,18 @@ ECode StringUtils::ParseInteger(
             // Accumulating negatively avoids surprises near MAX_VALUE
             digit = Character::Digit(s.GetChar(i++), radix);
             if (digit < 0) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             if (result < multmin) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             result *= radix;
             if (result < limit + digit) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             result -= digit;
         }
     } else {
-        Logger::E("StringUtils", "s == %s", s.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = negative ? result : -result;
@@ -152,17 +141,14 @@ ECode StringUtils::ParseLong(
     /* [out] */ Long& value)
 {
     if (s.IsNull()) {
-        Logger::E("StringUtils", "s == null");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix < Character::MIN_RADIX) {
-        Logger::E("StringUtils", "radix %d less than Character::MIN_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix > Character::MAX_RADIX) {
-        Logger::E("StringUtils", "radix %d greater than Character::MAX_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
@@ -180,12 +166,10 @@ ECode StringUtils::ParseLong(
                 negative = true;
                 limit = ILong::MIN_VALUE;
             } else if (firstChar != U'+') {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
 
             if (len == 1) {  // Cannot have lone "+" or "-"
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             i++;
@@ -195,22 +179,18 @@ ECode StringUtils::ParseLong(
             // Accumulating negatively avoids surprises near MAX_VALUE
             digit = Character::Digit(s.GetChar(i++), radix);
             if (digit < 0) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             if (result < multmin) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             result *= radix;
             if (result < limit + digit) {
-                Logger::E("StringUtils", "s == %s", s.string());
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
             result -= digit;
         }
     } else {
-        Logger::E("StringUtils", "s == %s", s.string());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     value = negative ? result : -result;
@@ -846,23 +826,19 @@ static ECode DigitsOfAnUnsignedNumber(
     /* [out] */ ULong& value)
 {
     if (s.IsNull()) {
-        Logger::E("StringUtils", "s == null");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix < Character::MIN_RADIX) {
-        Logger::E("StringUtils", "radix %d less than Character::MIN_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     if (radix > Character::MAX_RADIX) {
-        Logger::E("StringUtils", "radix %d greater than Character::MAX_RADIX", radix);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
     Integer length = s.GetLength();
     if (length <= 0) {
-        Logger::E("StringUtils", "empty text");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
@@ -872,7 +848,6 @@ static ECode DigitsOfAnUnsignedNumber(
     if (U'+' == s.GetChar(at)) {
         at++;
         if (at >= length) {
-            Logger::E("StringUtils", "sign without digits");
             return E_NUMBER_FORMAT_EXCEPTION;
         }
     }
@@ -881,12 +856,9 @@ static ECode DigitsOfAnUnsignedNumber(
     for (; at < length; at++) {
         Integer digit = Character::Digit(s.GetChar(at), radix);
         if (digit < 0) {
-            Logger::E("StringUtils", "not a digit of that radix");
             return E_NUMBER_FORMAT_EXCEPTION;
         }
         if (taken > (greatest - static_cast<ULong>(digit)) / static_cast<ULong>(radix)) {
-            Logger::E("StringUtils", "Value out of range. Value:\"%s\" Radix:%d",
-                    s.string(), radix);
             return E_NUMBER_FORMAT_EXCEPTION;
         }
         taken = taken * static_cast<ULong>(radix) + static_cast<ULong>(digit);

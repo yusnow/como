@@ -131,7 +131,6 @@ ECode BigInteger::Constructor(
     /* [in] */ IRandom* random)
 {
     if (numBits < 0) {
-        Logger::E("BigInteger", "numBits < 0: %d", numBits);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     /**
@@ -141,7 +140,6 @@ ECode BigInteger::Constructor(
      * other side of a description cannot be asked to know better.
      */
     if (nullptr == random) {
-        Logger::E("BigInteger", "random == null");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (numBits == 0) {
@@ -171,12 +169,10 @@ ECode BigInteger::Constructor(
     /* [in] */ IRandom* random)
 {
     if (bitLength < 2) {
-        Logger::E("BigInteger", "bitLength < 2: %d", bitLength);
         return E_ARITHMETIC_EXCEPTION;
     }
     // See Constructor(numBits, random): nobody upstream of here checks it.
     if (nullptr == random) {
-        Logger::E("BigInteger", "random == null");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (bitLength < 16) {
@@ -243,7 +239,6 @@ ECode BigInteger::Constructor(
     /* [in] */ Integer radix)
 {
     if (value.IsNull()) {
-        Logger::E("BigInteger", "value is null");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (radix == 10) {
@@ -264,11 +259,9 @@ ECode BigInteger::Constructor(
         return NOERROR;
     } else {
         if (radix < Character::MIN_RADIX || radix > Character::MAX_RADIX) {
-            Logger::E("BigInteger", "Invalid radix: %d", radix);
             return E_NUMBER_FORMAT_EXCEPTION;
         }
         if (value.IsEmpty()) {
-            Logger::E("BigInteger", "value.isEmpty()");
             return E_NUMBER_FORMAT_EXCEPTION;
         }
         return ParseFromString(this, value, radix);
@@ -280,18 +273,15 @@ ECode BigInteger::Constructor(
     /* [in] */ const Array<Byte>& magnitude)
 {
     if (magnitude.IsNull()) {
-        Logger::E("BigInteger", "magnitude == null");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (signum < -1 || signum > 1) {
-        Logger::E("BigInteger", "Invalid signum: %d", signum);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     if (signum == 0) {
         for (Integer i = 0; i < magnitude.GetLength(); i++) {
             Byte element = magnitude[i];
             if (element != 0) {
-                Logger::E("BigInteger", "signum-magnitude mismatch");
                 return E_NUMBER_FORMAT_EXCEPTION;
             }
         }
@@ -309,7 +299,6 @@ ECode BigInteger::Constructor(
     /* [in] */ const Array<Byte>& value)
 {
     if (value.GetLength() == 0) {
-        Logger::E("BigInteger", "value.length == 0");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     AutoPtr<BigInt> bigInt = new BigInt();
@@ -577,7 +566,6 @@ ECode BigInteger::TestBit(
     /* [out] */ Boolean& set)
 {
     if (n < 0) {
-        Logger::E("BigInteger", "n < 0: %d", n);
         return E_ARITHMETIC_EXCEPTION;
     }
     Integer sign;
@@ -622,7 +610,6 @@ ECode BigInteger::SetBit(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     if (n < 0) {
-        Logger::E("BigInteger", "n < 0: %d", n);
         return E_ARITHMETIC_EXCEPTION;
     }
     PrepareRepresentation();
@@ -640,7 +627,6 @@ ECode BigInteger::ClearBit(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     if (n < 0) {
-        Logger::E("BigInteger", "n < 0: %d", n);
         return E_ARITHMETIC_EXCEPTION;
     }
     PrepareRepresentation();
@@ -659,7 +645,6 @@ ECode BigInteger::FlipBit(
 {
     PrepareRepresentation();
     if (n < 0) {
-        Logger::E("BigInteger", "n < 0: %d", n);
         return E_ARITHMETIC_EXCEPTION;
     }
     return BitLevel::FlipBit(this, n, value);
@@ -939,7 +924,6 @@ ECode BigInteger::Pow(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     if (exp < 0) {
-        Logger::E("BigInteger", "exp < 0: %d", exp);
         return E_ARITHMETIC_EXCEPTION;
     }
     value = nullptr;
@@ -960,7 +944,6 @@ ECode BigInteger::DivideAndRemainder(
 
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
-        Logger::E("BigInteger", "division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
 
@@ -1009,7 +992,6 @@ ECode BigInteger::Divide(
 
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
-        Logger::E("BigInteger", "division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
 
@@ -1034,7 +1016,6 @@ ECode BigInteger::Remainder(
 
     Integer divisorSign;
     if (divisor->Signum(divisorSign), divisorSign == 0) {
-        Logger::E("BigInteger", "division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
 
@@ -1059,7 +1040,6 @@ ECode BigInteger::ModInverse(
 
     Integer sign;
     if (m->Signum(sign), sign <= 0) {
-        Logger::E("BigInteger", "modulus not positive");
         return E_ARITHMETIC_EXCEPTION;
     }
     result = nullptr;
@@ -1077,7 +1057,6 @@ ECode BigInteger::ModPow(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (modulus->Signum(sign), sign <= 0) {
-        Logger::E("BigInteger", "modulus.signum() <= 0");
         return E_ARITHMETIC_EXCEPTION;
     }
     if (nullptr == exponent) {
@@ -1112,7 +1091,6 @@ ECode BigInteger::Mod(
 
     Integer sign;
     if (m->Signum(sign), sign <= 0) {
-        Logger::E("BigInteger", "m.signum() <= 0");
         return E_ARITHMETIC_EXCEPTION;
     }
     result = nullptr;
@@ -1143,7 +1121,6 @@ ECode BigInteger::NextProbablePrime(
     Integer sign;
     Signum(sign);
     if (sign < 0) {
-        Logger::E("BigInteger", "sign < 0");
         value = nullptr;
         return E_ARITHMETIC_EXCEPTION;
     }

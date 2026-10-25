@@ -253,12 +253,9 @@ ECode BigDecimal::Constructor(
     Long newScale;
 
     if (in.IsNull()) {
-        Logger::E("BigDecimal", "in == null");
         return E_NULL_POINTER_EXCEPTION;
     }
     if ((last >= in.GetLength()) || (offset < 0) || (len <= 0) || (last < 0)) {
-        Logger::E("BigDecimal", "Bad offset/length: offset=%d len=%d in.GetLength()=%lld", offset,
-                  len, in.GetLength());
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
@@ -323,7 +320,6 @@ ECode BigDecimal::Constructor(
         newScale = (Long)mScale - scaleInt;
         mScale = (Integer)newScale;
         if (newScale != mScale) {
-            Logger::E("BigDecimal", "Scale out of range");
             return E_NUMBER_FORMAT_EXCEPTION;
         }
     }
@@ -385,7 +381,6 @@ ECode BigDecimal::Constructor(
     /* [in] */ Double value)
 {
     if (Math::IsInfinite(value) || Math::IsNaN(value)) {
-        Logger::E("BigDecimal", "IsInfinite or NaN: %f", value);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     Long bits = Math::DoubleToLongBits(value);  // IEEE-754
@@ -475,7 +470,6 @@ ECode BigDecimal::Constructor(
     /* [in] */ Integer scale)
 {
     if (nullptr == unscaledValue) {
-        Logger::E("BigDecimal", "unscaledValue == null");
         return E_NULL_POINTER_EXCEPTION;
     }
     mScale = scale;
@@ -553,7 +547,6 @@ ECode BigDecimal::ValueOf(
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
     if (Math::IsInfinite(value) || Math::IsNaN(value)) {
-        Logger::E("BigDecimal", "Infinity or NaN: %f", value);
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     result = nullptr;
@@ -866,7 +859,6 @@ ECode BigDecimal::Divide(
 {
     RoundingMode rm = static_cast<RoundingMode>(roundingMode);
     if (rm < RoundingMode::UP || rm > RoundingMode::UNNECESSARY) {
-        Logger::E("BigDecimal", "Invalid rounding mode");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return Divide(divisor, scale, rm, result);
@@ -880,7 +872,6 @@ ECode BigDecimal::Divide(
 {
     BigDecimal* divisorObj = From(divisor);
     if (divisorObj->IsZero()) {
-        Logger::E("BigDecimal", "Division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
 
@@ -888,10 +879,6 @@ ECode BigDecimal::Divide(
 
     // Check whether the diffScale will fit into an int. See http://b/17393664.
     if (BitLength(diffScale) > 32) {
-        Logger::E("BigDecimal",
-                  "Unable to perform divisor / dividend scaling:"
-                  " the difference in scale is too big (%lld)",
-                  diffScale);
         return E_ARITHMETIC_EXCEPTION;
     }
 
@@ -1025,7 +1012,6 @@ ECode BigDecimal::Divide(
 {
     RoundingMode rm = static_cast<RoundingMode>(roundingMode);
     if (rm < RoundingMode::UP || rm > RoundingMode::UNNECESSARY) {
-        Logger::E("BigDecimal", "Invalid rounding mode");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return Divide(divisor, mScale, rm, result);
@@ -1058,7 +1044,6 @@ ECode BigDecimal::Divide(
     Integer lastPow = GetFIVE_POW().GetLength() - 1;
 
     if (divisorObj->IsZero()) {
-        Logger::E("BigDecimal", "Division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
     Integer sign;
@@ -1093,8 +1078,6 @@ ECode BigDecimal::Divide(
     AutoPtr<IBigInteger> tempBI;
     q->Abs(tempBI);
     if (!Object::Equals(tempBI, CBigInteger::GetONE())) {
-        Logger::E("BigDecimal",
-                  "Non-terminating decimal expansion; no exact representable decimal result");
         return E_ARITHMETIC_EXCEPTION;
     }
     // The sign of the is fixed and the quotient will be saved in 'p'
@@ -1212,7 +1195,6 @@ ECode BigDecimal::DivideToIntegralValue(
     Integer lastPow = GetTEN_POW().GetLength() - 1;
 
     if (divisorObj->IsZero()) {
-        Logger::E("BigDecimal", "Division by zero");
         return E_ARITHMETIC_EXCEPTION;
     }
     if ((divisorObj->ApproxPrecision() + newScale > ApproxPrecision() + 1LL) || IsZero()) {
@@ -1345,7 +1327,6 @@ ECode BigDecimal::DivideToIntegralValue(
                 compRemDiv = Math::Abs(sign);
             }
             if (compRemDiv > 0) {
-                Logger::E("BigDecimal", "Division impossible");
                 return E_ARITHMETIC_EXCEPTION;
             }
         }
@@ -1384,7 +1365,6 @@ ECode BigDecimal::DivideToIntegralValue(
     }
     // To check if the result fit in 'mc.precision()' digits
     if (resultPrecision > mcPrecision) {
-        Logger::E("BigDecimal", "Division impossible");
         return E_ARITHMETIC_EXCEPTION;
     }
     Integer intScale;
@@ -1464,7 +1444,6 @@ ECode BigDecimal::Pow(
         return NOERROR;
     }
     if ((n < 0) || (n > 999999999)) {
-        Logger::E("BigDecimal", "Invalid operation");
         return E_ARITHMETIC_EXCEPTION;
     }
     Long newScale = mScale * (Long)n;
@@ -1504,7 +1483,6 @@ ECode BigDecimal::Pow(
     }
     if ((m > 999999999) || ((mcPrecision == 0) && (n < 0)) ||
         ((mcPrecision > 0) && (elength > mcPrecision))) {
-        Logger::E("BigDecimal", "Invalid operation");
         return E_ARITHMETIC_EXCEPTION;
     }
     if (mcPrecision > 0) {
@@ -1719,7 +1697,6 @@ ECode BigDecimal::SetScale(
 {
     RoundingMode rm = static_cast<RoundingMode>(roundingMode);
     if (rm < RoundingMode::UP || rm > RoundingMode::UNNECESSARY) {
-        Logger::E("BigDecimal", "Invalid rounding mode");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return SetScale(newScale, rm, result);
@@ -2149,13 +2126,11 @@ ECode BigDecimal::ToBigIntegerExact(
         Array<IBigInteger*>* integerAndFractionHeld = nullptr;
         // An optimization before do a heavy division
         if (mScale > ApproxPrecision()) {
-            Logger::E("BigDecimal", "Rounding necessary");
             return E_ARITHMETIC_EXCEPTION;
         }
         Integer setBit;
         GetUnscaledValue()->GetLowestSetBit(setBit);
         if (mScale > setBit) {
-            Logger::E("BigDecimal", "Rounding necessary");
             return E_ARITHMETIC_EXCEPTION;
         }
         GetUnscaledValue()->DivideAndRemainder(Multiplication::PowerOf10(mScale),
@@ -2164,7 +2139,6 @@ ECode BigDecimal::ToBigIntegerExact(
         Integer sign;
         if (integerAndFraction[1]->Signum(sign), sign != 0) {
             // It exists a non-zero fractional part
-            Logger::E("BigDecimal", "Rounding necessary");
             return E_ARITHMETIC_EXCEPTION;
         }
         value = integerAndFraction[0];
@@ -2551,7 +2525,6 @@ ECode BigDecimal::RoundingBehavior(
     switch (roundingMode) {
         case RoundingMode::UNNECESSARY:
             if (fraction != 0) {
-                Logger::E("BigDecimal", "Rounding necessary");
                 return E_ARITHMETIC_EXCEPTION;
             }
             break;
@@ -2599,7 +2572,6 @@ ECode BigDecimal::ValueExact(
         // It fits in the primitive type
         return INumber::Probe(bi)->LongValue(value);
     }
-    Logger::E("BigDecimal", "Rounding necessary");
     return E_ARITHMETIC_EXCEPTION;
 }
 
@@ -2613,7 +2585,6 @@ ECode BigDecimal::SafeLongToInteger(
     /* [out] */ Integer& integerValue)
 {
     if (longValue < IInteger::MIN_VALUE || longValue > IInteger::MAX_VALUE) {
-        Logger::E("BigDecimal", "Out of integer range: %lld", longValue);
         return E_ARITHMETIC_EXCEPTION;
     }
     integerValue = (Integer)longValue;
