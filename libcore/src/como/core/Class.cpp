@@ -548,7 +548,22 @@ ECode Class::NewInstance(
 
         Boolean isDefault = false;
         FAIL_RETURN(metaConstructor->IsDefault(isDefault));
-        if (!isDefault) {
+
+        /**
+         * The constructor that takes nothing is the one java calls the
+         * no-argument constructor, and it is the one to make an object out of.
+         * The metadata marks as default only the constructor a coclass that
+         * declares none of its own is given; one that declares Constructor()
+         * itself is marked as nothing, so what it takes is asked as well.
+         */
+        Array<IClass*>* typesHeld = nullptr;
+        ECode ecOfTypes = constructors[i]->GetParameterTypes(&typesHeld);
+        Array<IClass*> types;
+        if (nullptr != typesHeld) {
+            types = *typesHeld;
+            delete typesHeld;
+        }
+        if (!isDefault && ((FAILED(ecOfTypes)) || (0 != types.GetLength()))) {
             continue;
         }
 
@@ -836,7 +851,11 @@ ECode Class::GetEnumConstants(
     }
 
     if (nullptr == mEnumeration) {
-        *constants = new Array<IMetaEnumerator*>(Array<IMetaEnumerator*>(0));
+        /**
+         * A class that is no enumeration has no constants, which java answers
+         * null for: an empty array would say "an enumeration of none".
+         */
+        *constants = nullptr;
         return NOERROR;
     }
 

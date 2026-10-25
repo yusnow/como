@@ -383,6 +383,10 @@ interface IClass
      * enumeration is a set of named integers without an object behind
      * them, so the constants are reported as the metadata describes
      * them, with their names and their values.
+     *
+     * A class that is no enumeration answers with nothing at all, as java
+     * does - not with an empty array, which would say "an enumeration of
+     * none".
      */
     GetEnumConstants(
         [out, callee] Array<IMetaEnumerator*>* constants);

@@ -1745,6 +1745,250 @@ TEST(ClassTest, TestTheModifiersOfABuiltInTypeAnArrayAndAnEnumeration)
     EXPECT_EQ(0, modifiers & IModifier::ABSTRACT) << "and not abstract";
 }
 
+
+/**
+ * The questions only one kind of type answers yes to, asked of all five kinds.
+ */
+TEST(ClassTest, TestTheQuestionsOnlyOneKindOfTypeAnswersYesTo)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), builtIn));
+    ASSERT_TRUE(builtIn != nullptr);
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(builtIn, array));
+    ASSERT_TRUE(array != nullptr);
+
+    Integer enumNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetEnumerationNumber(enumNumber));
+    ASSERT_GT(enumNumber, 0);
+    Array<IMetaEnumeration*> enums(enumNumber);
+    ASSERT_EQ(NOERROR, component->GetAllEnumerations(enums));
+    AutoPtr<IClass> ofEnum;
+    for (Integer i = 0; i < enumNumber; i++) {
+        if (enums[i] != nullptr && SUCCEEDED(CClass::New(
+                enums[i], IID_IClass, (IInterface**)&ofEnum))) {
+            break;
+        }
+    }
+    ASSERT_TRUE(ofEnum != nullptr);
+
+    struct Shape
+    {
+        IClass* klass;
+        const char* what;
+        Boolean isInterface;
+        Boolean isArray;
+        Boolean isPrimitive;
+        Boolean isEnum;
+    };
+    Shape shapes[5] = {
+        { coclass.Get(), "a coclass",     false, false, false, false },
+        { intf.Get(),    "an interface",  true,  false, false, false },
+        { builtIn.Get(), "a built-in type", false, false, true, false },
+        { array.Get(),   "an array",      false, true,  false, false },
+        { ofEnum.Get(),  "an enumeration", false, false, false, true },
+    };
+
+    for (Integer i = 0; i < 5; i++) {
+        Boolean result = true;
+
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsInterface(result));
+        EXPECT_EQ(shapes[i].isInterface, result) << shapes[i].what;
+
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsArray(result));
+        EXPECT_EQ(shapes[i].isArray, result) << shapes[i].what;
+
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsPrimitive(result));
+        EXPECT_EQ(shapes[i].isPrimitive, result) << shapes[i].what;
+
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsEnum(result));
+        EXPECT_EQ(shapes[i].isEnum, result) << shapes[i].what;
+
+        // nothing of CDL is an annotation, an anonymous, a local, a member or
+        // a synthetic class
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsAnnotation(result));
+        EXPECT_FALSE(result) << shapes[i].what << " is no annotation";
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsAnonymousClass(result));
+        EXPECT_FALSE(result) << shapes[i].what;
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsLocalClass(result));
+        EXPECT_FALSE(result) << shapes[i].what;
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsMemberClass(result));
+        EXPECT_FALSE(result) << shapes[i].what;
+        EXPECT_EQ(NOERROR, shapes[i].klass->IsSynthetic(result));
+        EXPECT_FALSE(result) << shapes[i].what;
+
+        // and nothing of it asks for assertions to be enabled
+        EXPECT_EQ(NOERROR, shapes[i].klass->DesiredAssertionStatus(result));
+        EXPECT_FALSE(result) << shapes[i].what;
+
+        String text;
+        EXPECT_EQ(NOERROR, shapes[i].klass->ToGenericString(text));
+        EXPECT_FALSE(text.IsEmpty()) << shapes[i].what << " has no generic text";
+    }
+
+    // the interfaces described are the interfaces answered, described
+    Array<IClass*>* held = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetInterfaces(&held));
+    Array<IClass*> interfaces;
+    if (held != nullptr) {
+        interfaces = *held;
+        delete held;
+    }
+    Array<IType*>* describedHeld = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetGenericInterfaces(&describedHeld));
+    Array<IType*> described;
+    if (describedHeld != nullptr) {
+        described = *describedHeld;
+        delete describedHeld;
+    }
+    EXPECT_EQ(interfaces.GetLength(), described.GetLength());
+    for (Integer i = 0; i < described.GetLength(); i++) {
+        AutoPtr<IType> asType = IType::Probe(interfaces[i]);
+        ASSERT_TRUE(asType != nullptr);
+        String one;
+        String other;
+        EXPECT_EQ(NOERROR, asType->GetTypeName(one));
+        ASSERT_TRUE(described[i] != nullptr);
+        EXPECT_EQ(NOERROR, described[i]->GetTypeName(other));
+        EXPECT_TRUE(one.Equals(other)) << "interface " << i << " is described as "
+                << other.string() << " and answered as " << one.string();
+    }
+}
+
+/**
+ * The constants of an enumeration, and none at all for a type that is no
+ * enumeration.
+ */
+TEST(ClassTest, TestTheConstantsOfAnEnumeration)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer enumNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetEnumerationNumber(enumNumber));
+    ASSERT_GT(enumNumber, 0);
+
+    Array<IMetaEnumeration*> enums(enumNumber);
+    ASSERT_EQ(NOERROR, component->GetAllEnumerations(enums));
+
+    Integer asked = 0;
+    for (Integer i = 0; i < enumNumber && asked < 5; i++) {
+        if (enums[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> ofEnum;
+        if (FAILED(CClass::New(enums[i], IID_IClass, (IInterface**)&ofEnum)) ||
+                ofEnum == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IMetaEnumeration> metaEnumeration;
+        EXPECT_EQ(NOERROR, ofEnum->GetEnumeration(metaEnumeration));
+        ASSERT_TRUE(metaEnumeration != nullptr) << "an enumeration answers the metadata of it";
+
+        Integer number = 0;
+        ASSERT_EQ(NOERROR, metaEnumeration->GetEnumeratorNumber(number));
+        EXPECT_GT(number, 0);
+
+        Array<IMetaEnumerator*>* held = nullptr;
+        EXPECT_EQ(NOERROR, ofEnum->GetEnumConstants(&held));
+        ASSERT_TRUE(held != nullptr) << "an enumeration has its constants";
+        Array<IMetaEnumerator*> constants = *held;
+        delete held;
+
+        EXPECT_EQ(number, constants.GetLength());
+        for (Integer j = 0; j < constants.GetLength(); j++) {
+            ASSERT_TRUE(constants[j] != nullptr);
+            String name;
+            EXPECT_EQ(NOERROR, constants[j]->GetName(name));
+            EXPECT_FALSE(name.IsEmpty()) << "constant " << j << " of enumeration " << i;
+        }
+        asked++;
+    }
+    EXPECT_GT(asked, 0) << "the component has its enumerations";
+
+    // a type that is no enumeration answers nothing at all
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    Array<IMetaEnumerator*>* noneHeld = nullptr;
+    EXPECT_EQ(NOERROR, coclass->GetEnumConstants(&noneHeld));
+    EXPECT_TRUE(noneHeld == nullptr)
+            << "java answers null for a class that is no enumeration, not an empty array";
+
+    AutoPtr<IMetaEnumeration> none;
+    EXPECT_EQ(NOERROR, coclass->GetEnumeration(none));
+    EXPECT_TRUE(none == nullptr);
+
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Long"), builtIn));
+    Array<IMetaEnumerator*>* ofBuiltIn = nullptr;
+    EXPECT_EQ(NOERROR, builtIn->GetEnumConstants(&ofBuiltIn));
+    EXPECT_TRUE(ofBuiltIn == nullptr);
+}
+
+/**
+ * An object of a coclass made through the default constructor of it: CClass
+ * declares one, so a class object of CClass makes one.
+ */
+TEST(ClassTest, TestANewInstanceIsMadeThroughItsDefaultConstructor)
+{
+    /*
+     * The class object of the coclass itself, not the declared type of its
+     * name: only a coclass is built by a constructor.
+     */
+    AutoPtr<IMetaCoclass> metaCClass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CClass, nullptr, metaCClass));
+    ASSERT_TRUE(metaCClass != nullptr);
+
+    AutoPtr<IClass> ofCClass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCClass, IID_IClass, (IInterface**)&ofCClass));
+    ASSERT_TRUE(ofCClass != nullptr);
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, ofCClass->NewInstance(made));
+    ASSERT_TRUE(made != nullptr) << "CClass declares a constructor of no arguments";
+
+    AutoPtr<IClass> asClass = IClass::Probe(made);
+    EXPECT_TRUE(asClass != nullptr) << "what was made is a class object";
+    if (asClass != nullptr) {
+        ClassKind kind = ClassKind::UNKNOWN;
+        EXPECT_EQ(NOERROR, asClass->GetKind(kind));
+        EXPECT_EQ(ClassKind::UNKNOWN, kind) << "the handle that stands for no type";
+    }
+
+    /*
+     * A coclass whose constructors all take something is not built by
+     * newInstance: CInteger is built out of the value it holds.
+     */
+    AutoPtr<IClass> ofCInteger = ClassOfTheCoclass();
+    ASSERT_TRUE(ofCInteger != nullptr);
+    AutoPtr<IInterface> ofNothing;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            ofCInteger->NewInstance(ofNothing));
+    EXPECT_TRUE(ofNothing == nullptr)
+            << "a constructor that takes something is no constructor of none";
+
+    // and a class that is no coclass makes nothing
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    AutoPtr<IInterface> nothing;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, intf->NewInstance(nothing));
+    EXPECT_TRUE(nothing == nullptr);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
