@@ -394,6 +394,13 @@ ECode Linux::Access(
     /* [in] */ Integer mode,
     /* [out] */ Boolean* result)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(result);
 
     int rc = TEMP_FAILURE_RETRY(access(path.string(), mode));
@@ -553,6 +560,13 @@ ECode Linux::Chmod(
     /* [in] */ const String& path,
     /* [in] */ Integer mode)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(chmod(path.string(), mode)) == -1) {
         Logger::E("Linux", "chmod failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -565,6 +579,13 @@ ECode Linux::Chown(
     /* [in] */ Integer uid,
     /* [in] */ Integer gid)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(chown(path.string(), uid, gid)) == -1) {
         Logger::E("Linux", "chown failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1317,6 +1338,13 @@ ECode Linux::Getxattr(
     /* [in] */ const String& name,
     /* [out, callee] */ Array<Byte>** attr)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull() || name.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(attr);
 
     const char* cpath = path.string();
@@ -1638,6 +1666,13 @@ ECode Linux::Lchown(
     /* [in] */ Integer uid,
     /* [in] */ Integer gid)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(lchown(path.string(), uid, gid)) == -1) {
         Logger::E("Linux", "lchown failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1649,6 +1684,13 @@ ECode Linux::Link(
     /* [in] */ const String& oldPath,
     /* [in] */ const String& newPath)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (oldPath.IsNull() || newPath.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(link(oldPath.string(), newPath.string())) == -1) {
         Logger::E("Linux", "link failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1674,6 +1716,13 @@ ECode Linux::Listxattr(
     /* [in] */ const String& path,
     /* [out, callee] */ Array<String>** attr)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(attr);
 
     const char* cpath = path.string();
@@ -1751,6 +1800,13 @@ ECode Linux::Lstat(
     /* [in] */ const String& path,
     /* [out] */ IStructStat** stat)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(stat);
 
     struct stat64 sb;
@@ -1783,6 +1839,13 @@ ECode Linux::Mkdir(
     /* [in] */ const String& path,
     /* [in] */ Integer mode)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (path.IsEmpty())
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     long rc = TEMP_FAILURE_RETRY(mkdir(path.string(), mode));
@@ -1797,6 +1860,13 @@ ECode Linux::Mkfifo(
     /* [in] */ const String& path,
     /* [in] */ Integer mode)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (path.IsEmpty())
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
 
@@ -1890,6 +1960,13 @@ ECode Linux::Open(
     /* [in] */ Integer mode,
     /* [out] */ IFileDescriptor** fd)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(fd);
 
     if (path.IsEmpty()) {
@@ -2389,6 +2466,13 @@ ECode Linux::Realpath(
     /* [in] */ const String& path,
     /* [out] */ String* realpath)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(realpath);
 
     char* resolved = ::realpath(path.string(), nullptr);
@@ -2565,6 +2649,13 @@ ECode Linux::Recvfrom(
 ECode Linux::Remove(
     /* [in] */ const String& path)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(remove(path.string())) == -1) {
         Logger::E("Linux", "remove failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -2576,6 +2667,13 @@ ECode Linux::Removexattr(
     /* [in] */ const String& path,
     /* [in] */ const String& name)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull() || name.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (removexattr(path.string(), name.string()) < 0) {
         Logger::E("Linux", "removexattr failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -2587,6 +2685,13 @@ ECode Linux::Rename(
     /* [in] */ const String& oldPath,
     /* [in] */ const String& newPath)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (oldPath.IsNull() || newPath.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(rename(oldPath.string(), newPath.string())) == -1) {
         Logger::E("Linux", "rename failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -3119,6 +3224,13 @@ ECode Linux::Setxattr(
     /* [in] */ const Array<Byte>& value,
     /* [in] */ Integer flags)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull() || name.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     int res = setxattr(path.string(), name.string(), value.GetPayload(), value.GetLength(), flags);
     if (res < 0) {
         Logger::E("Linux", "setxattr failed, reason is: %s", strerror(errno));
@@ -3185,6 +3297,13 @@ ECode Linux::Stat(
     /* [in] */ const String& path,
     /* [out] */ IStructStat** stat)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(stat);
 
     struct stat64 sb;
@@ -3203,6 +3322,13 @@ ECode Linux::StatVfs(
     /* [in] */ const String& path,
     /* [out] */ IStructStatVfs** statfs)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (path.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     VALIDATE_NOT_NULL(statfs);
 
     struct statvfs sb;
@@ -3244,6 +3370,13 @@ ECode Linux::Symlink(
     /* [in] */ const String& oldPath,
     /* [in] */ const String& newPath)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (oldPath.IsNull() || newPath.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (TEMP_FAILURE_RETRY(symlink(oldPath.string(), newPath.string())) == -1) {
         Logger::E("Linux", "symlink failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -3322,6 +3455,13 @@ ECode Linux::Uname(
 ECode Linux::Unlink(
     /* [in] */ const String& pathname)
 {
+    // These calls read the name themselves rather than answering that they were
+    // given nothing: java refuses a path that is nothing with a
+    // NullPointerException, and so is it refused here.
+    if (pathname.IsNull()) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     if (unlink(pathname.string()) == -1) {
         Logger::E("Linux", "unlink failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);

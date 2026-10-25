@@ -1641,10 +1641,18 @@ FAULT COs IOs::Readlink argument 0 (String) given no text at all: left the proce
 改法：进门判 `path.IsNull()`，答 `E_POINTER_NULL_EXCEPTION`（与同文件 `getpwnam` 那条同一
 写法）。改后 `LIBCOREARGS_ONLY=COs` 在**两棵树**都是 1176 次调用 0 处不答；改前 aubsan 是 1 处。
 
-**同一族没跟着改的（记在这里）**：`Linux.cpp` 里还有约二十个函数（`Open`/`Stat`/`Lstat`/
-`Access`/`Chmod`/`Unlink`/`Rename`/`Realpath`…）也直接 `path.string()`。它们**不会崩**，
-因为 glibc 对这些系统调用答 `EFAULT` —— 也就是说「回答了，但没有拒绝」，与 java 的
-`NullPointerException` 仍有差别。要一个个加上判空是机械活儿，本轮只修了被证明会崩的这一处。
+**同一族一并收了（2026-10-25 当晚）**：`Linux.cpp` 里另外 20 个「自己读名字」的函数也
+加了判空 —— `Access`、`Chmod`、`Chown`、`Lchown`、`Link`、`Rename`、`Symlink`（这两个名字都判）、
+`Lstat`、`Stat`、`StatVfs`、`Mkdir`、`Mkfifo`、`Remove`、`Open`、`Realpath`、`Unlink`、
+`Listxattr`、`Getxattr`、`Setxattr`、`Removexattr`（后三个 `path` 与 `name` 都判），
+一律答 `E_POINTER_NULL_EXCEPTION`。它们本来不会崩（glibc 答 `EFAULT`），改的是「回答了但没有
+拒绝」与 java 的 `NullPointerException` 之间的差别。
+
+**故意没判的（这些参数在 java 里本来就可以是「没有」）**：`Pisces_Getaddrinfo` 的
+`node`/`service`（null 是回环）、`IoctlInetAddress`/`IoctlMTU` 的 `interfaceName`（null 是任意
+接口）、`Inet_pton` 的 `address`、`SetsockoptIfreq` 的 `value`，以及已经各有处理方式的
+`Getenv`/`Setenv`/`Unsetenv`/`Getpwnam`/`If_nametoindex`。**这一档不能一刀切**：把
+`getaddrinfo` 的 null 也拒掉就把「任意地址」这个意思改掉了。
 
 **ASan 树上那 4 处里的另外 3 处不是缺陷，是量具的时间预算**：`IReporter::AddText` 收到
 72 万字符的文本时，子进程的预算是 **2 秒**（`kTimeoutSec`），而带 ASan 的打印要十几秒
