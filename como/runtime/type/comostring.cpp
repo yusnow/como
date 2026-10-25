@@ -1141,7 +1141,19 @@ String String::Replace(
     /* [in] */ const char* target,
     /* [in] */ const char* replacement) const
 {
-    if (IsEmpty() || (nullptr == target) || ('\0' == target[0])
+    return ReplaceInternal(
+            target, (nullptr == target) ? 0 : (Integer)strlen(target),
+            replacement,
+            (nullptr == replacement) ? 0 : (Integer)strlen(replacement));
+}
+
+String String::ReplaceInternal(
+    /* [in] */ const char* target,
+    /* [in] */ Integer targetSize,
+    /* [in] */ const char* replacement,
+    /* [in] */ Integer replacementSize) const
+{
+    if (IsEmpty() || (nullptr == target) || (targetSize <= 0)
                                           || (nullptr == replacement)) {
         return *this;
     }
@@ -1149,11 +1161,12 @@ String String::Replace(
     /**
      * The text this one holds may have a NUL among its bytes, and strstr would
      * stop there: the target is looked for by the bytes instead, and the walk
-     * runs to the byte length rather than to a NUL.
+     * runs to the byte length rather than to a NUL. How many bytes the target
+     * is comes from the caller - a text of its own counts them, a C string has
+     * its strlen.
      */
     Integer sourceSize = GetByteLength();
-    Integer step = (Integer)strlen(target);
-    Integer replacementSize = (Integer)strlen(replacement);
+    Integer step = targetSize;
     const char* end = mString + sourceSize;
 
     const char* index = nullptr;

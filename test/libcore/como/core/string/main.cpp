@@ -403,6 +403,18 @@ TEST(StringTest, ATextHandedToASearchIsReadByWhatItHolds)
     EXPECT_EQ(1, text.IndexOf(needle, 1));
     EXPECT_EQ(-1, text.IndexOf(needle, 2));
     EXPECT_EQ(1, text.LastIndexOf(needle, 4));
+
+    // a target and a replacement with a NUL in them
+    String swapped = text.Replace(needle, String(std::string("X\0Y", 3), 3));
+    EXPECT_EQ(5, swapped.GetByteLength());
+    ASSERT_NE(nullptr, swapped.string());
+    EXPECT_EQ(0, memcmp(swapped.string(), "aX\0Yd", 5));
+
+    String untouched = text.Replace(notThere, String("Z"));
+    EXPECT_EQ(5, untouched.GetByteLength());
+    ASSERT_NE(nullptr, untouched.string());
+    EXPECT_EQ(0, memcmp(untouched.string(), raw.data(), 5))
+            << "the NUL is part of the target";
 }
 
 

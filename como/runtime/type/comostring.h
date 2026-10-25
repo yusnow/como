@@ -426,6 +426,12 @@ private:
         /* [in] */ Integer targetLength,
         /* [in] */ Integer fromByteIndex) const;
 
+    String ReplaceInternal(
+        /* [in] */ const char* target,
+        /* [in] */ Integer targetSize,
+        /* [in] */ const char* replacement,
+        /* [in] */ Integer replacementSize) const;
+
     char* LockBuffer(
         /* [in] */ Integer byteSize);
 
@@ -714,7 +720,11 @@ String String::Replace(
     /* [in] */ const String& target,
     /* [in] */ const String& replacement) const
 {
-    return Replace(target.string(), replacement.string());
+    return ReplaceInternal(
+            target.mString,
+            (nullptr == target.mString) ? 0 : target.GetByteLength(),
+            replacement.mString,
+            (nullptr == replacement.mString) ? 0 : replacement.GetByteLength());
 }
 
 Boolean String::IsASCII(
