@@ -1625,6 +1625,35 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.35 `Class::GetCanonicalName` 交的还是短名字（已修，2026-10-25）
+
+补 `CClass` 的用例时撞出来的：`new CClass()` 造的空类对象拿 `ForName(canonicalName)` 去查
+自己在元数据里描述的那个 coclass，结果
+
+```
+GetName(CString coclass)        = "CString"
+GetCanonicalName(...)           = "CString"      ← 与 GetName 一字不差
+ForName("CString")              = E_ILLEGAL_ARGUMENT_EXCEPTION (0x8000000b)
+ForName("como::core::CString")  = 成功
+```
+
+`GetCanonicalName` 的实现就是 `name = mName;` —— 与 `GetName` 同一句，**没有带上命名空间**。
+java 的 `getCanonicalName()` 是**完全限定**名（`java.lang.Integer`），而本库 `ForName` 收的
+正是完全限定名，所以「类答出的名字查不回这个类」。
+
+改法：`mNamespace` 非空时答 `mNamespace + "::" + mName`，否则答 `mName`（内建类型与数组类型
+没有命名空间，名字不变）。全树没有别处调用 `GetCanonicalName`（`grep` 过），改动面只有这一处。
+
+判据：`testClass` 里 `TestANameIsWhatAnswersAndWhatIsLookedUp`（`GetCanonicalName` 必须等于
+`como::core::CString`、`ForName(它)` 查回同一个类、不认识的名字被拒）；变异把实现改回
+`name = mName;` 立刻红（`/home/xilong/hd8t/tmp/mut80.py`）。
+
+**改`GetName` 还是改 `GetCanonicalName`**：`GetName` 答短名是**本库既定的约定**（元数据
+`IMetaCoclass::GetName` 也答 "CClass"，既有 7 个用例与元数据用例都这么断言），所以保留；
+错的是 `GetCanonicalName` 抄了 `GetName` 的那一句。`IClass.cdl` 里 `GetName` 的注释写着
+「the full CDL name of a coclass」—— **那句话与实现不符**，一处纯注释的错，留给下次动 cdl
+时顺手改（改它要重生成整个 libcore 的元数据，本轮没为一句注释付这个代价）。
+
 ### 5.34 `IOs::Readlink` 收「没有文本」的路径时把进程带走（已修，2026-10-25）
 
 `testBugHuntLibcoreArgs`（把 libcore 每个方法都拿「调用方没法被拦住不给的东西」问一遍、
@@ -2892,7 +2921,7 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 提交（be5eaf13）把它补上。两条规矩：**变异脚本的备份目录每次新建**（不要复用上一轮
 的），**提交前用 `git show HEAD:文件` / `git diff` 核一眼关键行**。
 
-### 6.22 CClass：可赋值、转型、种类、交出的接口（2026-10-25，四条新用例，没抓到缺陷）
+### 6.22 CClass：可赋值、转型、种类、交出的接口（2026-10-25，四条新用例）
 
 `testClass` 7 → 11 例。原来那 7 例只问「怎么造出来、名字与元数据对不对」，没问过
 `IsAssignableFrom` / `Cast` / `IsInterface` / `GetInterfaces`：
@@ -2911,6 +2940,21 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 真值说明：这一批的「真值」不是 JDK —— `IClass` 描述的是 COMO 自己的 coclass/interface，
 比的只能是契约里写死的代数（自反、子类型方向、转型交同一个对象、接口的接口性），所以
 没有逐值对照表。
+
+### 6.23 CClass 的第二批：内建类型、数组、包装类、按名字查（又四条，抓到 §5.35 那处）
+
+`testClass` 11 → 15 例：
+
+| 用例 | 问的是什么 |
+|---|---|
+| `TestABuiltInTypeIsReachedByName` | `GetPrimitiveClass("Integer")`：`IsPrimitive` 真、`IsArray`/`IsInterface` 假、`GetKind` 是 `PRIMITIVE`；名字**不分大小写**（"integer" 查回同一个类）；不是内建类型的名字被拒 |
+| `TestAnArrayTypeKnowsItsElement` | `GetArrayClass(元素)`：`IsArray` 真、`IsPrimitive` 假、`GetComponentType` 就是那个元素、数组的数组的元素是那个数组；**内建类型的 `GetComponentType` 答 NOERROR + null**（java 也是 null，不是异常 —— 我第一版写成「应该被拒」，是期望错） |
+| `TestAWrapperAnswersTheTypeItWraps` | `class(CInteger)->GetWrapperClass()` 就是 `GetPrimitiveClass("Integer")`；不是包装类的类对象（`IInteger` 的）被拒 |
+| `TestANameIsWhatAnswersAndWhatIsLookedUp` | `GetCanonicalName` 是完全限定名、`ForName(它)` 查回同一个类、不认识的名字被拒 —— 这一条抓到 §5.35 |
+
+变异 4 组（`mut80.py`）：`GetCanonicalName` 改回 `name = mName` → 红；`GetComponentType` 答
+自己 → 红；`GetWrapperClass` 的 `CInteger` 分支改写 → 红；**把「不是 coclass 就拒」那句
+摘掉 → 绿**，是等价变异（名字链对 `IInteger` 本来就不匹配，落到同一个拒答上）。
 
 ## 7. 尚未迁移的原因（按大类）
 
