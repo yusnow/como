@@ -3172,20 +3172,26 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    的真值机里，也拿不到一条能走的失败路径（写不出改前对照），所以只记
    不改 —— 下一个批次要动这几个类时，这条可以直接当线索。
 
-## 8.5 aubsan 树上 testCalendar 的两处不一致（2026-10-24 记，未查完）
+## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
-带 ASan/UBSan 的那棵树（`como_linux_x64_aubsan`）里 `testCalendar` 有两个用例失败，
-而 release 树全绿，且**与当天那几批改动无关**（改的只是 `CompareTo` 遇到 null 的码）：
+先前记的「aubsan 树上 `testCalendar` 有两处不一致」查清了：**是测试的问题，不是实现的**
+—— `TestTheMomentThatIsCompared` 与 `TestTheZoneThatIsKeptAndChanged` 都拿「这台机器的
+默认时区」当格林威治用（后者还直接与 `ZoneOfGmt()` 比），于是
 
-- `CalendarTest.TestTheMomentThatIsCompared` —— 最后一句「两个不同时区的日历不等」
-  （`object->Equals(there, same)`，`there` 用 `TimeZone::GetTimeZone("America/New_York")`
-  造）在 aubsan 树上答「相等」；单独跑这条也一样。
-- `CalendarTest.TestTheZoneThatIsKeptAndChanged` —— **单独跑通过**，跟在整个
-  `CalendarTest.*` 后面跑就失败（顺序敏感）。
+- release 树上 `TZ=America/New_York ./testCalendar` **同样红**（两条都红）—— 这是决定性
+  的一条：不设 TZ 时全绿只是因为这机器恰好在 `Asia/Shanghai`；
+- aubsan 那个二进制单独跑一条会红、整跑会绿，也是同一件事在不同「默认区」下的表现。
 
-已排除的：`testTimeZone` 在 aubsan 树上 13/13 通过（时区查得到）；把 `Calendar.cpp`
-换回改动前重编，那一处「顺序敏感」的现象照旧。**没查完的**：为什么 aubsan 树上
-`GetTimeZone("America/New_York")` 走出来的区与默认区被判相等（release 不会）。
+改法：加一个 `MakeTheDefaultZoneGreenwich()`（`GetTimeZone("GMT")` 之后 `SetDefault`），
+在那两条用例开头各调一次、结尾 `SetDefault(nullptr)` 收回（`nullptr` 的意思是「又按机器的
+来」）。改后 release 树在 `<unset>` / `America/New_York` / `UTC` / `Asia/Tokyo` 四种下各
+**37/37**。
+
+**顺带的一条**：aubsan 那棵树上 `testTimeZone`、`testCalendar` 现在会把
+`GetTimeZone("America/New_York")` 一律落回 GMT（offset 答 0）—— 这不是这一批改出来的：
+把 **release 的 `libcore.so`** 塞进 aubsan 的 bin 目录再跑，同一个 aubsan 二进制照样红，
+说明是那棵树的测试二进制与部署头（我在 aubsan 里跑过 `cmake .`）不同步。要复验那棵树得
+**整棵重编**，不能只 `make libcore`。
 
 ## 9. 回归基线
 
