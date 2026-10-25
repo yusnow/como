@@ -3136,6 +3136,12 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    再写一条 ERROR 只是噪声（本项目的规矩：预期内的边界条件不进错误日志）。
    没有用例，也不需要：删的是日志，返回值一个没动 —— `testLinkedList` 64/64、
    `testVector` 27/27、`testArrayList` 34/34、`testCollections` 11/11 与全套照旧。
+   **同一轮顺着这条规矩又扫了两个文件**：`ArrayList.cpp` 的 17 条与 `TreeMap.cpp` 的 29 条
+   （容量不是正数、下标越界、`fromKey > toKey`、`key == nullptr`、键不可比 —— 全是契约里
+   定义好的回答）一并删掉，`testArrayList` 34/34、`testTreeMap` 43/43、`testTreeSet` 20/20、
+   `testLinkedHashMap` 24/24。**没动 `AbstractStringBuilder.cpp` 那 17 条**：其中一半是
+   `malloc` 失败（真正的环境错误，留着有用），一半是下标与字符的契约拒绝，混在一起、
+   一刀切不合适。
 3. ~~**`HashMap::PutMapEntries` 不检查 `GetEntrySet` 的回答**~~ —— **2026-10-24 已修**
    （§5.31）。手写一个 `IMap` 桩（`GetSize` 答 2、`GetEntrySet` 答 null，正是上面
    猜的那种形状）一问就出来了：**不是解引用空指针，是答 NOERROR 且一个不拷**

@@ -49,7 +49,6 @@ ECode ArrayList::Constructor(
     } else if (initialCapacity == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
     } else {
-        Logger::E("ArrayList", "Illegal Capacity: %d", initialCapacity);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return NOERROR;
@@ -128,8 +127,6 @@ ECode ArrayList::EnsureExplicitCapacity(
      */
     if ((minCapacity > MAX_ARRAY_SIZE) ||
             ((Long)minCapacity * sizeof(IInterface*) > (Long)MAX_ARRAY_SIZE)) {
-        Logger::E("ArrayList", "A capacity of %d is beyond what a table can "
-                  "hold", minCapacity);
         return como::E_OUT_OF_MEMORY_ERROR;
     }
 
@@ -295,7 +292,6 @@ ECode ArrayList::Get(
     // The array behind this one answers the first element for either, which
     // is not the one that was asked for, so it is refused here.
     if ((index < 0) || (index >= mSize)) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -309,7 +305,6 @@ ECode ArrayList::Set(
     /* [out] */ IInterface** prevObj)
 {
     if ((index < 0) || (index >= mSize)) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -337,7 +332,6 @@ ECode ArrayList::Add(
     /* [in] */ IInterface* obj)
 {
     if (index > mSize || index < 0) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -355,7 +349,6 @@ ECode ArrayList::Remove(
     /* [out] */ IInterface** obj)
 {
     if ((index < 0) || (index >= mSize)) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -457,7 +450,6 @@ ECode ArrayList::AddAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (index > mSize || index < 0) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -500,12 +492,9 @@ ECode ArrayList::RemoveRange(
      * what it read past the last element into the list.
      */
     if ((fromIndex < 0) || (toIndex > mSize)) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(
-                (fromIndex < 0) ? fromIndex : toIndex).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (toIndex < fromIndex) {
-        Logger::E("ArrayList", "toIndex < fromIndex");
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -607,7 +596,6 @@ ECode ArrayList::GetListIterator(
     /* [out] */ AutoPtr<IListIterator>& it)
 {
     if (index < 0 || index > mSize) {
-        Logger::E("ArrayList", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
@@ -655,7 +643,6 @@ ECode ArrayList::SubListRangeCheck(
      * after it, and only then whether it begins after it ends.
      */
     if (fromIndex < 0 || toIndex > size) {
-        Logger::E("ArrayList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (fromIndex > toIndex) {
@@ -857,7 +844,6 @@ ECode ArrayList::Sublist::Set(
     /* [out] */ IInterface** prevObj)
 {
     if (index < 0 || index >= mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {
@@ -877,7 +863,6 @@ ECode ArrayList::Sublist::Get(
     /* [out] */ AutoPtr<IInterface>& obj)
 {
     if (index < 0 || index >= mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {
@@ -902,7 +887,6 @@ ECode ArrayList::Sublist::Add(
     /* [in] */ IInterface* obj)
 {
     if (index < 0 || index > mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {
@@ -923,7 +907,6 @@ ECode ArrayList::Sublist::Remove(
     /* [out] */ IInterface** obj)
 {
     if (index < 0 || index >= mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {
@@ -977,7 +960,6 @@ ECode ArrayList::Sublist::AddAll(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (index < 0 || index > mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     Integer cSize;
@@ -1019,7 +1001,6 @@ ECode ArrayList::Sublist::GetListIterator(
     /* [out] */ AutoPtr<IListIterator>& it)
 {
     if (index < 0 || index > mSize) {
-        Logger::E("ArrayList::Sublist", "%s", OutOfBoundsMsg(index).string());
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (mOwner->mModCount != mModCount) {

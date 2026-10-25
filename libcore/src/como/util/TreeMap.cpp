@@ -195,8 +195,6 @@ ECode TreeMap::GetEntry(
      * nothing at all.
      */
     if (nullptr == k) {
-        Logger::E("TreeMap", "Cannot cast %s to Comparable.",
-                  Object::GetCoclassName(key).string());
         return E_CLASS_CAST_EXCEPTION;
     }
     TreeMapEntry* p = mRoot;
@@ -257,8 +255,6 @@ static ECode KeyThatCanBeCompared(
         return E_NULL_POINTER_EXCEPTION;
     }
     if (nullptr == IComparable::Probe(key)) {
-        Logger::E("TreeMap", "Cannot cast %s to Comparable.",
-                  Object::GetCoclassName(key).string());
         return E_CLASS_CAST_EXCEPTION;
     }
     return NOERROR;
@@ -462,11 +458,8 @@ ECode TreeMap::Put(
             }
         } else {
             if (nullptr == key) {
-                Logger::E("TreeMap", "key == nullptr");
                 return E_NULL_POINTER_EXCEPTION;
             } else if (nullptr == IComparable::Probe(key)) {
-                Logger::E("TreeMap", "Cannot cast %s to Comparable.",
-                          Object::GetCoclassName(key).string());
                 return E_CLASS_CAST_EXCEPTION;
             }
         }
@@ -507,8 +500,6 @@ ECode TreeMap::Put(
          * in used to say nothing and ask it to compare itself anyway.
          */
         if (nullptr == k) {
-            Logger::E("TreeMap", "Cannot cast %s to Comparable.",
-                      Object::GetCoclassName(key).string());
             return E_CLASS_CAST_EXCEPTION;
         }
         do {
@@ -1882,7 +1873,6 @@ ECode TreeMap::NavigableSubMap::Constructor(
 {
     if (!fromStart && !toEnd) {
         if (m->Compare(lo, hi) > 0) {
-            Logger::E("TreeMap::NavigableSubMap", "fromKey > toKey");
             return E_ILLEGAL_ARGUMENT_EXCEPTION;
         }
     }
@@ -2080,7 +2070,6 @@ ECode TreeMap::NavigableSubMap::ContainsKey(
      * with, and that is what is refused here.
      */
     if ((nullptr == key) && (nullptr == mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(key)) {
@@ -2103,11 +2092,9 @@ ECode TreeMap::NavigableSubMap::Put(
      * with, and that is what is refused here.
      */
     if ((nullptr == key) && (nullptr == mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(key)) {
-        Logger::E("TreeMap::NavigableSubMap", "key out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return mMap->Put(key, value, prevValue);
@@ -2125,7 +2112,6 @@ ECode TreeMap::NavigableSubMap::Get(
      * with, and that is what is refused here.
      */
     if ((nullptr == key) && (nullptr == mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(key)) {
@@ -2147,7 +2133,6 @@ ECode TreeMap::NavigableSubMap::Remove(
      * with, and that is what is refused here.
      */
     if ((nullptr == key) && (nullptr == mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(key)) {
@@ -2389,7 +2374,6 @@ ECode TreeMap::NavigableSubMap::EntrySetView::Contains(
     // As with the map this is a view of: whether a key that is nothing is
     // one that can be asked about is for the comparator to say.
     if ((nullptr == key) && (nullptr == mOwner->mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap::EntrySetView", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!mOwner->InRange(key)) {
@@ -2425,7 +2409,6 @@ ECode TreeMap::NavigableSubMap::EntrySetView::Remove(
     // As with the map this is a view of: whether a key that is nothing is
     // one that can be asked about is for the comparator to say.
     if ((nullptr == key) && (nullptr == mOwner->mMap->mComparator)) {
-        Logger::E("TreeMap::NavigableSubMap::EntrySetView", "key == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!mOwner->InRange(key)) {
@@ -2635,19 +2618,15 @@ ECode TreeMap::AscendingSubMap::SubMap(
     /* [out] */ AutoPtr<INavigableMap>& submap)
 {
     if (nullptr == fromKey) {
-        Logger::E("TreeMap::AscendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (nullptr == toKey) {
-        Logger::E("TreeMap::AscendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(fromKey, fromInclusive)) {
-        Logger::E("TreeMap::AscendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (!InRange(toKey, toInclusive)) {
-        Logger::E("TreeMap::AscendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<AscendingSubMap> map = new AscendingSubMap();
@@ -2666,12 +2645,10 @@ ECode TreeMap::AscendingSubMap::HeadMap(
     /* [out] */ AutoPtr<INavigableMap>& headmap)
 {
     if (nullptr == toKey) {
-        Logger::E("TreeMap::AscendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(toKey) &&
         !(!mToEnd && (mMap->Compare(toKey, mHi) == 0) && !mHiInclusive && !inclusive)) {
-        Logger::E("TreeMap::AscendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<AscendingSubMap> map = new AscendingSubMap();
@@ -2690,12 +2667,10 @@ ECode TreeMap::AscendingSubMap::TailMap(
     /* [out] */ AutoPtr<INavigableMap>& tailmap)
 {
     if (nullptr == fromKey) {
-        Logger::E("TreeMap::AscendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(fromKey) &&
         !(!mFromStart && (mMap->Compare(fromKey, mLo) == 0) && !mLoInclusive && !inclusive)) {
-        Logger::E("TreeMap::AscendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<AscendingSubMap> map = new AscendingSubMap();
@@ -2825,19 +2800,15 @@ ECode TreeMap::DescendingSubMap::SubMap(
     /* [out] */ AutoPtr<INavigableMap>& submap)
 {
     if (nullptr == fromKey) {
-        Logger::E("TreeMap::DescendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (nullptr == toKey) {
-        Logger::E("TreeMap::DescendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(fromKey, fromInclusive)) {
-        Logger::E("TreeMap::DescendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (!InRange(toKey, toInclusive)) {
-        Logger::E("TreeMap::DescendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<DescendingSubMap> map = new DescendingSubMap();
@@ -2856,12 +2827,10 @@ ECode TreeMap::DescendingSubMap::HeadMap(
     /* [out] */ AutoPtr<INavigableMap>& headmap)
 {
     if (nullptr == toKey) {
-        Logger::E("TreeMap::DescendingSubMap", "toKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(toKey) &&
         !(!mFromStart && mMap->Compare(toKey, mLo) == 0 && !mLoInclusive && !inclusive)) {
-        Logger::E("TreeMap::DescendingSubMap", "toKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<DescendingSubMap> map = new DescendingSubMap();
@@ -2879,12 +2848,10 @@ ECode TreeMap::DescendingSubMap::TailMap(
     /* [out] */ AutoPtr<INavigableMap>& tailmap)
 {
     if (nullptr == fromKey) {
-        Logger::E("TreeMap::DescendingSubMap", "fromKey == nullptr");
         return E_NULL_POINTER_EXCEPTION;
     }
     if (!InRange(fromKey) &&
         !(!mToEnd && mMap->Compare(fromKey, mHi) == 0 && !mHiInclusive && !inclusive)) {
-        Logger::E("TreeMap::DescendingSubMap", "fromKey out of range");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     AutoPtr<DescendingSubMap> map = new DescendingSubMap();
