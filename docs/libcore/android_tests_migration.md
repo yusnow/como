@@ -3245,6 +3245,11 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `for d in $(find test/libcore -name main.cpp); do …` 加上目标名（见 §5.30 末尾那条坑 ——
 目录名不等于目标名）。
 
+**2026-10-25（同一批之后：日历的时区、`IOs::Readlink`、fuzzer 预算）**：
+release 228 二进制 / 226 passed / 0 failed / 2 skipped / **3297 例**；
+aubsan 228 / 226 / 0 / 2 / **3302 例**（两棵树都 0 failed）。
+单项目标：testCalendar 37/37（`TZ` 四种取值下都是）、testTimeZone 13/13、testHashMap 63/63。
+
 **2026-10-24（信号量、相位、文件、包装类无符号/getInteger、九个 CompareTo 那几批）**：
 228 二进制 / 226 passed / 0 failed / 2 skipped / **3297** 例。
 单项目标：testSemaphore 15/15、testPhaser 17/17、testFile 17/17、testInteger 27/27、
