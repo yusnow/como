@@ -18,6 +18,7 @@
 #include "como.core.CInteger.h"
 #include "como.core.IClass.h"
 #include "como.core.IInteger.h"
+#include "como.core.CString.h"
 #include "como.core.CLong.h"
 #include "como.core.ILong.h"
 #include "libcore.h"
@@ -377,4 +378,163 @@ TEST(ClassTest, TestTheInterfacesOfAClassAreAllInterfaces)
         }
     }
     EXPECT_TRUE(foundIInteger) << "the interface of the coclass is among them";
+}
+
+/**
+ * A built-in type is reached by its name, matched without regard to case, and
+ * it knows it is one: the counterpart of Integer.TYPE.
+ */
+TEST(ClassTest, TestABuiltInTypeIsReachedByName)
+{
+    AutoPtr<IClass> any;
+    ASSERT_EQ(NOERROR, CClass::New(IID_IClass, (IInterface**)&any));
+    ASSERT_NE(nullptr, any.Get());
+
+    AutoPtr<IClass> integer;
+    EXPECT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), integer));
+    ASSERT_NE(nullptr, integer.Get());
+
+    Boolean answer = false;
+    EXPECT_EQ(NOERROR, integer->IsPrimitive(answer));
+    EXPECT_TRUE(answer) << "a built-in type is one";
+    EXPECT_EQ(NOERROR, integer->IsArray(answer));
+    EXPECT_FALSE(answer);
+    EXPECT_EQ(NOERROR, integer->IsInterface(answer));
+    EXPECT_FALSE(answer);
+
+    ClassKind kind = ClassKind::UNKNOWN;
+    EXPECT_EQ(NOERROR, integer->GetKind(kind));
+    EXPECT_EQ(ClassKind::PRIMITIVE, kind);
+
+    // The name is matched without regard to case, the way CDL matches it.
+    AutoPtr<IClass> sameOne;
+    EXPECT_EQ(NOERROR, any->GetPrimitiveClass(String("integer"), sameOne));
+    ASSERT_NE(nullptr, sameOne.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, integer->Equals(sameOne, same));
+    EXPECT_TRUE(same) << "the same type either way it is written";
+
+    // And a name that is no built-in type is refused.
+    AutoPtr<IClass> nothing;
+    EXPECT_TRUE(FAILED(any->GetPrimitiveClass(String("no such type"), nothing)));
+    EXPECT_EQ(nullptr, nothing.Get());
+}
+
+/**
+ * An array type knows its element type, and the element type's array is the
+ * same array again: the round trip the reflection of a parameter walks.
+ */
+TEST(ClassTest, TestAnArrayTypeKnowsItsElement)
+{
+    AutoPtr<IClass> any;
+    ASSERT_EQ(NOERROR, CClass::New(IID_IClass, (IInterface**)&any));
+    AutoPtr<IClass> element;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Long"), element));
+    ASSERT_NE(nullptr, element.Get());
+
+    AutoPtr<IClass> array;
+    EXPECT_EQ(NOERROR, any->GetArrayClass(element, array));
+    ASSERT_NE(nullptr, array.Get());
+
+    Boolean isArray = false;
+    EXPECT_EQ(NOERROR, array->IsArray(isArray));
+    EXPECT_TRUE(isArray) << "an array of a type is an array";
+    EXPECT_EQ(NOERROR, array->IsPrimitive(isArray));
+    EXPECT_FALSE(isArray) << "and is not a built-in type itself";
+
+    AutoPtr<IClass> component;
+    EXPECT_EQ(NOERROR, array->GetComponentType(component));
+    ASSERT_NE(nullptr, component.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, element->Equals(component, same));
+    EXPECT_TRUE(same) << "the element type it was made from";
+
+    ClassKind kind = ClassKind::UNKNOWN;
+    EXPECT_EQ(NOERROR, array->GetKind(kind));
+    EXPECT_NE(ClassKind::UNKNOWN, kind);
+
+    // The array of an array is an array whose element is that array.
+    AutoPtr<IClass> arrayOfArray;
+    EXPECT_EQ(NOERROR, any->GetArrayClass(array, arrayOfArray));
+    ASSERT_NE(nullptr, arrayOfArray.Get());
+    AutoPtr<IClass> componentOfComponent;
+    EXPECT_EQ(NOERROR, arrayOfArray->GetComponentType(componentOfComponent));
+    ASSERT_NE(nullptr, componentOfComponent.Get());
+    EXPECT_EQ(NOERROR, array->Equals(componentOfComponent, same));
+    EXPECT_TRUE(same);
+
+    // And a built-in type has no element: java answers null there, and so
+    // does this one rather than refusing the question.
+    AutoPtr<IClass> none;
+    EXPECT_EQ(NOERROR, element->GetComponentType(none));
+    EXPECT_EQ(nullptr, none.Get());
+}
+
+/**
+ * A wrapper class answers the built-in type it wraps - the counterpart of the
+ * TYPE constant - and a class that is no wrapper refuses to.
+ */
+TEST(ClassTest, TestAWrapperAnswersTheTypeItWraps)
+{
+    AutoPtr<IClass> any;
+    ASSERT_EQ(NOERROR, CClass::New(IID_IClass, (IInterface**)&any));
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), builtIn));
+
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    AutoPtr<IClass> wrapper;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&wrapper));
+
+    AutoPtr<IClass> wrapped;
+    EXPECT_EQ(NOERROR, wrapper->GetWrapperClass(wrapped));
+    ASSERT_NE(nullptr, wrapped.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, builtIn->Equals(wrapped, same));
+    EXPECT_TRUE(same) << "the built-in type CInteger wraps";
+
+    // A class that is no wrapper of a built-in type refuses to answer.
+    AutoPtr<IClass> ofTheInterface;
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IInteger, metaInterface));
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&ofTheInterface));
+    AutoPtr<IClass> refused;
+    EXPECT_TRUE(FAILED(ofTheInterface->GetWrapperClass(refused)));
+    EXPECT_EQ(nullptr, refused.Get());
+}
+
+/**
+ * The name a class answers with is the name another side can look it up by,
+ * and a name nobody knows is refused rather than answered with nothing.
+ */
+TEST(ClassTest, TestANameIsWhatAnswersAndWhatIsLookedUp)
+{
+    AutoPtr<IClass> any;
+    ASSERT_EQ(NOERROR, CClass::New(IID_IClass, (IInterface**)&any));
+
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CString, nullptr, metaCoclass));
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IClass> ofTheCoclass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&ofTheCoclass));
+
+    String name;
+    ASSERT_EQ(NOERROR, ofTheCoclass->GetName(name));
+    EXPECT_TRUE(name.GetLength() > 0);
+
+    // GetName answers the short name (the one the metadata answers); the name
+    // a type is looked up by is the canonical one, the full CDL name.
+    String canonical;
+    EXPECT_EQ(NOERROR, ofTheCoclass->GetCanonicalName(canonical));
+    EXPECT_STREQ("como::core::CString", canonical.string());
+
+    AutoPtr<IClass> lookedUp;
+    EXPECT_EQ(NOERROR, any->ForName(canonical, false, nullptr, lookedUp));
+    ASSERT_NE(nullptr, lookedUp.Get());
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, ofTheCoclass->Equals(lookedUp, same));
+    EXPECT_TRUE(same) << "looked up by the name it answers";
+
+    AutoPtr<IClass> nothing;
+    EXPECT_TRUE(FAILED(any->ForName(String("no::such::Thing"), false, nullptr, nothing)));
+    EXPECT_EQ(nullptr, nothing.Get());
 }

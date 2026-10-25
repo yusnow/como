@@ -547,7 +547,20 @@ ECode Class::GetSimpleName(
 ECode Class::GetCanonicalName(
     /* [out] */ String& name)
 {
-    name = mName;
+    /**
+     * The name a declared type is looked up by, which is the name
+     * ForName takes: the full CDL name of it. GetName answers the short
+     * name of it - the one the metadata of the component answers - so the
+     * two are not the same thing for a declared type. A built-in type has
+     * no namespace and keeps its name, and so does an array type.
+     */
+    if (mNamespace.GetLength() > 0) {
+        name = mNamespace + String("::") + mName;
+    }
+    else {
+        name = mName;
+    }
+
     return NOERROR;
 }
 
