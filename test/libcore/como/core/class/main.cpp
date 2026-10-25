@@ -21,6 +21,7 @@
 #include "como.core.CString.h"
 #include "como.core.CLong.h"
 #include "como.core.ILong.h"
+#include "como.core.IModifier.h"
 #include "libcore.h"
 #include <como/core/CoreUtils.h>
 #include <comoapi.h>
@@ -537,4 +538,94 @@ TEST(ClassTest, TestANameIsWhatAnswersAndWhatIsLookedUp)
     AutoPtr<IClass> nothing;
     EXPECT_TRUE(FAILED(any->ForName(String("no::such::Thing"), false, nullptr, nothing)));
     EXPECT_EQ(nullptr, nothing.Get());
+}
+
+/**
+ * An interface class knows the objects that serve it, and the ones that do not
+ * are not instances of it: the question the FFI asks before it hands an object
+ * to a method that takes that interface.
+ */
+TEST(ClassTest, TestAnInterfaceKnowsItsObjects)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IInteger, metaInterface));
+    AutoPtr<IClass> ofTheInterface;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&ofTheInterface));
+
+    AutoPtr<IInteger> integer;
+    ASSERT_EQ(NOERROR, CInteger::New(3, IID_IInteger, (IInterface**)&integer));
+
+    Boolean answer = false;
+    EXPECT_EQ(NOERROR, ofTheInterface->IsInstance(integer, answer));
+    EXPECT_TRUE(answer) << "an object of the interface is one";
+
+    AutoPtr<IInterface> aText = CoreUtils::Box(String("not a number"));
+    EXPECT_EQ(NOERROR, ofTheInterface->IsInstance(aText, answer));
+    EXPECT_FALSE(answer) << "a text is not";
+
+    // Nothing is an instance of anything, the way java answers: isInstance of
+    // a null reference is false (only a cast of one is allowed through).
+    EXPECT_EQ(NOERROR, ofTheInterface->IsInstance(nullptr, answer));
+    EXPECT_FALSE(answer);
+}
+
+/**
+ * AsSubclass answers the same class object it is given when that one is the
+ * class or a subtype of it, and refuses otherwise - java answers the argument
+ * and a ClassCastException.
+ */
+TEST(ClassTest, TestAsSubclassAnswersWhatIsOneAndRefusesWhatIsNot)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IInteger, metaInterface));
+
+    AutoPtr<IClass> ofTheInterface;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&ofTheInterface));
+    AutoPtr<IClass> ofTheCoclass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&ofTheCoclass));
+
+    // java's asSubclass asks whether the class it is called on is a subtype of
+    // the argument and answers itself: the coclass is a subtype of the
+    // interface, so that way round it answers.
+    AutoPtr<IClass> answered;
+    EXPECT_EQ(NOERROR, ofTheCoclass->AsSubclass(ofTheInterface, answered));
+    EXPECT_EQ(ofTheCoclass.Get(), answered.Get()) << "the very class object it is called on";
+
+    // An interface is not a subtype of a coclass, so that way round it is
+    // refused (java answers a ClassCastException).
+    AutoPtr<IClass> refused;
+    EXPECT_TRUE(FAILED(ofTheInterface->AsSubclass(ofTheCoclass, refused)));
+    EXPECT_EQ(nullptr, refused.Get());
+}
+
+/**
+ * The modifiers of a class of each kind are the ones java puts on a public
+ * final class and on a public abstract interface.
+ */
+TEST(ClassTest, TestTheModifiersOfAKindOfClass)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IInteger, metaInterface));
+
+    AutoPtr<IClass> ofTheCoclass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&ofTheCoclass));
+    AutoPtr<IClass> ofTheInterface;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&ofTheInterface));
+
+    Integer modifiers = 0;
+    EXPECT_EQ(NOERROR, ofTheCoclass->GetModifiers(modifiers));
+    EXPECT_NE(0, modifiers & IModifier::PUBLIC) << "a coclass of the component is public";
+    EXPECT_EQ(0, modifiers & IModifier::INTERFACE) << "a coclass is not an interface";
+    EXPECT_EQ(0, modifiers & IModifier::ABSTRACT) << "nor abstract";
+
+    EXPECT_EQ(NOERROR, ofTheInterface->GetModifiers(modifiers));
+    EXPECT_NE(0, modifiers & IModifier::PUBLIC) << "an interface of the component is public";
+    EXPECT_NE(0, modifiers & IModifier::INTERFACE) << "an interface is one";
+    EXPECT_NE(0, modifiers & IModifier::ABSTRACT) << "and abstract";
 }

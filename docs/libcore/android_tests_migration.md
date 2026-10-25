@@ -2956,6 +2956,26 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 自己 → 红；`GetWrapperClass` 的 `CInteger` 分支改写 → 红；**把「不是 coclass 就拒」那句
 摘掉 → 绿**，是等价变异（名字链对 `IInteger` 本来就不匹配，落到同一个拒答上）。
 
+**第三批又三条（15 → 18 例）**：
+
+| 用例 | 问的是什么 |
+|---|---|
+| `TestAnInterfaceKnowsItsObjects` | 接口类对象对实现它的对象答真是实例；对文本答假；**对 `nullptr` 答假** |
+| `TestAsSubclassAnswersWhatIsOneAndRefusesWhatIsNot` | `CInteger` 的类 `AsSubclass(IInteger 的类)` 答自己（同一个类对象）；反过来被拒（`E_CLASS_CAST_EXCEPTION`） |
+| `TestTheModifiersOfAKindOfClass` | coclass 的 `PUBLIC` 位亮、`INTERFACE`/`ABSTRACT` 位暗；interface 三个位都亮 |
+
+**两条 java 事实（我第一版写错、被实现纠正的，记下来免得再犯）**：
+1. **`Class.isInstance(null)` 答 `false`** —— 只有**转型**允许 null 穿过（`Cast(null)` 答 NOERROR），
+   「是不是实例」问 null 答假。我第一版写成「null 是一切类型的实例」，错。
+2. **`asSubclass` 的方向**：java 的签名是 `this.asSubclass(supertype)`，要求**被调用的这个类
+   是参数类的子类型**，答回自己。所以 `CInteger 的类 .asSubclass(IInteger 的类)` 成功、
+   反过来 `ClassCastException`。我第一版把方向写反了。
+
+变异 3 组全红（`mut80.py`）：`AsSubclass` 不再问可赋值、`IsInstance` 一律答真、
+coclass 的 `GetModifiers` 答 0。**`GetModifiers` 那一组第一版没抓住** —— 我的断言只查
+「`INTERFACE`/`ABSTRACT` 位为 0」，0 也满足；补上「`PUBLIC` 位必须亮」之后才红
+（也是「用例只断言了一面」的老毛病）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
