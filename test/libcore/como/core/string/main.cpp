@@ -20,6 +20,7 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include <string>
 #include <string.h>
 
 using namespace como;
@@ -246,4 +247,50 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * A text with a NUL in it. The constructor that takes a C string stops there,
+ * the way a C string does; the one that takes a std::string and a count of
+ * bytes takes the bytes as they are, NULs included, and keeps the count of
+ * characters with them so that the length answers for all of them.
+ */
+TEST(StringTest, ATextThatHoldsANulIsTakenWholeFromAStdString)
+{
+    std::string raw("ab\0cd", 5);
+    ASSERT_EQ(5, (Integer)raw.size());
+
+    String fromTheCString(raw.c_str());
+    EXPECT_EQ(2, fromTheCString.GetLength()) << "a C string stops at the NUL";
+    EXPECT_EQ(2, fromTheCString.GetByteLength());
+
+    String whole(raw, 5);
+    EXPECT_EQ(5, whole.GetByteLength());
+    EXPECT_EQ(5, whole.GetLength()) << "the NUL is counted among the characters";
+    ASSERT_NE(nullptr, whole.string());
+    EXPECT_EQ(0, memcmp(whole.string(), raw.data(), 5)) << "the bytes are the ones given";
+
+    // A count of less than nothing, or one past the end, means every byte.
+    String all(raw, -1);
+    EXPECT_EQ(5, all.GetLength());
+    String past(raw, 4096);
+    EXPECT_EQ(5, past.GetLength());
+
+    // A count of nothing is the empty text.
+    String none(raw, 0);
+    EXPECT_TRUE(none.IsEmpty());
+    EXPECT_EQ(0, none.GetLength());
+
+    // A character wider than a byte still counts as one.
+    std::string mixed("a\0\xc3\xa9", 4);
+    ASSERT_EQ(4, (Integer)mixed.size());
+    String wider(mixed, 4);
+    EXPECT_EQ(4, wider.GetByteLength());
+    EXPECT_EQ(3, wider.GetLength()) << "a, the NUL, and one two-byte character";
+
+    // And a part of it is taken by the count, the same way.
+    String head(raw, 3);
+    EXPECT_EQ(3, head.GetByteLength());
+    EXPECT_EQ(3, head.GetLength());
+    EXPECT_EQ(0, memcmp(head.string(), raw.data(), 3));
 }

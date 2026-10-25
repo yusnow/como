@@ -19,6 +19,8 @@
 
 #include "comodef.h"
 
+#include <string>
+
 namespace como {
 
 template<typename T> class Array;
@@ -77,6 +79,14 @@ public:
 
     String(
         /* [in] */ const char* string,
+        /* [in] */ Integer byteSize);
+
+    /**
+     * The same as the one above, but for a text that may hold a U+0000: the
+     * bytes are taken as they are rather than up to the first NUL.
+     */
+    String(
+        /* [in] */ const std::string& string,
         /* [in] */ Integer byteSize);
 
     String(

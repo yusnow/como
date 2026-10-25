@@ -3217,7 +3217,18 @@ coclass 的 `GetModifiers` 答 0。**`GetModifiers` 那一组第一版没抓住*
    —— 也就是**带字节数的构造器本身按 C 串的规矩截断**，所以 NUL 进不了 String。实测
    （临时用例，跑完已删）：builder 说 6、`ToString()` 出来 `GetLength()` 是 **5**、
    `GetByteLength()` 5、第 6 个字符根本不在。
-   真要支持内嵌 NUL，得同时改：这个构造器（照 `byteSize` 原样取）、
+   **2026-10-25 晚：多了一条进来的路** —— 新增
+   `String(const std::string& string, Integer byteSize)`：照 `byteSize` 把字节**原样**收进来
+   （`AllocFromUTF8` + `SetCharCount(CountCharsOf(...))`），NUL 不再被截断，`GetLength()`
+   也因此答得出全部字符（实测 `std::string("ab\0cd", 5)` → `GetByteLength()==5`、
+   `GetLength()==5`、`bytes` 逐字节相同；`byteSize` 为负或超过长度表示「整串」，0 表示空；
+   `"a\0\xC3\xA9"` 4 字节 3 字符）。**仍有的两处边界**：文本**以 NUL 开头**时
+   `IsEmpty()`/`GetByteLength()` 按首字节仍答空；`GetChar` 的两条走法仍以 NUL 当结尾
+   （`GetChar(index)` 走到 NUL 处答 `INVALID_CHAR`）。用例
+   `testCString` 的 `ATextThatHoldsANulIsTakenWholeFromAStdString`（8 → 9 例），
+   变异两组（截断到第一个 NUL、不记字符数）都红（`/home/xilong/hd8t/tmp/mut81.py`）。
+
+   真要整条链支持内嵌 NUL，得同时改：这个构造器（照 `byteSize` 原样取）、
    `GetLength()` 里那条不计数时的 `while (('\0' != *p) && ...)`、以及
    `GetChar`/`Substring`/`IndexOf`/`Equals`/`GetHashCode` 这些同样以 NUL 当结尾的走法，
    再加上 `AbstractStringBuilder` 那十处 `&& *p`。**只改构造器不行**：会造出一个

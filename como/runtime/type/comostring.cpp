@@ -74,6 +74,29 @@ static char* AllocFromUTF8(
     return str;
 }
 
+/**
+ * How many characters the given bytes hold, counting a NUL among them: it is
+ * what keeps the length of a text that has one in it, which the walk of
+ * GetLength stops short of.
+ */
+static Integer CountCharsOf(
+    /* [in] */ const char* string,
+    /* [in] */ Integer byteSize)
+{
+    Integer count = 0;
+    const char* p = string;
+    const char* end = string + byteSize;
+    while (p < end) {
+        Integer charSize = String::UTF8SequenceLength(*p);
+        if ((charSize <= 0) || ((p + charSize) > end)) {
+            break;
+        }
+        p += charSize;
+        count += 1;
+    }
+    return count;
+}
+
 String::String(
     /* [in] */ const char* string)
     : mString(nullptr)
@@ -106,6 +129,41 @@ String::String(
         }
     }
 }
+
+String::String(
+    /* [in] */ const std::string& string,
+    /* [in] */ Integer byteSize)
+    : mString(nullptr)
+    , mCharCount(0)
+{
+    /**
+     * The way in for a text that holds a U+0000: the one above takes a C
+     * string, and a C string stops at the first NUL, so a caller holding
+     * bytes of its own that happen to have one in them could not get them
+     * in through it. Here the bytes are taken as they are - NULs included -
+     * and the count of characters is kept with them, so that GetLength
+     * answers for all of them.
+     *
+     * byteSize is how many bytes to take; a negative one, or one past the
+     * end of the string, means every byte of it.
+     *
+     * What is still not kept: a text that *begins* with a NUL answers as an
+     * empty one (IsEmpty looks at the first byte, and GetByteLength answers
+     * nothing for it), so this is for NULs after the first character.
+     */
+    Integer size = (Integer)string.size();
+    if ((byteSize >= 0) && (byteSize < size)) {
+        size = byteSize;
+    }
+
+    if (size > 0) {
+        mString = AllocFromUTF8(string.data(), size);
+        if (mString != nullptr) {
+            SetCharCount(CountCharsOf(mString, size));
+        }
+    }
+}
+
 
 String::String(
     /* [in] */ const String& other)
