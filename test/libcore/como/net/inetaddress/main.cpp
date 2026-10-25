@@ -238,37 +238,82 @@ TEST(InetAddressTest, ObjectsAreIndependent)
     EXPECT_STREQ("second", hostName.string());
 }
 
+/**
+ * Two addresses name the same machine when their bytes agree, whatever object
+ * carries them and whatever name they were looked up under, which is what
+ * java.lang.InetAddress says of them; the hash is the address packed into an
+ * int the way java packs it.
+ */
 TEST(InetAddressTest, EqualsAndGetHashCode)
 {
-    Array<Byte> address = NewBytes({ 10, 0, 0, 1 });
-    AutoPtr<IInetAddress> inetAddress = NewInetAddress(
-            address, INET_FAMILY, String("host"));
-    AutoPtr<IInetAddress> sameBytes = NewInetAddress(
-            address, INET_FAMILY, String("host"));
-    ASSERT_TRUE(inetAddress != nullptr && sameBytes != nullptr);
+    AutoPtr<IInetAddress> ten = NewInetAddress(
+            NewBytes({ 10, 0, 0, 1 }), INET_FAMILY, String("host"));
+    AutoPtr<IInetAddress> sameTen = NewInetAddress(
+            NewBytes({ 10, 0, 0, 1 }), INET_FAMILY, String("another name"));
+    AutoPtr<IInetAddress> anotherTen = NewInetAddress(
+            NewBytes({ 10, 0, 0, 2 }), INET_FAMILY, String("host"));
+    ASSERT_TRUE(ten != nullptr && sameTen != nullptr && anotherTen != nullptr);
 
-    // Two objects that carry the very same bytes are still two objects: the
-    // coclass does not spell out when two of them mean the same machine
-    Boolean same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(inetAddress)->Equals(inetAddress, same));
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(ten)->Equals(ten, same));
     EXPECT_TRUE(same);
 
+    // the name is no part of the address
+    same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(ten)->Equals(sameTen, same));
+    EXPECT_TRUE(same) << "the same four bytes are the same address";
+
     same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(inetAddress)->Equals(sameBytes, same));
+    ASSERT_EQ(NOERROR, IObject::Probe(ten)->Equals(anotherTen, same));
+    EXPECT_FALSE(same);
+
+    /* the same four bytes in another family are another address: one is of
+       the machines of an IPv4 network and the other is not */
+    AutoPtr<IInetAddress> inSix = NewInetAddress(
+            NewBytes({ 10, 0, 0, 1 }), INET6_FAMILY, String("host"));
+    ASSERT_TRUE(inSix != nullptr);
+    same = true;
+    EXPECT_EQ(NOERROR, IObject::Probe(ten)->Equals(inSix, same));
     EXPECT_FALSE(same);
 
     same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(inetAddress)->Equals(nullptr, same));
+    ASSERT_EQ(NOERROR, IObject::Probe(ten)->Equals(nullptr, same));
     EXPECT_FALSE(same);
 
-    Long hash = 0, hashAgain = 0;
-    ASSERT_EQ(NOERROR, IObject::Probe(inetAddress)->GetHashCode(hash));
-    ASSERT_EQ(NOERROR, IObject::Probe(inetAddress)->GetHashCode(hashAgain));
-    EXPECT_EQ(hash, hashAgain);
+    EXPECT_TRUE(Object::Equals(ten, sameTen));
+    EXPECT_FALSE(Object::Equals(ten, anotherTen));
 
-    // The object stands for the same machine as itself, and for no other one
-    EXPECT_TRUE(Object::Equals(inetAddress, inetAddress));
-    EXPECT_FALSE(Object::Equals(inetAddress, sameBytes));
+    /*
+     * The hash of an address is its bytes packed into an int, the first at the
+     * top of it: what java answers for these three, and 1 for the sixteen
+     * bytes of ::1.
+     */
+    Long hash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(ten)->GetHashCode(hash));
+    EXPECT_EQ(167772161LL, hash) << "10.0.0.1 is 0x0a000001";
+
+    AutoPtr<IInetAddress> loopback = NewInetAddress(
+            NewBytes({ 127, 0, 0, 1 }), INET_FAMILY, String("localhost"));
+    ASSERT_EQ(NOERROR, IObject::Probe(loopback)->GetHashCode(hash));
+    EXPECT_EQ(2130706433LL, hash) << "127.0.0.1 is 0x7f000001";
+
+    AutoPtr<IInetAddress> allOnes = NewInetAddress(
+            NewBytes({ 255, 255, 255, 255 }), INET_FAMILY, String());
+    ASSERT_EQ(NOERROR, IObject::Probe(allOnes)->GetHashCode(hash));
+    EXPECT_EQ(-1LL, hash) << "the int java makes of it overflows to -1";
+
+    Array<Byte> six(16);
+    six[15] = 1;
+    AutoPtr<IInetAddress> loopback6 = NewInetAddress(six, INET6_FAMILY, String("::1"));
+    ASSERT_EQ(NOERROR, IObject::Probe(loopback6)->GetHashCode(hash));
+    EXPECT_EQ(1LL, hash) << "the last four bytes are what an int keeps of it";
+
+    // and two of the same are one
+    ASSERT_EQ(NOERROR, IObject::Probe(loopback6)->GetHashCode(hash));
+    Long again = 0;
+    AutoPtr<IInetAddress> alsoSix = NewInetAddress(six, INET6_FAMILY, String());
+    ASSERT_EQ(NOERROR, IObject::Probe(alsoSix)->GetHashCode(again));
+    EXPECT_EQ(hash, again);
 }
 
 TEST(InetAddressTest, InterfacesAreProbeable)

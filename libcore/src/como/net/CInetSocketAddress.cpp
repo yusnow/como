@@ -71,5 +71,66 @@ ECode CInetSocketAddress::SetPort(
     return NOERROR;
 }
 
+ECode CInetSocketAddress::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& same)
+{
+    same = false;
+    if (nullptr == obj) {
+        return NOERROR;
+    }
+
+    AutoPtr<IInetSocketAddress> other = IInetSocketAddress::Probe(obj);
+    if (nullptr == other) {
+        return NOERROR;
+    }
+
+    /* The same end of a socket is the same address and the same port. */
+    Integer port = 0;
+    if (FAILED(other->GetPort(port)) || (port != mPort)) {
+        return NOERROR;
+    }
+
+    AutoPtr<IInetAddress> theirs;
+    if (FAILED(other->GetAddress(theirs))) {
+        return NOERROR;
+    }
+
+    if ((nullptr == mAddress) || (nullptr == theirs)) {
+        same = (nullptr == mAddress) && (nullptr == theirs);
+        return NOERROR;
+    }
+
+    AutoPtr<IObject> mine = IObject::Probe(mAddress.Get());
+    if (nullptr == mine) {
+        return NOERROR;
+    }
+
+    return mine->Equals(theirs.Get(), same);
+}
+
+ECode CInetSocketAddress::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    /**
+     * The hash of the end of a socket is the one of its address with the port
+     * added, as java has it; an end with no address has the port alone.
+     */
+    hash = mPort;
+    if (nullptr == mAddress) {
+        return NOERROR;
+    }
+
+    AutoPtr<IObject> asObject = IObject::Probe(mAddress.Get());
+    if (nullptr == asObject) {
+        return NOERROR;
+    }
+
+    Long addressHash = 0;
+    FAIL_RETURN(asObject->GetHashCode(addressHash));
+    hash = addressHash + mPort;
+    return NOERROR;
+}
+
 }  // namespace net
 }  // namespace como

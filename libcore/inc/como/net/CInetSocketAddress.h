@@ -50,6 +50,13 @@ public:
     ECode SetPort(
         /* [in] */ Integer port) override;
 
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& same) override;
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override;
+
 private:
     /** The IP address of the endpoint. */
     AutoPtr<IInetAddress> mAddress;

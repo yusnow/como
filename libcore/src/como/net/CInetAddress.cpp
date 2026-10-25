@@ -16,6 +16,8 @@
 
 #include "como/net/CInetAddress.h"
 
+#include <string.h>
+
 namespace como {
 namespace net {
 
@@ -52,6 +54,68 @@ ECode CInetAddress::GetHostName(
     /* [out] */ String& hostName)
 {
     hostName = mHostName;
+    return NOERROR;
+}
+
+ECode CInetAddress::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& same)
+{
+    same = false;
+    if (nullptr == obj) {
+        return NOERROR;
+    }
+
+    AutoPtr<IInetAddress> other = IInetAddress::Probe(obj);
+    if (nullptr == other) {
+        return NOERROR;
+    }
+
+    /**
+     * Two addresses name the same machine when their bytes agree, which is
+     * what java says of them: the name a caller happens to have looked it up
+     * under has no say in it.
+     */
+    Integer family = 0;
+    if (FAILED(other->GetFamily(family)) || (family != mFamily)) {
+        return NOERROR;
+    }
+
+    Array<Byte> theirs;
+    if (FAILED(other->GetAddress(theirs))) {
+        return NOERROR;
+    }
+
+    if (theirs.GetLength() != mAddress.GetLength()) {
+        return NOERROR;
+    }
+
+    if (mAddress.GetLength() > 0) {
+        same = (0 == memcmp(mAddress.GetPayload(), theirs.GetPayload(),
+                (size_t)mAddress.GetLength()));
+    }
+    else {
+        same = true;
+    }
+
+    return NOERROR;
+}
+
+ECode CInetAddress::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    /**
+     * java packs the address into an int, the first byte at the top of it, and
+     * lets it overflow: 127.0.0.1 is 2130706433, ::1 is 1, and
+     * 255.255.255.255 is -1. An address of more than four bytes keeps what
+     * the last four of them make, which is what that overflowing shift does.
+     */
+    Integer value = 0;
+    for (Integer i = 0; i < mAddress.GetLength(); i++) {
+        value = (value << 8) | (mAddress[i] & 0xff);
+    }
+
+    hash = (Long)(Integer)value;
     return NOERROR;
 }
 

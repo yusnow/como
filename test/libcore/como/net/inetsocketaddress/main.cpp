@@ -237,37 +237,62 @@ TEST(InetSocketAddressTest, ObjectsAreIndependent)
     EXPECT_EQ(443, port);
 }
 
+/**
+ * The same end of a socket is the same address and the same port, whatever
+ * object carries them; the hash is the one of the address with the port added.
+ */
 TEST(InetSocketAddressTest, EqualsAndGetHashCode)
 {
     AutoPtr<IInetAddress> address = NewInetAddress(
             NewBytes({ 10, 0, 0, 1 }), String("host"));
     ASSERT_TRUE(address != nullptr);
 
-    AutoPtr<IInetSocketAddress> socketAddress = NewSocketAddress(address, 80);
+    AutoPtr<IInetSocketAddress> endpoint = NewSocketAddress(address, 80);
     AutoPtr<IInetSocketAddress> sameEnd = NewSocketAddress(address, 80);
-    ASSERT_TRUE(socketAddress != nullptr && sameEnd != nullptr);
+    AutoPtr<IInetSocketAddress> otherPort = NewSocketAddress(address, 443);
+    ASSERT_TRUE(endpoint != nullptr && sameEnd != nullptr && otherPort != nullptr);
 
-    // Two objects that name the very same end of a socket are still two
-    // objects: the coclass does not spell out when two of them mean the same
-    Boolean same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(socketAddress)->Equals(socketAddress, same));
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(endpoint)->Equals(endpoint, same));
     EXPECT_TRUE(same);
 
-    same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(socketAddress)->Equals(sameEnd, same));
-    EXPECT_FALSE(same);
+    same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(endpoint)->Equals(sameEnd, same));
+    EXPECT_TRUE(same) << "one address and one port are one end of a socket";
 
     same = true;
-    ASSERT_EQ(NOERROR, IObject::Probe(socketAddress)->Equals(nullptr, same));
+    ASSERT_EQ(NOERROR, IObject::Probe(endpoint)->Equals(otherPort, same));
+    EXPECT_FALSE(same) << "another port is another end";
+
+    same = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(endpoint)->Equals(nullptr, same));
     EXPECT_FALSE(same);
 
-    Long hash = 0, hashAgain = 0;
-    ASSERT_EQ(NOERROR, IObject::Probe(socketAddress)->GetHashCode(hash));
-    ASSERT_EQ(NOERROR, IObject::Probe(socketAddress)->GetHashCode(hashAgain));
+    EXPECT_TRUE(Object::Equals(endpoint, sameEnd));
+    EXPECT_FALSE(Object::Equals(endpoint, otherPort));
+
+    // an end with no address is its port, and two of the same are one
+    AutoPtr<IInetSocketAddress> noAddress = NewSocketAddress(nullptr, 80);
+    AutoPtr<IInetSocketAddress> noAddressAgain = NewSocketAddress(nullptr, 80);
+    ASSERT_TRUE(noAddress != nullptr && noAddressAgain != nullptr);
+    same = false;
+    EXPECT_EQ(NOERROR, IObject::Probe(noAddress)->Equals(noAddressAgain, same));
+    EXPECT_TRUE(same);
+
+    // the hash of an end is the hash of its address plus the port
+    Long addressHash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(address)->GetHashCode(addressHash));
+    Long hash = 0, hashAgain = 0, otherHash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(endpoint)->GetHashCode(hash));
+    ASSERT_EQ(NOERROR, IObject::Probe(sameEnd)->GetHashCode(hashAgain));
+    ASSERT_EQ(NOERROR, IObject::Probe(otherPort)->GetHashCode(otherHash));
     EXPECT_EQ(hash, hashAgain);
+    EXPECT_EQ(addressHash + 80, hash);
+    EXPECT_EQ(addressHash + 443, otherHash);
 
-    EXPECT_TRUE(Object::Equals(socketAddress, socketAddress));
-    EXPECT_FALSE(Object::Equals(socketAddress, sameEnd));
+    Long noAddressHash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(noAddress)->GetHashCode(noAddressHash));
+    EXPECT_EQ(80LL, noAddressHash) << "an end with no address has its port alone";
 }
 
 TEST(InetSocketAddressTest, InterfacesAreProbeable)

@@ -44,6 +44,13 @@ public:
     ECode GetHostName(
         /* [out] */ String& hostName) override;
 
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& same) override;
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override;
+
 private:
     /** The raw IP address in network byte order. */
     Array<Byte> mAddress;
