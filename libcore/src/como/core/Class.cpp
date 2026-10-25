@@ -620,10 +620,18 @@ ECode Class::GetModifiers(
             modifiers = IModifier::PUBLIC | IModifier::INTERFACE | IModifier::ABSTRACT;
             break;
         case ClassKind::ENUMERATION:
-            modifiers = IModifier::PUBLIC | IModifier::FINAL | IModifier::ABSTRACT;
+            /*
+             * What java answers for an enumeration of its own: it is final and
+             * it is marked as one, and it is no abstract type.
+             */
+            modifiers = IModifier::PUBLIC | IModifier::FINAL | IModifier::ENUM;
             break;
         default:
-            modifiers = IModifier::PUBLIC;
+            /*
+             * A built-in type and an array are public, abstract and final,
+             * which is what java answers for int.class and for String[].class.
+             */
+            modifiers = IModifier::PUBLIC | IModifier::ABSTRACT | IModifier::FINAL;
             break;
     }
 

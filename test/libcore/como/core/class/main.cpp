@@ -1682,6 +1682,69 @@ TEST(ClassTest, TestEveryFieldAndMethodOfEveryTypeIsReachable)
     EXPECT_GT(declaredInAll, 500) << "and the methods declared are among the ones answered";
 }
 
+
+/**
+ * The modifiers of the three kinds of type that are neither a coclass nor an
+ * interface: java answers public abstract final for a built-in type and for an
+ * array, and public final enum for an enumeration of its own.
+ */
+TEST(ClassTest, TestTheModifiersOfABuiltInTypeAnArrayAndAnEnumeration)
+{
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+
+    AutoPtr<IClass> integer;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), integer));
+    ASSERT_TRUE(integer != nullptr);
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(integer, array));
+    ASSERT_TRUE(array != nullptr);
+
+    IClass* both[2] = { integer.Get(), array.Get() };
+    const char* what[2] = { "a built-in type", "an array" };
+
+    for (Integer i = 0; i < 2; i++) {
+        Integer modifiers = 0;
+        EXPECT_EQ(NOERROR, both[i]->GetModifiers(modifiers));
+        EXPECT_NE(0, modifiers & IModifier::PUBLIC) << what[i] << " is public";
+        EXPECT_NE(0, modifiers & IModifier::ABSTRACT) << what[i] << " is abstract";
+        EXPECT_NE(0, modifiers & IModifier::FINAL) << what[i] << " is final";
+        EXPECT_EQ(0, modifiers & IModifier::INTERFACE) << what[i] << " is no interface";
+        EXPECT_EQ(0, modifiers & IModifier::ENUM) << what[i] << " is no enumeration";
+    }
+
+    // an enumeration of the component
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer enumerationNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetEnumerationNumber(enumerationNumber));
+    ASSERT_GT(enumerationNumber, 0) << "the component has its enumerations";
+
+    Array<IMetaEnumeration*> enumerations(enumerationNumber);
+    ASSERT_EQ(NOERROR, component->GetAllEnumerations(enumerations));
+
+    AutoPtr<IClass> ofTheEnumeration;
+    for (Integer i = 0; i < enumerationNumber; i++) {
+        if (enumerations[i] != nullptr && SUCCEEDED(CClass::New(
+                enumerations[i], IID_IClass, (IInterface**)&ofTheEnumeration))) {
+            break;
+        }
+    }
+    ASSERT_TRUE(ofTheEnumeration != nullptr);
+
+    String name;
+    EXPECT_EQ(NOERROR, ofTheEnumeration->GetName(name));
+    EXPECT_FALSE(name.IsEmpty());
+
+    Integer modifiers = 0;
+    EXPECT_EQ(NOERROR, ofTheEnumeration->GetModifiers(modifiers));
+    EXPECT_NE(0, modifiers & IModifier::PUBLIC) << "an enumeration is public";
+    EXPECT_NE(0, modifiers & IModifier::FINAL) << "and final";
+    EXPECT_NE(0, modifiers & IModifier::ENUM) << "and marked as one";
+    EXPECT_EQ(0, modifiers & IModifier::ABSTRACT) << "and not abstract";
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
