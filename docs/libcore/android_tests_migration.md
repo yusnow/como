@@ -3201,12 +3201,17 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    是后者的子类，拒的是同一件事，所以 §6.14 的逐值比对把这两个名字当
    同一个看，没有为了用词一致去改实现。
    (2) `AbstractSequentialList::GetIterator`（AbstractSequentialList.cpp:129）、
-   `Collections::Reverse` 的两句 `GetListIterator`（Collections.cpp:62-63）、
-   `Collections::UnmodifiableList::ListIterator`（Collections.cpp:709）、
-   `HashSet::GetIterator`（HashSet.cpp:83）都是「丢掉底下那只手的回答、
-   把可能是空的走法交出去」，与 §5.28(a) 同形状。它们所属的构件不在本批
-   的真值机里，也拿不到一条能走的失败路径（写不出改前对照），所以只记
-   不改 —— 下一个批次要动这几个类时，这条可以直接当线索。
+   `Collections::Reverse` 的两句 `GetListIterator`、`Collections::UnmodifiableList`
+   的 `GetListIterator`、`HashSet::GetIterator`（HashSet.cpp:83）都是「丢掉底下那只手的
+   回答、把可能是空的走法交出去」，与 §5.28(a) 同形状。
+   **2026-10-25：`Collections::Reverse` 与 `UnmodifiableList::GetListIterator` 两处已改**
+   —— 前者是两个走法都判失败/为空就原样返回（它返回 `void`，能做的只有「不往下走」），
+   后者 `FAIL_RETURN` 并把「交回空」答成 `E_NULL_POINTER_EXCEPTION`。**两处都没有用例**：
+   想拿一个「答得出空走法的 `IList` 桩」去问，试过一遍 —— 桩从 `AbstractList` 派生时，
+   它覆写的 `GetSize`/`GetListIterator` **拿不到接口表**（`COMO_INTERFACE_IMPL_1(桩, AbstractList,
+   IList)` 把 `IList` 的那几个方法绑到 `AbstractList` 上），于是量到的是 `AbstractList` 的
+   行为、改前改后一个样（变异两组都是绿的），用例不判别任何东西，已撤掉。剩下三处
+   （`AbstractSequentialList`、`HashSet`）底下那只手是类自己的，外部输入进不来，仍不改。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 

@@ -59,8 +59,15 @@ void Collections::Reverse(
         }
     } else {
         AutoPtr<IListIterator> fwd, rev;
-        list->GetListIterator(fwd);
-        list->GetListIterator(size, rev);
+        // The two walks are the caller's: a list that hands over none of them is
+        // left as it is rather than followed into nothing (java answers a
+        // NullPointerException there; this one is void, so it can only stop).
+        if (FAILED(list->GetListIterator(fwd)) || (nullptr == fwd.Get())) {
+            return;
+        }
+        if (FAILED(list->GetListIterator(size, rev)) || (nullptr == rev.Get())) {
+            return;
+        }
         for (Integer i = 0, mid = size >> 1;  i < mid;  i++) {
             AutoPtr<IInterface> e1, e2;
             rev->Previous(e1);
@@ -711,8 +718,13 @@ ECode Collections::UnmodifiableList::GetListIterator(
         AutoPtr<IListIterator> mI;
     };
 
+    // The list this one is made over is the caller's: wrapping nothing in
+    // nothing is not a walk either (java answers a NullPointerException there).
     AutoPtr<IListIterator> i;
-    mList->GetListIterator(index, i);
+    FAIL_RETURN(mList->GetListIterator(index, i));
+    if (nullptr == i) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     it = new _ListIterator(i);
     return NOERROR;
 }
