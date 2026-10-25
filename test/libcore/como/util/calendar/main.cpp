@@ -922,6 +922,21 @@ static AutoPtr<ICalendar> NewCalendar()
     return calendar;
 }
 
+/**
+ * The zone of the machine is what a calendar made without one stands in, and
+ * two of these tests ask about Greenwich - so that is what is made the default
+ * for them. A machine whose own zone is New York answers "the same zone" to
+ * both of them otherwise. Putting nullptr back afterwards means "the zone of
+ * the machine again".
+ */
+static void MakeTheDefaultZoneGreenwich()
+{
+    AutoPtr<ITimeZone> greenwich;
+    TimeZone::GetTimeZone(String("GMT"), &greenwich);
+    ASSERT_NE(nullptr, greenwich.Get());
+    ASSERT_EQ(NOERROR, TimeZone::SetDefault(greenwich));
+}
+
 static AutoPtr<ICalendar> NewCalendarOn(
     /* [in] */ Integer year,
     /* [in] */ Integer month,
@@ -1347,6 +1362,7 @@ TEST(CalendarTest, TestTheFieldThatIsCleared)
  */
 TEST(CalendarTest, TestTheMomentThatIsCompared)
 {
+    MakeTheDefaultZoneGreenwich();
     AutoPtr<ICalendar> one = NewCalendarOn(2026, ICalendar::MARCH, 15);
     AutoPtr<ICalendar> other = NewCalendarOn(2026, ICalendar::MARCH, 15);
     ASSERT_NE(nullptr, one.Get());
@@ -1417,6 +1433,8 @@ TEST(CalendarTest, TestTheMomentThatIsCompared)
     there->Set(2026, ICalendar::MARCH, 15);
     EXPECT_EQ(NOERROR, object->Equals(there, same));
     EXPECT_FALSE(same);
+
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
 }
 
 /**
@@ -1425,6 +1443,7 @@ TEST(CalendarTest, TestTheMomentThatIsCompared)
  */
 TEST(CalendarTest, TestTheZoneThatIsKeptAndChanged)
 {
+    MakeTheDefaultZoneGreenwich();
     AutoPtr<ICalendar> calendar = NewCalendarOn(2026, ICalendar::MARCH, 15);
     ASSERT_NE(nullptr, calendar.Get());
     EXPECT_EQ(NOERROR, calendar->Set(ICalendar::HOUR_OF_DAY, 12));
@@ -1479,6 +1498,8 @@ TEST(CalendarTest, TestTheZoneThatIsKeptAndChanged)
     ASSERT_NE(nullptr, keptObject.Get());
     EXPECT_EQ(NOERROR, keptObject->Equals(ZoneOfGmt(), same));
     EXPECT_TRUE(same);
+
+    EXPECT_EQ(NOERROR, TimeZone::SetDefault(nullptr));
 }
 
 /**
