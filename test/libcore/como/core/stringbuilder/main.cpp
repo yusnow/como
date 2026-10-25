@@ -839,3 +839,4 @@ TEST(StringBuilderTest, ATextOfNoCharactersIsFoundWhereTheSearchBegins)
     ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), -1, at));
     EXPECT_EQ(-1, at);
 }
+

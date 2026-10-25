@@ -3117,7 +3117,7 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo`、`File::CompareTo`、
    `URI::CompareTo` 早就答 `E_NULL_POINTER_EXCEPTION` —— 「自己人不一致」这次
    是照着同族已有的答案改的。
-2. **`StringBuilder` 里的 NUL 字符出不来（`SetLength` 往大设的时候填进去的那些）**：
+2. **（2026-10-25 重新量过，位置更准）`StringBuilder` 里的 NUL 字符出不来**：
    `java/lang/StringBuilder.java` 说得很明白：一个 builder 被要求比已经放进去的文字长，
    多出来的每一个字符都填成 U+0000，并且 `charAt(i)` 要答得出来。COMO 也确实把那些
    字节写了进去（本轮 `GetCharAt` 已经能答 U+0000 了），但更深的一层办不到 ——
@@ -3126,6 +3126,18 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
    `ToString()` 交出来的那一串只答得出 5 个。这是字符串类型的事，不是 builder 的事，
    真要改得先动 `como/runtime/type/comostring.cpp` 那一层，再回来删
    `AbstractStringBuilder` 里剩下那十处 `&& *p`。本轮没动它，只把这个差异留住。
+
+   **2026-10-25 量准了断在哪一环**：`CStringBuilder::ToString` 交的是
+   `String(mValue, mByteCount)`（带字节数的那个构造器），而
+   `comostring.cpp:99-104` 里它先 `memchr(string, '\0', byteSize)`、然后只取到那个 NUL 之前
+   —— 也就是**带字节数的构造器本身按 C 串的规矩截断**，所以 NUL 进不了 String。实测
+   （临时用例，跑完已删）：builder 说 6、`ToString()` 出来 `GetLength()` 是 **5**、
+   `GetByteLength()` 5、第 6 个字符根本不在。
+   真要支持内嵌 NUL，得同时改：这个构造器（照 `byteSize` 原样取）、
+   `GetLength()` 里那条不计数时的 `while (('\0' != *p) && ...)`、以及
+   `GetChar`/`Substring`/`IndexOf`/`Equals`/`GetHashCode` 这些同样以 NUL 当结尾的走法，
+   再加上 `AbstractStringBuilder` 那十处 `&& *p`。**只改构造器不行**：会造出一个
+   「`GetLength()` 说 6、`GetChar(5)` 却走不到」的自相矛盾的 String，比现在更糟。
 
 2. ~~**`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**~~ —— **2026-10-25 已改**。
    `LinkedList::CheckElementIndex`/`CheckPositionIndex`（各一条，连带 `OutOfBoundsMsg`
