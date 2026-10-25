@@ -1508,6 +1508,10 @@ ECode String::AppendBytes(
     memcpy(buf + oldSize, string, byteSize);
     UnlockBuffer(newByteSize);
     buf[newByteSize] = '\0';
+    /* The bytes are not the ones the count was taken on any more: the count is
+       asked for again the next time it is wanted, as the two operators that
+       append do. */
+    ClearCounted();
 
     return NOERROR;
 }
