@@ -1362,6 +1362,199 @@ TEST(ClassTest, TestEveryConstructorIsFoundByTheTypesItTakes)
     EXPECT_GT(found, 100) << "and their constructors are found again";
 }
 
+
+/**
+ * The three names of a type, and the text of it, all saying the same thing.
+ */
+static void ExpectTheNamesAgree(
+    /* [in] */ IClass* klass)
+{
+    String name;
+    ASSERT_EQ(NOERROR, klass->GetName(name));
+    ASSERT_FALSE(name.IsEmpty());
+
+    /*
+     * The name of a type is the leaf of its declaration: the namespace it
+     * is in is answered by GetNamespace, and java says the same of
+     * Class#getSimpleName.
+     */
+    EXPECT_LT(name.IndexOf(String("::")), 0)
+            << "the name " << name.string() << " carries a namespace";
+
+    String simple;
+    EXPECT_EQ(NOERROR, klass->GetSimpleName(simple));
+    Integer leaf = name.LastIndexOf(String("::"));
+    String leafName = (leaf >= 0) ? name.Substring(leaf + 2) : name;
+    EXPECT_TRUE(simple.Equals(leafName)) << name.string() << " is simple as "
+            << simple.string() << " and its leaf is " << leafName.string();
+
+    AutoPtr<IType> asType = IType::Probe(klass);
+    ASSERT_TRUE(asType != nullptr);
+    String typeName;
+    EXPECT_EQ(NOERROR, asType->GetTypeName(typeName));
+    EXPECT_TRUE(typeName.Equals(name)) << "the type name of " << name.string()
+            << " is " << typeName.string();
+
+    String text;
+    EXPECT_EQ(NOERROR, klass->ToString(text));
+    EXPECT_FALSE(text.IsEmpty()) << name.string() << " has no text";
+    EXPECT_GE(text.IndexOf(name), 0) << "the text " << text.string()
+            << " does not name " << name.string();
+}
+
+
+/**
+ * What is assignable from what, over every coclass and every interface it
+ * serves: a type takes itself, an interface takes the classes that serve it and
+ * the ones that serve a type it extends, and a class takes none of them.
+ */
+TEST(ClassTest, TestWhatIsAssignableOnlyGoesOneWay)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer checked = 0;
+    Integer classes = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+        classes++;
+
+        String name;
+        EXPECT_EQ(NOERROR, klass->GetName(name));
+
+        Boolean takes = false;
+        EXPECT_EQ(NOERROR, klass->IsAssignableFrom(klass, takes));
+        EXPECT_TRUE(takes) << name.string() << " does not take itself";
+
+        std::vector<AutoPtr<IClass>> interfaces;
+        CollectInterfaces(klass, interfaces);
+        EXPECT_GT(interfaces.size(), 0) << name.string() << " serves no interface";
+
+        for (size_t j = 0; j < interfaces.size(); j++) {
+            String intfName;
+            EXPECT_EQ(NOERROR, interfaces[j]->GetName(intfName));
+
+            EXPECT_EQ(NOERROR, interfaces[j]->IsAssignableFrom(klass, takes));
+            EXPECT_TRUE(takes) << intfName.string() << " does not take "
+                    << name.string() << ", which serves it";
+
+            EXPECT_EQ(NOERROR, klass->IsAssignableFrom(interfaces[j].Get(), takes));
+            EXPECT_FALSE(takes) << name.string() << " takes " << intfName.string()
+                    << ", and a class takes none of its interfaces";
+
+            checked++;
+        }
+    }
+
+    EXPECT_GT(classes, 100) << "the component has its coclasses";
+    EXPECT_GT(checked, 500) << "and they serve their interfaces";
+
+    // and two types of no relation to each other take neither
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> integer;
+    AutoPtr<IClass> longType;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), integer));
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Long"), longType));
+
+    Boolean takes = true;
+    EXPECT_EQ(NOERROR, integer->IsAssignableFrom(longType, takes));
+    EXPECT_FALSE(takes) << "a Long is no Integer";
+    EXPECT_EQ(NOERROR, longType->IsAssignableFrom(integer, takes));
+    EXPECT_FALSE(takes) << "an Integer is no Long";
+    EXPECT_EQ(NOERROR, integer->IsAssignableFrom(integer, takes));
+    EXPECT_TRUE(takes);
+
+    // nothing is assignable from nothing, and nothing takes nothing
+    AutoPtr<IClass> nothing;
+    EXPECT_EQ(NOERROR, integer->IsAssignableFrom(nullptr, takes));
+    EXPECT_FALSE(takes);
+}
+
+/**
+ * The names a type answers with say the same thing: the simple one is the leaf
+ * of the full one, and the type name of a type that is no array is the full
+ * one.
+ */
+TEST(ClassTest, TestTheNamesOfEveryTypeAgree)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer checked = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+        ExpectTheNamesAgree(klass);
+        checked++;
+    }
+
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        if (interfaces[i] == nullptr) {
+            continue;
+        }
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(interfaces[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+        ExpectTheNamesAgree(klass);
+        checked++;
+    }
+
+    EXPECT_GT(checked, 200) << "the component has its types";
+
+    // the leaf of a name is what the simple one is, and an array says so
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> array;
+    AutoPtr<IClass> integer;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), integer));
+    ASSERT_EQ(NOERROR, any->GetArrayClass(integer, array));
+
+    AutoPtr<IType> asType = IType::Probe(array.Get());
+    ASSERT_TRUE(asType != nullptr);
+    String name;
+    EXPECT_EQ(NOERROR, asType->GetTypeName(name));
+    EXPECT_STREQ("Integer[]", name.string());
+
+    String simple;
+    EXPECT_EQ(NOERROR, array->GetSimpleName(simple));
+    EXPECT_STREQ("Integer[]", simple.string());
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
