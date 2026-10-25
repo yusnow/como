@@ -1057,6 +1057,84 @@ TEST(ClassTest, TestTheClassOfAMetadataType)
 
 
 
+
+/**
+ * One list of members, asked two ways: everything GetMethods holds is found
+ * again by GetMethod with the name it answers and the types it takes, and what
+ * is found is that method - the round trip a caller that knows the name it is
+ * looking for walks.
+ */
+static void ExpectEveryMethodIsFoundByItsTypes(
+    /* [in] */ IClass* klass)
+{
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    EXPECT_GT(methods.GetLength(), 0);
+
+    Integer found = 0;
+    Integer skipped = 0;
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        AutoPtr<IMetaMethod> metaMethod;
+        ASSERT_EQ(NOERROR, methods[i]->GetMetadata(metaMethod));
+        ASSERT_TRUE(metaMethod != nullptr);
+
+        String name;
+        ASSERT_EQ(NOERROR, metaMethod->GetName(name));
+        EXPECT_FALSE(name.IsEmpty());
+
+        Array<IClass*>* typesHeld = nullptr;
+        ECode ecOfTypes = methods[i]->GetParameterTypes(&typesHeld);
+        Array<IClass*> types;
+        if (typesHeld != nullptr) {
+            types = *typesHeld;
+            delete typesHeld;
+        }
+        if (FAILED(ecOfTypes)) {
+            skipped++;
+            continue;
+        }
+
+        AutoPtr<IMethod> asked;
+        ECode ec = klass->GetMethod(name, types, asked);
+        EXPECT_EQ(NOERROR, ec) << name.string()
+                << " is in the list but is not found by its name and types";
+        if (FAILED(ec) || asked == nullptr) {
+            continue;
+        }
+
+        EXPECT_TRUE(SignatureOf(asked).Equals(SignatureOf(methods[i])))
+                << name.string() << " answered with another signature";
+        found++;
+    }
+
+    EXPECT_GT(found, 0) << "the lists answer something";
+    EXPECT_GT(skipped, 0) << "some of them take a type of another component";
+}
+
+TEST(ClassTest, TestEveryMethodIsFoundByTheTypesItTakes)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    ExpectEveryMethodIsFoundByItsTypes(coclass);
+
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    ExpectEveryMethodIsFoundByItsTypes(intf);
+
+    // and a name that is not there is refused rather than answered
+    Array<IClass*> noTypes(0);
+    AutoPtr<IMethod> nothing;
+    EXPECT_EQ(como::E_NOT_FOUND_EXCEPTION,
+            intf->GetMethod(String("no such method"), noTypes, nothing));
+    EXPECT_TRUE(nothing == nullptr);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

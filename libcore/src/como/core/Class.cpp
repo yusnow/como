@@ -166,6 +166,34 @@ static Boolean NamesSameTypes(
     return true;
 }
 
+/**
+ * Whether the method takes exactly the types it is asked for. What is asked is
+ * the types of the parameters a caller hands over, which are the ones
+ * GetParameterTypes answers with - not every parameter the declaration has: a
+ * method that only hands something back takes nothing, and counting its out
+ * parameters would leave it out of reach of the very question GetMethod asks.
+ *
+ * A candidate whose parameters name a type of another component is one whose
+ * types cannot be worked out here, so it is not the one asked for.
+ */
+static Boolean TakesTheseTypes(
+    /* [in] */ IMethod* candidate,
+    /* [in] */ const Array<IClass*>& types)
+{
+    Array<IClass*>* held = nullptr;
+    ECode ec = candidate->GetParameterTypes(&held);
+    Array<IClass*> parameters;
+    if (held != nullptr) {
+        parameters = *held;
+        delete held;
+    }
+    if (FAILED(ec)) {
+        return false;
+    }
+
+    return NamesSameTypes(parameters, types);
+}
+
 Class::Class()
 {
 }
@@ -1007,15 +1035,12 @@ ECode Class::GetMethod(
             continue;
         }
 
-        AutoPtr<IMetaMethod> metaMethod;
-        FAIL_RETURN(candidate->GetMetadata(metaMethod));
-
-        Boolean matches = false;
-        FAIL_RETURN(MatchesParameters(metaMethod, types, matches));
-        if (matches) {
-            method = candidate;
-            return NOERROR;
+        if (!TakesTheseTypes(candidate, types)) {
+            continue;
         }
+
+        method = candidate;
+        return NOERROR;
     }
 
     return E_NOT_FOUND_EXCEPTION;
@@ -1046,15 +1071,12 @@ ECode Class::GetDeclaredMethod(
             continue;
         }
 
-        AutoPtr<IMetaMethod> metaMethod;
-        FAIL_RETURN(candidate->GetMetadata(metaMethod));
-
-        Boolean matches = false;
-        FAIL_RETURN(MatchesParameters(metaMethod, types, matches));
-        if (matches) {
-            method = candidate;
-            return NOERROR;
+        if (!TakesTheseTypes(candidate, types)) {
+            continue;
         }
+
+        method = candidate;
+        return NOERROR;
     }
 
     return E_NOT_FOUND_EXCEPTION;
@@ -1728,43 +1750,6 @@ ECode Class::ClassOfMetaType(
     return NewPrimitiveClass(kind, klass);
 }
 
-ECode Class::MatchesParameters(
-    /* [in] */ IMetaMethod* method,
-    /* [in] */ const Array<IClass*>& types,
-    /* [out] */ Boolean& matches)
-{
-    matches = false;
-    if (nullptr == method) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
-    }
-
-    Integer number = 0;
-    FAIL_RETURN(method->GetParameterNumber(number));
-    if (number != types.GetLength()) {
-        return NOERROR;
-    }
-
-    for (Integer i = 0; i < number; i++) {
-        AutoPtr<IMetaParameter> param;
-        FAIL_RETURN(method->GetParameter(i, param));
-
-        AutoPtr<IClass> klass;
-        FAIL_RETURN(ClassOfParameter(param, klass));
-        if (nullptr == klass) {
-            return NOERROR;
-        }
-
-        Boolean same = false;
-        FAIL_RETURN(klass->Equals(types[i], same));
-        if (!same) {
-            return NOERROR;
-        }
-    }
-
-    matches = true;
-
-    return NOERROR;
-}
 
 void Class::AppendConstants(
     /* [in] */ IMetaInterface* intf,
