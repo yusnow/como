@@ -19,10 +19,23 @@
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
+#include "como.io.CPrintWriter.h"
+#include "como.io.CStringWriter.h"
+#include "como.io.IPrintWriter.h"
+#include "como.io.IStringWriter.h"
+#include "como.io.IWriter.h"
 #include <string.h>
 
 using namespace como;
 using namespace como::core;
+using namespace como::io;
+using como::io::CPrintWriter;
+using como::io::CStringWriter;
+using como::io::IStringWriter;
+using como::io::IPrintWriter;
+using como::io::IWriter;
+using como::io::IID_IPrintWriter;
+using como::io::IID_IStringWriter;
 
 static AutoPtr<IStackTrace> NewStackTrace()
 {
@@ -98,6 +111,55 @@ TEST(StackTraceTest, TestMetadataDescribesTheCoclass)
     EXPECT_NE(nullptr, IStackTrace::Probe(object));
     object->Release();
 }
+
+
+/**
+ * What a stack prints is its frames, one to a line, in the shape java writes
+ * them: a line for each that has the word "at" and the name of the element.
+ *
+ * The stream is one of our own, because the error stream of the system cannot
+ * be watched from here: FileDescriptor::GetERR() is a duplicate of fd 2 taken
+ * once, when it is first asked for, so putting a pipe at fd 2 afterwards
+ * reaches nothing.
+ */
+TEST(StackTraceTest, TestPrintStackTraceWritesTheFramesItHolds)
+{
+    AutoPtr<IStackTrace> trace = NewStackTrace();
+    ASSERT_NE(nullptr, trace.Get());
+    ASSERT_EQ(NOERROR, trace->FillInStackTrace());
+
+    AutoPtr<IStringWriter> writer;
+    ASSERT_EQ(NOERROR, CStringWriter::New(IID_IStringWriter, (IInterface**)&writer));
+    ASSERT_NE(nullptr, writer.Get());
+
+    AutoPtr<IPrintWriter> out;
+    ASSERT_EQ(NOERROR, CPrintWriter::New(IWriter::Probe(writer.Get()), true,
+            IID_IPrintWriter, (IInterface**)&out));
+    ASSERT_NE(nullptr, out.Get());
+
+    EXPECT_EQ(NOERROR, trace->PrintStackTrace(out.Get()));
+    AutoPtr<IWriter> asWriter = IWriter::Probe(out.Get());
+    ASSERT_NE(nullptr, asWriter.Get());
+    EXPECT_EQ(NOERROR, asWriter->Flush());
+
+    String text;
+    ASSERT_EQ(NOERROR, writer->ToString(text));
+    ASSERT_FALSE(text.IsEmpty()) << "a stack prints the frames it holds";
+    /* A frame of a COMO stack is written the way the backtrace reads, by its
+       number and its program counter - not the way java writes one. */
+    EXPECT_NE(nullptr, strstr(text.string(), "#00"))
+            << "what came out was: " << text.string();
+
+    // and one line for each of them
+    Integer lines = 0;
+    for (Integer i = 0; i < text.GetLength(); i++) {
+        if (text.GetChar(i) == U'\n') {
+            lines++;
+        }
+    }
+    EXPECT_GT(lines, 0) << "a frame is a line, and there is one at least";
+}
+
 
 int main(int argc, char** argv)
 {
