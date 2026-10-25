@@ -197,7 +197,16 @@ ECode CMetaInterface::GetAllMethods(
 ECode CMetaInterface::GetDeclaredMethodNumber(
     /* [out] */ Integer& number)
 {
-    number = mMetadata->mMethodNumber;
+    FAIL_RETURN(BuildAllMethods());
+
+    /**
+     * como::IInterface is put together by hand in
+     * CMetaComponent::BuildIInterface(): it has no metadata, and every method
+     * it holds is one it declares - there is no base of it that could have
+     * declared any.
+     */
+    number = (nullptr == mMetadata) ? mMethods.GetLength()
+                                    : mMetadata->mMethodNumber;
     return NOERROR;
 }
 
@@ -206,8 +215,11 @@ ECode CMetaInterface::GetDeclaredMethods(
 {
     FAIL_RETURN(BuildAllMethods());
 
-    Integer offset = mMethods.GetLength() - mMetadata->mMethodNumber;
-    Integer N = MIN(mMetadata->mMethodNumber, methods.GetLength());
+    /* As above: an interface built by hand declares everything it holds. */
+    Integer declared = (nullptr == mMetadata) ? mMethods.GetLength()
+                                              : mMetadata->mMethodNumber;
+    Integer offset = mMethods.GetLength() - declared;
+    Integer N = MIN(declared, methods.GetLength());
     for (Integer i = 0;  i < N;  i++) {
         methods.Set(i, mMethods[i + offset]);
     }

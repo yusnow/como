@@ -21,8 +21,11 @@
 #include "como/core/CMethod.h"
 #include "como/core/CPackage.h"
 #include "como/core/ClassLoader.h"
+#include "como.core.IAnnotatedElement.h"
 #include "como.core.IAnnotation.h"
+#include "como.core.IGenericDeclaration.h"
 #include "como.core.IModifier.h"
+#include "como.core.IType.h"
 #include "como.core.ITypeVariable.h"
 
 using namespace como;
@@ -30,7 +33,14 @@ using namespace como;
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(Class, SyncObject, IClass);
+/**
+ * A class is on the chain its interface declares: IClass extends
+ * IGenericDeclaration extends IAnnotatedElement extends IType. Each face is
+ * answered by this class, and an object that does not say so cannot be asked
+ * for the ones that are inherited - IType::GetTypeName, for one.
+ */
+COMO_INTERFACE_IMPL_4(Class, SyncObject, IClass, IGenericDeclaration,
+        IAnnotatedElement, IType);
 
 COMO_OBJECT_IMPL(CClass);
 
@@ -596,7 +606,13 @@ ECode Class::GetPackage(
     /* [out] */ AutoPtr<IPackage>& package)
 {
     package = nullptr;
-    if (mNamespace.IsEmpty()) {
+
+    /*
+     * An array belongs to no package: java answers null for one, and so does
+     * this, which is not the same as the package of the type its elements are
+     * of - an array is not declared in a namespace.
+     */
+    if ((mKind == ClassKind::ARRAY) || mNamespace.IsEmpty()) {
         return NOERROR;
     }
 
@@ -904,10 +920,10 @@ ECode Class::GetMethods(
 
         if (nullptr != mCoclass) {
             for (Integer i = 0; i < interfaces.GetLength(); i++) {
-                AppendMethods(interfaces[i], false, list, count);
+                AppendMethods(interfaces[i], list, count);
             }
         } else if (nullptr != mInterface) {
-            AppendMethods(mInterface, false, list, count);
+            AppendMethods(mInterface, list, count);
         }
 
         mMethods = list;
@@ -1793,7 +1809,6 @@ void Class::AppendConstants(
 
 void Class::AppendMethods(
     /* [in] */ IMetaInterface* intf,
-    /* [in] */ Boolean inherited,
     /* [in, out] */ Array<IMethod*>& methods,
     /* [in, out] */ Integer& count)
 {
@@ -1802,21 +1817,36 @@ void Class::AppendMethods(
     }
 
     /*
-     * A method the metadata of a base interface declares belongs to the
-     * base, so the declaring class of a method is the interface this handle
-     * stands for only when the method is declared, not inherited.
+     * The list of an interface is the list of its base interface followed by
+     * the methods it declares, which is how the metadata builds it. Walking it
+     * that way round is what says which interface declares a method: a method
+     * the base declares belongs to the base, and its declaring class is the
+     * class object of the base rather than the one the list was asked of.
      */
+    AutoPtr<IMetaInterface> base;
+    if (SUCCEEDED(intf->GetBaseInterface(base)) && nullptr != base) {
+        AppendMethods(base, methods, count);
+    }
+
+    Integer number = 0;
+    Integer declared = 0;
+    intf->GetMethodNumber(number);
+    intf->GetDeclaredMethodNumber(declared);
+
+    /*
+     * The declared ones come last, so the ones before them are the ones the
+     * base interface declares - and those are the base's to answer for.
+     */
+    Integer from = number - declared;
+
     AutoPtr<IClass> declaringClass;
-    if (!inherited && intf == mInterface) {
+    if (intf == mInterface) {
         declaringClass = this;
     } else {
         CClass::New(intf, IID_IClass, (IInterface**)&declaringClass);
     }
 
-    Integer number = 0;
-    intf->GetMethodNumber(number);
-
-    for (Integer i = 0; i < number && count < methods.GetLength(); i++) {
+    for (Integer i = from; i < number && count < methods.GetLength(); i++) {
         AutoPtr<IMetaMethod> metaMethod;
         if (FAILED(intf->GetMethod(i, metaMethod)) || nullptr == metaMethod) {
             continue;

@@ -130,13 +130,20 @@ ECode Method::GetParameterTypes(
                 return ec;
             }
         }
-        klassArray[count++] = klass;
+        /*
+         * Handed to the array the way the array keeps what it holds: an
+         * address written into its place is one nobody counted, and the
+         * count taken by the local goes away with the loop - the array is
+         * left holding a class object that has been let go of.
+         */
+        klassArray.Set(count, klass);
+        count++;
     }
 
     if (count < number) {
         Array<IClass*> shrunk(count);
         for (Integer i = 0; i < count; i++) {
-            shrunk[i] = klassArray[i];
+            shrunk.Set(i, klassArray[i]);
         }
         klassArray = shrunk;
     }

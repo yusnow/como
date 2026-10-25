@@ -16,14 +16,20 @@
 
 #include "como/core/Package.h"
 #include "como/core/CPackage.h"
+#include "como.core.IAnnotatedElement.h"
 #include "como.core.IAnnotation.h"
+#include "como.core.IType.h"
 
 using namespace como;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(Package, SyncObject, IPackage);
+/**
+ * A package is on the chain IPackage extends IAnnotatedElement extends IType,
+ * and it says so, so that the faces it inherits can be asked of it.
+ */
+COMO_INTERFACE_IMPL_3(Package, SyncObject, IPackage, IAnnotatedElement, IType);
 
 ECode Package::Constructor(
     /* [in] */ const String& name)

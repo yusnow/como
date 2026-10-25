@@ -414,12 +414,15 @@ protected:
         /* [in, out] */ Integer& count);
 
     /*
-     * Appends the methods declared by an interface, and the ones of its
-     * base interface, to an array of methods.
+     * Appends the methods of an interface to an array of methods: the ones of
+     * its base interface first, which are where the list of the interface puts
+     * them, and then the ones it declares. Each method is handed a class
+     * object of the interface that declares it, so that GetDeclaringClass of a
+     * method answers the interface the method belongs to rather than the one
+     * the list was asked of.
      */
     void AppendMethods(
         /* [in] */ IMetaInterface* intf,
-        /* [in] */ Boolean inherited,
         /* [in, out] */ Array<IMethod*>& methods,
         /* [in, out] */ Integer& count);
 

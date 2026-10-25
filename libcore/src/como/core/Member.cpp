@@ -15,8 +15,12 @@
 //=========================================================================
 
 #include "como/core/Member.h"
+#include "como.core.IAnnotatedElement.h"
 #include "como.core.IAnnotation.h"
 #include "como.core.IClass.h"
+#include "como.core.IGenericDeclaration.h"
+#include "como.core.IMember.h"
+#include "como.core.IType.h"
 #include "como.core.ITypeVariable.h"
 
 using namespace como;
@@ -24,7 +28,17 @@ using namespace como;
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(Member, SyncObject, IAccessibleObject);
+/**
+ * The chain a member of a type is on is what the declaration of its
+ * interface says: IAccessibleObject extends IMember extends
+ * IGenericDeclaration extends IAnnotatedElement extends IType. Every face of
+ * it is answered by this class, and the object has to say so: a face that is
+ * not named here is one nobody can ask it for, and the declaring class, the
+ * modifiers and the name of a member - the four questions java.lang.reflect
+ * .Member exists for - are asked of IMember.
+ */
+COMO_INTERFACE_IMPL_5(Member, SyncObject, IAccessibleObject, IMember,
+        IGenericDeclaration, IAnnotatedElement, IType);
 
 ECode Member::GetAnnotation(
     /* [in] */ IClass* annotationType,

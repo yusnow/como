@@ -22,11 +22,20 @@
 #include "como.core.CLong.h"
 #include "como.core.ILong.h"
 #include "como.core.IModifier.h"
+#include "como.core.IMember.h"
+#include "como.core.IGenericDeclaration.h"
+#include "como.core.IAnnotatedElement.h"
+#include "como.core.IType.h"
+#include "como.core.IPackage.h"
+#include "como.core.IMethod.h"
+#include "como.core.IField.h"
+#include "como.core.IConstructor.h"
 #include "libcore.h"
 #include <como/core/CoreUtils.h>
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <string.h>
+#include <vector>
 
 using namespace como;
 using namespace como::core;
@@ -223,6 +232,830 @@ TEST(ClassTest, TestMetadataDescribesTheCoclass)
     }
     EXPECT_TRUE(found);
 }
+
+
+//-------------------------------------------------------------------------
+// The chain a type is on, the package it belongs to, what it is declared by
+// and in, and the members it answers - each of which says which type it
+// belongs to.
+//-------------------------------------------------------------------------
+
+static AutoPtr<IClass> AnyClass()
+{
+    AutoPtr<IClass> any;
+    if (FAILED(CClass::New(IID_IClass, (IInterface**)&any))) {
+        return nullptr;
+    }
+    return any;
+}
+
+static AutoPtr<IClass> ClassOfTheCoclass()
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    if (FAILED(CoGetCoclassMetadata(CID_CInteger, nullptr, metaCoclass)) ||
+            metaCoclass == nullptr) {
+        return nullptr;
+    }
+
+    AutoPtr<IClass> klass;
+    if (FAILED(CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass))) {
+        return nullptr;
+    }
+    return klass;
+}
+
+static AutoPtr<IClass> ClassOfTheInterface()
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    if (FAILED(CoGetCoclassMetadata(CID_CInteger, nullptr, metaCoclass)) ||
+            metaCoclass == nullptr) {
+        return nullptr;
+    }
+
+    AutoPtr<IMetaInterface> metaInterface;
+    if (FAILED(metaCoclass->GetInterface(IID_IInteger, metaInterface)) ||
+            metaInterface == nullptr) {
+        return nullptr;
+    }
+
+    AutoPtr<IClass> klass;
+    if (FAILED(CClass::New(metaInterface, IID_IClass, (IInterface**)&klass))) {
+        return nullptr;
+    }
+    return klass;
+}
+
+/**
+ * Two class objects of the same type are not the same object, so what is
+ * asked of them is whether they are equal - which is what java.lang.Class
+ * says of two class objects as well.
+ */
+static Boolean SameClass(
+    /* [in] */ IClass* one,
+    /* [in] */ IClass* other)
+{
+    if ((one == nullptr) || (other == nullptr)) {
+        return (one == nullptr) && (other == nullptr);
+    }
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, one->Equals(other, same));
+    return same;
+}
+
+static void CollectInterfaces(
+    /* [in] */ IClass* klass,
+    /* [in, out] */ std::vector<AutoPtr<IClass>>& found)
+{
+    if (klass == nullptr) {
+        return;
+    }
+
+    Array<IClass*>* held = nullptr;
+    if (FAILED(klass->GetInterfaces(&held))) {
+        return;
+    }
+
+    Array<IClass*> list;
+    if (held != nullptr) {
+        list = *held;
+        delete held;
+    }
+
+    for (Integer i = 0; i < list.GetLength(); i++) {
+        IClass* one = list[i];
+        if (one == nullptr) {
+            continue;
+        }
+
+        Boolean known = false;
+        for (size_t j = 0; j < found.size(); j++) {
+            if (SameClass(found[j].Get(), one)) {
+                known = true;
+                break;
+            }
+        }
+        if (known) {
+            continue;
+        }
+
+        found.push_back(AutoPtr<IClass>(one));
+        CollectInterfaces(one, found);
+    }
+}
+
+static String NameOf(
+    /* [in] */ IMember* member)
+{
+    String name;
+    if (member != nullptr) {
+        EXPECT_EQ(NOERROR, member->GetName(name));
+    }
+    return name;
+}
+
+static String SignatureOf(
+    /* [in] */ IMethod* method)
+{
+    AutoPtr<IMetaMethod> metaMethod;
+    if (method == nullptr || FAILED(method->GetMetadata(metaMethod)) ||
+            metaMethod == nullptr) {
+        return String();
+    }
+
+    String signature;
+    EXPECT_EQ(NOERROR, metaMethod->GetSignature(signature));
+    return signature;
+}
+
+static Boolean Declares(
+    /* [in] */ IClass* klass,
+    /* [in] */ const String& name,
+    /* [in] */ const String& signature)
+{
+    if (klass == nullptr) {
+        return false;
+    }
+
+    Array<IMethod*>* held = nullptr;
+    if (FAILED(klass->GetDeclaredMethods(&held))) {
+        return false;
+    }
+
+    Array<IMethod*> declared;
+    if (held != nullptr) {
+        declared = *held;
+        delete held;
+    }
+
+    for (Integer i = 0; i < declared.GetLength(); i++) {
+        AutoPtr<IMember> member = IMember::Probe(declared[i]);
+        if (member == nullptr) {
+            continue;
+        }
+        if (!NameOf(member).Equals(name)) {
+            continue;
+        }
+        if (SignatureOf(declared[i]).Equals(signature)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the class object answers every face of the chain its declaration
+ * puts it on: an interface that extends another is not only the one at its
+ * leaf, and a question asked of the ones it inherits has to reach it.
+ */
+TEST(ClassTest, TestEveryFaceOfTheChainIsAskable)
+{
+    AutoPtr<IClass> klass = ClassOfTheCoclass();
+    ASSERT_TRUE(klass != nullptr);
+
+    Array<IMethod*>* methodsHeld = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&methodsHeld));
+    Array<IMethod*> methods;
+    if (methodsHeld != nullptr) {
+        methods = *methodsHeld;
+        delete methodsHeld;
+    }
+    ASSERT_GT(methods.GetLength(), 0);
+
+    IInterface* method = methods[0];
+    AutoPtr<IMember> member = IMember::Probe(method);
+    ASSERT_TRUE(member != nullptr) << "a method is a member: java.lang.reflect.Member";
+    EXPECT_TRUE(IAccessibleObject::Probe(method) != nullptr);
+    EXPECT_TRUE(IGenericDeclaration::Probe(method) != nullptr);
+    EXPECT_TRUE(IAnnotatedElement::Probe(method) != nullptr);
+    EXPECT_TRUE(IType::Probe(method) != nullptr);
+
+    // and the faces that name things answer a name
+    String name;
+    EXPECT_EQ(NOERROR, member->GetName(name));
+    EXPECT_FALSE(name.IsEmpty()) << "a method of the metadata has a name";
+
+    AutoPtr<IType> asType = IType::Probe(method);
+    ASSERT_TRUE(asType != nullptr);
+    String typeName;
+    EXPECT_EQ(NOERROR, asType->GetTypeName(typeName));
+    EXPECT_FALSE(typeName.IsEmpty());
+
+    // a class and a package are on their own chains too
+    EXPECT_TRUE(IGenericDeclaration::Probe(klass.Get()) != nullptr);
+    EXPECT_TRUE(IAnnotatedElement::Probe(klass.Get()) != nullptr);
+    AutoPtr<IType> klassAsType = IType::Probe(klass.Get());
+    ASSERT_TRUE(klassAsType != nullptr);
+    EXPECT_EQ(NOERROR, klassAsType->GetTypeName(typeName));
+    EXPECT_FALSE(typeName.IsEmpty());
+
+    AutoPtr<IPackage> package;
+    ASSERT_EQ(NOERROR, klass->GetPackage(package));
+    ASSERT_TRUE(package != nullptr);
+    EXPECT_TRUE(IAnnotatedElement::Probe(package.Get()) != nullptr);
+    EXPECT_TRUE(IType::Probe(package.Get()) != nullptr);
+}
+
+/**
+ * The package of a type is the namespace its declaration is in, and a type
+ * that is declared in none - a built-in type, and an array, which is declared
+ * nowhere - belongs to none.
+ */
+TEST(ClassTest, TestThePackageOfATypeIsItsNamespace)
+{
+    AutoPtr<IClass> klass = ClassOfTheCoclass();
+    ASSERT_TRUE(klass != nullptr);
+
+    AutoPtr<IPackage> package;
+    ASSERT_EQ(NOERROR, klass->GetPackage(package));
+    ASSERT_TRUE(package != nullptr) << "a coclass of a component is in its namespace";
+    String name;
+    EXPECT_EQ(NOERROR, package->GetName(name));
+    EXPECT_STREQ("como::core", name.string());
+
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    AutoPtr<IPackage> packageOfInterface;
+    ASSERT_EQ(NOERROR, intf->GetPackage(packageOfInterface));
+    ASSERT_TRUE(packageOfInterface != nullptr);
+    EXPECT_EQ(NOERROR, packageOfInterface->GetName(name));
+    EXPECT_STREQ("como::core", name.string());
+
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), builtIn));
+    ASSERT_TRUE(builtIn != nullptr);
+    AutoPtr<IPackage> packageOfBuiltIn;
+    EXPECT_EQ(NOERROR, builtIn->GetPackage(packageOfBuiltIn));
+    EXPECT_TRUE(packageOfBuiltIn == nullptr) << "a built-in type is in no namespace";
+
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(builtIn, array));
+    ASSERT_TRUE(array != nullptr);
+    AutoPtr<IPackage> packageOfArray;
+    EXPECT_EQ(NOERROR, array->GetPackage(packageOfArray));
+    EXPECT_TRUE(packageOfArray == nullptr)
+            << "an array is declared nowhere, which java answers null for too";
+
+    AutoPtr<IClass> arrayOfCoclass;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(klass, arrayOfCoclass));
+    ASSERT_TRUE(arrayOfCoclass != nullptr);
+    AutoPtr<IPackage> packageOfThatArray;
+    EXPECT_EQ(NOERROR, arrayOfCoclass->GetPackage(packageOfThatArray));
+    EXPECT_TRUE(packageOfThatArray == nullptr)
+            << "not the package of its elements either";
+}
+
+/**
+ * No type of a component extends another: the types a coclass has are the
+ * interfaces it serves, which GetInterfaces answers with, and an interface
+ * extends only the interface its declaration names.
+ */
+TEST(ClassTest, TestNoTypeHasASuperclass)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Long"), builtIn));
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(builtIn, array));
+
+    IClass* all[4] = { coclass.Get(), intf.Get(), builtIn.Get(), array.Get() };
+    const char* what[4] = { "a coclass", "an interface", "a built-in type", "an array" };
+
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IClass> superclass;
+        EXPECT_EQ(NOERROR, all[i]->GetSuperclass(superclass));
+        EXPECT_TRUE(superclass == nullptr) << what[i] << " has no class it extends";
+
+        AutoPtr<IType> genericSuperclass;
+        EXPECT_EQ(NOERROR, all[i]->GetGenericSuperclass(genericSuperclass));
+        EXPECT_TRUE(genericSuperclass == nullptr) << what[i] << " has none to describe either";
+    }
+}
+
+/**
+ * No type is declared inside another, which is what a CDL declaration says:
+ * a type is declared in a namespace and in no type. Every question about the
+ * type a type is written in answers nothing.
+ */
+TEST(ClassTest, TestNoTypeIsDeclaredInsideAnother)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+
+    IClass* all[2] = { coclass.Get(), intf.Get() };
+    const char* what[2] = { "a coclass", "an interface" };
+
+    for (Integer i = 0; i < 2; i++) {
+        AutoPtr<IClass> declaring;
+        EXPECT_EQ(NOERROR, all[i]->GetDeclaringClass(declaring));
+        EXPECT_TRUE(declaring == nullptr) << what[i] << " is declared in a namespace";
+
+        AutoPtr<IClass> enclosing;
+        EXPECT_EQ(NOERROR, all[i]->GetEnclosingClass(enclosing));
+        EXPECT_TRUE(enclosing == nullptr);
+
+        AutoPtr<IConstructor> constructor;
+        EXPECT_EQ(NOERROR, all[i]->GetEnclosingConstructor(constructor));
+        EXPECT_TRUE(constructor == nullptr);
+
+        AutoPtr<IMethod> method;
+        EXPECT_EQ(NOERROR, all[i]->GetEnclosingMethod(method));
+        EXPECT_TRUE(method == nullptr);
+
+        Array<IClass*>* classesHeld = nullptr;
+        EXPECT_EQ(NOERROR, all[i]->GetClasses(&classesHeld));
+        Array<IClass*> classes;
+        if (classesHeld != nullptr) {
+            classes = *classesHeld;
+            delete classesHeld;
+        }
+        EXPECT_EQ(0, classes.GetLength()) << "CDL declares no nested type";
+
+        Array<IClass*>* declaredHeld = nullptr;
+        EXPECT_EQ(NOERROR, all[i]->GetDeclaredClasses(&declaredHeld));
+        if (declaredHeld != nullptr) {
+            classes = *declaredHeld;
+            delete declaredHeld;
+        }
+        EXPECT_EQ(0, classes.GetLength());
+
+        // and no type carries signers of its own
+        Array<IInterface*>* signersHeld = nullptr;
+        EXPECT_EQ(NOERROR, all[i]->GetSigners(&signersHeld));
+        if (signersHeld != nullptr) {
+            Array<IInterface*> signers = *signersHeld;
+            delete signersHeld;
+            EXPECT_EQ(0, signers.GetLength());
+        }
+    }
+}
+
+/**
+ * What a list of methods says about the type each of them belongs to.
+ */
+static void ExpectEveryMethodIsDeclaredWhereItSays(
+    /* [in] */ IClass* klass)
+{
+    std::vector<AutoPtr<IClass>> interfaces;
+    CollectInterfaces(klass, interfaces);
+
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    EXPECT_GT(methods.GetLength(), 0);
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        IMethod* method = methods[i];
+        ASSERT_TRUE(method != nullptr);
+
+        AutoPtr<IMember> member = IMember::Probe(method);
+        ASSERT_TRUE(member != nullptr) << "method " << i << " is not a member";
+
+        String name = NameOf(member);
+        EXPECT_FALSE(name.IsEmpty()) << "method " << i << " has a name";
+
+        AutoPtr<IClass> declaring;
+        EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+        ASSERT_TRUE(declaring != nullptr) << name.string() << " belongs to no type";
+
+        if (!SameClass(declaring.Get(), klass)) {
+            Boolean among = false;
+            for (size_t j = 0; j < interfaces.size(); j++) {
+                if (SameClass(interfaces[j].Get(), declaring.Get())) {
+                    among = true;
+                    break;
+                }
+            }
+            EXPECT_TRUE(among) << name.string()
+                    << " says it is declared by a type this one is not on";
+        }
+
+        // the type it names is the one whose list of declared methods holds it
+        EXPECT_TRUE(Declares(declaring.Get(), name, SignatureOf(method)))
+                << name.string() << " is not declared by the type it belongs to";
+    }
+}
+
+TEST(ClassTest, TestAMethodIsDeclaredByTheTypeItBelongsTo)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    ExpectEveryMethodIsDeclaredWhereItSays(coclass);
+
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    ExpectEveryMethodIsDeclaredWhereItSays(intf);
+
+    /*
+     * The four methods every interface inherits are the ones como::IInterface
+     * declares: they belong to that interface and not to the one the list was
+     * asked of, which is what a method's declaring class is for.
+     */
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    ASSERT_GT(methods.GetLength(), 0);
+
+    AutoPtr<IMember> member = IMember::Probe(methods[0]);
+    ASSERT_TRUE(member != nullptr);
+    String name = NameOf(member);
+    EXPECT_TRUE(name.Equals(String("Probe")) || name.Equals(String("AddRef")) ||
+            name.Equals(String("Release")) || name.Equals(String("GetInterfaceID")))
+            << "the list of an interface starts with the ones it inherits";
+
+    AutoPtr<IClass> declaring;
+    ASSERT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+    ASSERT_TRUE(declaring != nullptr);
+    String declaringName;
+    EXPECT_EQ(NOERROR, declaring->GetName(declaringName));
+    EXPECT_STREQ("IInterface", declaringName.string());
+    EXPECT_FALSE(SameClass(declaring.Get(), intf))
+            << "an inherited method is not declared by the interface that inherits it";
+
+    // and the ones the interface declares say so
+    AutoPtr<IMember> own = IMember::Probe(methods[methods.GetLength() - 1]);
+    ASSERT_TRUE(own != nullptr);
+    AutoPtr<IClass> itsOwn;
+    ASSERT_EQ(NOERROR, own->GetDeclaringClass(itsOwn));
+    EXPECT_TRUE(SameClass(itsOwn.Get(), intf));
+
+    Array<IMethod*>* declaredHeld = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetDeclaredMethods(&declaredHeld));
+    Array<IMethod*> declared;
+    if (declaredHeld != nullptr) {
+        declared = *declaredHeld;
+        delete declaredHeld;
+    }
+    EXPECT_GT(declared.GetLength(), 0);
+    EXPECT_LT(declared.GetLength(), methods.GetLength())
+            << "it declares some of what it holds and not all of it";
+    for (Integer i = 0; i < declared.GetLength(); i++) {
+        AutoPtr<IMember> one = IMember::Probe(declared[i]);
+        ASSERT_TRUE(one != nullptr);
+        AutoPtr<IClass> by;
+        EXPECT_EQ(NOERROR, one->GetDeclaringClass(by));
+        EXPECT_TRUE(SameClass(by.Get(), intf))
+                << NameOf(one).string() << " is declared by the interface it was asked of";
+    }
+}
+
+TEST(ClassTest, TestAConstructorIsDeclaredByTheClassItBuilds)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+
+    Array<IConstructor*>* held = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetConstructors(&held));
+    Array<IConstructor*> constructors;
+    if (held != nullptr) {
+        constructors = *held;
+        delete held;
+    }
+    ASSERT_GT(constructors.GetLength(), 0) << "a coclass is built by its constructor";
+
+    for (Integer i = 0; i < constructors.GetLength(); i++) {
+        AutoPtr<IMember> member = IMember::Probe(constructors[i]);
+        ASSERT_TRUE(member != nullptr) << "a constructor is a member";
+
+        AutoPtr<IClass> declaring;
+        EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+        EXPECT_TRUE(SameClass(declaring.Get(), coclass))
+                << "a constructor is declared by the class it builds";
+    }
+
+    /*
+     * The types a constructor takes: CInteger is built out of one Integer, and
+     * asking the class for the constructor of that type answers it again.
+     */
+    Array<IClass*>* paramsHeld = nullptr;
+    ASSERT_EQ(NOERROR, constructors[0]->GetParameterTypes(&paramsHeld));
+    Array<IClass*> params;
+    if (paramsHeld != nullptr) {
+        params = *paramsHeld;
+        delete paramsHeld;
+    }
+    ASSERT_EQ(1, params.GetLength()) << "the value a CInteger is built out of";
+    EXPECT_TRUE(params[0] != nullptr);
+
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> integerType;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), integerType));
+    EXPECT_TRUE(SameClass(params[0], integerType.Get()));
+
+    AutoPtr<IConstructor> byParameters;
+    EXPECT_EQ(NOERROR, coclass->GetConstructor(params, byParameters));
+    ASSERT_TRUE(byParameters != nullptr);
+    AutoPtr<IMetaConstructor> asked;
+    AutoPtr<IMetaConstructor> answered;
+    EXPECT_EQ(NOERROR, constructors[0]->GetMetadata(asked));
+    EXPECT_EQ(NOERROR, byParameters->GetMetadata(answered));
+    EXPECT_EQ(asked.Get(), answered.Get()) << "the same constructor of the metadata";
+
+    // a class that is no coclass is built by nothing
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    Array<IConstructor*>* noneHeld = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetConstructors(&noneHeld));
+    Array<IConstructor*> none;
+    if (noneHeld != nullptr) {
+        none = *noneHeld;
+        delete noneHeld;
+    }
+    EXPECT_EQ(0, none.GetLength()) << "an interface declares no constructor";
+
+    // the declared ones of a coclass are the ones it holds
+    Array<IConstructor*>* declaredHeld = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetDeclaredConstructors(&declaredHeld));
+    Array<IConstructor*> declared;
+    if (declaredHeld != nullptr) {
+        declared = *declaredHeld;
+        delete declaredHeld;
+    }
+    EXPECT_EQ(constructors.GetLength(), declared.GetLength());
+}
+
+TEST(ClassTest, TestAFieldIsDeclaredByTheClassItBelongsTo)
+{
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+
+    Array<IField*>* held = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetFields(&held));
+    Array<IField*> fields;
+    if (held != nullptr) {
+        fields = *held;
+        delete held;
+    }
+    ASSERT_GT(fields.GetLength(), 0) << "the constants of IInteger";
+
+    Boolean foundMin = false;
+    for (Integer i = 0; i < fields.GetLength(); i++) {
+        AutoPtr<IMember> member = IMember::Probe(fields[i]);
+        ASSERT_TRUE(member != nullptr) << "a field is a member";
+
+        String name = NameOf(member);
+        EXPECT_FALSE(name.IsEmpty());
+
+        AutoPtr<IClass> declaring;
+        EXPECT_EQ(NOERROR, member->GetDeclaringClass(declaring));
+        EXPECT_TRUE(SameClass(declaring.Get(), intf))
+                << name.string() << " is a constant this interface declares";
+
+        if (name.Equals(String("MIN_VALUE"))) {
+            foundMin = true;
+
+            // the type of a field is the class of the type its metadata names
+            AutoPtr<IClass> type;
+            EXPECT_EQ(NOERROR, fields[i]->GetType(type));
+            ASSERT_TRUE(type != nullptr);
+
+            AutoPtr<IMetaConstant> metaConstant;
+            ASSERT_EQ(NOERROR, fields[i]->GetMetadata(metaConstant));
+            ASSERT_TRUE(metaConstant != nullptr);
+            AutoPtr<IMetaType> metaType;
+            ASSERT_EQ(NOERROR, metaConstant->GetType(metaType));
+            ASSERT_TRUE(metaType != nullptr);
+
+            AutoPtr<IClass> bridged;
+            EXPECT_EQ(NOERROR, intf->GetClassOf(metaType, bridged));
+            EXPECT_TRUE(SameClass(bridged.Get(), type.Get()))
+                    << "the bridge from a metadata type to a class object";
+        }
+    }
+    EXPECT_TRUE(foundMin) << "the smallest value of the type is among its constants";
+
+    // the declared ones are the ones it holds
+    Array<IField*>* declaredHeld = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetDeclaredFields(&declaredHeld));
+    Array<IField*> declared;
+    if (declaredHeld != nullptr) {
+        declared = *declaredHeld;
+        delete declaredHeld;
+    }
+    EXPECT_EQ(fields.GetLength(), declared.GetLength());
+
+    // a coclass holds no constant of its own
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    Array<IField*>* noneHeld = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetFields(&noneHeld));
+    Array<IField*> none;
+    if (noneHeld != nullptr) {
+        none = *noneHeld;
+        delete noneHeld;
+    }
+    EXPECT_EQ(0, none.GetLength()) << "the constants belong to the interfaces";
+}
+
+/**
+ * The bridge from a type of the metadata to the class object of it: every
+ * parameter of every method of an interface, asked twice - once through the
+ * metadata of the method and once through the types the method answers - is
+ * the same class.
+ */
+TEST(ClassTest, TestTheClassOfAMetadataType)
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CClass, nullptr, metaCoclass));
+    ASSERT_TRUE(metaCoclass != nullptr);
+
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IClass, metaInterface));
+    ASSERT_TRUE(metaInterface != nullptr);
+
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&klass));
+
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    ASSERT_GT(methods.GetLength(), 0);
+
+    Integer compared = 0;
+    Integer notAnswered = 0;
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        AutoPtr<IMetaMethod> metaMethod;
+        ASSERT_EQ(NOERROR, methods[i]->GetMetadata(metaMethod));
+        if (metaMethod == nullptr) {
+            continue;
+        }
+
+        Array<IClass*>* typesHeld = nullptr;
+        ECode ecOfTypes = methods[i]->GetParameterTypes(&typesHeld);
+        Array<IClass*> types;
+        if (typesHeld != nullptr) {
+            types = *typesHeld;
+            delete typesHeld;
+        }
+        if (FAILED(ecOfTypes)) {
+            /*
+             * A parameter whose type belongs to another component has no class
+             * object here, and the method answers that it cannot hand one over
+             * rather than handing over another.
+             */
+            notAnswered++;
+            continue;
+        }
+
+        /*
+         * What the method answers is the types of its [in] parameters, which
+         * is what a Java method takes in; the ones its caller gets back are
+         * the out parameters and are not among them.
+         */
+        Integer number = 0;
+        ASSERT_EQ(NOERROR, metaMethod->GetParameterNumber(number));
+
+        Integer taken = 0;
+        for (Integer j = 0; j < number; j++) {
+            AutoPtr<IMetaParameter> parameter;
+            ASSERT_EQ(NOERROR, metaMethod->GetParameter(j, parameter));
+            if (parameter == nullptr) {
+                continue;
+            }
+
+            IOAttribute attribute = IOAttribute::UNKNOWN;
+            ASSERT_EQ(NOERROR, parameter->GetIOAttribute(attribute));
+            if (attribute != IOAttribute::IN) {
+                continue;
+            }
+
+            AutoPtr<IMetaType> metaType;
+            ASSERT_EQ(NOERROR, parameter->GetType(metaType));
+            if (metaType == nullptr) {
+                continue;
+            }
+
+            AutoPtr<IClass> bridged;
+            ECode ec = klass->GetClassOf(metaType, bridged);
+            EXPECT_EQ(NOERROR, ec);
+            ASSERT_TRUE(bridged != nullptr);
+
+            EXPECT_LT(taken, types.GetLength());
+            EXPECT_TRUE(SameClass(bridged.Get(), types[taken]))
+                    << "the " << taken << "th taken parameter of method " << i;
+            taken++;
+            compared++;
+        }
+        EXPECT_EQ(types.GetLength(), taken)
+                << "method " << i << " answers one type for every [in] parameter";
+    }
+    EXPECT_GT(compared, 0) << "the interface has methods with parameters";
+
+    /*
+     * The ones that could not answer name a type of another component - the
+     * metadata of a method of this component may name one - and a class object
+     * of a type this component does not hold is one it cannot hand over.
+     */
+    EXPECT_GT(notAnswered, 0) << "some of them name a type of another component";
+
+    /*
+     * One method whose parameter is of this component, found by its name:
+     * GetPrimitiveClass takes the name of a built-in type, and that bridges.
+     */
+    AutoPtr<IMethod> picked;
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        AutoPtr<IMetaMethod> one;
+        ASSERT_EQ(NOERROR, methods[i]->GetMetadata(one));
+        if (one == nullptr) {
+            continue;
+        }
+        String oneName;
+        ASSERT_EQ(NOERROR, one->GetName(oneName));
+        if (oneName.Equals(String("GetPrimitiveClass"))) {
+            picked = methods[i];
+            break;
+        }
+    }
+    ASSERT_TRUE(picked != nullptr) << "the interface answers one by that name";
+
+    Array<IClass*>* pickedHeld = nullptr;
+    ASSERT_EQ(NOERROR, picked->GetParameterTypes(&pickedHeld));
+    Array<IClass*> pickedTypes;
+    if (pickedHeld != nullptr) {
+        pickedTypes = *pickedHeld;
+        delete pickedHeld;
+    }
+    ASSERT_EQ(1, pickedTypes.GetLength());
+
+    AutoPtr<IMetaMethod> metaOfPicked;
+    ASSERT_EQ(NOERROR, picked->GetMetadata(metaOfPicked));
+    ASSERT_TRUE(metaOfPicked != nullptr);
+
+    Integer takenOfPicked = 0;
+    Integer numberOfPicked = 0;
+    ASSERT_EQ(NOERROR, metaOfPicked->GetParameterNumber(numberOfPicked));
+    for (Integer i = 0; i < numberOfPicked; i++) {
+        AutoPtr<IMetaParameter> parameter;
+        ASSERT_EQ(NOERROR, metaOfPicked->GetParameter(i, parameter));
+        if (parameter == nullptr) {
+            continue;
+        }
+
+        IOAttribute attribute = IOAttribute::UNKNOWN;
+        ASSERT_EQ(NOERROR, parameter->GetIOAttribute(attribute));
+        if (attribute != IOAttribute::IN) {
+            continue;
+        }
+
+        AutoPtr<IMetaType> metaType;
+        ASSERT_EQ(NOERROR, parameter->GetType(metaType));
+        ASSERT_TRUE(metaType != nullptr);
+
+        AutoPtr<IClass> bridged;
+        EXPECT_EQ(NOERROR, klass->GetClassOf(metaType, bridged));
+        ASSERT_TRUE(bridged != nullptr);
+        EXPECT_LT(takenOfPicked, pickedTypes.GetLength());
+        EXPECT_TRUE(SameClass(bridged.Get(), pickedTypes[takenOfPicked]))
+                << "the name of a built-in type is a text";
+        takenOfPicked++;
+    }
+    EXPECT_EQ(1, takenOfPicked);
+
+    // a type that is not there is refused rather than answered
+    AutoPtr<IClass> nothing;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            klass->GetClassOf(nullptr, nothing));
+    EXPECT_TRUE(nothing == nullptr);
+
+    // an array of a built-in type is the array class of it
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Char"), builtIn));
+    ASSERT_TRUE(builtIn != nullptr);
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(builtIn, array));
+    ASSERT_TRUE(array != nullptr);
+    AutoPtr<IClass> component;
+    EXPECT_EQ(NOERROR, array->GetComponentType(component));
+    EXPECT_TRUE(SameClass(component.Get(), builtIn.Get()));
+}
+
+
 
 int main(int argc, char** argv)
 {
