@@ -1555,6 +1555,133 @@ TEST(ClassTest, TestTheNamesOfEveryTypeAgree)
     EXPECT_STREQ("Integer[]", simple.string());
 }
 
+
+/**
+ * The constants of every interface, found again by the name they answer with -
+ * and a class that declares methods declares some of what it answers with,
+ * never anything else.
+ */
+TEST(ClassTest, TestEveryFieldAndMethodOfEveryTypeIsReachable)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer fieldsFound = 0;
+    Integer classesWithFields = 0;
+    Integer declaredInAll = 0;
+
+    for (Integer pass = 0; pass < 2; pass++) {
+        Integer number = (pass == 0) ? coclassNumber : interfaceNumber;
+
+        for (Integer i = 0; i < number; i++) {
+            AutoPtr<IClass> klass;
+            bool made = (pass == 0)
+                    ? (nullptr != coclasses[i] && SUCCEEDED(CClass::New(
+                            coclasses[i], IID_IClass, (IInterface**)&klass)))
+                    : (nullptr != interfaces[i] && SUCCEEDED(CClass::New(
+                            interfaces[i], IID_IClass, (IInterface**)&klass)));
+            if (!made || klass == nullptr) {
+                continue;
+            }
+
+            String className;
+            EXPECT_EQ(NOERROR, klass->GetName(className));
+
+            // what it answers with holds what it declares
+            Array<IMethod*>* allHeld = nullptr;
+            ASSERT_EQ(NOERROR, klass->GetMethods(&allHeld));
+            Array<IMethod*> all;
+            if (allHeld != nullptr) {
+                all = *allHeld;
+                delete allHeld;
+            }
+
+            Array<IMethod*>* declaredHeld = nullptr;
+            EXPECT_EQ(NOERROR, klass->GetDeclaredMethods(&declaredHeld));
+            Array<IMethod*> declared;
+            if (declaredHeld != nullptr) {
+                declared = *declaredHeld;
+                delete declaredHeld;
+            }
+            EXPECT_LE(declared.GetLength(), all.GetLength()) << className.string();
+
+            for (Integer j = 0; j < declared.GetLength(); j++) {
+                AutoPtr<IMember> member = IMember::Probe(declared[j]);
+                ASSERT_TRUE(member != nullptr);
+
+                /*
+                 * The two lists are built separately, so what is compared is
+                 * the name and the signature rather than the object: two
+                 * calls make two CMethod objects of the same method.
+                 */
+                String declaredName = NameOf(member);
+                String declaredSignature = SignatureOf(declared[j]);
+                Boolean among = false;
+                for (Integer k = 0; k < all.GetLength(); k++) {
+                    AutoPtr<IMember> one = IMember::Probe(all[k]);
+                    if (one == nullptr || !NameOf(one).Equals(declaredName)) {
+                        continue;
+                    }
+                    if (SignatureOf(all[k]).Equals(declaredSignature)) {
+                        among = true;
+                        break;
+                    }
+                }
+                EXPECT_TRUE(among) << NameOf(member).string()
+                        << " is declared by " << className.string()
+                        << " and is not among what it answers with";
+                declaredInAll++;
+            }
+
+            // the constants of it, found again by their names
+            Array<IField*>* fieldsHeld = nullptr;
+            EXPECT_EQ(NOERROR, klass->GetFields(&fieldsHeld));
+            Array<IField*> fields;
+            if (fieldsHeld != nullptr) {
+                fields = *fieldsHeld;
+                delete fieldsHeld;
+            }
+            if (fields.GetLength() > 0) {
+                classesWithFields++;
+            }
+
+            for (Integer j = 0; j < fields.GetLength(); j++) {
+                AutoPtr<IMember> member = IMember::Probe(fields[j]);
+                ASSERT_TRUE(member != nullptr) << "a field is a member";
+                String name = NameOf(member);
+                EXPECT_FALSE(name.IsEmpty());
+
+                AutoPtr<IField> asked;
+                ECode ec = klass->GetField(name, asked);
+                EXPECT_EQ(NOERROR, ec) << name.string() << " is in the list of "
+                        << className.string() << " and is not found by its name";
+                if (FAILED(ec) || asked == nullptr) {
+                    continue;
+                }
+
+                AutoPtr<IMember> found = IMember::Probe(asked);
+                ASSERT_TRUE(found != nullptr);
+                EXPECT_TRUE(NameOf(found).Equals(name));
+                fieldsFound++;
+            }
+        }
+    }
+
+    EXPECT_GT(classesWithFields, 20) << "the interfaces of the component hold constants";
+    EXPECT_GT(fieldsFound, 100) << "and they are found again";
+    EXPECT_GT(declaredInAll, 500) << "and the methods declared are among the ones answered";
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
