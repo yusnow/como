@@ -2362,6 +2362,17 @@ ECode Linux::Readlink(
 {
     VALIDATE_NOT_NULL(link);
 
+    // readlink reads the path itself rather than answering that it was given
+    // nothing, and so does the interceptor a sanitizer puts in front of it: a
+    // path that is nothing has to be refused here, or it takes the caller's
+    // process with it. (The rest of the calls of this file that take a path
+    // answer EFAULT for it instead - they are answered, but not refused.)
+    if (path.IsNull()) {
+        Logger::E("Linux", "readlink called with no path");
+        *link = nullptr;
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
     char buf[PATH_MAX];
     ssize_t len = TEMP_FAILURE_RETRY(readlink(path.string(), buf, sizeof(buf) - 1));
     if (len == -1) {

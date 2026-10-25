@@ -64,7 +64,6 @@ using namespace como;
 
 namespace {
 
-const unsigned kTimeoutSec = 2;
 
 /**
  * Same three directions as CArgumentList::ArgumentComesOut: what the callee
@@ -87,6 +86,30 @@ Integer EnvInteger(
         return instead;
     }
     return (Integer)strtoll(text, nullptr, 0);
+}
+
+/**
+ * How long a call of its own is given before it is taken for one that never
+ * answers. Two seconds is plenty where the library is built as it is shipped;
+ * a build with sanitizers is an order of magnitude slower, and a call that
+ * hands a text of hundreds of thousands of characters to a print stream takes
+ * tens of seconds there - measured: the same group takes 19 s with a budget of
+ * 120 s and has nothing in it that does not answer, while under a budget of 2 s
+ * it is taken for hung. The budget is for "answered or hung", not for "fast",
+ * so it is the sanitizer that decides, and LIBCOREARGS_TIMEOUT_SEC overrides
+ * either way for a slow machine.
+ */
+unsigned TimeoutSec()
+{
+    Integer asked = EnvInteger("LIBCOREARGS_TIMEOUT_SEC", 0);
+    if (asked > 0) {
+        return (unsigned)asked;
+    }
+#if defined(__SANITIZE_ADDRESS__)
+    return 30;
+#else
+    return 2;
+#endif
 }
 
 //-------------------------------------------------------------------------
@@ -529,7 +552,7 @@ Outcome InChildOfItsOwn(
 
     pid_t pid = fork();
     if (0 == pid) {
-        alarm(kTimeoutSec);
+        alarm(TimeoutSec());
         AutoPtr<IArgumentList> args;
         if (SUCCEEDED(method->CreateArgumentList(args)) && (nullptr != args)) {
             OutSlot slot;

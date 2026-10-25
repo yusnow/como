@@ -1625,6 +1625,34 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.34 `IOs::Readlink` 收「没有文本」的路径时把进程带走（已修，2026-10-25）
+
+`testBugHuntLibcoreArgs`（把 libcore 每个方法都拿「调用方没法被拦住不给的东西」问一遍、
+每次调用在子进程里跑）在 aubsan 树上报 4 处不答，其中一处是
+
+```
+FAULT COs IOs::Readlink argument 0 (String) given no text at all: left the process
+```
+
+栈（ASan）：`Linux::Readlink` → `__interceptor_readlink` → libc 里对路径做 `strlen` 时读到 0。
+`Linux::Readlink` 直接把 `path.string()` 交给 `readlink(2)`，**没有判空**。release 树上看不出来
+（glibc 对空路径答 `EFAULT`，只算「回答了」），ASan 的拦截器自己先 `strlen` 就崩了。
+
+改法：进门判 `path.IsNull()`，答 `E_POINTER_NULL_EXCEPTION`（与同文件 `getpwnam` 那条同一
+写法）。改后 `LIBCOREARGS_ONLY=COs` 在**两棵树**都是 1176 次调用 0 处不答；改前 aubsan 是 1 处。
+
+**同一族没跟着改的（记在这里）**：`Linux.cpp` 里还有约二十个函数（`Open`/`Stat`/`Lstat`/
+`Access`/`Chmod`/`Unlink`/`Rename`/`Realpath`…）也直接 `path.string()`。它们**不会崩**，
+因为 glibc 对这些系统调用答 `EFAULT` —— 也就是说「回答了，但没有拒绝」，与 java 的
+`NullPointerException` 仍有差别。要一个个加上判空是机械活儿，本轮只修了被证明会崩的这一处。
+
+**ASan 树上那 4 处里的另外 3 处不是缺陷，是量具的时间预算**：`IReporter::AddText` 收到
+72 万字符的文本时，子进程的预算是 **2 秒**（`kTimeoutSec`），而带 ASan 的打印要十几秒
+（实测：把预算放到 120 秒，同一组 18 次调用 19 秒跑完、0 处不答；release 树 1.06 秒）。
+改法：预算按构建选（`__SANITIZE_ADDRESS__` 下 30 秒，否则 2 秒），并加
+`LIBCOREARGS_TIMEOUT_SEC` 环境变量覆盖。**预算是判「答没答」不是判「快不快」**，
+放宽它不会掩盖真挂住（真挂住永远不答）。
+
 ### 5.31 一张说得出自己有几对、却交不出对来的表被当成「没有可拷的」（已修，2026-10-24）
 
 `HashMap::PutMapEntries` 是 `void`，`m->GetEntrySet(entries)` 与
