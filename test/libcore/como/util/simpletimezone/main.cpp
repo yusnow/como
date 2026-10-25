@@ -1345,3 +1345,68 @@ TEST(SimpleTimeZoneTest, WhatIsRefusedRatherThanTakenAsARule)
         EXPECT_EQ(n[1], dst) << c.call;
     }
 }
+
+/**
+ * Two zones of the same identifier, the same offset and the same rules are one
+ * zone, which is what java answers: what a zone does to a moment is the zone,
+ * and the object that carries it has no say. The hash is the one of the
+ * identifier, made the way java makes the hash of a text.
+ */
+TEST(SimpleTimeZoneTest, TestTwoZonesOfOneKindAreOneZone)
+{
+    AutoPtr<ISimpleTimeZone> one = NewSimpleTimeZone(3600000, String("X"));
+    AutoPtr<ISimpleTimeZone> same = NewSimpleTimeZone(3600000, String("X"));
+    AutoPtr<ISimpleTimeZone> otherOffset = NewSimpleTimeZone(0, String("X"));
+    AutoPtr<ISimpleTimeZone> otherName = NewSimpleTimeZone(3600000, String("Y"));
+    ASSERT_TRUE(one != nullptr && same != nullptr &&
+            otherOffset != nullptr && otherName != nullptr);
+
+    AutoPtr<IObject> asObject = IObject::Probe(one.Get());
+    ASSERT_TRUE(asObject != nullptr);
+
+    Boolean equal = false;
+    EXPECT_EQ(NOERROR, asObject->Equals(same.Get(), equal));
+    EXPECT_TRUE(equal) << "one identifier, one offset, one zone";
+
+    EXPECT_EQ(NOERROR, asObject->Equals(otherOffset.Get(), equal));
+    EXPECT_FALSE(equal) << "another offset is another zone";
+
+    EXPECT_EQ(NOERROR, asObject->Equals(otherName.Get(), equal));
+    EXPECT_FALSE(equal) << "another identifier is another zone";
+
+    EXPECT_EQ(NOERROR, asObject->Equals(nullptr, equal));
+    EXPECT_FALSE(equal);
+
+    /*
+     * Two zones that are one answer the same hash. What that number is does not
+     * follow java's: java chains the identifier with every field of the rule,
+     * while what is answered here is the fields folded together - the contract
+     * that equal zones hash alike is what a map needs, and it holds.
+     */
+    Long hash = 0, again = 0;
+    EXPECT_EQ(NOERROR, asObject->GetHashCode(hash));
+    EXPECT_EQ(NOERROR, IObject::Probe(same.Get())->GetHashCode(again));
+    EXPECT_EQ(hash, again);
+
+    // two zones of another day of the year are two zones
+    AutoPtr<ISimpleTimeZone> rule = nullptr;
+    EXPECT_EQ(NOERROR, CSimpleTimeZone::New(0, String("R"),
+            2, 1, 0, 0, 10, 1, 0, 0, 3600000, IID_ISimpleTimeZone,
+            (IInterface**)&rule));
+    ASSERT_TRUE(rule != nullptr);
+    AutoPtr<ISimpleTimeZone> otherRule = nullptr;
+    EXPECT_EQ(NOERROR, CSimpleTimeZone::New(0, String("R"),
+            2, 2, 0, 0, 10, 1, 0, 0, 3600000, IID_ISimpleTimeZone,
+            (IInterface**)&otherRule));
+    ASSERT_TRUE(otherRule != nullptr);
+
+    EXPECT_EQ(NOERROR, asObject->Equals(rule.Get(), equal));
+    EXPECT_FALSE(equal);
+    AutoPtr<IObject> ruleObject = IObject::Probe(rule.Get());
+    ASSERT_TRUE(ruleObject != nullptr);
+    EXPECT_EQ(NOERROR, ruleObject->Equals(rule.Get(), equal));
+    EXPECT_TRUE(equal);
+    EXPECT_EQ(NOERROR, ruleObject->Equals(otherRule.Get(), equal));
+    EXPECT_FALSE(equal) << "another rule is another zone";
+}
+
