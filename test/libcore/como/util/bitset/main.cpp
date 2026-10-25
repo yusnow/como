@@ -1078,6 +1078,116 @@ TEST(BitSetTest, ARangeHandedOverTheWrongWayRoundIsRefused)
     EXPECT_EQ(NOERROR, set->PreviousClearBit(-1, index));
     EXPECT_EQ(-1, index);
 }
+
+/**
+ * The boundaries of the four searches, and the one that is refused: what java
+ * answers for a set whose bits are 3 and 70, asked at -1, at the bit, just
+ * past it, past the end, and from a bit that is not there.
+ */
+TEST(BitSetTest, TestTheBoundariesOfTheSearches)
+{
+    AutoPtr<IBitSet> set = NewBitSet(0);
+    ASSERT_TRUE(set != nullptr);
+    set->Set(3);
+    set->Set(70);
+
+    Integer where = -7;
+
+    // a start of -1 is not a start java takes
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->NextSetBit(-1, where));
+
+    EXPECT_EQ(NOERROR, set->NextSetBit(3, where));
+    EXPECT_EQ(3, where);
+    EXPECT_EQ(NOERROR, set->NextSetBit(4, where));
+    EXPECT_EQ(70, where);
+    EXPECT_EQ(NOERROR, set->NextSetBit(128, where));
+    EXPECT_EQ(-1, where) << "past the end there is no bit set";
+
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(-1, where));
+    EXPECT_EQ(-1, where) << "before the first bit there is none";
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(0, where));
+    EXPECT_EQ(-1, where);
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(70, where));
+    EXPECT_EQ(70, where) << "the bit asked from is one of them";
+    EXPECT_EQ(NOERROR, set->PreviousSetBit(1000, where));
+    EXPECT_EQ(70, where) << "past the end the last one set is answered";
+
+    EXPECT_EQ(NOERROR, set->NextClearBit(0, where));
+    EXPECT_EQ(0, where);
+    EXPECT_EQ(NOERROR, set->NextClearBit(3, where));
+    EXPECT_EQ(4, where);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(3, where));
+    EXPECT_EQ(2, where);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(-1, where));
+    EXPECT_EQ(-1, where);
+    EXPECT_EQ(NOERROR, set->PreviousClearBit(70, where));
+    EXPECT_EQ(69, where);
+
+    // a bit past the end is not there, and one before the start is refused
+    Boolean value = true;
+    EXPECT_EQ(NOERROR, set->Get(1000, value));
+    EXPECT_FALSE(value);
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, set->Get(-1, value));
+}
+
+/**
+ * The words a set keeps beyond what is asked of it: a set that has been
+ * cleared keeps the room it had, a set with words to spare is not equal to one
+ * without them, and the arrays written out are as long as the highest bit says.
+ */
+TEST(BitSetTest, TestTheWordsKeptBeyondWhatIsAsked)
+{
+    AutoPtr<IBitSet> set = NewBitSet(0);
+    ASSERT_TRUE(set != nullptr);
+    set->Set(5);
+
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size);
+
+    // clearing takes the bits away and leaves the room
+    set->Clear();
+    Boolean empty = false;
+    EXPECT_EQ(NOERROR, set->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+    EXPECT_EQ(NOERROR, set->Size(size));
+    EXPECT_EQ(64, size) << "the room a set keeps is not given back by clearing it";
+
+    // a set of one bit and a set of room for a thousand are not the same set
+    AutoPtr<IBitSet> one = NewBitSet(0);
+    one->Set(5);
+    AutoPtr<IBitSet> spare = NewBitSet(1000);
+    Boolean same = true;
+    EXPECT_EQ(NOERROR, one->Equals(spare, same));
+    EXPECT_FALSE(same) << "one has a word, the other has none in use";
+
+    // the arrays are as long as the highest bit, and no longer
+    AutoPtr<IBitSet> high = NewBitSet(0);
+    high->Set(1000);
+    Array<Byte>* bytes = nullptr;
+    EXPECT_EQ(NOERROR, high->ToByteArray(&bytes));
+    ASSERT_TRUE(bytes != nullptr);
+    EXPECT_EQ(126, bytes->GetLength()) << "(1000 + 1) bits rounded up to whole bytes";
+    delete bytes;
+
+    Array<Long>* longs = nullptr;
+    EXPECT_EQ(NOERROR, high->ToLongArray(&longs));
+    ASSERT_TRUE(longs != nullptr);
+    EXPECT_EQ(16, longs->GetLength());
+    for (Integer i = 0; i < 15; i++) {
+        EXPECT_EQ(0, (*longs)[i]) << "word " << i << " has nothing in it";
+    }
+    delete longs;
+
+    // and clearing the only bit leaves the room, not the length
+    high->Clear(1000);
+    Integer length = 99;
+    EXPECT_EQ(NOERROR, high->Length(length));
+    EXPECT_EQ(0, length);
+    EXPECT_EQ(NOERROR, high->Size(size));
+    EXPECT_EQ(1024, size);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
