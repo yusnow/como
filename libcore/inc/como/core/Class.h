@@ -226,9 +226,19 @@ public:
         /* [in] */ const Array<IClass*>& types,
         /* [out] */ AutoPtr<IMethod>& method) override;
 
+    ECode GetMethod(
+        /* [in] */ const String& name,
+        /* [in] */ const String& signature,
+        /* [out] */ AutoPtr<IMethod>& method) override;
+
     ECode GetDeclaredMethod(
         /* [in] */ const String& name,
         /* [in] */ const Array<IClass*>& types,
+        /* [out] */ AutoPtr<IMethod>& method) override;
+
+    ECode GetDeclaredMethod(
+        /* [in] */ const String& name,
+        /* [in] */ const String& signature,
         /* [out] */ AutoPtr<IMethod>& method) override;
 
     ECode GetConstructors(

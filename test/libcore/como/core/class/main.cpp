@@ -1989,6 +1989,299 @@ TEST(ClassTest, TestANewInstanceIsMadeThroughItsDefaultConstructor)
     EXPECT_TRUE(nothing == nullptr);
 }
 
+
+/**
+ * The class loader of each kind of type, and the three lookups that go over
+ * what a type declares rather than over all it answers with.
+ */
+TEST(ClassTest, TestTheClassLoaderAndTheDeclaredLookups)
+{
+    AutoPtr<IClass> coclass = ClassOfTheCoclass();
+    ASSERT_TRUE(coclass != nullptr);
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    AutoPtr<IClass> any = AnyClass();
+    ASSERT_TRUE(any != nullptr);
+    AutoPtr<IClass> builtIn;
+    ASSERT_EQ(NOERROR, any->GetPrimitiveClass(String("Integer"), builtIn));
+    AutoPtr<IClass> array;
+    ASSERT_EQ(NOERROR, any->GetArrayClass(builtIn, array));
+
+    AutoPtr<IClassLoader> loader;
+    EXPECT_EQ(NOERROR, coclass->GetClassLoader(loader));
+    EXPECT_TRUE(loader != nullptr) << "a coclass was loaded by the component's loader";
+
+    /*
+     * An interface was loaded by nobody and the metadata keeps no loader of
+     * it, so what it answers with is the loader of the system - not nothing,
+     * because a type that answers no loader is one that belongs to no
+     * component at all.
+     */
+    AutoPtr<IClassLoader> ofInterface;
+    EXPECT_EQ(NOERROR, intf->GetClassLoader(ofInterface));
+    EXPECT_TRUE(ofInterface != nullptr) << "an interface answers a loader";
+
+    IClass* withoutLoader[2] = { builtIn.Get(), array.Get() };
+    const char* what[2] = { "a built-in type", "an array" };
+    for (Integer i = 0; i < 2; i++) {
+        AutoPtr<IClassLoader> none;
+        EXPECT_EQ(NOERROR, withoutLoader[i]->GetClassLoader(none));
+        EXPECT_TRUE(none == nullptr) << what[i] << " has no loader to answer with";
+    }
+
+    // the lookups over the declared list answer what the others do
+    Array<IMethod*>* declaredHeld = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetDeclaredMethods(&declaredHeld));
+    Array<IMethod*> declared;
+    if (declaredHeld != nullptr) {
+        declared = *declaredHeld;
+        delete declaredHeld;
+    }
+    ASSERT_GT(declared.GetLength(), 0);
+
+    AutoPtr<IMetaMethod> metaMethod;
+    ASSERT_EQ(NOERROR, declared[0]->GetMetadata(metaMethod));
+    ASSERT_TRUE(metaMethod != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, metaMethod->GetName(name));
+
+    Array<IClass*>* typesHeld = nullptr;
+    ASSERT_EQ(NOERROR, declared[0]->GetParameterTypes(&typesHeld));
+    Array<IClass*> types;
+    if (typesHeld != nullptr) {
+        types = *typesHeld;
+        delete typesHeld;
+    }
+
+    AutoPtr<IMethod> asked;
+    EXPECT_EQ(NOERROR, intf->GetDeclaredMethod(name, types, asked));
+    ASSERT_TRUE(asked != nullptr) << name.string() << " is declared but not found";
+    AutoPtr<IMember> member = IMember::Probe(asked);
+    ASSERT_TRUE(member != nullptr);
+    EXPECT_TRUE(NameOf(member).Equals(name));
+    EXPECT_TRUE(SignatureOf(asked).Equals(SignatureOf(declared[0])));
+
+    // the constant of it, asked for as declared
+    Array<IField*>* fieldsHeld = nullptr;
+    ASSERT_EQ(NOERROR, intf->GetDeclaredFields(&fieldsHeld));
+    Array<IField*> fields;
+    if (fieldsHeld != nullptr) {
+        fields = *fieldsHeld;
+        delete fieldsHeld;
+    }
+    ASSERT_GT(fields.GetLength(), 0);
+    AutoPtr<IMember> one = IMember::Probe(fields[0]);
+    ASSERT_TRUE(one != nullptr);
+    String fieldName = NameOf(one);
+
+    AutoPtr<IField> declaredField;
+    EXPECT_EQ(NOERROR, intf->GetDeclaredField(fieldName, declaredField));
+    ASSERT_TRUE(declaredField != nullptr);
+    AutoPtr<IMember> found = IMember::Probe(declaredField);
+    ASSERT_TRUE(found != nullptr);
+    EXPECT_TRUE(NameOf(found).Equals(fieldName));
+
+    // and the constructor of a coclass, asked for as declared
+    Array<IConstructor*>* ctorsHeld = nullptr;
+    ASSERT_EQ(NOERROR, coclass->GetDeclaredConstructors(&ctorsHeld));
+    Array<IConstructor*> ctors;
+    if (ctorsHeld != nullptr) {
+        ctors = *ctorsHeld;
+        delete ctorsHeld;
+    }
+    ASSERT_GT(ctors.GetLength(), 0);
+
+    Array<IClass*>* ctorTypesHeld = nullptr;
+    ASSERT_EQ(NOERROR, ctors[0]->GetParameterTypes(&ctorTypesHeld));
+    Array<IClass*> ctorTypes;
+    if (ctorTypesHeld != nullptr) {
+        ctorTypes = *ctorTypesHeld;
+        delete ctorTypesHeld;
+    }
+
+    AutoPtr<IConstructor> declaredCtor;
+    EXPECT_EQ(NOERROR, coclass->GetDeclaredConstructor(ctorTypes, declaredCtor));
+    ASSERT_TRUE(declaredCtor != nullptr);
+}
+
+
+
+/**
+ * Every method the list holds, found again by the name it answers with and the
+ * signature the metadata gives it - the question that tells apart two methods
+ * of one name whose only difference is what they hand back.
+ */
+static void ExpectEveryMethodIsFoundByItsSignature(
+    /* [in] */ IClass* klass,
+    /* [in, out] */ Integer& found,
+    /* [in, out] */ Integer& skipped)
+{
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    EXPECT_GT(methods.GetLength(), 0);
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        AutoPtr<IMember> member = IMember::Probe(methods[i]);
+        ASSERT_TRUE(member != nullptr);
+
+        String name;
+        ASSERT_EQ(NOERROR, member->GetName(name));
+
+        AutoPtr<IMetaMethod> metaMethod;
+        ASSERT_EQ(NOERROR, methods[i]->GetMetadata(metaMethod));
+        if (metaMethod == nullptr) {
+            skipped++;
+            continue;
+        }
+
+        String signature;
+        ASSERT_EQ(NOERROR, metaMethod->GetSignature(signature));
+        EXPECT_FALSE(signature.IsEmpty()) << name.string() << " has a signature";
+
+        AutoPtr<IMethod> asked;
+        ECode ec = klass->GetMethod(name, signature, asked);
+        EXPECT_EQ(NOERROR, ec) << name.string() << signature.string()
+                << " is in the list but is not found by its name and signature";
+        if (FAILED(ec) || asked == nullptr) {
+            continue;
+        }
+
+        EXPECT_TRUE(SignatureOf(asked).Equals(signature))
+                << name.string() << " was answered with another signature";
+        found++;
+    }
+}
+
+/**
+ * The signature of a method is what the question needs: it is what CDL tells
+ * overloads apart by, and unlike the types a caller hands over it does not
+ * leave out what a method hands back. Two methods of one name can differ only
+ * there - a stream declares Read([out] Integer&) and
+ * Read([out] Array<Byte>&, [out] Integer&) - and only the signature reaches
+ * the one that is meant.
+ */
+TEST(ClassTest, TestEveryMethodIsFoundByItsNameAndSignature)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer found = 0;
+    Integer skipped = 0;
+
+    for (Integer pass = 0; pass < 2; pass++) {
+        Integer number = (pass == 0) ? coclassNumber : interfaceNumber;
+
+        for (Integer i = 0; i < number; i++) {
+            AutoPtr<IClass> klass;
+            bool made = (pass == 0)
+                    ? (nullptr != coclasses[i] && SUCCEEDED(CClass::New(
+                            coclasses[i], IID_IClass, (IInterface**)&klass)))
+                    : (nullptr != interfaces[i] && SUCCEEDED(CClass::New(
+                            interfaces[i], IID_IClass, (IInterface**)&klass)));
+            if (!made || klass == nullptr) {
+                continue;
+            }
+
+            ExpectEveryMethodIsFoundByItsSignature(klass, found, skipped);
+        }
+    }
+
+    EXPECT_GT(found, 1000) << "the methods of the component are found this way";
+
+    // a name that is not there, and a signature that is not there
+    AutoPtr<IClass> intf = ClassOfTheInterface();
+    ASSERT_TRUE(intf != nullptr);
+    AutoPtr<IMethod> nothing;
+    EXPECT_EQ(como::E_NOT_FOUND_EXCEPTION,
+            intf->GetMethod(String("no such method"), String("()E"), nothing));
+    EXPECT_TRUE(nothing == nullptr);
+    EXPECT_EQ(como::E_NOT_FOUND_EXCEPTION,
+            intf->GetMethod(String("GetValue"), String("(ZZZZZZZZ)E"), nothing));
+    EXPECT_TRUE(nothing == nullptr);
+
+    // and one that is there, asked for as declared
+    AutoPtr<IMethod> declared;
+    EXPECT_EQ(NOERROR, intf->GetDeclaredMethod(
+            String("GetValue"), String("(I&)E"), declared));
+    EXPECT_TRUE(declared != nullptr);
+}
+
+/**
+ * The pair that made the point: a byte buffer holds two methods called Get,
+ * one that hands back a byte and one that hands back a stretch of them. What
+ * they hand back is the only difference, so the question asked with types
+ * cannot tell them apart and the one asked with a signature can.
+ */
+TEST(ClassTest, TestTwoMethodsOfOneNameAreToldApartByTheirSignatures)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    AutoPtr<IMetaInterface> metaInterface;
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        if (interfaces[i] == nullptr) {
+            continue;
+        }
+        String one;
+        ASSERT_EQ(NOERROR, interfaces[i]->GetName(one));
+        if (one.Equals(String("IByteBuffer"))) {
+            metaInterface = interfaces[i];
+            break;
+        }
+    }
+    ASSERT_TRUE(metaInterface != nullptr) << "the component names the byte buffer";
+
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    // both take nothing, so the types a caller hands over are the same
+    Array<IClass*> nothing;
+    AutoPtr<IMethod> byTypes;
+    EXPECT_EQ(NOERROR, klass->GetMethod(String("Get"), nothing, byTypes));
+    ASSERT_TRUE(byTypes != nullptr) << "one of them is reached this way, either one";
+
+    // and the signature says which is which
+    String one = String("(B&)E");
+    String another = String("([B&)E");
+
+    AutoPtr<IMethod> byOne;
+    AutoPtr<IMethod> byAnother;
+    EXPECT_EQ(NOERROR, klass->GetMethod(String("Get"), one, byOne));
+    EXPECT_EQ(NOERROR, klass->GetMethod(String("Get"), another, byAnother));
+    ASSERT_TRUE(byOne != nullptr);
+    ASSERT_TRUE(byAnother != nullptr);
+
+    String signatureOfOne = SignatureOf(byOne);
+    String signatureOfAnother = SignatureOf(byAnother);
+    EXPECT_TRUE(signatureOfOne.Equals(one)) << signatureOfOne.string();
+    EXPECT_TRUE(signatureOfAnother.Equals(another)) << signatureOfAnother.string();
+    EXPECT_FALSE(signatureOfOne.Equals(signatureOfAnother))
+            << "they are two methods and the two questions answered one each";
+}
+
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

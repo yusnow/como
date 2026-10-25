@@ -1073,6 +1073,40 @@ ECode Class::GetMethod(
     return E_NOT_FOUND_EXCEPTION;
 }
 
+
+/**
+ * Whether the method answers with the given name and signature: what says which
+ * of two methods of one name is the one asked for when the only difference
+ * between them is what they hand back.
+ */
+static Boolean HasNameAndSignature(
+    /* [in] */ IMethod* candidate,
+    /* [in] */ const String& name,
+    /* [in] */ const String& signature)
+{
+    AutoPtr<IMember> member = IMember::Probe(candidate);
+    if (member == nullptr) {
+        return false;
+    }
+
+    String candidateName;
+    if (FAILED(member->GetName(candidateName)) || !candidateName.Equals(name)) {
+        return false;
+    }
+
+    AutoPtr<IMetaMethod> metaMethod;
+    if (FAILED(candidate->GetMetadata(metaMethod)) || metaMethod == nullptr) {
+        return false;
+    }
+
+    String candidateSignature;
+    if (FAILED(metaMethod->GetSignature(candidateSignature))) {
+        return false;
+    }
+
+    return candidateSignature.Equals(signature);
+}
+
 ECode Class::GetDeclaredMethod(
     /* [in] */ const String& name,
     /* [in] */ const Array<IClass*>& types,
@@ -1170,6 +1204,68 @@ ECode Class::GetDeclaredConstructors(
     *constructors = new Array<IConstructor*>(mDeclaredConstructors);
 
     return NOERROR;
+}
+
+ECode Class::GetMethod(
+    /* [in] */ const String& name,
+    /* [in] */ const String& signature,
+    /* [out] */ AutoPtr<IMethod>& method)
+{
+    method = nullptr;
+
+    Array<IMethod*> methods;
+    Array<IMethod*>* methodsHeld = nullptr;
+    FAIL_RETURN(GetMethods(&methodsHeld));
+    if (nullptr != methodsHeld) {
+        methods = *methodsHeld;
+        delete methodsHeld;
+    }
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        if (nullptr == methods[i]) {
+            continue;
+        }
+
+        if (!HasNameAndSignature(methods[i], name, signature)) {
+            continue;
+        }
+
+        method = methods[i];
+        return NOERROR;
+    }
+
+    return E_NOT_FOUND_EXCEPTION;
+}
+
+ECode Class::GetDeclaredMethod(
+    /* [in] */ const String& name,
+    /* [in] */ const String& signature,
+    /* [out] */ AutoPtr<IMethod>& method)
+{
+    method = nullptr;
+
+    Array<IMethod*> methods;
+    Array<IMethod*>* methodsHeld = nullptr;
+    FAIL_RETURN(GetDeclaredMethods(&methodsHeld));
+    if (nullptr != methodsHeld) {
+        methods = *methodsHeld;
+        delete methodsHeld;
+    }
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        if (nullptr == methods[i]) {
+            continue;
+        }
+
+        if (!HasNameAndSignature(methods[i], name, signature)) {
+            continue;
+        }
+
+        method = methods[i];
+        return NOERROR;
+    }
+
+    return E_NOT_FOUND_EXCEPTION;
 }
 
 ECode Class::GetConstructor(

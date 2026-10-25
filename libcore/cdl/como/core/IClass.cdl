@@ -268,8 +268,12 @@ interface IClass
         [out] IPackage&& package);
 
     /**
-     * Returns the class loader the component of the type was loaded by,
-     * a null loader for a built-in type and for an array type.
+     * Returns the class loader the component of the type was loaded by.
+     *
+     * A null loader for a built-in type and for an array type, which belong
+     * to no component at all. An interface and an enumeration were loaded by
+     * nobody and the metadata keeps no loader of them either, so what they
+     * answer with is the loader of the system.
      */
     GetClassLoader(
         [out] IClassLoader&& loader);
@@ -466,6 +470,15 @@ interface IClass
      *
      * An empty parameter array asks for a method without parameters, the
      * way a Java call passes no argument.
+     *
+     * What is compared is the types the caller hands over - the [in] ones -
+     * because those are what Java has: a method there answers with a value
+     * and takes everything it is given. A CDL method hands its results back
+     * over [out] parameters instead, so two methods of one name can differ
+     * only by what they hand back, and this question cannot tell them apart:
+     * a stream declares Read([out] Integer&) and Read([out] Array<Byte>&,
+     * [out] Integer&), and neither takes anything. The question below, which
+     * takes the signature, tells them apart.
      */
     GetMethod(
         [in] String name,
@@ -475,10 +488,38 @@ interface IClass
     /**
      * Returns the method declared by the type itself with the given name
      * and parameter types, or E_NOT_FOUND_EXCEPTION when there is none.
+     *
+     * What is compared is the types the caller hands over, as above; the
+     * overload that takes the signature tells apart two methods differing
+     * only by the types they hand back.
      */
     GetDeclaredMethod(
         [in] String name,
         [in] Array<IClass*> types,
+        [out] IMethod&& method);
+
+    /**
+     * Returns the method of the type with the given name and signature, the
+     * signature being the one the metadata of the method answers with - the
+     * kinds of its parameters and of its return, such as "(LI&I&)E".
+     *
+     * This is how two methods of one name that differ only by what they hand
+     * back are told apart; CDL identifies an overload by its signature, which
+     * is what makes that possible. Returns E_NOT_FOUND_EXCEPTION when the type
+     * declares no method of that name and signature.
+     */
+    GetMethod(
+        [in] String name,
+        [in] String signature,
+        [out] IMethod&& method);
+
+    /**
+     * Returns the method declared by the type itself with the given name and
+     * signature, or E_NOT_FOUND_EXCEPTION when there is none.
+     */
+    GetDeclaredMethod(
+        [in] String name,
+        [in] String signature,
         [out] IMethod&& method);
 
     /**
