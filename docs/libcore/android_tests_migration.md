@@ -3187,11 +3187,25 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 来」）。改后 release 树在 `<unset>` / `America/New_York` / `UTC` / `Asia/Tokyo` 四种下各
 **37/37**。
 
-**顺带的一条**：aubsan 那棵树上 `testTimeZone`、`testCalendar` 现在会把
-`GetTimeZone("America/New_York")` 一律落回 GMT（offset 答 0）—— 这不是这一批改出来的：
-把 **release 的 `libcore.so`** 塞进 aubsan 的 bin 目录再跑，同一个 aubsan 二进制照样红，
-说明是那棵树的测试二进制与部署头（我在 aubsan 里跑过 `cmake .`）不同步。要复验那棵树得
-**整棵重编**，不能只 `make libcore`。
+**更正（同一天晚些时候查清）：上面「aubsan 那棵树把 `GetTimeZone` 落回 GMT」是假的，
+是我自己的环境没设全。** 真实原因在日志里写着：
+
+```
+E ERROR ZoneInfoDB: Couldn't find any tzdata file!
+```
+
+时区数据是**按环境变量找文件的**（`libcore/src/libcore/util/TimeZoneDataFiles.cpp`）：
+`DATA_PATH` + `/misc/zoneinfo/current/tzdata`（本机那份 499 KB 在
+`/home/xilong/como/como/data/...`）与 `COMO_ROOT` + `/usr/share/zoneinfo/tzdata` 两个位置，
+两个都找不到就全体落回 GMT。我为了排除「是不是 libcore 的改动」而手工跑二进制时只给了
+`LIB_PATH`/`LD_LIBRARY_PATH`，**没有 `DATA_PATH`**，于是 aubsan 的 `testTimeZone` 从 13/13
+变成 0/10 —— 把 release 的 `libcore.so` 塞进 aubsan 的 bin 再跑当然也一样红（同一个原因），
+当时误判成「那棵树的二进制与头不同步」。
+
+**教训（手工跑测试二进制时每次都适用）**：`LIB_PATH`、`LD_LIBRARY_PATH`、`COMO_ROOT`、
+`DATA_PATH` 四个都要有，最省事的还是 `source build/envsetup.sh` + 对应目标函数，不要只给
+其中一两个。补齐之后 aubsan 树上 `testTimeZone` 13/13、`testCalendar` 37/37、
+`testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
 
