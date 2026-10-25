@@ -2892,6 +2892,26 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 提交（be5eaf13）把它补上。两条规矩：**变异脚本的备份目录每次新建**（不要复用上一轮
 的），**提交前用 `git show HEAD:文件` / `git diff` 核一眼关键行**。
 
+### 6.22 CClass：可赋值、转型、种类、交出的接口（2026-10-25，四条新用例，没抓到缺陷）
+
+`testClass` 7 → 11 例。原来那 7 例只问「怎么造出来、名字与元数据对不对」，没问过
+`IsAssignableFrom` / `Cast` / `IsInterface` / `GetInterfaces`：
+
+| 用例 | 问的是什么 |
+|---|---|
+| `TestWhatIsAssignableFromWhat` | 自反（coclass 与 interface 各自对自己答真）、`IInteger` 对 `CInteger` 答真、`CInteger` 对 `IInteger` 答假、`IInteger` 与 `CInteger` 对 `ILong` 都答假 |
+| `TestCastAnswersWhatBelongsAndRefusesWhatDoesNot` | 转型交出**同一个指针**（不是副本）；一个文本用在整数的 `Cast` 上被拒且不交东西 |
+| `TestWhatAKindOfClassIs` | coclass 与 interface 各自 `IsInterface`（一假一真），两者 `IsArray`/`IsPrimitive` 都假 |
+| `TestTheInterfacesOfAClassAreAllInterfaces` | `CInteger` 交出的每个接口都自称是接口，且 `IInteger` 在其中 |
+
+**没抓到缺陷**（四条全绿）。判据靠变异（`/home/xilong/hd8t/tmp/mut79.py`，三组全红）：
+`Class::IsAssignableFrom` 一律答真 → 第一条红；`Cast` 的 coclass 一支不再问 `IsInstance`
+→ 第二条红；`IsInterface` 一律答假 → 第三、四条红。
+
+真值说明：这一批的「真值」不是 JDK —— `IClass` 描述的是 COMO 自己的 coclass/interface，
+比的只能是契约里写死的代数（自反、子类型方向、转型交同一个对象、接口的接口性），所以
+没有逐值对照表。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/

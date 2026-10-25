@@ -18,7 +18,10 @@
 #include "como.core.CInteger.h"
 #include "como.core.IClass.h"
 #include "como.core.IInteger.h"
+#include "como.core.CLong.h"
+#include "como.core.ILong.h"
 #include "libcore.h"
+#include <como/core/CoreUtils.h>
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <string.h>
@@ -223,4 +226,155 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * Assignable-from is the algebra java.lang.Class gives it: everything is
+ * assignable from itself, a coclass takes what its interfaces are, an interface
+ * does not take the coclass, and nothing of another kind goes in. What it is
+ * built on - the metadata of the component - is the same thing the reflection
+ * answers, so this is where a wrong answer would show.
+ */
+TEST(ClassTest, TestWhatIsAssignableFromWhat)
+{
+    AutoPtr<IMetaCoclass> integerCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, integerCoclass.Get());
+
+    AutoPtr<IMetaInterface> integerInterface;
+    ASSERT_EQ(NOERROR, integerCoclass->GetInterface(IID_IInteger, integerInterface));
+    ASSERT_NE(nullptr, integerInterface.Get());
+
+    AutoPtr<IClass> ofTheCoclass;
+    ASSERT_EQ(NOERROR, CClass::New(integerCoclass, IID_IClass, (IInterface**)&ofTheCoclass));
+    ASSERT_NE(nullptr, ofTheCoclass.Get());
+
+    AutoPtr<IClass> ofTheInterface;
+    ASSERT_EQ(NOERROR, CClass::New(integerInterface, IID_IClass, (IInterface**)&ofTheInterface));
+    ASSERT_NE(nullptr, ofTheInterface.Get());
+
+    AutoPtr<IMetaCoclass> longCoclass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CLong, nullptr, longCoclass));
+    ASSERT_NE(nullptr, longCoclass.Get());
+    AutoPtr<IMetaInterface> longInterface;
+    ASSERT_EQ(NOERROR, longCoclass->GetInterface(IID_ILong, longInterface));
+    AutoPtr<IClass> ofAnotherInterface;
+    ASSERT_EQ(NOERROR, CClass::New(longInterface, IID_IClass, (IInterface**)&ofAnotherInterface));
+    ASSERT_NE(nullptr, ofAnotherInterface.Get());
+
+    Boolean yes = false;
+
+    // Everything is assignable from itself.
+    EXPECT_EQ(NOERROR, ofTheCoclass->IsAssignableFrom(ofTheCoclass, yes));
+    EXPECT_TRUE(yes) << "a coclass from itself";
+    EXPECT_EQ(NOERROR, ofTheInterface->IsAssignableFrom(ofTheInterface, yes));
+    EXPECT_TRUE(yes) << "an interface from itself";
+
+    // What an interface is, a coclass that has it is.
+    EXPECT_EQ(NOERROR, ofTheInterface->IsAssignableFrom(ofTheCoclass, yes));
+    EXPECT_TRUE(yes) << "the interface from its coclass";
+
+    // And not the other way round: an interface does not take the coclass.
+    EXPECT_EQ(NOERROR, ofTheCoclass->IsAssignableFrom(ofTheInterface, yes));
+    EXPECT_FALSE(yes) << "a coclass from a bare interface";
+
+    // Nothing of another kind goes in.
+    EXPECT_EQ(NOERROR, ofTheInterface->IsAssignableFrom(ofAnotherInterface, yes));
+    EXPECT_FALSE(yes) << "IInteger from ILong";
+    EXPECT_EQ(NOERROR, ofTheCoclass->IsAssignableFrom(ofAnotherInterface, yes));
+    EXPECT_FALSE(yes) << "CInteger from ILong";
+}
+
+/**
+ * Cast answers the object when it is an instance, and refuses when it is not -
+ * java answers the object itself (the same pointer) and a ClassCastException.
+ */
+TEST(ClassTest, TestCastAnswersWhatBelongsAndRefusesWhatDoesNot)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass));
+    ASSERT_NE(nullptr, klass.Get());
+
+    AutoPtr<IInteger> integer;
+    ASSERT_EQ(NOERROR, CInteger::New(7, IID_IInteger, (IInterface**)&integer));
+    ASSERT_NE(nullptr, integer.Get());
+
+    AutoPtr<IInterface> taken;
+    EXPECT_EQ(NOERROR, klass->Cast(integer, taken));
+    EXPECT_EQ((IInterface*)integer.Get(), taken.Get()) << "the very object, not a copy";
+
+    AutoPtr<IInterface> boxed = CoreUtils::Box(String("not a number"));
+    AutoPtr<IInterface> refused;
+    EXPECT_TRUE(FAILED(klass->Cast(boxed, refused))) << "a text is not an integer";
+    EXPECT_EQ(nullptr, refused.Get());
+}
+
+/**
+ * The three questions java answers about a class of a kind, asked of an
+ * interface and of a coclass: neither is an array nor a primitive, and only
+ * the interface is an interface.
+ */
+TEST(ClassTest, TestWhatAKindOfClassIs)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IMetaInterface> metaInterface;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface(IID_IInteger, metaInterface));
+
+    AutoPtr<IClass> ofTheCoclass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&ofTheCoclass));
+    AutoPtr<IClass> ofTheInterface;
+    ASSERT_EQ(NOERROR, CClass::New(metaInterface, IID_IClass, (IInterface**)&ofTheInterface));
+
+    Boolean answer = true;
+    EXPECT_EQ(NOERROR, ofTheCoclass->IsInterface(answer));
+    EXPECT_FALSE(answer) << "a coclass is not an interface";
+    EXPECT_EQ(NOERROR, ofTheInterface->IsInterface(answer));
+    EXPECT_TRUE(answer) << "an interface is";
+
+    for (Integer which = 0; which < 2; which++) {
+        AutoPtr<IClass> klass = (0 == which) ? ofTheCoclass : ofTheInterface;
+        EXPECT_EQ(NOERROR, klass->IsArray(answer));
+        EXPECT_FALSE(answer) << "which " << which;
+        EXPECT_EQ(NOERROR, klass->IsPrimitive(answer));
+        EXPECT_FALSE(answer) << "which " << which;
+    }
+}
+
+/**
+ * The interfaces a class answers are the ones its coclass serves, and every one
+ * of them is a class that says it is an interface - the invariant the FFI walks
+ * when it looks for a method on the interfaces an object could be talked to
+ * through.
+ */
+TEST(ClassTest, TestTheInterfacesOfAClassAreAllInterfaces)
+{
+    AutoPtr<IMetaCoclass> metaCoclass = MetaCoclassOfCInteger();
+    ASSERT_NE(nullptr, metaCoclass.Get());
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass));
+    ASSERT_NE(nullptr, klass.Get());
+
+    Array<IClass*>* answered = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetInterfaces(&answered));
+    ASSERT_NE(nullptr, answered);
+    Array<IClass*> interfaces = *answered;
+    delete answered;
+    ASSERT_GT(interfaces.GetLength(), 0);
+
+    Boolean foundIInteger = false;
+    for (Integer i = 0; i < interfaces.GetLength(); i++) {
+        ASSERT_NE(nullptr, interfaces[i]);
+        Boolean anInterface = false;
+        EXPECT_EQ(NOERROR, interfaces[i]->IsInterface(anInterface)) << "i " << i;
+        EXPECT_TRUE(anInterface) << "i " << i;
+
+        String name;
+        EXPECT_EQ(NOERROR, interfaces[i]->GetName(name));
+        if (strcmp(name.string(), "IInteger") == 0) {
+            foundIInteger = true;
+        }
+    }
+    EXPECT_TRUE(foundIInteger) << "the interface of the coclass is among them";
 }
