@@ -264,6 +264,26 @@ static AutoPtr<IClass> ClassOfTheCoclass()
     return klass;
 }
 
+/**
+ * The component the metadata of this test comes from, asked of a coclass
+ * rather than found by a path: what a test run from another directory would
+ * not find.
+ */
+static AutoPtr<IMetaComponent> ComponentOfTheCoclass()
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    if (FAILED(CoGetCoclassMetadata(CID_CInteger, nullptr, metaCoclass)) ||
+            metaCoclass == nullptr) {
+        return nullptr;
+    }
+
+    AutoPtr<IMetaComponent> component;
+    if (FAILED(metaCoclass->GetComponent(component))) {
+        return nullptr;
+    }
+    return component;
+}
+
 static AutoPtr<IClass> ClassOfTheInterface()
 {
     AutoPtr<IMetaCoclass> metaCoclass;
@@ -1064,8 +1084,27 @@ TEST(ClassTest, TestTheClassOfAMetadataType)
  * is found is that method - the round trip a caller that knows the name it is
  * looking for walks.
  */
+static Boolean SameTypes(
+    /* [in] */ const Array<IClass*>& one,
+    /* [in] */ const Array<IClass*>& other)
+{
+    if (one.GetLength() != other.GetLength()) {
+        return false;
+    }
+
+    for (Integer i = 0; i < one.GetLength(); i++) {
+        if (!SameClass(one[i], other[i])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 static void ExpectEveryMethodIsFoundByItsTypes(
-    /* [in] */ IClass* klass)
+    /* [in] */ IClass* klass,
+    /* [in, out] */ Integer& found,
+    /* [in, out] */ Integer& skipped)
 {
     Array<IMethod*>* held = nullptr;
     ASSERT_EQ(NOERROR, klass->GetMethods(&held));
@@ -1075,9 +1114,6 @@ static void ExpectEveryMethodIsFoundByItsTypes(
         delete held;
     }
     EXPECT_GT(methods.GetLength(), 0);
-
-    Integer found = 0;
-    Integer skipped = 0;
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         AutoPtr<IMetaMethod> metaMethod;
@@ -1108,24 +1144,44 @@ static void ExpectEveryMethodIsFoundByItsTypes(
             continue;
         }
 
-        EXPECT_TRUE(SignatureOf(asked).Equals(SignatureOf(methods[i])))
-                << name.string() << " answered with another signature";
+        /*
+         * More than one method may answer to the same name and the same types
+         * when only what they hand back differs, so what is asked is that the
+         * one answered with is of them: the same name and the same types.
+         */
+        String askedName;
+        EXPECT_EQ(NOERROR, asked->GetName(askedName));
+        EXPECT_TRUE(askedName.Equals(name))
+                << name.string() << " answered with " << askedName.string();
+
+        Array<IClass*>* askedHeld = nullptr;
+        EXPECT_EQ(NOERROR, asked->GetParameterTypes(&askedHeld));
+        Array<IClass*> askedTypes;
+        if (askedHeld != nullptr) {
+            askedTypes = *askedHeld;
+            delete askedHeld;
+        }
+        EXPECT_TRUE(SameTypes(askedTypes, types))
+                << name.string() << " answered with another set of types";
         found++;
     }
-
-    EXPECT_GT(found, 0) << "the lists answer something";
-    EXPECT_GT(skipped, 0) << "some of them take a type of another component";
 }
 
 TEST(ClassTest, TestEveryMethodIsFoundByTheTypesItTakes)
 {
+    Integer found = 0;
+    Integer skipped = 0;
+
     AutoPtr<IClass> coclass = ClassOfTheCoclass();
     ASSERT_TRUE(coclass != nullptr);
-    ExpectEveryMethodIsFoundByItsTypes(coclass);
+    ExpectEveryMethodIsFoundByItsTypes(coclass, found, skipped);
 
     AutoPtr<IClass> intf = ClassOfTheInterface();
     ASSERT_TRUE(intf != nullptr);
-    ExpectEveryMethodIsFoundByItsTypes(intf);
+    ExpectEveryMethodIsFoundByItsTypes(intf, found, skipped);
+
+    EXPECT_GT(found, 0) << "the lists answer something";
+    EXPECT_GT(skipped, 0) << "some of them take a type of another component";
 
     // and a name that is not there is refused rather than answered
     Array<IClass*> noTypes(0);
@@ -1133,6 +1189,177 @@ TEST(ClassTest, TestEveryMethodIsFoundByTheTypesItTakes)
     EXPECT_EQ(como::E_NOT_FOUND_EXCEPTION,
             intf->GetMethod(String("no such method"), noTypes, nothing));
     EXPECT_TRUE(nothing == nullptr);
+}
+
+
+/**
+ * The same round trip over every coclass of the component: what each list
+ * holds is found again by the name it answers and the types it takes. Nothing
+ * of the metadata is picked out by hand here, so an overload or a method with
+ * an odd shape anywhere in the component is walked as well.
+ */
+TEST(ClassTest, TestEveryMethodOfEveryTypeIsFoundByNameAndType)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer found = 0;
+    Integer skipped = 0;
+    Integer classes = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        String name;
+        EXPECT_EQ(NOERROR, klass->GetName(name));
+        EXPECT_FALSE(name.IsEmpty()) << "coclass " << i << " has a name";
+
+        ExpectEveryMethodIsFoundByItsTypes(klass, found, skipped);
+        classes++;
+    }
+
+    EXPECT_GT(classes, 100) << "the component has its coclasses";
+    EXPECT_GT(found, 1000) << "and their methods are found again";
+}
+
+
+/**
+ * The same over every interface of the component. An interface is where the
+ * methods of the metadata live, so this one walks the lists the coclasses are
+ * built out of rather than the ones they answer with.
+ */
+TEST(ClassTest, TestEveryMethodOfEveryInterfaceIsFoundByNameAndType)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetInterfaceNumber(interfaceNumber));
+    ASSERT_GT(interfaceNumber, 0);
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, component->GetAllInterfaces(interfaces));
+
+    Integer found = 0;
+    Integer skipped = 0;
+    Integer classes = 0;
+
+    for (Integer i = 0; i < interfaceNumber; i++) {
+        if (interfaces[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(interfaces[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        String name;
+        EXPECT_EQ(NOERROR, klass->GetName(name));
+        EXPECT_FALSE(name.IsEmpty()) << "interface " << i << " has a name";
+
+        ExpectEveryMethodIsFoundByItsTypes(klass, found, skipped);
+        classes++;
+    }
+
+    EXPECT_GT(classes, 100) << "the component has its interfaces";
+    EXPECT_GT(found, 1000) << "and their methods are found again";
+}
+
+/**
+ * And over the constructors: the types a class says it is built out of are the
+ * ones that find that constructor again.
+ */
+TEST(ClassTest, TestEveryConstructorIsFoundByTheTypesItTakes)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer found = 0;
+    Integer classes = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IConstructor*>* held = nullptr;
+        if (FAILED(klass->GetConstructors(&held))) {
+            continue;
+        }
+        Array<IConstructor*> constructors;
+        if (held != nullptr) {
+            constructors = *held;
+            delete held;
+        }
+
+        if (constructors.GetLength() > 0) {
+            classes++;
+        }
+
+        for (Integer j = 0; j < constructors.GetLength(); j++) {
+            Array<IClass*>* typesHeld = nullptr;
+            if (FAILED(constructors[j]->GetParameterTypes(&typesHeld))) {
+                continue;
+            }
+            Array<IClass*> types;
+            if (typesHeld != nullptr) {
+                types = *typesHeld;
+                delete typesHeld;
+            }
+
+            AutoPtr<IConstructor> asked;
+            ECode ec = klass->GetConstructor(types, asked);
+            EXPECT_EQ(NOERROR, ec) << "a constructor is in the list but is not found "
+                    "by the types it takes";
+            if (FAILED(ec) || asked == nullptr) {
+                continue;
+            }
+
+            Array<IClass*>* askedHeld = nullptr;
+            EXPECT_EQ(NOERROR, asked->GetParameterTypes(&askedHeld));
+            Array<IClass*> askedTypes;
+            if (askedHeld != nullptr) {
+                askedTypes = *askedHeld;
+                delete askedHeld;
+            }
+            EXPECT_TRUE(SameTypes(askedTypes, types))
+                    << "the constructor answered with another set of types";
+            found++;
+        }
+    }
+
+    EXPECT_GT(classes, 100) << "the component has its coclasses";
+    EXPECT_GT(found, 100) << "and their constructors are found again";
 }
 
 int main(int argc, char** argv)

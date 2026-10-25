@@ -1165,8 +1165,17 @@ ECode Class::GetConstructor(
 
         Array<IClass*> parameterTypes;
         Array<IClass*>* parameterTypesHeld = nullptr;
-        FAIL_RETURN(candidate->GetParameterTypes(&parameterTypesHeld));
+        ECode ecOfParameterTypes = candidate->GetParameterTypes(&parameterTypesHeld);
         if (nullptr != parameterTypesHeld) { parameterTypes = *parameterTypesHeld; delete parameterTypesHeld; }
+        /**
+         * A constructor whose parameters name a type of another component is
+         * one whose types cannot be worked out here: it is not the one asked
+         * for, and answering that the whole class has nothing to match it
+         * would hide the ones it can match.
+         */
+        if (FAILED(ecOfParameterTypes)) {
+            continue;
+        }
 
         if (NamesSameTypes(parameterTypes, types)) {
             constructor = candidate;
