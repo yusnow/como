@@ -395,15 +395,6 @@ protected:
         /* [out] */ AutoPtr<IClass>& klass);
 
     /*
-     * Tells whether the parameter types of a method are the ones the given
-     * class objects name.
-     */
-    ECode MatchesParameters(
-        /* [in] */ IMetaMethod* method,
-        /* [in] */ const Array<IClass*>& types,
-        /* [out] */ Boolean& matches);
-
-    /*
      * Appends the constants declared by an interface, and the ones of its
      * base interface, to an array of fields.
      */
