@@ -58,6 +58,11 @@ ECode StringWriter::Write(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
+    /* An array that is not there is not an array of no characters. */
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     /* Asked by what is left rather than by a sum: `off + len` overflows for the
        widest of each, and whether such a sum went negative is not a question
        that survives -O2. */
@@ -81,7 +86,22 @@ ECode StringWriter::Write(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
-    return mBuf->Append(str.Substring(off, off + len));
+    /**
+     * The window of a text is asked for the way java.io.StringWriter asks for
+     * it, which is through the appending of a CharSequence: a text that is not
+     * there is the four characters "null", and a window that is not inside
+     * that is refused rather than clamped. Clamping answered that it had been
+     * written while what was written was a part of what was asked for.
+     */
+    String text = (str.IsNull()) ? String("null") : str;
+    Integer total = text.GetLength();
+    if ((off < 0) || (off > total) || (len < 0) || (len > total - off)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (len == 0) {
+        return NOERROR;
+    }
+    return mBuf->Append(text.Substring(off, off + len));
 }
 
 ECode StringWriter::ToString(

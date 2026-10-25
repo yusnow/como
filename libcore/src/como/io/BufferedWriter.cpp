@@ -146,10 +146,20 @@ ECode BufferedWriter::Write(
     AutoLock lock(mLock);
     FAIL_RETURN(EnsureOpen());
 
+    /* As in Writer::Write(String, ...): a window that is not in the text is
+       refused rather than written short. */
+    if (str.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Integer total = str.GetLength();
+    if ((off < 0) || (off > total) || (len < 0) || (len > total - off)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     Integer b = off, t = off + len;
     while (b < t) {
         Integer d = MIN(mNChars - mNextChar, t - b);
-        str.GetChars(b, b + d, mCb, mNextChar);
+        FAIL_RETURN(str.GetChars(b, b + d, mCb, mNextChar));
         b += d;
         mNextChar += d;
         if (mNextChar >= mNChars) {

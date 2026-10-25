@@ -308,6 +308,37 @@ TEST(BufferedWriterTest, AppendsCharSequences)
     ExpectReceived(down, "abcdefbcdZnull");
 }
 
+/**
+ * A window that is not in the text is refused, and refusing it must not put
+ * anything in the buffer: what used to happen is that the characters asked for
+ * were taken one piece at a time, the piece that was not there failed silently,
+ * and the buffer kept what had been in it - which then went out as text.
+ */
+TEST(BufferedWriterTest, AWindowOutsideAStringIsRefusedAndNothingIsWritten)
+{
+    Downstream down = MakeDownstream();
+    ASSERT_TRUE(down.mSw != nullptr);
+    UnderTest under = MakeWriter(down.mWriter, 16);
+    ASSERT_FALSE(under.IsNull());
+
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abc"))));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcdef"), 2, 10));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcdef"), -1, 2));
+    // an empty window at the very end of the text is not an error
+    EXPECT_TRUE(SUCCEEDED(
+            under.mWriter->Write(String("abcdef"), 6, 0)));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
+    ExpectReceived(down, "abc");
+
+    // what is inside the text is written, after the refusal as before it
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcdef"), 1, 2)));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
+    ExpectReceived(down, "abcbc");
+}
+
+
 TEST(BufferedWriterTest, CloseFlushesAndThenRefusesWrites)
 {
     Downstream down = MakeDownstream();

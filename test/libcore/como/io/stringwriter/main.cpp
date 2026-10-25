@@ -238,29 +238,56 @@ TEST(StringWriterTest, RejectsAWindowOutsideACharacterArray)
             under.mWriter->Write(buffer, 0, -1));
     EXPECT_TRUE(Collected(under.mSw).IsEmpty());
 
+    // An array that is not there is not an array of no characters.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            under.mWriter->Write(Array<Char>(), 0, 0));
+
     // An empty window is not an error and adds nothing.
     EXPECT_TRUE(SUCCEEDED(under.mWriter->Write(buffer, 1, 0)));
     EXPECT_TRUE(Collected(under.mSw).IsEmpty());
 }
 
-TEST(StringWriterTest, ClampsAWindowOutsideAString)
+TEST(StringWriterTest, AWindowOutsideAStringIsRefused)
 {
-    // A deviation from java, which throws IndexOutOfBoundsException here: the
-    // window of a string is clamped to the characters that exist. The array
-    // based overload above does report the error.
+    /**
+     * java.io.StringWriter takes the window through append(CharSequence,from,to),
+     * so a window that is not inside the text is an IndexOutOfBoundsException
+     * and nothing is written. It used to be clamped here - a window of "abcde"
+     * from 3 of 5 characters wrote "de" and answered that it was done, which is
+     * a part of what was asked for passed off as the whole of it.
+     */
     UnderTest under = MakeWriter();
     ASSERT_FALSE(under.IsNull());
 
-    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), 3, 5)));
-    ExpectCollected(under.mSw, "de");
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcde"), 3, 5));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcde"), 6, 1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcde"), -1, 2));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcde"), 2, -1));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String("abcde"), 6, 0));
+    EXPECT_TRUE(Collected(under.mSw).IsEmpty()) << "none of them wrote anything";
 
-    // A start behind the end of the string selects nothing at all.
-    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), 6, 1)));
-    ExpectCollected(under.mSw, "de");
+    // a window that is inside it, up to the whole of it and the empty one
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), 3, 2)));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), 5, 0)));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), 0, 5)));
+    ExpectCollected(under.mSw, "deabcde");
 
-    // Neither does a negative start.
-    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String("abcde"), -1, 2)));
-    ExpectCollected(under.mSw, "de");
+    /**
+     * A text that is not there is the four characters "null", the way appending
+     * one is, and the window is taken inside those.
+     */
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String(), 0, 0)));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String(), 0, 2)));
+    ExpectCollected(under.mSw, "deabcdenu");
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            under.mWriter->Write(String(), 0, 5));
+    ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(String(), 1, 3)));
+    ExpectCollected(under.mSw, "deabcdenuull");
 }
 
 TEST(StringWriterTest, NegativeInitialSizeIsRefused)

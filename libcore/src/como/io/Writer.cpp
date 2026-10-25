@@ -84,6 +84,25 @@ ECode Writer::Write(
     /* [in] */ Integer len)
 {
     AutoLock lock(mLock);
+
+    /**
+     * A window that is not in the text is not a window of fewer characters:
+     * what is asked for is not there, and answering that it was written while
+     * what stood in the buffer goes out is the worst of the answers. The range
+     * is asked by what is left rather than by a sum, because `off + len` is
+     * over for the widest of each.
+     */
+    if (str.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Integer total = str.GetLength();
+    if ((off < 0) || (off > total) || (len < 0) || (len > total - off)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (len == 0) {
+        return NOERROR;
+    }
+
     Array<Char> buffer;
     if (len < WRITE_BUFFER_SIZE) {
         if (mWriteBuffer.IsNull()) {
@@ -97,7 +116,7 @@ ECode Writer::Write(
         if (buffer.IsNull())
             return E_OUT_OF_MEMORY_ERROR;
     }
-    str.GetChars(off, off + len, buffer, 0);
+    FAIL_RETURN(str.GetChars(off, off + len, buffer, 0));
     return Write(buffer, 0, len);
 }
 
