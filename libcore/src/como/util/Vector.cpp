@@ -734,7 +734,10 @@ ECode Vector::AddAll(
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     FAIL_RETURN(c->ToArray(&aHeld));
-    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+    if (nullptr != aHeld) {
+        a = *aHeld;
+        delete aHeld;
+    }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityHelper(mElementCount + numNew));
     mElementData.Copy(mElementCount, a, 0, numNew);
@@ -912,9 +915,11 @@ COMO_INTERFACE_IMPL_1(Vector::Itr, SyncObject, IIterator);
 
 Vector::Itr::Itr(
     /* [in] */ Vector* owner)
-    : mCursor(0), mExpectedModCount(owner->mModCount), mLimit(owner->mElementCount), mOwner(owner)
-{
-}
+    : mCursor(0)
+    , mExpectedModCount(owner->mModCount)
+    , mLimit(owner->mElementCount)
+    , mOwner(owner)
+{}
 
 ECode Vector::Itr::HasNext(
     /* [out] */ Boolean& result)
