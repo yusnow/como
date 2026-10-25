@@ -1573,6 +1573,38 @@ TEST(ParcelBoundary, AnObjectThatCannotBeReadOutOfTheParcelIsRefused)
     }
 }
 
+/**
+ * A text with a NUL in it survives the parcel: what is written is the bytes
+ * the text holds, the NUL among them, and what is read back is the same text
+ * - a length says how much there is, so where the first NUL stands says
+ * nothing about where the text ends.
+ */
+TEST(ParcelBoundary, ATextWithANulInItComesBackWhole)
+{
+    std::string raw("ab\0cd", 5);
+    String out(raw, 5);
+    ASSERT_EQ(5, out.GetByteLength());
+
+    for (RPCType type : KINDS) {
+        AutoPtr<IParcel> parcel;
+        if (! MakeParcel(type, parcel)) {
+            continue;
+        }
+
+        String in;
+        ASSERT_EQ(NOERROR, parcel->WriteString(out));
+        Rewind(parcel);
+        ASSERT_EQ(NOERROR, parcel->ReadString(in));
+        ASSERT_FALSE(in.IsNull());
+        EXPECT_EQ(5, in.GetByteLength()) << "the bytes are the ones written";
+        EXPECT_EQ(5, in.GetLength()) << "and the NUL is one of its characters";
+        ASSERT_NE(nullptr, in.string());
+        EXPECT_EQ(0, memcmp(in.string(), raw.data(), 5));
+        EXPECT_EQ((Char)0, in.GetChar(2));
+    }
+}
+
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

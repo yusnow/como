@@ -20,6 +20,8 @@
 #include "comodef.h"
 
 #include <string>
+#include <cctype>
+#include <cstring>
 
 namespace como {
 
@@ -87,6 +89,16 @@ public:
      */
     String(
         /* [in] */ const std::string& string,
+        /* [in] */ Integer byteSize);
+
+    /**
+     * A text of exactly the given bytes, the NULs among them too: what a
+     * builder hands over, and what the methods of this class build a text of a
+     * part of another one out of. The constructor that takes a C string cannot
+     * do it, because a C string stops at its first NUL.
+     */
+    static String FromBytes(
+        /* [in] */ const char* bytes,
         /* [in] */ Integer byteSize);
 
     String(
@@ -399,8 +411,19 @@ private:
         /* [in] */ const char* string,
         /* [in] */ Integer byteSize);
 
+    Integer IndexOfInternal(
+        /* [in] */ const char* string,
+        /* [in] */ Integer needleSize,
+        /* [in] */ Integer fromCharIndex) const;
+
+    Integer LastIndexOfInternal(
+        /* [in] */ const char* string,
+        /* [in] */ Integer needleSize,
+        /* [in] */ Integer fromCharIndex) const;
+
     Integer LastByteIndexOfInternal(
         /* [in] */ const char* string,
+        /* [in] */ Integer targetLength,
         /* [in] */ Integer fromByteIndex) const;
 
     char* LockBuffer(
@@ -466,7 +489,11 @@ Boolean String::IsNull() const
 
 Boolean String::IsEmpty() const
 {
-    return mString == nullptr || mString[0] == '\0';
+    // A text that begins with a NUL is a text of one U+0000, not nothing: the
+    // length is what says whether there is anything there. Looking at the first
+    // byte alone is still the quick way to answer no.
+    return (nullptr == mString) ||
+            (('\0' == mString[0]) && (0 == GetByteLength()));
 }
 
 const char* String::string() const
@@ -482,19 +509,85 @@ String::operator const char*() const
 Integer String::Compare(
     /* [in] */ const String& other) const
 {
-    return Compare(other.mString);
+    /**
+     * Both sides are read as the bytes they hold: either may have a NUL among
+     * them, and reading the other one as a C string would stop at its first.
+     */
+    if (mString == other.mString) {
+        return 0;
+    }
+    if (nullptr == mString) {
+        return -1;
+    }
+    if (nullptr == other.mString) {
+        return 1;
+    }
+
+    Integer mine = GetByteLength();
+    Integer theirs = other.GetByteLength();
+    Integer least = (mine < theirs) ? mine : theirs;
+    if (least > 0) {
+        Integer order = memcmp(mString, other.mString, (size_t)least);
+        if (order != 0) {
+            return order;
+        }
+    }
+
+    if (mine == theirs) {
+        return 0;
+    }
+    return (mine < theirs) ? -1 : 1;
 }
 
 Integer String::CompareIgnoreCase(
     /* [in] */ const String& other) const
 {
-    return CompareIgnoreCase(other.mString);
+    // As above, over the bytes of both.
+    if (mString == other.mString) {
+        return 0;
+    }
+    if (nullptr == mString) {
+        return -1;
+    }
+    if (nullptr == other.mString) {
+        return 1;
+    }
+
+    Integer mine = GetByteLength();
+    Integer theirs = other.GetByteLength();
+    Integer least = (mine < theirs) ? mine : theirs;
+    for (Integer i = 0; i < least; i++) {
+        Integer a = tolower((unsigned char)mString[i]);
+        Integer b = tolower((unsigned char)other.mString[i]);
+        if (a != b) {
+            return a - b;
+        }
+    }
+
+    if (mine == theirs) {
+        return 0;
+    }
+    return (mine < theirs) ? -1 : 1;
 }
 
 Boolean String::Equals(
     /* [in] */ const String& other) const
 {
-    return Compare(other.mString) == 0;
+    /**
+     * The bytes of both are compared, not their C strings: either may hold a
+     * NUL among them, and the text a String holds is its bytes rather than
+     * what is up to the first NUL of them.
+     */
+    if (mString == other.mString) {
+        return true;
+    }
+    if ((nullptr == mString) || (nullptr == other.mString)) {
+        return false;
+    }
+
+    Integer size = GetByteLength();
+    return (size == other.GetByteLength())
+            && (0 == memcmp(mString, other.mString, (size_t)size));
 }
 
 Boolean String::Equals(
@@ -506,7 +599,26 @@ Boolean String::Equals(
 Boolean String::EqualsIgnoreCase(
     /* [in] */ const String& other) const
 {
-    return CompareIgnoreCase(other.mString) == 0;
+    // As above: over the bytes of both, either of which may hold a NUL.
+    if (mString == other.mString) {
+        return true;
+    }
+    if ((nullptr == mString) || (nullptr == other.mString)) {
+        return false;
+    }
+
+    Integer size = GetByteLength();
+    if (size != other.GetByteLength()) {
+        return false;
+    }
+
+    for (Integer i = 0; i < size; i++) {
+        if (tolower((unsigned char)mString[i])
+                != tolower((unsigned char)other.mString[i])) {
+            return false;
+        }
+    }
+    return true;
 }
 
 Boolean String::EqualsIgnoreCase(
@@ -555,20 +667,29 @@ Integer String::IndexOf(
     /* [in] */ const String& other,
     /* [in] */ Integer fromCharIndex) const
 {
-    return IndexOf(other.string(), fromCharIndex);
+    return IndexOfInternal(
+            other.mString,
+            (nullptr == other.mString) ? 0 : other.GetByteLength(),
+            fromCharIndex);
 }
 
 Integer String::LastIndexOf(
     /* [in] */ const String& other) const
 {
-    return LastIndexOf(other.string());
+    return LastIndexOfInternal(
+            other.mString,
+            (nullptr == other.mString) ? 0 : other.GetByteLength(),
+            GetLength() - 1);
 }
 
 Integer String::LastIndexOf(
     /* [in] */ const String& other,
     /* [in] */ Integer fromCharIndex) const
 {
-    return LastIndexOf(other.string(), fromCharIndex);
+    return LastIndexOfInternal(
+            other.mString,
+            (nullptr == other.mString) ? 0 : other.GetByteLength(),
+            fromCharIndex);
 }
 
 Boolean String::StartsWith(

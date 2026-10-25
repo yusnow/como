@@ -787,7 +787,11 @@ ECode AbstractStringBuilder::Substring(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
-    str = String(mValue + byteStart, byteEnd - byteStart);
+    /**
+     * The bytes taken are handed over as they are, the NULs among them: a
+     * piece of a text that holds one holds it too.
+     */
+    str = String::FromBytes(mValue + byteStart, byteEnd - byteStart);
     return NOERROR;
 }
 
@@ -1051,7 +1055,7 @@ ECode AbstractStringBuilder::IndexOf(
      * looking for the null. Same as LastIndexOf() below, search a String
      * made of those bytes instead.
      */
-    idx = String(mValue, mByteCount).IndexOf(str, fromIndex);
+    idx = String::FromBytes(mValue, mByteCount).IndexOf(str, fromIndex);
     return NOERROR;
 }
 
@@ -1076,7 +1080,7 @@ ECode AbstractStringBuilder::LastIndexOf(
         idx = (fromIndex < 0) ? -1 : ((fromIndex > mCount) ? mCount : fromIndex);
         return NOERROR;
     }
-    idx = String(mValue, mByteCount).LastIndexOf(str, fromIndex);
+    idx = String::FromBytes(mValue, mByteCount).LastIndexOf(str, fromIndex);
     return NOERROR;
 }
 

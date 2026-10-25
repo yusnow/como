@@ -288,9 +288,159 @@ TEST(StringTest, ATextThatHoldsANulIsTakenWholeFromAStdString)
     EXPECT_EQ(4, wider.GetByteLength());
     EXPECT_EQ(3, wider.GetLength()) << "a, the NUL, and one two-byte character";
 
+    /**
+     * A text that *begins* with a NUL is a text like any other too: it is one
+     * character long, not nothing, and what is there is a U+0000.
+     */
+    std::string leadingNul("\0ab", 3);
+    String startsWithNul(leadingNul, 3);
+    EXPECT_FALSE(startsWithNul.IsEmpty()) << "one character is not nothing";
+    EXPECT_EQ(3, startsWithNul.GetByteLength());
+    EXPECT_EQ(3, startsWithNul.GetLength());
+    EXPECT_EQ((Char)0, startsWithNul.GetChar(0));
+    EXPECT_EQ((Char)U'a', startsWithNul.GetChar(1));
+
     // And a part of it is taken by the count, the same way.
     String head(raw, 3);
     EXPECT_EQ(3, head.GetByteLength());
     EXPECT_EQ(3, head.GetLength());
     EXPECT_EQ(0, memcmp(head.string(), raw.data(), 3));
 }
+
+/**
+ * A text with a NUL in it is a text like any other: the NUL is a character of
+ * it, where it is, and every question java answers about a text is answered
+ * over the characters it holds rather than up to the first NUL.
+ */
+TEST(StringTest, ATextWithANulInItIsATextLikeAnyOther)
+{
+    std::string raw("ab\0cd", 5);
+    String text(raw, 5);
+    ASSERT_EQ(5, text.GetLength());
+
+    // the character at 2 is a NUL, and it is a character
+    EXPECT_EQ((Char)0, text.GetChar(2));
+    EXPECT_EQ((Char)U'a', text.GetChar(0));
+    EXPECT_EQ((Char)U'd', text.GetChar(4));
+
+    // a part of it keeps what it holds, the NUL among it
+    String part = text.Substring(1, 4);
+    EXPECT_EQ(3, part.GetLength());
+    ASSERT_NE(nullptr, part.string());
+    EXPECT_EQ(0, memcmp(part.string(), raw.data() + 1, 3));
+
+    // finding a text or a character goes past the NUL
+    EXPECT_EQ(3, text.IndexOf(String("cd")));
+    EXPECT_EQ(2, text.IndexOf((Char)0));
+    EXPECT_EQ(3, text.LastIndexOf(String("cd")));
+    EXPECT_TRUE(text.StartsWith(String("ab")));
+    EXPECT_TRUE(text.EndsWith(String("cd")));
+    EXPECT_TRUE(text.EndsWith(String("d")));
+
+    // equality and hashing are over what it holds
+    EXPECT_TRUE(text.Equals(String(raw, 5)));
+    EXPECT_FALSE(text.Equals(String("ab")));
+    EXPECT_NE(String("ab").GetHashCode(), text.GetHashCode());
+
+    // order: it is greater than the prefix it begins with
+    EXPECT_GT(text.Compare(String("ab")), 0);
+
+    // the case of every character, the NUL among them
+    String upper = text.ToUpperCase();
+    EXPECT_EQ(5, upper.GetLength());
+    ASSERT_NE(nullptr, upper.string());
+    EXPECT_EQ(0, memcmp(upper.string(), "AB\0CD", 5));
+
+    // replacing something that comes after the NUL
+    String replaced = text.Replace(String("cd"), String("xy"));
+    EXPECT_EQ(5, replaced.GetLength());
+    ASSERT_NE(nullptr, replaced.string());
+    EXPECT_EQ(0, memcmp(replaced.string(), "ab\0xy", 5));
+}
+
+/**
+ * A text handed to a search is read by the bytes it holds rather than as a C
+ * string: a needle, a prefix, a suffix, or the other side of a comparison may
+ * have a NUL in it, and a C string stops at the first one - which answers that
+ * a text is there when it is not, and that a text ends with something it does
+ * not.
+ */
+TEST(StringTest, ATextHandedToASearchIsReadByWhatItHolds)
+{
+    std::string raw("ab\0cd", 5);
+    String text(raw, 5);
+    ASSERT_EQ(5, text.GetLength());
+
+    // the same text, made a second time, is the same text
+    String same(raw, 5);
+    EXPECT_EQ(0, text.Compare(same)) << "both hold five bytes";
+    EXPECT_EQ(0, text.CompareIgnoreCase(String(std::string("AB\0CD", 5), 5)));
+
+    // order is taken over all of both, the NUL among them
+    EXPECT_GT(text.Compare(String(raw, 4)), 0) << "one byte more than the other";
+    EXPECT_LT(text.Compare(String(std::string("ab\0ce", 5), 5)), 0);
+
+    // a needle that is there, NUL and all
+    String needle(std::string("b\0c", 3), 3);
+    EXPECT_EQ(1, text.IndexOf(needle));
+    EXPECT_TRUE(text.Contains(needle));
+    EXPECT_EQ(1, text.LastIndexOf(needle));
+
+    // a needle that is not there, though what is up to its NUL is
+    String notThere(std::string("b\0x", 3), 3);
+    EXPECT_EQ(-1, text.IndexOf(notThere)) << "the NUL is part of the needle";
+    EXPECT_FALSE(text.Contains(notThere));
+    EXPECT_EQ(-1, text.LastIndexOf(notThere));
+    EXPECT_EQ(-1, text.LastIndexOf(notThere, 4));
+
+    // a prefix, and a suffix, with a NUL in them
+    EXPECT_TRUE(text.StartsWith(String(std::string("ab\0c", 4), 4)));
+    EXPECT_FALSE(text.StartsWith(String(std::string("ab\0x", 4), 4)));
+    EXPECT_TRUE(text.EndsWith(String(std::string("\0cd", 3), 3)));
+    EXPECT_FALSE(text.EndsWith(String(std::string("\0cx", 3), 3)));
+
+    // a search that begins at a given character, read the same way
+    EXPECT_EQ(1, text.IndexOf(needle, 1));
+    EXPECT_EQ(-1, text.IndexOf(needle, 2));
+    EXPECT_EQ(1, text.LastIndexOf(needle, 4));
+}
+
+
+/**
+ * The coclass around a text answers the same way: equality and order are over
+ * the characters it holds, the NUL among them, and a piece of it keeps them.
+ */
+TEST(StringTest, AStringWithANulInItComparesAndEqualsLikeAnyOther)
+{
+    std::string raw("ab\0cd", 5);
+    AutoPtr<IString> one = NewString(String(raw, 5));
+    AutoPtr<IString> same = NewString(String(raw, 5));
+    ASSERT_NE(nullptr, one.Get());
+    ASSERT_NE(nullptr, same.Get());
+
+    Integer order = 100;
+    ASSERT_EQ(NOERROR, one->CompareTo(same.Get(), order));
+    EXPECT_EQ(0, order) << "both hold the same five characters";
+
+    AutoPtr<IString> shorter = NewString(String("ab"));
+    ASSERT_EQ(NOERROR, one->CompareTo(shorter.Get(), order));
+    EXPECT_GT(order, 0) << "what is up to the NUL is not the whole text";
+
+    Integer length = -1;
+    ASSERT_EQ(NOERROR, one->GetLength(length));
+    EXPECT_EQ(5, length);
+    Char c = U'x';
+    ASSERT_EQ(NOERROR, one->GetCharAt(2, c));
+    EXPECT_EQ((Char)0, c);
+
+    AutoPtr<ICharSequence> piece;
+    ASSERT_EQ(NOERROR, one->SubSequence(1, 4, piece));
+    ASSERT_NE(nullptr, piece.Get());
+    String pieceText;
+    ASSERT_EQ(NOERROR, piece->ToString(pieceText));
+    EXPECT_EQ(3, pieceText.GetByteLength());
+    ASSERT_NE(nullptr, pieceText.string());
+    EXPECT_EQ(0, memcmp(pieceText.string(), raw.data() + 1, 3));
+}
+
+

@@ -288,7 +288,7 @@ ECode CStringBuilder::ToString(
         return NOERROR;
     }
 
-    str = String(mValue, mByteCount);
+    str = String::FromBytes(mValue, mByteCount);
     if (str.IsNull())
         return E_OUT_OF_MEMORY_ERROR;
 

@@ -270,7 +270,11 @@ ECode CZMQParcel::ReadString(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    value = String(str, size);
+    /**
+     * The bytes are taken as they are, the NULs among them: a length says
+     * how much text there is, so a text that holds one is read back whole.
+     */
+    value = String::FromBytes(str, size);
     return NOERROR;
 }
 

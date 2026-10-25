@@ -408,7 +408,7 @@ ECode CStringBuffer::ToString(
         str = "";
         return NOERROR;
     }
-    str = String(mValue, mByteCount);
+    str = String::FromBytes(mValue, mByteCount);
     return NOERROR;
 }
 

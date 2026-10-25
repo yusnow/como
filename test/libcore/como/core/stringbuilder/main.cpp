@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 #include <initializer_list>
 #include <limits>
+#include <string>
 #include <string.h>
 
 using namespace como;
@@ -454,12 +455,9 @@ TEST(StringBuilderTest, ALengthAskedForBeyondTheTextIsFilledOutWithNothing)
      * room it did not fill: java/lang/StringBuilder.java puts a NUL in every
      * character it grew by, and they are asked for like any other character.
      *
-     * What it is when asked through ToString is another matter: COMO's own
-     * String stops counting at a NUL, so the text coming out of one of these
-     * still says five characters while the builder says six. That cannot be
-     * helped here - it is the string type, not the builder - so what is
-     * looked at below is what the builder itself answers for the character
-     * it grew by, through GetCharAt and through GetChars.
+     * And the text that comes out of it holds that NUL too: it used to stop
+     * counting at it, so ToString answered five characters while the builder
+     * answered six; a String now counts the bytes it holds, NULs among them.
      */
     EXPECT_EQ(NOERROR, sb->SetLength(6));
     EXPECT_EQ(6, LengthOf(sb));
@@ -475,6 +473,13 @@ TEST(StringBuilderTest, ALengthAskedForBeyondTheTextIsFilledOutWithNothing)
     EXPECT_EQ((Char)U'0', dst[0]);
     EXPECT_EQ((Char)U'4', dst[4]);
     EXPECT_EQ((Char)U'\0', dst[5]) << "the last one is the NUL it grew by";
+
+    // The text it hands over is six characters long, the last one that NUL.
+    String grownText = TextOf(sb);
+    EXPECT_EQ(6, grownText.GetLength()) << "the text keeps the NUL it grew by";
+    EXPECT_EQ(6, grownText.GetByteLength());
+    EXPECT_EQ((Char)U'\0', grownText.GetChar(5));
+    EXPECT_EQ((Char)U'4', grownText.GetChar(4));
 
     EXPECT_EQ(NOERROR, sb->SetLength(0));
     EXPECT_EQ(0, LengthOf(sb));
@@ -527,23 +532,17 @@ static void ExpectChars(
         Char c = (Char)0xFFFF;
         ASSERT_EQ(NOERROR, sb->GetCharAt(i, c)) << "index " << i;
         EXPECT_EQ((Integer)expected[i], (Integer)c) << "index " << i;
-        if ((0 == expected[i]) || (expectedBytes < 0)) {
-            expectedBytes = -1;  // what comes back is cut at the first NUL
-        }
-        else if (expectedBytes >= 0) {
-            expectedBytes += String::GetByteSize(expected[i]);
-        }
+        expectedBytes += String::GetByteSize(expected[i]);
     }
 
     /**
-     * A COMO String is cut at its first NUL: ToString() of a text holding one
-     * answers the bytes before it, so only those are compared.
+     * What ToString() hands over is the whole of what the builder holds: a NUL
+     * among the characters is one byte like any other, so the bytes are the
+     * sum of them.
      */
     String text;
     ASSERT_EQ(NOERROR, sb->ToString(text));
-    if (expectedBytes >= 0) {
-        ASSERT_EQ(expectedBytes, text.GetByteLength());
-    }
+    ASSERT_EQ(expectedBytes, text.GetByteLength());
 }
 
 static AutoPtr<IStringBuilder> ABuilderOf(
@@ -620,13 +619,14 @@ TEST(StringBuilderTest, NULsTheTextGrewByAreCharactersOfIt)
     ASSERT_EQ(NOERROR, sb->SetLength(4));
     ExpectChars(sb, CharsOf({ (Char)'a', (Char)'b', (Char)0, (Char)0 }));
 
-    /* The piece itself is cut at the NUL it holds (a COMO String cannot keep
-       one), but it is answered rather than refused: the characters asked for
-       are there. */
+    /* The piece holds the NULs it was taken across, like any other text. */
     String piece;
     ASSERT_EQ(NOERROR, sb->Substring(1, 4, piece));
-    ASSERT_NE(nullptr, piece.string());
-    EXPECT_EQ((Integer)'b', (Integer)piece.string()[0]);
+    EXPECT_EQ(3, piece.GetLength());
+    EXPECT_EQ(3, piece.GetByteLength());
+    EXPECT_EQ((Char)U'b', piece.GetChar(0));
+    EXPECT_EQ((Char)0, piece.GetChar(1));
+    EXPECT_EQ((Char)0, piece.GetChar(2));
 
     Array<Char> dst(2);
     dst[0] = (Char)'x';
@@ -839,4 +839,33 @@ TEST(StringBuilderTest, ATextOfNoCharactersIsFoundWhereTheSearchBegins)
     ASSERT_EQ(NOERROR, sb->LastIndexOf(String(""), -1, at));
     EXPECT_EQ(-1, at);
 }
+
+
+/**
+ * Java: a search over "ab\0cd" goes by the bytes the text holds, the NUL among
+ * them: indexOf("cd") is 3, indexOf("b\0c") is 1, and a needle whose bytes are
+ * not there is not found even when what is up to its NUL is.
+ */
+TEST(StringBuilderTest, ASearchOverTheTextGoesPastANulInIt)
+{
+    AutoPtr<IStringBuilder> sb = ABuilderOf(CharsOf({
+            (Char)'a', (Char)'b', (Char)0, (Char)'c', (Char)'d' }));
+
+    Integer at = -100;
+    ASSERT_EQ(NOERROR, sb->IndexOf(String("cd"), at));
+    EXPECT_EQ(3, at);
+
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(std::string("b\0c", 3), 3), 0, at));
+    EXPECT_EQ(1, at);
+    ASSERT_EQ(NOERROR, sb->IndexOf(String(std::string("b\0x", 3), 3), 0, at));
+    EXPECT_EQ(-1, at) << "the NUL is part of what is looked for";
+
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String("cd"), at));
+    EXPECT_EQ(3, at);
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(std::string("b\0c", 3), 3), at));
+    EXPECT_EQ(1, at);
+    ASSERT_EQ(NOERROR, sb->LastIndexOf(String(std::string("b\0x", 3), 3), at));
+    EXPECT_EQ(-1, at) << "the NUL is part of what is looked for";
+}
+
 

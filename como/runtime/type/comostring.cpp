@@ -97,6 +97,22 @@ static Integer CountCharsOf(
     return count;
 }
 
+String String::FromBytes(
+    /* [in] */ const char* bytes,
+    /* [in] */ Integer byteSize)
+{
+    if ((nullptr == bytes) || (byteSize <= 0)) {
+        return String("");
+    }
+
+    String taken;
+    taken.mString = AllocFromUTF8(bytes, (size_t)byteSize);
+    if (taken.mString != nullptr) {
+        taken.SetCharCount(CountCharsOf(taken.mString, byteSize));
+    }
+    return taken;
+}
+
 String::String(
     /* [in] */ const char* string)
     : mString(nullptr)
@@ -146,10 +162,6 @@ String::String(
      *
      * byteSize is how many bytes to take; a negative one, or one past the
      * end of the string, means every byte of it.
-     *
-     * What is still not kept: a text that *begins* with a NUL answers as an
-     * empty one (IsEmpty looks at the first byte, and GetByteLength answers
-     * nothing for it), so this is for NULs after the first character.
      */
     Integer size = (Integer)string.size();
     if ((byteSize >= 0) && (byteSize < size)) {
@@ -259,10 +271,10 @@ Integer String::GetLength() const
     Integer charCount = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         byteSize = UTF8SequenceLength(*p);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
         p += byteSize;
@@ -283,10 +295,10 @@ Integer String::GetUTF16Length(
     Integer utf16Count = 0, charCount = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((byteSize == 0) || (p + byteSize >= end)) {
+        if ((byteSize == 0) || (p + byteSize > end)) {
             break;
         }
 
@@ -304,10 +316,12 @@ Integer String::GetUTF16Length(
 
 Integer String::GetByteLength() const
 {
-    if ((nullptr == mString) || (mString[0] == '\0')) {
+    if (nullptr == mString) {
         return 0;
     }
 
+    // The length is what says whether there is anything there: a text that
+    // begins with a NUL is a text of one U+0000, not nothing.
     return (Integer)SharedBuffer::GetBufferFromData(mString)->GetSize() - 1;
 }
 
@@ -322,10 +336,10 @@ Long String::GetHashCode() const
     unsigned long long hash = 0;
 
     const char* string = mString;
-    if (nullptr != string) {
-        for ( ;  *string;  ++string) {
-            hash = hash * seed + (unsigned long long)(*string);
-        }
+    const char* end = (nullptr == string) ? nullptr : string + GetByteLength();
+    while ((nullptr != string) && (string < end)) {
+        hash = hash * seed + (unsigned long long)(*string);
+        ++string;
     }
     return (Long)hash;
 }
@@ -342,7 +356,7 @@ Char String::GetChar(
     // loop that reads every character of a long string takes time quadratic
     // in its length: a hundred thousand digits is a minute and a half.
     if (IsAllAscii()) {
-        if ((index >= GetByteLength()) || ('\0' == mString[index])) {
+        if (index >= GetByteLength()) {
             return INVALID_CHAR;
         }
         return (Char)(Byte)mString[index];
@@ -350,10 +364,10 @@ Char String::GetChar(
 
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
         if (index == 0) {
@@ -378,10 +392,10 @@ Array<Char> String::GetChars(
 
     Integer byteSize, i = 0;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((byteSize == 0) || (p + byteSize >= end)) {
+        if ((byteSize == 0) || (p + byteSize > end)) {
             break;
         }
         if (i >= start) {
@@ -409,10 +423,10 @@ ECode String::GetChars(
 
     Integer byteSize, i = 0;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
         if ((i >= srcBegin) && (i < srcEnd)) {
@@ -439,10 +453,10 @@ Array<Short> String::GetUTF16Chars(
 
     Integer byteSize, count = 0, i = 0;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
 
@@ -470,20 +484,20 @@ ECode String::GetUTF16Chars(
     /* [out] */ Array<Short>& dst,
     /* [in] */ Integer dstBegin) const
 {
-    if (srcBegin < 0 || srcEnd > GetLength() ||
-                        srcEnd < srcBegin || dst.IsNull() || dstBegin < 0 ||
-                        dstBegin > dst.GetLength() ||
-                        (srcEnd - srcBegin > dst.GetLength() - dstBegin)) {
+    if ((srcBegin < 0) || (srcEnd > GetLength()) ||
+                        (srcEnd < srcBegin) || dst.IsNull() || (dstBegin < 0) ||
+                        (dstBegin > dst.GetLength()) ||
+                        ((srcEnd - srcBegin) > (dst.GetLength() - dstBegin))) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     // dstBegin is where in dst the characters are asked to go
     Integer byteSize, count = 0, i = dstBegin;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
 
@@ -519,11 +533,25 @@ Integer String::Compare(
     if (nullptr == string) {
         return 1;
     }
-    if (('\0' == mString[0]) && ('\0' == string[0])) {
-        return 0;
+    /**
+     * The comparison is over the bytes this text holds, and they may have a NUL
+     * among them: strcmp would stop at the first one. The other side is a C
+     * string, so its length is its strlen.
+     */
+    Integer mine = GetByteLength();
+    Integer theirs = (Integer)strlen(string);
+    Integer least = (mine < theirs) ? mine : theirs;
+    if (least > 0) {
+        Integer order = memcmp(mString, string, (size_t)least);
+        if (order != 0) {
+            return order;
+        }
     }
 
-    return strcmp(mString, string);
+    if (mine == theirs) {
+        return 0;
+    }
+    return (mine < theirs) ? -1 : 1;
 }
 
 Integer String::CompareIgnoreCase(
@@ -538,11 +566,23 @@ Integer String::CompareIgnoreCase(
     if (nullptr == string) {
         return 1;
     }
-    if (('\0' == mString[0]) && ('\0' == string[0])) {
-        return 0;
+    // As above: the bytes are walked here rather than given to strcasecmp,
+    // which stops at a NUL.
+    Integer mine = GetByteLength();
+    Integer theirs = (Integer)strlen(string);
+    Integer least = (mine < theirs) ? mine : theirs;
+    for (Integer i = 0; i < least; i++) {
+        Integer a = tolower((unsigned char)mString[i]);
+        Integer b = tolower((unsigned char)string[i]);
+        if (a != b) {
+            return a - b;
+        }
     }
 
-    return strcasecmp(mString, string);
+    if (mine == theirs) {
+        return 0;
+    }
+    return (mine < theirs) ? -1 : 1;
 }
 
 Boolean String::RegionMatches(
@@ -620,14 +660,14 @@ String String::Substring(
     Integer charCount = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
+    const char* end = mString + GetByteLength();
     const char* p1 = p;
     // Where the text ends if the end index is never reached, which is what
     // an end index past the last character means.
     const char* p2 = mString + GetByteLength();
-    while (('\0' != *p) && (p < end)) {
+    while (p < end) {
         byteSize = UTF8SequenceLength(*p);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
 
@@ -648,7 +688,7 @@ String String::Substring(
         charCount++;
     }
 
-    return String(p1, p2 - p1);
+    return FromBytes(p1, (Integer)(p2 - p1));
 }
 
 Integer String::IndexOf(
@@ -661,10 +701,10 @@ Integer String::IndexOf(
 
     Integer byteSize, i = 0;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         Char unicode = GetCharInternal(p, &byteSize);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
 
@@ -683,33 +723,60 @@ Integer String::IndexOf(
     /* [in] */ const char* string,
     /* [in] */ Integer fromCharIndex) const
 {
-    if (IsEmpty() || (nullptr == string) || (string[0] == '\0')) {
+    return IndexOfInternal(
+            string, (nullptr == string) ? 0 : (Integer)strlen(string),
+            fromCharIndex);
+}
+
+Integer String::IndexOfInternal(
+    /* [in] */ const char* string,
+    /* [in] */ Integer needleSize,
+    /* [in] */ Integer fromCharIndex) const
+{
+    if (IsEmpty() || (nullptr == string) || (needleSize <= 0)) {
         return -1;
     }
 
+    /**
+     * The text this one holds may have a NUL among its bytes, and strstr would
+     * stop there: the needle is looked for by the bytes instead, and how many
+     * bytes it is comes from the caller - a text of its own counts them, a C
+     * string has its strlen. What is answered is the index of the character
+     * the match starts at.
+     */
     Integer i = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    const char* psub = nullptr;
-    while (('\0' != *p) && (p < end)) {
-        byteSize = UTF8SequenceLength(*p);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
-            break;
-        }
+    const char* end = mString + GetByteLength();
 
-        if (i >= fromCharIndex && psub == nullptr) {
-            psub = strstr(p, string);
-            if (psub == nullptr) {
-                return -1;
-            }
-        }
-        if (p == psub) {
-            return i;
+    // first to the character fromCharIndex starts at
+    while ((p < end) && (i < fromCharIndex)) {
+        byteSize = UTF8SequenceLength(*p);
+        if ((0 == byteSize) || (p + byteSize > end)) {
+            return -1;
         }
         p += byteSize;
         i++;
     }
+
+    for (const char* q = p; (q + needleSize) <= end; q++) {
+        if (0 != memcmp(q, string, (size_t)needleSize)) {
+            continue;
+        }
+
+        Integer index = i;
+        const char* at = p;
+        while (at < q) {
+            byteSize = UTF8SequenceLength(*at);
+            if ((0 == byteSize) || (at + byteSize > q)) {
+                break;
+            }
+            at += byteSize;
+            index++;
+        }
+        return index;
+    }
+
     return -1;
 }
 
@@ -741,7 +808,8 @@ Integer String::LastIndexOf(
         return -1;
     }
 
-    Integer byteIndex = LastByteIndexOfInternal(string, GetByteLength() - 1);
+    Integer byteIndex = LastByteIndexOfInternal(
+            string, (Integer)strlen(string), GetByteLength() - 1);
     return ToCharIndex(byteIndex);
 }
 
@@ -749,7 +817,17 @@ Integer String::LastIndexOf(
     /* [in] */ const char* string,
     /* [in] */ Integer fromCharIndex) const
 {
-    if ((string == nullptr) || (string[0] == '\0')) {
+    return LastIndexOfInternal(
+            string, (nullptr == string) ? 0 : (Integer)strlen(string),
+            fromCharIndex);
+}
+
+Integer String::LastIndexOfInternal(
+    /* [in] */ const char* string,
+    /* [in] */ Integer needleSize,
+    /* [in] */ Integer fromCharIndex) const
+{
+    if ((string == nullptr) || (needleSize <= 0) || (nullptr == mString)) {
         return -1;
     }
 
@@ -771,7 +849,8 @@ Integer String::LastIndexOf(
     // The text is matched backwards from `fromByteIndex`: it is the greatest
     // index of the first byte of the text, so that the text found is the one
     // that starts at or before `fromCharIndex`.
-    Integer byteIndex = LastByteIndexOfInternal(string, fromByteIndex);
+    Integer byteIndex = LastByteIndexOfInternal(
+            string, needleSize, fromByteIndex);
     return ToCharIndex(byteIndex);
 }
 
@@ -981,18 +1060,18 @@ String String::ToLowerCase() const
     String lowerStr(nullptr);
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
+    const char* end = mString + GetByteLength();
     char* dst = nullptr;
-    while (('\0' != *p) && (p < end)) {
+    while (p < end) {
         Char c = GetCharInternal(p, &byteSize);
-        if (byteSize == 0 || p + byteSize >= end) {
+        if (byteSize == 0 || p + byteSize > end) {
             break;
         }
 
         Char l = u_tolower(c);
         if (l != c) {
             if (lowerStr.IsNull()) {
-                lowerStr = String(mString, GetByteLength());
+                lowerStr = FromBytes(mString, GetByteLength());
                 dst = const_cast<char*>(lowerStr.string());
             }
             WriteUTF8Bytes(dst + (p - mString), l, byteSize);
@@ -1013,18 +1092,18 @@ String String::ToUpperCase() const
     String upperStr(nullptr);
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
+    const char* end = mString + GetByteLength();
     char* dst = nullptr;
-    while (('\0' != *p) && (p < end)) {
+    while (p < end) {
         Char c = GetCharInternal(p, &byteSize);
-        if (byteSize == 0 || p + byteSize >= end) {
+        if (byteSize == 0 || p + byteSize > end) {
             break;
         }
 
         Char l = u_toupper(c);
         if (l != c) {
             if (upperStr.IsNull()) {
-                upperStr = String(mString, GetByteLength());
+                upperStr = FromBytes(mString, GetByteLength());
                 dst = const_cast<char*>(upperStr.string());
             }
             WriteUTF8Bytes(dst + (p - mString), l, byteSize);
@@ -1067,17 +1146,31 @@ String String::Replace(
         return *this;
     }
 
-    char* index = strstr(mString, target);
+    /**
+     * The text this one holds may have a NUL among its bytes, and strstr would
+     * stop there: the target is looked for by the bytes instead, and the walk
+     * runs to the byte length rather than to a NUL.
+     */
+    Integer sourceSize = GetByteLength();
+    Integer step = (Integer)strlen(target);
+    Integer replacementSize = (Integer)strlen(replacement);
+    const char* end = mString + sourceSize;
+
+    const char* index = nullptr;
+    for (const char* q = mString; (q + step) <= end; q++) {
+        if (0 == memcmp(q, target, (size_t)step)) {
+            index = q;
+            break;
+        }
+    }
     if (nullptr == index) {
         return *this;
     }
 
     String newStr(nullptr);
-    char* p = mString;
-    Integer step = strlen(target);
-    Integer replacementSize = strlen(replacement);
+    const char* p = mString;
     while (index != nullptr) {
-        ECode ec = newStr.AppendBytes(p, index - p);
+        ECode ec = newStr.AppendBytes(p, (Integer)(index - p));
         if (FAILED(ec)) {
             return *this;
         }
@@ -1088,11 +1181,17 @@ String String::Replace(
         }
 
         p = index + step;
-        index = strstr(p, target);
+        index = nullptr;
+        for (const char* q = p; (q + step) <= end; q++) {
+            if (0 == memcmp(q, target, (size_t)step)) {
+                index = q;
+                break;
+            }
+        }
     }
 
-    if (*p != '\0') {
-        newStr.AppendBytes(p, strlen(p));
+    if (p < end) {
+        newStr.AppendBytes(p, (Integer)(end - p));
     }
 
     return newStr;
@@ -1106,8 +1205,9 @@ String String::Trim() const
 
     Integer byteSize = GetByteLength();
 
+    const char* limit = mString + byteSize;
     const char* start = mString;
-    while (*start && isspace(*start)) {
+    while ((start < limit) && isspace(static_cast<unsigned char>(*start))) {
         ++start;
     }
     // Nothing left of it is not a string that is not there: it is a string
@@ -1118,13 +1218,13 @@ String String::Trim() const
     }
 
     const char* end = mString + byteSize - 1;
-    while (isspace(*end) && end >= mString) {
+    while ((end >= mString) && isspace(static_cast<unsigned char>(*end))) {
         --end;
     }
     if (end < mString) {
         return String("");
     }
-    return String(start, end - start + 1);
+    return FromBytes(start, (Integer)(end - start + 1));
 }
 
 String String::TrimStart() const
@@ -1135,8 +1235,9 @@ String String::TrimStart() const
 
     Integer byteSize = GetByteLength();
 
+    const char* limit = mString + byteSize;
     const char* start = mString;
-    while (*start && isspace(*start)) {
+    while ((start < limit) && isspace(static_cast<unsigned char>(*start))) {
         ++start;
     }
 
@@ -1144,7 +1245,7 @@ String String::TrimStart() const
         return String("");
     }
 
-    return String(start, mString + byteSize - start);
+    return FromBytes(start, (Integer)(byteSize - (start - mString)));
 }
 
 String String::TrimEnd() const
@@ -1174,7 +1275,7 @@ String String::TrimEnd() const
         return String("");
     }
 
-    return String(mString, end - mString + 1);
+    return FromBytes(mString, (Integer)(end - mString + 1));
 }
 
 Integer String::ToByteIndex(
@@ -1188,10 +1289,10 @@ Integer String::ToByteIndex(
     Integer charCount = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         byteSize = UTF8SequenceLength(*p);
-        if ((0 == byteSize) || (p + byteSize >= end)) {
+        if ((0 == byteSize) || (p + byteSize > end)) {
             break;
         }
         if (charCount == charIndex) {
@@ -1218,10 +1319,10 @@ Integer String::ToCharIndex(
     Integer charIndex = 0;
     Integer byteSize;
     const char* p = mString;
-    const char* end = mString + GetByteLength() + 1;
-    while (('\0' != *p) && (p < end)) {
+    const char* end = mString + GetByteLength();
+    while (p < end) {
         byteSize = UTF8SequenceLength(*p);
-        if ((0 == byteSize) || ((p + byteSize) >= end)) {
+        if ((0 == byteSize) || ((p + byteSize) > end)) {
             break;
         }
         if ((byteIndex >= p - mString) && (byteIndex < (p - mString + byteSize))) {
@@ -1386,11 +1487,15 @@ ECode String::AppendBytes(
 
 Integer String::LastByteIndexOfInternal(
     /* [in] */ const char* string,
+    /* [in] */ Integer targetLength,
     /* [in] */ Integer fromByteIndex) const
 {
+    if ((string == nullptr) || (targetLength <= 0) || (nullptr == mString)) {
+        return -1;
+    }
+
     Integer fromIndex = fromByteIndex;
     Integer sourceLength = GetByteLength();
-    Integer targetLength = strlen(string);
     Integer rightIndex = sourceLength - targetLength;
     if (fromIndex > rightIndex) {
         fromIndex = rightIndex;
