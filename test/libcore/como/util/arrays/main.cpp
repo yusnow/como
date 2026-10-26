@@ -17,6 +17,8 @@
 #include "como/core/CoreUtils.h"
 #include "como/util/Arrays.h"
 #include "como/util/Collections.h"
+#include "como.util.IIterator.h"
+#include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
 #include <climits>
@@ -665,4 +667,409 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+
+//---- What java answers to a scripted run over a list made of an array ----
+
+using como::util::IIterator;
+
+/** The name java gives to what a call was refused with. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_UNSUPPORTED_OPERATION_EXCEPTION) {
+        return String("UnsupportedOperationException");
+    }
+    if (ec == como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("ArrayIndexOutOfBoundsException");
+    }
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("IndexOutOfBoundsException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    if (ec == como::core::E_ILLEGAL_STATE_EXCEPTION) {
+        return String("IllegalStateException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendAnswer(
+    /* [in, out] */ String& out,
+    /* [in] */ const String& answer)
+{
+    if (out.GetLength() > 0) {
+        out += String("|");
+    }
+    out += answer;
+}
+
+static void AppendDone(
+    /* [in, out] */ String& out)
+{
+    AppendAnswer(out, String("-"));
+}
+
+static void AppendWhether(
+    /* [in, out] */ String& out,
+    /* [in] */ Boolean value)
+{
+    AppendAnswer(out, value ? String("true") : String("false"));
+}
+
+static void AppendNumber(
+    /* [in, out] */ String& out,
+    /* [in] */ Integer value)
+{
+    AppendAnswer(out, String::Format("%d", value));
+}
+
+/** What one element says of itself, or ~ when there is none. */
+static String TextOf(
+    /* [in] */ IInterface* obj)
+{
+    return (nullptr == obj) ? String("~") : Object::ToString(obj);
+}
+
+/** A value written as a number, or ~ for the one that is not there. */
+static AutoPtr<IInterface> BoxedIn(
+    /* [in] */ const String& token)
+{
+    if (token.Equals("~")) {
+        return nullptr;
+    }
+    return CoreUtils::Box(atoi(token.string()));
+}
+
+/** Everything the array holds, in the order it holds it. */
+static String JoinedArray(
+    /* [in] */ const Array<IInterface*>& all)
+{
+    String seen("");
+    for (Long i = 0;  i < all.GetLength();  i++) {
+        if (seen.GetLength() > 0) {
+            seen += String(".");
+        }
+        seen += TextOf(all[i]);
+    }
+    return (seen.GetLength() == 0) ? String("-") : seen;
+}
+
+/** Everything a walk over the list hands over. */
+static String JoinedWalk(
+    /* [in] */ IIterator* it)
+{
+    String seen("");
+    for (;;) {
+        AutoPtr<IInterface> one;
+        if (FAILED(it->Next(one))) {
+            break;
+        }
+        if (seen.GetLength() > 0) {
+            seen += String(".");
+        }
+        seen += TextOf(one);
+    }
+    return (seen.GetLength() == 0) ? String("-") : seen;
+}
+
+/**
+ * One scripted run over a list made of an array, answered the way the java
+ * probe answers it.
+ */
+static String AskOfAListMadeOfAnArray(
+    /* [in] */ const char* row)
+{
+    Array<IInterface*> array;
+    AutoPtr<IList> list;
+    AutoPtr<IList> window;
+    AutoPtr<IIterator> it;
+    String out;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("a")) {
+            std::vector<String> values;
+            if (rest.GetLength() > 0) {
+                Integer at = 0;
+                for (;;) {
+                    Integer comma = rest.IndexOf(",", at);
+                    if (comma < 0) {
+                        values.push_back(rest.Substring(at, rest.GetLength()));
+                        break;
+                    }
+                    values.push_back(rest.Substring(at, comma));
+                    at = comma + 1;
+                }
+            }
+            array = Array<IInterface*>((Long)values.size());
+            for (size_t i = 0;  i < values.size();  i++) {
+                array.Set((Long)i, BoxedIn(values[i]).Get());
+            }
+            list = nullptr;
+            window = nullptr;
+            it = nullptr;
+            ECode ec = Arrays::AsList(array, &list);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+            continue;
+        }
+        if (op.Equals("arr")) {
+            AppendAnswer(out, JoinedArray(array));
+            continue;
+        }
+
+        if (nullptr == list.Get()) {
+            AppendAnswer(out, String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("gt")) {
+            AutoPtr<IInterface> one;
+            ECode ec = list->Get(atoi(rest.string()), one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : TextOf(one));
+        }
+        else if (op.Equals("st")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> one = BoxedIn(rest.Substring(comma + 1, rest.GetLength()));
+            IInterface* prev = nullptr;
+            ECode ec = list->Set(atoi(rest.Substring(0, comma).string()), one, &prev);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendAnswer(out, TextOf(prev));
+            }
+            if (nullptr != prev) {
+                prev->Release();
+            }
+        }
+        else if (op.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = list->GetSize(size);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendNumber(out, size);
+            }
+        }
+        else if (op.Equals("ie")) {
+            Boolean empty = false;
+            ECode ec = list->IsEmpty(empty);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendWhether(out, empty);
+            }
+        }
+        else if (op.Equals("add")) {
+            Boolean changed = false;
+            ECode ec = list->Add(BoxedIn(rest), &changed);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendWhether(out, changed);
+            }
+        }
+        else if (op.Equals("adi")) {
+            Integer comma = rest.IndexOf(",");
+            ECode ec = list->Add(atoi(rest.Substring(0, comma).string()),
+                    BoxedIn(rest.Substring(comma + 1, rest.GetLength())));
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendDone(out);
+            }
+        }
+        else if (op.Equals("rm")) {
+            Boolean changed = false;
+            ECode ec = list->Remove(BoxedIn(rest), &changed);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendWhether(out, changed);
+            }
+        }
+        else if (op.Equals("rmi")) {
+            IInterface* taken = nullptr;
+            ECode ec = list->Remove(atoi(rest.string()), &taken);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendAnswer(out, TextOf(taken));
+            }
+            if (nullptr != taken) {
+                taken->Release();
+            }
+        }
+        else if (op.Equals("cl")) {
+            ECode ec = list->Clear();
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+        }
+        else if (op.Equals("ct")) {
+            Boolean held = false;
+            ECode ec = list->Contains(BoxedIn(rest), held);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendWhether(out, held);
+            }
+        }
+        else if (op.Equals("io")) {
+            Integer index = -1;
+            ECode ec = list->IndexOf(BoxedIn(rest), index);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendNumber(out, index);
+            }
+        }
+        else if (op.Equals("ta")) {
+            Array<IInterface*>* held = nullptr;
+            ECode ec = list->ToArray(&held);
+            if (FAILED(ec) || (nullptr == held)) {
+                if (nullptr != held) {
+                    delete held;
+                }
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendAnswer(out, JoinedArray(*held));
+                delete held;
+            }
+        }
+        else if (op.Equals("str")) {
+            String text;
+            ECode ec = IObject::Probe(list.Get())->ToString(text);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec) : text);
+        }
+        else if (op.Equals("lk")) {
+            it = nullptr;
+            ECode ec = list->GetIterator(it);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+        }
+        else if (op.Equals("in")) {
+            AutoPtr<IInterface> one;
+            ECode ec = it->Next(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : TextOf(one));
+        }
+        else if (op.Equals("ih")) {
+            Boolean hasNext = false;
+            ECode ec = it->HasNext(hasNext);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendWhether(out, hasNext);
+            }
+        }
+        else if (op.Equals("ir")) {
+            ECode ec = it->Remove();
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+        }
+        else if (op.Equals("sub")) {
+            Integer comma = rest.IndexOf(",");
+            window = nullptr;
+            ECode ec = list->SubList(atoi(rest.Substring(0, comma).string()),
+                    atoi(rest.Substring(comma + 1, rest.GetLength()).string()), window);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+        }
+        else if (op.Equals("sset")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> one = BoxedIn(rest.Substring(comma + 1, rest.GetLength()));
+            ECode ec = (nullptr == window.Get())
+                    ? como::core::E_NULL_POINTER_EXCEPTION
+                    : window->Set(atoi(rest.Substring(0, comma).string()), one, nullptr);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+        }
+        else {
+            AppendAnswer(out, String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfAListMadeOfAnArray {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAListMadeOfAnArray
+        JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[] = {
+    { "a:1,2,3;sz;ie;str;ta;gt:0;gt:2;gt:3;gt:-1", "-|3|false|[1, 2, 3]|1.2.3|1|3|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException" },
+    { "a;sz;ie;str;ta;gt:0", "-|0|true|[]|-|!ArrayIndexOutOfBoundsException" },
+    { "a:1,2,3;st:1,9;st:0,7;arr;str", "-|2|1|7.9.3|[7, 9, 3]" },
+    { "a:1,2,3;st:3,9;st:-1,9;arr", "-|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException|1.2.3" },
+    { "a:1,2,3;add:4;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;adi:0,4;sz;arr", "-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;rm:2;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;rmi:1;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;cl;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;ct:2;ct:9;ct:~;io:2;io:9;io:~", "-|true|false|false|1|-1|-1" },
+    { "a:1,2,1;io:1;ct:1", "-|0|true" },
+    { "a:1,2,3;str;ta", "-|[1, 2, 3]|1.2.3" },
+    { "a:1,2,3;lk;ih;in;ih;in;ir;sz;arr;str", "-|-|true|1|true|2|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;lk;ir;sz;arr", "-|-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;lk;in;in;in;in;sz", "-|-|1|2|3|!NoSuchElementException|3" },
+    { "a:1,2,3;sub:1,3;sset:0,9;arr;str", "-|-|-|1.9.3|[1, 9, 3]" },
+    { "a:1,2,3;sub:1,3;sset:2,9;arr", "-|-|!IndexOutOfBoundsException|1.2.3" },
+    { "a:1,2,3;sub:2,1;arr", "-|!IllegalArgumentException|1.2.3" },
+    { "a:1,2,3;sub:0,3;sz", "-|-|3" },
+    { "a:1,2,3;ta;arr", "-|1.2.3|1.2.3" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_LIST_MADE_OF_AN_ARRAY \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY) / \
+               sizeof(JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[0])))
+
+
+TEST(ArraysTest, WhatJavaAnswersToEachOfTheseRunsOverAListMadeOfAnArray)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_A_LIST_MADE_OF_AN_ARRAY;  i++) {
+        String got = AskOfAListMadeOfAnArray(
+                JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[i].spec;
+    }
 }

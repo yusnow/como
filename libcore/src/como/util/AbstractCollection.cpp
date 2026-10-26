@@ -258,7 +258,12 @@ ECode AbstractCollection::Remove(
             AutoPtr<IInterface> e;
             it->Next(e);
             if (nullptr == e) {
-                it->Remove();
+                /**
+                 * A walk that will not take the element out refuses the whole
+                 * call, rather than answering as if it had: java asks the walk
+                 * to remove it too, and what that answers comes out of here.
+                 */
+                FAIL_RETURN(it->Remove());
                 if (nullptr != changed)
                     *changed = true;
                 return NOERROR;
@@ -270,7 +275,7 @@ ECode AbstractCollection::Remove(
             AutoPtr<IInterface> e;
             it->Next(e);
             if (Object::Equals(obj, e)) {
-                it->Remove();
+                FAIL_RETURN(it->Remove());
                 if (nullptr != changed)
                     *changed = true;
                 return NOERROR;
@@ -397,7 +402,12 @@ ECode AbstractCollection::Clear()
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
         it->Next(e);
-        it->Remove();
+        /**
+         * A list that will not have its elements taken out does not clear
+         * itself: java's own clear asks the walk to remove each of them, and
+         * what that refuses is the answer of the call.
+         */
+        FAIL_RETURN(it->Remove());
     }
     return NOERROR;
 }

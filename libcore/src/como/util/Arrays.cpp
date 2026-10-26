@@ -31,6 +31,8 @@ using como::io::IID_ISerializable;
 using como::io::ISerializable;
 using como::util::IID_IRandomAccess;
 using como::util::IRandomAccess;
+using como::util::IIterator;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 
 namespace como {
 namespace util {
@@ -581,6 +583,62 @@ ECode Arrays::CopyOf(
     return NOERROR;
 }
 
+/**
+ * The walk over a list made of an array: java gives that list a walk of its
+ * own, which hands the elements over and refuses to take any of them out -
+ * even before the first one is asked for, where the walk of a list that has
+ * elements to remove answers an illegal state instead.
+ */
+class ArraysArrayIterator
+    : public LightRefBase
+    , public IIterator
+{
+public:
+    ArraysArrayIterator(
+        /* [in] */ const Array<IInterface*>& array)
+        : mA(array)
+    {}
+
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override;
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override;
+
+    ECode Remove() override;
+
+private:
+    Array<IInterface*> mA;
+    Long mAt = 0;
+};
+
+COMO_INTERFACE_IMPL_LIGHT_1(ArraysArrayIterator, LightRefBase, IIterator);
+
+ECode ArraysArrayIterator::HasNext(
+    /* [out] */ Boolean& result)
+{
+    result = (mAt < mA.GetLength());
+    return NOERROR;
+}
+
+ECode ArraysArrayIterator::Next(
+    /* [out] */ AutoPtr<IInterface>& object)
+{
+    if (mAt >= mA.GetLength()) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    object = mA[mAt++];
+    return NOERROR;
+}
+
+ECode ArraysArrayIterator::Remove()
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
 class ArraysArrayList : public AbstractList, public IRandomAccess, public ISerializable {
 public:
     ArraysArrayList(
@@ -617,6 +675,9 @@ public:
     ECode Contains(
         /* [in] */ IInterface* obj,
         /* [out] */ Boolean& result) override;
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override;
 
 private:
     Array<IInterface*> mA;
@@ -691,6 +752,17 @@ ECode ArraysArrayList::Set(
         REFCOUNT_ADD(*prevObj);
     }
     mA.Set(index, obj);
+    return NOERROR;
+}
+
+ECode ArraysArrayList::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    it = new ArraysArrayIterator(mA);
+    if (nullptr == it.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     return NOERROR;
 }
 

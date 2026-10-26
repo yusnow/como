@@ -243,8 +243,10 @@ ECode AbstractList::Clear()
 {
     Integer size;
     GetSize(size);
-    RemoveRange(0, size);
-    return NOERROR;
+
+    // What taking them all out answered is the answer of the call: a list
+    // that will not have its elements taken out does not clear itself.
+    return RemoveRange(0, size);
 }
 
 ECode AbstractList::AddAll(
@@ -385,8 +387,9 @@ ECode AbstractList::RemoveRange(
 
     for (Integer i = 0, n = toIndex - fromIndex; i < n; i++) {
         AutoPtr<IInterface> e;
-        it->Next(e);
-        it->Remove();
+        FAIL_RETURN(it->Next(e));
+        // The same as clear(): what the walk refuses is the answer.
+        FAIL_RETURN(it->Remove());
     }
     return NOERROR;
 }
@@ -507,8 +510,23 @@ ECode AbstractList::Itr::Remove()
     FAIL_RETURN(CheckForComodification());
 
     ECode ec = mOwner->Remove(mLastRet);
-    if (FAILED(ec)) {
+    /**
+     * java turns one answer into ConcurrentModificationException: the index it
+     * remembers is not one any more, which is what a list changed behind the
+     * walk hands back. Anything else - a list that does not take its elements
+     * out, for one - is answered as it came.
+     */
+    if ((ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) ||
+        (ec == como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION)) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+    if (FAILED(ec)) {
+        /**
+         * Asked apart from FAIL_RETURN: that macro declares a variable of
+         * its own and calls it ec, so handing it one named ec initialises
+         * the new one from itself and answers nothing at all.
+         */
+        return ec;
     }
     if (mLastRet < mCursor) {
         mCursor--;
@@ -623,14 +641,21 @@ ECode Sublist::Constructor(
 {
     Integer size;
     /**
-     * Either end of the part that is asked for has to be a place of the
-     * list, and the beginning of it not behind its end: any of the three
-     * that is not is an index that is out of the list, which is what the
-     * contract says it is answered as.
+     * Either end of the part that is asked for has to be a place of the list;
+     * a beginning that is behind its end is a different mistake, and java
+     * answers it differently, so the two are asked apart.
      */
-    if (fromIndex < 0 || (list->GetSize(size), toIndex > size) || (fromIndex > toIndex)) {
-        Logger::E("SubList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
+    if (fromIndex < 0) {
+        Logger::E("SubList", "fromIndex: %d", fromIndex);
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if ((list->GetSize(size), toIndex > size)) {
+        Logger::E("SubList", "toIndex: %d, size: %d", toIndex, size);
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (fromIndex > toIndex) {
+        Logger::E("SubList", "fromIndex: %d, toIndex: %d", fromIndex, toIndex);
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     mL = list;
