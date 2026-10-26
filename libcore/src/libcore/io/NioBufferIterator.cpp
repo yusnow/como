@@ -32,20 +32,43 @@ ECode NioBufferIterator::Constructor(
     /* [in] */ Integer length,
     /* [in] */ Boolean swap)
 {
-    mFile = file;
-    mAddress = address;
+    /**
+     * Every reading asks the file whether it has been closed, so a reading
+     * over a file that is not there is one nobody can make: it was taken in
+     * all the same, and the first ReadByte went looking for that file and
+     * faulted, taking the process with it. What Java answers from such a read
+     * is NullPointerException, there being no object to ask; here the call is
+     * answered instead of the reading, and the object is left as it was.
+     */
+    if (nullptr == file) {
+        Logger::E("NioBufferIterator", "file is null");
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    /**
+     * A reading is one over bytes the body keeps alive while the reading goes
+     * on, so there is no reading to be made over a body that has gone back to
+     * the system: it keeps nothing alive. Java's NioBufferIterator asks the
+     * body this before it asks anything else, and answers IllegalStateException
+     * when it has gone; here the call is answered instead of the reading, which
+     * is what every later question about the reading would have answered one at
+     * a time.
+     */
+    FAIL_RETURN(MemoryMappedFile::From(file)->CheckNotClosed());
 
     if (length < 0) {
         Logger::E("NioBufferIterator", "length < 0");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     constexpr Long MAX_VALID_ADDRESS = -1;
-    if (mAddress > (HANDLE)(MAX_VALID_ADDRESS - length)) {
+    if (address > (HANDLE)(MAX_VALID_ADDRESS - length)) {
         Logger::E("NioBufferIterator", "length %d would overflow 64-bit address space", length);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    mLength = length;
 
+    mFile = file;
+    mAddress = address;
+    mLength = length;
     mSwap = swap;
     return NOERROR;
 }

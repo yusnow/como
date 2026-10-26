@@ -43,11 +43,20 @@ ECode MemoryMappedFile::Constructor(
     /* [in] */ HANDLE address,
     /* [in] */ Long size)
 {
-    mAddress = address;
+    /**
+     * What a body of bytes is, is settled when it is made, and a call that says
+     * it is some other number of bytes is refused. The body is asked that first
+     * and is only then given what it was made of, so that a refused call leaves
+     * it as it was: a caller may be holding a reading over it, and a body that
+     * had come to begin somewhere else would have that reading answering the
+     * bytes of another body while still saying it holds the ones it was made
+     * over.
+     */
     if (size < 0 || size > IInteger::MAX_VALUE) {
         Logger::E("MemoryMappedFile", "Unsupported file size=%lld", size);
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    mAddress = address;
     mSize = size;
     return NOERROR;
 }
