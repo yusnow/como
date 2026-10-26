@@ -1634,6 +1634,33 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.39 只读单子：问一个不存在的窗口答「办成了」，问它的走法一律被拒（已修，2026-10-26）
+
+`Collections.unmodifiableList(...)` 交出的那张单子上有两处，都与「把底下那个的回答丢了」同族：
+
+1. **问一个不存在的窗口**（`subList(2,1)`、`subList(-1,2)`、`subList(0,9)`）：
+   `UnmodifiableList::SubList` 与 `UnmodifiableRandomAccessList::SubList` 都是
+   `mList->SubList(...); subList = new Unmodifiable...List(sub); return NOERROR;` —— 底下拒绝时
+   `sub` 留在空，于是**答 NOERROR 并把「空」包成一张只读窗口交出去**。改前实测：`subList(2,1)`
+   答 NOERROR，接着问这张窗口的大小就**段错误**（`mList` 是空指针）。java 答 IllegalArgumentException /
+   IndexOutOfBoundsException，不会有窗口。改法：`FAIL_RETURN(mList->SubList(...))`。
+
+2. **问它的 listIterator 一律被拒**：`UnmodifiableList::GetListIterator(index, it)` 开头有一句
+   `VALIDATE_NOT_NULL(it)`，而 `it` 是 `AutoPtr<IListIterator>&`（出参引用，进来时里面本来就是空）——
+   那句问的是「这个 AutoPtr 里有没有指针」，于是**每一次调用都答 E_POINTER_NULL_EXCEPTION**，
+   只读单子的 listIterator 从来没能造出来过。那句对出参引用不适用，删掉即可。
+
+这两处是同一次真值表跑出来的：第一版表里 20 行，`sub:2,1` 那几行与被包成空窗口之后的一问直接
+把进程带走（rc=139，崩溃前的最后一行是 `STEP lin` / `STEP ssz`），改成「造不出窗口就交出拒绝」之后
+才轮到断言说话。
+
+变异九组全部非绿（`/home/xilong/hd8t/tmp/mut_uc.py`，八组转红、一组段错误）：两处 SubList 各改回
+「丢掉回答」、`VALIDATE_NOT_NULL(it)` 加回去、走法的 Remove / Set / Add 各自放行、`Set` / `Get` 直通
+底下的单子、`Clear` 直通。**其中「UnmodifiableList::SubList 丢掉回答」第一次是绿的** —— 表里只用
+`ArrayList` 造单子，它带 IRandomAccess，于是包出来的是 `UnmodifiableRandomAccessList`，那个重载
+根本没走到；补了七行用 `LinkedList` 造的单子（不带随机访问）之后转红。**变异不转红先想「这一处走到了没有」，
+与第五十九、六十、六十一、六十七批那条同一个形状，这已经是第五次。**
+
 ### 5.38 `Arrays.asList` 的那张单子：删不掉的东西说删掉了，清空答「办成了」（已修，2026-10-26）
 
 `Arrays::AsList` 交出的是一张定长单子（java 的 `Arrays$ArrayList`）：`set` 写穿到数组上，
@@ -3266,6 +3293,40 @@ sub:f,t        SubList                          sset:i,v      通过窗口 Set
 **这一批抓到的五处都是「丢掉底下那个的回答」这一族**（第三十四批的 `AddAll`、第四十五/四十九批的走法
 也是同一族），值得记下来当下一个批次的线索：凡是 `x->Y(); return NOERROR;` 的地方都要问一句 Y 拒绝了
 怎么办。
+
+### 6.29 只读单子（Collections.unmodifiableList）与 JDK 逐条对照（2026-10-26，27 行）
+
+`testCollections` 11 → 12 例。真值机是本机 JDK 17 的 `Collections.unmodifiableList`：探针
+`/home/xilong/hd8t/tmp/jprobe/UC71.java` → `uc71.txt`，**27 行全部进表**（20 行用 `ArrayList` 造、
+7 行用 `LinkedList` 造 —— 后者才走到 `UnmodifiableList`，前者走到 `UnmodifiableRandomAccessList`）。
+
+```
+a:1,2,3 / b:1,2,3   ArrayList / LinkedList 造的单子与它上面的只读视图（a、b 是空的）
+arr                 底下那张单子现在装的是什么（看有没有写穿）
+gt st sz ie cl      Get / Set / 大小 / 是否为空 / Clear
+add adi rm rmi      Add(e) / Add(i,e) / Remove(obj) / Remove(i)
+ct io ta str        Contains / IndexOf / ToArray / ToString
+lk in ih ir         走法、Next、HasNext、Remove
+li lin lir lis lia  列出走法、Next、Remove、Set、Add
+sub:f,t             只读视图上的窗口          ssz sget sst sadd srm ssub  那张窗口自己
+```
+
+**改前 5 行红（其中两行是段错误）、改后 27/27**（§5.39 那两处）。被钉住的 java 事实：
+
+- 只读视图的 `get`/`contains`/`indexOf`/`toArray`/`toString`/`size` 照常答，越界答
+  IndexOutOfBoundsException；
+- `set`/`add`/`add(i)`/`remove(obj)`/`remove(i)`/`clear` 一律 UOE，底下的单子一个元素都不变
+  （`arr` 那一列守着这一点）；
+- 两个走法的 `remove` 都是 UOE（`iterator().remove()` 还没 next 过也是 UOE，与定长单子那条同族），
+  而 `listIterator().set()/add()` 也是 UOE；
+- 窗口：`subList(1,3)` 的大小是 2、`toString` 是**整张单子**的 `[1, 2, 3]`（java 的
+  `unmodifiableList.subList()` 的 toString 走的是底下那张 list 的），窗口的 `set`/`add`/`remove` 也是 UOE，
+  窗口上再开窗口可以；
+- `subList(2,1)` 答 IAE、`subList(-1,2)` 与 `subList(0,9)` 答 IOOBE、`subList(0,0)` 是空窗口、
+  `subList(0,3)` 是整张；被拒之后再去问那张窗口（表里紧接着问 `ssz`）java 答 NPE。
+
+**这一批的教训与上一批同族**：`x->Y(); ...; return NOERROR;` 与「对出参引用用 `VALIDATE_NOT_NULL`」
+都会把拒绝吞掉，前者的症状是「答了办成、交出去一个空」，后者是「这个入口从来没能用过」。
 
 ## 7. 尚未迁移的原因（按大类）
 
