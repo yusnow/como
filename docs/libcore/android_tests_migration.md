@@ -3165,6 +3165,35 @@ ci / cft / cfs  checkIndex、checkFromToIndex、checkFromIndexSize（含 Integer
 **一处记下来、没进表**：`Objects.hashCode("abc")` 两边不是一个数 —— java 是 96354（31 进制），这一边的
 `String` 哈希是 BKDR（§8 已记的家族差别），所以表里只问整数。
 
+### 6.27 CStringJoiner 与 JDK 的 java.util.StringJoiner 逐条对照（2026-10-26，52 行）
+
+`testStringJoiner` 4 → 5 例。真值机是本机 JDK 17 的 `java.util.StringJoiner`：探针
+`/home/xilong/hd8t/tmp/jprobe/SJ69.java` → `sj69.txt`，**52 行全部进表**。
+
+问到的面：两种构造器（只有分隔符 / 分隔符+前缀+后缀）、`add`（含「没有」与空文本）、
+`setEmptyValue`（含再设一次、设成空串）、`toString`、`length`、`merge`（空的对空的对、
+带前缀后缀的、合并自己、连着合并两次、被合并的是空的、**合并进来的是别人已经拼好的那一整段**）。
+
+**52 行逐条相同，没抓到缺陷。** 被钉住的 java 事实（写同类测试会再用）：
+
+- 空的 joiner 的 `length` 是 `prefix.length() + suffix.length()`，`toString` 是 `prefix + suffix`；
+  设了 `emptyValue` 之后两者都跟着它走；一旦 `add` 过，`emptyValue` 就再也不作数；
+- `add(null)` 写的是四个字符 `null`，`add("")` 什么都不写（`length` 仍是 0）；
+- **`merge` 拿的是别人拼好的那一整段内容**（去掉它的前缀），所以 `["1","2"]` 被合并进来是一个
+  元素 `1,2` 而不是两个：`a:9` 之后合并 `1,2` 得到 `9,1,2`（长度 5），不是 `9,1,2` 的三个元素；
+- 合并一个空（`value == null`）的 joiner 什么都不做，哪怕它设了 `emptyValue`；
+- **合并自己**把内容再接一遍：`1,2` → `1,2,1,2`（带前缀后缀的是 `[1,1]`）；
+- 三种构造参数为「没有」一律 NPE，`setEmptyValue(null)` 也是 NPE。
+
+变异十二组全部转红（`/home/xilong/hd8t/tmp/mut_sj.py`）：`length` 忘了加后缀、空的时候答 0、
+空值不带后缀、合并时把别人的前缀也带上、合并空的也照样接、`add` 什么都不做、`emptyValue` 从不用、
+空的时候只答前缀、写的时候不带后缀、第一个元素前多一个分隔符、分隔符为空也照调（段错误）、
+后缀为空也照调（段错误）。
+
+**一处脚本上的坑（与第三十七、四十一批同族）**：真值文件的字段分隔符不能用 `|` —— 这一批的规格里
+`|` 是「形状的三段」的分隔符（`n3:,|[|]`），于是 `Q|spec|answers` 一解析就在第一个 `|` 处断开，
+规格被截成 `n3:,`，跑起来段错误。改成 `#` 作外层分隔符、答案内部仍用 `|`，两者各管一头。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
