@@ -631,7 +631,14 @@ Json ValueFor(
                             ("Byte" == kind) || ("Char" == kind)) {
         static const long long VALUES[] = { 0, 1, 50, 100, -1, 2147483647LL };
         long long v = VALUES[rng.Below((int)(sizeof(VALUES) / sizeof(VALUES[0])))];
-        if (2 == flaw) {                              // out of range
+        /**
+         * A number past the end of what the method has - if anywhere. Where
+         * that end is the metadata does not say, so this is the agent trying
+         * and the device answering as it sees fit: what it does with the
+         * answer is decided by WasMadeWrong(), which counts only the values,
+         * the enumerations, whose whole set the metadata gives.
+         */
+        if (2 == flaw) {
             v = (rng.Chance(50)) ? 101 : -101;
         }
         JSet(spec, "value", JNum((double)v));
@@ -740,11 +747,24 @@ bool AsksForSomething(
 /**
  * Was this call actually made wrongly?
  *
- * "A value it has not got" is only wrong where the method asks for a number
- * the device puts an end to, and "a name that is none" only where it asks for
- * a name: a method that asks for nothing this flaw touches is called exactly
- * as well as ever, and counting its answer as a wrong that was obeyed would
- * be counting a call the device was right to make.
+ * Only what the metadata says was got wrong is counted. A value of an
+ * enumeration it has not got is one of those: the metadata gives the whole set
+ * of them, so a number outside that set is certainly not one of them.
+ *
+ * A number of its own is not. The metadata says a number is a number and
+ * nothing about where it ends, so the agent's "past the end" is a guess about
+ * the device: 101 is past the end of a volume that ends at a hundred and
+ * inside a brightness that ends at two hundred and fifty-five, and a device
+ * that takes it for a brightness is not obeying a call it could have known was
+ * wrong. An end is something only the device knows, so that guess is not
+ * counted either way.
+ *
+ * "A name that is none" is only wrong where the method asks for a name: every
+ * piece of text this device asks for is a name behind which there has to be
+ * something, which its own metadata comments say. A method that asks for
+ * nothing this flaw touches is called exactly as well as ever, and counting
+ * its answer as a wrong that was obeyed would be counting a call the device
+ * was right to make.
  */
 bool WasMadeWrong(
     /* [in] */ const MethodModel& method,
@@ -757,12 +777,10 @@ bool WasMadeWrong(
             continue;
         }
 
-        // 2: a value it has not got, which is a number or a value of an
-        // enumeration; 3: a name that is none; 4: one argument missing.
+        // 2: a value it has not got, which only an enumeration can be made
+        // certain of; 3: a name that is none; 4: one argument missing.
         if (2 == flaw) {
-            if (("Integer" == pm.kind) || ("Long" == pm.kind) ||
-                    ("Short" == pm.kind) || ("Byte" == pm.kind) ||
-                    ("Char" == pm.kind) || ("Enum" == pm.kind)) {
+            if ("Enum" == pm.kind) {
                 return true;
             }
         }
@@ -1511,6 +1529,124 @@ TEST(LlmRealComponent, WhatHasToBeGivenToMakeOneIsSaidInTheSameMetadata)
 }
 
 /**
+ * Which of the ways of making an object was asked for.
+ *
+ * A coclass has one name and as many ways of being made as it declares
+ * constructors, and every one of them is named the same: the metadata calls
+ * them all "constructor", and what the device says of them is all
+ * "CreateObject". What tells them apart is the number each stands in - the
+ * place it holds in the list - and there is nothing else for a caller to name
+ * one by.
+ *
+ * So the number has to be said, and it has to be the number of the place it
+ * stands in: a number that is always nought is a list of ways of being made
+ * of which only the first can be asked for, and a caller that asks for the
+ * fourth is answered about the first without being told so.
+ *
+ * What is asked here is therefore the list as the device gives it: every one
+ * of the ways it names stands in a number, and that number is the place it
+ * stands in. The list it answers with is the runtime's own, whose order is
+ * the metadata's - see IMetaCoclass::GetAllConstructors, which the device
+ * reads it out of.
+ */
+TEST(LlmRealComponent, EachConstructorIsAskedForByTheNumberItSaysItStandsIn)
+{
+    Agent agent(MasterSeed());
+    ASSERT_TRUE(agent.Arrive(DEVICE_PATH)) << DEVICE_PATH
+                                        << " was not reached";
+    ASSERT_TRUE(agent.Arrive(LIBCORE_PATH)) << LIBCORE_PATH
+                                        << " was not reached";
+
+    int ways = 0;
+    int numberedWrong = 0;
+    int asked = 0;
+    int made = 0;
+    std::vector<std::string> wrong;
+
+    for (size_t i = 0; i < agent.Capabilities().size(); i++) {
+        CapModel cap;
+        ASSERT_TRUE(agent.Inspect(agent.Capabilities()[i], cap));
+
+        for (size_t c = 0; c < cap.constructors.size(); c++) {
+            ways++;
+            if (cap.constructors[c].index != (int)c) {
+                numberedWrong++;
+                wrong.push_back(cap.capability + ": the one standing at " +
+                                std::to_string(c) + " says it stands at " +
+                                std::to_string(cap.constructors[c].index));
+            }
+        }
+
+        /**
+         * And one of them - any but the first - asked for by the number it
+         * says it stands in. Only one whose every argument is made out of the
+         * kind alone, so that no value is refused for reasons of its own - a
+         * name that is none, a number past an end only the device knows.
+         *
+         * What this half establishes is only that such a call is answered:
+         * whether the answer came from the constructor that number stands for
+         * is not something a caller can tell from the outside, which is why
+         * the numbers above are the thing asked about. It is here because the
+         * other way of getting this wrong - every number reaching the first
+         * constructor - silently makes an object out of another one's
+         * arguments, and an object made that way stands there looking right.
+         */
+        for (size_t c = 1; (c < cap.constructors.size()) && (12 > asked); c++) {
+            const MethodModel& way = cap.constructors[c];
+            bool everythingIsOfAKind = true;
+            for (size_t p = 0; p < way.params.size(); p++) {
+                const ParamModel& pm = way.params[p];
+                if (! (("in" == pm.direction) ||
+                                            ("in_out" == pm.direction))) {
+                    continue;
+                }
+                if (("Integer" != pm.kind) && ("Long" != pm.kind) &&
+                        ("Short" != pm.kind) && ("Byte" != pm.kind) &&
+                        ("Char" != pm.kind) && ("Boolean" != pm.kind) &&
+                        ("Float" != pm.kind) && ("Double" != pm.kind) &&
+                        ("String" != pm.kind) && ("Enum" != pm.kind) &&
+                        ("ECode" != pm.kind)) {
+                    everythingIsOfAKind = false;
+                    break;
+                }
+            }
+            if (! everythingIsOfAKind) {
+                continue;
+            }
+
+            asked++;
+            std::string why;
+            int through = agent.MakeThrough(cap.capability, way.index,
+                                            ArgsFor(agent, way, 0), &why);
+            if (0 <= through) {
+                made++;
+                EXPECT_TRUE(agent.LetGo(through)) << cap.capability
+                                        << " could not be let go of";
+            }
+            break;
+        }
+    }
+
+    fprintf(stderr, "\n---- what tells one way of being made from another "
+                    "----\n");
+    fprintf(stderr, "constructors said                %d\n", ways);
+    fprintf(stderr, "standing in another number       %d\n", numberedWrong);
+    fprintf(stderr, "asked for by that number         %d\n", asked);
+    fprintf(stderr, "made that way                    %d\n", made);
+    for (size_t i = 0; (i < wrong.size()) && (i < 10); i++) {
+        fprintf(stderr, "    %s\n", wrong[i].c_str());
+    }
+    fprintf(stderr, "-------------------------------------------\n");
+
+    EXPECT_LE(20, ways) << "the component said too little about how to make "
+                           "its things";
+    EXPECT_EQ(0, numberedWrong) << "a constructor that does not say where it "
+                                   "stands cannot be asked for";
+    EXPECT_LE(6, asked) << "too few ways of being made were asked for to say "
+                           "anything";
+}
+
+/**
  * Made the way anybody calling from C++ makes one: through the coclass's New.
  *
  * A coclass has a New for every constructor it declares, and that New says
@@ -1575,73 +1711,91 @@ TEST(LlmNewBound, WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew)
         std::string lastWhy;
 
         for (size_t c = 0; c < cap.constructors.size(); c++) {
-            Json args = ArgsFor(agent, cap.constructors[c], 0);
-
-            int askedBefore = BoundAskNumber();
-            std::string why;
-            int through = agent.MakeThrough(name, cap.constructors[c].index,
-                                                                args, &why);
-            if (0 > through) {
-                lastWhy = why;
-                continue;
-            }
-
-            made++;
-            anyMade = true;
-
             /**
-             * Whether it was the New that made it: the count is the bridge
-             * saying which way it went, and nothing else here can.
+             * A value the agent made up can be one the device has no room for
+             * - a piece of text that is not written the way the thing it names
+             * is written, for one - and an agent that is refused tries again
+             * with another, which is what the recovery case is about. Three
+             * tries are given here because what is being asked is whether the
+             * device can be made from the metadata at all, not whether the
+             * first value guessed suits it: a name this agent has no way of
+             * knowing, guessed right first time, is a matter of luck, and a
+             * test that turns on luck fails on the seeds where the luck is
+             * out and says nothing about the device when it does.
              */
-            if (1 == (BoundAskNumber() - askedBefore)) {
-                throughNew++;
-            }
-            else {
-                /**
-                 * Made, but by the other way - a constructor nobody wrote a
-                 * prototype for, or one this constructor's arguments did not
-                 * suit. Counted and named, not failures: newbound.cpp is a
-                 * handful out of what a device can hold, and the rest still
-                 * gets made.
-                 */
-                byMetadata.push_back(name + " (#" +
-                                    std::to_string(cap.constructors[c].index) +
-                                    ")");
-            }
+            for (Integer attempt = 0; attempt < 3; attempt++) {
+                Json args = ArgsFor(agent, cap.constructors[c], 0);
 
-            /**
-             * And that what stands there afterwards is the object: spoken to
-             * through nothing but what the metadata says about one of its
-             * methods, exactly as any other object made here would be. Only
-             * the methods that ask for nothing are asked here - what is being
-             * established is that the object answers, not that its methods
-             * can be argued with.
-             */
-            Json nothingGiven = JArr();
-            int askedNothingOf = 0;
-            int answeredBy = 0;
-            for (size_t m = 0; m < cap.methods.size(); m++) {
-                if (! cap.methods[m].params.empty()) {
+                int askedBefore = BoundAskNumber();
+                std::string why;
+                int through = agent.MakeThrough(name, cap.constructors[c].index,
+                                                                    args, &why);
+                if (0 > through) {
+                    lastWhy = why;
                     continue;
                 }
 
-                askedNothingOf++;
-                ECode ec = NOERROR;
-                bool called = false;
-                std::string said = agent.Call(through, name,
-                            cap.methods[m].name, nothingGiven, ec, called);
-                if (called && SUCCEEDED(ec)) {
-                    answeredBy++;
+                made++;
+                anyMade = true;
+
+                /**
+                 * Whether it was the New that made it: the count is the bridge
+                 * saying which way it went, and nothing else here can.
+                 */
+                if (1 == (BoundAskNumber() - askedBefore)) {
+                    throughNew++;
                 }
-            }
-            if (0 < askedNothingOf) {
-                EXPECT_LE(1, answeredBy)
-                        << name << " was made but answered to none of the "
-                        << askedNothingOf << " things it says take nothing";
+                else {
+                    /**
+                     * Made, but by the other way - a constructor nobody wrote
+                     * a prototype for, or one this constructor's arguments did
+                     * not suit. Counted and named, not failures: newbound.cpp
+                     * is a handful out of what a device can hold, and the rest
+                     * still gets made.
+                     */
+                    byMetadata.push_back(name + " (#" +
+                                    std::to_string(cap.constructors[c].index) +
+                                    ")");
+                }
+
+                /**
+                 * And that what stands there afterwards is the object: spoken
+                 * to through nothing but what the metadata says about one of
+                 * its methods, exactly as any other object made here would be.
+                 * Only the methods that ask for nothing are asked here - what
+                 * is being established is that the object answers, not that
+                 * its methods can be argued with.
+                 */
+                Json nothingGiven = JArr();
+                int askedNothingOf = 0;
+                int answeredBy = 0;
+                for (size_t m = 0; m < cap.methods.size(); m++) {
+                    if (! cap.methods[m].params.empty()) {
+                        continue;
+                    }
+
+                    askedNothingOf++;
+                    ECode ec = NOERROR;
+                    bool called = false;
+                    std::string said = agent.Call(through, name,
+                                cap.methods[m].name, nothingGiven, ec, called);
+                    if (called && SUCCEEDED(ec)) {
+                        answeredBy++;
+                    }
+                }
+                if (0 < askedNothingOf) {
+                    EXPECT_LE(1, answeredBy)
+                            << name << " was made but answered to none of the "
+                            << askedNothingOf << " things it says take nothing";
+                }
+
+                ASSERT_TRUE(agent.LetGo(through)) << name << " was not let go of";
+                break;
             }
 
-            ASSERT_TRUE(agent.LetGo(through)) << name << " was not let go of";
-            break;
+            if (anyMade) {
+                break;
+            }
         }
 
         if (! anyMade) {

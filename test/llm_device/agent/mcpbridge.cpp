@@ -486,6 +486,15 @@ static Json Say(
     Json method = JObj();
     JSet(method, "name", JStr(mv.name));
     JSet(method, "signature", JStr(mv.signature));
+    /**
+     * The number it stands in, which is how one of these is asked for. The
+     * ways of making an object of a coclass are all named the same, the
+     * runtime telling them apart by the place they hold in the list it made
+     * them in and by nothing else - see Bridge::CreateObjectWithArguments,
+     * which is given that number. A caller handed the list without them can
+     * name only the first, and is not told that it did.
+     */
+    JSet(method, "index", JNum((double)mv.index));
     JSet(method, "outArguments", JNum((double)mv.outNumber));
     if (IsCounting(mv.name)) {
         /**
