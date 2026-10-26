@@ -255,6 +255,14 @@ public:
         /* [in] */ const Array<IClass*>& types,
         /* [out] */ AutoPtr<IConstructor>& constructor) override;
 
+    ECode GetConstructor(
+        /* [in] */ const String& signature,
+        /* [out] */ AutoPtr<IConstructor>& constructor) override;
+
+    ECode GetDeclaredConstructor(
+        /* [in] */ const String& signature,
+        /* [out] */ AutoPtr<IConstructor>& constructor) override;
+
     ECode GetFields(
         /* [out, callee] */ Array<IField*>** fields) override;
 

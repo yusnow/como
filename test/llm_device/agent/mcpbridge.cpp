@@ -644,6 +644,27 @@ static bool ViewOfConstructors(
         view.index = (int)c;
         (void)ViewOfMethod(ctor, view);
 
+        /**
+         * The last two parameters the metadata reports for a constructor - an
+         * InterfaceID going in and the object coming out - are not the
+         * caller's: the runtime writes both of them into the list itself when
+         * it makes the object (see CMetaConstructor::CreateObject). They are
+         * dropped here, so that what the agent is handed is what anybody
+         * calling this constructor has to give, the same list the New of the
+         * coclass asks for. See CreateObjectWithArguments, whose own trimming
+         * of the same pair then finds nothing left to trim.
+         */
+        size_t said = view.params.size();
+        if (said >= 2) {
+            const ParamView& last = view.params[said - 1];
+            const ParamView& before = view.params[said - 2];
+            if ((TypeKind::Interface == (TypeKind)last.kind) && last.ComesOut() &&
+                    (TypeKind::InterfaceID == (TypeKind)before.kind) &&
+                                                        before.ComesIn()) {
+                view.params.resize(said - 2);
+            }
+        }
+
         Boolean Def = false;
         (void)ctor->IsDefault(Def);
         view.isDefault = (bool)Def;

@@ -555,6 +555,32 @@ interface IClass
         [out] IConstructor&& constructor);
 
     /**
+     * Returns the constructor of the type with the given signature, the
+     * signature being the one the metadata of the constructor answers with -
+     * the kinds of its parameters, such as "(LI&I&)E", which is also what
+     * IMetaConstructor::GetSignature answers.
+     *
+     * Every constructor of a coclass has one and the same name, so it is the
+     * signature that tells them apart: CDL identifies an overload by it, and
+     * it is the only thing that separates two constructors that ask nothing
+     * of the caller but differ by what they hand back. Returns
+     * E_NOT_FOUND_EXCEPTION when the type declares no constructor of that
+     * signature.
+     */
+    GetConstructor(
+        [in] String signature,
+        [out] IConstructor&& constructor);
+
+    /**
+     * Returns the constructor declared by the type itself with the given
+     * signature, or E_NOT_FOUND_EXCEPTION when there is none. A COMO coclass
+     * inherits no constructor, so this answers what GetConstructor answers.
+     */
+    GetDeclaredConstructor(
+        [in] String signature,
+        [out] IConstructor&& constructor);
+
+    /**
      * Returns the fields of the type: the constants a coclass or an
      * interface declares, and for an interface also the constants of its
      * base interface. Every other kind answers with an empty array.

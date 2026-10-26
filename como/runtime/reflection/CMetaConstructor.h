@@ -33,11 +33,21 @@ class CMetaConstructor
     , public IMetaConstructor
 {
 public:
+    /**
+     * signature is what this constructor says of itself, and it is given only
+     * where the method it wraps is not one the declaration wrote: a coclass
+     * that declares no constructor has the default no-argument one, which is
+     * the class object's own CreateObject, and what that method says of itself
+     * - the interface id it is handed and the object it answers with - is not
+     * what a caller asks a constructor by. An empty signature means the
+     * method's own.
+     */
     CMetaConstructor(
         /* [in] */ CMetaCoclass *mcObj,
         /* [in] */ MetaInterface *mi,
         /* [in] */ Integer index,
-        /* [in] */ MetaMethod *mm);
+        /* [in] */ MetaMethod *mm,
+        /* [in] */ const String& signature = String());
 
     COMO_INTERFACE_DECL();
 

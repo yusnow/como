@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CClass.h"
+#include "como.core.ICharacter.h"
 #include "como.core.CInteger.h"
 #include "como.core.IClass.h"
 #include "como.core.IInteger.h"
@@ -1360,6 +1361,210 @@ TEST(ClassTest, TestEveryConstructorIsFoundByTheTypesItTakes)
 
     EXPECT_GT(classes, 100) << "the component has its coclasses";
     EXPECT_GT(found, 100) << "and their constructors are found again";
+}
+
+static String SignatureOfConstructor(
+    /* [in] */ IConstructor* constructor)
+{
+    AutoPtr<IMetaConstructor> metaConstructor;
+    if (constructor == nullptr ||
+            FAILED(constructor->GetMetadata(metaConstructor)) ||
+            metaConstructor == nullptr) {
+        return String();
+    }
+
+    String signature;
+    EXPECT_EQ(NOERROR, metaConstructor->GetSignature(signature));
+    return signature;
+}
+
+/**
+ * Every way of making a coclass has one and the same name, so the signature
+ * is what a caller has to give to reach one: it is what the metadata tells the
+ * overloads apart by, and it is the question that does not depend on working
+ * out the types the constructor takes - a constructor whose parameter type
+ * belongs to another component has no class object here at all, and asking
+ * with types cannot answer for that one.
+ */
+TEST(ClassTest, TestEveryConstructorIsFoundByItsSignature)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer ways = 0;
+    Integer found = 0;
+    Integer declared = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IConstructor*>* held = nullptr;
+        if (FAILED(klass->GetConstructors(&held))) {
+            continue;
+        }
+        Array<IConstructor*> constructors;
+        if (held != nullptr) {
+            constructors = *held;
+            delete held;
+        }
+
+        for (Integer j = 0; j < constructors.GetLength(); j++) {
+            String signature = SignatureOfConstructor(constructors[j]);
+            EXPECT_FALSE(signature.IsEmpty()) << "a constructor has a signature";
+            ways++;
+
+            AutoPtr<IConstructor> asked;
+            ECode ec = klass->GetConstructor(signature, asked);
+            EXPECT_EQ(NOERROR, ec) << signature.string()
+                    << " is in the list but is not found by its signature";
+            if (FAILED(ec) || asked == nullptr) {
+                continue;
+            }
+
+            EXPECT_TRUE(SignatureOfConstructor(asked).Equals(signature))
+                    << signature.string() << " was answered with another signature";
+            found++;
+
+            AutoPtr<IConstructor> byDeclaration;
+            EXPECT_EQ(NOERROR,
+                    klass->GetDeclaredConstructor(signature, byDeclaration));
+            if (byDeclaration != nullptr) {
+                EXPECT_TRUE(SignatureOfConstructor(byDeclaration).Equals(signature));
+                declared++;
+            }
+        }
+    }
+
+    EXPECT_GT(ways, 300) << "the component has its constructors";
+    EXPECT_EQ(ways, found) << "and every one of them is found by its signature";
+    EXPECT_EQ(ways, declared) << "and by the same question asked as declared";
+}
+
+/**
+ * The two ways of making a thread group, told apart by their signatures: one
+ * asks for nothing and the other for a name, and the two questions - the one
+ * with an empty list of types and the one with the signature of the default
+ * constructor - reach the same one.
+ */
+TEST(ClassTest, TestAConstructorIsAskedForByItsSignature)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, component->GetCoclass(String("como::core::CThreadGroup"),
+            metaCoclass));
+    ASSERT_TRUE(metaCoclass != nullptr);
+
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    Array<IConstructor*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetConstructors(&held));
+    Array<IConstructor*> constructors;
+    if (held != nullptr) {
+        constructors = *held;
+        delete held;
+    }
+    ASSERT_GE(constructors.GetLength(), 2) << "a thread group is made two ways";
+
+    String askingNothing = SignatureOfConstructor(constructors[0]);
+    String askingForAName = SignatureOfConstructor(constructors[1]);
+    EXPECT_FALSE(askingNothing.Equals(askingForAName));
+    EXPECT_FALSE(askingNothing.IsEmpty());
+    EXPECT_FALSE(askingForAName.IsEmpty());
+
+    AutoPtr<IConstructor> bySignature;
+    EXPECT_EQ(NOERROR, klass->GetConstructor(askingForAName, bySignature));
+    ASSERT_TRUE(bySignature != nullptr);
+    EXPECT_TRUE(SignatureOfConstructor(bySignature).Equals(askingForAName));
+
+    AutoPtr<IConstructor> byTypes;
+    Array<IClass*> noTypes(0);
+    EXPECT_EQ(NOERROR, klass->GetConstructor(noTypes, byTypes));
+    ASSERT_TRUE(byTypes != nullptr);
+    EXPECT_TRUE(SignatureOfConstructor(byTypes).Equals(askingNothing))
+            << "an empty list of types asks for the one that asks for nothing";
+
+    // a signature the class does not declare is not a constructor of it
+    AutoPtr<IConstructor> nothing;
+    EXPECT_EQ(como::E_NOT_FOUND_EXCEPTION,
+            klass->GetConstructor(String("(ZZZ)E"), nothing));
+    EXPECT_EQ(nullptr, nothing.Get());
+}
+
+/**
+ * A coclass that declares no constructor is still made somehow: CDL gives it
+ * the default one, which asks for nothing, and that is the only way of making
+ * it there is. What answers for it is the class object's own CreateObject -
+ * attaching the metadata and asking it back are no ways of making an object,
+ * and reporting them as such answered three constructors where there is one.
+ */
+TEST(ClassTest, TestACoclassThatDeclaresNoConstructorHasTheDefaultOne)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, component->GetCoclass(String("como::core::CCharacter"),
+            metaCoclass));
+    ASSERT_TRUE(metaCoclass != nullptr);
+
+    Integer number = -1;
+    EXPECT_EQ(NOERROR, metaCoclass->GetConstructorNumber(number));
+    EXPECT_EQ(1, number) << "a coclass that declares none has the default one";
+
+    AutoPtr<IMetaConstructor> constructor;
+    EXPECT_EQ(NOERROR, metaCoclass->GetConstructor(String("()E"), constructor));
+    ASSERT_TRUE(constructor != nullptr);
+
+    String signature;
+    EXPECT_EQ(NOERROR, constructor->GetSignature(signature));
+    EXPECT_STREQ("()E", signature.string());
+
+    Boolean isDefault = false;
+    EXPECT_EQ(NOERROR, constructor->IsDefault(isDefault));
+    EXPECT_TRUE(isDefault);
+
+    // and it is a way of making one: it asks for nothing and the object comes
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    AutoPtr<IConstructor> bySignature;
+    EXPECT_EQ(NOERROR, klass->GetConstructor(String("()E"), bySignature));
+    ASSERT_TRUE(bySignature != nullptr);
+
+    Array<IClass*>* typesHeld = nullptr;
+    EXPECT_EQ(NOERROR, bySignature->GetParameterTypes(&typesHeld));
+    Array<IClass*> types;
+    if (typesHeld != nullptr) {
+        types = *typesHeld;
+        delete typesHeld;
+    }
+    EXPECT_EQ(0, types.GetLength()) << "the default constructor asks for nothing";
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(NOERROR, bySignature->NewInstance(nullptr, made));
+    ASSERT_TRUE(made != nullptr) << "the default constructor makes the object";
+    AutoPtr<ICharacter> asCharacter = ICharacter::Probe(made);
+    EXPECT_TRUE(asCharacter != nullptr) << "what was made is a character";
 }
 
 

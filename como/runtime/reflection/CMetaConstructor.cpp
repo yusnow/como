@@ -37,13 +37,14 @@ CMetaConstructor::CMetaConstructor(
     /* [in] */ CMetaCoclass *mcObj,
     /* [in] */ MetaInterface *mi,
     /* [in] */ Integer index,
-    /* [in] */ MetaMethod *mm)
+    /* [in] */ MetaMethod *mm,
+    /* [in] */ const String& signature)
     : mMetadata(mm)
     , mOwner(mcObj)
     , mClassObjectInterface(mi)
     , mIndex(index)
     , mName("Constructor")
-    , mSignature(mm->mSignature)
+    , mSignature(signature.IsEmpty() ? String(mm->mSignature) : signature)
     , mStrContractBlock(mm->mStrContractBlock)
     , mIsDefault(mcObj->mMetadata->mProperties & COCLASS_CONSTRUCTOR_DEFAULT)
     , mParameters(mm->mParameterNumber)
@@ -402,18 +403,33 @@ ECode CMetaConstructor::CreateObject(
         return ec;
     }
 
-    ec = argList->SetInputArgumentOfInterfaceID(
+    /**
+     * A constructor that asks for nothing is made with no argument list at
+     * all: the contract of IConstructor::NewInstance says a null one is taken
+     * for such a constructor, and what it is handed then is a list of its own,
+     * which is what the two arguments below the declaration - the interface id
+     * and the object - are written into.
+     */
+    AutoPtr<IArgumentList> arguments = argList;
+    if (nullptr == arguments) {
+        FAIL_RETURN(CreateArgumentList(arguments));
+        if (nullptr == arguments) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+    }
+
+    ec = arguments->SetInputArgumentOfInterfaceID(
                                   mParameters.GetLength() - 2, IID_IInterface);
     if (FAILED(ec)) {
         return ec;
     }
-    ec = argList->SetOutputArgumentOfInterface(
+    ec = arguments->SetOutputArgumentOfInterface(
                mParameters.GetLength() - 1, reinterpret_cast<HANDLE>(&object));
     if (FAILED(ec)) {
         return ec;
     }
 
-    ec = Invoke(clsObj, argList);
+    ec = Invoke(clsObj, arguments);
     return ec;
 }
 

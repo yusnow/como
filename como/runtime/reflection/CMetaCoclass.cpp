@@ -120,6 +120,15 @@ ECode CMetaCoclass::GetClassLoader(
 ECode CMetaCoclass::GetConstructorNumber(
     /* [out] */ Integer& number)
 {
+    /**
+     * How many there are is a question about the list once it is built: a
+     * coclass that declares no constructor has one all the same, and the room
+     * the list was given for the methods of the interface it is read out of is
+     * not how many of them are constructors. Asked before the list is built,
+     * this answered the room.
+     */
+    FAIL_RETURN(BuildAllConstructors());
+
     number = mConstructors.GetLength();
     return NOERROR;
 }
@@ -457,6 +466,45 @@ ECode CMetaCoclass::BuildAllConstructors()
         if (! mConstructorsBuilt.load(std::memory_order_relaxed)) {
             MetaInterface* mi = mOwner->mMetadata->mInterfaces[
                  mMetadata->mInterfaceIndexes[mMetadata->mInterfaceNumber - 1]];
+
+            /**
+             * A coclass that declares no constructor has one all the same: the
+             * default one, which asks for nothing, and which the class object
+             * carries as its own CreateObject - that is how an object of such a
+             * coclass is made, and what CDL says by marking the coclass with
+             * COCLASS_CONSTRUCTOR_DEFAULT. The rest of what stands on that
+             * interface - the metadata being attached to it, the metadata being
+             * asked for - is not something anyone makes an object with, and
+             * reporting those as ways of making one answers three constructors
+             * where there is one.
+             */
+            String interfaceName(mi->mName);
+            if (interfaceName.Equals("IClassObject")) {
+                for (Integer i = 0;  i < mi->mMethodNumber;  i++) {
+                    if (! String(mi->mMethods[i]->mName).Equals("CreateObject")) {
+                        continue;
+                    }
+
+                    AutoPtr<IMetaConstructor> mcObj = new CMetaConstructor(
+                            this, mi, i, mi->mMethods[i], String("()E"));
+                    if ((nullptr == mcObj) ||
+                            (CMetaConstructor::From(mcObj)->mIndex < 0)) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
+
+                    mConstructors = Array<IMetaConstructor*>(1);
+                    if (mConstructors.IsNull()) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
+                    mConstructors.Set(0, mcObj);
+
+                    mConstructorsBuilt.store(true, std::memory_order_release);
+                    return NOERROR;
+                }
+
+                return NOERROR;
+            }
+
             for (Integer i = 0;  i < mi->mMethodNumber;  i++) {
                 MetaMethod* mm = mi->mMethods[i];
                 AutoPtr<IMetaConstructor> mcObj = new CMetaConstructor(

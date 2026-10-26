@@ -1107,6 +1107,30 @@ static Boolean HasNameAndSignature(
     return candidateSignature.Equals(signature);
 }
 
+/**
+ * Whether the constructor is the one of that signature.
+ *
+ * A coclass names every one of its constructors the same, so there is no name
+ * to compare here - the signature is the whole of what tells two of them
+ * apart, which is why it is what a caller has to give.
+ */
+static Boolean HasSignature(
+    /* [in] */ IConstructor* candidate,
+    /* [in] */ const String& signature)
+{
+    AutoPtr<IMetaConstructor> metaConstructor;
+    if (FAILED(candidate->GetMetadata(metaConstructor)) || metaConstructor == nullptr) {
+        return false;
+    }
+
+    String candidateSignature;
+    if (FAILED(metaConstructor->GetSignature(candidateSignature))) {
+        return false;
+    }
+
+    return candidateSignature.Equals(signature);
+}
+
 ECode Class::GetDeclaredMethod(
     /* [in] */ const String& name,
     /* [in] */ const Array<IClass*>& types,
@@ -1314,6 +1338,44 @@ ECode Class::GetDeclaredConstructor(
     /* [out] */ AutoPtr<IConstructor>& constructor)
 {
     return GetConstructor(types, constructor);
+}
+
+ECode Class::GetConstructor(
+    /* [in] */ const String& signature,
+    /* [out] */ AutoPtr<IConstructor>& constructor)
+{
+    constructor = nullptr;
+
+    Array<IConstructor*> constructors;
+    Array<IConstructor*>* constructorsHeld = nullptr;
+    ECode ecOfCtors = GetConstructors(&constructorsHeld);
+    if (nullptr != constructorsHeld) {
+        constructors = *constructorsHeld;
+        delete constructorsHeld;
+    }
+    FAIL_RETURN(ecOfCtors);
+
+    for (Integer i = 0; i < constructors.GetLength(); i++) {
+        if (nullptr == constructors[i]) {
+            continue;
+        }
+
+        if (!HasSignature(constructors[i], signature)) {
+            continue;
+        }
+
+        constructor = constructors[i];
+        return NOERROR;
+    }
+
+    return E_NOT_FOUND_EXCEPTION;
+}
+
+ECode Class::GetDeclaredConstructor(
+    /* [in] */ const String& signature,
+    /* [out] */ AutoPtr<IConstructor>& constructor)
+{
+    return GetConstructor(signature, constructor);
 }
 
 ECode Class::GetFields(
