@@ -34,6 +34,7 @@
 #include "como.core.IInteger.h"
 #include "como.io.IFileDescriptor.h"
 #include "como.net.CInetAddress.h"
+#include "como.net.IDatagramPacket.h"
 #include "como.net.IInetAddress.h"
 #include "como.net.IInetSocketAddress.h"
 #include "libcore.io.CIoBridge.h"
@@ -58,8 +59,12 @@ using como::core::IInteger;
 using como::io::E_FILE_NOT_FOUND_EXCEPTION;
 using como::io::IFileDescriptor;
 using como::net::CInetAddress;
+using como::net::E_BIND_EXCEPTION;
+using como::net::E_CONNECT_EXCEPTION;
 using como::net::E_SOCKET_EXCEPTION;
 using como::net::E_SOCKET_TIMEOUT_EXCEPTION;
+using como::net::IDatagramPacket;
+using como::net::IID_IDatagramPacket;
 using como::net::IID_IInetAddress;
 using como::net::IInetAddress;
 using como::net::IInetSocketAddress;
@@ -116,6 +121,58 @@ AutoPtr<IInetAddress> NewLoopback()
     EXPECT_EQ(NOERROR, CInetAddress::New(LoopbackBytes(), THE_INTERNET_FAMILY,
             String("localhost"), IID_IInetAddress, (IInterface**)&loopback));
     return loopback;
+}
+
+/** The bytes of ::1, the loopback of the other family: fifteen zeroes and a one. */
+Array<Byte> LoopbackBytesOfSix()
+{
+    Array<Byte> bytes(16);
+    for (Integer i = 0; i < 16; i++) {
+        bytes.Set(i, (Byte)((15 == i) ? 1 : 0));
+    }
+    return bytes;
+}
+
+AutoPtr<IInetAddress> NewLoopbackOfSix()
+{
+    AutoPtr<IInetAddress> loopback;
+    EXPECT_EQ(NOERROR, CInetAddress::New(LoopbackBytesOfSix(), THE_INTERNET_FAMILY_OF_SIX,
+            String("localhost"), IID_IInetAddress, (IInterface**)&loopback));
+    return loopback;
+}
+
+/** The address of the given four bytes, of the family that holds four. */
+AutoPtr<IInetAddress> NewAddressOfFour(
+    /* [in] */ Integer a,
+    /* [in] */ Integer b,
+    /* [in] */ Integer c,
+    /* [in] */ Integer d)
+{
+    Array<Byte> bytes(4);
+    bytes.Set(0, (Byte)a);
+    bytes.Set(1, (Byte)b);
+    bytes.Set(2, (Byte)c);
+    bytes.Set(3, (Byte)d);
+    AutoPtr<IInetAddress> address;
+    EXPECT_EQ(NOERROR, CInetAddress::New(bytes, THE_INTERNET_FAMILY,
+            String(""), IID_IInetAddress, (IInterface**)&address));
+    return address;
+}
+
+/** The port this end of the given socket is known by, or -1 if it cannot be told. */
+Integer PortOf(
+    /* [in] */ IIoBridge* bridge,
+    /* [in] */ IFileDescriptor* fd)
+{
+    AutoPtr<IInetSocketAddress> where;
+    if (FAILED(bridge->GetLocalInetSocketAddress(fd, &where)) || nullptr == where) {
+        return -1;
+    }
+    Integer port = 0;
+    if (FAILED(where->GetPort(port))) {
+        return -1;
+    }
+    return port;
 }
 
 /** A body of bytes of the given length, every byte of it telling where it is. */
@@ -600,4 +657,401 @@ TEST(IoBridgeTest, TestASocketOptionIsWhatWasSet)
 
     ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(stream));
     ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(socket));
+}
+
+/**
+ * Everything of java's DatagramPacket that the bridge writes into. A receiver
+ * hands one over so that it may be told where a datagram came from; the bridge
+ * only writes into it, so a case can hold the very object that was written.
+ */
+class APacket
+    : public Object
+    , public IDatagramPacket
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetAddress(
+        /* [out] */ IInetAddress** address) override
+    {
+        if (nullptr == address) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        *address = mAddress.Get();
+        if (nullptr != *address) {
+            (*address)->AddRef();
+        }
+        return NOERROR;
+    }
+
+    ECode SetAddress(
+        /* [in] */ IInetAddress* address) override
+    {
+        mAddress = address;
+        return NOERROR;
+    }
+
+    ECode GetPort(
+        /* [out] */ Integer* port) override
+    {
+        if (nullptr == port) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        *port = mPort;
+        return NOERROR;
+    }
+
+    ECode SetPort(
+        /* [in] */ Integer port) override
+    {
+        mPort = port;
+        return NOERROR;
+    }
+
+    ECode SetReceivedLength(
+        /* [in] */ Integer length) override
+    {
+        mLength = length;
+        return NOERROR;
+    }
+
+public:
+    AutoPtr<IInetAddress> mAddress;
+    Integer mPort = 0;
+    Integer mLength = -1;
+};
+
+COMO_INTERFACE_IMPL_1(APacket, Object, IDatagramPacket);
+
+/**
+ * The end a socket is known by is the one it was tied to: the port the system
+ * picked comes back, and so does the address, in the family it was given in and
+ * in as many bytes as that family holds.
+ */
+TEST(IoBridgeTest, TestTheEndASocketIsKnownByComesBack)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    AutoPtr<IFileDescriptor> four;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &four));
+    ASSERT_EQ(NOERROR, bridge->Bind(four, loopback, ANY_PORT));
+
+    AutoPtr<IInetSocketAddress> where;
+    ASSERT_EQ(NOERROR, bridge->GetLocalInetSocketAddress(four, &where));
+    ASSERT_TRUE(where != nullptr);
+
+    Integer port = 0;
+    ASSERT_EQ(NOERROR, where->GetPort(port));
+    EXPECT_GT(port, 0);
+
+    AutoPtr<IInetAddress> said;
+    ASSERT_EQ(NOERROR, where->GetAddress(said));
+    ASSERT_TRUE(said != nullptr);
+
+    Integer family = 0;
+    ASSERT_EQ(NOERROR, said->GetFamily(family));
+    EXPECT_EQ(THE_INTERNET_FAMILY, family);
+
+    Array<Byte> bytes;
+    ASSERT_EQ(NOERROR, said->GetAddress(bytes));
+    ASSERT_EQ(4, bytes.GetLength());
+    EXPECT_EQ((Byte)127, bytes[0]);
+    EXPECT_EQ((Byte)0, bytes[1]);
+    EXPECT_EQ((Byte)0, bytes[2]);
+    EXPECT_EQ((Byte)1, bytes[3]);
+
+    // The same in the other family: what is read back is a sixteen byte address
+    // of family AF_INET6, ::1.
+    AutoPtr<IFileDescriptor> six;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY_OF_SIX, A_DATAGRAM_SOCKET, 0, &six));
+
+    AutoPtr<IInetAddress> loopbackOfSix = NewLoopbackOfSix();
+    ASSERT_TRUE(loopbackOfSix != nullptr);
+    ASSERT_EQ(NOERROR, bridge->Bind(six, loopbackOfSix, ANY_PORT));
+
+    AutoPtr<IInetSocketAddress> whereOfSix;
+    ASSERT_EQ(NOERROR, bridge->GetLocalInetSocketAddress(six, &whereOfSix));
+    ASSERT_TRUE(whereOfSix != nullptr);
+
+    Integer portOfSix = 0;
+    ASSERT_EQ(NOERROR, whereOfSix->GetPort(portOfSix));
+    EXPECT_GT(portOfSix, 0);
+
+    AutoPtr<IInetAddress> saidOfSix;
+    ASSERT_EQ(NOERROR, whereOfSix->GetAddress(saidOfSix));
+    ASSERT_TRUE(saidOfSix != nullptr);
+
+    Integer familyOfSix = 0;
+    ASSERT_EQ(NOERROR, saidOfSix->GetFamily(familyOfSix));
+    EXPECT_EQ(THE_INTERNET_FAMILY_OF_SIX, familyOfSix);
+
+    Array<Byte> bytesOfSix;
+    ASSERT_EQ(NOERROR, saidOfSix->GetAddress(bytesOfSix));
+    ASSERT_EQ(16, bytesOfSix.GetLength());
+    for (Integer i = 0; i < 15; i++) {
+        EXPECT_EQ((Byte)0, bytesOfSix[i]);
+    }
+    EXPECT_EQ((Byte)1, bytesOfSix[15]);
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(four));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(six));
+}
+
+/**
+ * An end that is already taken cannot be taken again, and an address this
+ * machine does not hold cannot be tied to at all. java answers both with a
+ * BindException, which is E_BIND_EXCEPTION here - and neither attempt is told
+ * apart by a socket failure, which a caller would read as "try again later".
+ */
+TEST(IoBridgeTest, TestTyingToAnEndThatIsTakenOrNotHereIsRefused)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    AutoPtr<IFileDescriptor> first;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &first));
+    ASSERT_EQ(NOERROR, bridge->Bind(first, loopback, ANY_PORT));
+
+    Integer port = PortOf(bridge.Get(), first.Get());
+    ASSERT_GT(port, 0);
+
+    AutoPtr<IFileDescriptor> second;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &second));
+    EXPECT_EQ(E_BIND_EXCEPTION, bridge->Bind(second, loopback, port));
+
+    // 192.0.2.1 is an address documentation keeps for this sort of thing, so no
+    // machine holds it: tying to it is refused as an address that is not here.
+    AutoPtr<IInetAddress> nowhere = NewAddressOfFour(192, 0, 2, 1);
+    ASSERT_TRUE(nowhere != nullptr);
+    EXPECT_EQ(E_BIND_EXCEPTION, bridge->Bind(second, nowhere, ANY_PORT));
+
+    // The first end is still the one it was, and it is still usable.
+    EXPECT_EQ(port, PortOf(bridge.Get(), first.Get()));
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(first));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(second));
+}
+
+/**
+ * A reading at the end of a file answers that there are no bytes, and keeps
+ * answering it. java.io turns that answer into -1 and a socket that has nothing
+ * yet into 0, so the two have to be told apart here: a caller that cannot tell
+ * them apart waits for ever on a file that has nothing more to give.
+ */
+TEST(IoBridgeTest, TestTheEndOfAFileIsAnsweredAsNoBytes)
+{
+    SomeFile file("abc");
+    ASSERT_TRUE(file.IsMade());
+
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IFileDescriptor> fd;
+    ASSERT_EQ(NOERROR, bridge->Open(file.Path(), OPEN_FOR_READING, &fd));
+    ASSERT_TRUE(fd != nullptr);
+
+    Array<Byte> all(8);
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, bridge->Read(fd, all, 0, 8, &number));
+    EXPECT_EQ(3, number);
+
+    number = 0;
+    ASSERT_EQ(NOERROR, bridge->Read(fd, all, 0, 8, &number));
+    EXPECT_EQ(-1, number);
+
+    number = 0;
+    ASSERT_EQ(NOERROR, bridge->Read(fd, all, 0, 8, &number));
+    EXPECT_EQ(-1, number);
+
+    // A window of no bytes asks for nothing and answers nothing, without
+    // looking at where the file stands.
+    number = -2;
+    ASSERT_EQ(NOERROR, bridge->Read(fd, all, 0, 0, &number));
+    EXPECT_EQ(0, number);
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(fd));
+}
+
+/**
+ * Waiting for something that does not come answers that the time passed, not
+ * that something is ready: a caller that cannot tell the two apart reads
+ * nothing and believes it read a happening.
+ */
+TEST(IoBridgeTest, TestWaitingForSomethingThatDoesNotComeAnswersTimeout)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    AutoPtr<IFileDescriptor> receiver;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &receiver));
+    ASSERT_EQ(NOERROR, bridge->Bind(receiver, loopback, ANY_PORT));
+
+    Integer port = PortOf(bridge.Get(), receiver.Get());
+    ASSERT_GT(port, 0);
+
+    EXPECT_EQ(E_SOCKET_TIMEOUT_EXCEPTION, bridge->Poll(receiver, IS_READABLE, 20));
+
+    // The moment something is sent, the same waiting answers that it is there.
+    AutoPtr<IFileDescriptor> sender;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &sender));
+    Array<Byte> body = NewBody(2, 'q');
+    Integer written = 0;
+    ASSERT_EQ(NOERROR, bridge->Sendto(sender, body, 0, 2, 0, loopback, port, &written));
+    EXPECT_EQ(2, written);
+
+    EXPECT_EQ(NOERROR, bridge->Poll(receiver, IS_READABLE, A_MOMENT_IN_MILLISECONDS));
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(sender));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(receiver));
+}
+
+/**
+ * A datagram comes with where it was sent from and with how much of it there
+ * was, told to the packet the receiver handed over: the address is the sender's
+ * address, the port the sender's port, and the length the bytes that arrived -
+ * not the room the receiver offered.
+ */
+TEST(IoBridgeTest, TestADatagramComesWithWhereItWasSentFrom)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    AutoPtr<IFileDescriptor> receiver;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &receiver));
+    ASSERT_EQ(NOERROR, bridge->Bind(receiver, loopback, ANY_PORT));
+    Integer portOfReceiver = PortOf(bridge.Get(), receiver.Get());
+    ASSERT_GT(portOfReceiver, 0);
+
+    // The sender is tied too, so that the port the datagram comes from is one
+    // the case knows rather than one the system picked unseen.
+    AutoPtr<IFileDescriptor> sender;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &sender));
+    ASSERT_EQ(NOERROR, bridge->Bind(sender, loopback, ANY_PORT));
+    Integer portOfSender = PortOf(bridge.Get(), sender.Get());
+    ASSERT_GT(portOfSender, 0);
+
+    Array<Byte> body = NewBody(5, 'm');
+    Integer written = 0;
+    ASSERT_EQ(NOERROR, bridge->Sendto(
+            sender, body, 0, 5, 0, loopback, portOfReceiver, &written));
+    EXPECT_EQ(5, written);
+
+    APacket packet;
+    Array<Byte> received(8);
+    Integer got = -1;
+    ASSERT_EQ(NOERROR, bridge->Recvfrom(true, receiver, received, 0, 8, 0, &packet, false, &got));
+    EXPECT_EQ(5, got);
+    EXPECT_EQ(5, packet.mLength);
+    EXPECT_EQ(portOfSender, packet.mPort);
+
+    ASSERT_TRUE(packet.mAddress != nullptr);
+    Integer family = 0;
+    ASSERT_EQ(NOERROR, packet.mAddress->GetFamily(family));
+    EXPECT_EQ(THE_INTERNET_FAMILY, family);
+    Array<Byte> from;
+    ASSERT_EQ(NOERROR, packet.mAddress->GetAddress(from));
+    ASSERT_EQ(4, from.GetLength());
+    EXPECT_EQ((Byte)127, from[0]);
+    EXPECT_EQ((Byte)0, from[1]);
+    EXPECT_EQ((Byte)0, from[2]);
+    EXPECT_EQ((Byte)1, from[3]);
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(sender));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(receiver));
+}
+
+/**
+ * A datagram of no bytes is a datagram all the same: it arrives, and it is told
+ * apart from "nothing has come" by the receiving answering zero rather than by
+ * the waiting timing out. java's DatagramPacket says the same by holding a
+ * length of zero.
+ */
+TEST(IoBridgeTest, TestADatagramOfNoBytesIsADatagram)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    AutoPtr<IFileDescriptor> receiver;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &receiver));
+    ASSERT_EQ(NOERROR, bridge->Bind(receiver, loopback, ANY_PORT));
+    Integer port = PortOf(bridge.Get(), receiver.Get());
+    ASSERT_GT(port, 0);
+
+    AutoPtr<IFileDescriptor> sender;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &sender));
+
+    Array<Byte> nothing(0);
+    Integer written = -1;
+    ASSERT_EQ(NOERROR, bridge->Sendto(
+            sender, nothing, 0, 0, 0, loopback, port, &written));
+    EXPECT_EQ(0, written);
+
+    // If the empty datagram had been dropped, the waiting here would answer
+    // that the time passed instead of that something is there.
+    ASSERT_EQ(NOERROR, bridge->Poll(receiver, IS_READABLE, A_MOMENT_IN_MILLISECONDS));
+
+    APacket packet;
+    Array<Byte> received(8);
+    Integer got = -1;
+    ASSERT_EQ(NOERROR, bridge->Recvfrom(false, receiver, received, 0, 8, 0, &packet, false, &got));
+    EXPECT_EQ(0, got);
+    EXPECT_EQ(0, packet.mLength);
+
+    // What was in the row of bytes is untouched: nothing arrived into it.
+    EXPECT_EQ((Byte)0, received[0]);
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(sender));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(receiver));
+}
+
+/**
+ * Joining an end nobody waits at is refused as a join that did not happen -
+ * java's ConnectException - and not as some other socket failure. Both ways of
+ * asking are counted: the one that waits as long as it takes, and the one that
+ * gives up after a moment, which goes around the loop of poll(2).
+ */
+TEST(IoBridgeTest, TestJoiningAnEndNobodyWaitsAtIsRefused)
+{
+    AutoPtr<IIoBridge> bridge = NewBridge();
+    ASSERT_TRUE(bridge != nullptr);
+
+    AutoPtr<IInetAddress> loopback = NewLoopback();
+    ASSERT_TRUE(loopback != nullptr);
+
+    // A port on which nothing listens is had by taking a datagram port: the two
+    // families of sockets do not share their numbers, so no one waits there.
+    AutoPtr<IFileDescriptor> quiet;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_DATAGRAM_SOCKET, 0, &quiet));
+    ASSERT_EQ(NOERROR, bridge->Bind(quiet, loopback, ANY_PORT));
+    Integer port = PortOf(bridge.Get(), quiet.Get());
+    ASSERT_GT(port, 0);
+
+    AutoPtr<IFileDescriptor> waiting;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_STREAM_SOCKET, 0, &waiting));
+    EXPECT_EQ(E_CONNECT_EXCEPTION, bridge->Connect(waiting, loopback, port));
+
+    AutoPtr<IFileDescriptor> waitingAMoment;
+    ASSERT_EQ(NOERROR, bridge->Socket(THE_INTERNET_FAMILY, A_STREAM_SOCKET, 0, &waitingAMoment));
+    EXPECT_EQ(E_CONNECT_EXCEPTION, bridge->Connect(
+            waitingAMoment, loopback, port, A_MOMENT_IN_MILLISECONDS));
+
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(waiting));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(waitingAMoment));
+    ASSERT_EQ(NOERROR, bridge->CloseAndSignalBlockedThreads(quiet));
 }
