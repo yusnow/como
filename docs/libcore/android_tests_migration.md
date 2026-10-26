@@ -1634,6 +1634,39 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.37 一个不是正数的长度被 `checkFromIndexSize` 收下了（已修，2026-10-26）
+
+`Objects::CheckFromIndexSize(fromIndex, size, length)` 原来照这样一个式子拒：
+
+```
+(fromIndex < 0) || (size < 0) ||
+    (((length - size) < fromIndex) && ((length - fromIndex) < size))
+```
+
+java 的式子是 `(length | fromIndex | size) < 0 || size > length - fromIndex`。两者的区别只在两处减法会
+回绕的时候露出来：`length = Integer.MIN_VALUE`、`fromIndex = 1`、`size = 0` 时，`length - fromIndex`
+回绕成 `Integer.MAX_VALUE`，于是第二个合取项答假，整个式子答假 —— **一个根本没有的长度被收下了**，
+还答出 `fromIndex`。实测 java 与这一边（改前）：
+
+```
+Objects.checkFromIndexSize(1, 0, Integer.MIN_VALUE)   java: IndexOutOfBoundsException
+                                                      这一边改前: 答 NOERROR，结果是 1
+```
+
+改法照 java 的式子写：先看三个各自是不是负数（`length` 也单独看），再问 `size > length - fromIndex`；
+两个都不为负时那个减法不会再回绕。
+
+顺带两件事，都是这一批才发现的：**`Objects.cpp` 从来没被编进 libcore**（`como_util` 的源码表里没有它，
+`libcore.so` 里也就没有这个类），以及**它没有 `COM_PUBLIC`**（即便编进去，release 树也导不出来）。
+两件都补上了，`Objects.h` 也加进了部署头文件的那张表。改前对照：新加的 `testObjects` 两条用例都红，
+真值表里红的正是 `cfs:1,0,-2147483648` 那一行。
+
+变异十四组，全部转红（`/home/xilong/hd8t/tmp/mut_obj.py`）：把式子换回旧的那一个、不再单独看 `length`、
+`checkIndex` 的边界从 `>=` 改成 `>`、`checkFromToIndex` 不再看 `toIndex > length`、`from > to` 改成
+`from >= to`、`equals` 退化成「同一个指针」、深度相等只比长度不看元素、不再看两个数组是否一样长、
+两个数哈希时第二个不参与、把「没有」的哈希答成 1、`toString` 对「没有」答空串、`toString(o, d)` 不理 d、
+比较器为空也照调（段错误）、`requireNonNull(o, message)` 不拒。
+
 ### 5.36 一个空 deque 把它自己加进来，被拒了（已修，2026-10-26）
 
 `ArrayDeque::AddAll(c)` 对「容器就是它自己」另走一支：先把它装的抄一份，再逐个放到尾上，最后答
@@ -3091,6 +3124,46 @@ MIME 不再容许 padding 之后的杂字、缺 padding 直接拒、基本解码
 
 测试侧的一个坑：`String out;` 是**空引用**，`out.string()` 答的是 `NULL` 而不是空串，所以累加器一律从
 `String out("")` 起（第一版 8 行「答案为空」全红，就是因为这个）。
+
+### 6.26 CObjects 与 JDK 的 java.util.Objects 逐条对照（2026-10-26，82 行）
+
+新建 `test/libcore/como/util/objects`（`testObjects`，2 例）。真值机是本机 JDK 17 的 `java.util.Objects`：
+探针 `/home/xilong/hd8t/tmp/jprobe/Obj68.java` → `obj68.txt`，**82 行全部进表**。
+
+问到的面（一行一问一答）：
+
+```
+eq:a,b          equals（没有/没有、一个没有、同值不同盒、跨类型）
+dq:a,b          deepEquals（数组、嵌套数组、长度不同、数组与不是数组的）
+hc / h / h1 / h2  hashCode、hash()、hash(a)、hash(a, b)（含「没有」）
+ts / tsd        toString、toString(o, default)
+cmp / cmn       compare（自然序比较器 / 比较器为空）
+rn / rnm        requireNonNull（两种）
+isn / nn        isNull / nonNull
+ci / cft / cfs  checkIndex、checkFromToIndex、checkFromIndexSize（含 Integer 两头的极值）
+```
+
+数组用 `A(v,v,...)` 写，可以嵌套；COMO 侧由 `CoreUtils::Box(Array<IInterface*>)` 造 `CArray` —— **空的数组
+要自己 `CArray::New`**，因为 `CoreUtils::Box` 对空数组答 nullptr（它要靠第一个元素问出数组的接口），
+第一版没有这一支，于是 `dq:A(),A(1)` 变成了「两个空指针」，那组变异因此假绿。
+
+**81 行逐条相同，只有 `cfs:1,0,-2147483648` 那一行不同**（§5.37），改完 82/82。
+
+被钉住的 java 事实（写同类测试会再用）：
+
+- `hash()` 是空数组的哈希，答 **1**；`hash((Object) null)` 是 31；`hash(1, null)` 是 992；
+- `hashCode(null)` 答 0，`hashCode(Integer)` 就是它装的那个数；
+- `toString(null)` 答 `"null"`，`toString(null, d)` 答 d；
+- `deepEquals` 对**同一长度的数组**逐个元素比，可以嵌套；长度不同答假；数组与不是数组的答假；
+  （COMO 只有一种数组，java 的「primitive 数组 vs 包装数组」那一层没有对应物，实测 JDK 17 的
+  `deepEquals(new int[]{1}, new int[]{1})` 也答真 —— 它自己就按元素比）
+- `checkIndex(index, length)`：`0 == length` 时任何下标都拒（`ci:0,0`）；
+- `checkFromToIndex` 允许 `from == to`（空窗口），`to == length` 也算在内；
+- `checkFromIndexSize` 的 `size` 可以是 0，但 `from == length` 与 `from > length` 有别：前者收下，后者拒；
+  三个都是 `Integer.MAX_VALUE` 的组合里，`size` 是 `MAX` 而 `from` 非 0 的一律拒。
+
+**一处记下来、没进表**：`Objects.hashCode("abc")` 两边不是一个数 —— java 是 96354（31 进制），这一边的
+`String` 哈希是 BKDR（§8 已记的家族差别），所以表里只问整数。
 
 ## 7. 尚未迁移的原因（按大类）
 
