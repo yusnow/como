@@ -529,9 +529,18 @@ ECode ThreadGroup::Destroy()
             mThreads.Clear();
         }
     }
+    /**
+     * A group below that cannot be destroyed is the caller's answer, and the
+     * groups after it are not asked: this is what Java does, whose exception
+     * out of the group below leaves this group marked destroyed, the group
+     * below as it was, and this group still listed in the group it was made
+     * in, because the step that takes it out of that one never runs. Dropping
+     * that answer instead answered NOERROR to a caller whose groups below,
+     * and the threads in them, were all still there.
+     */
     for (Integer i = 0; i < ngroupsSnapshot; i++) {
         if (nullptr != groupsSnapshot[i]) {
-            groupsSnapshot[i]->Destroy();
+            FAIL_RETURN(groupsSnapshot[i]->Destroy());
         }
     }
     if (nullptr != mParent) {
