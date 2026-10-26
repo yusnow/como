@@ -171,7 +171,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | COutputStreamWriter | OutputStreamWriterTest | 21 | 14 | 尚未迁移 |  |
 | CString | StringTest | 20 | 13 | 尚未迁移 |  |
 | CArray | ArrayTest | 20 | 6 | 尚未迁移 |  |
-| CMethod | MethodTest | 20 | 5 | 尚未迁移 |  |
+| CMethod | MethodTest | 20 | 6 | 尚未迁移 |  |
 | CAtomicLong | AtomicLongTest | 20 | 19 | 尚未迁移 | 本轮（第六十四批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicLong）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.31 |
 | CAtomicInteger | AtomicIntegerTest | 20 | 20 | 尚未迁移 | 本轮（第六十三批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicInteger）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.30 |
 | CSystem | SystemTest | 19 | 4 | 尚未迁移 |  |
@@ -183,7 +183,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CHashSet | HashSetTest | 18 | 19 | 部分迁移 | 第三十六批搭了同台真值机（§6.17）下对 java.util.HashSet 的逐值对照，2686 行，18→19 例，**没抓到缺陷** |
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
 | CChoiceFormat | ChoiceFormatTest | 16 | 19 | 部分迁移 | 本轮（第二十六批）：8 例，逐值对照 Android 那份 java.text.ChoiceFormat；顺带把它的三个静态方法（nextDouble/previousDouble）补到 `ChoiceFormatStatic::Class` 上；修掉不是数字的那个数取错段、比没有还小的那个无穷既读不进也写不出、以及哈希用的不是 java 那套（§5.21、§5.22、§5.23），见 §6.7。 |
-| CConstructor | ConstructorTest | 15 | 5 | 尚未迁移 |  |
+| CConstructor | ConstructorTest | 15 | 6 | 尚未迁移 |  |
 | CDataOutputStream | DataOutputStreamTest | 15 | 28 | 部分迁移 | 同上，与 DataInputStream 共用 datastream 目录 |  |
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
 | CLinkedHashSet | LinkedHashSetTest | 15 | 16 | 部分迁移 | 本轮：1 例 3170 行 java 真值（走一遍与交出数组的次序）；实现全部正确，见 `docs/libcore/jsr166_tests_migration.md` §6.27 |

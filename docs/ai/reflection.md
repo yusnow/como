@@ -151,6 +151,8 @@ Reason:      Proxy 侧在读回结果时按这个属性决定要不要回填。
    彼此分开的只有**签名**（`IMetaConstructor::GetSignature`，形如 `()E`、`(T)E`、`(I)E`，
    不含第 3 条那两个恒有的参数）。所以 IClass 上有两问：按参数类型问的
    `GetConstructor(Array<IClass*>)` 与按签名问的 `GetConstructor(String signature)`；后者是
+   问得出，也读得回来：`IMethod::GetSignature` 与 `IConstructor::GetSignature` 各自问自己那份
+   元数据，所以「读出来的签名」拿去问「按签名的那一问」必然回到同一个方法/构造器。
    唯一不依赖「把参数类型解析成类对象」的那一问，跨构件类型的参数也能问得到。
    而**不声明构造函数的 coclass 有缺省的无参数构造**（仓库里 21 个，如 CSystem/CMath/
    CCharacter）：它唯一的一张脸就是类对象自己的 CreateObject，报出来是 1 个构造器、
