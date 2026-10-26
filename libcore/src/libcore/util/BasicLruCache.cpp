@@ -96,6 +96,15 @@ ECode BasicLruCache::Put(
         return E_NULL_POINTER_EXCEPTION;
     }
 
+    /**
+     * The pair is put in and the table is brought back to its size under one
+     * lock, the same one Get holds: a second thread may not be walking the
+     * pairs that are being dropped while this one drops them, and may not read
+     * a table that holds one pair too many. Java's put is synchronized for the
+     * same reason, and so are the two below.
+     */
+    AutoLock lock(this);
+
     mMap->Put(key, value, prevValue);
     TrimToSize(mMaxSize);
     return NOERROR;
@@ -104,7 +113,7 @@ ECode BasicLruCache::Put(
 void BasicLruCache::TrimToSize(
     /* [in] */ Integer maxSize)
 {
-    Integer size;
+    Integer size = 0;
     while (mMap->GetSize(size), size > maxSize) {
         AutoPtr<IMapEntry> toEvict;
         ILinkedHashMap::Probe(mMap)->GetEldest(toEvict);
@@ -135,11 +144,17 @@ ECode BasicLruCache::Create(
 ECode BasicLruCache::Snapshot(
     /* [out] */ IMap** snapshot)
 {
+    // Copying the table walks every pair, so it may not run while another
+    // thread is putting a pair in or dropping one.
+    AutoLock lock(this);
+
     return CLinkedHashMap::New(IMap::Probe(mMap), IID_IMap, (IInterface**)snapshot);
 }
 
 ECode BasicLruCache::EvictAll()
 {
+    AutoLock lock(this);
+
     TrimToSize(0);
     return NOERROR;
 }
