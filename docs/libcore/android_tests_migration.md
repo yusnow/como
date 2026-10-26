@@ -127,6 +127,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
                      本轮另核对过两处：SaveConvert 的转义与 java/util/Properties.java 逐条一致；
                      LineReader::ReadLine 的续行处理与 Java 同（不是没实现） |
+| CArrayDeque | ArrayDequeTest | 41 | 15 | 部分迁移 | 本轮（第六十六批）：2 例 + 77 行 java 真值（`n`/`nr`/`nc` 三种造法、两端进出的十四个入口、按值删、size/isEmpty/contains/clear/toArray/toString、addAll 四式、两个方向的走法与其上的取删、扩容绕圈、把自身当元素）。修掉一处：空 deque 把自己加进来不该答 ConcurrentModificationException，见 §5.36、§6.24 |
 | CThread | ThreadTest | 39 | 16 | 部分迁移 | 16 例散在 threadgroup/runtime/client 等目录里，按类名计数会漏掉它 |  |
 | CFloat | FloatTest | 38 | 19 | 已迁移并通过 | 前几轮：4 例（equals/compareTo 位语义，改前 4/4 红）。
                      本轮 1 例：实例的 ToString 原先走 `"%f"`（1.5f 写出 "1.500000"，Java 写 "1.5"），
@@ -1633,6 +1634,29 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.36 一个空 deque 把它自己加进来，被拒了（已修，2026-10-26）
+
+`ArrayDeque::AddAll(c)` 对「容器就是它自己」另走一支：先把它装的抄一份，再逐个放到尾上，最后答
+`E_CONCURRENT_MODIFICATION_EXCEPTION` —— java 17 确实是这么答的，抄出来的那份在放的过程中被它自己的
+改动作废，`next()` 抛出 `ConcurrentModificationException`，而放进去的东西**留在了里面**（[1,2,3] 变成
+[1,2,3,1,2,3]）。
+
+错的是**空的那一支**：一份空的抄本一步也走不到，也就永远看不到那个改动。实测 java：
+
+```
+new ArrayDeque<>().addAll(self)               -> false, size 0, 不抛
+new ArrayDeque<>(List.of(1)).addAll(self)     -> CME,  size 2, [1, 1]
+```
+
+改法：自己加自己时先看 `0 == mSize`，是就答 `NOERROR` 且 `changed` 为假，什么都不放。其余照旧。
+改前对照：把这一处换回 HEAD 重编 libcore，新加的两条用例（`AnEmptyDequeThatTakesItselfInIsToldNothingChanged`
+与真值表）都红，真值表里红的正是那两行（`n;aas;…` 与 `n;al:1;cl;aas;…`）。
+
+十二组变异全部转红（`/home/xilong/hd8t/tmp/mut_adq.py`）：把这一处的空判断摘掉、SlotOf 的掩码少一位、
+TakeOutLast 读 `mSize` 而不是 `mSize - 1`、AddFirst 的 head 反着走、RemoveAt 的近距离搬移少搬一格、
+WhereIs 不再分方向、contains(null) 答真、Clear 不记改动、降序走法记的位置算错、扩容后不把 head 归零、
+空着也照取、按值删什么都不删。**没有等价变异。**
+
 ### 5.35 `Class::GetCanonicalName` 交的还是短名字（已修，2026-10-25）
 
 补 `CClass` 的用例时撞出来的：`new CClass()` 造的空类对象拿 `ForName(canonicalName)` 去查
@@ -2983,6 +3007,45 @@ GetEntrySet 各交回错的那个视图）锚点写错了没应用上**，是本
 coclass 的 `GetModifiers` 答 0。**`GetModifiers` 那一组第一版没抓住** —— 我的断言只查
 「`INTERFACE`/`ABSTRACT` 位为 0」，0 也满足；补上「`PUBLIC` 位必须亮」之后才红
 （也是「用例只断言了一面」的老毛病）。
+
+### 6.24 CArrayDeque 与 JDK 的 java.util.ArrayDeque 逐条对照（2026-10-26，77 行）
+
+`testArrayDeque` 13 → 15 例。真值机是本机 JDK 17 的 `java.util.ArrayDeque`（这一类里没有 Android 的改动，
+照第四十一批以来的老规矩直接当真值）：探针 `/home/xilong/hd8t/tmp/jprobe/ADQ66.java` → `adq66.txt`，
+**77 行全部进表**。每一行是一串步骤，每一步一个回答：
+
+```
+n / nr:K / nc:1,2      三种造法（无参、带 room、由集合造）
+af al a of ol o pu     六个入口（AddFirst/AddLast/Add/OfferFirst/OfferLast/Offer/Push）
+gf gl pf pl pe el      GetFirst/GetLast/PeekFirst/PeekLast/Peek/Element
+rf rl rm pop           RemoveFirst/RemoveLast/Remove/Pop
+pof pol po             PollFirst/PollLast/Poll
+rfo rlo rb             RemoveFirstOccurrence/RemoveLastOccurrence/Remove(obj)
+sz ie ct cl ta str     Size/IsEmpty/Contains/Clear/ToArray/ToString
+aa / aas               AddAll(集合) / AddAll(自己)
+ifk idk in ih ir       两个方向的走法，以及 Next/HasNext/Remove
+```
+
+**75 行逐条相同，只有「空 deque 自己加自己」那两行不同**（§5.36），改完 77/77。
+
+几个写表时定死的 java 事实（写同类测试会再用）：
+
+- **往里放「没有」一律 NPE**（af/al/a/of/ol/o/pu/aa 九处），而 **`contains(null)`/`remove(null)`/
+  `removeFirstOccurrence(null)` 答 false**（它们只管比，不比空的）——与第四十四批 LinkedBlockingDeque 同一条；
+- **由集合造的时候碰上「没有」是 NPE，且先前那些已经放进去了**（`aa:1,~` → NPE 之后 size 1）；
+- 空的时候 `getFirst/getLast/element/removeFirst/removeLast/remove/pop` 答 `NoSuchElementException`，
+  而 `peek*/poll*` 答「没有」；
+- **`toString` 里的自身元素写成 `(this Collection)`**（`ad:d` 那一行：`[1, 2, (this Collection)]`），
+  `toArray` 交出的就是那个对象本身；
+- 走法上 `remove()` 在没 `next()` 过时答 `IllegalStateException`，同一个位置删两次也是；
+- **`nr:` 的负数与 0 都造得出来**（容量只是提示，java 的 `ArrayDeque(int)` 也是照 8 起）；
+- 一圈绕回来之后（先进二十个、再进八个、再从头取三个、再从头上进两个）次序照旧 —— 这条钉的是
+  `SlotOf` 的掩码与 head 的归零。
+
+**走法被改动之后的行为没有进表**：JDK 17 的 `ArrayDeque` 走法在「造好之后队列被改过」时并不总是抛
+`ConcurrentModificationException`（实测 `it.next(); d.add(4); it.next()` 照答下一个），与这一边
+「一律答 CME」不同。这是既有的设计差别（既有的 `TestAWalkIsRefusedOnceTheDequeIsChanged` 锁的就是这一边的
+契约），本批不改、也不进真值表，记在这里备查。
 
 ## 7. 尚未迁移的原因（按大类）
 
