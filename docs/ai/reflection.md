@@ -147,6 +147,15 @@ Reason:      Proxy 侧在读回结果时按这个属性决定要不要回填。
 7. libcore 的文本类（AbstractStringBuilder）「自述的长度」与「字节里真有的字符」可以不一致：
    SetLength(n) 补的是 NUL，NUL 又是走查的终止条件。凡是按 mCount 走查的方法（Delete /
    Substring / Replace / Insert …）都要问一句「走查找没找到它要找的那个位置」（B17，已修）。
+8. 构造器与方法的区别只在名字那一栏：一个 coclass 的每一个构造器都叫 constructor，把它们
+   彼此分开的只有**签名**（`IMetaConstructor::GetSignature`，形如 `()E`、`(T)E`、`(I)E`，
+   不含第 3 条那两个恒有的参数）。所以 IClass 上有两问：按参数类型问的
+   `GetConstructor(Array<IClass*>)` 与按签名问的 `GetConstructor(String signature)`；后者是
+   唯一不依赖「把参数类型解析成类对象」的那一问，跨构件类型的参数也能问得到。
+   而**不声明构造函数的 coclass 有缺省的无参数构造**（仓库里 21 个，如 CSystem/CMath/
+   CCharacter）：它唯一的一张脸就是类对象自己的 CreateObject，报出来是 1 个构造器、
+   签名 `()E`、`IsDefault` 为真 —— B128 之前这里把 AttachMetadata/GetMetadata/CreateObject
+   三个都报成构造器。
 ```
 
 相关检查：`CheckArrayElementKind`（comorpc.h/.cpp，见 `rpc.md`）。

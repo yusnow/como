@@ -153,7 +153,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CBitSet | BitSetTest | 32 | 29 | 部分迁移 | 前几轮 3 例；本轮 10 例（见 §6），与 JDK 逐字一致，无缺陷 |
 | CDate | DateTest | 32 | 16 | 部分迁移 | 本轮 6 例（137 行真值），见 §6.11；两处差别不
                      在日期这一层（时区的数据），见 §8.6、§8.7 |
-| CClass | ClassTest | 31 | 40 | 尚未迁移 |  |
+| CClass | ClassTest | 31 | 43 | 尚未迁移 |  |
 | CField | FieldTest | 31 | 5 | 尚未迁移 |  |
 | CHashMap | HashMapTest | 31 | 63 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
                      null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
