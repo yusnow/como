@@ -712,7 +712,11 @@ ECode Linux::Dup2(
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
 
-    ECode ec = CFileDescriptor::New(rc, IID_IFileDescriptor, (IInterface**)&retFd);
+    // The descriptor is to come out where the caller named it, and the caller
+    // named the place the parameter points at: filling in the parameter itself
+    // would leave that place untouched, so the duplicate would be left to
+    // nobody - and so would the number the system gave it.
+    ECode ec = CFileDescriptor::New(rc, IID_IFileDescriptor, (IInterface**)retFd);
     if (FAILED(ec)) {
         close(rc);
         return ec;
@@ -925,7 +929,7 @@ ECode Linux::Fstat(
     if (rc == -1) {
         Logger::E("Linux", "fstat failed, reason is: %s", strerror(errno));
         *stat = nullptr;
-        return E_ERRNO_EXCEPTION;
+        return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
     return CStructStat::New(sb.st_dev, sb.st_ino, sb.st_mode, sb.st_nlink, sb.st_uid, sb.st_gid,
                             sb.st_rdev, sb.st_size, sb.st_atime, sb.st_mtime, sb.st_ctime,
@@ -1790,7 +1794,11 @@ ECode Linux::Lseek(
     VALIDATE_NOT_NULL(fd);
     Integer ofd;
     fd->GetInt(ofd);
-    int rc = TEMP_FAILURE_RETRY(lseek64(ofd, offset, whence));
+    // Where the file stands is answered whole. An offset is wider than an int
+    // on this machine, and a file may stand far enough from its beginning that
+    // a narrower answer is a negative offset, which is then handed back as the
+    // place the file stands at.
+    off64_t rc = TEMP_FAILURE_RETRY(lseek64(ofd, offset, whence));
     if (rc == -1) {
         Logger::E("Linux", "lseek64 failed, reason is: %s", strerror(errno));
         return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
@@ -1851,8 +1859,10 @@ ECode Linux::Mkdir(
         return E_POINTER_NULL_EXCEPTION;
     }
 
-    if (path.IsEmpty())
+    if (path.IsEmpty()) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     long rc = TEMP_FAILURE_RETRY(mkdir(path.string(), mode));
     if (-1 == rc) {
         Logger::E("Linux", "mkdir failed, reason is: %s", strerror(errno));
@@ -1872,8 +1882,9 @@ ECode Linux::Mkfifo(
         return E_POINTER_NULL_EXCEPTION;
     }
 
-    if (path.IsEmpty())
+    if (path.IsEmpty()) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     long rc = TEMP_FAILURE_RETRY(mkfifo(path.string(), mode));
     if (-1 == rc) {
@@ -1954,7 +1965,7 @@ ECode Linux::Munmap(
     long rc = TEMP_FAILURE_RETRY(munmap(ptr, byteCount));
     if (rc == -1) {
         Logger::E("Linux", "munmap failed, reason is: %s", strerror(errno));
-        return E_ERRNO_EXCEPTION;
+        return MAKE_LIBC_ECODE_ERRNO(E_ERRNO_EXCEPTION >> 8);
     }
     return NOERROR;
 }

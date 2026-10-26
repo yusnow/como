@@ -88,3 +88,24 @@ install(FILES
         GROUP_EXECUTE
         WORLD_READ
         WORLD_EXECUTE)
+
+add_executable(testLinux
+    LinuxTest.cpp
+    ${GENERATED_SOURCES})
+target_link_libraries(testLinux comort.so libcore.so ${GTEST_LIBS})
+add_dependencies(testLinux libtest)
+
+COPY(testLinux ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testLinux ${BIN_DIR})
+
+install(FILES
+    ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testLinux
+    DESTINATION ${BIN_DIR}
+    PERMISSIONS
+        OWNER_READ
+        OWNER_WRITE
+        OWNER_EXECUTE
+        GROUP_READ
+        GROUP_WRITE
+        GROUP_EXECUTE
+        WORLD_READ
+        WORLD_EXECUTE)
