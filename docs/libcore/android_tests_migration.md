@@ -66,7 +66,15 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 > 口径刷了 10 行（CVector 16→19、CInteger 8→22、CLong 7→17、CFloat 11→18、
 > CDouble 12→18、CByte 7→14、CHashtable 21→35、CHashMap 29→60、CShort 7→13、
 > CBoolean 4→9），它们都是前几轮加完用例之后没回来改数。
-| CCollections | CollectionsTest | 53 | 10 | 部分迁移 | 本轮：2 例（unmodifiableSortedMap 全族拒绝改写、HARMONY-552 的 toString）；
+> 口径没变，2026-10-26 又刷了 28 行（CClass 7→40、CLinkedList 27→64、CConcurrentLinkedQueue 12→36、CConcurrentHashMap 30→48、CStringBuilder 13→25、CVector 26→27、CInteger 25→27、CLong 20→22、CString 8→13、CStringBuffer 10→13、CHashMap 62→63、CLinkedHashMap 23→24、CProperties 44→45、CBitSet 27→29、CDate 15→16、CBigInteger 66→67、CLocale 19→21、CFormatter 16→18、CSimpleTimeZone 8→9、CAtomicInteger 14→20、CAtomicLong 13→19、CAtomicBoolean 7→11、CBufferedWriter 12→13、CCollections 10→11、CField 4→5、CMethod 4→5、CConstructor 4→5、CSimpleEntry 7→8），都是前几轮加完用例之后没回来改数。
+>
+> 另有六行按这个口径**查不到同名目录**，数字没有动：`CThread` 的 16 例散在
+> `threadgroup` 与 `runtime` 两个目录里；`CDataInputStream` 与 `CDataOutputStream`
+> 的 28 例都在 `io/datastream` 一个目录里；`CRandom` 的 13 例在 `util/random`
+> （`util/concurrent/random` 的 4 例是另一个类）；`CStringReader` 与 `CCharArrayReader`
+> 的用例在 `io/reader` 里（4 例与 2 例），按口径它们各自的同名目录是 0。
+> **这几行照目录名硬套就会数错，别拿同一个脚本套它们。**
+| CCollections | CollectionsTest | 53 | 11 | 部分迁移 | 本轮：2 例（unmodifiableSortedMap 全族拒绝改写、HARMONY-552 的 toString）；
                      1 例改前红：`CreateUnmodifiableSortedMap` 是个**返回空的桩**（Collections.h
                      原来写着 `{ return nullptr; }`），已实现 `UnmodifiableSortedMap`（见 §5.7）。
                      COMO 没有 binarySearch/sort/shuffle/rotate/max/min/frequency 等静态方法，
@@ -74,11 +82,11 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CTreeMap | TreeMapTest | 99 | 43 | 部分迁移 | 前几轮：空键缺陷已修；subMap(from>to) 应当拒绝却照答 NOERROR（已修，见 §5.4）。
                      本轮 1 例：`test_subMap_NullTolerableComparator` —— **窗口的端点是不是一个能问的键，该由比较器说了算**，
                      COMO 原来一律拒空端点，连「比较器认得空」的那种也不许（已修，见 §5.8）。本轮又 8 例（comparator/containsValue/两端是否含在内/降序窗口的区间/equals/空窗口的两端/entrySet 的 contains/走过了头），都通过；`test_remove_throwsWhenNotComparable` 不迁，原因写在测试文件末尾与 §8.1。剩 58 个方法未迁，见 §3.6。第三十五批又搭了一台 java.util.TreeMap 真值机（§6.16），8578 行逐值对照，42→43 例，**没有抓到缺陷** |
-| CLinkedList | LinkedListTest | 94 | 27 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
+| CLinkedList | LinkedListTest | 94 | 64 | 部分迁移 | 前几轮 5 例（空表两族、元素下标 vs 位置下标边界、双端队列往返）；本轮 1 例补 addAll 自己加自己（实现先 ToArray 拍照，与 Java 同）；jsr166 的 46 例未迁 |
 | CDecimalFormat | DecimalFormatTest | 75 | 13 | 部分迁移 | 本轮 1 例钉住四个数位计数的联动规则（负值夹 0、高低限互顶、上界即 Integer.MAX_VALUE）；格式化与解析仍委托 ICU，见 §6 |
 | CCharacter | CharacterTest | 70 | 15 | 部分迁移 | 本轮：7 例（getNumericValue 含全角字母、digit/forDigit 全表往返、大小写、码点边界、isMirrored）；48 个方法另有 _I 系列与代理相关未迁 |
 | CTreeSet | TreeSetTest | 62 | 20 | 部分迁移 | 本轮：equals/hashCode 契约 1 例；查出并修 headSet/tailSet/subSet 丢弃 map 回答 1 例。第三十四批又搭了一台 java.util.TreeSet 真值机（§6.15），5251 行逐值对照，19→20 例，并修掉两处（§5.29） |
-| CVector | VectorTest | 61 | 26 | 部分迁移 | 本轮（第二十五批）：7 例，逐值对照 Android 那份 java.util.Vector；修掉 AddAll 漏记的改动、作废窗口被问文字时的崩、SubList 与 IndexOf 答错的两族（§5.18 到 §5.20），见 §6.6。前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
+| CVector | VectorTest | 61 | 27 | 部分迁移 | 本轮（第二十五批）：7 例，逐值对照 Android 那份 java.util.Vector；修掉 AddAll 漏记的改动、作废窗口被问文字时的崩、SubList 与 IndexOf 答错的两族（§5.18 到 §5.20），见 §6.6。前几轮：equals/hashCode 契约 2 例。本轮：3 例（`test_toString` 的
                      自引用、「[]」、含 null 元素），**全部通过** —— `AbstractCollection::ToString`
                      照 java/util/AbstractCollection.java 写了 `(this Collection)`，实测拿得到。
                      其余老 API（addElement/elementAt/setElementAt/removeElement(At)/first(Last)Element/
@@ -91,14 +99,14 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      java/io/UnixFileSystem.java 搬的，逐条对过。另自己写的 1 例改前红：每次 `List()`
                      都 malloc 一块 `dirent64 + PATH_MAX` 的缓冲区，**没人用也没人归还**（每例 4400
                      字节），已删，见 §5.9。剩 54 个方法未迁，见 §3.7 |
-| CConcurrentHashMap | ConcurrentHashMapTest | 54 | 30 | 尚未迁移 | 本轮（第六十二批）：另用 4268 行 java 真值（本机 JDK 的 java.util.concurrent.ConcurrentHashMap）逐条对过一遍，抓到并修掉一处（负载因子不是个数时不拒），见 `docs/libcore/jsr166_tests_migration.md` §6.29 |
-| CStringBuilder | StringBuilderTest | 52 | 13 | 部分迁移 | 本轮：5 例。改前 5/5 红：追加/插入一个浮点数用的是 `"%f"`
+| CConcurrentHashMap | ConcurrentHashMapTest | 54 | 48 | 尚未迁移 | 本轮（第六十二批）：另用 4268 行 java 真值（本机 JDK 的 java.util.concurrent.ConcurrentHashMap）逐条对过一遍，抓到并修掉一处（负载因子不是个数时不拒），见 `docs/libcore/jsr166_tests_migration.md` §6.29 |
+| CStringBuilder | StringBuilderTest | 52 | 25 | 部分迁移 | 本轮：5 例。改前 5/5 红：追加/插入一个浮点数用的是 `"%f"`
                      （`sb.append(1F)` 写出 "1.000000"、NaN 写出 "nan"），而 java/lang/StringBuilder
                      交给 Float.toString/Double.toString —— 已改为 StringUtils::ToString，见 §5.10。
                      顺带：同一处低头还带出 CFloat/CDouble 实例 ToString 的两个红（同一个毛病），
                      以及 GetCharAt/GetChars 停在 NUL 上、因为 NOERROR 却不写出参的两个红，
                      见 §5.10。剩 47 个方法未迁，见 §3.8 |
-| CInteger | IntegerTest | 51 | 25 | 部分迁移 | 静态那批在前几轮（16→22）；本轮补实例侧 3 例：整张转换表（11 个值 × 六
+| CInteger | IntegerTest | 51 | 27 | 部分迁移 | 静态那批在前几轮（16→22）；本轮补实例侧 3 例：整张转换表（11 个值 × 六
                      种转换 × 文本，Float/Double 按位比）、哈希就是它装的那个数、另一种盒子不等于它。见 §6.2 |
 | CArrayList | ArrayListTest | 50 | 34 | 部分迁移 | 本轮：迁移 18 个方法（addAll 六族、自加、HashSet 源、克隆、toString 自引用、
                      trimToSize 与 fail-fast、三个迭代器 limit 契约、ensureCapacity、
@@ -111,9 +119,9 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CSimpleDateFormat | SimpleDateFormatTest | 48 | 24 | 尚未迁移 |  |
 | CURI | URITest | 45 | 21 | 部分迁移 | 本轮补 8 例（成分表、拒收清单、normalize、
                      resolve、relativize、比较矩阵、equals、hashCode），见 §6.3 |
-| CLong | LongTest | 44 | 20 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。哈希那一条是「高半折进低半」，所以 Long(-1)
+| CLong | LongTest | 44 | 22 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。哈希那一条是「高半折进低半」，所以 Long(-1)
                      答 0 而 Long(1<<32) 答 1。见 §6.2 |
-| CProperties | PropertiesTest | 42 | 44 | 部分迁移 | 本轮 13 例（§6.8），并修掉三处（§5.24）| 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
+| CProperties | PropertiesTest | 42 | 45 | 部分迁移 | 本轮 13 例（§6.8），并修掉三处（§5.24）| 本轮两批共 10 例（XML 5 + 命名/默认值/save/注释/null 5），见 §5.12 | 本轮 5 例（storeToXML/loadFromXML，此前 0 例），见 §5.12 | 既有 21 例已覆盖构造器、默认值链、propertyNames（含默认值）、
                      stringPropertyNames、load/store/save/list、转义与续行（本轮只核对了「用例名 → 实现」
                      这一层，未逐条复核断言，也未跑）。剩 loadFromXML/storeToXML（COMO 有实现，
                      harmony-tests 无用例）与 store 的 12 个转义场景未迁。
@@ -128,7 +136,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CDouble | DoubleTest | 38 | 19 | 已迁移并通过 | 前几轮：4 例（equals/compareTo 位语义，改前 4/4 红）。
                      本轮 1 例：Double 版同一回事（1.5 原写 "1.500000"），既有 TestToString 三条断言同改 |
 | CBigDecimal | BigDecimalTest | 38 | 48 | 尚未迁移 |  |
-| CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 12 | 尚未迁移 |  |
+| CConcurrentLinkedQueue | ConcurrentLinkedQueueTest | 38 | 36 | 尚未迁移 |  |
 | CByte | ByteTest | 37 | 17 | 部分迁移 | 同 CInteger：本轮实例侧 3 例，转换表是拓宽那一头（-128 拓宽到 int 仍是
                      -128，不能丢符号）。见 §6.2 |
 | CDecimalFormatSymbols | DecimalFormatSymbolsTest | 37 | 7 | 尚未迁移 |  |
@@ -138,44 +146,44 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CPrintWriter | PrintWriterTest | 35 | 19 | 部分迁移 | 本轮 7 例，见 §5.26、§6.10 |
                      （print/println 逐值、autoFlush、建在流上、关闭之后、append、
                      被拒的那一族） |
-| CLinkedHashMap | LinkedHashMapTest | 33 | 23 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
+| CLinkedHashMap | LinkedHashMapTest | 33 | 24 | 部分迁移 | 本轮：4 例（null 键与 Integer(0) 同桶、entrySet 按值删除含 null 键、100 项访问序
                      重排、访问序表的克隆各自保留顺序）；实现全部正确，见 §6。剩 29 个方法未迁
                      （11 个不适用，见 §7.8） |
-| CBigInteger | BigIntegerTest | 32 | 66 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
-| CBitSet | BitSetTest | 32 | 27 | 部分迁移 | 前几轮 3 例；本轮 10 例（见 §6），与 JDK 逐字一致，无缺陷 |
-| CDate | DateTest | 32 | 15 | 部分迁移 | 本轮 6 例（137 行真值），见 §6.11；两处差别不
+| CBigInteger | BigIntegerTest | 32 | 67 | 部分迁移 | 前几轮：构造器边界 13 例 + 转换 5 例 |
+| CBitSet | BitSetTest | 32 | 29 | 部分迁移 | 前几轮 3 例；本轮 10 例（见 §6），与 JDK 逐字一致，无缺陷 |
+| CDate | DateTest | 32 | 16 | 部分迁移 | 本轮 6 例（137 行真值），见 §6.11；两处差别不
                      在日期这一层（时区的数据），见 §8.6、§8.7 |
-| CClass | ClassTest | 31 | 7 | 尚未迁移 |  |
-| CField | FieldTest | 31 | 4 | 尚未迁移 |  |
-| CHashMap | HashMapTest | 31 | 62 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
+| CClass | ClassTest | 31 | 40 | 尚未迁移 |  |
+| CField | FieldTest | 31 | 5 | 尚未迁移 |  |
+| CHashMap | HashMapTest | 31 | 63 | 部分迁移 | 本轮：9 例（自引用 toString、hashCode 等于各对之和、删除交回旧值与「没有这个键」、
                      null 键与 Integer(0)、values 视图、两个表的 entrySet 相等、从视图删除值为 null 的
                      一对、putAll 30000 对的扩容、由另一张表建表含 null 键与 null 值）；实现全部正确，
                      见 §6。另做了一次变异验证（把 Remove 交回的旧值改成空，3 例立刻变红）。
                      剩 23 个方法未迁（10 个不适用，见 §7.9） |
 | CPrintStream | PrintStreamTest | 30 | 21 | 尚未迁移 | 本轮 5 例（print/println 逐值、autoFlush、关闭之后、append），见 §6.9；修掉一处，见 §5.25 |  |
 | CShort | ShortTest | 28 | 16 | 部分迁移 | 同 CInteger：本轮实例侧 3 例。见 §6.2 |
-| CLocale | LocaleTest | 27 | 19 | 尚未迁移 |  |
+| CLocale | LocaleTest | 27 | 21 | 尚未迁移 |  |
 | CMessageFormat | MessageFormatTest | 24 | 31 | 部分迁移 | 本轮（第二十三批）：9 例，逐值对照 Android 那份 java.text.MessageFormat；修掉 GetHashCode（§5.16），见 §6.4 |
-| CSimpleTimeZone | SimpleTimeZoneTest | 24 | 8 | 部分迁移 | 本轮 2 例（766 行真值：十七个区各自的说法、十二个时刻、转换那一瞬与它前一毫秒、被拒的规则）；修掉一处，见 §5.27，逐值对照见 §6.12 |
+| CSimpleTimeZone | SimpleTimeZoneTest | 24 | 9 | 部分迁移 | 本轮 2 例（766 行真值：十七个区各自的说法、十二个时刻、转换那一瞬与它前一毫秒、被拒的规则）；修掉一处，见 §5.27，逐值对照见 §6.12 |
 | CGregorianCalendar | GregorianCalendarTest | 24 | 20 | 部分迁移 | 本轮 1 例（4076 行真值：七种构造器、十七个字段逐个问、add/roll 全字段 × 七种量、闰年与改革那天的两侧、各字段的宽窄边界、克隆与相互比较、被拒的写法）；没抓到缺陷，见 §6.13 |
-| CFormatter | FormatterTest | 24 | 16 | 尚未迁移 |  |
+| CFormatter | FormatterTest | 24 | 18 | 尚未迁移 |  |
 | CInetAddress | InetAddressTest | 21 | 9 | 尚未迁移 |  |
 | COutputStreamWriter | OutputStreamWriterTest | 21 | 14 | 尚未迁移 |  |
-| CString | StringTest | 20 | 8 | 尚未迁移 |  |
+| CString | StringTest | 20 | 13 | 尚未迁移 |  |
 | CArray | ArrayTest | 20 | 6 | 尚未迁移 |  |
-| CMethod | MethodTest | 20 | 4 | 尚未迁移 |  |
-| CAtomicLong | AtomicLongTest | 20 | 13 | 尚未迁移 | 本轮（第六十四批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicLong）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.31 |
-| CAtomicInteger | AtomicIntegerTest | 20 | 14 | 尚未迁移 | 本轮（第六十三批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicInteger）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.30 |
+| CMethod | MethodTest | 20 | 5 | 尚未迁移 |  |
+| CAtomicLong | AtomicLongTest | 20 | 19 | 尚未迁移 | 本轮（第六十四批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicLong）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.31 |
+| CAtomicInteger | AtomicIntegerTest | 20 | 20 | 尚未迁移 | 本轮（第六十三批）：另用 1311 行 java 真值（本机 JDK 的 java.util.concurrent.atomic.AtomicInteger）逐条对过一遍，逐条相同、没抓到缺陷，见 `docs/libcore/jsr166_tests_migration.md` §6.30 |
 | CSystem | SystemTest | 19 | 4 | 尚未迁移 |  |
 | CDataInputStream | DataInputStreamTest | 19 | 28 | 部分迁移 | 28 例在 datastream 目录里，与 DataOutputStream 共用 —— 按类名计数会漏掉它 |  |
 | CThreadGroup | ThreadGroupTest | 18 | 5 | 尚未迁移 |  |
-| CStringBuffer | StringBufferTest | 18 | 10 | 尚未迁移 |  |
+| CStringBuffer | StringBufferTest | 18 | 13 | 尚未迁移 |  |
 | CDateFormatSymbols | DateFormatSymbolsTest | 18 | 6 | 尚未迁移 |  |
 | CUUID | UUIDTest | 18 | 19 | 部分迁移 | 本轮（第二十四批）：7 例，逐值对照 Android 那份 java.util.UUID；修掉 FromString（§5.17），见 §6.5 |
 | CHashSet | HashSetTest | 18 | 19 | 部分迁移 | 第三十六批搭了同台真值机（§6.17）下对 java.util.HashSet 的逐值对照，2686 行，18→19 例，**没抓到缺陷** |
 | CModifier | ModifierTest | 17 | 5 | 尚未迁移 |  |
 | CChoiceFormat | ChoiceFormatTest | 16 | 19 | 部分迁移 | 本轮（第二十六批）：8 例，逐值对照 Android 那份 java.text.ChoiceFormat；顺带把它的三个静态方法（nextDouble/previousDouble）补到 `ChoiceFormatStatic::Class` 上；修掉不是数字的那个数取错段、比没有还小的那个无穷既读不进也写不出、以及哈希用的不是 java 那套（§5.21、§5.22、§5.23），见 §6.7。 |
-| CConstructor | ConstructorTest | 15 | 4 | 尚未迁移 |  |
+| CConstructor | ConstructorTest | 15 | 5 | 尚未迁移 |  |
 | CDataOutputStream | DataOutputStreamTest | 15 | 28 | 部分迁移 | 同上，与 DataInputStream 共用 datastream 目录 |  |
 | CFileOutputStream | FileOutputStreamTest | 15 | 14 | 尚未迁移 |  |
 | CLinkedHashSet | LinkedHashSetTest | 15 | 16 | 部分迁移 | 本轮：1 例 3170 行 java 真值（走一遍与交出数组的次序）；实现全部正确，见 `docs/libcore/jsr166_tests_migration.md` §6.27 |
@@ -191,12 +199,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CBufferedOutputStream | BufferedOutputStreamTest | 10 | 14 | 尚未迁移 |  |
 | CInputStreamReader | InputStreamReaderTest | 10 | 7 | 尚未迁移 |  |
 | CPushbackInputStream | PushbackInputStreamTest | 10 | 22 | 尚未迁移 |  |
-| CSimpleEntry | SimpleEntryTest | 10 | 7 | 尚未迁移 |  |
+| CSimpleEntry | SimpleEntryTest | 10 | 8 | 尚未迁移 |  |
 | CObservable | ObservableTest | 10 | 2 | 尚未迁移 |  |
 | CSimpleImmutableEntry | SimpleImmutableEntryTest | 10 | 10 | 尚未迁移 |  |
-| CAtomicBoolean | AtomicBooleanTest | 10 | 7 | 尚未迁移 |  |
+| CAtomicBoolean | AtomicBooleanTest | 10 | 11 | 尚未迁移 |  |
 | CStringReader | StringReaderTest | 9 | 0 | 尚未迁移 |  |
-| CBufferedWriter | BufferedWriterTest | 9 | 12 | 尚未迁移 |  |
+| CBufferedWriter | BufferedWriterTest | 9 | 13 | 尚未迁移 |  |
 | CThreadLocal | ThreadLocalTest | 8 | 5 | 尚未迁移 |  |
 | CParsePosition | ParsePositionTest | 8 | 9 | 尚未迁移 |  |
 | CCharArrayReader | CharArrayReaderTest | 8 | 0 | 尚未迁移 |  |
