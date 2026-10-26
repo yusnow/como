@@ -100,7 +100,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
                      都 malloc 一块 `dirent64 + PATH_MAX` 的缓冲区，**没人用也没人归还**（每例 4400
                      字节），已删，见 §5.9。剩 54 个方法未迁，见 §3.7 |
 | CConcurrentHashMap | ConcurrentHashMapTest | 54 | 48 | 尚未迁移 | 本轮（第六十二批）：另用 4268 行 java 真值（本机 JDK 的 java.util.concurrent.ConcurrentHashMap）逐条对过一遍，抓到并修掉一处（负载因子不是个数时不拒），见 `docs/libcore/jsr166_tests_migration.md` §6.29 |
-| CStringBuilder | StringBuilderTest | 52 | 25 | 部分迁移 | 本轮：5 例。改前 5/5 红：追加/插入一个浮点数用的是 `"%f"`
+| CStringBuilder | StringBuilderTest | 52 | 26 | 部分迁移 | 本轮：5 例。改前 5/5 红：追加/插入一个浮点数用的是 `"%f"`
                      （`sb.append(1F)` 写出 "1.000000"、NaN 写出 "nan"），而 java/lang/StringBuilder
                      交给 Float.toString/Double.toString —— 已改为 StringUtils::ToString，见 §5.10。
                      顺带：同一处低头还带出 CFloat/CDouble 实例 ToString 的两个红（同一个毛病），
