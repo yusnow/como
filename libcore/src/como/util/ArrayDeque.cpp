@@ -602,6 +602,19 @@ ECode ArrayDeque::AddAll(
      * left behind, rather than refusing a deque that is its own source.
      */
     if (c == (ICollection*)this) {
+        /*
+         * A deque that holds nothing is the one case where nothing is put in:
+         * the copy is empty, so it is never walked and never sees the change
+         * it would have been refused for. java answers that nothing changed,
+         * and says nothing of a change that did not happen.
+         */
+        if (0 == mSize) {
+            if (nullptr != changed) {
+                *changed = false;
+            }
+            return NOERROR;
+        }
+
         std::vector<AutoPtr<IInterface>> held;
         held.reserve((size_t)mSize);
         for (Integer i = 0;  i < mSize;  i++) {
