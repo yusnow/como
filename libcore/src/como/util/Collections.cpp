@@ -612,7 +612,11 @@ ECode Collections::UnmodifiableList::GetListIterator(
     /* [in] */ Integer index,
     /* [out] */ AutoPtr<IListIterator>& it)
 {
-    VALIDATE_NOT_NULL(it);
+    /**
+     * Nothing is asked of the out place itself: it is a reference to an empty
+     * AutoPtr, which is null before the walk is made, so asking it for a
+     * pointer refused every call of this method.
+     */
 
     class _ListIterator : public LightRefBase, public IListIterator, public IIterator {
     public:
@@ -735,7 +739,12 @@ ECode Collections::UnmodifiableList::SubList(
     /* [out] */ AutoPtr<IList>& subList)
 {
     AutoPtr<IList> sub;
-    mList->SubList(fromIndex, toIndex, sub);
+    /**
+     * What the list behind answers is the answer of this call: a window
+     * that cannot be asked for is refused here, rather than wrapped up as
+     * if it were a window over nothing.
+     */
+    FAIL_RETURN(mList->SubList(fromIndex, toIndex, sub));
     subList = new UnmodifiableList(sub);
     return NOERROR;
 }
@@ -835,7 +844,12 @@ ECode Collections::UnmodifiableRandomAccessList::SubList(
     /* [out] */ AutoPtr<IList>& subList)
 {
     AutoPtr<IList> sub;
-    mList->SubList(fromIndex, toIndex, sub);
+    /**
+     * What the list behind answers is the answer of this call: a window
+     * that cannot be asked for is refused here, rather than wrapped up as
+     * if it were a window over nothing.
+     */
+    FAIL_RETURN(mList->SubList(fromIndex, toIndex, sub));
     subList = new UnmodifiableRandomAccessList(sub);
     return NOERROR;
 }
