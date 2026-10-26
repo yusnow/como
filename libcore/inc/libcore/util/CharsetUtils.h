@@ -24,14 +24,29 @@ using namespace como;
 namespace libcore {
 namespace util {
 
-class CharsetUtils {
+class COM_PUBLIC CharsetUtils {
 public:
+    /**
+     * Decodes the given window of US-ASCII bytes: every byte whose low seven
+     * bits are 0x7f or less becomes that code point, every other byte becomes
+     * U+FFFD. Writes `length` chars at the front of `chars`.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either array is not there, and
+     * E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the window is not over both of them.
+     * The Java natives throw in those cases, so nothing is read or written.
+     */
     static ECode AsciiBytesToChars(
         /* [in] */ const Array<Byte>& bytes,
         /* [in] */ Integer offset,
         /* [in] */ Integer length,
         /* [out] */ Array<Char>& chars);
 
+    /**
+     * Decodes the given window of ISO-8859-1 bytes: each byte's low eight bits
+     * are the code point. Writes `length` chars at the front of `chars`.
+     *
+     * The two refusals are the same as the one above.
+     */
     static ECode IsoLatin1BytesToChars(
         /* [in] */ const Array<Byte>& bytes,
         /* [in] */ Integer offset,

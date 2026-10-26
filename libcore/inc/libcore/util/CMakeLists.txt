@@ -20,5 +20,6 @@ add_dependencies(deploy_libcore_libcore_util_headers comort)
 MKDIR(deploy_libcore_libcore_util_headers ${INC_DIR}/libcore/util)
 
 COPY(deploy_libcore_libcore_util_headers ${LIBCORE_LIBCORE_INC_DIR}/util/BasicLruCache.h ${INC_DIR}/libcore/util)
+COPY(deploy_libcore_libcore_util_headers ${LIBCORE_LIBCORE_INC_DIR}/util/CharsetUtils.h ${INC_DIR}/libcore/util)
 COPY(deploy_libcore_libcore_util_headers ${LIBCORE_LIBCORE_INC_DIR}/util/ZoneInfoDBFactory.h ${INC_DIR}/libcore/util)
 COPY(deploy_libcore_libcore_util_headers ${LIBCORE_LIBCORE_INC_DIR}/util/ZoneInfoFactory.h ${INC_DIR}/libcore/util)

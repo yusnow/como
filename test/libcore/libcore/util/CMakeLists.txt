@@ -18,4 +18,5 @@ set(LIBCORE_LIBCORE_UTIL_SRC_DIR ${LIBCORE_LIBCORE_SRC_DIR}/util)
 set(LIBCORE_LIBCORE_UTIL_OBJ_DIR ${LIBCORE_LIBCORE_OBJ_DIR}/util)
 
 add_subdirectory(basiclrucache)
+add_subdirectory(charsetutils)
 add_subdirectory(zoneinfo)
