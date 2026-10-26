@@ -63,6 +63,17 @@ interface IConstructor
         [out, callee] Array<IClass*>* types);
 
     /**
+     * Returns the signature of the constructor, the one the metadata of it
+     * answers with, such as "()E" for the one that asks for nothing or "(I)E"
+     * for the one that is made out of an Integer. Every constructor of a
+     * coclass has one name, so this is what tells them apart and what
+     * GetConstructor(signature) is asked with: the two parameters the runtime
+     * fills in itself - the interface id and the object - are not in it.
+     */
+    GetSignature(
+        [out] String& signature);
+
+    /**
      * Tells whether the constructor takes a variable number of arguments
      * CDL cannot express, so this is always false.
      */

@@ -85,6 +85,16 @@ ECode Method::GetMetadata(
     return NOERROR;
 }
 
+ECode Method::GetSignature(
+    /* [out] */ String& signature)
+{
+    if (nullptr == mMethod) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
+    return mMethod->GetSignature(signature);
+}
+
 ECode Method::GetParameterTypes(
     /* [out, callee] */ Array<IClass*>** types)
 {

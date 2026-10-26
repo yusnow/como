@@ -59,6 +59,9 @@ public:
     ECode GetParameterTypes(
         /* [out, callee] */ Array<IClass*>** types) override;
 
+    ECode GetSignature(
+        /* [out] */ String& signature) override;
+
     ECode IsVarArgs(
         /* [out] */ Boolean& varArgs) override;
 

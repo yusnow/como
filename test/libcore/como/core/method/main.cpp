@@ -299,6 +299,75 @@ TEST(MethodTest, TestWhatEveryMethodOfTheComponentSaysAboutItself)
     EXPECT_GT(asked, 1000) << "the methods of the component are asked one by one";
 }
 
+/**
+ * The signature a method answers with is the one it is found by: what
+ * GetSignature says of a method is what GetMethod(name, signature) is asked
+ * with to reach that same method again, and the one it reaches answers with
+ * the same signature. What CDL tells two overloads of one name apart by is
+ * this, so the question and the answer have to name the same thing.
+ */
+TEST(MethodTest, TestTheSignatureIsWhatTheMethodIsFoundBy)
+{
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+            String("libcore.so"), nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, component->GetCoclass(String("como::core::CInteger"),
+            metaCoclass));
+    ASSERT_TRUE(metaCoclass != nullptr);
+
+    AutoPtr<IClass> klass;
+    ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass, (IInterface**)&klass));
+    ASSERT_TRUE(klass != nullptr);
+
+    Array<IMethod*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetMethods(&held));
+    Array<IMethod*> methods;
+    if (held != nullptr) {
+        methods = *held;
+        delete held;
+    }
+    ASSERT_GT(methods.GetLength(), 10) << "a coclass answers the methods of every interface";
+
+    Integer found = 0;
+
+    for (Integer i = 0; i < methods.GetLength(); i++) {
+        if (methods[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IMember> member = IMember::Probe(methods[i]);
+        ASSERT_TRUE(member != nullptr);
+        String name;
+        ASSERT_EQ(NOERROR, member->GetName(name));
+
+        String signature;
+        ASSERT_EQ(NOERROR, methods[i]->GetSignature(signature));
+        EXPECT_FALSE(signature.IsEmpty()) << name.string() << " has a signature";
+        EXPECT_TRUE(signature.StartsWith(String("(")))
+                << signature.string() << " is a signature";
+
+        AutoPtr<IMethod> asked;
+        ECode ec = klass->GetMethod(name, signature, asked);
+        EXPECT_EQ(NOERROR, ec) << name.string() << signature.string()
+                << " is in the list but is not found by its signature";
+        if (FAILED(ec) || asked == nullptr) {
+            continue;
+        }
+
+        String answered;
+        EXPECT_EQ(NOERROR, asked->GetSignature(answered));
+        EXPECT_TRUE(answered.Equals(signature))
+                << name.string() << " was answered with " << answered.string();
+        found++;
+    }
+
+    EXPECT_EQ(methods.GetLength(), found)
+            << "every method of the class is found by the signature it answers with";
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

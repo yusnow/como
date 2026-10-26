@@ -293,6 +293,102 @@ TEST(ConstructorTest, TestWhatEveryConstructorOfTheComponentSaysAboutItself)
     EXPECT_GT(asked, 100) << "the constructors of the component are asked one by one";
 }
 
+/**
+ * The signature a constructor answers with is the one it is found by. Every
+ * constructor of a coclass has one name, so this is the whole of what tells
+ * two of them apart: what GetSignature says is what GetConstructor(signature)
+ * is asked with, and it reaches the constructor that said it.
+ *
+ * The two parameters the class object passes around - the interface id going
+ * in and the object coming out - are not in it, which is why the signature of
+ * a constructor that asks for nothing is "()E" while the one that asks for an
+ * Integer is "(I)E".
+ */
+TEST(ConstructorTest, TestTheSignatureIsWhatTheConstructorIsFoundBy)
+{
+    AutoPtr<IMetaComponent> component;
+    ASSERT_EQ(NOERROR, CoGetComponentMetadataWithPath(
+            String("libcore.so"), nullptr, component));
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer ways = 0;
+    Integer found = 0;
+    Integer ofNothing = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        AutoPtr<IClass> klass;
+        if (FAILED(CClass::New(coclasses[i], IID_IClass, (IInterface**)&klass)) ||
+                klass == nullptr) {
+            continue;
+        }
+
+        Array<IConstructor*>* held = nullptr;
+        if (FAILED(klass->GetConstructors(&held))) {
+            continue;
+        }
+        Array<IConstructor*> constructors;
+        if (held != nullptr) {
+            constructors = *held;
+            delete held;
+        }
+
+        for (Integer j = 0; j < constructors.GetLength(); j++) {
+            if (constructors[j] == nullptr) {
+                continue;
+            }
+
+            String signature;
+            ASSERT_EQ(NOERROR, constructors[j]->GetSignature(signature));
+            EXPECT_FALSE(signature.IsEmpty()) << "a constructor has a signature";
+            EXPECT_TRUE(signature.StartsWith(String("(")))
+                    << signature.string() << " is a signature";
+            ways++;
+
+            AutoPtr<IConstructor> asked;
+            ECode ec = klass->GetConstructor(signature, asked);
+            EXPECT_EQ(NOERROR, ec) << signature.string()
+                    << " is in the list but is not found by its signature";
+            if (FAILED(ec) || asked == nullptr) {
+                continue;
+            }
+
+            String answered;
+            EXPECT_EQ(NOERROR, asked->GetSignature(answered));
+            EXPECT_TRUE(answered.Equals(signature))
+                    << signature.string() << " was answered with " << answered.string();
+            found++;
+
+            // and the signature of the one that says it takes nothing is "()E"
+            AutoPtr<IMetaConstructor> askedMetadata;
+            EXPECT_EQ(NOERROR, asked->GetMetadata(askedMetadata));
+            Boolean isDefault = false;
+            if (askedMetadata != nullptr) {
+                EXPECT_EQ(NOERROR, askedMetadata->IsDefault(isDefault));
+            }
+            if (isDefault) {
+                EXPECT_STREQ("()E", signature.string())
+                        << "the default constructor asks for nothing";
+                ofNothing++;
+            }
+        }
+    }
+
+    EXPECT_GT(ways, 300) << "the component has its constructors";
+    EXPECT_EQ(ways, found) << "and every one of them is found by its signature";
+    EXPECT_GT(ofNothing, 20) << "and the default one of a coclass that declares none is among them";
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

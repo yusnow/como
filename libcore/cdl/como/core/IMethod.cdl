@@ -81,6 +81,17 @@ interface IMethod
         [out] IMetaMethod&& method);
 
     /**
+     * Returns the signature of the method, the one the metadata of it answers
+     * with: the kinds of its parameters and of its return, such as "(LI&I&)E"
+     * for a method that takes an Integer and hands an Integer back. CDL tells
+     * an overload by it, so this is what a caller that wants to ask
+     * GetMethod(name, signature) reads first - the question and the answer
+     * name the same thing.
+     */
+    GetSignature(
+        [out] String& signature);
+
+    /**
      * Returns the types of the parameters of the method, in declaration
      * order, an empty array for a method that takes none.
      */

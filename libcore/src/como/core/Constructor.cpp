@@ -81,6 +81,16 @@ ECode Constructor::GetMetadata(
     return NOERROR;
 }
 
+ECode Constructor::GetSignature(
+    /* [out] */ String& signature)
+{
+    if (nullptr == mConstructor) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
+    return mConstructor->GetSignature(signature);
+}
+
 ECode Constructor::GetParameterTypes(
     /* [out, callee] */ Array<IClass*>** types)
 {
