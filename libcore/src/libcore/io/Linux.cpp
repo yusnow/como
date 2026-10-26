@@ -188,7 +188,12 @@ static Boolean InetAddressToSockaddr(
     /* [out] */ socklen_t* len)
 {
     if (nullptr == address) {
-        // Note: the IPv6 family is used for null addresses.
+        // Nothing named is stood for by the any address, which is what the
+        // reference implementation spells InetAddress.anyLocalAddress(): the
+        // IPv6 family covers both, its address being all zeroes. This is the
+        // address a wildcard bind and a multicast source are given - a socket
+        // that is connected already knows where a datagram goes, and sendto
+        // names no address at all in that case (see Sendto below).
         memset(ss, 0, sizeof(*ss));
         ss->ss_family = AF_INET6;
         reinterpret_cast<sockaddr_in6*>(ss)->sin6_port = htons(port);
@@ -2725,12 +2730,21 @@ ECode Linux::Sendto(
         return NOERROR;
     }
 
+    // A socket that is already connected knows where a datagram goes, and java
+    // names no address in that case: nothing is filled in here, so that the
+    // datagram goes where the socket is connected rather than to an address
+    // made up on its behalf. (A built address would also be of a family the
+    // socket may not be: an IPv4 socket answers EAFNOSUPPORT to an IPv6 one.)
     sockaddr_storage ss;
-    socklen_t sa_len;
-    if (!InetAddressToSockaddr(inetAddress, port, &ss, &sa_len)) {
-        Logger::E("Linux", "sendto invalid address");
-        *result = -1;
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    socklen_t sa_len = 0;
+    sockaddr* where = nullptr;
+    if (nullptr != inetAddress) {
+        if (!InetAddressToSockaddr(inetAddress, port, &ss, &sa_len)) {
+            Logger::E("Linux", "sendto invalid address");
+            *result = -1;
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        where = reinterpret_cast<sockaddr*>(&ss);
     }
 
     Integer nfd;
@@ -2739,7 +2753,7 @@ ECode Linux::Sendto(
     {
         AsynchronousCloseMonitor monitor(nfd);
         rc = TEMP_FAILURE_RETRY(sendto(nfd, bytes.GetPayload() + byteOffset, byteCount, flags,
-                                       reinterpret_cast<sockaddr*>(&ss), sa_len));
+                                       where, sa_len));
     }
     if (rc == -1) {
         Logger::E("Linux", "sendto failed, reason is: %s", strerror(errno));
@@ -2820,18 +2834,24 @@ ECode Linux::Sendto(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    // As in the array version: no address named means the socket is connected
+    // and the datagram goes where it is connected.
     sockaddr_storage ss;
-    socklen_t sa_len;
-    if (!InetAddressToSockaddr(inetAddress, port, &ss, &sa_len)) {
-        Logger::E("Linux", "sendto invalid address");
-        *result = -1;
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    socklen_t sa_len = 0;
+    sockaddr* where = nullptr;
+    if (nullptr != inetAddress) {
+        if (!InetAddressToSockaddr(inetAddress, port, &ss, &sa_len)) {
+            Logger::E("Linux", "sendto invalid address");
+            *result = -1;
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+        where = reinterpret_cast<sockaddr*>(&ss);
     }
 
     ECode outEc;
     ssize_t rc =
         IO_FAILURE_RETRY(&outEc, ssize_t, sendto, fd, reinterpret_cast<char*>(data) + position,
-                         remaining, flags, reinterpret_cast<sockaddr*>(&ss), sa_len);
+                         remaining, flags, where, sa_len);
     if (rc == -1) {
         Logger::E("Linux", "sendto failed, reason is: %s", strerror(errno));
         *result = -1;

@@ -67,3 +67,24 @@ install(FILES
         GROUP_EXECUTE
         WORLD_READ
         WORLD_EXECUTE)
+
+add_executable(testIoBridge
+    IoBridgeTest.cpp
+    ${GENERATED_SOURCES})
+target_link_libraries(testIoBridge comort.so libcore.so ${GTEST_LIBS})
+add_dependencies(testIoBridge libtest)
+
+COPY(testIoBridge ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testIoBridge ${BIN_DIR})
+
+install(FILES
+    ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testIoBridge
+    DESTINATION ${BIN_DIR}
+    PERMISSIONS
+        OWNER_READ
+        OWNER_WRITE
+        OWNER_EXECUTE
+        GROUP_READ
+        GROUP_WRITE
+        GROUP_EXECUTE
+        WORLD_READ
+        WORLD_EXECUTE)

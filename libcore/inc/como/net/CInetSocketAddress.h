@@ -19,13 +19,22 @@
 
 #include "como.net.IInetAddress.h"
 #include "como.net.IInetSocketAddress.h"
+#include "como.net.ISocketAddress.h"
 #include "_como_net_CInetSocketAddress.h"
 #include <comoobj.h>
 
 namespace como {
 namespace net {
 
-Coclass(CInetSocketAddress), public Object, public IInetSocketAddress {
+/**
+ * One end of a socket is asked for as an ISocketAddress by the calls that name
+ * where a socket stands: the endpoint a socket is asked for is created through
+ * IID_ISocketAddress, and java.net.InetSocketAddress is a SocketAddress. The CDL
+ * does not say so - IInetSocketAddress is declared with no base interface - so
+ * the class serves the marker interface itself rather than reaching it up a
+ * chain that is not there.
+ */
+Coclass(CInetSocketAddress), public Object, public IInetSocketAddress, public ISocketAddress {
 public:
     COMO_INTERFACE_DECL();
 

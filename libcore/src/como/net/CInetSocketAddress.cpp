@@ -20,7 +20,7 @@
 namespace como {
 namespace net {
 
-COMO_INTERFACE_IMPL_1(CInetSocketAddress, Object, IInetSocketAddress);
+COMO_INTERFACE_IMPL_2(CInetSocketAddress, Object, IInetSocketAddress, ISocketAddress);
 
 COMO_OBJECT_IMPL(CInetSocketAddress);
 

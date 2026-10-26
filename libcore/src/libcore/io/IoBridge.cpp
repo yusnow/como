@@ -106,6 +106,27 @@ static Boolean IsSocketException(
 }
 
 /**
+ * Takes back the descriptor a caller was about to be given: the descriptor is
+ * closed, the reference that was to be handed over is let go of, and the caller
+ * is left with nothing where a descriptor would have stood. A caller told that
+ * an open failed has nothing to close, so nothing else is going to close it.
+ */
+static void TakeBackTheDescriptor(
+    /* [in, out] */ IFileDescriptor** fd)
+{
+    if (nullptr == fd) {
+        return;
+    }
+    IFileDescriptor* doomed = *fd;
+    *fd = nullptr;
+    if (nullptr == doomed) {
+        return;
+    }
+    IoUtils::CloseQuietly(doomed);
+    doomed->Release();
+}
+
+/**
  * Reports the sender address and the real datagram length back to the caller
  * when a datagram was received.
  */
@@ -120,15 +141,17 @@ static ECode PostRecvfrom(
         *number = -1;
         return NOERROR;
     }
-    if (nullptr != packet) {
+    if (nullptr != packet && nullptr != srcAddress) {
         packet->SetReceivedLength(byteCount);
 
-        Integer port;
-        srcAddress->GetPort(port);
+        // A sender that will not say where it is leaves that part of the packet
+        // as it was, rather than being told a port no one named.
+        Integer port = 0;
+        FAIL_RETURN(srcAddress->GetPort(port));
         packet->SetPort(port);
 
         AutoPtr<IInetAddress> address;
-        srcAddress->GetAddress(address);
+        FAIL_RETURN(srcAddress->GetAddress(address));
         packet->SetAddress(address);
     }
     *number = byteCount;
@@ -229,7 +252,8 @@ static ECode ConnectErrno(
     Long finishTimeNanos = NanoTime() + (Long)timeoutMs * 1000000LL;
     ec = os->Connect(fd, inetAddress, port);
     if (SUCCEEDED(ec)) {
-        IoUtils::SetBlocking(fd, true);  // 4. set the socket back to blocking.
+        // 4. set the socket back to blocking.
+        FAIL_RETURN(IoUtils::SetBlocking(fd, true));
         return NOERROR;                  // We connected immediately.
     }
     if (GET_LIBC_ECODE_ERRNO(ec) != EINPROGRESS) {
@@ -253,7 +277,8 @@ static ECode ConnectErrno(
             break;
         }
     }
-    IoUtils::SetBlocking(fd, true);  // 4. set the socket back to blocking.
+    // 4. set the socket back to blocking.
+    FAIL_RETURN(IoUtils::SetBlocking(fd, true));
     return NOERROR;
 }
 
@@ -322,15 +347,18 @@ ECode IoBridge::CloseAndSignalBlockedThreads(
     if (nullptr == fd) {
         return NOERROR;
     }
-    Boolean valid;
-    fd->Valid(valid);
+    Boolean valid = false;
+    FAIL_RETURN(fd->Valid(valid));
     if (!valid) {
         return NOERROR;
     }
 
-    Integer intFd;
-    fd->GetInt(intFd);
-    fd->SetInt(-1);
+    Integer intFd = -1;
+    FAIL_RETURN(fd->GetInt(intFd));
+    // The descriptor is cleared before close(2) is asked to close it, so that a
+    // failing close(2) does not leave a number behind for a second close to
+    // close again.
+    FAIL_RETURN(fd->SetInt(-1));
 
     AutoPtr<IFileDescriptor> oldFd;
     ECode ec = CFileDescriptor::New(intFd, IID_IFileDescriptor, (IInterface**)&oldFd);
@@ -452,9 +480,9 @@ ECode IoBridge::GetLocalInetSocketAddress(
     }
 
     AutoPtr<IInetAddress> address;
-    inetSocketAddress->GetAddress(address);
-    Integer port;
-    inetSocketAddress->GetPort(port);
+    FAIL_RETURN(inetSocketAddress->GetAddress(address));
+    Integer port = 0;
+    FAIL_RETURN(inetSocketAddress->GetPort(port));
     return CInetSocketAddress::New(address, port, IID_IInetSocketAddress, (IInterface**)socket);
 }
 
@@ -564,7 +592,7 @@ ECode IoBridge::GetSocketOption(
                 return E_SOCKET_EXCEPTION;
             }
             AutoPtr<IInetAddress> address;
-            inetSocketAddress->GetAddress(address);
+            FAIL_RETURN(inetSocketAddress->GetAddress(address));
             *socket = (IInterface*)address.Get();
             REFCOUNT_ADD(*socket);
             return NOERROR;
@@ -578,12 +606,17 @@ ECode IoBridge::GetSocketOption(
         return E_SOCKET_EXCEPTION;
     }
 
+    // The boxed value is held until the reference that is handed over has been
+    // taken: a box that is let go of when the branch ends leaves nothing for the
+    // reference to be taken of.
+    AutoPtr<IBoolean> boxedBoolean;
+    AutoPtr<IInteger> boxedInteger;
     if (isBoolean) {
-        AutoPtr<IBoolean> boxed = CoreUtils::Box(intValue != 0);
-        *socket = (IInterface*)boxed.Get();
+        boxedBoolean = CoreUtils::Box(intValue != 0);
+        *socket = (IInterface*)boxedBoolean.Get();
     } else {
-        AutoPtr<IInteger> boxed = CoreUtils::Box(intValue);
-        *socket = (IInterface*)boxed.Get();
+        boxedInteger = CoreUtils::Box(intValue);
+        *socket = (IInterface*)boxedInteger.Get();
     }
     REFCOUNT_ADD(*socket);
     return NOERROR;
@@ -630,8 +663,8 @@ ECode IoBridge::IsConnected(
         }
     }
 
-    Boolean valid;
-    fd->Valid(valid);
+    Boolean valid = false;
+    FAIL_RETURN(fd->Valid(valid));
     if (!valid) {
         return E_SOCKET_EXCEPTION;  // Socket closed.
     }
@@ -652,17 +685,24 @@ ECode IoBridge::Open(
     *fd = nullptr;
     Integer mode = ((flags & OsConstants::O_ACCMODE_) == OsConstants::O_RDONLY_) ? 0 : 0600;
     ECode ec = Libcore::GetOs()->Open(path, flags, mode, fd);
-    if (FAILED(ec)) {
+    // A path that names no bytes at all is answered with no descriptor rather
+    // than with a failure, and java.io refuses it all the same: from here on
+    // there is a descriptor to work with, or there is nothing to open.
+    if (FAILED(ec) || nullptr == *fd) {
         return E_FILE_NOT_FOUND_EXCEPTION;
     }
     AutoPtr<IStructStat> stat;
     ec = Libcore::GetOs()->Fstat(*fd, &stat);
     if (FAILED(ec)) {
-        IoUtils::Close(*fd);
+        TakeBackTheDescriptor(fd);
         return E_FILE_NOT_FOUND_EXCEPTION;
     }
-    stat->GetMode(&mode);
+    FAIL_RETURN(stat->GetMode(&mode));
     if (OsConstants::S_ISDIR(mode)) {
+        // java.io refuses to open a directory even for reading, and the
+        // descriptor that was opened to find that out is taken back here: the
+        // caller is told that the open failed, so it holds nothing to close.
+        TakeBackTheDescriptor(fd);
         return E_FILE_NOT_FOUND_EXCEPTION;
     }
     return NOERROR;
@@ -739,6 +779,11 @@ ECode IoBridge::Recvfrom(
 {
     VALIDATE_NOT_NULL(number);
 
+    // The window is checked here as well as in the system call, so that a
+    // window which is not over the body of bytes is refused as a window,
+    // rather than being answered as a socket that failed.
+    FAIL_RETURN(Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount));
+
     AutoPtr<IInetSocketAddress> srcAddress;
     if (nullptr != packet) {
         ECode ec =
@@ -804,6 +849,10 @@ ECode IoBridge::Sendto(
         *number = 0;
         return NOERROR;
     }
+    // The window is checked here as well as in the system call, so that a
+    // window which is not over the body of bytes is refused as a window,
+    // rather than being answered as a socket that failed.
+    FAIL_RETURN(Arrays::CheckOffsetAndCount(bytes.GetLength(), byteOffset, byteCount));
 
     Integer result = 0;
     ECode ec = Libcore::GetOs()->Sendto(fd, bytes, byteOffset, byteCount, flags, inetAddress, port,
@@ -1019,10 +1068,17 @@ ECode IoBridge::Write(
         return NOERROR;
     }
     while (byteCount > 0) {
-        Integer bytesWritten;
+        Integer bytesWritten = 0;
         ECode ec = Libcore::GetOs()->Write(fd, bytes, byteOffset, byteCount, &bytesWritten);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             return como::io::E_IO_EXCEPTION;
+        }
+        if (bytesWritten <= 0) {
+            // java.io either writes every byte it was asked to or fails, so a
+            // writing of nothing is a failure rather than one more turn of a
+            // loop that would never come to an end.
+            return como::io::E_IO_EXCEPTION;
+        }
 
         byteCount -= bytesWritten;
         byteOffset += bytesWritten;
