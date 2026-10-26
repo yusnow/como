@@ -76,6 +76,7 @@ set(SOURCES
     LinkedList.cpp
     Locale.cpp
     LocaleFactory.cpp
+    Objects.cpp
     Observable.cpp
     PriorityQueue.cpp
     Properties.cpp

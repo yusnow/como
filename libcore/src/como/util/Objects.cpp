@@ -18,6 +18,7 @@
 #include "como/util/Arrays.h"
 #include "como/util/Objects.h"
 #include <comolog.h>
+#include <comoobj.h>
 
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
@@ -216,8 +217,16 @@ ECode Objects::CheckFromIndexSize(
     /* [in] */ Integer length,
     /* [out] */ Integer& result)
 {
-    if ((fromIndex < 0) || (size < 0) ||
-        (((length - size) < fromIndex) && ((length - fromIndex) < size))) {
+    /**
+     * The three are asked the way java asks them: a length that is not there
+     * is refused on its own, and the size is measured against what is left of
+     * the length after the start. Asking instead whether the size is larger
+     * than length - size and than length - from lets a length of the smallest
+     * Integer through whenever no size is asked for, because that subtraction
+     * wraps round to the largest one.
+     */
+    if ((length < 0) || (fromIndex < 0) || (size < 0) ||
+        (size > length - fromIndex)) {
         Logger::E("Objects", "Range [%d, %d + %d) is out of bounds for length %d.", fromIndex,
                   fromIndex, size, length);
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

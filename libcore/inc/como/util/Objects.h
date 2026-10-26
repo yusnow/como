@@ -31,7 +31,7 @@ namespace util {
  * NullPointerException or an IndexOutOfBoundsException return the matching
  * error code instead, so that they can be used with FAIL_RETURN.
  */
-class Objects {
+class COM_PUBLIC Objects {
 public:
     /**
      * Returns true if the arguments are equal to each other and false
