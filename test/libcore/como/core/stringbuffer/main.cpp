@@ -342,6 +342,407 @@ TEST(StringBufferTest, TestMetadataDescribesTheCoclass)
     EXPECT_TRUE(found);
 }
 
+/* ------------------------------------------------------------------------
+ * 一路问下去：同一串操作交给 java 的 StringBuilder 与这里的 CStringBuffer，
+ * 每一步的回答都要一字不差。
+ *
+ * 规格是一个用 ';' 分段的串，每段是一个操作，冒号后是它的参数：
+ *   new      新建一个空的           aps:T    append(String)
+ *   apn      append((String)null)   api:N    append(int)
+ *   in:A:T   insert(A, String)      inc:A:C  insert(A, char)
+ *   dl:A:B   delete(A, B)           dc:N     deleteCharAt(N)
+ *   rp:A:B:T replace(A, B, String)  rv       reverse
+ *   sl:N     setLength(N)           sca:N:C  setCharAt(N, C)
+ *   ix:T     indexOf(String)        ixf:T:N  indexOf(String, N)
+ *   li:T     lastIndexOf(String)    lif:T:N  lastIndexOf(String, N)
+ *   ss:A:B   substring(A, B)        ch:N     charAt(N)
+ *   ln       length                 ts       toString
+ *   ec:N     ensureCapacity(N)      tt       trimToSize
+ *
+ * 每一步写一个记号：s=（整段文字）、n=（一个数）、c=（一个字符），被拒就是
+ * !IndexOutOfBoundsException（java 里 StringIndexOutOfBoundsException 是它的
+ * 子类，这里按同一件事算）。<null> 与 <empty> 是两个写不出来的实参。
+ * --------------------------------------------------------------------- */
+
+static String EscapedTextOf(
+    /* [in] */ const String& text)
+{
+    String out = String("");
+    Integer length = text.GetLength();
+    Array<Char> chars(length);
+    if (length > 0) {
+        text.GetChars(0, length, chars, 0);
+    }
+
+    for (Integer i = 0; i < length; i++) {
+        Char c = chars[i];
+        if (c == '\\') {
+            out += String("\\\\");
+        }
+        else if (c == '\0') {
+            out += String("\\0");
+        }
+        else if ((c == '|') || (c == ';')) {
+            out += String("\\");
+            out += String::ValueOf(c);
+        }
+        else {
+            out += String::ValueOf(c);
+        }
+    }
+
+    return out;
+}
+
+static String SpanOf(
+    /* [in] */ const String& name,
+    /* [in] */ const String& value)
+{
+    return name + value;
+}
+
+static String NumberSpanOf(
+    /* [in] */ Integer number)
+{
+    return String::Format("n=%d", number);
+}
+
+static String FailureSpanOf(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+
+    return String("!IndexOutOfBoundsException");
+}
+
+static String TextArgumentOf(
+    /* [in] */ const String& token)
+{
+    if (token.Equals(String("<null>"))) {
+        return String();
+    }
+    if (token.Equals(String("<empty>"))) {
+        return String("");
+    }
+
+    return token;
+}
+
+static Integer NumberArgumentOf(
+    /* [in] */ const String& token)
+{
+    return (Integer)strtol(token.string(), nullptr, 10);
+}
+
+static void SplitStep(
+    /* [in] */ const String& step,
+    /* [out] */ String& op,
+    /* [out] */ String& rest)
+{
+    Integer colon = step.IndexOf(String(":"));
+    if (colon < 0) {
+        op = step;
+        rest = String("");
+    }
+    else {
+        op = step.Substring(0, colon);
+        rest = step.Substring(colon + 1);
+    }
+}
+
+static String RunOneSeries(
+    /* [in] */ const char* spec)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    String log = String("");
+
+    std::string text(spec);
+    size_t from = 0;
+    while (from <= text.size()) {
+        size_t semi = text.find(';', from);
+        if (semi == std::string::npos) {
+            semi = text.size();
+        }
+
+        String step = String(text.substr(from, semi - from).c_str());
+        from = semi + 1;
+        if (step.IsEmpty()) {
+            continue;
+        }
+
+        String op;
+        String rest;
+        SplitStep(step, op, rest);
+
+        if (log.GetLength() > 0) {
+            log += String(";");
+        }
+
+        String held;
+        ECode ec = NOERROR;
+
+        if (op.Equals(String("new"))) {
+            sb = NewStringBuffer();
+            log += String("ok");
+            continue;
+        }
+        else if (op.Equals(String("aps"))) {
+            ec = sb->Append(TextArgumentOf(rest));
+        }
+        else if (op.Equals(String("apn"))) {
+            ec = sb->Append(String());
+        }
+        else if (op.Equals(String("api"))) {
+            ec = sb->Append(NumberArgumentOf(rest));
+        }
+        else if (op.Equals(String("in"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            Integer at = NumberArgumentOf(rest.Substring(0, colon));
+            ec = sb->Insert(at, TextArgumentOf(rest.Substring(colon + 1)));
+        }
+        else if (op.Equals(String("inc"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            Integer at = NumberArgumentOf(rest.Substring(0, colon));
+            String what = rest.Substring(colon + 1);
+            Array<Char> chars(1);
+            what.GetChars(0, 1, chars, 0);
+            ec = sb->Insert(at, chars[0]);
+        }
+        else if (op.Equals(String("dl"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            ec = sb->Delete(NumberArgumentOf(rest.Substring(0, colon)),
+                            NumberArgumentOf(rest.Substring(colon + 1)));
+        }
+        else if (op.Equals(String("dc"))) {
+            ec = sb->DeleteCharAt(NumberArgumentOf(rest));
+        }
+        else if (op.Equals(String("rp"))) {
+            Integer first = rest.IndexOf(String(":"));
+            Integer second = rest.IndexOf(String(":"), first + 1);
+            ec = sb->Replace(NumberArgumentOf(rest.Substring(0, first)),
+                             NumberArgumentOf(rest.Substring(first + 1, second)),
+                             TextArgumentOf(rest.Substring(second + 1)));
+        }
+        else if (op.Equals(String("rv"))) {
+            ec = sb->Reverse();
+        }
+        else if (op.Equals(String("sl"))) {
+            ec = sb->SetLength(NumberArgumentOf(rest));
+            if (SUCCEEDED(ec)) {
+                log += NumberSpanOf(LengthOf(sb));
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("sca"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            String what = rest.Substring(colon + 1);
+            Array<Char> chars(1);
+            what.GetChars(0, 1, chars, 0);
+            ec = sb->SetCharAt(NumberArgumentOf(rest.Substring(0, colon)), chars[0]);
+        }
+        else if (op.Equals(String("ix"))) {
+            Integer at = -1;
+            ec = sb->IndexOf(TextArgumentOf(rest), at);
+            if (SUCCEEDED(ec)) {
+                log += NumberSpanOf(at);
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("ixf"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            Integer at = -1;
+            ec = sb->IndexOf(TextArgumentOf(rest.Substring(0, colon)),
+                             NumberArgumentOf(rest.Substring(colon + 1)), at);
+            if (SUCCEEDED(ec)) {
+                log += NumberSpanOf(at);
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("li"))) {
+            Integer at = -1;
+            ec = sb->LastIndexOf(TextArgumentOf(rest), at);
+            if (SUCCEEDED(ec)) {
+                log += NumberSpanOf(at);
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("lif"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            Integer at = -1;
+            ec = sb->LastIndexOf(TextArgumentOf(rest.Substring(0, colon)),
+                                 NumberArgumentOf(rest.Substring(colon + 1)), at);
+            if (SUCCEEDED(ec)) {
+                log += NumberSpanOf(at);
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("ss"))) {
+            Integer colon = rest.IndexOf(String(":"));
+            ec = sb->Substring(NumberArgumentOf(rest.Substring(0, colon)),
+                               NumberArgumentOf(rest.Substring(colon + 1)), held);
+            if (SUCCEEDED(ec)) {
+                log += SpanOf(String("s="), EscapedTextOf(held));
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("ch"))) {
+            Char c = 0;
+            ec = sb->GetCharAt(NumberArgumentOf(rest), c);
+            if (SUCCEEDED(ec)) {
+                log += SpanOf(String("c="), String::ValueOf(c));
+                continue;
+            }
+            log += FailureSpanOf(ec);
+            continue;
+        }
+        else if (op.Equals(String("ln"))) {
+            log += NumberSpanOf(LengthOf(sb));
+            continue;
+        }
+        else if (op.Equals(String("ts"))) {
+            log += SpanOf(String("s="), EscapedTextOf(TextOf(sb)));
+            continue;
+        }
+        else if (op.Equals(String("ec"))) {
+            /*
+             * 两个不改内容的操作：java 对它们不答东西，这里也只写一个 ok。
+             */
+            ec = sb->EnsureCapacity(NumberArgumentOf(rest));
+            log += FAILED(ec) ? FailureSpanOf(ec) : String("ok");
+            continue;
+        }
+        else if (op.Equals(String("tt"))) {
+            ec = sb->TrimToSize();
+            log += FAILED(ec) ? FailureSpanOf(ec) : String("ok");
+            continue;
+        }
+        else {
+            log += String("!UnknownStep");
+            continue;
+        }
+
+        if (FAILED(ec)) {
+            log += FailureSpanOf(ec);
+        }
+        else {
+            log += SpanOf(String("s="), EscapedTextOf(TextOf(sb)));
+        }
+    }
+
+    return log;
+}
+
+static const char* const WHAT_JAVA_ANSWERS[][2] = {
+    { "new;ts", "ok;s=" },
+    { "new;aps:abc;ts", "ok;s=abc;s=abc" },
+    { "new;aps:abc;ln", "ok;s=abc;n=3" },
+    { "new;aps:abc;in:0:X;ts", "ok;s=abc;s=Xabc;s=Xabc" },
+    { "new;aps:abc;in:3:X;ts", "ok;s=abc;s=abcX;s=abcX" },
+    { "new;aps:abc;in:4:X;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;in:-1:X;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;inc:1:X;ts", "ok;s=abc;s=aXbc;s=aXbc" },
+    { "new;aps:abc;inc:3:X;ts", "ok;s=abc;s=abcX;s=abcX" },
+    { "new;aps:abc;inc:4:X;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;dl:1:2;ts", "ok;s=abc;s=ac;s=ac" },
+    { "new;aps:abc;dl:1:1;ts", "ok;s=abc;s=abc;s=abc" },
+    { "new;aps:abc;dl:0:3;ts", "ok;s=abc;s=;s=" },
+    { "new;aps:abc;dl:2:1;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;dl:0:4;ts", "ok;s=abc;s=;s=" },
+    { "new;aps:abc;dl:-1:2;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;dc:1;ts", "ok;s=abc;s=ac;s=ac" },
+    { "new;aps:abc;dc:0;ts", "ok;s=abc;s=bc;s=bc" },
+    { "new;aps:abc;dc:2;ts", "ok;s=abc;s=ab;s=ab" },
+    { "new;aps:abc;dc:3;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;dc:-1;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;rp:1:2:XY;ts", "ok;s=abc;s=aXYc;s=aXYc" },
+    { "new;aps:abc;rp:2:2:XY;ts", "ok;s=abc;s=abXYc;s=abXYc" },
+    { "new;aps:abc;rp:0:3:XY;ts", "ok;s=abc;s=XY;s=XY" },
+    { "new;aps:abc;rp:2:1:XY;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;rp:0:4:XY;ts", "ok;s=abc;s=XY;s=XY" },
+    { "new;aps:abc;rv;ts", "ok;s=abc;s=cba;s=cba" },
+    { "new;aps:abc;rv;rv;ts", "ok;s=abc;s=cba;s=abc;s=abc" },
+    { "new;rv;ts", "ok;s=;s=" },
+    { "new;aps:abcabc;ix:bc", "ok;s=abcabc;n=1" },
+    { "new;aps:abcabc;ixf:bc:2", "ok;s=abcabc;n=4" },
+    { "new;aps:abcabc;li:bc", "ok;s=abcabc;n=4" },
+    { "new;aps:abcabc;lif:bc:3", "ok;s=abcabc;n=1" },
+    { "new;aps:abcabc;ix:zz", "ok;s=abcabc;n=-1" },
+    { "new;aps:abcabc;ixf:bc:6", "ok;s=abcabc;n=-1" },
+    { "new;aps:abcabc;ixf:bc:-3", "ok;s=abcabc;n=1" },
+    { "new;aps:abcabc;lif:bc:-1", "ok;s=abcabc;n=-1" },
+    { "new;aps:abc;ss:1:3;ts", "ok;s=abc;s=bc;s=abc" },
+    { "new;aps:abc;ss:0:0;ts", "ok;s=abc;s=;s=abc" },
+    { "new;aps:abc;ss:1:4;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;ss:2:1;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;ch:1", "ok;s=abc;c=b" },
+    { "new;aps:abc;ch:3", "ok;s=abc;!IndexOutOfBoundsException" },
+    { "new;aps:abc;ch:-1", "ok;s=abc;!IndexOutOfBoundsException" },
+    { "new;aps:abc;sl:1;ts", "ok;s=abc;n=1;s=a" },
+    { "new;aps:abc;sl:0;ts", "ok;s=abc;n=0;s=" },
+    { "new;aps:abc;sl:-1;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;sl:5;ts", "ok;s=abc;n=5;s=abc\\0\\0" },
+    { "new;aps:abc;sca:1:Z;ts", "ok;s=abc;s=aZc;s=aZc" },
+    { "new;aps:abc;sca:3:Z;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;apn;ts", "ok;s=null;s=null" },
+    { "new;api:42;ts", "ok;s=42;s=42" },
+    { "new;api:-7;ts", "ok;s=-7;s=-7" },
+    { "new;aps:a;aps:b;aps:c;ts", "ok;s=a;s=ab;s=abc;s=abc" },
+    { "new;aps:abc;ec:100;ts", "ok;s=abc;ok;s=abc" },
+    { "new;aps:abc;tt;ts", "ok;s=abc;ok;s=abc" },
+    { "new;aps:ab;dl:0:1;aps:c;ts", "ok;s=ab;s=b;s=bc;s=bc" },
+    { "new;aps:abc;rv;ix:c", "ok;s=abc;s=cba;n=0" },
+    { "new;aps:abc;ix:<empty>", "ok;s=abc;n=0" },
+    { "new;aps:abc;ixf:<empty>:2", "ok;s=abc;n=2" },
+    { "new;aps:abc;li:<empty>", "ok;s=abc;n=3" },
+    { "new;aps:abc;lif:<empty>:2", "ok;s=abc;n=2" },
+    { "new;ix:<empty>", "ok;n=0" },
+    { "new;aps:abc;ixf:<empty>:4", "ok;s=abc;n=3" },
+    { "new;aps:abc;dl:3:3;ts", "ok;s=abc;s=abc;s=abc" },
+    { "new;aps:abc;dl:4:4;ts", "ok;s=abc;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;dl:0:0;ts", "ok;s=abc;s=abc;s=abc" },
+    { "new;aps:abc;in:4:X;in:4:Y;ts", "ok;s=abc;!IndexOutOfBoundsException;!IndexOutOfBoundsException;s=abc" },
+    { "new;aps:abc;ss:0:3;ts", "ok;s=abc;s=abc;s=abc" },
+    { "new;aps:abc;ch:0", "ok;s=abc;c=a" },
+    { "new;aps:abc;ln;dl:0:3;ln", "ok;s=abc;n=3;s=;n=0" },
+    { "new;aps:abc;rv;sca:1:Q;ts", "ok;s=abc;s=cba;s=cQa;s=cQa" },
+    { "new;api:1000000;ts", "ok;s=1000000;s=1000000" },
+    { "new;aps:ab;in:0:<null>;ts", "ok;s=ab;s=nullab;s=nullab" },
+    { "new;aps:ab;in:1:<empty>;ts", "ok;s=ab;s=ab;s=ab" },
+    { "new;aps:abcabc;li:abc", "ok;s=abcabc;n=3" },
+    { "new;aps:abcabc;lif:abc:2", "ok;s=abcabc;n=0" },
+    { "new;aps:abc;rp:3:3:Z;ts", "ok;s=abc;s=abcZ;s=abcZ" },
+    { "new;aps:abc;rp:1:1:Z;ts", "ok;s=abc;s=aZbc;s=aZbc" },
+    { "new;aps:a😀b;rv;ts", "ok;s=a😀b;s=b😀a;s=b😀a" },
+    { "new;aps:😀;rv;ts", "ok;s=😀;s=😀;s=😀" },
+    { "new;aps:?x;rv;ts", "ok;s=?x;s=x?;s=x?" },
+};
+
+TEST(StringBufferTest, WhatJavaAnswersForEachSeriesOfAsks)
+{
+    Integer lines = (Integer)(sizeof(WHAT_JAVA_ANSWERS) / sizeof(WHAT_JAVA_ANSWERS[0]));
+    ASSERT_GT(lines, 50);
+
+    for (Integer i = 0; i < lines; i++) {
+        String got = RunOneSeries(WHAT_JAVA_ANSWERS[i][0]);
+        EXPECT_STREQ(WHAT_JAVA_ANSWERS[i][1], got.string())
+                << "for the series " << WHAT_JAVA_ANSWERS[i][0];
+    }
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

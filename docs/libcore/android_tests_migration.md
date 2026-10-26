@@ -177,7 +177,7 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 | CSystem | SystemTest | 19 | 4 | 尚未迁移 |  |
 | CDataInputStream | DataInputStreamTest | 19 | 28 | 部分迁移 | 28 例在 datastream 目录里，与 DataOutputStream 共用 —— 按类名计数会漏掉它 |  |
 | CThreadGroup | ThreadGroupTest | 18 | 5 | 尚未迁移 |  |
-| CStringBuffer | StringBufferTest | 18 | 13 | 尚未迁移 |  |
+| CStringBuffer | StringBufferTest | 18 | 14 | 尚未迁移 |  |
 | CDateFormatSymbols | DateFormatSymbolsTest | 18 | 6 | 尚未迁移 |  |
 | CUUID | UUIDTest | 18 | 19 | 部分迁移 | 本轮（第二十四批）：7 例，逐值对照 Android 那份 java.util.UUID；修掉 FromString（§5.17），见 §6.5 |
 | CHashSet | HashSetTest | 18 | 19 | 部分迁移 | 第三十六批搭了同台真值机（§6.17）下对 java.util.HashSet 的逐值对照，2686 行，18→19 例，**没抓到缺陷** |
