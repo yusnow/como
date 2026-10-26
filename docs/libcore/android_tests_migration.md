@@ -1634,6 +1634,49 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.38 `Arrays.asList` 的那张单子：删不掉的东西说删掉了，清空答「办成了」（已修，2026-10-26）
+
+`Arrays::AsList` 交出的是一张定长单子（java 的 `Arrays$ArrayList`）：`set` 写穿到数组上，
+`add`/`remove`/`clear` 一律 UnsupportedOperationException。这一边四处答错了：
+
+| 问的是什么 | java | 这一边改前 |
+|---|---|---|
+| `remove(2)` | UOE | **答 true**，一个都没删（数组仍是 1.2.3） |
+| `clear()` | UOE | **答 NOERROR**，什么都没删 |
+| `iterator().remove()`（先 next 过） | UOE | **答 ConcurrentModificationException** |
+| `iterator().remove()`（还没 next） | UOE | 答 IllegalStateException |
+| `subList(2, 1)` | IllegalArgumentException | 答 IndexOutOfBoundsException |
+
+四处根子都在「丢掉底下那个的回答」：
+
+1. `AbstractCollection::Remove` 里两个循环都是 `it->Remove(); *changed = true; return NOERROR;` ——
+   走法拒绝的时候照样答「删掉了」。改成 `FAIL_RETURN(it->Remove())`，只有真删掉了才答 changed；
+2. `AbstractList::Clear` 是 `RemoveRange(0, size); return NOERROR;` —— 改成把 RemoveRange 的回答交回去
+   （`AbstractList::RemoveRange` 自己也在丢 `it->Remove()` 的回答，一并改成 FAIL_RETURN）；
+3. `AbstractList::Itr::Remove` 把 `mOwner->Remove(mLastRet)` 的**任何**失败都翻成 CME。java 只翻一种：
+   `IndexOutOfBoundsException`（那是「单子在走法背后被改过」的记号），别的原样交出去 —— 定长单子给的
+   UOE 因此被吞成了 CME。改成只翻 E_INDEX_OUT_OF_BOUNDS / E_ARRAY_INDEX_OUT_OF_BOUNDS；
+4. `AbstractList::Sublist` 把「起点在终点之后」也答成 IndexOutOfBoundsException，java 是 IAE
+   （与第三十三批 ArrayList 那一处同一个形状，那边改过，这一处没跟上）。
+
+还补了一处不是「丢回答」的：定长单子的走法在 java 里是**自己的**一个类（`Arrays$ArrayItr`），
+`remove()` 无论走没走过都答 UOE；这一边用的是 `AbstractList::Itr`（先答 ISE）。于是 `ArraysArrayList`
+自己也给了一个走法（`ArraysArrayIterator`：交元素、`Remove` 一律 UOE）。
+
+改前对照：新加的 20 行规格里 5 行红（正是上表那五处），改后 20/20。
+
+**一个会反复踩的坑（这次差点把它当成修好了）**：`FAIL_RETURN(ec)` 里的宏是
+`do { ECode ec = expr; if (FAILED(ec)) return ec; } while (0)` —— **它自己声明一个叫 `ec` 的变量**。
+把手上这个变量原样交给它（`FAIL_RETURN(ec)`）时，那个初始化式指的就是**新声明的这个还没赋值的** `ec`，
+于是它读了一个没有意义的值、什么也不返回，函数顺着成功那条路走到底。表现是「改完照样答 NOERROR」，
+而源码看上去完全正确。改成 `if (FAILED(ec)) { return ec; }` 才对。
+
+变异九组，八组转红（`/home/xilong/hd8t/tmp/mut_asl.py`）：四处「丢回答」各改回去、Itr::Remove 又一律翻成
+CME、`FAIL_RETURN(ec)` 那一句摘掉、窗口两端写反又答回 IOOBE、`ArraysArrayList` 用回 `AbstractList` 的走法、
+新走法的 remove 答成功。**绿的那一组是 `AbstractCollection::Clear`** —— 单子的 `Clear` 走的是
+`AbstractList::Clear`，所以这一处在本轮的表里问不到；它按 java 的契约改了（集合的 clear 就是逐个
+`it.remove()`，拒绝就交出去），但没有判据，如实记在这里。
+
 ### 5.37 一个不是正数的长度被 `checkFromIndexSize` 收下了（已修，2026-10-26）
 
 `Objects::CheckFromIndexSize(fromIndex, size, length)` 原来照这样一个式子拒：
@@ -3193,6 +3236,36 @@ ci / cft / cfs  checkIndex、checkFromToIndex、checkFromIndexSize（含 Integer
 **一处脚本上的坑（与第三十七、四十一批同族）**：真值文件的字段分隔符不能用 `|` —— 这一批的规格里
 `|` 是「形状的三段」的分隔符（`n3:,|[|]`），于是 `Q|spec|answers` 一解析就在第一个 `|` 处断开，
 规格被截成 `n3:,`，跑起来段错误。改成 `#` 作外层分隔符、答案内部仍用 `|`，两者各管一头。
+
+### 6.28 `Arrays.asList` 交出的那张单子与 JDK 逐条对照（2026-10-26，20 行）
+
+`testArrays` 43 → 44 例。真值机是本机 JDK 17 的 `java.util.Arrays.asList`（harmony-tests 里没有这一类）：
+探针 `/home/xilong/hd8t/tmp/jprobe/ASL70.java` → `asl70.txt`，**20 行全部进表**。每一行是一串步骤，
+两边各自留着那支 `Integer[]` 与它上面的单子，答案里有一列是**数组本身**（看单子的改动有没有写穿）。
+
+```
+a:1,2,3        造数组与单子（a 是空数组）      arr  数组现在装的是什么
+gt / st        Get / Set（Set 答旧值）          sz / ie  大小 / 是否为空
+add / adi      Add(e) / Add(index, e)           rm / rmi  Remove(obj) / Remove(index)
+cl             Clear                            ct / io   Contains / IndexOf
+ta / str       ToArray / ToString               lk in ih ir  走法、Next、HasNext、Remove
+sub:f,t        SubList                          sset:i,v      通过窗口 Set
+```
+
+**改前 5 行红、改后 20/20**（§5.38 那五处）。被钉住的 java 事实：
+
+- `get`/`set` 越过数组两头都答 ArrayIndexOutOfBoundsException，`set` 写穿到数组上（`arr` 跟着变）；
+- `add`/`add(index)`/`remove(obj)`/`remove(index)`/`clear` 一律 UOE；
+- **`iterator().remove()` 无论走没走过都是 UOE**（java 给这张单子的是它自己的 `ArrayItr`），而
+  一般的 `AbstractList.Itr` 在没走之前是 IllegalStateException —— 两个码不一样，是两件事；
+- `contains(null)` / `indexOf(null)` 答 false / -1（不 NPE）；
+- `subList(1,3)` 的 `set` 写穿到数组上，`subList(2,1)` 答 IllegalArgumentException，窗口越界答
+  IndexOutOfBoundsException；
+- `toString` 是 `[1, 2, 3]`，`toArray` 是一份拷贝（改它不动数组）。
+
+**这一批抓到的五处都是「丢掉底下那个的回答」这一族**（第三十四批的 `AddAll`、第四十五/四十九批的走法
+也是同一族），值得记下来当下一个批次的线索：凡是 `x->Y(); return NOERROR;` 的地方都要问一句 Y 拒绝了
+怎么办。
 
 ## 7. 尚未迁移的原因（按大类）
 
