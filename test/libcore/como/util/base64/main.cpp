@@ -18,6 +18,7 @@
 #include "como/io/OutputStream.h"
 #include "como/util/Base64.h"
 #include <comosp.h>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <string.h>
 
@@ -567,4 +568,386 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+
+
+//---- What java answers to each of these runs ----
+
+/** The bytes as pairs of lowercase hexadecimal digits. */
+static String HexOf(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    if (bytes.IsNull()) {
+        return String("");
+    }
+    String out("");
+    for (Long i = 0;  i < bytes.GetLength();  i++) {
+        out += String::Format("%02x", bytes[i] & 0xff);
+    }
+    return out;
+}
+
+/** The bytes a hex token stands for, "41*100" being one byte repeated. */
+static Array<Byte> BytesOfHex(
+    /* [in] */ const String& hex)
+{
+    if (hex.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+
+    Integer star = hex.IndexOf("*");
+    if (star >= 0) {
+        Integer one = (Integer)strtol(hex.Substring(0, star).string(), nullptr, 16);
+        Integer many = atoi(hex.Substring(star + 1).string());
+        Array<Byte> all(many);
+        for (Integer i = 0;  i < many;  i++) {
+            all[i] = (Byte)one;
+        }
+        return all;
+    }
+
+    Integer length = hex.GetLength() / 2;
+    Array<Byte> all(length);
+    for (Integer i = 0;  i < length;  i++) {
+        all[i] = (Byte)strtol(hex.Substring(i * 2, i * 2 + 2).string(), nullptr, 16);
+    }
+    return all;
+}
+
+/** The text a written one stands for: \r \n and %20 spell themselves. */
+static String TextOfWritten(
+    /* [in] */ const String& written)
+{
+    String text("");
+    Integer at = 0;
+    while (at < written.GetLength()) {
+        if (written.IndexOf("\\r", at) == at) {
+            text += String("\r");
+            at += 2;
+        }
+        else if (written.IndexOf("\\n", at) == at) {
+            text += String("\n");
+            at += 2;
+        }
+        else if (written.IndexOf("%20", at) == at) {
+            text += String(" ");
+            at += 3;
+        }
+        else {
+            text += written.Substring(at, at + 1);
+            at++;
+        }
+    }
+    return text;
+}
+
+/** The bytes a written text stands for. */
+static Array<Byte> BytesOfText(
+    /* [in] */ const String& written)
+{
+    String text = TextOfWritten(written);
+    Array<Byte> bytes(text.GetLength());
+    for (Integer i = 0;  i < bytes.GetLength();  i++) {
+        bytes[i] = (Byte)text.GetChar(i);
+    }
+    return bytes;
+}
+
+/** The name java gives to what a call was refused with. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static String RefusedBy(
+    /* [in] */ ECode ec)
+{
+    return String("!") + NameOfWhatWentWrong(ec);
+}
+
+/** An encoder with four to a line and the given separator, CRLF by default. */
+static ECode EncoderWithLineOf(
+    /* [in] */ Integer lineLength,
+    /* [in] */ const String& separator,
+    /* [out] */ AutoPtr<IBase64Encoder>& encoder)
+{
+    Integer length = separator.GetLength();
+    Array<Byte> bytes(length > 0 ? length : 0);
+    for (Integer i = 0;  i < length;  i++) {
+        bytes[i] = (Byte)separator.GetChar(i);
+    }
+    return Base64::GetMimeEncoder(lineLength, bytes, encoder);
+}
+
+/**
+ * One run of the table: what java answered to one step of it, answered the
+ * same way here.
+ */
+static String AskOfBase64(
+    /* [in] */ const char* row)
+{
+    String spec(row);
+    Integer colon = spec.IndexOf(":");
+    String op = spec.Substring(0, colon);
+    String rest = spec.Substring(colon + 1);
+
+    // Encoding
+    if (op.Equals("e") || op.Equals("eu") || op.Equals("en") || op.Equals("es") ||
+        op.StartsWith("em")) {
+        AutoPtr<IBase64Encoder> encoder;
+        ECode ec = NOERROR;
+        if (op.Equals("eu")) {
+            encoder = Base64::GetUrlEncoder();
+        }
+        else if (op.Equals("em")) {
+            encoder = Base64::GetMimeEncoder();
+        }
+        else if (op.Equals("emb")) {
+            ec = EncoderWithLineOf(4, String("X"), encoder);
+        }
+        else if (op.StartsWith("em")) {
+            ec = EncoderWithLineOf(atoi(op.Substring(2).string()), String("\r\n"), encoder);
+        }
+        else if (op.Equals("en")) {
+            AutoPtr<IBase64Encoder> basic = Base64::GetEncoder();
+            ec = basic->WithoutPadding(encoder);
+        }
+        else {
+            encoder = Base64::GetEncoder();
+        }
+        if (FAILED(ec) || (nullptr == encoder.Get())) {
+            return (FAILED(ec)) ? RefusedBy(ec) : String("!NullPointerException");
+        }
+
+        Array<Byte> src = BytesOfHex(rest);
+        if (op.Equals("es")) {
+            String text;
+            ec = encoder->EncodeToString(src, text);
+            if (FAILED(ec)) {
+                return RefusedBy(ec);
+            }
+            return HexOf(BytesOfText(text));
+        }
+
+        Array<Byte> dst;
+        ec = encoder->Encode(src, dst);
+        if (FAILED(ec)) {
+            return RefusedBy(ec);
+        }
+        return HexOf(dst);
+    }
+
+    // Encoding into an array of a given size
+    if (op.Equals("et")) {
+        Integer comma = rest.IndexOf(",");
+        Array<Byte> src = BytesOfHex(rest.Substring(0, comma));
+        Array<Byte> dst(atoi(rest.Substring(comma + 1).string()));
+        Integer number = -1;
+        ECode ec = Base64::GetEncoder()->Encode(src, dst, number);
+        if (FAILED(ec)) {
+            return RefusedBy(ec);
+        }
+        return String::Format("%d", number);
+    }
+
+    // Decoding
+    if (op.Equals("d") || op.Equals("ds") || op.Equals("du") || op.Equals("dm") ||
+        op.Equals("dt")) {
+        AutoPtr<IBase64Decoder> decoder;
+        if (op.Equals("du")) {
+            decoder = Base64::GetUrlDecoder();
+        }
+        else if (op.Equals("dm")) {
+            decoder = Base64::GetMimeDecoder();
+        }
+        else {
+            decoder = Base64::GetDecoder();
+        }
+        if (nullptr == decoder.Get()) {
+            return String("!NullPointerException");
+        }
+
+        if (op.Equals("dt")) {
+            Integer comma = rest.LastIndexOf(",");
+            Array<Byte> src = BytesOfText(rest.Substring(0, comma));
+            Array<Byte> dst(atoi(rest.Substring(comma + 1).string()));
+            Integer number = -1;
+            ECode ec = decoder->Decode(src, dst, number);
+            if (FAILED(ec)) {
+                return RefusedBy(ec);
+            }
+            return String::Format("%d", number);
+        }
+
+        Array<Byte> dst;
+        ECode ec;
+        if (op.Equals("ds")) {
+            ec = decoder->Decode(TextOfWritten(rest), dst);
+        }
+        else {
+            ec = decoder->Decode(BytesOfText(rest), dst);
+        }
+        if (FAILED(ec)) {
+            return RefusedBy(ec);
+        }
+        return HexOf(dst);
+    }
+
+    return String("!RuntimeException");
+}
+
+struct WhatJavaAnsweredOfBase64 {
+    const char* spec;
+    const char* answer;
+};
+
+static const WhatJavaAnsweredOfBase64 JAVA_ANSWERED_OF_BASE64[] = {
+    { "e:", "" },
+    { "e:00", "41413d3d" },
+    { "e:0001", "4141453d" },
+    { "e:000102", "41414543" },
+    { "e:00010203", "4141454341773d3d" },
+    { "e:ff", "2f773d3d" },
+    { "e:ffff", "2f2f383d" },
+    { "e:ffffff", "2f2f2f2f" },
+    { "e:fbff", "2b2f383d" },
+    { "e:ffbf", "2f37383d" },
+    { "e:41*76", "5155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251513d3d" },
+    { "e:41*77", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155453d" },
+    { "e:41*100", "51554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251513d3d" },
+    { "eu:", "" },
+    { "eu:00", "41413d3d" },
+    { "eu:fbff", "2d5f383d" },
+    { "eu:ffbf", "5f37383d" },
+    { "eu:41*100", "51554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251513d3d" },
+    { "en:", "" },
+    { "en:00", "4141" },
+    { "en:0001", "414145" },
+    { "en:000102", "41414543" },
+    { "en:00010203", "414145434177" },
+    { "en:41*100", "5155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425151" },
+    { "em:", "" },
+    { "em:00", "41413d3d" },
+    { "em:41*75", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546420d0a515546425155464251554642515546425155464251554642" },
+    { "em:41*76", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546420d0a51554642515546425155464251554642515546425155464251513d3d" },
+    { "em:41*77", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546420d0a5155464251554642515546425155464251554642515546425155453d" },
+    { "em:41*100", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546420d0a515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251513d3d" },
+    { "em4:00", "41413d3d" },
+    { "em4:41*10", "515546420d0a515546420d0a515546420d0a51513d3d" },
+    { "em4:41*100", "515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a515546420d0a51513d3d" },
+    { "emb:00", "!IllegalArgumentException" },
+    { "es:", "" },
+    { "es:00", "41413d3d" },
+    { "es:41*100", "51554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251513d3d" },
+    { "et:00,4", "4" },
+    { "et:00,5", "4" },
+    { "et:00,3", "!IllegalArgumentException" },
+    { "et:000102,4", "4" },
+    { "et:000102,2", "!IllegalArgumentException" },
+    { "et:,0", "0" },
+    { "et:,1", "0" },
+    { "d:", "" },
+    { "d:AA==", "00" },
+    { "d:AAA=", "0000" },
+    { "d:AAAA", "000000" },
+    { "d:AA", "00" },
+    { "d:AAA", "0000" },
+    { "d:A", "!IllegalArgumentException" },
+    { "d:AB", "00" },
+    { "d:ABC", "0010" },
+    { "d:AB==", "00" },
+    { "d:AAAAA", "!IllegalArgumentException" },
+    { "d:AAAAAA==", "00000000" },
+    { "d:AA==AA==", "!IllegalArgumentException" },
+    { "d:AA=A", "!IllegalArgumentException" },
+    { "d:A===", "!IllegalArgumentException" },
+    { "d:====", "!IllegalArgumentException" },
+    { "d:=", "!IllegalArgumentException" },
+    { "d:AA===", "!IllegalArgumentException" },
+    { "d:AAAA====", "!IllegalArgumentException" },
+    { "d:AA==%20", "!IllegalArgumentException" },
+    { "d:%20AA==", "!IllegalArgumentException" },
+    { "d:AA==\n", "!IllegalArgumentException" },
+    { "d:AA==\r\n", "!IllegalArgumentException" },
+    { "d:-_8=", "!IllegalArgumentException" },
+    { "d:+/8=", "fbff" },
+    { "ds:AA==", "00" },
+    { "ds:AAAA", "000000" },
+    { "ds:AA", "00" },
+    { "ds:", "" },
+    { "du:-_8=", "fbff" },
+    { "du:+/8=", "!IllegalArgumentException" },
+    { "du:AA==", "00" },
+    { "du:AAAA", "000000" },
+    { "du:AA", "00" },
+    { "du:-_8", "fbff" },
+    { "dm:AA==", "00" },
+    { "dm:AA==AA==", "!IllegalArgumentException" },
+    { "dm:AA==*AA==", "!IllegalArgumentException" },
+    { "dm:AA==-AA==", "!IllegalArgumentException" },
+    { "dm:AA==\r\nAA==", "!IllegalArgumentException" },
+    { "dm:AA== \n AA==", "!IllegalArgumentException" },
+    { "dm:AA", "00" },
+    { "dm:AA=A", "!IllegalArgumentException" },
+    { "dm:A", "!IllegalArgumentException" },
+    { "dm:", "" },
+    { "dt:AAAA,3", "3" },
+    { "dt:AAAA,4", "3" },
+    { "dt:AAAA,2", "!IllegalArgumentException" },
+    { "dt:AA==,1", "1" },
+    { "dt:AA==,0", "!IllegalArgumentException" },
+    { "dt:,0", "0" },
+    { "dt:AAAAA,4", "!IllegalArgumentException" },
+    { "d:AAAAAA", "00000000" },
+    { "d:AAAAAAAA", "000000000000" },
+    { "d:AA==AA", "!IllegalArgumentException" },
+    { "dm:AA==%20", "00" },
+    { "dm:%20", "" },
+    { "dm:%20%20", "" },
+    { "dm:=", "!IllegalArgumentException" },
+    { "dm:AA==A", "!IllegalArgumentException" },
+    { "dm:AAAA==", "!IllegalArgumentException" },
+    { "dm:AAAA=", "!IllegalArgumentException" },
+    { "dm:A=A=", "!IllegalArgumentException" },
+    { "dm:A A = A", "!IllegalArgumentException" },
+    { "dm:AAAAAA", "00000000" },
+    { "dm:AAAAA", "!IllegalArgumentException" },
+    { "dt:AAAA,10", "3" },
+    { "dt:AA==,10", "1" },
+    { "dt:AA,10", "1" },
+    { "em0:41*10", "51554642515546425155464251513d3d" },
+    { "em2:41*10", "51554642515546425155464251513d3d" },
+    { "em6:41*10", "515546420d0a515546420d0a515546420d0a51513d3d" },
+    { "et:41*100,140", "136" },
+    { "et:41*100,139", "136" },
+    { "d:AA==%20%20", "!IllegalArgumentException" },
+    { "du:AA==AA==", "!IllegalArgumentException" },
+    { "dm:!!!!", "" },
+    { "dm:AA!!==", "00" },
+    { "em:41*57", "51554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642" },
+    { "em:41*114", "515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546420d0a51554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642" },
+    { "em4:41*3", "51554642" },
+    { "em4:41*6", "515546420d0a51554642" },
+    { "em:41*56", "5155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155464251554642515546425155453d" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_BASE64 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_BASE64) / sizeof(JAVA_ANSWERED_OF_BASE64[0])))
+
+TEST(Base64Test, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_BASE64;  i++) {
+        String got = AskOfBase64(JAVA_ANSWERED_OF_BASE64[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_BASE64[i].answer, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_BASE64[i].spec;
+    }
 }
