@@ -29,7 +29,7 @@ using como::io::charset::ICharset;
 namespace libcore {
 namespace io {
 
-class IoUtils final {
+class COM_PUBLIC IoUtils final {
 private:
     class FileReader
         : public Object

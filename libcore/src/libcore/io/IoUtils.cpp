@@ -78,7 +78,11 @@ ECode IoUtils::ReadFileAsString(
 
     AutoPtr<FileReader> fr = new FileReader();
     FAIL_RETURN(fr->Constructor(absolutePath));
-    fr->ReadFully();
+    // Java's readFileAsString is `new FileReader(path).readFully().toString`,
+    // and readFully throws when the reading is refused: a file that opens and
+    // then cannot be read is not a file that holds nothing, so its answer is
+    // not handed back as content.
+    FAIL_RETURN(fr->ReadFully());
     *content = fr->ToString(StandardCharsets::GetUTF_8());
     return NOERROR;
 }

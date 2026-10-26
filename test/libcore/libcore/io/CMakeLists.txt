@@ -130,3 +130,24 @@ install(FILES
         GROUP_EXECUTE
         WORLD_READ
         WORLD_EXECUTE)
+
+add_executable(testIoUtils
+    IoUtilsTest.cpp
+    ${GENERATED_SOURCES})
+target_link_libraries(testIoUtils comort.so libcore.so ${GTEST_LIBS})
+add_dependencies(testIoUtils libtest)
+
+COPY(testIoUtils ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testIoUtils ${BIN_DIR})
+
+install(FILES
+    ${LIBCORE_LIBCORE_IO_OBJ_DIR}/testIoUtils
+    DESTINATION ${BIN_DIR}
+    PERMISSIONS
+        OWNER_READ
+        OWNER_WRITE
+        OWNER_EXECUTE
+        GROUP_READ
+        GROUP_WRITE
+        GROUP_EXECUTE
+        WORLD_READ
+        WORLD_EXECUTE)
