@@ -121,7 +121,38 @@ ECode FDBigInteger::Constructor(
     /* [in] */ Integer kDigits,
     /* [in] */ Integer nDigits)
 {
-    Integer n = Math::Max((nDigits + 8) / 9, 2);
+    /**
+     * The figures are read from kDigits up to nDigits, and both ends come from
+     * the caller. An end that is not one of the figures' own would have them
+     * read from outside the array, which brackets answer with a stand-in
+     * rather than refuse: every figure past the end would be taken for the
+     * same value, so the number that came out would be one nobody gave, and
+     * the caller would still be told the call was made. The same ends in Java
+     * answer ArrayIndexOutOfBoundsException, there being no element to read;
+     * here there is an element to read and it is nothing, so the call is
+     * answered instead of the reading.
+     *
+     * Nothing is read when there is no figure between the two ends, so that
+     * case is let through whatever the array is: what is asked of a caller is
+     * only that everything it says to read is there.
+     */
+    if (kDigits < nDigits) {
+        if (digits.IsNull()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        if ((kDigits < 0) || (nDigits > digits.GetLength())) {
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
+    }
+
+    /**
+     * How many words the figures need is estimated from their number, which is
+     * a count of them rather than anything this class decided: the sum is
+     * worked out in a Long so that a count near the end of an Integer cannot
+     * wrap around to a small estimate.
+     */
+    Long estimate = (((Long)nDigits) + 8) / 9;
+    Integer n = (Integer)((estimate < 2) ? 2 : estimate);
     mData = Array<Integer>(n);
     if (mData.IsNull())
         return E_OUT_OF_MEMORY_ERROR;

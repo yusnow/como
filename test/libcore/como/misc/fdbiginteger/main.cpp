@@ -530,6 +530,64 @@ TEST(FDBigIntegerTest, TestToHexString)
     EXPECT_STREQ("000000010000000000000000", HexOf(value));
 }
 
+/**
+ * The two ends the figures are read between come from the caller, and an end
+ * that is not one of the figures' own has them read from outside the array.
+ * Brackets answer that with a stand-in rather than refuse, so before the ends
+ * were checked the reading went on quietly past both of them and the number
+ * that came out was one nobody gave, the caller still being told the call was
+ * made. What Java answers there is ArrayIndexOutOfBoundsException: there is no
+ * element to read. Here there is an element to read and it is nothing, so the
+ * call is answered instead of the reading.
+ *
+ * A caller that asks for no figure at all asks nothing of the array, so it is
+ * let through whatever the array is - which is what Java does too, its loops
+ * stepping not once.
+ */
+TEST(FDBigIntegerTest, TestMakeFromDigitsRefusesFiguresThatAreNotThere)
+{
+    Array<Char> digits = String("123").GetChars();
+    ASSERT_EQ(3, digits.GetLength());
+
+    AutoPtr<FDBigInteger> value = new FDBigInteger();
+
+    // More figures asked for than the array holds. Before the ends were
+    // checked this answered NOERROR and a number made of a hundred figures.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              value->Constructor(0LL, digits, 0, 100));
+
+    // Beginning before the first of the figures.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              value->Constructor(0LL, digits, -1, 3));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+              value->Constructor(0LL, digits, -1, 0));
+
+    // Figures read out of an array that is not there at all.
+    Array<Char> none;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+              value->Constructor(0LL, none, 0, 5));
+
+    // No figure asked for: neither end can be outside an array that is never
+    // read, so what the number is, is the Long it was seeded with.
+    value = new FDBigInteger();
+    EXPECT_EQ(NOERROR, value->Constructor(7LL, none, 5, 5));
+    EXPECT_STREQ("7", DecOf(value));
+
+    value = new FDBigInteger();
+    EXPECT_EQ(NOERROR, value->Constructor(7LL, none, 4, 3));
+    EXPECT_STREQ("7", DecOf(value));
+
+    // And the last figure the array does hold is still read as its own.
+    value = new FDBigInteger();
+    EXPECT_EQ(NOERROR, value->Constructor(0LL, digits, 0, 3));
+    EXPECT_STREQ("123", DecOf(value));
+
+    // As is a figure from the middle of them.
+    value = new FDBigInteger();
+    EXPECT_EQ(NOERROR, value->Constructor(0LL, digits, 1, 3));
+    EXPECT_STREQ("23", DecOf(value));
+}
+
 TEST(FDBigIntegerTest, TestToBigInteger)
 {
     // What the value says it is has to be what it is as another number.
