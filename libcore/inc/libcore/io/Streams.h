@@ -30,7 +30,7 @@ using como::io::IReader;
 namespace libcore {
 namespace io {
 
-class Streams {
+class COM_PUBLIC Streams {
 public:
     /**
      * Implements InputStream.read(int) in terms of InputStream.read(byte[], int, int).

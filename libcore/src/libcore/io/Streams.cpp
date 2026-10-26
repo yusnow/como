@@ -84,7 +84,7 @@ ECode Streams::ReadSingleByte(
     /* [in] */ IInputStream* in,
     /* [out] */ Integer* result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in)) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = -1;
@@ -101,6 +101,9 @@ ECode Streams::WriteSingleByte(
     /* [in] */ IOutputStream* out,
     /* [in] */ Integer b)
 {
+    if (nullptr == out) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Array<Byte> buffer(1);
     buffer[0] = (Byte)(b & 0xff);
     return out->Write(buffer);
@@ -110,6 +113,12 @@ ECode Streams::ReadFully(
     /* [in] */ IInputStream* in,
     /* [out] */ Array<Byte>& dst)
 {
+    // "dst.length" is asked first, as Java asks it: a reading into a body that
+    // is not there is refused even when the body would have had no room to
+    // fill.
+    if (dst.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     return ReadFully(in, dst, 0, (Integer)dst.GetLength());
 }
 
@@ -151,7 +160,7 @@ ECode Streams::ReadFully(
     /* [in] */ IInputStream* in,
     /* [out, callee] */ Array<Byte>** result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in)) {
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -166,10 +175,9 @@ ECode Streams::ReadFullyNoClose(
     /* [in] */ IInputStream* in,
     /* [out, callee] */ Array<Byte>** result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in)) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    *result = new Array<Byte>(Array<Byte>::Null());
 
     AutoPtr<IByteArrayOutputStream> bytes;
     FAIL_RETURN(CByteArrayOutputStream::New(IID_IByteArrayOutputStream, (IInterface**)&bytes));
@@ -197,7 +205,7 @@ ECode Streams::ReadFully(
     /* [in] */ IReader* reader,
     /* [out] */ String* result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == reader)) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = String();
@@ -241,6 +249,10 @@ ECode Streams::ReadFully(
 ECode Streams::SkipAll(
     /* [in] */ IInputStream* in)
 {
+    if (nullptr == in) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     while (true) {
         Long skipped = 0;
         FAIL_RETURN(in->Skip(0x7FFFFFFFFFFFFFFFLL, skipped));
@@ -259,7 +271,7 @@ ECode Streams::SkipByReading(
     /* [in] */ Long byteCount,
     /* [out] */ Long* result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in)) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = 0;
@@ -296,7 +308,7 @@ ECode Streams::Copy(
     /* [in] */ IOutputStream* out,
     /* [out] */ Integer* result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in) || (nullptr == out)) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = 0;
@@ -326,7 +338,7 @@ ECode Streams::ReadAsciiLine(
     /* [in] */ IInputStream* in,
     /* [out] */ String* result)
 {
-    if (nullptr == result) {
+    if ((nullptr == result) || (nullptr == in)) {
         return E_NULL_POINTER_EXCEPTION;
     }
     *result = String();
