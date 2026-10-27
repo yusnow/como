@@ -3857,6 +3857,58 @@ answers:  hashA|hashB|equals|compare     compare 只写符号（-1 / 0 / 1）
 `Float.intValue`/`Double.intValue`）也是 `static_cast<Integer>(mValue)`，NaN 与超范围的数同样
 落在未定义上。它属于包装类那一批的面（`testFloat`/`testDouble`），这一次没动，记在这里当线索。
 
+### 6.46 两个数据流的读写与 JDK 逐条对照（2026-10-27，79 行）
+
+`testDataStream` 28 → 29 例。这个目录原来全是手写用例，没有真值表；这一批把
+`DataOutputStream`/`DataInputStream` 的整个面写成 79 行：写出去的字节、每个读的回答、
+哪一个被拒绝。真值机是本机 JDK 17，探针 `/home/xilong/hd8t/tmp/jprobe/DS88.java` → `ds88.txt`。
+
+```
+n                     一对新的流，什么都还没写        rs:1a2b      给这些字节开一个输入流
+wb wy ws wc wi wl wf:bits wd:bits                    一个数写一次
+wys:65,66  wcs:65,66  按码点写                    wu:65,66     按码点写 UTF
+wur:n,cp              n 个 cp 写 UTF            sz / hex      写了多少字节 / 写出去的字节
+rw                    给已写出去的字节开输入流        rb ruy rsh ruc rch ri rl rf rd rut
+rfu:n  sk:n           readFully / skipBytes
+compare 只写符号（这一张没有），异常写 !Name
+```
+
+**一处真偏离（改前 4 行红，改后 79/79）**：`WriteChars` 与 `WriteBytes` 走的是
+`s.GetChar(i)` 加 `s.GetLength()`，而这一边 `Char` 是**码点**、`GetLength()` 是**码点数**，
+于是 U+1F600 被当成一个字符写成两个字节；java 的 String 是 UTF-16，同一个文本是两个字符，
+`writeChars` 写四个字节（`D800 DC00`）、`writeBytes` 写两个字节（`00 00`）。改法是两处都改走
+`s.GetUTF16Chars()`，写多少字节与 `IncCount` 都按 UTF-16 单元算。改前对照：
+
+- `wcs:65536` 答 `0000`（应 `d800dc00`）、`wys:65536` 答 `00`（应 `0000`）；
+- `wcs:1114111` 答 `ffff`（应 `dbffdfff`）、`wys:233,65536` 答 `e900`（应 `e90000`）。
+
+钉住的 java 事实（写侧）：
+
+- `writeBoolean` 任何非零都写 `01`；
+- `writeBytes` 丢掉高八位（`256` → `00`、`321` → `41`）；
+- `writeUTF` 是 modified UTF-8：NUL 写 `C0 80` 两个字节、增补字符是两个三字节序列、
+  长度超过 65535 字节时答 `UTFDataFormatException` 且**一个字节都不写**（恰好 65535 可以）；
+- `size()` 只算真正写出去的字节。
+
+钉住的（读侧）：
+
+- `readBoolean` 非零即真；`readUnsignedByte`/`readUnsignedShort` 不丢符号；
+- `readFully` 不满时答 `EOFException`，但**已经读到的字节留在缓冲里**；
+- `skipBytes` 负数答 0、越过末尾只跳剩下的；
+- `readUTF` 收 `00` 与 `C0 80` 两种 NUL、收重复编码（`C1 BF` → `7f`）、**拒四字节形式**（`F0…`）、
+  拒孤立的续字节（`80`）、拒长度对不上的（`0001 C0 80`）、拒被截断的序列。
+
+**一处记下来的差别（未改，不是这一层的事）**：这一边的 String 是码点序列，`GetByteSize` 对
+`U+D800..U+DFFF` 答 0，所以 `readUTF` 读到孤立的代理（`0003 EDA080`）得到**空串**，而 java
+留下一个 `d800` 的字符。改它要改 String 的设计（它只装完整的码点），记在这里当线索。
+
+变异 17 组全部转红（`/home/xilong/hd8t/tmp/mut_ds88.py`）：`writeBoolean` 一律写 0、
+`writeShort`/`writeInt`/`writeLong` 的字节次序反、`writeFloat` 写成 double 的位、
+`writeBytes` 取高字节、`writeChars` 改回按码点、`writeUTF` 的 NUL 写一个字节、
+增补字符按三字节算、上限改 65536、`readUnsignedByte`/`Short` 带符号、`readBoolean` 反过来、
+`skipBytes` 答调用方要的数、`readFully` 见 EOF 不报、`readUTF` 收前导 10 的字节、
+`readUTF` 不再折代理对。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
