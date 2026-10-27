@@ -3365,6 +3365,40 @@ ct                 CountTokens（不移动走法）
 `hasMoreTokens`/`nextToken` 才在 `skipDelimiters` 里 NPE；这一边构造器就拒绝。两边造出来的东西
 都不可用，差别只是「什么时候拒」，所以没有改，也没有进表（进表的那一行只能显示这个时机差）。
 
+### 6.31 CObservable 与 JDK 的 java.util.Observable 逐条对照（2026-10-26，15 行）
+
+`testObservable` 2 → 3 例。真值机是本机 JDK 17 的 `java.util.Observable`（deprecated 但行为定得死）：
+探针 `/home/xilong/hd8t/tmp/jprobe/OB73.java` → `ob73.txt`，**15 行全部进表**。这一张表问的不是返回值，
+而是**观察者被告知了什么、按什么次序被告知**（答案里那一列写成 `3:~,2:~,1:~`），所以两边各写一个
+按编号记名字的观察者，把每次 `update` 记进一个共享的日志，`lg` 这一步把日志取走并清空。
+
+```
+o:1,2 / do:1 / dos   加 / 逐个删 / 全删（编号是观察者的名字，造一次就一直用）
+sc / cc / hc         SetChanged / ClearChanged / HasChanged
+no / noa:7           通知（不带参数 / 带 7，~ 是「没有」）
+co / lg              有几个 / 取走告知日志
+selfdel:1            那个观察者在下次被告知时把自己删掉
+addnew:1,3           那个观察者在下次被告知时把 3 加进来
+```
+
+**逐条相同，没有抓到缺陷。** 被钉住的 java 事实：
+
+- **告知的次序与登记的次序相反**（`o:1,2,3` 告知时是 3、2、1）—— 这是 java 的 `Observable` 故意反过来走的；
+- 没有 `setChanged()` 就什么都不告知，**且 `hasChanged` 在告知之前就被清掉**（所以告知完了问是 false，
+  告知途中再来一次也不告知）；
+- 同一个观察者加两次只算一个；删一个没加过的什么都不变；全删之后是 0；
+- **观察者在被告知时把自己删掉是可以的**（java 先把数组抄一份再走），这一轮它照样收到、下一轮就没有；
+- **在被告知时加进来的观察者收不到这一轮**（同上，抄的那份里没有它），下一轮收得到；
+- `notifyObservers()` 与 `notifyObservers(null)` 一样（参数是「没有」）；
+- 顺序只跟登记次序有关：`o:2,1` 告知时是 1、2。
+
+变异八组全部转红（`/home/xilong/hd8t/tmp/mut_ob.py`）：按登记的次序告知（而不是反过来）、告知后不清
+`mChanged`、不检查 `mChanged` 就告知、同一个观察者能加两次、删一个变成全删、全删变成不删、`hasChanged`
+永远答 false、`countObservers` 永远答 0。
+
+**这一批没有任何实现改动**：`Observable.cpp` 早就是照 java 写的（连「先抄一份再反过来走、抄完就清
+`mChanged`」这条都对），所以只补了表与变异。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
