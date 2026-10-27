@@ -3624,6 +3624,38 @@ nCopies(2, null)  -> [null, null]
 变异四组全部转红（`/home/xilong/hd8t/tmp/mut_sg.py`）：单个单子/集合不包只读就交出去、
 `nCopies` 只拒 -2 以下、`nCopies` 少放最后一份。
 
+### 6.39 再补四个：`AddAll`、`ReplaceAll`、`IndexOfSubList`、`LastIndexOfSubList`（2026-10-26，3 例）
+
+```cpp
+static ECode AddAll(ICollection* c, Array<IInterface*>& values, Boolean* changed);
+static ECode ReplaceAll(IList* list, IInterface* oldValue, IInterface* newValue, Boolean& result);
+static ECode IndexOfSubList(IList* source, IList* target, Integer& index);
+static ECode LastIndexOfSubList(IList* source, IList* target, Integer& index);
+```
+
+判据的期望值来自本机 JDK 17 的同一批操作（探针
+`/home/xilong/hd8t/tmp/jprobe/CU81.java`）：
+
+```
+addAll([1,2], 3,4) -> true，变成 1,2,3,4          addAll(什么都不给) -> false
+addAll({1}, 1,2)   -> true，长度 2（1 已有，2 进去）
+replaceAll([1,2,1], 1, 9) -> true -> 9,2,9        replaceAll(..., 5, 0) -> false，一个字不动
+replaceAll(9, 9)          -> true（java 照样逐个放回，不因为「一样」就短路）
+replaceAll([1,~,1], ~, 7) -> true -> 1,7,1        replaceAll([1,7,1], 1, ~) -> true -> ~,7,~
+[1,2,3,1,2] 里找 [1,2] -> 0    找 [2,3] -> 1    找 [9] -> -1    找 [] -> 0    目标比源长 -> -1
+找 [1,9] / [1,3]      -> -1（**第一格对上了、后面没对上，就不算站在那儿**）
+lastIndexOf：找 [1,2] -> 3    找 [2,3] -> 1    找 [] -> 5（源的长度）    找 [1,9] -> -1
+```
+
+**「`replaceAll(old, old)` 答 true」** 值得记：java 不因为新值与旧值一样就短路，照样逐个 `set` 回去
+并答「改过」。
+
+变异五组，**第一次有一组是绿的**：把 `StandsAt` 的循环从「比整段」改成「只比第一格」，结果还是全绿 ——
+因为表里那几个目标（`[1,2]`、`[2,3]`、`[9]`）都是**第一格就能定胜负**。补了 `[1,9]` 与 `[1,3]` 两行
+（第一格对上、后面没对上）之后立刻转红。这是「变异不转红先想这一族问到了没有」的第六次，
+记在这里。其余四组：`AddAll` 永远答 false、`ReplaceAll` 只数不写、`IndexOfSubList` 把「空目标」
+答成 -1、`LastIndexOfSubList` 把「空目标」答成 0。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
