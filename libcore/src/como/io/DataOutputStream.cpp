@@ -187,10 +187,14 @@ ECode DataOutputStream::WriteBytes(
         return E_NULL_POINTER_EXCEPTION;
     }
 
-    // One byte per character, the high eight bits discarded.
-    Integer length = s.GetLength();
+    // One byte per character, the high eight bits discarded. A character here
+    // is a unit of sixteen bits rather than a code point: a point above U+FFFF
+    // is two characters and so gives two bytes, which is what java writes when
+    // the same text is handed to it.
+    Array<Short> units = s.GetUTF16Chars();
+    Integer length = (Integer)units.GetLength();
     for (Integer i = 0; i < length; i++) {
-        FAIL_RETURN(mOut->Write(s.GetChar(i) & 0xff));
+        FAIL_RETURN(mOut->Write((Integer)(units[i] & 0xff)));
     }
 
     IncCount(length);
@@ -204,9 +208,13 @@ ECode DataOutputStream::WriteChars(
         return E_NULL_POINTER_EXCEPTION;
     }
 
-    Integer length = s.GetLength();
+    // Sixteen bits per character, as two bytes the high one first; a code point
+    // above U+FFFF is the two units it is written as in java, so it takes four
+    // bytes here as it does there.
+    Array<Short> units = s.GetUTF16Chars();
+    Integer length = (Integer)units.GetLength();
     for (Integer i = 0; i < length; i++) {
-        Integer c = s.GetChar(i);
+        Integer c = (Integer)(units[i] & 0xffff);
         FAIL_RETURN(mOut->Write((c >> 8) & 0xff));
         FAIL_RETURN(mOut->Write(c & 0xff));
     }

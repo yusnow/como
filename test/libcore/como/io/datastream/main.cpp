@@ -28,7 +28,9 @@
 #include "como/core/Math.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <cstdlib>
 #include <initializer_list>
+#include <vector>
 
 using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -775,6 +777,448 @@ TEST(DataStreamTest, InputStreamInterfaceExposesDataInputMethods)
     // Reading past the end reports end of stream through the same interface.
     Char c = 0;
     EXPECT_EQ(E_EOF_EXCEPTION, stream->ReadChar(c));
+}
+
+
+//-------------------------------------------------------------------------
+// What java answers to one scripted run over a DataOutputStream and a
+// DataInputStream: the bytes the writer puts on the wire, what each read
+// answers, and which of them is refused.
+//-------------------------------------------------------------------------
+
+/** One row of the table below. */
+struct WhatJavaAnsweredOfADataStream {
+    const char* spec;
+    const char* answers;
+};
+
+/** The bytes a field names, written as pairs of hexadecimal digits. */
+static Array<Byte> BytesWrittenInHex(
+    /* [in] */ const String& written)
+{
+    Array<Byte> bytes(written.GetLength() / 2);
+    if (bytes.IsNull()) {
+        return bytes;
+    }
+
+    for (Integer i = 0;  i < (Integer)bytes.GetLength();  i++) {
+        String pair = written.Substring(2 * i, 2 * i + 2);
+        bytes[i] = (Byte)strtol(pair.string(), nullptr, 16);
+    }
+    return bytes;
+}
+
+/** A text made of the given code points, which may be above U+FFFF. */
+static String StringOfCodePoints(
+    /* [in] */ const std::vector<Integer>& points)
+{
+    /**
+     * Here a Char is a code point, not half of one: a String built from these
+     * writes each of them out as its own UTF-8 sequence, and a point above
+     * U+FFFF takes four bytes rather than a pair of surrogates.
+     */
+    Array<Char> units((Integer)points.size());
+    for (size_t i = 0;  i < points.size();  i++) {
+        units[(Integer)i] = (Char)points[i];
+    }
+    return String(units, 0, (Integer)points.size());
+}
+
+/** The numbers a field names, separated by commas. */
+static void NumbersInAField(
+    /* [in] */ const String& written,
+    /* [out] */ std::vector<Long>& all)
+{
+    all.clear();
+
+    Integer from = 0;
+    while (from <= written.GetLength()) {
+        Integer comma = written.IndexOf(",", from);
+        if (comma < 0) {
+            comma = written.GetLength();
+        }
+        String piece = written.Substring(from, comma);
+        from = comma + 1;
+        if (piece.GetLength() > 0) {
+            all.push_back(strtoll(piece.string(), nullptr, 10));
+        }
+    }
+}
+
+/** The bytes of an array, written as pairs of hexadecimal digits. */
+static String HexOfBytes(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    String hex("");
+    for (Integer i = 0;  i < (Integer)bytes.GetLength();  i++) {
+        hex += String::Format("%02x", (Integer)(bytes[i] & 0xff));
+    }
+    return hex;
+}
+
+/** The units a text is made of, written the way java writes a char array. */
+static String UnitsOfText(
+    /* [in] */ const String& text)
+{
+    String units("");
+    Array<Short> all = text.GetUTF16Chars();
+    for (Integer i = 0;  i < (Integer)all.GetLength();  i++) {
+        if (i > 0) {
+            units += String(",");
+        }
+        units += String::Format("%x", (Integer)(all[i] & 0xffff));
+    }
+    return units;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfRefusal(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_EOF_EXCEPTION) {
+        return String("!EOFException");
+    }
+    if (ec == E_UTF_DATA_FORMAT_EXCEPTION) {
+        return String("!UTFDataFormatException");
+    }
+    if (ec == E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!%d", ec);
+}
+
+/**
+ * One scripted run: the steps are the ones the java probe takes, in the same
+ * order, and every answer is added after a bar.
+ */
+static String AskOfADataStream(
+    /* [in] */ const char* row)
+{
+    DataOut written;
+    AutoPtr<IDataInputStream> stream;
+    IDataInput* reader = nullptr;
+    String out;
+
+    auto answer = [&out](const String& said) {
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += said;
+    };
+    auto gave = [&answer](ECode ec) {
+        if (FAILED(ec)) {
+            answer(NameOfRefusal(ec));
+            return false;
+        }
+        return true;
+    };
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("n")) {
+            reader = nullptr;
+            stream = nullptr;
+            answer(written.Make() ? String("-") : String("!NullPointerException"));
+            continue;
+        }
+        if (op.Equals("rs")) {
+            stream = nullptr;
+            reader = Open(BytesWrittenInHex(rest), stream);
+            answer(reader != nullptr ? String("-") : String("!NullPointerException"));
+            continue;
+        }
+        if (op.Equals("rw")) {
+            stream = nullptr;
+            reader = Rewind(written, stream);
+            answer(reader != nullptr ? String("-") : String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("sz")) {
+            answer(written.mStream != nullptr
+                    ? String::Format("%d", written.Size())
+                    : String("!NullPointerException"));
+            continue;
+        }
+        if (op.Equals("hex")) {
+            answer(HexOfBytes(written.Bytes()));
+            continue;
+        }
+
+        if (op.GetLength() > 1 && op.GetChar(0) == U'w') {
+            if (written.mOut == nullptr) {
+                answer(String("!NullPointerException"));
+                continue;
+            }
+
+            std::vector<Long> numbers;
+            NumbersInAField(rest, numbers);
+            std::vector<Integer> points;
+            for (size_t i = 0;  i < numbers.size();  i++) {
+                points.push_back((Integer)numbers[i]);
+            }
+
+            ECode ec = NOERROR;
+            if (op.Equals("wb")) {
+                ec = written.mOut->WriteBoolean(numbers.size() > 0 && numbers[0] != 0);
+            }
+            else if (op.Equals("wy")) {
+                ec = written.mOut->WriteByte((Byte)numbers[0]);
+            }
+            else if (op.Equals("ws")) {
+                ec = written.mOut->WriteShort((Short)numbers[0]);
+            }
+            else if (op.Equals("wc")) {
+                ec = written.mOut->WriteChar((Char)numbers[0]);
+            }
+            else if (op.Equals("wi")) {
+                ec = written.mOut->WriteInt((Integer)numbers[0]);
+            }
+            else if (op.Equals("wl")) {
+                ec = written.mOut->WriteLong(numbers[0]);
+            }
+            else if (op.Equals("wf")) {
+                ec = written.mOut->WriteFloat(Math::IntegerBitsToFloat(
+                        (Integer)strtoll(rest.string(), nullptr, 16)));
+            }
+            else if (op.Equals("wd")) {
+                ec = written.mOut->WriteDouble(Math::LongBitsToDouble(
+                        (Long)strtoull(rest.string(), nullptr, 16)));
+            }
+            else if (op.Equals("wys")) {
+                ec = written.mOut->WriteBytes(StringOfCodePoints(points));
+            }
+            else if (op.Equals("wcs")) {
+                ec = written.mOut->WriteChars(StringOfCodePoints(points));
+            }
+            else if (op.Equals("wu")) {
+                ec = written.mOut->WriteUTF(StringOfCodePoints(points));
+            }
+            else if (op.Equals("wur")) {
+                std::vector<Integer> repeated;
+                Integer copies = (Integer)numbers[0];
+                for (Integer i = 0;  i < copies;  i++) {
+                    repeated.push_back((Integer)numbers[1]);
+                }
+                ec = written.mOut->WriteUTF(StringOfCodePoints(repeated));
+            }
+            else {
+                answer(String("!RuntimeException"));
+                continue;
+            }
+
+            if (gave(ec)) {
+                answer(String("-"));
+            }
+            continue;
+        }
+
+        if (reader == nullptr) {
+            answer(String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("rb")) {
+            Boolean value = false;
+            ECode ec = reader->ReadBoolean(value);
+            if (gave(ec)) {
+                answer(value ? String("true") : String("false"));
+            }
+        }
+        else if (op.Equals("ruy")) {
+            Integer value = 0;
+            ECode ec = reader->ReadUnsignedByte(value);
+            if (gave(ec)) {
+                answer(String::Format("%d", value));
+            }
+        }
+        else if (op.Equals("rsh")) {
+            Short value = 0;
+            ECode ec = reader->ReadShort(value);
+            if (gave(ec)) {
+                answer(String::Format("%d", (Integer)value));
+            }
+        }
+        else if (op.Equals("ruc")) {
+            Integer value = 0;
+            ECode ec = reader->ReadUnsignedShort(value);
+            if (gave(ec)) {
+                answer(String::Format("%d", value));
+            }
+        }
+        else if (op.Equals("rch")) {
+            Char value = 0;
+            ECode ec = reader->ReadChar(value);
+            if (gave(ec)) {
+                answer(String::Format("%d", (Integer)value));
+            }
+        }
+        else if (op.Equals("ri")) {
+            Integer value = 0;
+            ECode ec = reader->ReadInt(value);
+            if (gave(ec)) {
+                answer(String::Format("%d", value));
+            }
+        }
+        else if (op.Equals("rl")) {
+            Long value = 0;
+            ECode ec = reader->ReadLong(value);
+            if (gave(ec)) {
+                answer(String::Format("%lld", value));
+            }
+        }
+        else if (op.Equals("rf")) {
+            Float value = 0;
+            ECode ec = reader->ReadFloat(value);
+            if (gave(ec)) {
+                answer(String::Format("%x", Math::FloatToIntegerBits(value)));
+            }
+        }
+        else if (op.Equals("rd")) {
+            Double value = 0;
+            ECode ec = reader->ReadDouble(value);
+            if (gave(ec)) {
+                answer(String::Format("%llx", Math::DoubleToLongBits(value)));
+            }
+        }
+        else if (op.Equals("rut")) {
+            String value;
+            ECode ec = reader->ReadUTF(value);
+            if (gave(ec)) {
+                answer(UnitsOfText(value));
+            }
+        }
+        else if (op.Equals("rfu")) {
+            Array<Byte> buffer(atoi(rest.string()));
+            ECode ec = reader->ReadFully(buffer);
+            if (gave(ec)) {
+                answer(HexOfBytes(buffer));
+            }
+        }
+        else if (op.Equals("sk")) {
+            Integer skipped = 0;
+            ECode ec = reader->SkipBytes(atoi(rest.string()), skipped);
+            if (gave(ec)) {
+                answer(String::Format("%d", skipped));
+            }
+        }
+        else {
+            answer(String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+static const WhatJavaAnsweredOfADataStream JAVA_ANSWERED_OF_A_DATA_STREAM[] = {
+    { "n;wb:1;wb:0;wb:7;wy:65;sz;hex", "-|-|-|-|-|4|01000141" },
+    { "n;wy:255;wy:-1;wy:128;sz;hex", "-|-|-|-|3|ffff80" },
+    { "n;ws:258;ws:-1;ws:-32768;sz;hex", "-|-|-|-|6|0102ffff8000" },
+    { "n;wc:65;wc:65535;wc:0;sz;hex", "-|-|-|-|6|0041ffff0000" },
+    { "n;wi:1;wi:-1;wi:-2147483648;sz;hex", "-|-|-|-|12|00000001ffffffff80000000" },
+    { "n;wl:1;wl:-1;wl:-9223372036854775808;sz;hex", "-|-|-|-|24|0000000000000001ffffffffffffffff8000000000000000" },
+    { "n;wf:3fc00000;wf:80000000;wf:7fc00000;wf:7f800000;sz;hex", "-|-|-|-|-|16|3fc00000800000007fc000007f800000" },
+    { "n;wd:3ff8000000000000;wd:8000000000000000;wd:7ff8000000000000;sz;hex", "-|-|-|-|24|3ff800000000000080000000000000007ff8000000000000" },
+    { "n;wys:65,66,67;sz;hex", "-|-|3|414243" },
+    { "n;wys:256,321;sz;hex", "-|-|2|0041" },
+    { "n;wcs:65,66;sz;hex", "-|-|4|00410042" },
+    { "n;wcs:256;sz;hex", "-|-|2|0100" },
+    { "n;wu:;sz;hex", "-|-|2|0000" },
+    { "n;wu:65,66,67;sz;hex", "-|-|5|0003414243" },
+    { "n;wu:0;sz;hex", "-|-|4|0002c080" },
+    { "n;wu:127,128;sz;hex", "-|-|5|00037fc280" },
+    { "n;wu:2047,2048;sz;hex", "-|-|7|0005dfbfe0a080" },
+    { "n;wu:65535;sz;hex", "-|-|5|0003efbfbf" },
+    { "n;wu:65536,128512;sz;hex", "-|-|14|000ceda080edb080eda0bdedb880" },
+    { "n;wu:0,65,0;sz;hex", "-|-|7|0005c08041c080" },
+    { "n;wur:3,65;sz;hex", "-|-|5|0003414141" },
+    { "n;wur:65535,65;sz", "-|-|65537" },
+    { "n;wur:65536,65;sz;hex", "-|!UTFDataFormatException|0|" },
+    { "rs:01;rb", "-|true" },
+    { "rs:00;rb", "-|false" },
+    { "rs:02;rb", "-|true" },
+    { "rs:;rb", "-|!EOFException" },
+    { "rs:ff;ruy", "-|255" },
+    { "rs:80;ruy", "-|128" },
+    { "rs:00;ruy", "-|0" },
+    { "rs:ffff;ruc", "-|65535" },
+    { "rs:8000;ruc", "-|32768" },
+    { "rs:ffff;rsh", "-|-1" },
+    { "rs:8000;rsh", "-|-32768" },
+    { "rs:ffff;rch", "-|65535" },
+    { "rs:0041;rch", "-|65" },
+    { "rs:ffffffff;ri", "-|-1" },
+    { "rs:80000000;ri", "-|-2147483648" },
+    { "rs:ffffffffffffffff;rl", "-|-1" },
+    { "rs:8000000000000000;rl", "-|-9223372036854775808" },
+    { "rs:3fc00000;rf", "-|3fc00000" },
+    { "rs:7fc00000;rf", "-|7fc00000" },
+    { "rs:80000000;rf", "-|80000000" },
+    { "rs:7f800000;rf", "-|7f800000" },
+    { "rs:3ff8000000000000;rd", "-|3ff8000000000000" },
+    { "rs:8000000000000000;rd", "-|8000000000000000" },
+    { "rs:7ff8000000000000;rd", "-|7ff8000000000000" },
+    { "rs:0000;rut", "-|" },
+    { "rs:00014142;rut", "-|41" },
+    { "rs:0001c080;rut", "-|!UTFDataFormatException" },
+    { "rs:0003e4b8ad;rut", "-|4e2d" },
+    { "rs:0006eda080edb080;rut", "-|d800,dc00" },
+    { "rs:0002c080c080;rut", "-|0" },
+    { "rs:00;rut", "-|!EOFException" },
+    { "rs:0002c0;rut", "-|!EOFException" },
+    { "rs:0002c1bf;rut", "-|7f" },
+    { "rs:0001ed;rut", "-|!UTFDataFormatException" },
+    { "rs:0001ff;rut", "-|!UTFDataFormatException" },
+    { "rs:0102;rut", "-|!EOFException" },
+    { "rs:0005c0;rut", "-|!EOFException" },
+    { "rs:0102030405;rfu:3;rfu:2", "-|010203|0405" },
+    { "rs:0102030405;rfu:5", "-|0102030405" },
+    { "rs:0102030405;rfu:6", "-|!EOFException" },
+    { "rs:0102030405;sk:2;rb;sk:5;sk:1", "-|2|true|2|0" },
+    { "rs:;sk:0", "-|0" },
+    { "rs:0102;ri", "-|!EOFException" },
+    { "rs:01;rfu:2", "-|!EOFException" },
+    { "n;wcs:65536;sz;hex", "-|-|4|d800dc00" },
+    { "n;wys:65536;sz;hex", "-|-|2|0000" },
+    { "n;wcs:1114111;sz;hex", "-|-|4|dbffdfff" },
+    { "n;wys:233,65536;sz;hex", "-|-|3|e90000" },
+    { "rs:0102;sk:-1;rb", "-|0|true" },
+    { "rs:0102;rfu:0;rb", "-||true" },
+    { "rs:0004f0908080;rut", "-|!UTFDataFormatException" },
+    { "rs:0002c2a9;rut", "-|a9" },
+    { "rs:000100;rut", "-|0" },
+    { "rs:000180;rut", "-|!UTFDataFormatException" },
+    { "n;wi:257;wl:4294967296;wu:65;sz;rw;ri;rl;rut", "-|-|-|-|15|-|257|4294967296|41" },
+    { "n;wd:400921fb54442d18;rw;rd", "-|-|-|400921fb54442d18" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_DATA_STREAM \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_DATA_STREAM) / \
+               sizeof(JAVA_ANSWERED_OF_A_DATA_STREAM[0])))
+
+TEST(DataStreamTest, WhatJavaAnswersToEachOfTheseRunsOverTheTwoStreams)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_DATA_STREAM;  i++) {
+        String got = AskOfADataStream(JAVA_ANSWERED_OF_A_DATA_STREAM[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_DATA_STREAM[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_DATA_STREAM[i].spec;
+    }
 }
 
 int main(int argc, char **argv)
