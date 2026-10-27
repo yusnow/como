@@ -3723,6 +3723,32 @@ NPE —— 差异出在我的解释器，不在实现。把 `aa:~` 改成「一�
 （越界变合法，直接段错误）、从表尾往回走时少走一格；**绿的那一组是等价**：把 `index < (mSize >> 1)`
 改成 `index + 1 < (mSize >> 1)` 只改变「从哪一头开始找」，找出来的结点是同一个（那是纯性能上的分岔）。
 
+### 6.42 类型化缓冲自己的状态机与 JDK 逐条对照（2026-10-26，24 行）
+
+`testTypedBuffers` 18 → 19 例。§6.34/§6.35 问的是「字节缓冲」和「字节缓冲上的视图」，这一批问的是
+**自己 allocate 出来的** `IntBuffer`/`ShortBuffer`/`CharBuffer`/`LongBuffer`（`java.nio.IntBuffer` 那一族）：
+探针 `/home/xilong/hd8t/tmp/jprobe/OTB84.java` → `otb84.txt`，**24 行全部进表**。
+
+```
+ai:n as:n ac:n al:n   某种缓冲 allocate n 个                    b0   回到造它的那一个
+pv:v  gv              按自己的宽度写 / 读一个                     dp sl ro  duplicate / slice / 只读副本（并转过去）
+gt:i  st:i,v          按下标取 / 写下标，都**不动位置**            cp   compact
+pos pos:n lim lim:n cap rem hr   fl rw cl mk rs
+```
+
+**24 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `gt:i`/`st:i,v` **不动位置**（`pos:1` 之后连取带写，位置还是 1；写进去的那个下标上读得回来）；
+- `compact` 把没读的挪到头上、位置挪到剩下那些的后面、上限回到容量（4 格里读过 1 格 → 位置 1、上限 4、剩 3）；
+- `duplicate` **内容同一块、位置与上限各自一份**（副本在位置 1 写进去，回到原来那个 flip 之后读得到）；
+- `slice` 从**当前位置**开始、容量是剩下的那些，写进 slice 就是写进原来那个的下标（`pos:2` 的 slice 写 3 → 原缓冲 `gt:2` 得 3）；
+- 只读副本上写答 ReadOnlyBufferException、读照常；
+- 两种越界（满了再写 BufferOverflowException、空了再读 BufferUnderflowException）、`pos:5` 与 `lim:5`/`lim:-1` 答 IAE、没记号 `reset` 答 InvalidMarkException；
+- 四种宽度各自成立（int/long/short/char 的 `cap` 与自己写进去的那个数）；空缓冲 `cap/lim/rem` 都是 0、`hr` 假。
+
+变异三组全部转红（`/home/xilong/hd8t/tmp/mut_otb.py`）：compact 之后位置不挪到剩下那些的后面、
+slice 不把当前位置算进起点、按下标读越过上限照样读。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
