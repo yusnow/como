@@ -3552,6 +3552,44 @@ static ECode BinarySearch(IList* list, IInterface* key, IComparator* comparator,
 变异三组全部转红（`/home/xilong/hd8t/tmp/mut_bs.py`）：没找到时答 `-low` 而不是 `-low - 1`、
 两个半边取反、空单子直接放行。
 
+### 6.37 补上 `Collections` 剩下的七个工具（2026-10-26，5 例）
+
+继 §6.32 的 `Sort` 与 §6.36 的 `BinarySearch` 之后，把 java 那一套里最常用的七个也补上（原本
+一个都没有）：
+
+```cpp
+static ECode Fill(IList* list, IInterface* obj);
+static ECode Copy(IList* destination, IList* source);
+static ECode Min(ICollection* c, IComparator* comparator, AutoPtr<IInterface>& result);
+static ECode Max(ICollection* c, IComparator* comparator, AutoPtr<IInterface>& result);
+static ECode Rotate(IList* list, Integer distance);
+static ECode Frequency(ICollection* c, IInterface* obj, Integer& count);
+static ECode Disjoint(ICollection* c1, ICollection* c2, Boolean& result);
+```
+
+判据的期望值全部来自本机 JDK 17 的同一批操作（探针
+`/home/xilong/hd8t/tmp/jprobe/CU79.java`）：
+
+```
+fill([1,2,3], 9)        -> 9,9,9        fill(空) -> 空     fill(Arrays.asList) -> 数组跟着变
+copy([0,0,0,0], [5,6])  -> 5,6,0,0 且长度仍 4     copy([0,0], [5,6]) -> 5,6
+copy([0], [5,6])        -> IndexOutOfBoundsException 且 [0] 一个字不动
+copy(自己, 自己)        -> 原样
+min/max([3,1,2])        -> 1 / 3     反序比较器 -> 3 / 1     空 -> NoSuchElementException
+rotate([1,2,3,4], 1)    -> 4,1,2,3   -1 -> 1,2,3,4   6 -> 3,4,1,2   -9 -> 4,1,2,3   0 -> 不变
+frequency([1,2,2,3,2], 2) -> 3   不在里面 -> 0   空 -> 0   「没有」也算一个 -> 1
+disjoint({1,2},{3,4}) -> true   disjoint({1,2},{2,3}) -> false   有一个空的 -> true
+```
+
+几处按 java 抄下来的细节：`Copy` 只填目的地**前面那几格**、多出来的不动，目的地比源短就整批拒掉
+**且一格都不写**；`Rotate` 把距离先按长度折回来再折成正的，然后按 java 的「成环」走法一格一格搬
+（每一格恰好被搬一次）；`Frequency` 用 `Object::Equals`（于是「没有」与「没有」算相等）；`Disjoint`
+走小的那一头、拿大的那一头问 `Contains`。
+
+变异六组全部转红（`/home/xilong/hd8t/tmp/mut_cu.py`）：`Fill` 漏掉最后一格、`Copy` 不查长短、
+`Min`/`Max` 反过来、`Rotate` 把负数当正数、`Frequency` 只认同一个对象、`Disjoint` 把「有一个是空的」
+答成 false。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
