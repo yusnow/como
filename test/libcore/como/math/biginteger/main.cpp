@@ -4978,6 +4978,62 @@ TEST(BigIntegerTest, ToStringOfAValueWiderThanOneDigitInAnotherRadix)
     }
 }
 
+
+/**
+ * Every one of these hands the value itself in as the place the answer is to be
+ * written, which is how the port of the original writes `p = p.shiftLeft(n)`.
+ * What is read last has to be read before the one reference there is gets let
+ * go of, or the object is gone while it is still being read.
+ */
+TEST(BigIntegerTest, AnAnswerTheValueItselfStandsInIsNotLetGoOfOnTheWay)
+{
+    AutoPtr<IBigInteger> value;
+    String written;
+
+    CBigInteger::New(String("1024"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->ShiftRight(2, value));
+    value->ToString(10, written);
+    EXPECT_STREQ("256", written.string());
+
+    CBigInteger::New(String("-1024"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->ShiftRight(2, value));
+    value->ToString(10, written);
+    EXPECT_STREQ("-256", written.string());
+
+    CBigInteger::New(String("12"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->Multiply(value.Get(), value));
+    value->ToString(10, written);
+    EXPECT_STREQ("144", written.string());
+
+    CBigInteger::New(String("12"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->Pow(2, value));
+    value->ToString(10, written);
+    EXPECT_STREQ("144", written.string());
+
+    CBigInteger::New(String("100"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->Mod(value.Get(), value));
+    value->ToString(10, written);
+    EXPECT_STREQ("0", written.string());
+
+    CBigInteger::New(String("-12"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(NOERROR, value->ShiftLeft(1, value));
+    value->ToString(10, written);
+    EXPECT_STREQ("-24", written.string());
+
+    AutoPtr<IBigInteger> three;
+    AutoPtr<IBigInteger> seven;
+    CBigInteger::New(String("3"), IID_IBigInteger, (IInterface**)&three);
+    CBigInteger::New(String("7"), IID_IBigInteger, (IInterface**)&seven);
+    EXPECT_EQ(NOERROR, three->ModInverse(seven, value));
+    value->ToString(10, written);
+    EXPECT_STREQ("5", written.string());
+
+    // Seven shares a factor with seven, so it has no inverse there and java
+    // answers an ArithmeticException rather than a number.
+    CBigInteger::New(String("7"), IID_IBigInteger, (IInterface**)&value);
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION, value->ModInverse(value.Get(), value));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

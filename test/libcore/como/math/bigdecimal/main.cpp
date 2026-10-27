@@ -2389,7 +2389,7 @@ static const BigDecimalMoveCase kMovePointLeftCases[] = {
     { "-0.000001", 3, "-1", 9, "-0.000000001" },
     { "-0.000001", 9, "-1", 15, "-0.000000000000001" },
     { "1E+3", 0, "1", -3, "1000" },
-    { "1E+3", 1, "1", -2, "100" },
+    { "1E+3", 1, "100", 0, "100" },
     { "1E+3", 3, "1", 0, "1" },
     { "1E+3", 9, "1", 6, "0.000001" },
     { "-1E-5", 0, "-1", 5, "-0.00001" },
@@ -2479,8 +2479,7 @@ static const BigDecimalMoveCase kMovePointLeftCases[] = {
     { "10", 0, "10", 0, "10" },
     { "10", 1, "10", 1, "1.0" },
     { "10", 3, "10", 3, "0.010" },
-    { "10", 9, "10", 9, "0.000000010" },
-};
+    { "10", 9, "10", 9, "0.000000010" },};
 static const BigDecimalMoveCase kMovePointRightCases[] = {
     { "0", 0, "0", 0, "0" },
     { "0", 1, "0", 0, "0" },
@@ -2491,133 +2490,133 @@ static const BigDecimalMoveCase kMovePointRightCases[] = {
     { "0.00", 3, "0", 0, "0" },
     { "0.00", 9, "0", 0, "0" },
     { "1", 0, "1", 0, "1" },
-    { "1", 1, "1", -1, "10" },
-    { "1", 3, "1", -3, "1000" },
-    { "1", 9, "1", -9, "1000000000" },
+    { "1", 1, "10", 0, "10" },
+    { "1", 3, "1000", 0, "1000" },
+    { "1", 9, "1000000000", 0, "1000000000" },
     { "-1", 0, "-1", 0, "-1" },
-    { "-1", 1, "-1", -1, "-10" },
-    { "-1", 3, "-1", -3, "-1000" },
-    { "-1", 9, "-1", -9, "-1000000000" },
+    { "-1", 1, "-10", 0, "-10" },
+    { "-1", 3, "-1000", 0, "-1000" },
+    { "-1", 9, "-1000000000", 0, "-1000000000" },
     { "1.0", 0, "10", 1, "1.0" },
     { "1.0", 1, "10", 0, "10" },
-    { "1.0", 3, "10", -2, "1000" },
-    { "1.0", 9, "10", -8, "1000000000" },
+    { "1.0", 3, "1000", 0, "1000" },
+    { "1.0", 9, "1000000000", 0, "1000000000" },
     { "-1.00", 0, "-100", 2, "-1.00" },
     { "-1.00", 1, "-100", 1, "-10.0" },
-    { "-1.00", 3, "-100", -1, "-1000" },
-    { "-1.00", 9, "-100", -7, "-1000000000" },
+    { "-1.00", 3, "-1000", 0, "-1000" },
+    { "-1.00", 9, "-1000000000", 0, "-1000000000" },
     { "0.1", 0, "1", 1, "0.1" },
     { "0.1", 1, "1", 0, "1" },
-    { "0.1", 3, "1", -2, "100" },
-    { "0.1", 9, "1", -8, "100000000" },
+    { "0.1", 3, "100", 0, "100" },
+    { "0.1", 9, "100000000", 0, "100000000" },
     { "-0.1", 0, "-1", 1, "-0.1" },
     { "-0.1", 1, "-1", 0, "-1" },
-    { "-0.1", 3, "-1", -2, "-100" },
-    { "-0.1", 9, "-1", -8, "-100000000" },
+    { "-0.1", 3, "-100", 0, "-100" },
+    { "-0.1", 9, "-100000000", 0, "-100000000" },
     { "0.5", 0, "5", 1, "0.5" },
     { "0.5", 1, "5", 0, "5" },
-    { "0.5", 3, "5", -2, "500" },
-    { "0.5", 9, "5", -8, "500000000" },
+    { "0.5", 3, "500", 0, "500" },
+    { "0.5", 9, "500000000", 0, "500000000" },
     { "-0.5", 0, "-5", 1, "-0.5" },
     { "-0.5", 1, "-5", 0, "-5" },
-    { "-0.5", 3, "-5", -2, "-500" },
-    { "-0.5", 9, "-5", -8, "-500000000" },
+    { "-0.5", 3, "-500", 0, "-500" },
+    { "-0.5", 9, "-500000000", 0, "-500000000" },
     { "1.5", 0, "15", 1, "1.5" },
     { "1.5", 1, "15", 0, "15" },
-    { "1.5", 3, "15", -2, "1500" },
-    { "1.5", 9, "15", -8, "1500000000" },
+    { "1.5", 3, "1500", 0, "1500" },
+    { "1.5", 9, "1500000000", 0, "1500000000" },
     { "-1.5", 0, "-15", 1, "-1.5" },
     { "-1.5", 1, "-15", 0, "-15" },
-    { "-1.5", 3, "-15", -2, "-1500" },
-    { "-1.5", 9, "-15", -8, "-1500000000" },
+    { "-1.5", 3, "-1500", 0, "-1500" },
+    { "-1.5", 9, "-1500000000", 0, "-1500000000" },
     { "2.5", 0, "25", 1, "2.5" },
     { "2.5", 1, "25", 0, "25" },
-    { "2.5", 3, "25", -2, "2500" },
-    { "2.5", 9, "25", -8, "2500000000" },
+    { "2.5", 3, "2500", 0, "2500" },
+    { "2.5", 9, "2500000000", 0, "2500000000" },
     { "-2.5", 0, "-25", 1, "-2.5" },
     { "-2.5", 1, "-25", 0, "-25" },
-    { "-2.5", 3, "-25", -2, "-2500" },
-    { "-2.5", 9, "-25", -8, "-2500000000" },
+    { "-2.5", 3, "-2500", 0, "-2500" },
+    { "-2.5", 9, "-2500000000", 0, "-2500000000" },
     { "3.14159", 0, "314159", 5, "3.14159" },
     { "3.14159", 1, "314159", 4, "31.4159" },
     { "3.14159", 3, "314159", 2, "3141.59" },
-    { "3.14159", 9, "314159", -4, "3141590000" },
+    { "3.14159", 9, "3141590000", 0, "3141590000" },
     { "-3.14159", 0, "-314159", 5, "-3.14159" },
     { "-3.14159", 1, "-314159", 4, "-31.4159" },
     { "-3.14159", 3, "-314159", 2, "-3141.59" },
-    { "-3.14159", 9, "-314159", -4, "-3141590000" },
+    { "-3.14159", 9, "-3141590000", 0, "-3141590000" },
     { "100", 0, "100", 0, "100" },
-    { "100", 1, "100", -1, "1000" },
-    { "100", 3, "100", -3, "100000" },
-    { "100", 9, "100", -9, "100000000000" },
+    { "100", 1, "1000", 0, "1000" },
+    { "100", 3, "100000", 0, "100000" },
+    { "100", 9, "100000000000", 0, "100000000000" },
     { "100.00", 0, "10000", 2, "100.00" },
     { "100.00", 1, "10000", 1, "1000.0" },
-    { "100.00", 3, "10000", -1, "100000" },
-    { "100.00", 9, "10000", -7, "100000000000" },
+    { "100.00", 3, "100000", 0, "100000" },
+    { "100.00", 9, "100000000000", 0, "100000000000" },
     { "0.000001", 0, "1", 6, "0.000001" },
     { "0.000001", 1, "1", 5, "0.00001" },
     { "0.000001", 3, "1", 3, "0.001" },
-    { "0.000001", 9, "1", -3, "1000" },
+    { "0.000001", 9, "1000", 0, "1000" },
     { "-0.000001", 0, "-1", 6, "-0.000001" },
     { "-0.000001", 1, "-1", 5, "-0.00001" },
     { "-0.000001", 3, "-1", 3, "-0.001" },
-    { "-0.000001", 9, "-1", -3, "-1000" },
+    { "-0.000001", 9, "-1000", 0, "-1000" },
     { "1E+3", 0, "1", -3, "1000" },
-    { "1E+3", 1, "1", -4, "10000" },
-    { "1E+3", 3, "1", -6, "1000000" },
-    { "1E+3", 9, "1", -12, "1000000000000" },
+    { "1E+3", 1, "10000", 0, "10000" },
+    { "1E+3", 3, "1000000", 0, "1000000" },
+    { "1E+3", 9, "1000000000000", 0, "1000000000000" },
     { "-1E-5", 0, "-1", 5, "-0.00001" },
     { "-1E-5", 1, "-1", 4, "-0.0001" },
     { "-1E-5", 3, "-1", 2, "-0.01" },
-    { "-1E-5", 9, "-1", -4, "-10000" },
+    { "-1E-5", 9, "-10000", 0, "-10000" },
     { "2.675", 0, "2675", 3, "2.675" },
     { "2.675", 1, "2675", 2, "26.75" },
     { "2.675", 3, "2675", 0, "2675" },
-    { "2.675", 9, "2675", -6, "2675000000" },
+    { "2.675", 9, "2675000000", 0, "2675000000" },
     { "-2.675", 0, "-2675", 3, "-2.675" },
     { "-2.675", 1, "-2675", 2, "-26.75" },
     { "-2.675", 3, "-2675", 0, "-2675" },
-    { "-2.675", 9, "-2675", -6, "-2675000000" },
+    { "-2.675", 9, "-2675000000", 0, "-2675000000" },
     { "12345678901234567890.12345", 0, "1234567890123456789012345", 5, "12345678901234567890.12345" },
     { "12345678901234567890.12345", 1, "1234567890123456789012345", 4, "123456789012345678901.2345" },
     { "12345678901234567890.12345", 3, "1234567890123456789012345", 2, "12345678901234567890123.45" },
-    { "12345678901234567890.12345", 9, "1234567890123456789012345", -4, "12345678901234567890123450000" },
+    { "12345678901234567890.12345", 9, "12345678901234567890123450000", 0, "12345678901234567890123450000" },
     { "-99999999999999999999.99999", 0, "-9999999999999999999999999", 5, "-99999999999999999999.99999" },
     { "-99999999999999999999.99999", 1, "-9999999999999999999999999", 4, "-999999999999999999999.9999" },
     { "-99999999999999999999.99999", 3, "-9999999999999999999999999", 2, "-99999999999999999999999.99" },
-    { "-99999999999999999999.99999", 9, "-9999999999999999999999999", -4, "-99999999999999999999999990000" },
+    { "-99999999999999999999.99999", 9, "-99999999999999999999999990000", 0, "-99999999999999999999999990000" },
     { "7", 0, "7", 0, "7" },
-    { "7", 1, "7", -1, "70" },
-    { "7", 3, "7", -3, "7000" },
-    { "7", 9, "7", -9, "7000000000" },
+    { "7", 1, "70", 0, "70" },
+    { "7", 3, "7000", 0, "7000" },
+    { "7", 9, "7000000000", 0, "7000000000" },
     { "-7", 0, "-7", 0, "-7" },
-    { "-7", 1, "-7", -1, "-70" },
-    { "-7", 3, "-7", -3, "-7000" },
-    { "-7", 9, "-7", -9, "-7000000000" },
+    { "-7", 1, "-70", 0, "-70" },
+    { "-7", 3, "-7000", 0, "-7000" },
+    { "-7", 9, "-7000000000", 0, "-7000000000" },
     { "0.333333333333", 0, "333333333333", 12, "0.333333333333" },
     { "0.333333333333", 1, "333333333333", 11, "3.33333333333" },
     { "0.333333333333", 3, "333333333333", 9, "333.333333333" },
     { "0.333333333333", 9, "333333333333", 3, "333333333.333" },
     { "10.01", 0, "1001", 2, "10.01" },
     { "10.01", 1, "1001", 1, "100.1" },
-    { "10.01", 3, "1001", -1, "10010" },
-    { "10.01", 9, "1001", -7, "10010000000" },
+    { "10.01", 3, "10010", 0, "10010" },
+    { "10.01", 9, "10010000000", 0, "10010000000" },
     { "-10.01", 0, "-1001", 2, "-10.01" },
     { "-10.01", 1, "-1001", 1, "-100.1" },
-    { "-10.01", 3, "-1001", -1, "-10010" },
-    { "-10.01", 9, "-1001", -7, "-10010000000" },
+    { "-10.01", 3, "-10010", 0, "-10010" },
+    { "-10.01", 9, "-10010000000", 0, "-10010000000" },
     { "1.05", 0, "105", 2, "1.05" },
     { "1.05", 1, "105", 1, "10.5" },
-    { "1.05", 3, "105", -1, "1050" },
-    { "1.05", 9, "105", -7, "1050000000" },
+    { "1.05", 3, "1050", 0, "1050" },
+    { "1.05", 9, "1050000000", 0, "1050000000" },
     { "-1.05", 0, "-105", 2, "-1.05" },
     { "-1.05", 1, "-105", 1, "-10.5" },
-    { "-1.05", 3, "-105", -1, "-1050" },
-    { "-1.05", 9, "-105", -7, "-1050000000" },
+    { "-1.05", 3, "-1050", 0, "-1050" },
+    { "-1.05", 9, "-1050000000", 0, "-1050000000" },
     { "99999999999999999999999999999", 0, "99999999999999999999999999999", 0, "99999999999999999999999999999" },
-    { "99999999999999999999999999999", 1, "99999999999999999999999999999", -1, "999999999999999999999999999990" },
-    { "99999999999999999999999999999", 3, "99999999999999999999999999999", -3, "99999999999999999999999999999000" },
-    { "99999999999999999999999999999", 9, "99999999999999999999999999999", -9, "99999999999999999999999999999000000000" },
+    { "99999999999999999999999999999", 1, "999999999999999999999999999990", 0, "999999999999999999999999999990" },
+    { "99999999999999999999999999999", 3, "99999999999999999999999999999000", 0, "99999999999999999999999999999000" },
+    { "99999999999999999999999999999", 9, "99999999999999999999999999999000000000", 0, "99999999999999999999999999999000000000" },
     { "0.000000000000000000001", 0, "1", 21, "0.000000000000000000001" },
     { "0.000000000000000000001", 1, "1", 20, "0.00000000000000000001" },
     { "0.000000000000000000001", 3, "1", 18, "0.000000000000000001" },
@@ -2625,36 +2624,35 @@ static const BigDecimalMoveCase kMovePointRightCases[] = {
     { "123.456", 0, "123456", 3, "123.456" },
     { "123.456", 1, "123456", 2, "1234.56" },
     { "123.456", 3, "123456", 0, "123456" },
-    { "123.456", 9, "123456", -6, "123456000000" },
+    { "123.456", 9, "123456000000", 0, "123456000000" },
     { "-123.456", 0, "-123456", 3, "-123.456" },
     { "-123.456", 1, "-123456", 2, "-1234.56" },
     { "-123.456", 3, "-123456", 0, "-123456" },
-    { "-123.456", 9, "-123456", -6, "-123456000000" },
+    { "-123.456", 9, "-123456000000", 0, "-123456000000" },
     { "1.000", 0, "1000", 3, "1.000" },
     { "1.000", 1, "1000", 2, "10.00" },
     { "1.000", 3, "1000", 0, "1000" },
-    { "1.000", 9, "1000", -6, "1000000000" },
+    { "1.000", 9, "1000000000", 0, "1000000000" },
     { "-1.000", 0, "-1000", 3, "-1.000" },
     { "-1.000", 1, "-1000", 2, "-10.00" },
     { "-1.000", 3, "-1000", 0, "-1000" },
-    { "-1.000", 9, "-1000", -6, "-1000000000" },
+    { "-1.000", 9, "-1000000000", 0, "-1000000000" },
     { "2", 0, "2", 0, "2" },
-    { "2", 1, "2", -1, "20" },
-    { "2", 3, "2", -3, "2000" },
-    { "2", 9, "2", -9, "2000000000" },
+    { "2", 1, "20", 0, "20" },
+    { "2", 3, "2000", 0, "2000" },
+    { "2", 9, "2000000000", 0, "2000000000" },
     { "-2", 0, "-2", 0, "-2" },
-    { "-2", 1, "-2", -1, "-20" },
-    { "-2", 3, "-2", -3, "-2000" },
-    { "-2", 9, "-2", -9, "-2000000000" },
+    { "-2", 1, "-20", 0, "-20" },
+    { "-2", 3, "-2000", 0, "-2000" },
+    { "-2", 9, "-2000000000", 0, "-2000000000" },
     { "3", 0, "3", 0, "3" },
-    { "3", 1, "3", -1, "30" },
-    { "3", 3, "3", -3, "3000" },
-    { "3", 9, "3", -9, "3000000000" },
+    { "3", 1, "30", 0, "30" },
+    { "3", 3, "3000", 0, "3000" },
+    { "3", 9, "3000000000", 0, "3000000000" },
     { "10", 0, "10", 0, "10" },
-    { "10", 1, "10", -1, "100" },
-    { "10", 3, "10", -3, "10000" },
-    { "10", 9, "10", -9, "10000000000" },
-};
+    { "10", 1, "100", 0, "100" },
+    { "10", 3, "10000", 0, "10000" },
+    { "10", 9, "10000000000", 0, "10000000000" },};
 static const BigDecimalMoveCase kScaleByPowerOfTenCases[] = {
     { "0", 0, "0", 0, "0" },
     { "0", 1, "0", -1, "0" },
@@ -3535,6 +3533,495 @@ TEST(BigDecimalTest, HandedNoMathContext)
     EXPECT_EQ(NOERROR, a->Divide(b, mc, quot));
     EXPECT_EQ(NOERROR, a->DivideToIntegralValue(b, mc, integral));
     EXPECT_EQ(NOERROR, a->Pow(2, mc, value));
+}
+
+
+//-------------------------------------------------------------------------
+// What java answers to a run of steps over one BigDecimal, every answer being
+// the text java writes, the scale, the signum and the unscaled value, joined
+// by a '#'.
+//-------------------------------------------------------------------------
+
+/** One row of the table below. */
+struct WhatJavaAnsweredOfADecimal {
+    const char* spec;
+    const char* answers;
+};
+
+/** The rounding mode a row names. */
+static RoundingMode ModeNamed(
+    /* [in] */ const String& name)
+{
+    if (name.Equals("UP")) {
+        return RoundingMode::UP;
+    }
+    if (name.Equals("DOWN")) {
+        return RoundingMode::DOWN;
+    }
+    if (name.Equals("CEILING")) {
+        return RoundingMode::CEILING;
+    }
+    if (name.Equals("FLOOR")) {
+        return RoundingMode::FLOOR;
+    }
+    if (name.Equals("HALF_DOWN")) {
+        return RoundingMode::HALF_DOWN;
+    }
+    if (name.Equals("HALF_EVEN")) {
+        return RoundingMode::HALF_EVEN;
+    }
+    if (name.Equals("UNNECESSARY")) {
+        return RoundingMode::UNNECESSARY;
+    }
+    return RoundingMode::HALF_UP;
+}
+
+/** A context of that many digits, which is the one java makes by default. */
+static AutoPtr<IMathContext> ContextOf(
+    /* [in] */ Integer precision)
+{
+    AutoPtr<IMathContext> mc;
+    CMathContext::New(precision, RoundingMode::HALF_UP, IID_IMathContext,
+            (IInterface**)&mc);
+    return mc;
+}
+
+/** The four things every answer of this table says about a value. */
+static String OfADecimal(
+    /* [in] */ IBigDecimal* value)
+{
+    if (nullptr == value) {
+        return String("~");
+    }
+
+    Integer scale = 0;
+    value->Scale(scale);
+    Integer signum = 0;
+    value->Signum(signum);
+
+    String digits("");
+    AutoPtr<IBigInteger> unscaled;
+    if (SUCCEEDED(value->UnscaledValue(unscaled)) && (unscaled != nullptr)) {
+        unscaled->ToString(10, digits);
+    }
+
+    return Object::ToString(value) + String("#") + String::Format("%d", scale) +
+           String("#") + String::Format("%d", signum) + String("#") + digits;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!%d", ec);
+}
+
+/** One step, answering the value the run has reached. */
+static AutoPtr<IBigDecimal> StepOfADecimal(
+    /* [in] */ IBigDecimal* cur,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+                              : step.Substring(colon + 1, step.GetLength());
+    Integer comma = rest.IndexOf(",");
+    String first = (comma < 0) ? rest : rest.Substring(0, comma);
+    String second = (comma < 0) ? String("")
+                                : rest.Substring(comma + 1, rest.GetLength());
+    Integer secondComma = second.IndexOf(",");
+
+    AutoPtr<IBigDecimal> made;
+    AutoPtr<IBigDecimal> answer0;
+    ECode ec = NOERROR;
+
+    if (op.Equals("n")) {
+        ec = CBigDecimal::New(first, IID_IBigDecimal, (IInterface**)&made);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal(ec);
+            return nullptr;
+        }
+        answer = OfADecimal(made);
+        return made;
+    }
+
+    if (nullptr == cur) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    AutoPtr<IBigDecimal> other;
+    if (!op.Equals("neg") && !op.Equals("abs") && !op.Equals("strip") &&
+        !op.Equals("tointexact") && !op.Equals("tobigint") &&
+        !op.Equals("lexact") && !op.Equals("sexact") && !op.Equals("prec") &&
+        !op.Equals("ulp") && !op.Equals("signum") && !op.Equals("scale") &&
+        !op.Equals("unscaled") && !op.Equals("plain") && !op.Equals("eng") &&
+        !op.Equals("set") && !op.Equals("sets") && !op.Equals("setu") &&
+        !op.Equals("round") && !op.Equals("mpl") && !op.Equals("mpr") &&
+        !op.Equals("sbp") && !op.Equals("pow") && !op.Equals("powmc") &&
+        !op.Equals("negmc") && !op.Equals("absmc") && !op.Equals("plusmc")) {
+        ec = CBigDecimal::New(first, IID_IBigDecimal, (IInterface**)&other);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal(ec);
+            return nullptr;
+        }
+    }
+
+    if (op.Equals("add")) {
+        ec = cur->Add(other, answer0);
+    }
+    else if (op.Equals("addmc")) {
+        ec = cur->Add(other, ContextOf(atoi(second.string())), answer0);
+    }
+    else if (op.Equals("sub")) {
+        ec = cur->Subtract(other, answer0);
+    }
+    else if (op.Equals("submc")) {
+        ec = cur->Subtract(other, ContextOf(atoi(second.string())), answer0);
+    }
+    else if (op.Equals("mul")) {
+        ec = cur->Multiply(other, answer0);
+    }
+    else if (op.Equals("mulmc")) {
+        ec = cur->Multiply(other, ContextOf(atoi(second.string())), answer0);
+    }
+    else if (op.Equals("div")) {
+        ec = cur->Divide(other, answer0);
+    }
+    else if (op.Equals("divmc")) {
+        ec = cur->Divide(other, ContextOf(atoi(second.string())), answer0);
+    }
+    else if (op.Equals("divr")) {
+        ec = cur->Divide(other, ModeNamed(second), answer0);
+    }
+    else if (op.Equals("divs")) {
+        ec = cur->Divide(other, atoi(second.Substring(0, secondComma).string()),
+                ModeNamed(second.Substring(secondComma + 1, second.GetLength())),
+                answer0);
+    }
+    else if (op.Equals("divi")) {
+        ec = cur->DivideToIntegralValue(other, answer0);
+    }
+    else if (op.Equals("divimc")) {
+        ec = cur->DivideToIntegralValue(other, ContextOf(atoi(second.string())),
+                answer0);
+    }
+    else if (op.Equals("rem")) {
+        ec = cur->Remainder(other, answer0);
+    }
+    else if (op.Equals("divrem")) {
+        Array<IBigDecimal*>* held = nullptr;
+        ec = cur->DivideAndRemainder(other, &held);
+        AutoPtr<IBigDecimal> quotient;
+        AutoPtr<IBigDecimal> remainder;
+        if (SUCCEEDED(ec) && (held != nullptr)) {
+            quotient = (*held)[0];
+            remainder = (*held)[1];
+            delete held;
+        }
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal(ec);
+            return nullptr;
+        }
+        answer = OfADecimal(quotient) + String(",") + OfADecimal(remainder);
+        return quotient;
+    }
+    else if (op.Equals("neg")) {
+        ec = cur->Negate(answer0);
+    }
+    else if (op.Equals("negmc")) {
+        ec = cur->Negate(ContextOf(atoi(rest.string())), answer0);
+    }
+    else if (op.Equals("abs")) {
+        ec = cur->Abs(answer0);
+    }
+    else if (op.Equals("absmc")) {
+        ec = cur->Abs(ContextOf(atoi(rest.string())), answer0);
+    }
+    else if (op.Equals("plusmc")) {
+        ec = cur->Plus(ContextOf(atoi(rest.string())), answer0);
+    }
+    else if (op.Equals("pow")) {
+        ec = cur->Pow(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("powmc")) {
+        ec = cur->Pow(atoi(first.string()), ContextOf(atoi(second.string())),
+                answer0);
+    }
+    else if (op.Equals("set")) {
+        ec = cur->SetScale(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("sets") || op.Equals("round")) {
+        ec = cur->SetScale(atoi(first.string()), ModeNamed(second), answer0);
+    }
+    else if (op.Equals("setu")) {
+        ec = cur->SetScale(atoi(rest.string()), RoundingMode::UNNECESSARY, answer0);
+    }
+    else if (op.Equals("strip")) {
+        ec = cur->StripTrailingZeros(answer0);
+    }
+    else if (op.Equals("mpl")) {
+        ec = cur->MovePointLeft(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("mpr")) {
+        ec = cur->MovePointRight(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("sbp")) {
+        ec = cur->ScaleByPowerOfTen(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("max")) {
+        ec = cur->Max(other, answer0);
+    }
+    else if (op.Equals("min")) {
+        ec = cur->Min(other, answer0);
+    }
+    else if (op.Equals("tointexact")) {
+        Integer value = 0;
+        ec = cur->IntegerValueExact(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", value);
+            return cur;
+        }
+    }
+    else if (op.Equals("lexact")) {
+        Long value = 0;
+        ec = cur->LongValueExact(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%lld", value);
+            return cur;
+        }
+    }
+    else if (op.Equals("sexact")) {
+        Short value = 0;
+        ec = cur->ShortValueExact(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", (Integer)value);
+            return cur;
+        }
+    }
+    else if (op.Equals("tobigint")) {
+        AutoPtr<IBigInteger> whole;
+        ec = cur->ToBigInteger(whole);
+        if (SUCCEEDED(ec)) {
+            String digits;
+            whole->ToString(10, digits);
+            answer = digits;
+            return cur;
+        }
+    }
+    else if (op.Equals("cmp")) {
+        AutoPtr<IComparable> mine = IComparable::Probe(cur);
+        if (mine == nullptr) {
+            answer = String("!ClassCastException");
+            return cur;
+        }
+        Integer result = 0;
+        ec = mine->CompareTo(other, result);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", result);
+            return cur;
+        }
+    }
+    else if (op.Equals("eq")) {
+        answer = Object::Equals(cur, other.Get()) ? String("true") : String("false");
+        return cur;
+    }
+    else if (op.Equals("prec")) {
+        Integer precision = 0;
+        ec = cur->Precision(precision);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", precision);
+            return cur;
+        }
+    }
+    else if (op.Equals("signum")) {
+        Integer value = 0;
+        ec = cur->Signum(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", value);
+            return cur;
+        }
+    }
+    else if (op.Equals("scale")) {
+        Integer value = 0;
+        ec = cur->Scale(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", value);
+            return cur;
+        }
+    }
+    else if (op.Equals("unscaled")) {
+        AutoPtr<IBigInteger> whole;
+        ec = cur->UnscaledValue(whole);
+        if (SUCCEEDED(ec)) {
+            String digits;
+            whole->ToString(10, digits);
+            answer = digits;
+            return cur;
+        }
+    }
+    else if (op.Equals("plain")) {
+        String text;
+        ec = cur->ToPlainString(text);
+        if (SUCCEEDED(ec)) {
+            answer = text;
+            return cur;
+        }
+    }
+    else if (op.Equals("eng")) {
+        String text;
+        ec = cur->ToEngineeringString(text);
+        if (SUCCEEDED(ec)) {
+            answer = text;
+            return cur;
+        }
+    }
+    else if (op.Equals("ulp")) {
+        ec = cur->Ulp(answer0);
+    }
+    else {
+        answer = String("!RuntimeException");
+        return cur;
+    }
+
+    if (FAILED(ec)) {
+        answer = NameOfTheRefusal(ec);
+        return cur;
+    }
+
+    answer = OfADecimal(answer0);
+    return answer0;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfADecimal(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+    AutoPtr<IBigDecimal> cur;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        AutoPtr<IBigDecimal> next = StepOfADecimal(cur, step, answer);
+        cur = next;
+
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += answer;
+    }
+    return out;
+}
+
+static const WhatJavaAnsweredOfADecimal JAVA_ANSWERED_OF_A_DECIMAL[] = {
+    { "n:0", "0#0#0#0" },
+    { "n:0.00", "0.00#2#0#0" },
+    { "n:-0.0", "0.0#1#0#0" },
+    { "n:1.5", "1.5#1#1#15" },
+    { "n:1.500", "1.500#3#1#1500" },
+    { "n:12345", "12345#0#1#12345" },
+    { "n:1e10", "1E+10#-10#1#1" },
+    { "n:1e-10", "1E-10#10#1#1" },
+    { "n:0.00000120", "0.00000120#8#1#120" },
+    { "n:1234567.891", "1234567.891#3#1#1234567891" },
+    { "n:-12345678901234567890.123", "-12345678901234567890.123#3#-1#-12345678901234567890123" },
+    { "n:1E+3;plain", "1E+3#-3#1#1|1000" },
+    { "n:1E+3;eng", "1E+3#-3#1#1|1E+3" },
+    { "n:0.0000012;plain", "0.0000012#7#1#12|0.0000012" },
+    { "n:0.5;add:0.5", "0.5#1#1#5|1.0#1#1#10" },
+    { "n:1.5;add:2.25", "1.5#1#1#15|3.75#2#1#375" },
+    { "n:1.5;addmc:2.25,2", "1.5#1#1#15|3.8#1#1#38" },
+    { "n:1.5;addmc:2.25,3", "1.5#1#1#15|3.75#2#1#375" },
+    { "n:1.5;sub:2.25", "1.5#1#1#15|-0.75#2#-1#-75" },
+    { "n:1.5;submc:2.25,1", "1.5#1#1#15|-0.8#1#-1#-8" },
+    { "n:1.5;mul:2.5", "1.5#1#1#15|3.75#2#1#375" },
+    { "n:1.5;mulmc:2.5,1", "1.5#1#1#15|4#0#1#4" },
+    { "n:0.00;add:0", "0.00#2#0#0|0.00#2#0#0" },
+    { "n:1;div:3", "1#0#1#1|!ArithmeticException" },
+    { "n:1;div:4", "1#0#1#1|0.25#2#1#25" },
+    { "n:1;divmc:3,5", "1#0#1#1|0.33333#5#1#33333" },
+    { "n:1;divr:3,HALF_UP", "1#0#1#1|0#0#0#0" },
+    { "n:1;divs:3,2,HALF_UP", "1#0#1#1|0.33#2#1#33" },
+    { "n:10;divi:3", "10#0#1#10|3#0#1#3" },
+    { "n:10;divimc:3,1", "10#0#1#10|3#0#1#3" },
+    { "n:10;rem:3", "10#0#1#10|1#0#1#1" },
+    { "n:10;divrem:3", "10#0#1#10|3#0#1#3,1#0#1#1" },
+    { "n:-10;divrem:3", "-10#0#-1#-10|-3#0#-1#-3,-1#0#-1#-1" },
+    { "n:1.5;neg", "1.5#1#1#15|-1.5#1#-1#-15" },
+    { "n:-1.5;abs", "-1.5#1#-1#-15|1.5#1#1#15" },
+    { "n:1.5;negmc:1", "1.5#1#1#15|-2#0#-1#-2" },
+    { "n:1.5;absmc:1", "1.5#1#1#15|2#0#1#2" },
+    { "n:1.5;pow:2", "1.5#1#1#15|2.25#2#1#225" },
+    { "n:1.5;powmc:2,1", "1.5#1#1#15|2#0#1#2" },
+    { "n:2;pow:-1", "2#0#1#2|!ArithmeticException" },
+    { "n:1.2345;set:2", "1.2345#4#1#12345|!ArithmeticException" },
+    { "n:1.235;sets:2,HALF_UP", "1.235#3#1#1235|1.24#2#1#124" },
+    { "n:1.235;sets:2,HALF_EVEN", "1.235#3#1#1235|1.24#2#1#124" },
+    { "n:1.5;setu:2", "1.5#1#1#15|1.50#2#1#150" },
+    { "n:1.45;round:1,HALF_UP", "1.45#2#1#145|1.5#1#1#15" },
+    { "n:1.500;strip", "1.500#3#1#1500|1.5#1#1#15" },
+    { "n:1.05;strip", "1.05#2#1#105|1.05#2#1#105" },
+    { "n:1E+3;mpr:0", "1E+3#-3#1#1|1E+3#-3#1#1" },
+    { "n:1E+3;mpl:0", "1E+3#-3#1#1|1E+3#-3#1#1" },
+    { "n:1E-3;mpr:4", "0.001#3#1#1|10#0#1#10" },
+    { "n:1E-3;mpl:-4", "0.001#3#1#1|10#0#1#10" },
+    { "n:15E+2;mpr:-1", "1.5E+3#-2#1#15|150#0#1#150" },
+    { "n:15E+2;mpl:9", "1.5E+3#-2#1#15|0.0000015#7#1#15" },
+    { "n:0E+3;mpr:0", "0E+3#-3#0#0|0E+3#-3#0#0" },
+    { "n:0E+3;mpr:2", "0E+3#-3#0#0|0#0#0#0" },
+    { "n:1.5;mpl:2", "1.5#1#1#15|0.015#3#1#15" },
+    { "n:1.5;mpr:2", "1.5#1#1#15|150#0#1#150" },
+    { "n:1.5;sbp:2", "1.5#1#1#15|1.5E+2#-1#1#15" },
+    { "n:1.5;sbp:-2", "1.5#1#1#15|0.015#3#1#15" },
+    { "n:1.9;tointexact", "1.9#1#1#19|!ArithmeticException" },
+    { "n:1.9;tobigint", "1.9#1#1#19|1" },
+    { "n:1.5;lexact", "1.5#1#1#15|!ArithmeticException" },
+    { "n:1.5;sexact", "1.5#1#1#15|!ArithmeticException" },
+    { "n:2;lexact", "2#0#1#2|2" },
+    { "n:1.0;cmp:1", "1.0#1#1#10|0" },
+    { "n:1.0;eq:1", "1.0#1#1#10|false" },
+    { "n:1.0;max:1", "1.0#1#1#10|1.0#1#1#10" },
+    { "n:1.0;min:1", "1.0#1#1#10|1.0#1#1#10" },
+    { "n:1.50;prec", "1.50#2#1#150|3" },
+    { "n:1.5;ulp", "1.5#1#1#15|0.1#1#1#1" },
+    { "n:0.00;signum", "0.00#2#0#0|0" },
+    { "n:123.45;unscaled", "123.45#2#1#12345|12345" },
+    { "n:1E+3;scale", "1E+3#-3#1#1|-3" },
+    { "n:2;plusmc:1", "2#0#1#2|2#0#1#2" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_DECIMAL \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_DECIMAL) / \
+               sizeof(JAVA_ANSWERED_OF_A_DECIMAL[0])))
+
+TEST(BigDecimalTest, WhatJavaAnswersToEachOfTheseRunsOfSteps)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_DECIMAL;  i++) {
+        String got = AskOfADecimal(JAVA_ANSWERED_OF_A_DECIMAL[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_DECIMAL[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_DECIMAL[i].spec;
+    }
 }
 
 int main(int argc, char **argv)

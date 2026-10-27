@@ -721,7 +721,12 @@ AutoPtr<BigInt> BigInt::ModInverse(
     BIGNUM* bnM = toBigNum(m->mBignum);
     Unique_BN_CTX ctx(BN_CTX_new());
     if (!BN_mod_inverse(bnR, bnA, bnM, ctx.get())) {
-        CHECK(0);
+        /**
+         * There is no inverse when the two are not coprime, and answering the
+         * zero that was made but never filled in would be a number where java
+         * says the answer does not exist.
+         */
+        return nullptr;
     }
     return r;
 }

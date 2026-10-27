@@ -1713,6 +1713,16 @@ ECode BigDecimal::MovePointLeft(
     /* [in] */ Integer n,
     /* [out] */ AutoPtr<IBigDecimal>& value)
 {
+    /**
+     * A move of no places leaves the number exactly as it stands, negative
+     * scale and all: "1E+3".movePointLeft(0) is still 1E+3, while any other
+     * move of a number that carries a negative scale brings the digits out and
+     * leaves a scale of zero.
+     */
+    if (n == 0) {
+        value = (IBigDecimal*)this;
+        return NOERROR;
+    }
     return MovePoint(mScale + (Long)n, value);
 }
 
@@ -1724,10 +1734,28 @@ ECode BigDecimal::MovePoint(
         return ZeroScaledBy(Math::Max(newScale, 0LL), value);
     }
     /*
-     * Moving the point changes the scale and keeps the unscaled value: a
-     * negative scale is a legal one ("1E+3" is made of exactly that), so the
-     * digits must not be multiplied by a power of ten to compensate.
+     * The point can only be moved among digits that are there. When it would go
+     * past the last digit the scale stops at zero and the unscaled value is
+     * multiplied by as many tens as the move went too far, which is what java
+     * answers for both directions: "1.5".movePointRight(2) is 150 (scale 0) and
+     * not 1.5E+2 (scale -1). ScaleByPowerOfTen is the one that keeps a negative
+     * scale, and it has a body of its own.
      */
+    if (newScale < 0) {
+        AutoPtr<IBigInteger> grown =
+                Multiplication::MultiplyByTenPow(CBigInteger::From(GetUnscaledValue()),
+                                                 -newScale);
+        if (nullptr == grown) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
+        AutoPtr<IBigDecimal> answer;
+        ECode ec = CBigDecimal::New(grown, 0, IID_IBigDecimal, (IInterface**)&answer);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        value = answer;
+        return NOERROR;
+    }
     Integer intScale;
     FAIL_RETURN(SafeLongToInteger(newScale, intScale));
     if (mBitLength < 64) {
@@ -1742,6 +1770,10 @@ ECode BigDecimal::MovePointRight(
     /* [in] */ Integer n,
     /* [out] */ AutoPtr<IBigDecimal>& value)
 {
+    if (n == 0) {
+        value = (IBigDecimal*)this;
+        return NOERROR;
+    }
     return MovePoint(mScale - (Long)n, value);
 }
 
@@ -2001,8 +2033,18 @@ ECode BigDecimal::ToEngineeringString(
     Integer begin = (sign < 0) ? 2 : 1;
     Integer end = intString.GetLength();
     Long exponent = -(Long)mScale + end - begin;
+    /**
+     * The builder holds the digits of the unscaled value to begin with, which
+     * is what every index below counts in: a builder that started empty used to
+     * answer the sign, the point and the exponent of a number whose digits were
+     * nowhere.
+     */
     AutoPtr<IStringBuilder> result;
-    CStringBuilder::New(IID_IStringBuilder, (IInterface**)&result);
+    ECode ec = CStringBuilder::New(IID_IStringBuilder, (IInterface**)&result);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    FAIL_RETURN(result->Append(intString));
 
     if ((mScale > 0) && (exponent >= -6)) {
         if (exponent >= 0) {

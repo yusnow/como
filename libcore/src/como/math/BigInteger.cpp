@@ -528,9 +528,16 @@ ECode BigInteger::ShiftLeft(
         return NOERROR;
     }
     if ((sign > 0) || (n >= 0)) {
+        /**
+         * The shifted value is made before anything is let go of here: the
+         * answer can be this very object - `p->ShiftLeft(n, p)` is how the
+         * port of the original writes `p = p.shiftLeft(n)` - and dropping the
+         * one reference there is would leave GetBigInt() reading memory that
+         * is gone.
+         */
+        AutoPtr<BigInt> shifted = BigInt::Shift(GetBigInt(), n);
         value = nullptr;
-        return CBigInteger::New(BigInt::Shift(GetBigInt(), n), IID_IBigInteger,
-                                (IInterface**)&value);
+        return CBigInteger::New(shifted, IID_IBigInteger, (IInterface**)&value);
     } else {
         // Negative numbers faking 2's complement
         return BitLevel::ShiftRight(this, -n, value);
@@ -914,9 +921,9 @@ ECode BigInteger::Multiply(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
+    AutoPtr<BigInt> product = BigInt::Product(GetBigInt(), From(value)->GetBigInt());
     result = nullptr;
-    return CBigInteger::New(BigInt::Product(GetBigInt(), From(value)->GetBigInt()), IID_IBigInteger,
-                            (IInterface**)&result);
+    return CBigInteger::New(product, IID_IBigInteger, (IInterface**)&result);
 }
 
 ECode BigInteger::Pow(
@@ -926,8 +933,9 @@ ECode BigInteger::Pow(
     if (exp < 0) {
         return E_ARITHMETIC_EXCEPTION;
     }
+    AutoPtr<BigInt> power = BigInt::Exp(GetBigInt(), exp);
     value = nullptr;
-    return CBigInteger::New(BigInt::Exp(GetBigInt(), exp), IID_IBigInteger, (IInterface**)&value);
+    return CBigInteger::New(power, IID_IBigInteger, (IInterface**)&value);
 }
 
 ECode BigInteger::DivideAndRemainder(
@@ -1042,9 +1050,14 @@ ECode BigInteger::ModInverse(
     if (m->Signum(sign), sign <= 0) {
         return E_ARITHMETIC_EXCEPTION;
     }
+    AutoPtr<BigInt> inverse = BigInt::ModInverse(GetBigInt(), From(m)->GetBigInt());
+    if (nullptr == inverse) {
+        // The two are not coprime, which java answers with an
+        // ArithmeticException rather than with a number.
+        return E_ARITHMETIC_EXCEPTION;
+    }
     result = nullptr;
-    return CBigInteger::New(BigInt::ModInverse(GetBigInt(), From(m)->GetBigInt()), IID_IBigInteger,
-                            (IInterface**)&result);
+    return CBigInteger::New(inverse, IID_IBigInteger, (IInterface**)&result);
 }
 
 ECode BigInteger::ModPow(
@@ -1093,9 +1106,9 @@ ECode BigInteger::Mod(
     if (m->Signum(sign), sign <= 0) {
         return E_ARITHMETIC_EXCEPTION;
     }
+    AutoPtr<BigInt> modulus = BigInt::Modulus(GetBigInt(), From(m)->GetBigInt());
     result = nullptr;
-    return CBigInteger::New(BigInt::Modulus(GetBigInt(), From(m)->GetBigInt()), IID_IBigInteger,
-                            (IInterface**)&result);
+    return CBigInteger::New(modulus, IID_IBigInteger, (IInterface**)&result);
 }
 
 ECode BigInteger::IsProbablePrime(

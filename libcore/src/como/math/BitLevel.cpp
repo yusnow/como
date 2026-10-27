@@ -158,8 +158,14 @@ ECode BitLevel::ShiftRight(
             resDigits[i]++;
         }
     }
+    /**
+     * The sign is read out before the answer is let go of: the answer can be
+     * the very object that is being shifted, and then `result = nullptr` frees
+     * the source the next line reads.
+     */
+    Integer sign = source->mSign;
     result = nullptr;
-    return CBigInteger::New(source->mSign, resLength, resDigits, IID_IBigInteger,
+    return CBigInteger::New(sign, resLength, resDigits, IID_IBigInteger,
                             (IInterface**)&result);
 }
 
