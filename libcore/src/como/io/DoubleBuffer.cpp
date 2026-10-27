@@ -31,6 +31,28 @@ using como::core::Math;
 namespace como {
 namespace io {
 
+/**
+ * What java answers when one of these numbers is narrowed to an int: a number
+ * that is not a number gives nothing, and one that is too wide gives the widest
+ * there is. C++ leaves both of those to the machine, which answers something of
+ * its own instead - and the hash of a buffer is a number java promises, so it
+ * has to be the one java promises.
+ */
+static Integer NarrowedToAnInteger(
+    /* [in] */ Double d)
+{
+    if (Math::IsNaN(d)) {
+        return 0;
+    }
+    if (d >= 2147483648.0) {
+        return 2147483647;
+    }
+    if (d <= -2147483648.0) {
+        return -2147483647 - 1;
+    }
+    return static_cast<Integer>(d);
+}
+
 COMO_INTERFACE_IMPL_2(DoubleBuffer, Buffer, IDoubleBuffer, IComparable);
 
 ECode DoubleBuffer::Constructor(
@@ -247,7 +269,7 @@ ECode DoubleBuffer::GetHashCode(
     for (i = i - 1; i >= p; i--) {
         Double d;
         Get(i, d);
-        hash = 31 * hash + static_cast<Integer>(d);
+        hash = 31 * hash + NarrowedToAnInteger(d);
     }
     return NOERROR;
 }
@@ -318,6 +340,13 @@ ECode DoubleBuffer::CompareTo(
         Double thisd, otherd;
         Get(i, thisd);
         otherIB->Get(j, otherd);
+        // Here a zero and a zero that says it is on the other side of the zero
+        // go as one and the same; the bits are only asked when one of the two
+        // is not a number, which is what Math::Compare answers about once the
+        // zeros are behind it.
+        if (thisd == otherd) {
+            continue;
+        }
         Integer cmp = Math::Compare(thisd, otherd);
         if (cmp != 0) {
             result = cmp;

@@ -309,7 +309,11 @@ ECode LongBuffer::CompareTo(
         Long thisl, otherl;
         Get(i, thisl);
         otherIB->Get(j, otherl);
-        Integer cmp = thisl - otherl;
+        // Comparing the two numbers themselves rather than their difference:
+        // the difference of two longs is a long, and what is asked for here is
+        // an int, so most of it would be thrown away - two numbers a multiple
+        // of 2^32 apart would answer that they are the same.
+        Integer cmp = (thisl < otherl) ? -1 : ((thisl > otherl) ? 1 : 0);
         if (cmp != 0) {
             result = cmp;
             return NOERROR;

@@ -306,7 +306,10 @@ ECode IntegerBuffer::CompareTo(
         Integer thisiv, otheriv;
         Get(i, thisiv);
         otherIB->Get(j, otheriv);
-        Integer cmp = thisiv - otheriv;
+        // Only the side is promised, so the difference is not what is to be
+        // taken: it turns over for two numbers that are far enough apart, and
+        // then it says the opposite of the truth.
+        Integer cmp = (thisiv < otheriv) ? -1 : ((thisiv > otheriv) ? 1 : 0);
         if (cmp != 0) {
             result = cmp;
             return NOERROR;

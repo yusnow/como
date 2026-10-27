@@ -37,10 +37,16 @@
 #include "como.io.ILongBuffer.h"
 #include "como.io.IShortBuffer.h"
 #include <comosp.h>
+#include "como.core.IComparable.h"
+#include <como/core/Math.h>
+#include <cstdlib>
 #include <gtest/gtest.h>
+#include <vector>
 
 using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::IComparable;
+using como::core::Math;
 using como::io::CharBuffer;
 using como::io::DoubleBuffer;
 using como::io::E_BUFFER_OVERFLOW_EXCEPTION;
@@ -918,6 +924,253 @@ TEST(TypedBuffers, CompactMovesWhatWasNotReadForward)
 }
 
 }  // namespace
+
+
+//-------------------------------------------------------------------------
+// What java answers about the order, the sameness and the hash of a pair of
+// typed buffers: hashCode, equals and compareTo, one row for each of the six
+// kinds. The numbers are written in hexadecimal because a float and a double
+// are named by the bits they are - the only way to write down a NaN, or a zero
+// that says which side of the zero it is on, the same way in both languages.
+//-------------------------------------------------------------------------
+
+/** One row of the table below, written  kind|bitsA|bitsB|at. */
+struct WhatJavaAnsweredAboutAPairOfBuffers {
+    const char* row;
+    const char* answers;
+};
+
+/** The pieces of a text at every one of the given separator. */
+static void FieldsAtSign(
+    /* [in] */ const String& text,
+    /* [in] */ Char separator,
+    /* [out] */ std::vector<String>& fields)
+{
+    fields.clear();
+    Integer from = 0;
+    while (from <= text.GetLength()) {
+        Integer at = text.IndexOf(separator, from);
+        if (at < 0) {
+            at = text.GetLength();
+        }
+        fields.push_back(text.Substring(from, at));
+        from = at + 1;
+    }
+}
+
+/** The numbers one field of a row names, written in hexadecimal. */
+static void BitsNamedBy(
+    /* [in] */ const String& written,
+    /* [out] */ std::vector<unsigned long long>& bits)
+{
+    std::vector<String> pieces;
+    FieldsAtSign(written, U',', pieces);
+
+    bits.clear();
+    for (size_t i = 0;  i < pieces.size();  i++) {
+        if (pieces[i].GetLength() > 0) {
+            bits.push_back(strtoull(pieces[i].string(), nullptr, 16));
+        }
+    }
+}
+
+/** One typed buffer of the given kind, holding those numbers from place zero. */
+static AutoPtr<IBuffer> BufferOfOneKind(
+    /* [in] */ const String& kind,
+    /* [in] */ const std::vector<unsigned long long>& bits)
+{
+    AutoPtr<IBuffer> made;
+    Integer n = (Integer)bits.size();
+    ECode ec = NOERROR;
+
+    if (kind.Equals("i")) {
+        AutoPtr<IIntegerBuffer> one;
+        ec = IntegerBuffer::Allocate(n, (IIntegerBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, (Integer)bits[i]);
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+    else if (kind.Equals("s")) {
+        AutoPtr<IShortBuffer> one;
+        ec = ShortBuffer::Allocate(n, (IShortBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, (Short)bits[i]);
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+    else if (kind.Equals("c")) {
+        AutoPtr<ICharBuffer> one;
+        ec = CharBuffer::Allocate(n, (ICharBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, (Char)bits[i]);
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+    else if (kind.Equals("l")) {
+        AutoPtr<ILongBuffer> one;
+        ec = LongBuffer::Allocate(n, (ILongBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, (Long)bits[i]);
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+    else if (kind.Equals("f")) {
+        AutoPtr<IFloatBuffer> one;
+        ec = FloatBuffer::Allocate(n, (IFloatBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, Math::IntegerBitsToFloat((Integer)bits[i]));
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+    else {
+        AutoPtr<IDoubleBuffer> one;
+        ec = DoubleBuffer::Allocate(n, (IDoubleBuffer**)&one);
+        for (Integer i = 0;  SUCCEEDED(ec) && i < n;  i++) {
+            ec = one->Put(i, Math::LongBitsToDouble((Long)bits[i]));
+        }
+        made = IBuffer::Probe(one.Get());
+    }
+
+    EXPECT_TRUE(SUCCEEDED(ec));
+    return made;
+}
+
+/** One answer, after a bar unless it is the first of them. */
+static void AppendOneAnswer(
+    /* [in, out] */ String& out,
+    /* [in] */ const String& answer)
+{
+    if (out.GetLength() > 0) {
+        out += String("|");
+    }
+    out += answer;
+}
+
+/**
+ * One row of the table, answered the way the java probe answers it: the hash of
+ * each of the two buffers, whether they are the same, and which side of the
+ * other the first one is on.
+ */
+static String AskAboutAPairOfBuffers(
+    /* [in] */ const char* row)
+{
+    std::vector<String> fields;
+    FieldsAtSign(String(row), U'|', fields);
+    if (fields.size() < 4) {
+        return String("!RuntimeException");
+    }
+
+    std::vector<unsigned long long> left, right;
+    BitsNamedBy(fields[1], left);
+    BitsNamedBy(fields[2], right);
+    Integer at = atoi(fields[3].string());
+
+    AutoPtr<IBuffer> one = BufferOfOneKind(fields[0], left);
+    AutoPtr<IBuffer> other = BufferOfOneKind(fields[0], right);
+    if (nullptr == one.Get() || nullptr == other.Get()) {
+        return String("!NullPointerException");
+    }
+
+    EXPECT_EQ(NOERROR, one->SetPosition(at));
+    EXPECT_EQ(NOERROR, other->SetPosition(at));
+
+    String out;
+
+    AutoPtr<IObject> leftAsObject = IObject::Probe(one.Get());
+    AutoPtr<IObject> rightAsObject = IObject::Probe(other.Get());
+    EXPECT_NE(nullptr, leftAsObject.Get());
+    EXPECT_NE(nullptr, rightAsObject.Get());
+
+    Long hashLeft = 0, hashRight = 0;
+    EXPECT_EQ(NOERROR, leftAsObject->GetHashCode(hashLeft));
+    EXPECT_EQ(NOERROR, rightAsObject->GetHashCode(hashRight));
+    // java answers this one with an int, this side with a long; they agree once
+    // the long is narrowed the way the arithmetic of java narrows it.
+    AppendOneAnswer(out, String::Format("%d", (Integer)hashLeft));
+    AppendOneAnswer(out, String::Format("%d", (Integer)hashRight));
+
+    Boolean same = false;
+    EXPECT_EQ(NOERROR, leftAsObject->Equals(other.Get(), same));
+    AppendOneAnswer(out, same ? String("true") : String("false"));
+
+    AutoPtr<IComparable> comparable = IComparable::Probe(one.Get());
+    if (nullptr == comparable.Get()) {
+        AppendOneAnswer(out, String("!ClassCastException"));
+    }
+    else {
+        Integer cmp = 0;
+        EXPECT_EQ(NOERROR, comparable->CompareTo(other.Get(), cmp));
+        // java promises the side, not the number: only its sign is asked.
+        AppendOneAnswer(out, cmp < 0 ? String("-1")
+                                   : (cmp > 0 ? String("1") : String("0")));
+    }
+
+    return out;
+}
+
+static const WhatJavaAnsweredAboutAPairOfBuffers
+        JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[] = {
+    { "i|0|0|0", "31|31|true|0" },
+    { "i|1|0|0", "32|31|false|1" },
+    { "i|7fffffff|ffffffff|0", "-2147483618|30|false|1" },
+    { "i|80000000|1|0", "-2147483617|32|false|-1" },
+    { "i|ffffffff|0|0", "30|31|false|-1" },
+    { "i|7fffffff|0|0", "-2147483618|31|false|1" },
+    { "i|1,2,3|1,2,3|0", "32737|32737|true|0" },
+    { "i|1,2,3|2,3|1", "1056|34|false|-1" },
+    { "i|1|1,2|0", "32|1024|false|-1" },
+    { "i|ffffffff|fffffffe|0", "30|29|false|1" },
+    { "s|ffff|1|0", "30|32|false|-1" },
+    { "s|7fff|0|0", "32798|31|false|1" },
+    { "s|0|ffff|0", "31|30|false|1" },
+    { "c|ffff|1|0", "65566|32|false|1" },
+    { "c|41|42|0", "96|97|false|-1" },
+    { "c|0|0|0", "31|31|true|0" },
+    { "l|100000000|0|0", "31|31|false|1" },
+    { "l|100000000|1|0", "31|32|false|1" },
+    { "l|ffffffffffffffff|0|0", "30|31|false|-1" },
+    { "l|8000000000000000|1|0", "31|32|false|-1" },
+    { "l|1000000000000|0|0", "31|31|false|1" },
+    { "l|1|0|0", "32|31|false|1" },
+    { "l|1,2,3|2,3|1", "1056|34|false|-1" },
+    { "f|0|80000000|0", "31|31|true|0" },
+    { "f|80000000|0|0", "31|31|true|0" },
+    { "f|3fc00000|0|0", "32|31|false|1" },
+    { "f|7fc00000|7fc00000|0", "31|31|true|0" },
+    { "f|7fc00000|3f800000|0", "31|32|false|1" },
+    { "f|3f800000|7fc00000|0", "32|31|false|-1" },
+    { "f|3f800000|40000000|0", "32|33|false|-1" },
+    { "f|7f800000|ff800000|0", "-2147483618|-2147483617|false|1" },
+    { "f|7f800000|0|0", "-2147483618|31|false|1" },
+    { "f|ffffffff|7fc00000|0", "31|31|true|0" },
+    { "f|00000001|0|0", "31|31|false|1" },
+    { "f|80000000|80000000|0", "31|31|true|0" },
+    { "d|3ff8000000000000|0|0", "32|31|false|1" },
+    { "d|0|8000000000000000|0", "31|31|true|0" },
+    { "d|8000000000000000|0|0", "31|31|true|0" },
+    { "d|7ff8000000000000|7ff8000000000000|0", "31|31|true|0" },
+    { "d|7ff8000000000000|3ff0000000000000|0", "31|32|false|1" },
+    { "d|41f0000000000000|0|0", "-2147483618|31|false|1" },
+    { "d|3ff0000000000000|4000000000000000|0", "32|33|false|-1" },
+    { "d|7ff0000000000000|0|0", "-2147483618|31|false|1" },
+    { "d|ffffffffffffffff|7ff8000000000000|0", "31|31|true|0" },
+    { "d|4ff0000000000000|0|0", "-2147483618|31|false|1" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS \
+    ((Integer)(sizeof(JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS) / \
+               sizeof(JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[0])))
+
+TEST(TypedBuffers, WhatJavaAnswersAboutTheOrderTheSamenessAndTheHashOfAPair)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS;  i++) {
+        String got = AskAboutAPairOfBuffers(
+                JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[i].row);
+        EXPECT_STREQ(JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[i].answers, got.string())
+                << "the row: " << JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[i].row;
+    }
+}
 
 int main(int argc, char **argv)
 {

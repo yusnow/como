@@ -31,6 +31,28 @@ using como::core::Math;
 namespace como {
 namespace io {
 
+/**
+ * What java answers when one of these numbers is narrowed to an int: a number
+ * that is not a number gives nothing, and one that is too wide gives the widest
+ * there is. C++ leaves both of those to the machine, which answers something of
+ * its own instead - and the hash of a buffer is a number java promises, so it
+ * has to be the one java promises.
+ */
+static Integer NarrowedToAnInteger(
+    /* [in] */ Float f)
+{
+    if (Math::IsNaN(f)) {
+        return 0;
+    }
+    if (f >= 2147483648.0f) {
+        return 2147483647;
+    }
+    if (f <= -2147483648.0f) {
+        return -2147483647 - 1;
+    }
+    return static_cast<Integer>(f);
+}
+
 COMO_INTERFACE_IMPL_2(FloatBuffer, Buffer, IFloatBuffer, IComparable);
 
 ECode FloatBuffer::Constructor(
@@ -245,7 +267,7 @@ ECode FloatBuffer::GetHashCode(
     for (i = i - 1; i >= p; i--) {
         Float f;
         Get(i, f);
-        hash = 31 * hash + static_cast<Integer>(f);
+        hash = 31 * hash + NarrowedToAnInteger(f);
     }
     return NOERROR;
 }
