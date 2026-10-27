@@ -5886,3 +5886,209 @@ TEST(LinkedHashMapTest, WhatJavaAnswersToEachOfTheseRunsInAccessOrder)
                 << JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[i].spec;
     }
 }
+
+
+//---- What java answers to a scripted run over a map that drops the eldest ----
+
+using como::util::IID_IMap;
+
+namespace {
+
+/**
+ * A map that holds no more than a given number of pairs, dropping the eldest
+ * when another goes in - java's own way of writing the least recently read
+ * cache, whose subclasses answer RemoveEldestEntry with `size() > cap`.
+ */
+class CappedMap
+    : public LinkedHashMap
+{
+public:
+    CappedMap(
+        /* [in] */ Integer cap)
+        : mCap(cap)
+    {}
+
+    /**
+     * Nothing here clones itself: this fixture is not the coclass, which knows
+     * how to make a copy of the map it belongs to.
+     */
+    ECode Clone(
+        /* [in] */ const InterfaceID& iid,
+        /* [out] */ IInterface** object) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+protected:
+    Boolean RemoveEldestEntry(
+        /* [in] */ IMapEntry* eldest) override
+    {
+        Integer size = 0;
+        GetSize(size);
+        return size > mCap;
+    }
+
+private:
+    Integer mCap;
+};
+
+} // anonymous namespace
+
+/**
+ * One scripted run over a capped map, answered the way the java probe answers
+ * it.
+ */
+static String AskOfAMapThatDropsTheEldest(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IMap> map;
+    String out;
+
+    auto answer = [&out](const String& one) {
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += one;
+    };
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("c")) {
+            map = nullptr;
+            CappedMap* capped = new CappedMap(atoi(rest.string()));
+            if (nullptr == capped) {
+                answer(String("!OutOfMemory"));
+                continue;
+            }
+            ECode ec = capped->Constructor(16, 0.75f, true);
+            if (FAILED(ec)) {
+                answer(String::Format("!%d", ec));
+                continue;
+            }
+            map = capped;
+            answer(String("-"));
+            continue;
+        }
+
+        if (nullptr == map.Get()) {
+            answer(String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("ord")) {
+            answer(KeysInOrderOf(map));
+            continue;
+        }
+
+        if (op.Equals("sz")) {
+            Integer size = -1;
+            ECode ec = map->GetSize(size);
+            answer(FAILED(ec) ? String::Format("!%d", ec) : String::Format("%d", size));
+            continue;
+        }
+
+        if (op.Equals("mp")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> key = CoreUtils::Box(atoi(rest.Substring(0, comma).string()));
+            AutoPtr<IInterface> value =
+                    CoreUtils::Box(atoi(rest.Substring(comma + 1, rest.GetLength()).string()));
+            AutoPtr<IInterface> prev;
+            ECode ec = map->Put(key, value, &prev);
+            answer(FAILED(ec) ? String::Format("!%d", ec) : String("-"));
+            continue;
+        }
+
+        AutoPtr<IInterface> key = CoreUtils::Box(atoi(rest.string()));
+        if (op.Equals("pia")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> theKey = CoreUtils::Box(atoi(rest.Substring(0, comma).string()));
+            AutoPtr<IInterface> value =
+                    CoreUtils::Box(atoi(rest.Substring(comma + 1, rest.GetLength()).string()));
+            AutoPtr<IInterface> prev;
+            ECode ec = map->PutIfAbsent(theKey, value, &prev);
+            if (FAILED(ec)) {
+                answer(String::Format("!%d", ec));
+            }
+            else {
+                answer((nullptr == prev.Get()) ? String("~") : Object::ToString(prev));
+            }
+        }
+        else if (op.Equals("get")) {
+            AutoPtr<IInterface> value;
+            ECode ec = map->Get(key, value);
+            if (FAILED(ec)) {
+                answer(String::Format("!%d", ec));
+            }
+            else {
+                answer((nullptr == value.Get()) ? String("~") : Object::ToString(value));
+            }
+        }
+        else if (op.Equals("rm")) {
+            AutoPtr<IInterface> prev;
+            ECode ec = map->Remove(key, &prev);
+            if (FAILED(ec)) {
+                answer(String::Format("!%d", ec));
+            }
+            else {
+                answer((nullptr == prev.Get()) ? String("~") : Object::ToString(prev));
+            }
+        }
+        else {
+            answer(String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfAMapThatDropsTheEldest {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAMapThatDropsTheEldest
+        JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST[] = {
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;ord;sz", "-|-|-|-|1,2,3|3" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;ord;sz;get:1", "-|-|-|-|-|2,3,4|3|~" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;ord", "-|-|-|-|-|20|3,4,2" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;mp:5,50;ord;sz;get:3", "-|-|-|-|-|20|-|4,2,5|3|~" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;mp:5,50;mp:5,51;ord;sz;get:5", "-|-|-|-|-|20|-|-|4,2,5|3|51" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;mp:5,50;get:9;ord", "-|-|-|-|-|20|-|~|4,2,5" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;mp:5,50;pia:2,99;ord", "-|-|-|-|-|20|-|20|4,5,2" },
+    { "c:3;mp:1,10;mp:2,20;mp:3,30;mp:4,40;get:2;mp:5,50;rm:4;mp:6,60;ord;sz", "-|-|-|-|-|20|-|40|-|2,5,6|3" },
+    { "c:10;mp:1,10;mp:2,20;ord;sz", "-|-|-|1,2|2" },
+    { "c:2;mp:1,10;mp:2,20;mp:3,30;ord;sz;get:1;get:2;ord", "-|-|-|-|2,3|2|~|20|3,2" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_MAP_THAT_DROPS_THE_ELDEST \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST) / \
+               sizeof(JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST[0])))
+
+TEST(LinkedHashMapTest, WhatJavaAnswersToEachOfTheseRunsWithACappedMap)
+{
+    for (Integer i = 0;
+            i < HOW_MANY_JAVA_ANSWERS_OF_A_MAP_THAT_DROPS_THE_ELDEST;  i++) {
+        String got = AskOfAMapThatDropsTheEldest(
+                JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST[i].spec);
+        EXPECT_STREQ(
+                JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST[i].answers, got.string())
+                << "the run: "
+                << JAVA_ANSWERED_OF_A_MAP_THAT_DROPS_THE_ELDEST[i].spec;
+    }
+}
