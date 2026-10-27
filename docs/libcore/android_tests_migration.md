@@ -3590,6 +3590,40 @@ disjoint({1,2},{3,4}) -> true   disjoint({1,2},{2,3}) -> false   有一个空的
 `Min`/`Max` 反过来、`Rotate` 把负数当正数、`Frequency` 只认同一个对象、`Disjoint` 把「有一个是空的」
 答成 false。
 
+### 6.38 补上 `Collections` 的单元素工厂（2026-10-26，4 例）
+
+与 §6.37 同一天补上的三个（原本只有 `CreateSingletonMap`）：
+
+```cpp
+static ECode CreateSingletonList(IInterface* obj, AutoPtr<IList>& list);
+static ECode CreateSingletonSet(IInterface* obj, AutoPtr<ISet>& set);
+static ECode CreateNCopies(Integer number, IInterface* obj, AutoPtr<IList>& list);
+```
+
+做法是把一个只装那一个的 `CArrayList` / `CHashSet` 用 §6.29 的 `CreateUnmodifiable*` 包起来 —— 与 java
+那几个类（都长在 `AbstractList` / `AbstractSet` 上、只让读）在可观察面上一致；`CreateNCopies` 是一条
+长度为 n 的只读单子（java 那边是**不真的放 n 份**的虚拟单子，这一边真放，n 很大时会占内存，
+如实记在这里）。
+
+判据的期望值来自本机 JDK 17 的同一批操作（探针 `/home/xilong/hd8t/tmp/jprobe/SG80.java`）：
+
+```
+singletonList(5)  -> 长度 1、get 得 5、contains(5) 真 / contains(null) 假、toString [5]
+                     哈希 36（31 + 5）、add/set/remove 一律 UOE、与「另一个只装 5 的单子」相等
+singletonList(null) -> 长度 1、contains(null) 真、get 得「没有」、toString [null]
+singleton(5)      -> 长度 1、contains(5) 真 / contains(null) 假、toString [5]、哈希 5（集合的哈希是元素和）
+                     add/remove 一律 UOE；singleton(null) 长度 1 且 contains(null) 真
+nCopies(3, 7)     -> [7, 7, 7]、哈希 36742、set 答 UOE
+nCopies(0, 7)     -> 长度 0   nCopies(-1, 7) -> IllegalArgumentException
+nCopies(2, null)  -> [null, null]
+```
+
+**「没有」也算一个成员**（java 的 singletonList(null)/singleton(null) 都是长度 1、contains(null) 真），
+这一边靠 `CArrayList` / `CHashSet` 都收 null 才对得上。
+
+变异四组全部转红（`/home/xilong/hd8t/tmp/mut_sg.py`）：单个单子/集合不包只读就交出去、
+`nCopies` 只拒 -2 以下、`nCopies` 少放最后一份。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
