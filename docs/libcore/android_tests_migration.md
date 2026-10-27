@@ -3777,6 +3777,34 @@ ck:k  cv:v      containsKey / containsValue                      rm:k  删（答
 变异三组全部转红（`/home/xilong/hd8t/tmp/mut_lho.py`）：读到的那一对不挪到最后、没开 access order
 的表也跟着挪、读一个不存在的键时挪了别的一对。
 
+### 6.44 有上限、满了就丢最久没读的那一对的 LinkedHashMap（2026-10-26，10 行）
+
+`testLinkedHashMap` 25 → 26 例。§6.43 问的是 access order 的排法，这一批问它的另一半：**
+`removeEldestEntry`**（java 里写「最近最少读」缓存的固定写法 —— 子类答 `size() > cap`）。真值机是
+本机 JDK 17：探针 `/home/xilong/hd8t/tmp/jprobe/LRU86T.java` → `lru86.txt`，**10 行全部进表**。
+
+这一边照样用一个子类（`CappedMap : public LinkedHashMap`，覆写 `RemoveEldestEntry` 答 `size() > cap`），
+与 java 探针里的匿名子类一一对应。**这里有一处子类化的坑**：`LinkedHashMap` 这一层没有实现
+`ICloneable::Clone`（那是 coclass 才有的事），所以子类必须自己补一个（这一批补的是一律答 UOE），
+否则 `new CappedMap(...)` 编不过 —— 编译器只说「抽象类不能 new」。
+
+```
+c:cap          造一张上限 cap 的表（按最后读的排最后 + 满了丢最老的）
+mp:k,v get:k pia:k,v rm:k   同 §6.43       ord  键的次序      sz  有几对
+```
+
+**10 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- 满了之后每加一对就丢**最久没读的那一对**（`1,2,3` 加 4 → `2,3,4`，`get:1` 答「没有」）；
+- 读一次不会触发丢弃（`get:2` 之后还是三对，只是次序变 `3,4,2`）；
+- **换一个已有的键不丢**（`mp:5,51` 之后还是三对，`get:5` 得 51）；
+- **`putIfAbsent` 撞上已有键也不丢**（只是把它挪到最后）；读一个不在里面的键更不动；
+- 删掉一对再加一对，丢的是那时最老的那一对（`rm:4` 之后 `mp:6,60` → `2,5,6`）；
+- 上限比实际多时一对都不丢（`c:10` 两对就是两对）。
+
+变异三组全部转红（`/home/xilong/hd8t/tmp/mut_lru.py`）：一律不丢、丢最新那一对而不是最老的、
+每张表每插一对就丢一对（把默认的 `RemoveEldestEntry` 改成 `true`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
