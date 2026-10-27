@@ -1226,3 +1226,301 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of reads over one DataInputStream: the bytes of
+// the stream underneath, and then the reads in the order the row says. The
+// hand-written cases beside this one ask each read on its own; these ask what
+// happens when one read is followed by another, which is where the end of a
+// stream and a malformed text are met.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAReadingRun {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep97(
+    /* [in] */ const String& text,
+    /* [in] */ Integer radix)
+{
+    return (Integer)strtol(text.string(), nullptr, radix);
+}
+
+/** The bytes a row names, written as hexadecimal figures split by commas. */
+static Array<Byte> BytesOfTheRow97(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Integer count = 1;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        if (text[i] == ',') {
+            count++;
+        }
+    }
+    Array<Byte> all(count);
+    Integer at = 0;
+    Integer put = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        all[put++] = (Byte)strtol(text.Substring(at, comma).string(), nullptr, 16);
+        at = comma + 1;
+    }
+    return all;
+}
+
+/** The bytes of a part of a run, as hexadecimal figures. */
+static String HexOfTheRow(
+    /* [in] */ const Array<Byte>& all,
+    /* [in] */ Integer count)
+{
+    String out = String("");
+    for (Integer i = 0;  (i < count) && (i < all.GetLength());  i++) {
+        out += String::Format("%02x", (unsigned int)(all[i] & 0xff));
+    }
+    return out;
+}
+
+/** 1 or 0, the way java's booleans are written in the table. */
+static String FlagOf97(
+    /* [in] */ Boolean said)
+{
+    return said ? String("1") : String("0");
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal97(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_EOF_EXCEPTION) {
+        return String("!EOFException");
+    }
+    if (ec == E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!IndexOutOfBoundsException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::io::E_UTF_DATA_FORMAT_EXCEPTION) {
+        return String("!UTFDataFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the stream the run has read from. */
+static AutoPtr<IDataInputStream> StepOfAReadingRun(
+    /* [in] */ AutoPtr<IDataInputStream> cur,
+    /* [in] */ AutoPtr<IInputStream> stream,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    ECode ec = NOERROR;
+    Boolean said = false;
+    Byte small = 0;
+    Short shorter = 0;
+    Char letter = 0;
+    Integer number = 0;
+    Long wide = 0;
+    Float single = 0.0f;
+    Double wide2 = 0.0;
+    String textSaid;
+
+    if (op.Equals("b")) {
+        ec = cur->ReadBoolean(said);
+        answer = SUCCEEDED(ec) ? FlagOf97(said) : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("bb")) {
+        ec = cur->ReadByte(small);
+        answer = SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("ub")) {
+        ec = cur->ReadUnsignedByte(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("sh")) {
+        ec = cur->ReadShort(shorter);
+        answer = SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("us")) {
+        ec = cur->ReadUnsignedShort(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("ch")) {
+        ec = cur->ReadChar(letter);
+        answer = SUCCEEDED(ec) ? String::Format("%d", (Integer)letter)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("i")) {
+        ec = cur->ReadInt(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("ll")) {
+        ec = cur->ReadLong(wide);
+        answer = SUCCEEDED(ec) ? String::Format("%lld", wide)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("f")) {
+        ec = cur->ReadFloat(single);
+        answer = SUCCEEDED(ec)
+                ? String::Format("%d", Math::FloatToRawIntegerBits(single))
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("d")) {
+        ec = cur->ReadDouble(wide2);
+        answer = SUCCEEDED(ec)
+                ? String::Format("%llx", (unsigned long long)Math::DoubleToRawLongBits(wide2))
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("utf")) {
+        ec = cur->ReadUTF(textSaid);
+        answer = SUCCEEDED(ec) ? textSaid : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("sk")) {
+        ec = cur->SkipBytes(NumberInTheStep97(rest, 10), number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("fl")) {
+        Integer want = NumberInTheStep97(rest, 10);
+        Array<Byte> buffer(want);
+        ec = cur->ReadFully(buffer, 0, want);
+        answer = SUCCEEDED(ec) ? HexOfTheRow(buffer, want)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+    else if (op.Equals("av")) {
+        ec = stream->Available(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal97(ec);
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAReadingRun(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+
+    // the head of a row ends at its bar; what follows is the first step
+    Integer bar = all.IndexOf("|");
+    String head = all.Substring(0, bar);
+    String rest = all.Substring(bar + 1, all.GetLength());
+
+    Array<Byte> under = BytesOfTheRow97(head);
+    AutoPtr<IInputStream> stream;
+    if (FAILED(CByteArrayInputStream::New(under, IID_IInputStream,
+            (IInterface**)&stream))) {
+        return String("!NoSuchElementException");
+    }
+
+    AutoPtr<IDataInputStream> cur;
+    if (FAILED(CDataInputStream::New(stream, IID_IDataInputStream,
+            (IInterface**)&cur))) {
+        return String("!NoSuchElementException");
+    }
+
+    Boolean firstAnswer = true;
+    Integer from = 0;
+    while (from <= rest.GetLength()) {
+        Integer semi = rest.IndexOf(";", from);
+        if (semi < 0) {
+            semi = rest.GetLength();
+        }
+        String step = rest.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAReadingRun(cur, stream, step, answer);
+
+        if (!firstAnswer) {
+            out += String("|");
+        }
+        out += answer;
+        firstAnswer = false;
+    }
+    return out;
+}
+
+static const AnsweredOfAReadingRun JAVA_ANSWERED_OF_A_READING_RUN[] = {
+    { "00,01,7f,80,ff|b;b;ub;ub;ub;ub;ub", "0|1|127|128|255|!EOFException|!EOFException" },
+    { "00,00|b;b;b", "0|0|!EOFException" },
+    { "01,02,03,04|bb;bb;ub;ub", "1|2|3|4" },
+    { "7f,00,80,00,ff,ff|sh;sh;us;us;us;us", "32512|-32768|65535|!EOFException|!EOFException|!EOFException" },
+    { "00,41|ch;ch", "65|!EOFException" },
+    { "00,00,00,2a,ff,ff,ff,d6|i;i", "42|-42" },
+    { "00,00,00,00,00,00,00,2a|ll;l", "42|!RuntimeException" },
+    { "3f,80,00,00|f;d", "1065353216|!EOFException" },
+    { "7f,c0,00,00|f;d", "2143289344|!EOFException" },
+    { "7f,80,00,00|f;d", "2139095040|!EOFException" },
+    { "ff,80,00,00|f;d", "-8388608|!EOFException" },
+    { "7f,f0,00,00,00,00,00,00|d;f", "7ff0000000000000|!EOFException" },
+    { "7f,f8,00,00,00,00,00,00|d;f", "7ff8000000000000|!EOFException" },
+    { "00,03,61,62,63,00,02,61,64,00,00|utf;utf;utf", "abc|ad|" },
+    { "00,02,c2,a9,c2,a9,c2,a9|utf;utf", "©|!EOFException" },
+    { "00,03,e4,b8,ad|utf", "中" },
+    { "00,01,ff|utf", "!UTFDataFormatException" },
+    { "00,01,c2|utf", "!UTFDataFormatException" },
+    { "00,02,c2,41|utf", "!UTFDataFormatException" },
+    { "00,03,e4,b8|utf", "!EOFException" },
+    { "00,02,ed,a0,80|utf", "!UTFDataFormatException" },
+    { "00,00,ff|utf;ub", "|255" },
+    { "01,02,03,04,05,06|fl:3;fl:3;fl:1", "010203|040506|!EOFException" },
+    { "01,02,03|fl:4", "!EOFException" },
+    { "01,02,03|sk:2;ub;sk:5;ub;av", "2|3|0|!EOFException|0" },
+    { "01,02,03,04|sk:0;sk:-1;ub", "0|0|1" },
+    { "01,02,03,04|av;ub;av;ub;av;ub;av;ub;av", "4|1|3|2|2|3|1|4|0" },
+    { "00,00,00,01|i;i", "1|!EOFException" },
+    { "80,00,00,00|i;f", "-2147483648|!EOFException" },
+    { "00,05,61,00,00|utf;b;b", "!EOFException|!EOFException|!EOFException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_READING_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_READING_RUN[0])))
+
+TEST(DataStreamTest, WhatJavaAnswersToEachOfTheseReadingRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN;  i++) {
+        String got = AskOfAReadingRun(JAVA_ANSWERED_OF_A_READING_RUN[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_READING_RUN[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_READING_RUN[i].spec;
+    }
+}
+
