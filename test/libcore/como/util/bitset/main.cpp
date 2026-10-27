@@ -1193,3 +1193,369 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of asks over one BitSet. The row each run starts
+// from and the answers to its steps are the things java decides; the runs walk
+// the set, clear and turn over whole runs of it, compare it against other sets
+// built from a row of figures, and ask it to write itself out three ways.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfABitSetRun {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** 1 or 0, the way java's booleans are written in the table. */
+static String FlagOf95(
+    /* [in] */ Boolean said)
+{
+    return said ? String("1") : String("0");
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal95(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!IndexOutOfBoundsException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** The set a step names, made from a row of figures. */
+static AutoPtr<IBitSet> SetOfTheStep(
+    /* [in] */ const String& rest)
+{
+    AutoPtr<IBitSet> set;
+    if (FAILED(CBitSet::New(IID_IBitSet, (IInterface**)&set))) {
+        return nullptr;
+    }
+    Integer at = 0;
+    while (at < rest.GetLength()) {
+        Integer comma = rest.IndexOf(",", at);
+        if (comma < 0) {
+            comma = rest.GetLength();
+        }
+        set->Set(NumberInTheStep(rest.Substring(at, comma)));
+        at = comma + 1;
+    }
+    return set;
+}
+
+/** The bytes of a set, as java writes them out. */
+static String BytesOfTheSet(
+    /* [in] */ IBitSet* set)
+{
+    Array<Byte>* held = nullptr;
+    if (FAILED(set->ToByteArray(&held)) || (nullptr == held)) {
+        return String("!NoSuchElementException");
+    }
+    String out = String("");
+    for (Integer i = 0;  i < held->GetLength();  i++) {
+        out += String::Format("%02x", (unsigned int)((*held)[i] & 0xff));
+    }
+    delete held;
+    return out;
+}
+
+/** The words of a set, as java writes them out. */
+static String WordsOfTheSet(
+    /* [in] */ IBitSet* set)
+{
+    Array<Long>* held = nullptr;
+    if (FAILED(set->ToLongArray(&held)) || (nullptr == held)) {
+        return String("!NoSuchElementException");
+    }
+    String out = String("");
+    for (Integer i = 0;  i < held->GetLength();  i++) {
+        if (i > 0) {
+            out += String(",");
+        }
+        out += String::Format("%llx", (unsigned long long)(*held)[i]);
+    }
+    delete held;
+    return out;
+}
+
+/** One word of a set, as java writes it out. */
+static String OneWordOfTheSet(
+    /* [in] */ IBitSet* set,
+    /* [in] */ Integer which)
+{
+    Array<Long>* held = nullptr;
+    if (FAILED(set->ToLongArray(&held)) || (nullptr == held)) {
+        return String("!NoSuchElementException");
+    }
+    String out;
+    if (which >= held->GetLength()) {
+        out = String("!ArrayIndexOutOfBoundsException");
+    }
+    else {
+        out = String::Format("%llx", (unsigned long long)(*held)[which]);
+    }
+    delete held;
+    return out;
+}
+
+/** One step of the run, answering the set the run has reached. */
+static AutoPtr<IBitSet> StepOfABitSetRun(
+    /* [in] */ AutoPtr<IBitSet> cur,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (op.Equals("n")) {
+        ECode ec = (rest.GetLength() == 0)
+                ? CBitSet::New(IID_IBitSet, (IInterface**)&cur)
+                : CBitSet::New(NumberInTheStep(rest), IID_IBitSet, (IInterface**)&cur);
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal95(ec);
+        return SUCCEEDED(ec) ? cur : nullptr;
+    }
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Boolean said = false;
+    Long hash = 0;
+
+    if (op.Equals("s") || op.Equals("c") || op.Equals("f")) {
+        Integer dash = rest.IndexOf("-");
+        Integer same = rest.IndexOf("=");
+        if (rest.GetLength() == 0) {
+            if (op.Equals("s")) {
+                // java sets from nought to the room the set has
+                Integer room = 0;
+                cur->Size(room);
+                ec = cur->Set(0, room);
+            }
+            else {
+                ec = op.Equals("c") ? cur->Clear() : cur->Flip();
+            }
+        }
+        else if (same > 0) {
+            Boolean putIn = (rest.Substring(same + 1, rest.GetLength()).Equals("1"));
+            ec = cur->Set(NumberInTheStep(rest.Substring(0, same)), putIn);
+        }
+        else if (dash > 0) {
+            Integer from = NumberInTheStep(rest.Substring(0, dash));
+            Integer to = NumberInTheStep(rest.Substring(dash + 1, rest.GetLength()));
+            ec = op.Equals("s") ? cur->Set(from, to)
+                    : (op.Equals("c") ? cur->Clear(from, to) : cur->Flip(from, to));
+        }
+        else if (op.Equals("s") && (rest.IndexOf(",") > 0)) {
+            Integer from = 0;
+            while (from < rest.GetLength()) {
+                Integer comma = rest.IndexOf(",", from);
+                if (comma < 0) {
+                    comma = rest.GetLength();
+                }
+                cur->Set(NumberInTheStep(rest.Substring(from, comma)));
+                from = comma + 1;
+            }
+        }
+        else {
+            Integer at = NumberInTheStep(rest);
+            ec = op.Equals("s") ? cur->Set(at)
+                    : (op.Equals("c") ? cur->Clear(at) : cur->Flip(at));
+        }
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("g")) {
+        ec = cur->Get(NumberInTheStep(rest), said);
+        answer = SUCCEEDED(ec) ? FlagOf95(said) : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("nsb") || op.Equals("ncb") || op.Equals("psb") || op.Equals("pcb")) {
+        Integer from = NumberInTheStep(rest);
+        if (op.Equals("nsb")) {
+            ec = cur->NextSetBit(from, number);
+        }
+        else if (op.Equals("ncb")) {
+            ec = cur->NextClearBit(from, number);
+        }
+        else if (op.Equals("psb")) {
+            ec = cur->PreviousSetBit(from, number);
+        }
+        else {
+            ec = cur->PreviousClearBit(from, number);
+        }
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("len") || op.Equals("card") || op.Equals("size")) {
+        if (op.Equals("len")) {
+            ec = cur->Length(number);
+        }
+        else if (op.Equals("card")) {
+            ec = cur->Cardinality(number);
+        }
+        else {
+            ec = cur->Size(number);
+        }
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("empty")) {
+        ec = cur->IsEmpty(said);
+        answer = SUCCEEDED(ec) ? FlagOf95(said) : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("ts")) {
+        String textSaid;
+        ec = cur->ToString(textSaid);
+        answer = SUCCEEDED(ec) ? textSaid : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("h")) {
+        ec = cur->GetHashCode(hash);
+        answer = SUCCEEDED(ec) ? String::Format("%lld", hash)
+                : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("tb")) {
+        answer = BytesOfTheSet(cur);
+        return cur;
+    }
+    else if (op.Equals("tl")) {
+        answer = WordsOfTheSet(cur);
+        return cur;
+    }
+    else if (op.Equals("tlw")) {
+        answer = OneWordOfTheSet(cur, NumberInTheStep(rest));
+        return cur;
+    }
+    else if (op.Equals("and") || op.Equals("or") || op.Equals("xor")
+            || op.Equals("andnot")) {
+        AutoPtr<IBitSet> others = SetOfTheStep(rest);
+        if (others == nullptr) {
+            answer = String("!NoSuchElementException");
+            return cur;
+        }
+        ec = op.Equals("and") ? cur->And(others)
+                : (op.Equals("or") ? cur->Or(others)
+                : (op.Equals("xor") ? cur->Xor(others) : cur->AndNot(others)));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal95(ec);
+        return cur;
+    }
+    else if (op.Equals("inter") || op.Equals("eq")) {
+        AutoPtr<IBitSet> others = SetOfTheStep(rest);
+        if (others == nullptr) {
+            answer = String("!NoSuchElementException");
+            return cur;
+        }
+        ec = op.Equals("inter") ? cur->Intersects(others, said)
+                : cur->Equals(others.Get(), said);
+        answer = SUCCEEDED(ec) ? FlagOf95(said) : NameOfTheRefusal95(ec);
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfABitSetRun(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+    AutoPtr<IBitSet> cur;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfABitSetRun(cur, step, answer);
+
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += answer;
+    }
+    return out;
+}
+
+static const AnsweredOfABitSetRun JAVA_ANSWERED_OF_A_BITSET_RUN[] = {
+    { "n;size;len;card;empty;ts;tb;tl;h", "-|64|0|0|1|{}|||1234" },
+    { "n:64;size;len;card;empty;ts;tb;tl;h", "-|64|0|0|1|{}|||1234" },
+    { "n;g:0;g:63;g:64;nsb:0;ncb:0;psb:0;pcb:0", "-|0|0|0|-1|0|-1|0" },
+    { "n;s:0;len;size;card;nsb:0;ncb:0;ts", "-|-|1|64|1|0|1|{0}" },
+    { "n;s:63;len;size;card;tb;tl;nsb:63;ncb:63", "-|-|64|64|1|0000000000000080|8000000000000000|63|64" },
+    { "n;s:64;len;size;card;tb;tl;nsb:64", "-|-|65|128|1|000000000000000001|0,1|64" },
+    { "n;s:0-3;len;card;ts;tb", "-|-|3|3|{0, 1, 2}|07" },
+    { "n;s:0-64;len;card;ts;tb;tl", "-|-|64|64|{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}|ffffffffffffffff|ffffffffffffffff" },
+    { "n;s:0-127;len;card;size;tl;tlw:1;tlw:2", "-|-|127|127|128|ffffffffffffffff,7fffffffffffffff|7fffffffffffffff|!ArrayIndexOutOfBoundsException" },
+    { "n;s;len;card;empty;ts", "-|-|64|64|0|{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}" },
+    { "n;s:0,2,4,6;s;len;card;ts", "-|-|-|64|64|{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}" },
+    { "n;s:0,2,4,6;c;len;card;ts;size", "-|-|-|0|0|{}|64" },
+    { "n;s:0,2,4,6;c:2;len;card;ts", "-|-|-|7|3|{0, 4, 6}" },
+    { "n;s:0,2,4,6;c:0-3;len;card;ts", "-|-|-|7|2|{4, 6}" },
+    { "n;s:0,2,4,6;f;len;card;ts", "-|-|-|64|60|{1, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}" },
+    { "n;s:0,2,4,6;f:1;len;card;ts", "-|-|-|7|5|{0, 1, 2, 4, 6}" },
+    { "n;s:0,2,4,6;f:0-3;len;card;ts", "-|-|-|7|3|{1, 4, 6}" },
+    { "n;s:0,2,4,6;f:0-100;len;card;size", "-|-|-|100|96|128" },
+    { "n;s:1,3,5;nsb:0;nsb:1;nsb:2;ncb:0;ncb:1;ncb:5", "-|-|1|1|3|0|2|6" },
+    { "n;s:1,3,5;psb:6;psb:5;psb:4;psb:1;psb:0;pcb:5;pcb:4;pcb:0", "-|-|5|5|3|1|-1|4|4|0" },
+    { "n;s:0-70;psb:1000;ncb:1000;psb:64;ncb:64", "-|-|69|1000|64|70" },
+    { "n;s:1,3;or:2,3,4;len;card;ts", "-|-|-|5|4|{1, 2, 3, 4}" },
+    { "n;s:1,3;and:3,4;len;card;ts", "-|-|-|4|1|{3}" },
+    { "n;s:1,3;xor:3,4;len;card;ts", "-|-|-|5|2|{1, 4}" },
+    { "n;s:1,3;andnot:3,4;len;card;ts", "-|-|-|2|1|{1}" },
+    { "n;s:1,3;inter:3,4;inter:5;inter:1,3", "-|-|1|0|1" },
+    { "n;s:1,3;eq:1,3;eq:3,1;eq:1;eq:", "-|-|1|1|0|0" },
+    { "n;s:0-3;h;n;s:0-3;h;n;s;h", "-|-|1237|-|-|1237|-|-|1234" },
+    { "n;s:0,1,2,63,64,130;tb;tl;h;ts", "-|-|0700000000000080010000000000000004|8000000000000007,1,4|-2147482405|{0, 1, 2, 63, 64, 130}" },
+    { "n;s:0-7;tb;n;s:0-8;tb;n;s:0-9;tb", "-|-|7f|-|-|ff|-|-|ff01" },
+    { "n;s:0,64;tb;tl;h", "-|-|010000000000000001|1,1|1233" },
+    { "n:1;s:64;size;card;len;ts", "-|-|128|1|65|{64}" },
+    { "n;s:1000;size;len;card;nsb:0;tl", "-|-|1024|1001|1|1000|0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10000000000" },
+    { "n;s:0-3;g:3;c:3;g:3;len;card", "-|-|0|-|0|3|3" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_BITSET_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_BITSET_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_BITSET_RUN[0])))
+
+TEST(BitSetTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_BITSET_RUN;  i++) {
+        String got = AskOfABitSetRun(JAVA_ANSWERED_OF_A_BITSET_RUN[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_BITSET_RUN[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_BITSET_RUN[i].spec;
+    }
+}
+

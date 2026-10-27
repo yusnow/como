@@ -53,6 +53,14 @@ ECode BitSet::Constructor(
 
 ECode BitSet::Constructor()
 {
+    /**
+     * Java makes room for one word here and says the room may still
+     * grow: a set made with no size in mind therefore answers 64 for
+     * Size, and setting the whole of it sets sixty four bits. Leaving
+     * the room empty answers 0 instead, which is the size of a set made
+     * with nought in mind rather than of this one.
+     */
+    InitWords(BITS_PER_WORD);
     mWordsInUse = 0;
     mSizeIsSticky = false;
     return NOERROR;
