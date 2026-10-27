@@ -323,9 +323,22 @@ static WhatItIsUsing AskWhatItIsUsing()
         using_.threads = seen > 2 ? seen - 2 : 0;
     }
 
+    // Same two questions as StressCommon asks of itself: `mallinfo2` answers
+    // them from glibc 2.33 on, `mallinfo` before that, counting in `int` and
+    // answering -1 when the number does not fit in one - hence the unsigned
+    // read. What is neither stays at the 0 it was given, which is answered
+    // with an honest "not measured" rather than with a wrong number.
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ)
+#if __GLIBC_PREREQ(2, 33)
     struct mallinfo2 asked = mallinfo2();
     using_.heapHeldKB = (Long)asked.uordblks / 1024;
     using_.heapFreeKB = (Long)asked.fordblks / 1024;
+#else
+    struct mallinfo asked = mallinfo();
+    using_.heapHeldKB = (Long)((unsigned long)asked.uordblks) / 1024;
+    using_.heapFreeKB = (Long)((unsigned long)asked.fordblks) / 1024;
+#endif
+#endif
     return using_;
 }
 

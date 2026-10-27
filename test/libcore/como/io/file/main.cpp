@@ -442,6 +442,31 @@ TEST(FileTest, AChildAskedForWithNoDirectoryAtAllIsAskedForAsItStands)
 }
 
 /**
+ * How much of the heap malloc has handed out and has not taken back. glibc
+ * has answered this with `mallinfo2` since 2.33; the older `mallinfo` counts
+ * in `int` and answers -1 when the number does not fit in one, so what it
+ * says is read as unsigned. What is not glibc answers 0 - a place where the
+ * growth cannot be asked about is not a place where it can be seen growing.
+ */
+static Long BytesMallocHasGivenOut()
+{
+// Asked the way StressCommon asks it: nested, because writing it as one line
+// (`defined(X) && defined(Y) && Y(2, 33)`) is answered with "function-like
+// macro is not defined" even when the first `defined` already says no.
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ)
+#if __GLIBC_PREREQ(2, 33)
+    struct mallinfo2 asked = mallinfo2();
+    return (Long)asked.uordblks;
+#else
+    struct mallinfo asked = mallinfo();
+    return (Long)((unsigned long)asked.uordblks);
+#endif
+#else
+    return 0;
+#endif
+}
+
+/**
  * Not from Android: the three above were written while looking at what a
  * listing answers, and this one asks what asking again and again costs. Every
  * listing used to be given a buffer for the entry it is about to read, and
@@ -470,13 +495,11 @@ TEST(FileTest, AskingAgainAndAgainDoesNotTakeMoreRoomEachTime)
         askOnce();
     }
 
-    struct mallinfo2 oneYearLater = mallinfo2();
-    Long before = oneYearLater.uordblks;
+    Long before = BytesMallocHasGivenOut();
     for (Integer i = 0; i < 1000; i++) {
         askOnce();
     }
-    oneYearLater = mallinfo2();
-    Long after = oneYearLater.uordblks;
+    Long after = BytesMallocHasGivenOut();
 
     EXPECT_LT(after - before, 200 * 1024)
             << "a thousand listings grew what this process had taken by "
