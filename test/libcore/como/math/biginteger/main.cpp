@@ -5034,6 +5034,563 @@ TEST(BigIntegerTest, AnAnswerTheValueItselfStandsInIsNotLetGoOfOnTheWay)
     EXPECT_EQ(E_ARITHMETIC_EXCEPTION, value->ModInverse(value.Get(), value));
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers to a run of asks over one BigInteger. The 0x separators
+// in the table below are the answers, one per step of the run.
+//-------------------------------------------------------------------------
+
+/** One row of the table below. */
+struct WhatJavaAnsweredOfABigInteger {
+    const char* spec;
+    const char* answers;
+};
+
+/** The bytes of an even run of hexadecimal digits, big endian. */
+static Array<Byte> BytesOfTheText(
+    /* [in] */ const String& hex)
+{
+    if (hex.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Array<Byte> bytes(hex.GetLength() / 2);
+    for (Integer i = 0;  i < bytes.GetLength();  i++) {
+        String one = hex.Substring(2 * i, 2 * i + 2);
+        bytes[i] = (Byte)strtoul(one.string(), nullptr, 16);
+    }
+    return bytes;
+}
+
+/** The value the row starts from, read as ten or as the radix it names. */
+static AutoPtr<IBigInteger> MadeOfTheRow(
+    /* [in] */ const String& step)
+{
+    String rest = (step.IndexOf(":") < 0) ? String("")
+            : step.Substring(step.IndexOf(":") + 1, step.GetLength());
+    Integer colon = step.IndexOf(":");
+
+    // nB:<sign>:<hex> -- a sign and a magnitude; nb:<hex> -- two's complement
+    if (step.StartsWith("nB:")) {
+        Integer split = rest.IndexOf(":");
+        String hex = rest.Substring(split + 1, rest.GetLength());
+        Array<Byte> bytes = BytesOfTheText(hex);
+        AutoPtr<IBigInteger> made;
+        CBigInteger::New(atoi(rest.Substring(0, split).string()), bytes,
+                IID_IBigInteger, (IInterface**)&made);
+        return made;
+    }
+    if (step.StartsWith("nb:")) {
+        Array<Byte> bytes = BytesOfTheText(rest);
+        AutoPtr<IBigInteger> made;
+        CBigInteger::New(bytes, IID_IBigInteger, (IInterface**)&made);
+        return made;
+    }
+
+    Integer comma = rest.IndexOf(",");
+    AutoPtr<IBigInteger> made;
+    if (comma < 0) {
+        CBigInteger::New(rest, IID_IBigInteger, (IInterface**)&made);
+    }
+    else {
+        CBigInteger::New(rest.Substring(0, comma),
+                atoi(rest.Substring(comma + 1, rest.GetLength()).string()),
+                IID_IBigInteger, (IInterface**)&made);
+    }
+    return made;
+}
+
+/** The other number a step names, or nullptr when it names no number. */
+static AutoPtr<IBigInteger> OtherOfTheStep(
+    /* [in] */ const String& rest)
+{
+    Integer comma = rest.IndexOf(",");
+    String first = (comma < 0) ? rest : rest.Substring(0, comma);
+    AutoPtr<IBigInteger> other;
+    Integer radixComma = first.IndexOf(",");
+    if (radixComma < 0) {
+        CBigInteger::New(first, IID_IBigInteger, (IInterface**)&other);
+    }
+    else {
+        CBigInteger::New(first.Substring(0, radixComma),
+                atoi(first.Substring(radixComma + 1, first.GetLength()).string()),
+                IID_IBigInteger, (IInterface**)&other);
+    }
+    return other;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal91(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run; answers the value the run has reached. */
+static AutoPtr<IBigInteger> StepOfABigInteger(
+    /* [in] */ IBigInteger* cur,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+    Integer comma = rest.IndexOf(",");
+    String first = (comma < 0) ? rest : rest.Substring(0, comma);
+    String second = (comma < 0) ? String("")
+            : rest.Substring(comma + 1, rest.GetLength());
+
+    AutoPtr<IBigInteger> answer0;
+    AutoPtr<IBigInteger> other;
+    ECode ec = NOERROR;
+
+    if (op.Equals("n") || op.Equals("nB") || op.Equals("nb")) {
+        answer0 = MadeOfTheRow(step);
+        if (nullptr == answer0.Get()) {
+            answer = String("!NumberFormatException");
+            return nullptr;
+        }
+        answer = Object::ToString(answer0);
+        return answer0;
+    }
+
+    if (nullptr == cur) {
+        // java answers a NullPointerException for every ask of no number
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    if (!op.Equals("neg") && !op.Equals("abs") && !op.Equals("not")
+            && !op.Equals("pow") && !op.Equals("sl") && !op.Equals("sr")
+            && !op.Equals("set") && !op.Equals("clr") && !op.Equals("flip")
+            && !op.Equals("test") && !op.Equals("sign") && !op.Equals("bl")
+            && !op.Equals("bc") && !op.Equals("lsb") && !op.Equals("ivx")
+            && !op.Equals("bytes") && !op.Equals("s") && !op.Equals("ipp")
+            && !op.Equals("npp")) {
+        other = OtherOfTheStep(rest);
+        if (nullptr == other.Get()) {
+            answer = String("!NumberFormatException");
+            return cur;
+        }
+    }
+
+    if (op.Equals("add")) {
+        ec = cur->Add(other, answer0);
+    }
+    else if (op.Equals("sub")) {
+        ec = cur->Subtract(other, answer0);
+    }
+    else if (op.Equals("mul")) {
+        ec = cur->Multiply(other, answer0);
+    }
+    else if (op.Equals("div")) {
+        ec = cur->Divide(other, answer0);
+    }
+    else if (op.Equals("rem")) {
+        ec = cur->Remainder(other, answer0);
+    }
+    else if (op.Equals("divrem")) {
+        Array<IBigInteger*>* held = nullptr;
+        ec = cur->DivideAndRemainder(other, &held);
+        AutoPtr<IBigInteger> quotient;
+        AutoPtr<IBigInteger> residue;
+        if (SUCCEEDED(ec) && (nullptr != held)) {
+            quotient = (*held)[0];
+            residue = (*held)[1];
+            delete held;
+        }
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal91(ec);
+            return cur;
+        }
+        answer = Object::ToString(quotient) + String(",")
+                + Object::ToString(residue);
+        return quotient;
+    }
+    else if (op.Equals("and")) {
+        ec = cur->And(other, answer0);
+    }
+    else if (op.Equals("or")) {
+        ec = cur->Or(other, answer0);
+    }
+    else if (op.Equals("xor")) {
+        ec = cur->Xor(other, answer0);
+    }
+    else if (op.Equals("andnot")) {
+        ec = cur->AndNot(other, answer0);
+    }
+    else if (op.Equals("gcd")) {
+        ec = cur->Gcd(other, answer0);
+    }
+    else if (op.Equals("mod")) {
+        ec = cur->Mod(other, answer0);
+    }
+    else if (op.Equals("modinv")) {
+        ec = cur->ModInverse(other, answer0);
+    }
+    else if (op.Equals("modpow")) {
+        AutoPtr<IBigInteger> exponent = OtherOfTheStep(first);
+        AutoPtr<IBigInteger> modulus = OtherOfTheStep(second);
+        if ((nullptr == exponent.Get()) || (nullptr == modulus.Get())) {
+            answer = String("!NumberFormatException");
+            return cur;
+        }
+        ec = cur->ModPow(exponent, modulus, answer0);
+    }
+    else if (op.Equals("max")) {
+        ec = cur->Max(other, answer0);
+    }
+    else if (op.Equals("min")) {
+        ec = cur->Min(other, answer0);
+    }
+    else if (op.Equals("cmp")) {
+        AutoPtr<IComparable> mine = IComparable::Probe(cur);
+        Integer compared = 0;
+        ec = mine->CompareTo(other.Get(), compared);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", compared);
+            return cur;
+        }
+    }
+    else if (op.Equals("eq")) {
+        AutoPtr<IBigInteger> one = MadeOfTheRow(String("n:") + rest);
+        if (nullptr == one.Get()) {
+            answer = String("!NumberFormatException");
+            return cur;
+        }
+        answer = Object::Equals(IBigInteger::Probe(cur),
+                                IBigInteger::Probe(one.Get()))
+                ? String("true") : String("false");
+        return cur;
+    }
+    else if (op.Equals("neg")) {
+        ec = cur->Negate(answer0);
+    }
+    else if (op.Equals("abs")) {
+        ec = cur->Abs(answer0);
+    }
+    else if (op.Equals("not")) {
+        ec = cur->Not(answer0);
+    }
+    else if (op.Equals("pow")) {
+        ec = cur->Pow(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("sl")) {
+        ec = cur->ShiftLeft(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("sr")) {
+        ec = cur->ShiftRight(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("set")) {
+        ec = cur->SetBit(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("clr")) {
+        ec = cur->ClearBit(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("flip")) {
+        ec = cur->FlipBit(atoi(rest.string()), answer0);
+    }
+    else if (op.Equals("test")) {
+        Boolean set = false;
+        ec = cur->TestBit(atoi(rest.string()), set);
+        if (SUCCEEDED(ec)) {
+            answer = set ? String("true") : String("false");
+            return cur;
+        }
+    }
+    else if (op.Equals("sign")) {
+        Integer sign = 0;
+        ec = cur->Signum(sign);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", sign);
+            return cur;
+        }
+    }
+    else if (op.Equals("bl")) {
+        Integer length = 0;
+        ec = cur->BitLength(length);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", length);
+            return cur;
+        }
+    }
+    else if (op.Equals("bc")) {
+        Integer count = 0;
+        ec = cur->BitCount(count);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", count);
+            return cur;
+        }
+    }
+    else if (op.Equals("lsb")) {
+        Integer bit = 0;
+        ec = cur->GetLowestSetBit(bit);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", bit);
+            return cur;
+        }
+    }
+    else if (op.Equals("ivx")) {
+        Integer value = 0;
+        ec = cur->IntegerValueExact(value);
+        if (SUCCEEDED(ec)) {
+            answer = String::Format("%d", value);
+            return cur;
+        }
+    }
+    else if (op.Equals("bytes")) {
+        Array<Byte>* held = nullptr;
+        ec = cur->ToByteArray(&held);
+        if (SUCCEEDED(ec)) {
+            String text;
+            for (Integer i = 0;  i < held->GetLength();  i++) {
+                text += String::Format("%02x", (Integer)((*held)[i] & 0xff));
+            }
+            delete held;
+            answer = text;
+            return cur;
+        }
+    }
+    else if (op.Equals("s")) {
+        String text;
+        ec = cur->ToString(atoi(rest.string()), text);
+        if (SUCCEEDED(ec)) {
+            answer = text;
+            return cur;
+        }
+    }
+    else if (op.Equals("ipp")) {
+        Boolean prime = false;
+        ec = cur->IsProbablePrime(atoi(rest.string()), prime);
+        if (SUCCEEDED(ec)) {
+            answer = prime ? String("true") : String("false");
+            return cur;
+        }
+    }
+    else if (op.Equals("npp")) {
+        ec = cur->NextProbablePrime(answer0);
+    }
+    else {
+        answer = String("!RuntimeException");
+        return cur;
+    }
+
+    if (FAILED(ec)) {
+        answer = NameOfTheRefusal91(ec);
+        return cur;
+    }
+
+    answer = Object::ToString(answer0);
+    return answer0;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfABigInteger(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+    AutoPtr<IBigInteger> cur;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfABigInteger(cur, step, answer);
+
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += answer;
+    }
+    return out;
+}
+
+static const WhatJavaAnsweredOfABigInteger JAVA_ANSWERED_OF_A_BIGINTEGER[] = {
+    { "n:0;sign;bl;bc;lsb;s:10", "0|0|0|0|-1|0" },
+    { "n:1;sign;bl;bc;lsb;bytes", "1|1|1|1|0|01" },
+    { "n:-1;sign;bl;bc;lsb;bytes", "-1|-1|0|0|0|ff" },
+    { "n:255;bytes;s:2;s:16", "255|00ff|11111111|ff" },
+    { "n:-255;bytes;bl;bc", "-255|ff01|8|7" },
+    { "n:256;bl;bc;lsb", "256|9|1|8" },
+    { "n:123456789012345678901234567890;sign;bl;bc;lsb;s:16;s:36", "123456789012345678901234567890|1|97|54|1|18ee90ff6c373e0ee4e3f0ad2|byw97um9s91dlz68tsi" },
+    { "n:-987654321098765432109876543210;bl;bc;s:10", "-987654321098765432109876543210|100|54|-987654321098765432109876543210" },
+    { "n:2147483647;ivx;bl", "2147483647|2147483647|31" },
+    { "n:-2147483648;ivx;bl", "-2147483648|-2147483648|31" },
+    { "n:2147483648;ivx", "2147483648|!ArithmeticException" },
+    { "n:-2147483649;ivx", "-2147483649|!ArithmeticException" },
+    { "n:9223372036854775807", "9223372036854775807" },
+    { "n:-9223372036854775808", "-9223372036854775808" },
+    { "n:100000000,16;bl;lsb", "4294967296|33|32" },
+    { "nB:0:;sign;bl;lsb;bytes", "0|0|0|-1|00" },
+    { "nB:0:00;sign;bytes", "0|0|00" },
+    { "nB:1:;sign;bl;bytes", "0|0|0|00" },
+    { "nB:-1:0;sign;bl;bytes", "0|0|0|00" },
+    { "nb:;sign;bytes", "!NumberFormatException|!NullPointerException|!NullPointerException" },
+    { "nb:00;sign;bytes", "0|0|00" },
+    { "nb:ff;sign;bl;s:10", "-1|-1|0|-1" },
+    { "nb:80000000000000000000000000000000;s:10;bl", "-170141183460469231731687303715884105728|-170141183460469231731687303715884105728|127" },
+    { "nb:ffffffffffffffff;ivx", "-1|-1" },
+    { "n:z,36;s:10", "35|35" },
+    { "n:-z,36;s:10", "-35|-35" },
+    { "n:ff,16;s:10", "255|255" },
+    { "n:FF,16;s:10", "255|255" },
+    { "n:101,2;s:10", "5|5" },
+    { "n:g,16", "!NumberFormatException" },
+    { "n:1,37", "!NumberFormatException" },
+    { "n:1,1", "!NumberFormatException" },
+    { "n: 1", "!NumberFormatException" },
+    { "n:+1;s:10", "1|1" },
+    { "n:1f,16", "31" },
+    { "n:12345678901234567890;add:87654321098765432110;s:10", "12345678901234567890|100000000000000000000|100000000000000000000" },
+    { "n:-12345678901234567890;add:12345678901234567890;sign", "-12345678901234567890|0|0" },
+    { "n:0;add:0;sign;bl", "0|0|0|0" },
+    { "n:100;sub:1;s:10;sub:99;s:10", "100|99|99|0|0" },
+    { "n:1;sub:2;sign;bl", "1|-1|-1|0" },
+    { "n:123456789;mul:987654321;s:10", "123456789|121932631112635269|121932631112635269" },
+    { "n:-7;mul:-6;s:10", "-7|42|42" },
+    { "n:0;mul:5;sign;lsb", "0|0|0|-1" },
+    { "n:100;div:7;s:10;rem:7;s:10", "100|14|14|0|0" },
+    { "n:-100;div:7;s:10;rem:7;s:10", "-100|-14|-14|0|0" },
+    { "n:100;div:-7;s:10;rem:-7;s:10", "100|-14|-14|0|0" },
+    { "n:-100;div:-7;s:10;rem:-7;s:10", "-100|14|14|0|0" },
+    { "n:7;div:0", "7|!ArithmeticException" },
+    { "n:0;div:5;s:10;rem:5", "0|0|0|0" },
+    { "n:100;divrem:7", "100|14,2" },
+    { "n:-100;divrem:7", "-100|-14,-2" },
+    { "n:0;divrem:5", "0|0,0" },
+    { "n:2;pow:10;s:10", "2|1024|1024" },
+    { "n:-3;pow:3;s:10", "-3|-27|-27" },
+    { "n:-3;pow:2;s:10", "-3|9|9" },
+    { "n:5;pow:0;s:10", "5|1|1" },
+    { "n:0;pow:0;s:10", "0|1|1" },
+    { "n:5;pow:-1", "5|!ArithmeticException" },
+    { "n:1;pow:1000000;bl", "1|1|1" },
+    { "n:1030;and:255;s:10;or:255;s:10;xor:255;s:10;andnot:255;s:10", "1030|6|6|255|255|0|0|0|0" },
+    { "n:-1030;and:255;s:10;or:255;s:10;xor:255;s:10;andnot:255;s:10", "-1030|250|250|255|255|0|0|0|0" },
+    { "n:0;or:5;s:10;and:5;s:10", "0|5|5|5|5" },
+    { "n:-1;and:-2;s:10", "-1|-2|-2" },
+    { "n:1030;sl:4;s:10;sr:4;s:10", "1030|16480|16480|1030|1030" },
+    { "n:-1030;sl:4;s:10;sr:4;s:10", "-1030|-16480|-16480|-1030|-1030" },
+    { "n:1;sl:63;bl", "1|9223372036854775808|64" },
+    { "n:1;sl:-1;s:10", "1|0|0" },
+    { "n:-1;sr:3;s:10;sr:100;bl", "-1|-1|-1|-1|0" },
+    { "n:0;sr:5;bl", "0|0|0" },
+    { "n:0;set:5;s:10", "0|32|32" },
+    { "n:5;clr:0;s:10;clr:2;s:10", "5|4|4|0|0" },
+    { "n:-1;clr:0;s:10", "-1|-2|-2" },
+    { "n:5;flip:0;s:10;flip:1;s:10", "5|4|4|6|6" },
+    { "n:-5;flip:0;s:10", "-5|-6|-6" },
+    { "test:0", "!NullPointerException" },
+    { "n:0;test:0;test:5", "0|false|false" },
+    { "n:-1;test:0;test:1000", "-1|true|true" },
+    { "n:5;test:0;test:1;test:2", "5|true|false|true" },
+    { "n:0;set:-1;clr:-1;flip:-1;test:-1", "0|!ArithmeticException|!ArithmeticException|!ArithmeticException|!ArithmeticException" },
+    { "n:12;gcd:18;s:10", "12|6|6" },
+    { "n:-12;gcd:18;s:10", "-12|6|6" },
+    { "n:12;gcd:-18;s:10", "12|6|6" },
+    { "n:0;gcd:0;s:10;bl", "0|0|0|0" },
+    { "n:3;gcd:0;s:10", "3|3|3" },
+    { "n:17;mod:5;s:10", "17|2|2" },
+    { "n:-17;mod:5;s:10", "-17|3|3" },
+    { "n:-17;rem:5;s:10", "-17|-2|-2" },
+    { "n:17;mod:-5", "17|!ArithmeticException" },
+    { "n:0;mod:5;s:10", "0|0|0" },
+    { "n:3;modinv:7;s:10", "3|5|5" },
+    { "n:-3;modinv:7;s:10", "-3|2|2" },
+    { "n:6;modinv:9", "6|!ArithmeticException" },
+    { "n:2;modpow:3,5;s:10", "2|3|3" },
+    { "n:2;modpow:-1,5;s:10", "2|3|3" },
+    { "n:2;modpow:3,-5", "2|!ArithmeticException" },
+    { "n:-2;modpow:3,5;s:10", "-2|2|2" },
+    { "n:5;modpow:0,13;s:10", "5|1|1" },
+    { "n:5;modpow:0,1;s:10", "5|0|0" },
+    { "n:5;modpow:2,1;s:10", "5|0|0" },
+    { "n:2;modpow:1000000007,13", "2|7" },
+    { "n:5;max:3;s:10;min:3;s:10", "5|5|5|3|3" },
+    { "n:3;max:5;s:10;min:5;s:10", "3|5|5|5|5" },
+    { "n:-5;max:5;s:10;min:5;s:10", "-5|5|5|5|5" },
+    { "n:5;max:5;s:10", "5|5|5" },
+    { "n:5;cmp:5;cmp:3;cmp:7;cmp:-5", "5|0|1|-1|1" },
+    { "n:-5;cmp:-3;cmp:-7", "-5|-1|1" },
+    { "n:0;cmp:0;cmp:1;cmp:-1", "0|0|-1|1" },
+    { "n:5;eq:5;eq:6;eq:-5", "5|true|false|false" },
+    { "n:0;eq:0", "0|true" },
+    { "n:1;eq:00000000000000000000000000001", "1|true" },
+    { "n:1;cmp:00000000000000000000000000001", "1|0" },
+    { "n:1;eq:1,16", "1|true" },
+    { "n:1024;sl:10;s:10;bl", "1024|1048576|1048576|21" },
+    { "n:-1;sl:4096;bl;bc", "-1|-1044388881413152506691752710716624382579964249047383780384233483283953907971557456848826811934997558340890106714439262837987573438185793607263236087851365277945956976543709998340361590134383718314428070011855946226376318839397712745672334684344586617496807908705803704071284048740118609114467977783598029006686938976881787785946905630190260940599579453432823469303026696443059025015972399867714215541693835559885291486318237914434496734087811872639496475100189041349008417061675093668333850551032972088269550769983616369411933015213796825837188091833656751221318492846368125550225998300412344784862595674492194617023806505913245610825731835380087608622102834270197698202313169017678006675195485079921636419370285375124784014907159135459982790513399611551794271106831134090584272884279791554849782954323534517065223269061394905987693002122963395687782878948440616007412945674919823050571642377154816321380631045902916136926708342856440730447899971901781465763473223850267253059899795996090799469201774624817718449867455659250178329070473119433165550807568221846571746373296884912819520317457002440926616910874148385078411929804522981857338977648103126085903001302413467189726673216491511131602920781738033436090243804708340403154190336|4096|4096" },
+    { "n:1;sl:31;s:10;ivx", "1|2147483648|2147483648|!ArithmeticException" },
+    { "n:1;sl:32;ivx", "1|4294967296|!ArithmeticException" },
+    { "n:2;ipp:100", "2|true" },
+    { "n:3;ipp:100", "3|true" },
+    { "n:4;ipp:100", "4|false" },
+    { "n:15;ipp:100", "15|false" },
+    { "n:17;ipp:100", "17|true" },
+    { "n:561;ipp:100", "561|false" },
+    { "n:-8;ipp:100", "-8|false" },
+    { "n:0;ipp:100", "0|false" },
+    { "n:1;ipp:100", "1|false" },
+    { "n:998999;ipp:100", "998999|false" },
+    { "n:-8;npp", "-8|!ArithmeticException" },
+    { "n:0;npp", "0|2" },
+    { "n:1;npp;s:10", "1|2|2" },
+    { "n:8;npp;s:10", "8|11|11" },
+    { "n:14;npp;s:10", "14|17|17" },
+    { "n:997;ipp:0", "997|true" },
+    { "n:1000;ipp:-1", "1000|true" },
+    { "n:100;npp;s:10", "100|101|101" },
+    { "n:561;npp;s:10", "561|563|563" },
+    { "n:-12345678901234567890123456789;abs;s:10", "-12345678901234567890123456789|12345678901234567890123456789|12345678901234567890123456789" },
+    { "n:12345678901234567890123456789;abs;s:10", "12345678901234567890123456789|12345678901234567890123456789|12345678901234567890123456789" },
+    { "n:0;abs;s:10;sign", "0|0|0|0" },
+    { "n:12345;neg;s:10;sign", "12345|-12345|-12345|-1" },
+    { "n:0;neg;s:10;sign", "0|0|0|0" },
+    { "n:0;not;s:10;sign", "0|-1|-1|-1" },
+    { "n:-1;not;s:10;sign", "-1|0|0|0" },
+    { "n:1023;not;s:10", "1023|-1024|-1024" },
+    { "n:255;s:2;s:8;s:16;s:26;s:35;s:36", "255|11111111|377|ff|9l|7a|73" },
+    { "n:-255;s:2;s:8;s:16;s:36", "-255|-11111111|-377|-ff|-73" },
+    { "n:0;s:2;s:16;s:36", "0|0|0|0" },
+    { "n:1000000007;s:16;s:36", "1000000007|3b9aca07|gjdgxz" },
+    { "n:4294967296;div:2;s:10;bl;lsb", "4294967296|2147483648|2147483648|32|31" },
+    { "n:18446744073709551617;bl;lsb;ivx", "18446744073709551617|65|0|!ArithmeticException" },
+    { "n:340282366920938463463374607431768211456;bl;lsb", "340282366920938463463374607431768211456|129|128" },
+    { "n:-170141183460469231731687303715884105729;bl;bc", "-170141183460469231731687303715884105729|128|1" },
+    { "n:6703903964971298549787012499102923063739682910247692445898;bl;bc;sign", "6703903964971298549787012499102923063739682910247692445898|193|91|1" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_BIGINTEGER \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_BIGINTEGER) / \
+               sizeof(JAVA_ANSWERED_OF_A_BIGINTEGER[0])))
+
+TEST(BigIntegerTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_BIGINTEGER;  i++) {
+        String got = AskOfABigInteger(JAVA_ANSWERED_OF_A_BIGINTEGER[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_BIGINTEGER[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_BIGINTEGER[i].spec;
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
