@@ -623,3 +623,309 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of asks over one PushbackInputStream: the room
+// its pushback buffer has, the bytes of the stream underneath, and then the
+// reading, pushing back, skipping and closing in the order the row says. The
+// interesting cases are the interleavings, which the hand-written cases
+// beside this one cannot walk through.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAPushbackRun {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep96(
+    /* [in] */ const String& text,
+    /* [in] */ Integer radix)
+{
+    return (Integer)strtol(text.string(), nullptr, radix);
+}
+
+/** The bytes a row names, written as hexadecimal figures split by commas. */
+static Array<Byte> BytesOfTheRow(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Integer count = 1;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        if (text[i] == ',') {
+            count++;
+        }
+    }
+    Array<Byte> all(count);
+    Integer at = 0;
+    Integer put = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        all[put++] = (Byte)strtol(text.Substring(at, comma).string(), nullptr, 16);
+        at = comma + 1;
+    }
+    return all;
+}
+
+/** 1 or 0, the way java's booleans are written in the table. */
+static String FlagOf96(
+    /* [in] */ Boolean said)
+{
+    return said ? String("1") : String("0");
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal96(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!ArrayIndexOutOfBoundsException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the stream the run has reached. */
+static AutoPtr<IInputStream> StepOfAPushbackRun(
+    /* [in] */ AutoPtr<IInputStream> cur,
+    /* [in] */ AutoPtr<IPushbackInputStream> push,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer,
+    /* [out] */ AutoPtr<IPushbackInputStream>& reached)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (op.IndexOf("|") >= 0) {
+        // the making of it: the room, then the bytes underneath
+        Integer bar = op.IndexOf("|");
+        Integer room = NumberInTheStep96(op.Substring(0, bar), 10);
+        String body = step.Substring(bar + 1, step.GetLength());
+        Array<Byte> under = BytesOfTheRow(body);
+
+        AutoPtr<IInputStream> raw;
+        if (FAILED(CByteArrayInputStream::New(under, IID_IInputStream,
+                (IInterface**)&raw))) {
+            answer = String("!NoSuchElementException");
+            return nullptr;
+        }
+
+        AutoPtr<IInterface> obj;
+        ECode ec = CPushbackInputStream::New(raw, room,
+                IID_IPushbackInputStream, (IInterface**)&obj);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal96(ec);
+            reached = nullptr;
+            return nullptr;
+        }
+        answer = String("-");
+        cur = IInputStream::Probe(obj.Get());
+        reached = (IPushbackInputStream*)obj.Get();
+        return cur;
+    }
+
+    if ((cur == nullptr) || (push == nullptr)) {
+        answer = String("!NullPointerException");
+        reached = nullptr;
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Long skipped = 0;
+    Boolean said = false;
+
+    if (op.Equals("r")) {
+        ec = cur->Read(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("rb")) {
+        // java reads into the row the caller hands it
+        Array<Byte> buffer(NumberInTheStep96(rest, 10));
+        ec = cur->Read(buffer, number);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal96(ec);
+            return cur;
+        }
+        String said_bytes = String("");
+        for (Integer i = 0;  (i < number) && (i < buffer.GetLength());  i++) {
+            said_bytes += String::Format("%02x", (unsigned int)(buffer[i] & 0xff));
+        }
+        answer = String::Format("%d:", number) + said_bytes;
+        return cur;
+    }
+    else if (op.Equals("u")) {
+        ec = push->Unread((Byte)NumberInTheStep96(rest, 16));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("uv")) {
+        Array<Byte> all = BytesOfTheRow(rest);
+        ec = push->Unread(all);
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("uo")) {
+        Integer at = 0;
+        Integer firstComma = rest.IndexOf(":");
+        Integer secondComma = rest.IndexOf(":", firstComma + 1);
+        Array<Byte> all = BytesOfTheRow(rest.Substring(0, firstComma));
+        Integer offset = NumberInTheStep96(
+                rest.Substring(firstComma + 1, secondComma), 10);
+        Integer size = NumberInTheStep96(
+                rest.Substring(secondComma + 1, rest.GetLength()), 10);
+        ec = push->Unread(all, offset, size);
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("sk")) {
+        ec = cur->Skip(NumberInTheStep96(rest, 10), skipped);
+        answer = SUCCEEDED(ec) ? String::Format("%lld", skipped)
+                : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("av")) {
+        ec = cur->Available(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("ms")) {
+        ec = cur->IsMarkSupported(said);
+        answer = SUCCEEDED(ec) ? FlagOf96(said) : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("mk")) {
+        // java's pushback stream does not keep a mark, so this is a no-op
+        ec = cur->Mark(NumberInTheStep96(rest, 10));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("rs")) {
+        ec = cur->Reset();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+    else if (op.Equals("cl")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal96(ec);
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAPushbackRun(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+    AutoPtr<IInputStream> cur;
+    AutoPtr<IPushbackInputStream> push;
+
+    // the head of a row ends at its second bar; what follows is the first step
+    Integer bar = all.IndexOf("|");
+    Integer secondBar = (bar < 0) ? -1 : all.IndexOf("|", bar + 1);
+    String rest = all;
+    if (secondBar > 0) {
+        // the head makes the stream, and its answer comes first
+        String headAnswer;
+        AutoPtr<IPushbackInputStream> made = push;
+        cur = StepOfAPushbackRun(cur, push, all.Substring(0, secondBar),
+                                 headAnswer, made);
+        push = made;
+        out += headAnswer;
+        rest = all.Substring(secondBar + 1, all.GetLength());
+    }
+
+    Integer from = 0;
+    while (from <= rest.GetLength()) {
+        Integer semi = rest.IndexOf(";", from);
+        if (semi < 0) {
+            semi = rest.GetLength();
+        }
+        String step = rest.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        AutoPtr<IPushbackInputStream> reached = push;
+        cur = StepOfAPushbackRun(cur, push, step, answer, reached);
+        push = reached;
+
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += answer;
+    }
+    return out;
+}
+
+static const AnsweredOfAPushbackRun JAVA_ANSWERED_OF_A_PUSHBACK_RUN[] = {
+    { "1|61,62,63|r;r;r;r;av;ms", "-|97|98|99|-1|0|0" },
+    { "1|61,62,63|r;u:7a;r;r;r", "-|97|-|122|98|99" },
+    { "2|61,62,63|u:31;u:32;r;r;r;r", "-|-|-|50|49|97|98" },
+    { "1|61,62,63|u:31;u:32", "-|-|!IOException" },
+    { "3|61,62,63|uv:31,32,33;r;r;r;r", "-|-|49|50|51|97" },
+    { "2|61,62,63|uv:31,32,33", "-|!IOException" },
+    { "4|61,62,63|uo:31,32,33:1:1;r;r", "-|-|50|97" },
+    { "4|61,62,63|uo:31,32,33:0:4", "-|!ArrayIndexOutOfBoundsException" },
+    { "4|61,62,63|uo:31,32,33:2:1;r;r", "-|-|51|97" },
+    { "4|61,62,63|uo:31,32,33:-1:1", "-|!ArrayIndexOutOfBoundsException" },
+    { "4|61,62,63|uo:31,32,33:0:-1", "-|!ArrayIndexOutOfBoundsException" },
+    { "2|61,62,63|rb:5;rb:5;rb:5", "-|3:616263|-1:|-1:" },
+    { "2|61,62,63|rb:1;u:7a;rb:5", "-|1:61|-|3:7a6263" },
+    { "2|61,62,63|r;rb:4;r", "-|97|2:6263|-1" },
+    { "2|61,62,63|sk:2;r;sk:5;r", "-|2|99|0|-1" },
+    { "2|61,62,63|u:7a;sk:3;r", "-|-|3|99" },
+    { "2|61,62,63|sk:0;av;sk:-1", "-|0|3|0" },
+    { "2|61,62,63|av;r;av;u:31;av", "-|3|97|2|-|3" },
+    { "2|61,62,63|ms;rs;r;mk:0;cl;r", "-|0|!IOException|97|-|-|!IOException" },
+    { "2||r;av", "-|-1|0" },
+    { "0|61,62,63|r;u:31", "!IllegalArgumentException|!NullPointerException|!NullPointerException" },
+    { "2|61,62,63|cl;r", "-|-|!IOException" },
+    { "2|61,62,63|cl;cl", "-|-|-" },
+    { "2|61,62,63|rb:0;rb:2;rb:2", "-|0:|2:6162|1:63" },
+    { "3|61,62,63,64|u:41;u:42;u:43;rb:6;rb:6", "-|-|-|-|6:434241616263|1:64" },
+    { "1|61,62,63|r;u:31;u:32;r;r", "-|97|-|!IOException|49|98" },
+    { "2|61,62,63|u:31;rb:3;r;r", "-|-|3:316162|99|-1" },
+    { "4|61,62,63,64|uo:31,32,33,34:1:2;rb:4", "-|-|4:32336162" },
+    { "2|61,62,63|sk:1;u:7a;sk:1;av;r", "-|1|-|1|2|98" },
+    { "2|61,62,63|r;r;r;av;r;av", "-|97|98|99|0|-1|0" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_PUSHBACK_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_PUSHBACK_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_PUSHBACK_RUN[0])))
+
+TEST(PushbackInputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_PUSHBACK_RUN;  i++) {
+        String got = AskOfAPushbackRun(JAVA_ANSWERED_OF_A_PUSHBACK_RUN[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_PUSHBACK_RUN[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_PUSHBACK_RUN[i].spec;
+    }
+}
+
