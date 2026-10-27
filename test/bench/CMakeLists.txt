@@ -45,7 +45,11 @@ IMPORT_LIBRARY(libservicemanager.so)
 add_executable(comoBench
     ${SOURCES}
     ${GENERATED_SOURCES})
-target_link_libraries(comoBench comort.so libcore.so libservicemanager.so ${CMAKE_DL_LIBS})
+# pthread: main.cpp starts threads of its own with std::thread (the "several
+# threads at once" rows), and asking for them directly in this file means the
+# linker wants libpthread named here - what the shared libs bring along is not
+# answered from any more.
+target_link_libraries(comoBench comort.so libcore.so libservicemanager.so ${CMAKE_DL_LIBS} pthread)
 add_dependencies(comoBench RPCTestUnit libservicemanager)
 
 add_custom_command(
