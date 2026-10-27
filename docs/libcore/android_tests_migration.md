@@ -3941,6 +3941,66 @@ kind: b 基本  u URL 安全  m MIME  n 基本去填充  q URL 去填充
 的表现是跑到永远**（lineMax=1 → 每段 0 个字节装得下，`sp` 不前进），所以那个取下界不只是对齐，
 它还是循环能往前走的前提。
 
+### 6.48 BigDecimal 的算术与记法与 JDK 逐条对照（2026-10-27，74 行）
+
+`testBigDecimal` 48 → 49 例、`testBigInteger` 67 → 68 例。BigDecimal 这个目录原来只有手写
+用例、没有真值表；这一批把算术、取整、比例、转换与 e 记法写成 74 行，每一步答
+「文本 # 比例 # 符号 # 未缩放值」。真值机是本机 JDK 17，探针
+`/home/xilong/hd8t/tmp/jprobe/BD90.java` → `bd90.txt`。
+
+```
+n:1.5            造一个数（nmc 走 MathContext）        add/sub/mul/div:另一个数（带 mc 的是 addmc:数,精度）
+divr:3,HALF_UP   divide(divisor, RoundingMode)         divs:3,2,HALF_UP   divide(divisor, scale, mode)
+divi/divimc      除到整数                             rem / divrem       余数 / 商与余
+neg/abs/plus     带 mc 的会重舍入                     pow:2（powmc:2,3）
+set:2 / sets:2,UP / setu:2 / round:2,UP               比例
+strip / mpl:n / mpr:n / sbp:n                        stripTrailingZeros / 挪点 / scaleByPowerOfTen
+tointexact / lexact / sexact / tobigint              精确转换
+cmp / eq / max / min  prec / ulp / scale / unscaled / signum / plain / eng
+```
+
+**四处真偏离。**
+
+**一（最重，进程直接段错误）**：`BigInteger` 有六个方法**先写出口参数、后读 `this`** ——
+`ShiftLeft`、`Multiply`、`Pow`、`ModInverse`、`Mod` 与 `BitLevel::ShiftRight`。出口参数可以是
+`this` 自己（这份移植里 `p = p.shiftLeft(n)` 就写成 `p->ShiftLeft(n, p)`），一旦别名，
+`value = nullptr` 放掉的就是最后一个引用，接下来 `GetBigInt()` 读的是已经放掉的内存。
+症状是 `1 / 4` 这条精确除法在 release 树里 rc=139、连汇总行都没有（它走到
+`BigDecimal::Divide` 里的 `q->ShiftRight(k, q)`）。改法：先把要交出去的东西算进局部，再让出出口参数。
+
+**二**：`ToEngineeringString` 一个数字都不写 —— 建了一个空 StringBuilder，只往里插小数点、
+补零与 `E`，从未 append 未缩放值那串数字。所以比例不为 0 的数都答一个几乎空的串
+（`1E+3` 答空串），比例 0 的数走提前返回那一支，既有用例一条也没红。
+
+**三**：`movePointLeft`/`movePointRight` 留着负比例 —— `1.5`.movePointRight(2) 答 `1.5E+2`
+（未缩放 15、比例 -1），java 答 `150`（比例 0）。规矩是点只能在已有的数字之间移动，越过去就把
+数字乘出来、比例归 0；`scaleByPowerOfTen` 是**唯一**保留负比例的那一个。另有一条：挪 0 位什么
+都不改（`1E+3`.movePointLeft(0) 仍是 `1E+3`）。
+
+**四**：`ModInverse` 对不可逆的一对**答 0 并且说办成了**（`BN_mod_inverse` 失败时 `CHECK(0)` 在
+出货树里是空操作，交出一个建好却没填过的零）。java 抛 `ArithmeticException`；改法是
+`BigInt::ModInverse` 失败答 `nullptr`，`BigInteger::ModInverse` 答 `E_ARITHMETIC_EXCEPTION`。
+
+**改了两处既有断言表（披露）**：`kMovePointLeftCases` 与 `kMovePointRightCases` 共 172 行里
+77 行的期望锁的是第三条那个旧行为，已用同一台真值机（探针 `MoveCases.java` 读的就是这两张表
+的输入）重新推一遍。
+
+钉住的 java 事实（写同类测试会再用）：
+
+- `toString` 在比例为负时用 E 记法、比例可以是负数（`1e10` 是 `1E+10`、比例 -10）；
+- `0.00` 与 `0` 不是同一个数（比例、未缩放值都不同）；
+- `add`/`sub` 的比例取较大的那个、`mul` 取两者之和、精确 `div` 取商自己的比例；
+- `divide(divisor, roundingMode)` 的比例是**被除数的**（`1/3 HALF_UP` 答 `0`、比例 0）；
+- `divideToIntegralValue` 忽略 MathContext；`negate(MC)`/`abs(MC)`/`plus(MC)` 会按精度重舍入；
+- `setScale` 不给模式时对需要舍入的答 `ArithmeticException`，`UNNECESSARY` 只在真不需要
+  舍入时成功；`ulp` 的比例就是它自己的比例；
+- `max`/`min` 两者相等时答 `this`（`1.0 max 1` 仍是 `1.0`），而 `equals` 认为 `1.0` 与 `1`
+  不相等、`compareTo` 认为相等。
+
+变异 11 组，10 组非绿（`/home/xilong/hd8t/tmp/mut_bd90.py`）。**第 11 组（BitLevel 先放后读）
+在出货树里不转红**：那块内存刚放掉还没被复用，读到的符号仍是老值，只有 ASan 抓得住 ——
+它的修法与 ShiftLeft 同形，但没有判据，如实记在这里。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
