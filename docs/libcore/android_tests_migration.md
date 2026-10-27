@@ -3805,6 +3805,58 @@ mp:k,v get:k pia:k,v rm:k   同 §6.43       ord  键的次序      sz  有几�
 变异三组全部转红（`/home/xilong/hd8t/tmp/mut_lru.py`）：一律不丢、丢最新那一对而不是最老的、
 每张表每插一对就丢一对（把默认的 `RemoveEldestEntry` 改成 `true`）。
 
+### 6.45 一对类型化缓冲的次序、同一与哈希与 JDK 逐条对照（2026-10-27，45 行）
+
+`testTypedBuffers` 19 → 20 例。§6.42 问的是一个缓冲自己的状态机，这一张问**两个**缓冲之间的关系：
+`hashCode`、`equals`、`compareTo`，六种类型（`IntBuffer`/`ShortBuffer`/`CharBuffer`/`LongBuffer`/
+`FloatBuffer`/`DoubleBuffer`）各几行。真值机是本机 JDK 17：探针
+`/home/xilong/hd8t/tmp/jprobe/TBH87.java` → `tbh87.txt`，**45 行全部进表**。
+
+```
+one row:  kind|bitsA|bitsB|at      kind 是 i s c l f d 之一，at 是两个缓冲各自的位置
+answers:  hashA|hashB|equals|compare     compare 只写符号（-1 / 0 / 1）
+```
+
+数字一律**按位写**（十六进制）：float 与 double 只有这样才能把 NaN、以及带符号的零写得两边同一个意思。
+
+**改前 45 行里 19 行红，改后 45/45。四处缺陷：**
+
+1. `IntegerBuffer::CompareTo` 拿**差值**当答案（`Integer cmp = thisiv - otheriv;`）。差值会回转：
+   `2147483647` 对 `-1` 差成 `-2147483648`，**符号反了**；`-2147483648` 对 `1` 同样反过来。
+2. `LongBuffer::CompareTo` 同样是差值，而且**差值是 Long 却收进 Integer**：
+   `4294967296` 对 `0` 截成 0，于是答「**一样**」；`2^48` 对 `0` 也是答 0。
+3. `DoubleBuffer::CompareTo` 直接把两个数交给 `Math::Compare`，而那是 `Double.compare` 的语义
+   —— **位比较把 `0.0` 与 `-0.0` 分开**。java 的 `DoubleBuffer.compareTo` 是先 `x == y` 就跳过，
+   位只在「有一个不是数」时才问，所以 `0.0` 对 `-0.0` 答 **0**（不是 1）。
+4. `FloatBuffer`/`DoubleBuffer` 的 `GetHashCode` 用 `static_cast<Integer>(f)` 收窄。C++ 里 NaN
+   与超出 int 范围的数是**未定义**，这台机器答 `INT_MIN`；java 的收窄是**规定**的：不是数答 0、
+   太宽答两头。于是 NaN 与 `±Infinity`、`2^32`、`2^64` 这些数上哈希差一整个 int。
+
+两处改法都是**只比大小不比差值**（`(a < b) ? -1 : ((a > b) ? 1 : 0)`），与 java 的
+`Integer.compare`/`Long.compare` 一字不差；第三处把 `x == y` 放到位比较之前；第四处各加一个
+文件内的 `NarrowedToAnInteger`（不是数答 0、`>= 2^31` 答 `MAX_VALUE`、`<= -2^31` 答 `MIN_VALUE`）。
+
+**一条被真值否掉的猜想（别再猜）**：我原以为 `FloatBuffer.hashCode` 用的是 `Float.floatToIntBits`
+（`Float.hashCode()` 的写法），于是哈希表里那些小数会与收窄的结果不同 —— **实际 java 用的是朴素收窄
+`(int)get(i)`**，`LongBuffer`/`DoubleBuffer` 也一样。测量：`1.5f` 答 32（= 31 + 1）、`1.5` 答 32、
+`2^32` 当一个 long 答 31。所以这一族**只该修「收窄的语义」，不能改成按位**。
+
+钉住的 java 事实：
+
+- `compareTo` 只承诺**符号**，尾部答的是 `remaining` 之差（`[1]` 对 `[1,2]` 答 -1）；
+- `FloatBuffer.compareTo` 与 `DoubleBuffer.compareTo` 都是 `x == y` 先跳过，于是 **`±0.0` 彼此相等**，
+  而 `Float.compare`/`Double.compare` 是把它们分开的 —— **两个类各自该按哪一种**，不能互相照抄；
+- NaN 与 NaN 相等（比较答 0、`equals` 答 true），NaN 与数答它更大；
+- `equals` 与 `hashCode` 都只看 `position()` 到 `limit()` 那一段（`pos:1` 之后两者都变了）。
+
+变异 15 组全部转红（`/home/xilong/hd8t/tmp/mut_tbh87.py`）：两个 `CompareTo` 改回差值、`LongBuffer`
+的哈希折高半、`DoubleBuffer` 的 ±0 那条摘掉、两个 `GetHashCode` 改回 `static_cast` 或改成按位、
+`FloatBuffer` 的哈希起点改 2、`equals` 改成位比较、`Compare` 把两个 NaN 答成 1、尾部改答 0。
+
+**同族、这一批没改的一处**：`CFloat::IntegerValue`/`CDouble::IntegerValue`（java 的
+`Float.intValue`/`Double.intValue`）也是 `static_cast<Integer>(mValue)`，NaN 与超范围的数同样
+落在未定义上。它属于包装类那一批的面（`testFloat`/`testDouble`），这一次没动，记在这里当线索。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
