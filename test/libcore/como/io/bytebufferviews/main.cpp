@@ -1145,3 +1145,346 @@ TEST(ByteBufferViews, WhatJavaAnswersToEachOfTheseRuns)
                 << "the run: " << JAVA_ANSWERED_OF_A_BYTE_BUFFER[i].spec;
     }
 }
+
+
+
+//---- What java answers to a scripted run over a typed view ----
+
+using como::io::ICharBuffer;
+using como::io::IIntegerBuffer;
+using como::io::ILongBuffer;
+using como::io::IShortBuffer;
+
+/**
+ * One scripted run over a typed view of a byte buffer, answered the way the
+ * java probe answers it.
+ */
+static String AskOfATypedView(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IByteBuffer> bytes;
+    AutoPtr<IIntegerBuffer> ints;
+    AutoPtr<IShortBuffer> shorts;
+    AutoPtr<ILongBuffer> longs;
+    AutoPtr<ICharBuffer> chars;
+    Integer kind = (Integer)'b';
+    String out;
+
+    auto current = [&]() -> AutoPtr<IBuffer> {
+        switch (kind) {
+            case 'i': {
+                return IBuffer::Probe(ints.Get());
+            }
+            case 's': {
+                return IBuffer::Probe(shorts.Get());
+            }
+            case 'l': {
+                return IBuffer::Probe(longs.Get());
+            }
+            case 'c': {
+                return IBuffer::Probe(chars.Get());
+            }
+            default: {
+                return IBuffer::Probe(bytes.Get());
+            }
+        }
+    };
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("al")) {
+            bytes = nullptr;
+            ECode ec = ByteBuffer::Allocate(atoi(rest.string()), (IByteBuffer**)&bytes);
+            ints = nullptr;
+            shorts = nullptr;
+            longs = nullptr;
+            chars = nullptr;
+            kind = (Integer)'b';
+            AppendOutcome(out, ec);
+            continue;
+        }
+        if (op.Equals("b0")) {
+            kind = (Integer)'b';
+            AppendDone(out);
+            continue;
+        }
+
+        if (nullptr == bytes.Get()) {
+            AppendAnswer(out, String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("vi") || op.Equals("vs") || op.Equals("vl") || op.Equals("vc")) {
+            ECode ec = NOERROR;
+            if (op.Equals("vi")) {
+                ec = bytes->AsIntegerBuffer(ints);
+                kind = (Integer)'i';
+            }
+            else if (op.Equals("vs")) {
+                ec = bytes->AsShortBuffer(shorts);
+                kind = (Integer)'s';
+            }
+            else if (op.Equals("vl")) {
+                ec = bytes->AsLongBuffer(longs);
+                kind = (Integer)'l';
+            }
+            else {
+                ec = bytes->AsCharBuffer(chars);
+                kind = (Integer)'c';
+            }
+            AppendOutcome(out, ec);
+            continue;
+        }
+        if (op.Equals("ro")) {
+            ECode ec = NOERROR;
+            if (kind == (Integer)'b') {
+                AutoPtr<IByteBuffer> copy;
+                ec = bytes->AsReadOnlyBuffer(copy);
+                if (SUCCEEDED(ec)) {
+                    bytes = copy;
+                }
+            }
+            else if (kind == (Integer)'i') {
+                AutoPtr<IIntegerBuffer> copy;
+                ec = ints->AsReadOnlyBuffer(copy);
+                if (SUCCEEDED(ec)) {
+                    ints = copy;
+                }
+            }
+            else if (kind == (Integer)'s') {
+                AutoPtr<IShortBuffer> copy;
+                ec = shorts->AsReadOnlyBuffer(copy);
+                if (SUCCEEDED(ec)) {
+                    shorts = copy;
+                }
+            }
+            else if (kind == (Integer)'l') {
+                AutoPtr<ILongBuffer> copy;
+                ec = longs->AsReadOnlyBuffer(copy);
+                if (SUCCEEDED(ec)) {
+                    longs = copy;
+                }
+            }
+            else {
+                AutoPtr<ICharBuffer> copy;
+                ec = chars->AsReadOnlyBuffer(copy);
+                if (SUCCEEDED(ec)) {
+                    chars = copy;
+                }
+            }
+            AppendOutcome(out, ec);
+            continue;
+        }
+
+        if (op.Equals("pv")) {
+            ECode ec = NOERROR;
+            if (kind == (Integer)'b') {
+                ec = bytes->Put((Byte)atoi(rest.string()));
+            }
+            else if (kind == (Integer)'i') {
+                ec = ints->Put(atoi(rest.string()));
+            }
+            else if (kind == (Integer)'s') {
+                ec = shorts->Put((Short)atoi(rest.string()));
+            }
+            else if (kind == (Integer)'l') {
+                ec = longs->Put((Long)atoll(rest.string()));
+            }
+            else {
+                ec = chars->Put((Char)atoi(rest.string()));
+            }
+            AppendOutcome(out, ec);
+        }
+        else if (op.Equals("gv")) {
+            ECode ec = NOERROR;
+            String answer;
+            if (kind == (Integer)'b') {
+                Byte one = 0;
+                ec = bytes->Get(one);
+                answer = String::Format("%d", (Integer)one);
+            }
+            else if (kind == (Integer)'i') {
+                Integer one = 0;
+                ec = ints->Get(one);
+                answer = String::Format("%d", one);
+            }
+            else if (kind == (Integer)'s') {
+                Short one = 0;
+                ec = shorts->Get(one);
+                answer = String::Format("%d", (Integer)one);
+            }
+            else if (kind == (Integer)'l') {
+                Long one = 0;
+                ec = longs->Get(one);
+                answer = String::Format("%lld", one);
+            }
+            else {
+                Char one = 0;
+                ec = chars->Get(one);
+                answer = String::Format("%d", (Integer)one);
+            }
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec) : answer);
+        }
+        else if (op.Equals("pi")) {
+            AppendOutcome(out, bytes->PutInteger(atoi(rest.string())));
+        }
+        else if (op.Equals("pl")) {
+            AppendOutcome(out, bytes->PutLong((Long)atoll(rest.string())));
+        }
+        else if (op.Equals("ps")) {
+            AppendOutcome(out, bytes->PutShort((Short)atoi(rest.string())));
+        }
+        else if (op.Equals("pc")) {
+            AppendOutcome(out, bytes->PutChar((Char)atoi(rest.string())));
+        }
+        else if (op.Equals("g")) {
+            Byte one = 0;
+            ECode ec = bytes->Get(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("gi")) {
+            Integer one = 0;
+            ECode ec = bytes->GetInteger(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", one));
+        }
+        else if (op.Equals("gl")) {
+            Long one = 0;
+            ECode ec = bytes->GetLong(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%lld", one));
+        }
+        else if (op.Equals("gs")) {
+            Short one = 0;
+            ECode ec = bytes->GetShort(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("gc")) {
+            Char one = 0;
+            ECode ec = bytes->GetChar(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("cap")) {
+            Integer size = -1;
+            ECode ec = current()->GetCapacity(size);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", size));
+        }
+        else if (op.Equals("pos")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = current()->GetPosition(at);
+                AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                             : String::Format("%d", at));
+            }
+            else {
+                AppendOutcome(out, current()->SetPosition(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("lim")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = current()->GetLimit(at);
+                AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                             : String::Format("%d", at));
+            }
+            else {
+                AppendOutcome(out, current()->SetLimit(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("rem")) {
+            Integer size = -1;
+            ECode ec = current()->Remaining(size);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", size));
+        }
+        else if (op.Equals("hr")) {
+            Boolean more = false;
+            ECode ec = current()->HasRemaining(more);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (more ? String("true") : String("false")));
+        }
+        else if (op.Equals("fl")) {
+            AppendOutcome(out, current()->Flip());
+        }
+        else if (op.Equals("rw")) {
+            AppendOutcome(out, current()->Rewind());
+        }
+        else if (op.Equals("cl")) {
+            AppendOutcome(out, current()->Clear());
+        }
+        else {
+            AppendAnswer(out, String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfATypedView {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfATypedView JAVA_ANSWERED_OF_A_TYPED_VIEW[] = {
+    { "al:8;vi;cap;pos;lim;rem", "-|-|2|0|2|2" },
+    { "al:8;pos:4;vi;cap;lim;rem", "-|-|-|1|1|1" },
+    { "al:8;pi:1;pi:2;fl;vi;cap;lim;gv;gv", "-|-|-|-|-|2|2|1|2" },
+    { "al:8;vi;pv:7;b0;pos:0;gi", "-|-|-|-|-|7" },
+    { "al:8;vi;pv:7;pv:8;cap;pos;rem;b0;pos:0;gi;gi", "-|-|-|-|2|2|0|-|-|7|8" },
+    { "al:8;vs;pv:1;pv:2;b0;pos:0;gi", "-|-|-|-|-|-|65538" },
+    { "al:8;vs;cap;lim;rem", "-|-|4|4|4" },
+    { "al:8;vl;pv:4294967296;b0;pos:0;gl", "-|-|-|-|-|4294967296" },
+    { "al:8;vl;cap;lim", "-|-|1|1" },
+    { "al:8;vc;pv:65;b0;pos:0;gc", "-|-|-|-|-|65" },
+    { "al:8;vi;pos:1;rem;cap;gv", "-|-|-|1|2|0" },
+    { "al:8;vi;lim:1;pos;lim;rem", "-|-|-|0|1|1" },
+    { "al:8;vi;lim:3", "-|-|!IllegalArgumentException" },
+    { "al:8;vi;pv:1;pv:2;pv:3", "-|-|-|-|!BufferOverflowException" },
+    { "al:8;vi;lim:0;gv", "-|-|-|!BufferUnderflowException" },
+    { "al:8;vi;ro;pv:1", "-|-|-|!ReadOnlyBufferException" },
+    { "al:8;ro;vi;gv", "-|-|-|0" },
+    { "al:8;vi;pv:1;b0;pos:0;gi", "-|-|-|-|-|1" },
+    { "al:8;pi:5;vi;gv;b0;pos:0;gi", "-|-|-|0|-|-|5" },
+    { "al:8;vi;fl;pos;lim;rem", "-|-|-|0|0|0" },
+    { "al:8;vi;pv:1;pv:2;fl;gv;rem;pos", "-|-|-|-|-|1|1|1" },
+    { "al:8;vi;cl;pos;lim;rem", "-|-|-|0|2|2" },
+    { "al:8;pos:2;lim:6;vi;cap;lim", "-|-|-|-|1|1" },
+    { "al:9;vi;cap;lim", "-|-|2|2" },
+    { "al:8;ro;vi;pv:1;cap;lim", "-|-|-|!ReadOnlyBufferException|2|2" },
+    { "al:8;ro;vs;pv:1", "-|-|-|!ReadOnlyBufferException" },
+    { "al:8;ro;vl;pv:1", "-|-|-|!ReadOnlyBufferException" },
+    { "al:4;ro;vi;gv", "-|-|-|0" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_TYPED_VIEW \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TYPED_VIEW) / \
+               sizeof(JAVA_ANSWERED_OF_A_TYPED_VIEW[0])))
+
+TEST(ByteBufferViews, WhatJavaAnswersToEachOfTheseRunsOverATypedView)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_A_TYPED_VIEW;  i++) {
+        String got = AskOfATypedView(JAVA_ANSWERED_OF_A_TYPED_VIEW[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_TYPED_VIEW[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_TYPED_VIEW[i].spec;
+    }
+}
