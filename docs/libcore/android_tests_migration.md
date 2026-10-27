@@ -3328,6 +3328,43 @@ sub:f,t             只读视图上的窗口          ssz sget sst sadd srm ssub
 **这一批的教训与上一批同族**：`x->Y(); ...; return NOERROR;` 与「对出参引用用 `VALIDATE_NOT_NULL`」
 都会把拒绝吞掉，前者的症状是「答了办成、交出去一个空」，后者是「这个入口从来没能用过」。
 
+### 6.30 CStringTokenizer 与 JDK 的 java.util.StringTokenizer 逐条对照（2026-10-26，24 行）
+
+`testStringTokenizer` 12 → 13 例。真值机是本机 JDK 17 的 `java.util.StringTokenizer`（这一类也没有
+Android 的改动）：探针 `/home/xilong/hd8t/tmp/jprobe/ST72.java` → `st72.txt`，**24 行全部进表**。
+
+```
+c:text@marks      一个走法（@ 分两段，~ 是「没有」）      cr:text@marks  把标记也当部分交出来
+nt                 NextToken                             ntd:marks      换一套标记再取
+ne                 NextElement                           hm  hn         还有没有下一个
+ct                 CountTokens（不移动走法）
+```
+
+**逐条相同，没有抓到缺陷**（第二轮补了两行才把一组变异钉住，见下）。被钉住的 java 事实：
+
+- **标记是「一组字符」而不是「一段文字」**：断开标记与文字里出现的次序无关；
+- 开头与结尾的标记不算部分（`" a  b "` 只有 a、b 两个）、连续标记也不产生空部分；
+- **`returnDelims` 把每一个标记也当一个部分交出来**（`"a,,b"` 是 a、`,`、`,`、b 四段），
+  而全是标记的文字在有这一位时仍交出那些标记、没有这一位时是 0 段；
+- **`nextToken(marks)` 换掉的标记是永久的**（下一问接着用新的那一套），而且换之前如果问过
+  `hasMoreTokens`，它算出来的位置要作废重算 —— 这一条只有「上一问是 `hm`」才看得出来：
+  24 行里的 `c:,a@ ;hm;ntd:,;nt;nt` 一行就是为它加的（少了这一行，`mDelimsChanged` 那组变异是绿的）；
+- **`countTokens` 不移动走法**（连问三次都答 2），且只数**剩下的**（取走一个之后答的是剩下的个数）；
+- 走完之后 `nextToken`/`nextElement` 答 `NoSuchElementException`，`hasMoreTokens`/`hasMoreElements`
+  答 false 而不抛；
+- **空文字 0 段**；**空标记集等于「没有标记」**（`"abc"` 配空标记是 1 段 `abc`）；
+- `nextElement` 与 `nextToken` 走的是同一个位置（两问一先一后就是两个部分）。
+
+变异七组全部转红（`/home/xilong/hd8t/tmp/mut_st.py`）：跳过该交出来的标记、标记在手边却不交、
+换掉的标记立刻作废、counting 从开头数起、永远答「还有下一个」、部分从开头算起、最宽的标记算成最窄。
+其中「标记在手边却不交」那一组的症状是**跑不完**（`countTokens` 的循环原地打转，rc=124），
+单跑要给 timeout 才报得出来。
+
+**一处记下来不改的差别**（§8 第 11 条）：`new StringTokenizer(text, null)` 两边都答 NPE，但**答在
+不同的调用上** —— java 在构造器里收下（`delimiters = null` 就是「没有标记」），要到第一次问
+`hasMoreTokens`/`nextToken` 才在 `skipDelimiters` 里 NPE；这一边构造器就拒绝。两边造出来的东西
+都不可用，差别只是「什么时候拒」，所以没有改，也没有进表（进表的那一行只能显示这个时机差）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -3678,6 +3715,13 @@ sub:f,t             只读视图上的窗口          ssz sget sst sadd srm ssub
    IList)` 把 `IList` 的那几个方法绑到 `AbstractList` 上），于是量到的是 `AbstractList` 的
    行为、改前改后一个样（变异两组都是绿的），用例不判别任何东西，已撤掉。剩下三处
    （`AbstractSequentialList`、`HashSet`）底下那只手是类自己的，外部输入进不来，仍不改。
+11. **`new StringTokenizer(text, null)` 的 NPE 时机不同（2026-10-26 查清，只记不改）**：
+   java 的构造器收下 null（在那里 `delimiters == null` 就是「一个标记也没有」，
+   `setMaxDelimCodePoint` 把最大标记码点留 0），第一次问 `hasMoreTokens`/`nextToken` 才在
+   `skipDelimiters` 里 NPE；这一边 `StringTokenizer::Constructor` 一进门就答
+   `E_NULL_POINTER_EXCEPTION`。两边交出来的 tokenizer 都不可用（java 那个一问就炸），
+   差别只在「哪一次调用挨这一下」，所以不改实现、也不把这一问写进 §6.30 的表。
+
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
