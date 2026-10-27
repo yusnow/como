@@ -3399,6 +3399,43 @@ addnew:1,3           那个观察者在下次被告知时把 3 加进来
 **这一批没有任何实现改动**：`Observable.cpp` 早就是照 java 写的（连「先抄一份再反过来走、抄完就清
 `mChanged`」这条都对），所以只补了表与变异。
 
+### 6.32 补上 `Collections::Sort`（2026-10-26，6 例）
+
+全树原本**没有任何排序**：`Collections` 与 `Arrays` 里都没有 `Sort`（`grep Sort libcore/inc/como/util/*.h`
+是空的），需要按大小排的地方只能自己写。这一批补上 java 的 `Collections.sort(list)` 与
+`Collections.sort(list, cmp)` 的对应物：
+
+```cpp
+static ECode Sort(IList* list, IComparator* comparator);
+```
+
+`comparator` 为空时用元素自己的次序（`IComparable::Probe`，拿不到答 `E_CLASS_CAST_EXCEPTION`）。
+做法照 java：先把单子抄进一支数组、在数组上排、再逐个写回单子的那些位置 —— 于是
+
+- **一个写不进去的单子（只读视图、定长数组视图之外的）被第一次写拒掉，且什么都没改**；
+- `Arrays.asList` 交出来的定长视图**写得进去**（它的 `set` 是允许的），所以排完之后数组跟着变；
+- 空单子与只有一个元素的单子不动（连 `get` 都不问）；
+- **次序是稳定的**：比较器说两个一样时保持原来的先后（归并排序，两边一样时先取左边那一半）。
+
+判据的期望值全部来自本机 JDK 17 的同一批操作（探针 `/home/xilong/hd8t/tmp/jprobe/SORT74.java`）：
+
+```
+[3,1,2]                        -> 1,2,3
+[5,3,5,1,3]                    -> 1,3,3,5,5
+[21,11,22,12] 按十位比         -> 11,12,21,22   （稳定）
+[21,11,22,12] 反序             -> 22,21,12,11
+[] / [7]                       -> - / 7
+Arrays.asList(new Integer[]{3,1,2}) 排完 -> 数组是 [1, 2, 3]
+Collections.unmodifiableList(...)  -> UnsupportedOperationException，内容不变
+40 个数 (i*7)%41 倒着放          -> 1..40
+```
+
+**一个「变异不转红」查清了是等价**：把归并里「右边剩下的一次抄完」那一句摘掉**看不出来** ——
+每一半在递归里已经在 `all` 上排好，右边剩下的那几个的目标位置 `from + |L| + k + j` 正好等于它们
+现在待的位置 `mid + k + j`（因为 `|L| = mid - from`），所以那一句是空转。左边剩下的那一句
+不是 —— 摘掉立刻红。其余五组变异（并的时候平手先取右边、右边剩下的不抄、最后一个位置不写回、
+没有次序的元素直接放行、空单子也去排）全部转红（`/home/xilong/hd8t/tmp/mut_sort.py`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
