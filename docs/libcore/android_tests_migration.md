@@ -4367,6 +4367,40 @@ mk:n 标记      rs 重置           cl 关闭
 只切出一段、整条流里就一个字节（症状是「读一次就 -1」）；「推回的一串」同样是逗号分隔，
 两处解析要一致。
 
+### 6.55 DataInputStream 的三十段读取与 java 逐条对照（2026-10-27，30 段）
+
+`testDataStream` 29 → 30 例。原有 29 例把每一次写、每一次读都单独问过；这一批问的是
+**读的时刻**：每段给一串字节，然后按顺序问下去 —— 「一次读之后再来一次会怎样」正是
+流的尽头与畸形文本露头的地方。真值机是本机 JDK 17（`java.io.DataInputStream` 套
+`ByteArrayInputStream`，探针 `/home/xilong/tmp/jprobe/DS97.java` → `ds97.txt`），
+生成器 `/home/xilong/tmp/append_ds97.py`，变异 `/home/xilong/tmp/mut_97.py`（5 组全红）。
+
+```
+b  readBoolean   bb  readByte   ub  readUnsignedByte   sh  readShort  us  readUnsignedShort
+ch readChar      i   readInt    ll  readLong           f   readFloat  d   readDouble
+utf readUTF      fl:n readFully(n)      sk:n skipBytes(n)      av available
+```
+
+**30 段逐条相同，没有抓到缺陷**。钉住的 java 事实：
+
+- 有符号与无符号的分野：`readByte(0xff) = -1` 而 `readUnsignedByte = 255`；
+  `readShort(0x8000) = -32768` 而 `readUnsignedShort = 32768`；
+- `readBoolean` 只看「不是零」——`0x7f` 也是 true；
+- 浮点读回来按位对：`3f800000` 答 1065353216，`7f800000` 是无穷、`7fc00000` 是 NaN；
+- `readUTF` 的四种畸形各有各的回答：`ff`、`c2`（两字节只来了一个）、`c2 41`、
+  `ed a0 80`（代理对的一半）都是 `UTFDataFormatException`，而**声明三个字节只来两个**
+  是 `EOFException`；`e4 b8 ad` 是「中」、`c2 a9` 是「©」；长度为零答空串；
+- `readFully(n)` 字节不够是 `EOFException`（不是「读到多少算多少」）；
+- `skipBytes` 到头就停，答的是**真跳过的个数**（要 5 个只有 3 个答 3），负数答 0；
+- `available` 随读递减，读完是 0。
+
+**两处解释器自己的坑**（都不是实现的缺陷）：`ReadFully(buffer, offset, size)` 虽然
+cdl 上写着 `[out]`，实现是**填进调用方给的数组**（与 java 同一约定），所以要先按大小
+把数组开好；拼答案时不能用「已经拼出来的串长度」当「是不是第一个答案」——
+**第一个答案可能就是空串**（`readUTF` 读长度为零），那样分隔符少一个、整行看起来像
+少了一列。另：畸形文本在本库答的是 `como::io::E_UTF_DATA_FORMAT_EXCEPTION`
+（0x80010310），不是我一开始猜的 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
