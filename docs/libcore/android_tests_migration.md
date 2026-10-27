@@ -3749,6 +3749,34 @@ pos pos:n lim lim:n cap rem hr   fl rw cl mk rs
 变异三组全部转红（`/home/xilong/hd8t/tmp/mut_otb.py`）：compact 之后位置不挪到剩下那些的后面、
 slice 不把当前位置算进起点、按下标读越过上限照样读。
 
+### 6.43 按「最后读的排最后」存的 LinkedHashMap 与 JDK 逐条对照（2026-10-26，13 行）
+
+`testLinkedHashMap` 24 → 25 例。这一类原先的用例问的是插入次序那一半，**access order**（
+`new LinkedHashMap<>(16, 0.75f, true)`，读一次就把那一对挪到最后）只提过两次。真值机是本机
+JDK 17：探针 `/home/xilong/hd8t/tmp/jprobe/LHO85.java` → `lho85.txt`，**13 行全部进表**。这一张表
+每行都问**键的次序**（答案写成 `1,2,3`），因为那才是 access order 唯一看得出来的东西。
+
+```
+m / p          造一张「按最后读的排最后」的 / 一张普通的          ord   现在的键次序
+mp:k,v  put    get:k 读        pia:k,v  putIfAbsent（答旧值 /「没有」）
+ck:k  cv:v      containsKey / containsValue                      rm:k  删（答旧值 /「没有」）
+```
+
+**13 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `get` 读到一个就把那一对挪到最后（`1,2,3` 读 1 之后是 `2,3,1`）；
+- **`get` 一个不在里面的键不动任何东西**（`get:9` 之后次序照旧）；
+- **`put` 一个已有的键也挪到最后**（`mp:3,31` 之后还是 `1,2,3`，因为 3 本来就在最后；再 `mp:1,11`
+  就变成 `2,3,1`）；
+- **`putIfAbsent` 撞上已有的键照样挪**（java 的默认实现先 `get` 一次，那一次就把它挪了），撞上
+  不存在的键则新加到最后；
+- `containsKey`/`containsValue` **不挪**；`remove` 之后重新 `put` 会加到最后；
+- **普通的（按插入次序的）那张表，同样的 `get`/`put` 一步都不挪** —— 这一条是同一张表的第 12 行，
+  用来把「开着 access order」与「没开」分开。
+
+变异三组全部转红（`/home/xilong/hd8t/tmp/mut_lho.py`）：读到的那一对不挪到最后、没开 access order
+的表也跟着挪、读一个不存在的键时挪了别的一对。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
