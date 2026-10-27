@@ -24,6 +24,7 @@
 #include "como.io.IIntegerBuffer.h"
 #include "como.io.ILongBuffer.h"
 #include "como.io.IShortBuffer.h"
+#include <como/io/ByteBuffer.h>
 #include <como/io/ByteBufferFactory.h>
 #include <como/io/ByteOrder.h>
 #include <comosp.h>
@@ -844,4 +845,303 @@ TEST(ByteBufferViews, AViewIsNotFilledOutOfItself)
     ASSERT_TRUE(SUCCEEDED(narrowView->Get(got)));
     EXPECT_EQ(11, (Integer)got);
     EXPECT_EQ(0, RemainingOf(AsBuffer(narrowView)));
+}
+
+
+
+
+TEST(ByteBufferViews, ACharTakesFourBytesHereBecauseACharIsACodePoint)
+{
+    // java.util.ByteBuffer takes two bytes for a char, a UTF-16 unit; a Char
+    // here is a whole code point, so it takes four - the same four the char
+    // buffers count when one of these is seen as a CharBuffer.
+    AutoPtr<IByteBuffer> buffer;
+    ASSERT_EQ(NOERROR, como::io::ByteBuffer::Allocate(4, (IByteBuffer**)&buffer));
+    ASSERT_EQ(NOERROR, buffer->PutInteger(1));
+    ASSERT_EQ(NOERROR, IBuffer::Probe(buffer.Get())->Flip());
+
+    Char one = 0;
+    EXPECT_EQ(NOERROR, buffer->GetChar(one));
+    EXPECT_EQ(1, (Integer)one);
+
+    Integer left = -1;
+    EXPECT_EQ(NOERROR, IBuffer::Probe(buffer.Get())->Remaining(left));
+    EXPECT_EQ(0, left);
+}
+
+//---- What java answers to a scripted run over a byte buffer ----
+
+using como::io::ByteBuffer;
+using como::io::E_INVALID_MARK_EXCEPTION;
+
+/** The name java gives to what a call was refused with. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_BUFFER_UNDERFLOW_EXCEPTION) {
+        return String("BufferUnderflowException");
+    }
+    if (ec == como::io::E_BUFFER_OVERFLOW_EXCEPTION) {
+        return String("BufferOverflowException");
+    }
+    if (ec == como::io::E_INVALID_MARK_EXCEPTION) {
+        return String("InvalidMarkException");
+    }
+    if (ec == como::io::E_READ_ONLY_BUFFER_EXCEPTION) {
+        return String("ReadOnlyBufferException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("IllegalArgumentException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendAnswer(
+    /* [in, out] */ String& out,
+    /* [in] */ const String& answer)
+{
+    if (out.GetLength() > 0) {
+        out += String("|");
+    }
+    out += answer;
+}
+
+static void AppendDone(
+    /* [in, out] */ String& out)
+{
+    AppendAnswer(out, String("-"));
+}
+
+static void AppendNumber(
+    /* [in, out] */ String& out,
+    /* [in] */ Long value)
+{
+    AppendAnswer(out, String::Format("%lld", value));
+}
+
+static void AppendOutcome(
+    /* [in, out] */ String& out,
+    /* [in] */ ECode ec)
+{
+    AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec) : String("-"));
+}
+
+/**
+ * One scripted run over a byte buffer, answered the way the java probe answers
+ * it.
+ */
+static String AskOfAByteBuffer(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IByteBuffer> buffer;
+    AutoPtr<IByteBuffer> made;
+    String out;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("al")) {
+            buffer = nullptr;
+            made = nullptr;
+            ECode ec = ByteBuffer::Allocate(atoi(rest.string()), (IByteBuffer**)&buffer);
+            AppendOutcome(out, ec);
+            continue;
+        }
+        if (op.Equals("b0")) {
+            buffer = made;
+            AppendDone(out);
+            continue;
+        }
+
+        if (nullptr == buffer.Get()) {
+            AppendAnswer(out, String("!NullPointerException"));
+            continue;
+        }
+        AutoPtr<IBuffer> asBuffer = IBuffer::Probe(buffer.Get());
+
+        if (op.Equals("p")) {
+            AppendOutcome(out, buffer->Put((Byte)atoi(rest.string())));
+        }
+        else if (op.Equals("pi")) {
+            AppendOutcome(out, buffer->PutInteger(atoi(rest.string())));
+        }
+        else if (op.Equals("pl")) {
+            AppendOutcome(out, buffer->PutLong((Long)atoll(rest.string())));
+        }
+        else if (op.Equals("ps")) {
+            AppendOutcome(out, buffer->PutShort((Short)atoi(rest.string())));
+        }
+        else if (op.Equals("pc")) {
+            AppendOutcome(out, buffer->PutChar((Char)atoi(rest.string())));
+        }
+        else if (op.Equals("g")) {
+            Byte one = 0;
+            ECode ec = buffer->Get(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("gi")) {
+            Integer one = 0;
+            ECode ec = buffer->GetInteger(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", one));
+        }
+        else if (op.Equals("gl")) {
+            Long one = 0;
+            ECode ec = buffer->GetLong(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%lld", one));
+        }
+        else if (op.Equals("gs")) {
+            Short one = 0;
+            ECode ec = buffer->GetShort(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("gc")) {
+            Char one = 0;
+            ECode ec = buffer->GetChar(one);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", (Integer)one));
+        }
+        else if (op.Equals("pos")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = asBuffer->GetPosition(at);
+                AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                             : String::Format("%d", at));
+            }
+            else {
+                AppendOutcome(out, asBuffer->SetPosition(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("lim")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = asBuffer->GetLimit(at);
+                AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                             : String::Format("%d", at));
+            }
+            else {
+                AppendOutcome(out, asBuffer->SetLimit(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("cap")) {
+            Integer size = -1;
+            ECode ec = asBuffer->GetCapacity(size);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", size));
+        }
+        else if (op.Equals("rem")) {
+            Integer size = -1;
+            ECode ec = asBuffer->Remaining(size);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", size));
+        }
+        else if (op.Equals("hr")) {
+            Boolean more = false;
+            ECode ec = asBuffer->HasRemaining(more);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (more ? String("true") : String("false")));
+        }
+        else if (op.Equals("fl")) {
+            AppendOutcome(out, asBuffer->Flip());
+        }
+        else if (op.Equals("rw")) {
+            AppendOutcome(out, asBuffer->Rewind());
+        }
+        else if (op.Equals("cl")) {
+            AppendOutcome(out, asBuffer->Clear());
+        }
+        else if (op.Equals("mk")) {
+            AppendOutcome(out, asBuffer->Mark());
+        }
+        else if (op.Equals("rs")) {
+            AppendOutcome(out, asBuffer->Reset());
+        }
+        else if (op.Equals("cp")) {
+            AppendOutcome(out, buffer->Compact());
+        }
+        else if (op.Equals("dp") || op.Equals("ro")) {
+            AutoPtr<IByteBuffer> next;
+            ECode ec = op.Equals("dp") ? buffer->Duplicate(next)
+                                       : buffer->AsReadOnlyBuffer(next);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                made = buffer;
+                buffer = next;
+                AppendDone(out);
+            }
+        }
+        else {
+            AppendAnswer(out, String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfAByteBuffer {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAByteBuffer JAVA_ANSWERED_OF_A_BYTE_BUFFER[] = {
+    { "al:4;cap;pos;lim;rem;hr;fl;pos;lim;rem;hr", "-|4|0|4|4|true|-|0|0|0|false" },
+    { "al:4;p:65;p:66;pos;fl;pos;lim;rem;g;g;g", "-|-|-|2|-|0|2|2|65|66|!BufferUnderflowException" },
+    { "al:4;pi:16909060;fl;gi", "-|-|-|16909060" },
+    { "al:4;pi:1;fl;gs", "-|-|-|0" },
+    { "al:8;pl:4294967296;fl;gi;gi", "-|-|-|1|0" },
+    { "al:4;mk;pos:2;pos;rs;pos", "-|-|-|2|-|0" },
+    { "al:4;rs", "-|!InvalidMarkException" },
+    { "al:2;lim:1;p:1;p:2", "-|-|-|!BufferOverflowException" },
+    { "al:2;fl;g", "-|-|!BufferUnderflowException" },
+    { "al:4;p:1;p:2;fl;g;rem;pos", "-|-|-|-|1|1|1" },
+    { "al:4;p:1;p:2;p:3;p:4;rw;pos;p:9;fl;g", "-|-|-|-|-|-|0|-|-|9" },
+    { "al:4;p:1;p:2;p:3;fl;g;cp;pos;lim;rem;p:4;fl;g;g", "-|-|-|-|-|1|-|2|4|2|-|-|2|3" },
+    { "al:4;p:1;dp;pos;lim;p:2;b0;fl;g;g", "-|-|-|1|4|-|-|-|1|!BufferUnderflowException" },
+    { "al:4;p:1;dp;cl;fl;g;b0;fl;g", "-|-|-|-|-|!BufferUnderflowException|-|-|1" },
+    { "al:4;p:1;p:2;fl;ro;g;pos;lim;cap;p:9", "-|-|-|-|-|1|1|2|4|!ReadOnlyBufferException" },
+    { "al:4;pos:5", "-|!IllegalArgumentException" },
+    { "al:4;lim:5", "-|!IllegalArgumentException" },
+    { "al:4;lim:-1", "-|!IllegalArgumentException" },
+    { "al:0;cap;lim;rem;hr;fl;pos", "-|0|0|0|false|-|0" },
+    { "al:4;pc:65;fl;gc;rem", "-|-|-|65|0" },
+    { "al:8;pi:1;pi:2;fl;gi;gi", "-|-|-|-|1|2" },
+    { "al:2;ps:1;fl;gs", "-|-|-|1" },
+    { "al:10;pos:3;lim:7;rem;cap;pos;lim", "-|-|-|4|10|3|7" },
+    { "al:4;p:1;p:2;p:3;fl;g;g;rem;pos;lim", "-|-|-|-|-|1|2|1|2|3" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_BYTE_BUFFER \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_BYTE_BUFFER) / \
+               sizeof(JAVA_ANSWERED_OF_A_BYTE_BUFFER[0])))
+
+TEST(ByteBufferViews, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_A_BYTE_BUFFER;  i++) {
+        String got = AskOfAByteBuffer(JAVA_ANSWERED_OF_A_BYTE_BUFFER[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_BYTE_BUFFER[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_BYTE_BUFFER[i].spec;
+    }
 }

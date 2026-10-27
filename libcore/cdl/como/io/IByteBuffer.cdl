@@ -205,10 +205,14 @@ interface IByteBuffer
 
     //@IByteBuffer_1#
     /**
-     * Reads the char at the position, taking the next two bytes in the
-     * byte order of this buffer, and moves the position two bytes on.
+     * Reads the char at the position, taking the next four bytes in the
+     * byte order of this buffer, and moves the position four bytes on.
      *
-     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than two bytes are
+     * A char here is a whole code point and not the two byte unit of
+     * java.util.ByteBuffer, which is why it takes four bytes; the buffers
+     * seen as char buffers count four bytes to a char for the same reason.
+     *
+     * Returns E_BUFFER_UNDERFLOW_EXCEPTION when fewer than four bytes are
      * left, and E_ILLEGAL_STATE_EXCEPTION when the memory of a direct
      * buffer was already given back.
      */
@@ -217,11 +221,11 @@ interface IByteBuffer
 
     //@IByteBuffer_2#
     /**
-     * Reads the char at index, taking the two bytes there in the byte
+     * Reads the char at index, taking the four bytes there in the byte
      * order of this buffer, and leaves the position alone.
      *
-     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not
-     * both below the limit.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not
+     * all below the limit.
      */
     GetChar(
         [in] Integer index,
@@ -449,11 +453,11 @@ interface IByteBuffer
 
     //@IByteBuffer_1#
     /**
-     * Writes the char at the position as two bytes in the byte order of
-     * this buffer and moves the position two bytes on.
+     * Writes the char at the position as four bytes in the byte order of
+     * this buffer and moves the position four bytes on.
      *
      * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
-     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than two bytes are left, and
+     * E_BUFFER_OVERFLOW_EXCEPTION when fewer than four bytes are left, and
      * E_ILLEGAL_STATE_EXCEPTION when the memory of a direct buffer was
      * already given back.
      */
@@ -462,11 +466,11 @@ interface IByteBuffer
 
     //@IByteBuffer_2#
     /**
-     * Writes the char at index as two bytes in the byte order of this
+     * Writes the char at index as four bytes in the byte order of this
      * buffer and leaves the position alone.
      *
      * Returns E_READ_ONLY_BUFFER_EXCEPTION when this buffer is read only,
-     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the two bytes are not both
+     * and E_ILLEGAL_ARGUMENT_EXCEPTION when the four bytes are not all
      * below the limit.
      */
     PutChar(
