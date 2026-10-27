@@ -984,6 +984,20 @@ public:
         /* [in] */ IList* list,
         /* [in] */ IComparator* comparator);
 
+    /**
+     * Answers where the key stands in a list that is already in the order the
+     * comparator says, or where it would have to be put to keep that order:
+     * -(insertion point) - 1, which is what java answers.
+     *
+     * A list that is not there answers E_NULL_POINTER_EXCEPTION; an element
+     * that says nothing of its own order answers E_CLASS_CAST_EXCEPTION.
+     */
+    static ECode BinarySearch(
+        /* [in] */ IList* list,
+        /* [in] */ IInterface* key,
+        /* [in] */ IComparator* comparator,
+        /* [out] */ Integer& index);
+
     static AutoPtr<ISet> CreateUnmodifiableSet(
         /* [in] */ ISet* set);
 

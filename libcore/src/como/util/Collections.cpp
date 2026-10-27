@@ -216,6 +216,49 @@ ECode Collections::Sort(
     return NOERROR;
 }
 
+ECode Collections::BinarySearch(
+    /* [in] */ IList* list,
+    /* [in] */ IInterface* key,
+    /* [in] */ IComparator* comparator,
+    /* [out] */ Integer& index)
+{
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+
+    Integer low = 0;
+    Integer high = size - 1;
+    while (low <= high) {
+        Integer mid = low + ((high - low) / 2);
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(list->Get(mid, one));
+
+        Integer order = 0;
+        FAIL_RETURN(OrderOfTwo(comparator, key, one, order));
+        if (order > 0) {
+            low = mid + 1;
+        }
+        else if (order < 0) {
+            high = mid - 1;
+        }
+        else {
+            index = mid;
+            return NOERROR;
+        }
+    }
+
+    /**
+     * A key that is not there is answered the way java answers it: the place
+     * it would have to be put in, negated and one taken off, so that the
+     * answer is never a place that is in the list.
+     */
+    index = -low - 1;
+    return NOERROR;
+}
+
 AutoPtr<ISet> Collections::CreateUnmodifiableSet(
     /* [in] */ ISet* set)
 {

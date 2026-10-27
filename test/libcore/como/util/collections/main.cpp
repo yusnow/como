@@ -984,6 +984,48 @@ TEST(CollectionsTest, SortingAListThatCannotBeChangedIsRefusedAndChangesNothing)
 }
 
 
+
+TEST(CollectionsTest, SearchingASortedListAnswersWhereTheKeyStands)
+{
+    // What java answers to the same runs (jprobe/BS78.java).
+    std::vector<Integer> wanted = {-1, 0, -2, 1, -3, 2, -4, 3, -5};
+    AutoPtr<IList> sorted = NumberedList({1, 3, 5, 7});
+    for (Integer key = 0;  key <= 8;  key++) {
+        Integer at = -100;
+        EXPECT_EQ(NOERROR, Collections::BinarySearch(sorted, CoreUtils::Box(key),
+                nullptr, at));
+        EXPECT_EQ(wanted[key], at) << "key " << key;
+    }
+
+    AutoPtr<IList> reversed = NumberedList({7, 5, 3, 1});
+    std::vector<Integer> wantedReversed = {-5, 3, -4, 2, -3, 1, -2, 0, -1};
+    for (Integer key = 0;  key <= 8;  key++) {
+        Integer at = -100;
+        EXPECT_EQ(NOERROR, Collections::BinarySearch(reversed, CoreUtils::Box(key),
+                Collections::ReverseOrder(), at));
+        EXPECT_EQ(wantedReversed[key], at) << "key " << key;
+    }
+}
+
+TEST(CollectionsTest, SearchingAListThatIsNotThereOrHoldsLittle)
+{
+    Integer at = -100;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            Collections::BinarySearch(nullptr, CoreUtils::Box(1), nullptr, at));
+
+    AutoPtr<IList> none = NewList();
+    EXPECT_EQ(NOERROR, Collections::BinarySearch(none, CoreUtils::Box(5), nullptr, at));
+    EXPECT_EQ(-1, at);
+
+    AutoPtr<IList> one = NumberedList({5});
+    EXPECT_EQ(NOERROR, Collections::BinarySearch(one, CoreUtils::Box(5), nullptr, at));
+    EXPECT_EQ(0, at);
+    EXPECT_EQ(NOERROR, Collections::BinarySearch(one, CoreUtils::Box(4), nullptr, at));
+    EXPECT_EQ(-1, at);
+    EXPECT_EQ(NOERROR, Collections::BinarySearch(one, CoreUtils::Box(6), nullptr, at));
+    EXPECT_EQ(-2, at);
+}
+
 //---- What java answers to a scripted run over a list that cannot be changed ----
 
 using como::util::CLinkedList;
