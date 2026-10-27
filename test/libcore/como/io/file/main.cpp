@@ -523,7 +523,7 @@ TEST(FileTest, AskingAgainAndAgainDoesNotTakeMoreRoomEachTime)
 static AutoPtr<IFile> TheDirectoryTheUriIsAskedOf()
 {
     AutoPtr<IFile> dir;
-    CFile::New(String("/home/xilong/hd8t/tmp/uriprobe"), IID_IFile,
+    CFile::New(String("/home/xilong/tmp/uriprobe"), IID_IFile,
             (IInterface**)&dir);
     Boolean succeeded;
     dir->Mkdirs(succeeded);
@@ -555,7 +555,7 @@ static String SaidOfTheUri(
 TEST(FileTest, AUrlAskedOfAPlaceIsRefusedAndNotHandedOverEmpty)
 {
     AutoPtr<IFile> f;
-    ASSERT_EQ(NOERROR, CFile::New(String("/home/xilong/hd8t/tmp/uriprobe"),
+    ASSERT_EQ(NOERROR, CFile::New(String("/home/xilong/tmp/uriprobe"),
             IID_IFile, (IInterface**)&f));
 
     AutoPtr<IURL> url;
@@ -570,7 +570,7 @@ TEST(FileTest, TheUriOfAPlaceIsThePlaceWrittenOutAsOne)
 
     // A directory is written out with the slash at its end:
     // "file:" + the absolute path, separator turned into '/'.
-    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/",
+    EXPECT_STREQ("file:/home/xilong/tmp/uriprobe/",
             SaidOfTheUri(dir).string());
 
     // A name holding a '%' and a space is escaped, and nothing else about
@@ -578,7 +578,7 @@ TEST(FileTest, TheUriOfAPlaceIsThePlaceWrittenOutAsOne)
     AutoPtr<IFile> named;
     ASSERT_EQ(NOERROR, CFile::New(dir, String("te% st.tst"), IID_IFile,
             (IInterface**)&named));
-    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/te%25%20st.tst",
+    EXPECT_STREQ("file:/home/xilong/tmp/uriprobe/te%25%20st.tst",
             SaidOfTheUri(named).string());
 
     // The empty path is the place the process stands in, and that is a
@@ -600,9 +600,9 @@ TEST(FileTest, TheUriAskedOfAPathIsThePathItStandsAt)
 {
     AutoPtr<IFile> f;
     ASSERT_EQ(NOERROR, CFile::New(
-            String("/home/xilong/hd8t/tmp/uriprobe/a/b/c/../d/e/./f"),
+            String("/home/xilong/tmp/uriprobe/a/b/c/../d/e/./f"),
             IID_IFile, (IInterface**)&f));
-    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/a/b/c/../d/e/./f",
+    EXPECT_STREQ("file:/home/xilong/tmp/uriprobe/a/b/c/../d/e/./f",
             SaidOfTheUri(f).string());
 }
 
@@ -620,13 +620,13 @@ TEST(FileTest, WhatCannotStandInAUriIsWrittenAsTheBytesOfIt)
     AutoPtr<IFile> kept;
     ASSERT_EQ(NOERROR, CFile::New(dir, String("a:b@c;d=e&f+g,h$i!j'k(l)m*n~o"),
             IID_IFile, (IInterface**)&kept));
-    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/"
+    EXPECT_STREQ("file:/home/xilong/tmp/uriprobe/"
             "a:b@c;d=e&f+g,h$i!j'k(l)m*n~o", SaidOfTheUri(kept).string());
 
     AutoPtr<IFile> escaped;
     ASSERT_EQ(NOERROR, CFile::New(dir, String("x[y]z{q}|w^s`v\"u<t>u#r?s"),
             IID_IFile, (IInterface**)&escaped));
-    EXPECT_STREQ("file:/home/xilong/hd8t/tmp/uriprobe/"
+    EXPECT_STREQ("file:/home/xilong/tmp/uriprobe/"
             "x%5By%5Dz%7Bq%7D%7Cw%5Es%60v%22u%3Ct%3Eu%23r%3Fs",
             SaidOfTheUri(escaped).string());
 }
