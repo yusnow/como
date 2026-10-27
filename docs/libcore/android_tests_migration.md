@@ -3436,6 +3436,36 @@ Collections.unmodifiableList(...)  -> UnsupportedOperationException，内容不�
 不是 —— 摘掉立刻红。其余五组变异（并的时候平手先取右边、右边剩下的不抄、最后一个位置不写回、
 没有次序的元素直接放行、空单子也去排）全部转红（`/home/xilong/hd8t/tmp/mut_sort.py`）。
 
+### 6.33 两个简单条目与 JDK 的 AbstractMap.SimpleEntry / SimpleImmutableEntry 逐条对照（2026-10-26，17 行）
+
+`testSimpleEntry` 8 → 9 例（一张表把两个类一起问完，因为它们的契约在 `IMapEntry` 上）。真值机是本机
+JDK 17 的 `AbstractMap.SimpleEntry` 与 `SimpleImmutableEntry`：探针
+`/home/xilong/hd8t/tmp/jprobe/SE75.java` → `se75.txt`，**17 行全部进表**。
+
+```
+n:k,v / ni:k,v   造一个可变 / 不可变的条目      ncopy  照现有条目再造一个
+gk gv            键 / 值                        str  hc  文本 / 哈希
+sv:v             SetValue（答旧值）             eq / eqi / eqn  与可变条目 / 与不可变条目 / 与不是条目的东西比
+hm:k,v,..        一张表                          es  en     表的条目视图与下一个条目
+get:k            表里这个键现在是什么
+```
+
+**逐条相同，没有抓到缺陷。** 被钉住的 java 事实：
+
+- 两个类的 `equals` 都只比键与值（可变与不可变**互相**相等）；与不是条目的东西比是 false；
+  键与值都对调（`n:1,2;eq:2,1`）是 false；
+- `hashCode` 是 `键的哈希 ^ 值的哈希`（`1,2` → 3，`~,~` → 0，`-1,0` → **-1**）；
+- `toString` 是 `键=值`，没有键或值的时候写的是 `null`（java 的字符串拼接），而 `gk`/`gv` 那一列
+  交的是「没有」（表里写成 `~`）—— 同一个「没有」在两种回答里写法不同，凑成一行就会看错；
+- **`SimpleEntry.setValue` 答的是旧值**，可以设成「没有」（`3=null`，哈希 3）；
+- **`SimpleImmutableEntry.setValue` 一律 UOE 且值不变**，但它的 `equals`/`hashCode`/`toString` 与
+  可变那个完全一样；
+- 表的条目视图交出来的条目**写穿到表上**：`sv:9` 之后 `get:1` 是 9，条目自己的哈希也跟着变成 8；
+- 从一张表走出来的是登记次序（`hm:1,2,3,4` 的第二个条目是 `3=4`）。
+
+变异六组全部转红（`/home/xilong/hd8t/tmp/mut_se.py`）：`equals` 只比键、哈希只算键、文本用冒号连、
+`setValue` 答新值、不可变的那个允许改、`GetKey` 答成值。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
