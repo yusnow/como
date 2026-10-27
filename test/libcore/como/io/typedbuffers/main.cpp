@@ -924,3 +924,388 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//---- What java answers to a scripted run over a typed buffer ----
+
+/**
+ * One scripted run over a typed buffer of its own, answered the way the java
+ * probe answers it.
+ */
+static String AskOfATypedBuffer(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IBuffer> cur;
+    AutoPtr<IBuffer> made;
+    Integer kind = (Integer)'i';
+    String out;
+
+    auto answer = [&out](const String& one) {
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += one;
+    };
+    auto answerLong = [&answer](Long value) {
+        answer(String::Format("%lld", value));
+    };
+    auto refused = [&answer](ECode ec) {
+        String name;
+        if (ec == como::io::E_BUFFER_UNDERFLOW_EXCEPTION) {
+            name = String("BufferUnderflowException");
+        }
+        else if (ec == como::io::E_BUFFER_OVERFLOW_EXCEPTION) {
+            name = String("BufferOverflowException");
+        }
+        else if (ec == como::io::E_INVALID_MARK_EXCEPTION) {
+            name = String("InvalidMarkException");
+        }
+        else if (ec == como::io::E_READ_ONLY_BUFFER_EXCEPTION) {
+            name = String("ReadOnlyBufferException");
+        }
+        else if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+            name = String("IllegalArgumentException");
+        }
+        else if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+            name = String("NullPointerException");
+        }
+        else {
+            name = String::Format("%d", ec);
+        }
+        answer(String("!") + name);
+    };
+    auto outcome = [&answer, &refused](ECode ec) {
+        if (FAILED(ec)) {
+            refused(ec);
+        }
+        else {
+            answer(String("-"));
+        }
+    };
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("ai") || op.Equals("as") || op.Equals("ac") || op.Equals("al")) {
+            Integer size = atoi(rest.string());
+            AutoPtr<IBuffer> fresh;
+            ECode ec = NOERROR;
+            if (op.Equals("ai")) {
+                AutoPtr<IIntegerBuffer> one;
+                ec = IntegerBuffer::Allocate(size, (IIntegerBuffer**)&one);
+                fresh = IBuffer::Probe(one.Get());
+                kind = (Integer)'i';
+            }
+            else if (op.Equals("as")) {
+                AutoPtr<IShortBuffer> one;
+                ec = ShortBuffer::Allocate(size, (IShortBuffer**)&one);
+                fresh = IBuffer::Probe(one.Get());
+                kind = (Integer)'s';
+            }
+            else if (op.Equals("ac")) {
+                AutoPtr<ICharBuffer> one;
+                ec = CharBuffer::Allocate(size, (ICharBuffer**)&one);
+                fresh = IBuffer::Probe(one.Get());
+                kind = (Integer)'c';
+            }
+            else {
+                AutoPtr<ILongBuffer> one;
+                ec = LongBuffer::Allocate(size, (ILongBuffer**)&one);
+                fresh = IBuffer::Probe(one.Get());
+                kind = (Integer)'l';
+            }
+            made = nullptr;
+            cur = fresh;
+            outcome(ec);
+            continue;
+        }
+
+        if (nullptr == cur.Get()) {
+            answer(String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("pv")) {
+            Long wide = (Long)atoll(rest.string());
+            Integer narrow = (Integer)wide;
+            ECode ec = NOERROR;
+            if (kind == (Integer)'i') {
+                ec = IIntegerBuffer::Probe(cur.Get())->Put(narrow);
+            }
+            else if (kind == (Integer)'s') {
+                ec = IShortBuffer::Probe(cur.Get())->Put((Short)narrow);
+            }
+            else if (kind == (Integer)'c') {
+                ec = ICharBuffer::Probe(cur.Get())->Put((Char)narrow);
+            }
+            else {
+                ec = ILongBuffer::Probe(cur.Get())->Put(wide);
+            }
+            outcome(ec);
+        }
+        else if (op.Equals("gv") || op.Equals("gt")) {
+            ECode ec = NOERROR;
+            String said;
+            Boolean atAPlace = op.Equals("gt");
+            Integer at = atAPlace ? atoi(rest.string()) : 0;
+            if (kind == (Integer)'i') {
+                Integer one = 0;
+                IIntegerBuffer* asInts = IIntegerBuffer::Probe(cur.Get());
+                ec = atAPlace ? asInts->Get(at, one) : asInts->Get(one);
+                said = String::Format("%d", one);
+            }
+            else if (kind == (Integer)'s') {
+                Short one = 0;
+                IShortBuffer* asShorts = IShortBuffer::Probe(cur.Get());
+                ec = atAPlace ? asShorts->Get(at, one) : asShorts->Get(one);
+                said = String::Format("%d", (Integer)one);
+            }
+            else if (kind == (Integer)'c') {
+                Char one = 0;
+                ICharBuffer* asChars = ICharBuffer::Probe(cur.Get());
+                ec = atAPlace ? asChars->Get(at, one) : asChars->Get(one);
+                said = String::Format("%d", (Integer)one);
+            }
+            else {
+                Long one = 0;
+                ILongBuffer* asLongs = ILongBuffer::Probe(cur.Get());
+                ec = atAPlace ? asLongs->Get(at, one) : asLongs->Get(one);
+                said = String::Format("%lld", one);
+            }
+            if (FAILED(ec)) {
+                refused(ec);
+            }
+            else {
+                answer(said);
+            }
+        }
+        else if (op.Equals("st")) {
+            Integer comma = rest.IndexOf(",");
+            Integer at = atoi(rest.Substring(0, comma).string());
+            Long wide = (Long)atoll(rest.Substring(comma + 1, rest.GetLength()).string());
+            Integer narrow = (Integer)wide;
+            ECode ec = NOERROR;
+            if (kind == (Integer)'i') {
+                ec = IIntegerBuffer::Probe(cur.Get())->Put(at, narrow);
+            }
+            else if (kind == (Integer)'s') {
+                ec = IShortBuffer::Probe(cur.Get())->Put(at, (Short)narrow);
+            }
+            else if (kind == (Integer)'c') {
+                ec = ICharBuffer::Probe(cur.Get())->Put(at, (Char)narrow);
+            }
+            else {
+                ec = ILongBuffer::Probe(cur.Get())->Put(at, wide);
+            }
+            outcome(ec);
+        }
+        else if (op.Equals("pos")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = cur->GetPosition(at);
+                if (FAILED(ec)) {
+                    refused(ec);
+                }
+                else {
+                    answerLong(at);
+                }
+            }
+            else {
+                outcome(cur->SetPosition(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("lim")) {
+            if (rest.GetLength() == 0) {
+                Integer at = -1;
+                ECode ec = cur->GetLimit(at);
+                if (FAILED(ec)) {
+                    refused(ec);
+                }
+                else {
+                    answerLong(at);
+                }
+            }
+            else {
+                outcome(cur->SetLimit(atoi(rest.string())));
+            }
+        }
+        else if (op.Equals("cap")) {
+            Integer size = -1;
+            ECode ec = cur->GetCapacity(size);
+            if (FAILED(ec)) {
+                refused(ec);
+            }
+            else {
+                answerLong(size);
+            }
+        }
+        else if (op.Equals("rem")) {
+            Integer size = -1;
+            ECode ec = cur->Remaining(size);
+            if (FAILED(ec)) {
+                refused(ec);
+            }
+            else {
+                answerLong(size);
+            }
+        }
+        else if (op.Equals("hr")) {
+            Boolean more = false;
+            ECode ec = cur->HasRemaining(more);
+            if (FAILED(ec)) {
+                refused(ec);
+            }
+            else {
+                answer(more ? String("true") : String("false"));
+            }
+        }
+        else if (op.Equals("fl")) {
+            outcome(cur->Flip());
+        }
+        else if (op.Equals("rw")) {
+            outcome(cur->Rewind());
+        }
+        else if (op.Equals("cl")) {
+            outcome(cur->Clear());
+        }
+        else if (op.Equals("mk")) {
+            outcome(cur->Mark());
+        }
+        else if (op.Equals("rs")) {
+            outcome(cur->Reset());
+        }
+        else if (op.Equals("cp")) {
+            ECode ec = NOERROR;
+            if (kind == (Integer)'i') {
+                ec = IIntegerBuffer::Probe(cur.Get())->Compact();
+            }
+            else if (kind == (Integer)'s') {
+                ec = IShortBuffer::Probe(cur.Get())->Compact();
+            }
+            else if (kind == (Integer)'c') {
+                ec = ICharBuffer::Probe(cur.Get())->Compact();
+            }
+            else {
+                ec = ILongBuffer::Probe(cur.Get())->Compact();
+            }
+            outcome(ec);
+        }
+        else if (op.Equals("dp") || op.Equals("sl") || op.Equals("ro")) {
+            ECode ec = NOERROR;
+            AutoPtr<IBuffer> next;
+            if (kind == (Integer)'i') {
+                AutoPtr<IIntegerBuffer> one;
+                IIntegerBuffer* asInts = IIntegerBuffer::Probe(cur.Get());
+                ec = op.Equals("dp") ? asInts->Duplicate(one)
+                        : op.Equals("sl") ? asInts->Slice(one)
+                        : asInts->AsReadOnlyBuffer(one);
+                next = IBuffer::Probe(one.Get());
+            }
+            else if (kind == (Integer)'s') {
+                AutoPtr<IShortBuffer> one;
+                IShortBuffer* asShorts = IShortBuffer::Probe(cur.Get());
+                ec = op.Equals("dp") ? asShorts->Duplicate(one)
+                        : op.Equals("sl") ? asShorts->Slice(one)
+                        : asShorts->AsReadOnlyBuffer(one);
+                next = IBuffer::Probe(one.Get());
+            }
+            else if (kind == (Integer)'c') {
+                AutoPtr<ICharBuffer> one;
+                ICharBuffer* asChars = ICharBuffer::Probe(cur.Get());
+                ec = op.Equals("dp") ? asChars->Duplicate(one)
+                        : op.Equals("sl") ? asChars->Slice(one)
+                        : asChars->AsReadOnlyBuffer(one);
+                next = IBuffer::Probe(one.Get());
+            }
+            else {
+                AutoPtr<ILongBuffer> one;
+                ILongBuffer* asLongs = ILongBuffer::Probe(cur.Get());
+                ec = op.Equals("dp") ? asLongs->Duplicate(one)
+                        : op.Equals("sl") ? asLongs->Slice(one)
+                        : asLongs->AsReadOnlyBuffer(one);
+                next = IBuffer::Probe(one.Get());
+            }
+            if (FAILED(ec) || (nullptr == next.Get())) {
+                refused(FAILED(ec) ? ec : como::core::E_NULL_POINTER_EXCEPTION);
+            }
+            else {
+                made = cur;
+                cur = next;
+                answer(String("-"));
+            }
+        }
+        else if (op.Equals("b0")) {
+            if (nullptr == made.Get()) {
+                answer(String("!NullPointerException"));
+            }
+            else {
+                cur = made;
+                answer(String("-"));
+            }
+        }
+        else {
+            answer(String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfATypedBuffer {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfATypedBuffer JAVA_ANSWERED_OF_A_TYPED_BUFFER[] = {
+    { "ai:3;cap;pos;lim;rem;hr", "-|3|0|3|3|true" },
+    { "ai:3;pv:5;pv:6;fl;pos;lim;rem;gv;gv;gv", "-|-|-|-|0|2|2|5|6|!BufferUnderflowException" },
+    { "ai:3;pv:1;pv:2;pv:3;pv:4", "-|-|-|-|!BufferOverflowException" },
+    { "ai:3;pos:1;gt:0;gt:1;pos;gv", "-|-|0|0|1|0" },
+    { "ai:3;pv:7;pv:8;st:0,9;gt:0;pos;gv", "-|-|-|-|9|2|0" },
+    { "ai:4;mk;pos:2;rs;pos", "-|-|-|-|0" },
+    { "ai:4;rs", "-|!InvalidMarkException" },
+    { "ai:2;lim:1;pv:1;pv:2", "-|-|-|!BufferOverflowException" },
+    { "ai:2;fl;gv", "-|-|!BufferUnderflowException" },
+    { "ai:4;pv:1;pv:2;fl;gv;cp;pos;lim;rem", "-|-|-|-|1|-|1|4|3" },
+    { "ai:4;pv:1;dp;pos;lim;pv:2;b0;fl;gv;gv", "-|-|-|1|4|-|-|-|1|!BufferUnderflowException" },
+    { "ai:4;pv:1;pv:2;fl;ro;gv;pv:9", "-|-|-|-|-|1|!ReadOnlyBufferException" },
+    { "ai:4;pv:1;pv:2;fl;sl;cap;lim;gv;b0;pos", "-|-|-|-|-|2|2|1|-|0" },
+    { "ai:4;pos:5", "-|!IllegalArgumentException" },
+    { "ai:4;lim:5", "-|!IllegalArgumentException" },
+    { "ai:4;lim:-1", "-|!IllegalArgumentException" },
+    { "al:3;pv:4294967296;fl;gv;cap;lim", "-|-|-|4294967296|3|1" },
+    { "as:3;pv:1;fl;gv;cap", "-|-|-|1|3" },
+    { "ac:3;pv:65;fl;gv;cap", "-|-|-|65|3" },
+    { "ai:0;cap;lim;rem;hr;fl;pos", "-|0|0|0|false|-|0" },
+    { "ai:3;pv:1;pv:2;pv:3;rw;pos;pv:9;fl;gv", "-|-|-|-|-|0|-|-|9" },
+    { "ai:4;cl;pos;lim;rem", "-|-|0|4|4" },
+    { "ai:6;pos:1;lim:5;pos;lim;rem;dp;pos;lim;b0;pos", "-|-|-|1|5|4|-|1|5|-|1" },
+    { "ai:6;pos:2;sl;pos;cap;lim;pv:3;b0;pos;gt:2", "-|-|-|0|4|4|-|-|2|3" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_TYPED_BUFFER \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TYPED_BUFFER) / \
+               sizeof(JAVA_ANSWERED_OF_A_TYPED_BUFFER[0])))
+
+TEST(TypedBuffers, WhatJavaAnswersToEachOfTheseRunsOverATypedBuffer)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_A_TYPED_BUFFER;  i++) {
+        String got = AskOfATypedBuffer(JAVA_ANSWERED_OF_A_TYPED_BUFFER[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_TYPED_BUFFER[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_TYPED_BUFFER[i].spec;
+    }
+}
