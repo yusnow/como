@@ -232,31 +232,70 @@ ECode CFloat::ValueOf(
     return CFloat::New(value, IID_IFloat, (IInterface**)&result);
 }
 
+/**
+ * The integer a number with a point narrows to. Java narrows one the way the
+ * language says: a number that is not a number answers nought, a number
+ * larger than any of the kind answers the largest of it and one smaller than
+ * any answers the smallest, and every other number is rounded towards nought.
+ * A plain cast answers something else at the ends, because a cast of a number
+ * that does not fit is not a thing the language of C++ says anything about.
+ */
+static Integer NarrowToInteger94(
+    /* [in] */ Double value)
+{
+    if (Math::IsNaN(value)) {
+        return 0;
+    }
+    if (value >= 2147483647.0) {
+        return 2147483647;
+    }
+    if (value <= -2147483648.0) {
+        return -2147483647 - 1;
+    }
+    return (Integer)value;
+}
+
+/** The wide kind of the same narrowing, see NarrowToInteger94. */
+static Long NarrowToLong94(
+    /* [in] */ Double value)
+{
+    if (Math::IsNaN(value)) {
+        return 0;
+    }
+    if (value >= 9223372036854775808.0) {
+        return 9223372036854775807LL;
+    }
+    if (value <= -9223372036854775808.0) {
+        return (-9223372036854775807LL - 1);
+    }
+    return (Long)value;
+}
+
 ECode CFloat::ByteValue(
     /* [out] */ Byte& value)
 {
-    value = static_cast<Byte>(mValue);
+    value = (Byte)NarrowToInteger94(mValue);
     return NOERROR;
 }
 
 ECode CFloat::ShortValue(
     /* [out] */ Short& value)
 {
-    value = static_cast<Short>(mValue);
+    value = (Short)NarrowToInteger94(mValue);
     return NOERROR;
 }
 
 ECode CFloat::IntegerValue(
     /* [out] */ Integer& value)
 {
-    value = static_cast<Integer>(mValue);
+    value = NarrowToInteger94(mValue);
     return NOERROR;
 }
 
 ECode CFloat::LongValue(
     /* [out] */ Long& value)
 {
-    value = static_cast<Long>(mValue);
+    value = NarrowToLong94(mValue);
     return NOERROR;
 }
 

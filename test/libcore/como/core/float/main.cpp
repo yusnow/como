@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CFloat.h"
+#include "como/core/Math.h"
 #include "como.core.IComparable.h"
 #include "como.core.IFloat.h"
 #include "libcore.h"
@@ -26,6 +27,7 @@
 
 using namespace como;
 using namespace como::core;
+using como::core::Math;
 
 static AutoPtr<IFloat> NewFloat(
     /* [in] */ Float value)
@@ -587,3 +589,273 @@ TEST(FloatTest, WhatANumberHeldInABoxSaysIsWhatTheClassSaysOfIt)
                 << "number at index " << i << ": the box and the class differ";
     }
 }
+
+//-------------------------------------------------------------------------
+// What java answers of the values a float box can hold, and of pairs of them.
+// Every answer is a number or a piece of text java decides; a number of the
+// language is compared as the bits it is made of, because two spellings of one
+// value are the same answer while one bit of difference in the last place is
+// not. The narrowing to the four integer kinds is the one place where a plain
+// cast of C++ does not answer what the language of java says, so these rows
+// are what keeps that conversion honest.
+//-------------------------------------------------------------------------
+
+/** One value and what java answers of it. */
+struct AnsweredOfAFloat {
+    const char* figures;
+    const char* answers;
+};
+
+/** Two values and what java answers of the pair. */
+struct AnsweredOfTwoFloats {
+    const char* one;
+    const char* other;
+    const char* answers;
+};
+
+/** The figures of a word of thirty two bits, as java writes them. */
+static String HexOfAnInteger(
+    /* [in] */ Integer word)
+{
+    return String::Format("%x", (unsigned int)word);
+}
+
+/** The figures of a word of sixty four bits, as java writes them. */
+static String HexOfALongWord(
+    /* [in] */ Long word)
+{
+    return String::Format("%llx", (unsigned long long)word);
+}
+
+/** 1 or 0, the way java's booleans are written in the table. */
+static String FlagOf94(
+    /* [in] */ Boolean said)
+{
+    return said ? String("1") : String("0");
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal94f(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one value. */
+static String AskOfOneFloat(
+    /* [in] */ Integer figures)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    Float value = Math::IntegerBitsToFloat(figures);
+
+    AutoPtr<IFloat> box;
+    if (FAILED(CFloat::New(value, IID_IFloat, (IInterface**)&box))) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    String text;
+    Integer word = 0;
+    Integer number = 0;
+    Boolean said = false;
+    Byte b = 0;
+    Short s = 0;
+    Integer i = 0;
+    Long l = 0;
+    Float f = 0.0f;
+    Double d = 0.0;
+
+    ec = cls->ToString(value, text);
+    answers.push_back(SUCCEEDED(ec) ? text : NameOfTheRefusal94f(ec));
+    ec = cls->ToHexString(value, text);
+    answers.push_back(SUCCEEDED(ec) ? text : NameOfTheRefusal94f(ec));
+
+    ec = cls->IsNaN(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf94(said) : NameOfTheRefusal94f(ec));
+    ec = cls->IsInfinite(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf94(said) : NameOfTheRefusal94f(ec));
+    ec = cls->IsFinite(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf94(said) : NameOfTheRefusal94f(ec));
+
+    ec = cls->FloatToIntBits(value, word);
+    answers.push_back(SUCCEEDED(ec) ? HexOfAnInteger(word)
+            : NameOfTheRefusal94f(ec));
+    ec = cls->FloatToRawIntBits(value, word);
+    answers.push_back(SUCCEEDED(ec) ? HexOfAnInteger(word)
+            : NameOfTheRefusal94f(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal94f(ec));
+
+    ec = box->ByteValue(b);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)b)
+            : NameOfTheRefusal94f(ec));
+    ec = box->ShortValue(s);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)s)
+            : NameOfTheRefusal94f(ec));
+    ec = box->IntegerValue(i);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", i)
+            : NameOfTheRefusal94f(ec));
+    ec = box->LongValue(l);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", l)
+            : NameOfTheRefusal94f(ec));
+    ec = box->FloatValue(f);
+    answers.push_back(SUCCEEDED(ec)
+            ? HexOfALongWord(Math::DoubleToRawLongBits((Double)f))
+            : NameOfTheRefusal94f(ec));
+    ec = box->DoubleValue(d);
+    answers.push_back(SUCCEEDED(ec) ? HexOfALongWord(Math::DoubleToRawLongBits(d))
+            : NameOfTheRefusal94f(ec));
+
+    AutoPtr<IObject> face = IObject::Probe(box.Get());
+    ec = face->GetHashCode(l);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", l)
+            : NameOfTheRefusal94f(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of two values taken together. */
+static String AskOfTwoFloats(
+    /* [in] */ Integer one,
+    /* [in] */ Integer other)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    Float a = Math::IntegerBitsToFloat(one);
+    Float b = Math::IntegerBitsToFloat(other);
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Float result = 0.0f;
+    Integer order = 0;
+
+    ec = cls->Max(a, b, result);
+    answers.push_back(SUCCEEDED(ec) ? HexOfAnInteger(
+            Math::FloatToRawIntegerBits(result)) : NameOfTheRefusal94f(ec));
+    ec = cls->Min(a, b, result);
+    answers.push_back(SUCCEEDED(ec) ? HexOfAnInteger(
+            Math::FloatToRawIntegerBits(result)) : NameOfTheRefusal94f(ec));
+    ec = cls->Sum(a, b, result);
+    answers.push_back(SUCCEEDED(ec) ? HexOfAnInteger(
+            Math::FloatToRawIntegerBits(result)) : NameOfTheRefusal94f(ec));
+    ec = cls->Compare(a, b, order);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", order)
+            : NameOfTheRefusal94f(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAFloat ANSWERED_OF_EACH_FLOAT_BOX[] = {
+    { "0", "0.0|0x0.0p0|0|0|1|0|0|0|0|0|0|0|0|0|0" },
+    { "80000000", "-0.0|-0x0.0p0|0|0|1|80000000|80000000|-2147483648|0|0|0|0|8000000000000000|8000000000000000|-2147483648" },
+    { "3f800000", "1.0|0x1.0p0|0|0|1|3f800000|3f800000|1065353216|1|1|1|1|3ff0000000000000|3ff0000000000000|1065353216" },
+    { "bf800000", "-1.0|-0x1.0p0|0|0|1|bf800000|bf800000|-1082130432|-1|-1|-1|-1|bff0000000000000|bff0000000000000|-1082130432" },
+    { "3f000000", "0.5|0x1.0p-1|0|0|1|3f000000|3f000000|1056964608|0|0|0|0|3fe0000000000000|3fe0000000000000|1056964608" },
+    { "3fc00000", "1.5|0x1.8p0|0|0|1|3fc00000|3fc00000|1069547520|1|1|1|1|3ff8000000000000|3ff8000000000000|1069547520" },
+    { "7f7fffff", "3.4028235E38|0x1.fffffep127|0|0|1|7f7fffff|7f7fffff|2139095039|-1|-1|2147483647|9223372036854775807|47efffffe0000000|47efffffe0000000|2139095039" },
+    { "ff7fffff", "-3.4028235E38|-0x1.fffffep127|0|0|1|ff7fffff|ff7fffff|-8388609|0|0|-2147483648|-9223372036854775808|c7efffffe0000000|c7efffffe0000000|-8388609" },
+    { "7fffff", "1.1754942E-38|0x0.fffffep-126|0|0|1|7fffff|7fffff|8388607|0|0|0|0|380fffffc0000000|380fffffc0000000|8388607" },
+    { "1", "1.4E-45|0x0.000002p-126|0|0|1|1|1|1|0|0|0|0|36a0000000000000|36a0000000000000|1" },
+    { "80000001", "-1.4E-45|-0x0.000002p-126|0|0|1|80000001|80000001|-2147483647|0|0|0|0|b6a0000000000000|b6a0000000000000|-2147483647" },
+    { "7f800000", "Infinity|Infinity|0|1|0|7f800000|7f800000|2139095040|-1|-1|2147483647|9223372036854775807|7ff0000000000000|7ff0000000000000|2139095040" },
+    { "ff800000", "-Infinity|-Infinity|0|1|0|ff800000|ff800000|-8388608|0|0|-2147483648|-9223372036854775808|fff0000000000000|fff0000000000000|-8388608" },
+    { "7fc00000", "NaN|NaN|1|0|0|7fc00000|7fc00000|2143289344|0|0|0|0|7ff8000000000000|7ff8000000000000|2143289344" },
+    { "ffc00000", "NaN|NaN|1|0|0|7fc00000|ffc00000|2143289344|0|0|0|0|fff8000000000000|fff8000000000000|2143289344" },
+    { "7f800001", "NaN|NaN|1|0|0|7fc00000|7f800001|2143289344|0|0|0|0|7ff8000020000000|7ff8000020000000|2143289344" },
+    { "4b000000", "8388608.0|0x1.0p23|0|0|1|4b000000|4b000000|1258291200|0|0|8388608|8388608|4160000000000000|4160000000000000|1258291200" },
+    { "4b000001", "8388609.0|0x1.000002p23|0|0|1|4b000001|4b000001|1258291201|1|1|8388609|8388609|4160000020000000|4160000020000000|1258291201" },
+    { "3f8ccccd", "1.1|0x1.19999ap0|0|0|1|3f8ccccd|3f8ccccd|1066192077|1|1|1|1|3ff19999a0000000|3ff19999a0000000|1066192077" },
+    { "40400000", "3.0|0x1.8p1|0|0|1|40400000|40400000|1077936128|3|3|3|3|4008000000000000|4008000000000000|1077936128" },
+    { "4b189680", "1.0E7|0x1.312dp23|0|0|1|4b189680|4b189680|1259902592|-128|-27008|10000000|10000000|416312d000000000|416312d000000000|1259902592" },
+    { "501502f9", "1.0E10|0x1.2a05f2p33|0|0|1|501502f9|501502f9|1343554297|-1|-1|2147483647|10000000000|4202a05f20000000|4202a05f20000000|1343554297" },
+    { "3a83126f", "0.001|0x1.0624dep-10|0|0|1|3a83126f|3a83126f|981668463|0|0|0|0|3f50624de0000000|3f50624de0000000|981668463" },
+    { "2", "2.8E-45|0x0.000004p-126|0|0|1|2|2|2|0|0|0|0|36b0000000000000|36b0000000000000|2" },
+    { "3eaaaaab", "0.33333334|0x1.555556p-2|0|0|1|3eaaaaab|3eaaaaab|1051372203|0|0|0|0|3fd5555560000000|3fd5555560000000|1051372203" },
+};
+
+static const AnsweredOfTwoFloats ANSWERED_OF_EACH_PAIR_OF_FLOAT_BOXES[] = {
+    { "3f800000", "40000000", "40000000|3f800000|40400000|-1" },
+    { "7fc00000", "3f800000", "7fc00000|7fc00000|7fc00000|1" },
+    { "0", "80000000", "0|80000000|0|1" },
+    { "7f800000", "ff800000", "7f800000|ff800000|ffc00000|1" },
+    { "3f800000", "3f800000", "3f800000|3f800000|40000000|0" },
+    { "7f7fffff", "7f7fffff", "7f7fffff|7f7fffff|7f800000|0" },
+    { "80000000", "3f800000", "3f800000|80000000|3f800000|-1" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_FLOAT_BOX \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_FLOAT_BOX) / \
+               sizeof(ANSWERED_OF_EACH_FLOAT_BOX[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_FLOAT_PAIR \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_PAIR_OF_FLOAT_BOXES) / \
+               sizeof(ANSWERED_OF_EACH_PAIR_OF_FLOAT_BOXES[0])))
+
+/**
+ * The one value where java and this side write the same number with a
+ * different number of digits: the smallest normal value. Java writes nine
+ * digits, and so does the Android source the library is a port of, while
+ * eight digits read back as this very value as well (both "1.1754944E-38" and
+ * "1.1754943E-38" are read back as it). The table above leaves this value out
+ * and the case is kept here, so that a change of either side is noticed.
+ */
+TEST(FloatTest, TheSmallestNormalIsWrittenWithEightDigits)
+{
+    AutoPtr<FloatStatic::Class> cls = GetFloatClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    String text;
+    EXPECT_EQ(NOERROR, cls->ToString(Math::IntegerBitsToFloat(0x00800000), text));
+    EXPECT_STREQ("1.1754944E-38", text.string());
+
+    Float readBack = 0.0f;
+    EXPECT_EQ(NOERROR, cls->ParseFloat(text, readBack));
+    EXPECT_EQ(0x00800000, Math::FloatToRawIntegerBits(readBack));
+}
+
+TEST(FloatTest, WhatJavaAnswersOfEachBoxAndOfEachPair)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_FLOAT_BOX;  i++) {
+        const AnsweredOfAFloat& row = ANSWERED_OF_EACH_FLOAT_BOX[i];
+        Integer figures = (Integer)strtoul(row.figures, nullptr, 16);
+        String got = AskOfOneFloat(figures);
+        EXPECT_STREQ(row.answers, got.string())
+                << "the value: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_FLOAT_PAIR;  i++) {
+        const AnsweredOfTwoFloats& row = ANSWERED_OF_EACH_PAIR_OF_FLOAT_BOXES[i];
+        String got = AskOfTwoFloats((Integer)strtoul(row.one, nullptr, 16),
+                                    (Integer)strtoul(row.other, nullptr, 16));
+        EXPECT_STREQ(row.answers, got.string())
+                << "the pair: " << row.one << " and " << row.other;
+    }
+}
+
