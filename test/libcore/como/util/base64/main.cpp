@@ -564,6 +564,249 @@ TEST(Base64Test, EncodeAndDecodeIntoAnArray)
     EXPECT_STREQ("foobar", Ascii(target).string());
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers when base64 encodes and decodes, every answer written as
+// the bytes it produced: a line separator is then two bytes and not one.
+//-------------------------------------------------------------------------
+
+/** One row of the table below. */
+struct WhatJavaAnsweredAboutBase64 {
+    const char* row;
+    const char* answers;
+};
+
+/** The bytes a field names, written as pairs of hexadecimal digits. */
+static Array<Byte> BytesInHex(
+    /* [in] */ const String& written)
+{
+    Array<Byte> bytes(written.GetLength() / 2);
+    if (bytes.IsNull()) {
+        return bytes;
+    }
+
+    for (Integer i = 0;  i < (Integer)bytes.GetLength();  i++) {
+        String pair = written.Substring(2 * i, 2 * i + 2);
+        bytes[i] = (Byte)strtol(pair.string(), nullptr, 16);
+    }
+    return bytes;
+}
+
+/** The bytes of an array, written as pairs of hexadecimal digits. */
+static String HexOfTheBytes(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    String hex("");
+    for (Integer i = 0;  i < (Integer)bytes.GetLength();  i++) {
+        hex += String::Format("%02x", (Integer)(bytes[i] & 0xff));
+    }
+    return hex;
+}
+
+/** A text of those bytes, one byte to one character, as a reader would make. */
+static String TextOfTheBytes(
+    /* [in] */ const Array<Byte>& bytes)
+{
+    Integer length = (Integer)bytes.GetLength();
+    Array<Char> chars(length);
+    for (Integer i = 0;  i < length;  i++) {
+        chars[i] = (Char)(bytes[i] & 0xff);
+    }
+    return String(chars, 0, length);
+}
+
+/** The scheme a row names. */
+static ECode EncoderOfTheKind(
+    /* [in] */ Char kind,
+    /* [out] */ AutoPtr<IBase64Encoder>& encoder)
+{
+    if (kind == U'u') {
+        encoder = Base64::GetUrlEncoder();
+        return NOERROR;
+    }
+    if (kind == U'm' || kind == U'x') {
+        encoder = Base64::GetMimeEncoder();
+        return NOERROR;
+    }
+    if ((kind == U'w') || (kind == U'y') || (kind == U'z') || (kind == U't')) {
+        Array<Byte> newline(1);
+        newline[0] = (Byte)'\n';
+        Integer lineMax = (kind == U'w') ? 8
+                        : (kind == U'y') ? 1
+                        : (kind == U'z') ? -1
+                        : 7;
+        return Base64::GetMimeEncoder(lineMax, newline, encoder);
+    }
+    if (kind == U'v') {
+        Array<Byte> newline(1);
+        newline[0] = (Byte)'A';
+        return Base64::GetMimeEncoder(4, newline, encoder);
+    }
+    if (kind == U'n') {
+        return Base64::GetEncoder()->WithoutPadding(encoder);
+    }
+    if (kind == U'q') {
+        return Base64::GetUrlEncoder()->WithoutPadding(encoder);
+    }
+    encoder = Base64::GetEncoder();
+    return NOERROR;
+}
+
+/** The scheme a row names. */
+static AutoPtr<IBase64Decoder> DecoderOfTheKind(
+    /* [in] */ Char kind)
+{
+    if (kind == U'u') {
+        return Base64::GetUrlDecoder();
+    }
+    if (kind == U'm') {
+        return Base64::GetMimeDecoder();
+    }
+    return Base64::GetDecoder();
+}
+
+/** One row of the table, answered the way the java probe answers it. */
+static String AskAboutBase64(
+    /* [in] */ const char* row)
+{
+    String all(row);
+    Integer bar = all.IndexOf("|");
+    if (bar < 0) {
+        return String("!RuntimeException");
+    }
+
+    String what = all.Substring(0, bar);
+    String written = all.Substring(bar + 1, all.GetLength());
+    if (what.GetLength() < 3) {
+        return String("!RuntimeException");
+    }
+
+    Char side = what.GetChar(0);
+    Char kind = what.GetChar(2);
+    Array<Byte> input = BytesInHex(written);
+
+    if (side == (Char)'e') {
+        AutoPtr<IBase64Encoder> encoder;
+        ECode ec = EncoderOfTheKind(kind, encoder);
+        if (FAILED(ec) || nullptr == encoder.Get()) {
+            return String("!IllegalArgumentException");
+        }
+
+        String encoded;
+        ec = encoder->EncodeToString(input, encoded);
+        if (FAILED(ec)) {
+            return String("!IllegalArgumentException");
+        }
+
+        Array<Byte> bytes(encoded.GetByteLength());
+        for (Integer i = 0;  i < (Integer)bytes.GetLength();  i++) {
+            bytes[i] = (Byte)encoded.string()[i];
+        }
+        return HexOfTheBytes(bytes);
+    }
+
+    AutoPtr<IBase64Decoder> decoder = DecoderOfTheKind(kind);
+    if (nullptr == decoder.Get()) {
+        return String("!RuntimeException");
+    }
+
+    Array<Byte> decoded;
+    ECode ec = decoder->Decode(TextOfTheBytes(input), decoded);
+    if (FAILED(ec)) {
+        return String("!IllegalArgumentException");
+    }
+    return HexOfTheBytes(decoded);
+}
+
+static const WhatJavaAnsweredAboutBase64 JAVA_ANSWERED_ABOUT_BASE64[] = {
+    { "e:b|", "" },
+    { "e:b|66", "5a673d3d" },
+    { "e:b|666f", "5a6d383d" },
+    { "e:b|666f6f", "5a6d3976" },
+    { "e:b|666f6f62", "5a6d397659673d3d" },
+    { "e:b|666f6f6261", "5a6d3976596d453d" },
+    { "e:b|666f6f626172", "5a6d3976596d4679" },
+    { "e:b|ffff", "2f2f383d" },
+    { "e:b|fbffbe0", "2b2f2b2b" },
+    { "e:b|000000", "41414141" },
+    { "e:u|fbfffbe0", "2d5f5f3734413d3d" },
+    { "e:u|666f6f", "5a6d3976" },
+    { "e:n|", "" },
+    { "e:n|66", "5a67" },
+    { "e:n|666f", "5a6d38" },
+    { "e:n|666f6f", "5a6d3976" },
+    { "e:q|fbfffbe0", "2d5f5f373441" },
+    { "e:q|66", "5a67" },
+    { "e:m|666f6f", "5a6d3976" },
+    { "e:m|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40414243444546474849", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a63340d0a4f546f375044302b50304242516b4e4552555a4853456b3d" },
+    { "e:w|000102030405060708090a0b0c0d", "41414543417751460a4267634943516f4c0a4441303d" },
+    { "e:w|000102030405060708", "41414543417751460a42676349" },
+    { "e:x|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40414243444546474849", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a63340d0a4f546f375044302b50304242516b4e4552555a4853456b3d" },
+    { "e:m|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f3031323334353637", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a633d" },
+    { "e:m|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a6334" },
+    { "e:m|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30313233343536373839", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a63340d0a4f513d3d" },
+    { "e:m|000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f7071", "41414543417751464267634943516f4c4441304f4478415245684d554652595847426b6147787764486838674953496a4a43556d4a7967704b6973734c5334764d4445794d7a51314e6a63340d0a4f546f375044302b50304242516b4e4552555a4853456c4b5330784e546b395155564a54564656575631685a576c746358563566594746695932526c5a6d646f615770726247317562334278" },
+    { "e:w|000102030405", "4141454341775146" },
+    { "e:w|0001020304050607", "41414543417751460a4267633d" },
+    { "d:b|5a6d3976", "666f6f" },
+    { "d:b|5a6d383d", "666f" },
+    { "d:b|5a673d3d", "66" },
+    { "d:b|5a67", "66" },
+    { "d:b|5a673d", "!IllegalArgumentException" },
+    { "d:b|", "" },
+    { "d:b|3d", "!IllegalArgumentException" },
+    { "d:b|5a673d3d3d", "!IllegalArgumentException" },
+    { "d:b|5a673d3d3d3d", "!IllegalArgumentException" },
+    { "d:b|5a6d39765967", "666f6f62" },
+    { "d:b|5a6d397659", "!IllegalArgumentException" },
+    { "d:b|5a6d39765a6d3976", "666f6f666f6f" },
+    { "d:b|5a6d39760a", "!IllegalArgumentException" },
+    { "d:b|5a6d397621", "!IllegalArgumentException" },
+    { "d:b|5a6d39762d", "!IllegalArgumentException" },
+    { "d:b|5a6d39765f", "!IllegalArgumentException" },
+    { "d:b|5a68", "66" },
+    { "d:b|5a6d", "66" },
+    { "d:u|5a6d3976", "666f6f" },
+    { "d:u|2d5f", "fb" },
+    { "d:u|5a673d3d", "66" },
+    { "d:u|5a6d39762b", "!IllegalArgumentException" },
+    { "d:u|5a6d39762f", "!IllegalArgumentException" },
+    { "d:m|5a6d39760a", "666f6f" },
+    { "d:m|5a6d39760d0a", "666f6f" },
+    { "d:m|5a6d397621", "666f6f" },
+    { "d:m|5a6d39762d", "666f6f" },
+    { "d:m|5a6d39760a5a6d3976", "666f6f666f6f" },
+    { "d:m|5a6d397620", "666f6f" },
+    { "d:m|5a673d3d", "66" },
+    { "e:y|666f6f", "5a6d3976" },
+    { "e:y|666f6f62", "5a6d397659673d3d" },
+    { "e:z|666f6f", "5a6d3976" },
+    { "e:v|666f6f", "!IllegalArgumentException" },
+    { "e:b|666f6f0a", "5a6d397643673d3d" },
+    { "e:t|666f6f62", "5a6d39760a59673d3d" },
+    { "e:t|000102030405060708090a0b0c0d", "414145430a417751460a426763490a43516f4c0a4441303d" },
+    { "d:b|5a673d3d5a673d3d", "!IllegalArgumentException" },
+    { "d:b|5a6d39763d", "!IllegalArgumentException" },
+    { "d:b|3d3d", "!IllegalArgumentException" },
+    { "d:m|5a673d3d21", "66" },
+    { "d:b|5a673d3d21", "!IllegalArgumentException" },
+    { "d:m|5a673d3d0a", "66" },
+    { "d:m|5a673d3d5a673d3d", "!IllegalArgumentException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_ABOUT_BASE64 \
+    ((Integer)(sizeof(JAVA_ANSWERED_ABOUT_BASE64) / \
+               sizeof(JAVA_ANSWERED_ABOUT_BASE64[0])))
+
+TEST(Base64Test, WhatJavaAnswersToEachOfTheseRunsOverBase64)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_ABOUT_BASE64;  i++) {
+        String got = AskAboutBase64(JAVA_ANSWERED_ABOUT_BASE64[i].row);
+        EXPECT_STREQ(JAVA_ANSWERED_ABOUT_BASE64[i].answers, got.string())
+                << "the row: " << JAVA_ANSWERED_ABOUT_BASE64[i].row;
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
