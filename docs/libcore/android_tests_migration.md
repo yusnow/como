@@ -4001,6 +4001,52 @@ cmp / eq / max / min  prec / ulp / scale / unscaled / signum / plain / eng
 在出货树里不转红**：那块内存刚放掉还没被复用，读到的符号仍是老值，只有 ASan 抓得住 ——
 它的修法与 ShiftLeft 同形，但没有判据，如实记在这里。
 
+### 6.49 BigInteger 的整个接口面与 JDK 逐条对照（2026-10-27，152 行）
+
+`testBigInteger` 68 → 69 例。这个目录原有 68 例全是手写断言表、没有真值表；这一批把接口面
+整个问了一遍。真值机是本机 JDK 17（探针 `/home/xilong/hd8t/tmp/jprobe/BI91.java` → `bi91.txt`），
+生成器 `/home/xilong/hd8t/tmp/append_bi91.py`，变异 `/home/xilong/hd8t/tmp/mut_bi91.py`。
+
+```
+n:...  nb:hex  nB:sign:hex     三种造法（十进制 / 二补码字节 / 符号+幅值）, n:x,16 按进制
+add/sub/mul/div/rem/divrem      算术                          and/or/xor/andnot/gcd
+mod/modinv/modpow               模数族                        max/min/cmp/eq
+neg/abs/not  pow:n  sl:n/sr:n   一元与位移                    set/clr/flip/test:n
+sign/bl/bc/lsb/ivx/bytes        查询                          s:radix 按进制写出来
+ipp:certainty / npp             素数两问
+```
+
+**152 行逐条相同，没有抓到缺陷** —— 批 90 已把这一族的大头修掉（六个方法先写出口参数
+后读 this 的段错误、`ModInverse` 对不可逆的一对答 0）。钉住的 java 事实：
+
+- `toByteArray` 是二补码最小表示：255 答 `ff`（一个字节）、-255 答 `ff00`（两个）、0 答 `00`
+  （一个）、幅值 2^128 答 129 个字节；
+- 新 `BigInteger("+1")` 收下；空串、前导空格、进制外字符、进制越界（1 或 37）是
+  `NumberFormatException`；
+- 符号+幅值构造器对「零符号配零幅值」答 0、对「负零」也答 0；
+- 除法向零取整、余数跟被除数同号；`mod` 只对正模数有定义（`17 mod -5` 是
+  `ArithmeticException`），与 `remainder` 不同（`-17 rem 5 = -2` 而 `-17 mod 5 = 3`）；
+- `modpow` 只对正模数有定义；`5 modpow 0 (mod 1) = 0`（模 1 时一律 0）；
+- `pow` 负指数是 `ArithmeticException`；`1 pow 1000000` 不用真算（bitLength=1）；
+- `shiftLeft` 负数就是 `shiftRight` 反向；负数的 `shiftRight` 按二补码（`-1 sr 100 = -1`）；
+- `testBit` 对负数按二补码位（`-1` 的每一位都是 1）；`set/clear/flip` 对负下标是
+  `ArithmeticException`；
+- `isProbablePrime` 对 `certainty<=0` 一律答 true（0、1、负数也算）；负数没有下一个素数
+  （`ArithmeticException`），1 的下一个是 2；
+- `getLowestSetBit` 对 0 答 -1；`bitCount` 对负数数的是「与它同长度的 2^k-1 的差」。
+
+**变异 10 组，8 红、2 条查清了的非缺陷**：
+
+- 「`Mod` 对非正模数的检查摘掉后仍绿」—— **防御性检查底下还有一层**（`BigInt::Modulus`
+  自身又答了一次 `ArithmeticException`），与第四十八/四十九批同族，第五次遇到；
+- 「`ShiftLeft` 的 n==0 早退摘掉」—— 真等价（与 sign==0 早退合并，两边答案相同）。
+
+**签名备忘**：`IBigInteger.cdl` 上出值一律是 `[out] IBigInteger&&`（`AutoPtr<IBigInteger>&`），
+只有 `ToByteArray` 是 `[out, callee]`（`Array<Byte>**`，接住后 `delete`）、`DivideAndRemainder`
+是 `[out, callee] Array<IBigInteger*>*`、`ToString(radix, String&)` 收引用；`Equals/GetHashCode`
+**不在接口上**（在 `Object` 那层，按 java 的对象语义），比较走 `IComparable::Probe`。
+`IntegerValueExact` 是批 90 之后唯一还问得到的精确转换（`LongValueExact` 在 `INumber` 上）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
