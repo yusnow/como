@@ -46,7 +46,8 @@ interface IFloatingDecimalBinaryToASCIIConverter
      * whether the number is only the nearest one that could be written in as
      * few figures.
      *
-     * Always answers NOERROR.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this number is one of the
+     * exceptional ones, which have no figures to ask about.
      */
     DecimalDigitsExact(
         [out] Boolean& exact);
@@ -55,7 +56,8 @@ interface IFloatingDecimalBinaryToASCIIConverter
      * Tells whether the last figure held here was moved up when it was
      * settled.
      *
-     * Always answers NOERROR.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this number is one of the
+     * exceptional ones, which have no figures to ask about.
      */
     DigitsRoundedUp(
         [out] Boolean& roundedUp);
@@ -63,7 +65,8 @@ interface IFloatingDecimalBinaryToASCIIConverter
     /**
      * Answers the power of ten the first figure of the text stands for.
      *
-     * Always answers NOERROR.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this number is one of the
+     * exceptional ones, which have no figures to ask about.
      */
     GetDecimalExponent(
         [out] Integer& exponent);
@@ -72,7 +75,8 @@ interface IFloatingDecimalBinaryToASCIIConverter
      * Answers the figures of the text, written into the given row, together
      * with how many of them there are.
      *
-     * Always answers NOERROR.
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this number is one of the
+     * exceptional ones, which have no figures to ask about.
      */
     GetDigits(
         [out] Array<Char>& digits,

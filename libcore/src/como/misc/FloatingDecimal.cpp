@@ -115,15 +115,25 @@ ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::IsExceptional(
 ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::DigitsRoundedUp(
     /* [out] */ Boolean& roundedUp)
 {
+    /**
+     * An exceptional value has no figures, so there is nothing that could
+     * have been moved up: java answers IllegalArgumentException here, and
+     * so do the two questions beside this one that read the same figures.
+     */
     Logger::E("FloatingDecimal", "Exceptional value is not rounded");
-    return NOERROR;
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
 }
 
 ECode FloatingDecimal::ExceptionalBinaryToASCIIBuffer::DecimalDigitsExact(
     /* [out] */ Boolean& exact)
 {
+    /**
+     * An exceptional value has no figures, so none of them stands for it
+     * exactly: java answers IllegalArgumentException here, and so do the
+     * two questions beside this one that read the same figures.
+     */
     Logger::E("FloatingDecimal", "Exceptional value is not exact");
-    return NOERROR;
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
 }
 
 //-------------------------------------------------------------------------------------
