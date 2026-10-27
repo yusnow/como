@@ -4047,6 +4047,69 @@ ipp:certainty / npp             素数两问
 **不在接口上**（在 `Object` 那层，按 java 的对象语义），比较走 `IComparable::Probe`。
 `IntegerValueExact` 是批 90 之后唯一还问得到的精确转换（`LongValueExact` 在 `INumber` 上）。
 
+### 6.50 FDBigInteger 的整个接口面与 Android 那份 java 逐条对照（2026-10-27，58 行）
+
+`testFDBigInteger` 29 → 30 例。这个目录原有 29 例是手写断言，没有真值表；这一批把 12 个
+方法连同三个造法整个问了一遍。
+
+**真值机（第十八台）**：`libcore/ojluni/src/main/java/sun/misc/FDBigInteger.java`（与
+`jdk.internal.math.FDBigInteger` 同一份代码），只 import `java.math.BigInteger` 与
+`java.util.Arrays`，**但包名撞 `jdk.unsupported` 模块** —— 直接 `javac` 报
+`package exists in another module: jdk.unsupported`，把 `package` 改成 `and17.sun.misc`
+就编过（一个字符都不用再动）。目录 `/home/xilong/hd8t/tmp/jprobe/and17/`，探针 `FD92.java`
+→ `fd92.txt`（58 行），生成器 `/home/xilong/hd8t/tmp/append_fd92.py`，变异
+`/home/xilong/hd8t/tmp/mut_fd92.py`（12 组，全部转红）。
+
+```
+mk:seed_digits_first_count   按位构造（种子 + 一串十进制数字，hex 对装 ASCII）
+vp:p5_p2 / vm:seed_p5_p2     valueOfPow52 / valueOfMulPow52
+sl:n / md / mp:p5_p2         leftShift（十进制的 n）/ multBy10 / multByPow52
+lis:made / ris:made          两个原地减        qri:made    quoRemIteration 的一步
+cmp:made / cmpv:p5_p2 / cp52:p5_p2 / aac:a/b  四种比法（aac 是 addAndCmp）
+nb / hx / tb / dec / mi        归一化偏置 / 十六进制 / 转 BigInteger / 十进制 / 固化
+```
+
+**58 行逐条相同，没有抓到缺陷。** 钉住的几处：
+
+- `toHexString` 按字补足八位、**低位在前**；偏移按整字补零（`123` 左移 32 位答
+  `0000007b00000000`）；
+- `toBigInteger` 的偏移是「整字」，即 `offset*32` 位（把 32 改成 16 立刻红）；
+- `getNormalizationBias` 分两支：前导零**少于四个**答 `28 + zeros`，否则 `zeros - 4`。
+  前一支只有「顶字接近装满」才走得到（`0xffffffff` 答 28、`0x3fffffff` 答 30、
+  `0x0fffffff` 答 0）；**零值答 `IllegalArgumentException`**（日志里那句
+  `Zero value cannot be normalized` 是这一支）；
+- `cmpPow52` 只有在「字的个数正好相等」那一档才逐位比，多一字少一字直接答 1 / -1
+  （`p2=0x20` 与 `0x1f` 才把那一档问出来）；
+- **`rightInplaceSub` 把差写进「减数」并交回它，`this` 一个字不动**；`leftInplaceSub`
+  写进 `this`。两条都得让运行**停在原处**、靠紧跟的 `dec` 才看得出这个分别 ——
+  第一版跟着返回值走，整族假红；
+- `makeImmutable` 之后 `leftShift` 一律另造（交回的不是自己），可变时同一对象原样交回
+  （表里 `same` 与 `-` 两列就是这一条）；
+- 原地左移按「字」推进：`sl:32` 走 `bitcount==0` 那一支（不可变时 `offset + wordcount`），
+  `sl:40` 走逐位那一支；
+- `mk` 的「第一个数字」「几个数字」两个字段是十六进制写的 —— 十位以上的数字要写 `_0_a`，
+  写 `_0_10` 是十六进制的 16，java 直接 `ArrayIndexOutOfBoundsException`。
+
+**变异 12 组全部转红，没有等价变异**：bias 公式、十六进制补位、`toBigInteger` 的位移、
+不可变左移丢字、乘十用九、`cmpPow52` 的档位、`addAndCmp` 的空情形、`quoRemIteration`
+的小值答案、`makeImmutable` 空转、数字读偏一位、`leftInplaceSub` 的借位符号、
+`TrimLeadingZeros` 不剪。
+
+**四个「补一行才问得出来」的教训**（第一版 8 红 4 绿，都是表没问到那一族）：bias 的
+`28+zeros` 一支、`cmpPow52` 的「字数相等」一档、不可变的整字左移、跨字的借位 ——
+各补一两行 spec 之后立刻转红。**变异不转红时先问「这一族问到了没有」**，与第六十、
+六十一批同一句话。
+
+**三个写探针时自己的坑**（都不是实现的缺陷，白跑一轮）：
+
+- **把 `AutoPtr` 里的裸指针存进「当前值」**：`cur = FDBigInteger::ValueOfPow52(...)`
+  的那个临时 `AutoPtr` 一析构就把对象放掉了，后面几步读的是已释放的内存（行 0–9 碰巧
+  还是对的，行 10 段错误）。解释器的运行值**全程用 `AutoPtr`**；
+- **`sl` 的参数 java 侧是十进制、`vp/vm/cmp/…` 那几族是十六进制**：我一开始全按十六进制
+  读，`sl:20` 变成移 32 位、`sl:28` 变成移 40 位，整族假红；
+- **`vm`（三个字段）不能先走四字段的解析器**：那会答 `!NumberFormatException` 并且把运行值
+  清成空，后面每一步都跟着答 NPE。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
