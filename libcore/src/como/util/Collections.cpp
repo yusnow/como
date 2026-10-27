@@ -259,6 +259,232 @@ ECode Collections::BinarySearch(
     return NOERROR;
 }
 
+ECode Collections::Fill(
+    /* [in] */ IList* list,
+    /* [in] */ IInterface* obj)
+{
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+    for (Integer i = 0;  i < size;  i++) {
+        FAIL_RETURN(list->Set(i, obj, nullptr));
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::Copy(
+    /* [in] */ IList* destination,
+    /* [in] */ IList* source)
+{
+    if ((nullptr == destination) || (nullptr == source)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer places = 0;
+    Integer things = 0;
+    FAIL_RETURN(destination->GetSize(places));
+    FAIL_RETURN(source->GetSize(things));
+    if (places < things) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    for (Integer i = 0;  i < things;  i++) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(source->Get(i, one));
+        FAIL_RETURN(destination->Set(i, one, nullptr));
+    }
+
+    return NOERROR;
+}
+
+namespace {
+
+/** The one of the two that comes first, or second, the way asked for. */
+ECode ExtremeOf(
+    /* [in] */ ICollection* c,
+    /* [in] */ IComparator* comparator,
+    /* [in] */ Boolean wantLargest,
+    /* [out] */ AutoPtr<IInterface>& result)
+{
+    AutoPtr<IIterator> it;
+    FAIL_RETURN(c->GetIterator(it));
+    if (nullptr == it.Get()) {
+        return como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    Boolean hasNext = false;
+    FAIL_RETURN(it->HasNext(hasNext));
+    if (!hasNext) {
+        return como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    AutoPtr<IInterface> candidate;
+    FAIL_RETURN(it->Next(candidate));
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(it->Next(one));
+
+        Integer order = 0;
+        FAIL_RETURN(OrderOfTwo(comparator, candidate, one, order));
+        if (wantLargest ? (order < 0) : (order > 0)) {
+            candidate = one;
+        }
+    }
+
+    result = candidate;
+    return NOERROR;
+}
+
+} // anonymous namespace
+
+ECode Collections::Min(
+    /* [in] */ ICollection* c,
+    /* [in] */ IComparator* comparator,
+    /* [out] */ AutoPtr<IInterface>& result)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    return ExtremeOf(c, comparator, false, result);
+}
+
+ECode Collections::Max(
+    /* [in] */ ICollection* c,
+    /* [in] */ IComparator* comparator,
+    /* [out] */ AutoPtr<IInterface>& result)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    return ExtremeOf(c, comparator, true, result);
+}
+
+ECode Collections::Rotate(
+    /* [in] */ IList* list,
+    /* [in] */ Integer distance)
+{
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+    if (0 == size) {
+        return NOERROR;
+    }
+
+    /**
+     * A distance wider than the list goes round it, and a negative one is
+     * going the other way: both are folded into one step forward.
+     */
+    Integer steps = distance % size;
+    if (steps < 0) {
+        steps += size;
+    }
+    if (0 == steps) {
+        return NOERROR;
+    }
+
+    /**
+     * Every place is taken once and what stood there is carried to the place
+     * that many on, the way java turns a list round: the places fall into
+     * rings, and a ring is walked until it comes back to where it started.
+     */
+    for (Integer start = 0, moved = 0;  moved != size;  start++) {
+        AutoPtr<IInterface> carried;
+        FAIL_RETURN(list->Get(start, carried));
+
+        Integer at = start;
+        do {
+            at += steps;
+            if (at >= size) {
+                at -= size;
+            }
+            AutoPtr<IInterface> displaced;
+            FAIL_RETURN(list->Set(at, carried, &displaced));
+            carried = displaced;
+            moved++;
+        } while (at != start);
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::Frequency(
+    /* [in] */ ICollection* c,
+    /* [in] */ IInterface* obj,
+    /* [out] */ Integer& count)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    count = 0;
+    AutoPtr<IIterator> it;
+    FAIL_RETURN(c->GetIterator(it));
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(it->Next(one));
+        if (Object::Equals(obj, one.Get())) {
+            count++;
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::Disjoint(
+    /* [in] */ ICollection* c1,
+    /* [in] */ ICollection* c2,
+    /* [out] */ Boolean& result)
+{
+    if ((nullptr == c1) || (nullptr == c2)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    result = true;
+
+    Integer first = 0;
+    Integer second = 0;
+    FAIL_RETURN(c1->GetSize(first));
+    FAIL_RETURN(c2->GetSize(second));
+    if ((0 == first) || (0 == second)) {
+        return NOERROR;
+    }
+
+    /** The smaller of the two is walked and the larger asked about, as in java. */
+    ICollection* walked = c1;
+    ICollection* asked = c2;
+    if (first > second) {
+        walked = c2;
+        asked = c1;
+    }
+
+    AutoPtr<IIterator> it;
+    FAIL_RETURN(walked->GetIterator(it));
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(it->Next(one));
+
+        Boolean held = false;
+        FAIL_RETURN(asked->Contains(one, held));
+        if (held) {
+            result = false;
+            return NOERROR;
+        }
+    }
+
+    return NOERROR;
+}
+
 AutoPtr<ISet> Collections::CreateUnmodifiableSet(
     /* [in] */ ISet* set)
 {

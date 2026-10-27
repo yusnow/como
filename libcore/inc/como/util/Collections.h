@@ -998,6 +998,69 @@ public:
         /* [in] */ IComparator* comparator,
         /* [out] */ Integer& index);
 
+    /**
+     * Puts the same object in every place the list has. A list that will not
+     * have its places written in answers whatever it answers, and the places
+     * before the refusal keep what was put in them.
+     */
+    static ECode Fill(
+        /* [in] */ IList* list,
+        /* [in] */ IInterface* obj);
+
+    /**
+     * Puts what the source list holds into the places of the destination,
+     * from the first place on, leaving the rest of the destination alone.
+     *
+     * A destination that holds fewer than the source is refused with
+     * E_INDEX_OUT_OF_BOUNDS_EXCEPTION and keeps everything it held.
+     */
+    static ECode Copy(
+        /* [in] */ IList* destination,
+        /* [in] */ IList* source);
+
+    /**
+     * Answers the smallest and the largest of what the collection holds, the
+     * comparator saying which is which, or the collection's own ordering when
+     * none is given. An empty collection answers
+     * como::util::E_NO_SUCH_ELEMENT_EXCEPTION.
+     */
+    static ECode Min(
+        /* [in] */ ICollection* c,
+        /* [in] */ IComparator* comparator,
+        /* [out] */ AutoPtr<IInterface>& result);
+
+    static ECode Max(
+        /* [in] */ ICollection* c,
+        /* [in] */ IComparator* comparator,
+        /* [out] */ AutoPtr<IInterface>& result);
+
+    /**
+     * Turns what the list holds round by that many places, to the right for a
+     * positive distance and to the left for a negative one; a distance wider
+     * than the list goes round it, and nothing is turned round for 0.
+     */
+    static ECode Rotate(
+        /* [in] */ IList* list,
+        /* [in] */ Integer distance);
+
+    /**
+     * Answers how many of the things the collection holds are equal to the
+     * given one, the one that is not there counted as equal to itself.
+     */
+    static ECode Frequency(
+        /* [in] */ ICollection* c,
+        /* [in] */ IInterface* obj,
+        /* [out] */ Integer& count);
+
+    /**
+     * Tells whether the two collections have nothing in common, which is what
+     * an empty one of them makes true.
+     */
+    static ECode Disjoint(
+        /* [in] */ ICollection* c1,
+        /* [in] */ ICollection* c2,
+        /* [out] */ Boolean& result);
+
     static AutoPtr<ISet> CreateUnmodifiableSet(
         /* [in] */ ISet* set);
 

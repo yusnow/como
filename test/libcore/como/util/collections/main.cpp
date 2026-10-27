@@ -1026,6 +1026,142 @@ TEST(CollectionsTest, SearchingAListThatIsNotThereOrHoldsLittle)
     EXPECT_EQ(-2, at);
 }
 
+
+//---- Filling, copying, the smallest and the largest, turning round and counting ----
+
+TEST(CollectionsTest, FillingAListPutsTheSameThingInEveryPlace)
+{
+    // What java answers to the same runs (jprobe/CU79.java).
+    AutoPtr<IList> list = NumberedList({1, 2, 3});
+    EXPECT_EQ(NOERROR, Collections::Fill(list, CoreUtils::Box(9)));
+    EXPECT_EQ((std::vector<Integer>{9, 9, 9}), NumbersIn(list));
+
+    AutoPtr<IList> none = NewList();
+    EXPECT_EQ(NOERROR, Collections::Fill(none, CoreUtils::Box(9)));
+    EXPECT_TRUE(NumbersIn(none).empty());
+
+    Array<IInterface*> array(3);
+    array.Set(0, CoreUtils::Box(1));
+    array.Set(1, CoreUtils::Box(2));
+    array.Set(2, CoreUtils::Box(3));
+    AutoPtr<IList> view;
+    EXPECT_EQ(NOERROR, Arrays::AsList(array, &view));
+    EXPECT_EQ(NOERROR, Collections::Fill(view, CoreUtils::Box(7)));
+    for (Long i = 0;  i < array.GetLength();  i++) {
+        Integer one = 0;
+        IInteger::Probe(array[i])->GetValue(one);
+        EXPECT_EQ(7, one);
+    }
+}
+
+TEST(CollectionsTest, CopyingOneListIntoAnotherLeavesTheRestAlone)
+{
+    AutoPtr<IList> destination = NumberedList({0, 0, 0, 0});
+    AutoPtr<IList> source = NumberedList({5, 6});
+    EXPECT_EQ(NOERROR, Collections::Copy(destination, source));
+    EXPECT_EQ((std::vector<Integer>{5, 6, 0, 0}), NumbersIn(destination));
+    EXPECT_EQ((std::vector<Integer>{5, 6}), NumbersIn(source));
+
+    AutoPtr<IList> exact = NumberedList({0, 0});
+    EXPECT_EQ(NOERROR, Collections::Copy(exact, source));
+    EXPECT_EQ((std::vector<Integer>{5, 6}), NumbersIn(exact));
+
+    AutoPtr<IList> tooShort = NumberedList({0});
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            Collections::Copy(tooShort, source));
+    EXPECT_EQ((std::vector<Integer>{0}), NumbersIn(tooShort));
+
+    AutoPtr<IList> itself = NumberedList({1, 2, 3});
+    EXPECT_EQ(NOERROR, Collections::Copy(itself, itself));
+    EXPECT_EQ((std::vector<Integer>{1, 2, 3}), NumbersIn(itself));
+}
+
+TEST(CollectionsTest, TheSmallestAndTheLargestOfWhatACollectionHolds)
+{
+    AutoPtr<IList> list = NumberedList({3, 1, 2});
+    AutoPtr<ICollection> collection = ICollection::Probe(list.Get());
+
+    AutoPtr<IInterface> smallest;
+    AutoPtr<IInterface> largest;
+    EXPECT_EQ(NOERROR, Collections::Min(collection, nullptr, smallest));
+    EXPECT_EQ(NOERROR, Collections::Max(collection, nullptr, largest));
+    Integer value = 0;
+    IInteger::Probe(smallest)->GetValue(value);
+    EXPECT_EQ(1, value);
+    IInteger::Probe(largest)->GetValue(value);
+    EXPECT_EQ(3, value);
+
+    EXPECT_EQ(NOERROR, Collections::Min(collection, Collections::ReverseOrder(), smallest));
+    EXPECT_EQ(NOERROR, Collections::Max(collection, Collections::ReverseOrder(), largest));
+    IInteger::Probe(smallest)->GetValue(value);
+    EXPECT_EQ(3, value);
+    IInteger::Probe(largest)->GetValue(value);
+    EXPECT_EQ(1, value);
+
+    AutoPtr<ICollection> none = ICollection::Probe(NewList().Get());
+    AutoPtr<IInterface> nothing;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            Collections::Min(none, nullptr, nothing));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION,
+            Collections::Max(none, nullptr, nothing));
+}
+
+TEST(CollectionsTest, TurningAListRoundByThatManyPlaces)
+{
+    AutoPtr<IList> list = NumberedList({1, 2, 3, 4});
+
+    EXPECT_EQ(NOERROR, Collections::Rotate(list, 1));
+    EXPECT_EQ((std::vector<Integer>{4, 1, 2, 3}), NumbersIn(list));
+    EXPECT_EQ(NOERROR, Collections::Rotate(list, -1));
+    EXPECT_EQ((std::vector<Integer>{1, 2, 3, 4}), NumbersIn(list));
+    EXPECT_EQ(NOERROR, Collections::Rotate(list, 6));
+    EXPECT_EQ((std::vector<Integer>{3, 4, 1, 2}), NumbersIn(list));
+    EXPECT_EQ(NOERROR, Collections::Rotate(list, -9));
+    EXPECT_EQ((std::vector<Integer>{4, 1, 2, 3}), NumbersIn(list));
+    EXPECT_EQ(NOERROR, Collections::Rotate(list, 0));
+    EXPECT_EQ((std::vector<Integer>{4, 1, 2, 3}), NumbersIn(list));
+
+    AutoPtr<IList> none = NewList();
+    EXPECT_EQ(NOERROR, Collections::Rotate(none, 3));
+    EXPECT_TRUE(NumbersIn(none).empty());
+}
+
+TEST(CollectionsTest, HowManyOfThemAreThatOneAndWhetherTheTwoShareAny)
+{
+    AutoPtr<IList> list = NumberedList({1, 2, 2, 3, 2});
+    Integer count = -1;
+    EXPECT_EQ(NOERROR, Collections::Frequency(ICollection::Probe(list.Get()),
+            CoreUtils::Box(2), count));
+    EXPECT_EQ(3, count);
+    EXPECT_EQ(NOERROR, Collections::Frequency(ICollection::Probe(list.Get()),
+            CoreUtils::Box(9), count));
+    EXPECT_EQ(0, count);
+
+    AutoPtr<IList> withNothing = NewList();
+    Boolean changed = false;
+    withNothing->Add(CoreUtils::Box(1), &changed);
+    withNothing->Add(nullptr, &changed);
+    withNothing->Add(CoreUtils::Box(1), &changed);
+    EXPECT_EQ(NOERROR, Collections::Frequency(ICollection::Probe(withNothing.Get()),
+            nullptr, count));
+    EXPECT_EQ(1, count);
+
+    // The two lists of the java probe: {1,2} against {3,4} share nothing,
+    // {1,2} against {2,3} share 2.
+    Boolean apart = false;
+    AutoPtr<IList> other = NumberedList({3, 4});
+    AutoPtr<IList> few = NumberedList({1, 2});
+    EXPECT_EQ(NOERROR, Collections::Disjoint(ICollection::Probe(few.Get()),
+            ICollection::Probe(other.Get()), apart));
+    EXPECT_TRUE(apart);
+    EXPECT_EQ(NOERROR, Collections::Disjoint(ICollection::Probe(few.Get()),
+            ICollection::Probe(NumberedList({2, 3}).Get()), apart));
+    EXPECT_FALSE(apart);
+    EXPECT_EQ(NOERROR, Collections::Disjoint(ICollection::Probe(NewList().Get()),
+            ICollection::Probe(other.Get()), apart));
+    EXPECT_TRUE(apart);
+}
+
 //---- What java answers to a scripted run over a list that cannot be changed ----
 
 using como::util::CLinkedList;
