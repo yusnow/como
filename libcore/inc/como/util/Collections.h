@@ -30,6 +30,7 @@
 #include "como.util.IIterator.h"
 #include "como.util.IList.h"
 #include "como.util.IMap.h"
+#include "como.util.IRandom.h"
 #include "como.util.IRandomAccess.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
@@ -1070,6 +1071,16 @@ public:
         /* [in] */ ICollection* c,
         /* [in] */ Array<IInterface*>& values,
         /* [out] */ Boolean* changed);
+
+    /**
+     * Puts what the list holds in another order, the way java does it: every
+     * place from the last one down is swapped with one of the places up to it,
+     * the random object saying which. Two runs with random objects made of the
+     * same seed go the same way, which is what makes this testable.
+     */
+    static ECode Shuffle(
+        /* [in] */ IList* list,
+        /* [in] */ IRandom* rnd);
 
     /**
      * Puts the new value in every place the old one stood, answering whether

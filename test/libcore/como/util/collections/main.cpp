@@ -22,6 +22,8 @@
 #include "como.core.ICharSequence.h"
 #include "como.core.IInteger.h"
 #include "como.core.ISynchronize.h"
+#include "como.util.CRandom.h"
+#include "como.util.IRandom.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.CTreeMap.h"
@@ -1404,6 +1406,94 @@ TEST(CollectionsTest, WhereAPartOfAListStands)
     EXPECT_EQ(-1, at);
     EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, NewList().Get(), at));
     EXPECT_EQ(5, at);
+}
+
+
+//---- Shuffling a list ----
+
+using como::util::CRandom;
+using como::util::IID_IRandom;
+using como::util::IRandom;
+
+static AutoPtr<IRandom> RandomSeeded(
+    /* [in] */ Long seed)
+{
+    AutoPtr<IRandom> rnd;
+    CRandom::New(seed, IID_IRandom, (IInterface**)&rnd);
+    return rnd;
+}
+
+TEST(CollectionsTest, ShufflingTheSameWayTheSameSeedDoes)
+{
+    // What java answers to the same runs (jprobe/SH82.java): the same seed and
+    // the same list, shuffled once more here.
+    struct AShuffledList {
+        Integer seed;
+        Integer length;
+        Integer places[10];
+    };
+    const AShuffledList truth[] = {
+        {42, 1, {1}},
+        {42, 2, {1, 2}},
+        {42, 3, {2, 1, 3}},
+        {42, 4, {4, 2, 1, 3}},
+        {42, 5, {2, 3, 4, 5, 1}},
+        {42, 6, {2, 1, 5, 6, 4, 3}},
+        {0, 3, {3, 2, 1}},
+        {0, 4, {4, 1, 2, 3}},
+        {0, 5, {5, 3, 2, 4, 1}},
+        {0, 6, {5, 2, 3, 6, 4, 1}},
+        {7, 3, {1, 3, 2}},
+        {7, 4, {1, 2, 4, 3}},
+        {7, 5, {5, 4, 1, 3, 2}},
+        {7, 6, {4, 1, 2, 3, 6, 5}},
+        {123, 10, {7, 9, 2, 5, 10, 4, 1, 8, 6, 3}},
+    };
+
+    for (const AShuffledList& one : truth) {
+        AutoPtr<IList> list = NewList();
+        for (Integer i = 1;  i <= one.length;  i++) {
+            list->Add(CoreUtils::Box(i));
+        }
+        AutoPtr<IRandom> rnd = RandomSeeded(one.seed);
+        EXPECT_EQ(NOERROR, Collections::Shuffle(list, rnd))
+                << "seed " << one.seed << " length " << one.length;
+
+        std::vector<Integer> got = NumbersIn(list);
+        std::vector<Integer> expected;
+        for (Integer i = 0;  i < one.length;  i++) {
+            expected.push_back(one.places[i]);
+        }
+        EXPECT_EQ(expected, got) << "seed " << one.seed << " length " << one.length;
+    }
+}
+
+TEST(CollectionsTest, ShufflingTwiceWithTheSameRandomGoesOnFromThere)
+{
+    // java: the same Random shuffled through twice answers 1,3,4,5,2.
+    AutoPtr<IList> list = NewList();
+    for (Integer i = 1;  i <= 5;  i++) {
+        list->Add(CoreUtils::Box(i));
+    }
+    AutoPtr<IRandom> rnd = RandomSeeded(42);
+    EXPECT_EQ(NOERROR, Collections::Shuffle(list, rnd));
+    EXPECT_EQ(NOERROR, Collections::Shuffle(list, rnd));
+    EXPECT_EQ((std::vector<Integer>{1, 3, 4, 5, 2}), NumbersIn(list));
+}
+
+TEST(CollectionsTest, ShufflingNothingOrWithoutARandom)
+{
+    AutoPtr<IList> list = NumberedList({1, 2, 3});
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, Collections::Shuffle(nullptr, RandomSeeded(1)));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, Collections::Shuffle(list, nullptr));
+
+    AutoPtr<IList> none = NewList();
+    EXPECT_EQ(NOERROR, Collections::Shuffle(none, RandomSeeded(1)));
+    EXPECT_TRUE(NumbersIn(none).empty());
+
+    AutoPtr<IList> one = NumberedList({7});
+    EXPECT_EQ(NOERROR, Collections::Shuffle(one, RandomSeeded(1)));
+    EXPECT_EQ((std::vector<Integer>{7}), NumbersIn(one));
 }
 
 //---- What java answers to a scripted run over a list that cannot be changed ----

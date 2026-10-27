@@ -512,6 +512,31 @@ ECode Collections::AddAll(
     return NOERROR;
 }
 
+ECode Collections::Shuffle(
+    /* [in] */ IList* list,
+    /* [in] */ IRandom* rnd)
+{
+    if ((nullptr == list) || (nullptr == rnd)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+
+    /**
+     * The last place is swapped with one of the places up to it, then the one
+     * before it, and so on - java's own walk for a list that can be reached by
+     * place, which is how a list made of an array is reached.
+     */
+    for (Integer i = size;  i > 1;  i--) {
+        Integer at = 0;
+        FAIL_RETURN(rnd->NextInteger(i, at));
+        FAIL_RETURN(Swap(list, i - 1, at));
+    }
+
+    return NOERROR;
+}
+
 ECode Collections::ReplaceAll(
     /* [in] */ IList* list,
     /* [in] */ IInterface* oldValue,
