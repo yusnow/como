@@ -255,3 +255,295 @@ TEST(SimpleEntryTest, TestTheValueMayBeMadeIntoNothing)
     AutoPtr<IMapEntry> immutable = NewSimpleImmutableEntry(1, 10);
     EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, immutable->SetValue(nullptr));
 }
+
+//---- What java answers to a scripted run over an entry ----
+
+using como::util::CHashMap;
+using como::util::CSimpleEntry;
+using como::util::CSimpleImmutableEntry;
+using como::util::IID_IMapEntry;
+using como::util::IIterator;
+using como::util::IMap;
+using como::util::IMapEntry;
+using como::util::ISet;
+
+/** The name java gives to what a call was refused with. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_UNSUPPORTED_OPERATION_EXCEPTION) {
+        return String("UnsupportedOperationException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendAnswer(
+    /* [in, out] */ String& out,
+    /* [in] */ const String& answer)
+{
+    if (out.GetLength() > 0) {
+        out += String("|");
+    }
+    out += answer;
+}
+
+static void AppendDone(
+    /* [in, out] */ String& out)
+{
+    AppendAnswer(out, String("-"));
+}
+
+/** What one thing says of itself, or ~ when there is none. */
+static String TextOf(
+    /* [in] */ IInterface* obj)
+{
+    return (nullptr == obj) ? String("~") : Object::ToString(obj);
+}
+
+static void AppendOne(
+    /* [in, out] */ String& out,
+    /* [in] */ ECode ec,
+    /* [in] */ IInterface* obj)
+{
+    if (FAILED(ec)) {
+        AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+    }
+    else {
+        AppendAnswer(out, TextOf(obj));
+    }
+}
+
+static AutoPtr<IInterface> BoxedIn(
+    /* [in] */ const String& token)
+{
+    if (token.Equals("~")) {
+        return nullptr;
+    }
+    return CoreUtils::Box(atoi(token.string()));
+}
+
+/** What comes before and after the comma of a `k,v` step. */
+static String After(
+    /* [in] */ const String& text,
+    /* [in] */ Integer comma)
+{
+    return text.Substring(comma + 1, text.GetLength());
+}
+
+/**
+ * One scripted run over an entry, answered the way the java probe answers it.
+ */
+static String AskOfAnEntry(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IMapEntry> entry;
+    AutoPtr<IMap> map;
+    AutoPtr<IIterator> entries;
+    String out;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("n") || op.Equals("ni")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> key = BoxedIn(rest.Substring(0, comma));
+            AutoPtr<IInterface> value = BoxedIn(After(rest, comma));
+            entry = nullptr;
+            ECode ec = op.Equals("n")
+                    ? CSimpleEntry::New(key, value, IID_IMapEntry, (IInterface**)&entry)
+                    : CSimpleImmutableEntry::New(key, value, IID_IMapEntry, (IInterface**)&entry);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+            continue;
+        }
+        if (op.Equals("hm")) {
+            map = nullptr;
+            entries = nullptr;
+            ECode ec = CHashMap::New(IID_IMap, (IInterface**)&map);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+                continue;
+            }
+            Integer at = 0;
+            while (at < rest.GetLength()) {
+                Integer first = rest.IndexOf(",", at);
+                if (first < 0) {
+                    break;
+                }
+                Integer second = rest.IndexOf(",", first + 1);
+                if (second < 0) {
+                    second = rest.GetLength();
+                }
+                AutoPtr<IInterface> key = BoxedIn(rest.Substring(at, first));
+                AutoPtr<IInterface> value = BoxedIn(rest.Substring(first + 1, second));
+                map->Put(key, value);
+                at = second + 1;
+            }
+            AppendDone(out);
+            continue;
+        }
+        if (op.Equals("es")) {
+            entries = nullptr;
+            AutoPtr<ISet> set;
+            ECode ec = map->GetEntrySet(set);
+            if (FAILED(ec) || (nullptr == set.Get())) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+                continue;
+            }
+            ec = set->GetIterator(entries);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+            continue;
+        }
+        if (op.Equals("en")) {
+            AutoPtr<IInterface> one;
+            ECode ec = entries->Next(one);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+                continue;
+            }
+            entry = IMapEntry::Probe(one);
+            AppendDone(out);
+            continue;
+        }
+        if (op.Equals("get")) {
+            AutoPtr<IInterface> value;
+            ECode ec = map->Get(BoxedIn(rest), value);
+            AppendOne(out, ec, value.Get());
+            continue;
+        }
+
+        if (nullptr == entry.Get()) {
+            AppendAnswer(out, String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("ncopy")) {
+            IMapEntry* was = entry.Get();
+            AutoPtr<IMapEntry> copy;
+            ECode ec = CSimpleEntry::New(was, IID_IMapEntry, (IInterface**)&copy);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String("-"));
+            if (SUCCEEDED(ec)) {
+                entry = copy;
+            }
+        }
+        else if (op.Equals("gk")) {
+            AutoPtr<IInterface> key;
+            ECode ec = entry->GetKey(key);
+            AppendOne(out, ec, key.Get());
+        }
+        else if (op.Equals("gv")) {
+            AutoPtr<IInterface> value;
+            ECode ec = entry->GetValue(value);
+            AppendOne(out, ec, value.Get());
+        }
+        else if (op.Equals("str")) {
+            String text;
+            ECode ec = IObject::Probe(entry.Get())->ToString(text);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec) : text);
+        }
+        else if (op.Equals("hc")) {
+            Long hash = 0;
+            ECode ec = entry->GetHashCode(hash);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%lld", hash));
+        }
+        else if (op.Equals("sv")) {
+            IInterface* prev = nullptr;
+            ECode ec = entry->SetValue(BoxedIn(rest), &prev);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendAnswer(out, TextOf(prev));
+            }
+            if (nullptr != prev) {
+                prev->Release();
+            }
+        }
+        else if (op.Equals("eq") || op.Equals("eqi")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> key = BoxedIn(rest.Substring(0, comma));
+            AutoPtr<IInterface> value = BoxedIn(After(rest, comma));
+            AutoPtr<IMapEntry> other;
+            ECode ec = op.Equals("eq")
+                    ? CSimpleEntry::New(key, value, IID_IMapEntry, (IInterface**)&other)
+                    : CSimpleImmutableEntry::New(key, value, IID_IMapEntry, (IInterface**)&other);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+                continue;
+            }
+            Boolean isEqual = false;
+            ec = entry->Equals(other, isEqual);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (isEqual ? String("true") : String("false")));
+        }
+        else if (op.Equals("eqn")) {
+            Boolean isEqual = false;
+            ECode ec = entry->Equals(CoreUtils::Box(1), isEqual);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (isEqual ? String("true") : String("false")));
+        }
+        else {
+            AppendAnswer(out, String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfAnEntry {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAnEntry JAVA_ANSWERED_OF_AN_ENTRY[] = {
+    { "n:1,2;gk;gv;str;hc", "-|1|2|1=2|3" },
+    { "n:1,2;sv:3;gv;str;hc", "-|2|3|1=3|2" },
+    { "ni:1,2;gk;gv;str;hc", "-|1|2|1=2|3" },
+    { "ni:1,2;sv:3;gv;str;hc", "-|!UnsupportedOperationException|2|1=2|3" },
+    { "n:1,2;eq:1,2;eq:1,3;eqi:1,2;eqn", "-|true|false|true|false" },
+    { "ni:1,2;eq:1,2;eqi:1,2;eqn", "-|true|true|false" },
+    { "n:1,2;eq:2,1", "-|false" },
+    { "n:~,~;gk;gv;str;hc;eq:~,~", "-|~|~|null=null|0|true" },
+    { "n:1,2;ncopy;gk;gv;str;eq:1,2", "-|-|1|2|1=2|true" },
+    { "n:3,4;sv:~;gv;str;hc", "-|4|~|3=null|3" },
+    { "ni:~,~;gk;gv;str;hc", "-|~|~|null=null|0" },
+    { "hm:1,2,3,4;get:1;get:3", "-|2|4" },
+    { "hm:1,2;es;en;gk;gv;str;sv:9;get:1", "-|-|-|1|2|1=2|2|9" },
+    { "hm:1,2;es;en;sv:9;str;hc", "-|-|-|2|1=9|8" },
+    { "hm:1,2,3,4;es;en;en;gk;gv", "-|-|-|-|3|4" },
+    { "n:5,6;hc;ni:5,6;hc", "-|3|-|3" },
+    { "n:-1,0;hc;str", "-|-1|-1=0" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_AN_ENTRY \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_AN_ENTRY) / sizeof(JAVA_ANSWERED_OF_AN_ENTRY[0])))
+
+TEST(SimpleEntryTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_AN_ENTRY;  i++) {
+        String got = AskOfAnEntry(JAVA_ANSWERED_OF_AN_ENTRY[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_AN_ENTRY[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_AN_ENTRY[i].spec;
+    }
+}
