@@ -5676,3 +5676,213 @@ TEST(LinkedHashMapTest, TheEldestIsLetGoOfWhenTheTableSaysTo)
     EXPECT_EQ(NOERROR, map->Get(BoxInt(3), value));
     EXPECT_EQ(33, UnboxInt(value));
 }
+
+//---- What java answers to a scripted run over a map that keeps the last read last ----
+
+using como::util::IIterator;
+using como::util::IMap;
+using como::util::ISet;
+
+/** The keys of the map in the order it walks them, as `1,2,3`. */
+static String KeysInOrderOf(
+    /* [in] */ IMap* map)
+{
+    AutoPtr<ISet> keys;
+    if (FAILED(map->GetKeySet(keys)) || (nullptr == keys.Get())) {
+        return String("?");
+    }
+
+    AutoPtr<IIterator> it;
+    if (FAILED(keys->GetIterator(it)) || (nullptr == it.Get())) {
+        return String("?");
+    }
+
+    String seen("");
+    Boolean more = false;
+    while (it->HasNext(more), more) {
+        AutoPtr<IInterface> one;
+        if (FAILED(it->Next(one))) {
+            return String("?");
+        }
+        if (seen.GetLength() > 0) {
+            seen += String(",");
+        }
+        seen += Object::ToString(one);
+    }
+
+    return (seen.GetLength() == 0) ? String("-") : seen;
+}
+
+/**
+ * One scripted run over a map, answered the way the java probe answers it.
+ */
+static String AskOfAMapThatKeepsTheLastReadLast(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IMap> map;
+    String out;
+
+    auto answer = [&out](const String& one) {
+        if (out.GetLength() > 0) {
+            out += String("|");
+        }
+        out += one;
+    };
+    auto refusal = [&answer](ECode ec) {
+        if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+            answer(String("!NullPointerException"));
+        }
+        else {
+            answer(String::Format("!%d", ec));
+        }
+    };
+    auto outcome = [&answer, &refusal](ECode ec) {
+        if (FAILED(ec)) {
+            refusal(ec);
+        }
+        else {
+            answer(String("-"));
+        }
+    };
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("m") || op.Equals("p")) {
+            map = nullptr;
+            ECode ec = op.Equals("m")
+                    ? CLinkedHashMap::New(16, 0.75f, true, IID_IMap, (IInterface**)&map)
+                    : CLinkedHashMap::New(IID_IMap, (IInterface**)&map);
+            outcome(ec);
+            continue;
+        }
+
+        if (nullptr == map.Get()) {
+            answer(String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("ord")) {
+            answer(KeysInOrderOf(map));
+            continue;
+        }
+
+        if (op.Equals("mp")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> key = CoreUtils::Box(atoi(rest.Substring(0, comma).string()));
+            AutoPtr<IInterface> value =
+                    CoreUtils::Box(atoi(rest.Substring(comma + 1, rest.GetLength()).string()));
+            AutoPtr<IInterface> prev;
+            ECode ec = map->Put(key, value, &prev);
+            outcome(ec);
+            continue;
+        }
+
+        AutoPtr<IInterface> key = rest.Equals("~") ? nullptr
+                                                   : CoreUtils::Box(atoi(rest.string()));
+        if (op.Equals("pia")) {
+            Integer comma = rest.IndexOf(",");
+            AutoPtr<IInterface> theKey = CoreUtils::Box(atoi(rest.Substring(0, comma).string()));
+            AutoPtr<IInterface> value =
+                    CoreUtils::Box(atoi(rest.Substring(comma + 1, rest.GetLength()).string()));
+            AutoPtr<IInterface> prev;
+            ECode ec = map->PutIfAbsent(theKey, value, &prev);
+            if (FAILED(ec)) {
+                refusal(ec);
+            }
+            else {
+                answer((nullptr == prev.Get()) ? String("~") : Object::ToString(prev));
+            }
+        }
+        else if (op.Equals("get")) {
+            AutoPtr<IInterface> value;
+            ECode ec = map->Get(key, value);
+            if (FAILED(ec)) {
+                refusal(ec);
+            }
+            else {
+                answer((nullptr == value.Get()) ? String("~") : Object::ToString(value));
+            }
+        }
+        else if (op.Equals("ck") || op.Equals("cv")) {
+            Boolean held = false;
+            ECode ec = op.Equals("ck") ? map->ContainsKey(key, held)
+                                       : map->ContainsValue(key, held);
+            if (FAILED(ec)) {
+                refusal(ec);
+            }
+            else {
+                answer(held ? String("true") : String("false"));
+            }
+        }
+        else if (op.Equals("rm")) {
+            AutoPtr<IInterface> prev;
+            ECode ec = map->Remove(key, &prev);
+            if (FAILED(ec)) {
+                refusal(ec);
+            }
+            else {
+                answer((nullptr == prev.Get()) ? String("~") : Object::ToString(prev));
+            }
+        }
+        else {
+            answer(String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfAMapThatKeepsTheLastReadLast {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfAMapThatKeepsTheLastReadLast
+        JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[] = {
+    { "m;ord", "-|-" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;ord", "-|-|-|-|1,2,3" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;get:1;ord;get:2;ord", "-|-|-|-|10|2,3,1|20|3,1,2" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;get:9;ord;get:2;ord", "-|-|-|-|~|1,2,3|20|1,3,2" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;pia:2,99;ord", "-|-|-|-|20|1,3,2" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;pia:7,70;ord", "-|-|-|-|~|1,2,3,7" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;mp:3,31;ord;mp:1,11;ord", "-|-|-|-|-|1,2,3|-|2,3,1" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;ck:1;ord;cv:10;ord", "-|-|-|-|true|1,2,3|true|1,2,3" },
+    { "m;mp:1,10;mp:2,20;mp:3,30;rm:3;ord;mp:3,30;ord", "-|-|-|-|30|1,2|-|1,2,3" },
+    { "m;mp:1,10;rm:9;ord", "-|-|~|1" },
+    { "m;mp:1,10;get:1;get:1;ord", "-|-|10|10|1" },
+    { "p;mp:1,10;mp:2,20;mp:3,30;get:1;mp:3,31;ord", "-|-|-|-|10|-|1,2,3" },
+    { "m;mp:1,10;mp:2,20;get:2;mp:3,30;get:1;ord;get:3;ord", "-|-|-|20|-|10|2,3,1|30|2,1,3" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST) / \
+               sizeof(JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[0])))
+
+TEST(LinkedHashMapTest, WhatJavaAnswersToEachOfTheseRunsInAccessOrder)
+{
+    for (Integer i = 0;
+            i < HOW_MANY_JAVA_ANSWERS_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST;  i++) {
+        String got = AskOfAMapThatKeepsTheLastReadLast(
+                JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[i].spec);
+        EXPECT_STREQ(
+                JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[i].answers, got.string())
+                << "the run: "
+                << JAVA_ANSWERED_OF_A_MAP_THAT_KEEPS_THE_LAST_READ_LAST[i].spec;
+    }
+}
