@@ -1737,6 +1737,38 @@ Objects.checkFromIndexSize(1, 0, Integer.MIN_VALUE)   java: IndexOutOfBoundsExce
 两个数哈希时第二个不参与、把「没有」的哈希答成 1、`toString` 对「没有」答空串、`toString(o, d)` 不理 d、
 比较器为空也照调（段错误）、`requireNonNull(o, message)` 不拒。
 
+### 5.38 装箱的窄化用了 C++ 的强转（已修，2026-10-27）
+
+补 `CDouble` / `CFloat` 的真值表时撞出来的。四个窄化方法都是直接强转：
+
+```c
+// libcore/src/como/core/CDouble.cpp
+ECode CDouble::IntegerValue(Integer& value)
+{
+    value = static_cast<Integer>(mValue);   // 装不下时 C++ 不保证任何结果
+}
+ECode CDouble::ShortValue(Short& value)
+{
+    value = mValue;                         // 连 static_cast 都省了
+}
+```
+
+实测（x86）：`1.797e308` 与 `Infinity` 的 `intValue` 答 `-2147483648`、`longValue` 答
+`-9223372036854775808`、`byteValue`/`shortValue` 答 0；`NaN` 也一样。java 的规矩在
+JLS 5.1.3：**不是数的答 0，装不下的答该种数的 MAX / MIN**，其余向零取整；而
+`byte` / `short` 是**先按 int 转换再截断**，所以 `(byte)1.797e308` 是 `-1`（`int` 饱和到
+`0x7fffffff` 再截断出一个 `0xff`），不是 0。真值表里红的正是 7 行：`1.797e308`、
+`Infinity`、`-Infinity`、三种 `NaN`、`2^53`、`2^53+2`。
+
+改法：两个文件各加一对文件内 helper `NarrowToInteger94` / `NarrowToLong94`（NaN → 0、
+两端饱和、其余强转），`ByteValue`/`ShortValue` 走整数那一个再截断。float 那一份同理
+（float 先提到 double 再判，值不丢）。
+
+变异 10 组全部转红（`/home/xilong/tmp/mut_94.py`）。**一组是等价变异**：把 int 的
+**下界**那一句摘掉在本机看不出差别 —— x86 的 `cvttsd2si` 对负数越界本来就给 `MIN`，
+与 java 的饱和同值。这一句留着是因为别的机器上不保证（与第六十三、六十四批
+「无符号相加改有符号」那组同一个道理）。
+
 ### 5.37 例外值的两问答了「办成了」却一个字都没写（已修，2026-10-27）
 
 补 `FloatingDecimal` 的「写出去的数字面」那张真值表时撞出来的。对正负无穷与 `NaN`
@@ -4196,6 +4228,49 @@ c  decimalDigitsExact
    `CStringBuilder` 的生成头（它只在 `system/entrypoint` 与各测试自己的生成目录里）。
    少的那一列在 java 侧 483 行里与 `toJavaFormatString` **逐字相同**
    （`toJavaFormatString` 本身就是 `appendTo` 再取文本），所以不影响判断。
+
+### 6.52 double 与 float 两个盒子对 java 的逐条对照（2026-10-27，41 + 32 行）
+
+`testDouble` 19 → 20 例、`testFloat` 19 → 21 例。这两个目录原有 19 例各自是手写断言，
+没有真值表；这一批把「值」与「成对的值」两面都问了一遍。
+
+真值机是本机 JDK 17（`java.lang.Double` / `java.lang.Float`，探针
+`/home/xilong/tmp/jprobe/D94.java` → `d94.txt`）。每个值问十四样：
+
+```
+t  toString                h  toHexString            n/i/f  isNaN / isInfinite / isFinite
+b  doubleToLongBits        r  doubleToRawLongBits    c  hashCode
+by/sh/i/l  byteValue / shortValue / intValue / longValue
+fl/dv      装箱的 floatValue（float 的原始位）/ doubleValue（原始位）
+eh         装箱自己的 hashCode
+```
+
+每对值问四样：`max` / `min` / `sum` 三个的原始位，与 `compare` 的次序。
+
+**值都是边角**：±0、±1、MAX/MIN、最小正规、最大次正规、最小次正规（带符号）、±inf、
+三种 NaN（规范的那个、带符号的 `fff8…`、带负载的 `7ff0000000000001`）、2^53 与 2^53+2、
+1e-300、1e300、1e21（E 记法）、1e7、1/3。成对的那些把「NaN 与谁都是 NaN」「±0 的和」
+「(+inf) + (-inf) 是 NaN」都问到了。
+
+**41 + 32 行里改后逐条相同**，改前 double 7 行、float 1 行红，都是 §5.38 那处窄化。
+钉住的 java 事实：
+
+- 装箱的窄化：`(byte)1.797e308 = -1`、`(short) = -1`、`(int) = MAX`、`(long) = MAX`；
+  `NaN` 四个一律 0；`2^53` 的 `intValue` 也饱和到 MAX；
+- `Double.hashCode` 是 `bits ^ (bits >>> 32)`（所以 `-0.0` 的是 `-2147483648`、
+  `NaN` 的是 `2146959360`）；`Float.hashCode` 就是那 32 位本身；
+- `toHexString` 写成 `0x1.0p53` / `-0x1.0p0`（负零带符号！）/ `0x1.fffffffffffffp1023`；
+- `max(NaN, x) = NaN`、`min(NaN, x) = NaN`、`sum(+inf, -inf) = NaN`、
+  `compare(-0.0, 0.0) = -1` 而 `compare(0.0, -0.0) = 1`。
+
+**一处登记下来的偏离（不是缺陷，单写一例钉住）**：`Float.toString` 对最小正规值
+（`0x00800000`）java 写九位 `1.17549435E-38`，本库写八位 `1.1754944E-38`；八位也读得回
+同一个值（java 的 `Float.parseFloat` 对 `1.1754944E-38`、`1.1754943E-38`、
+`1.17549435E-38` 三个都答 `0x00800000`）。Android 那份 `FloatingDecimal` 也写九位，
+说明这是移植里 dtoa 的差别而不是 java 版本差异。该值因此从表里拿出来，另写一例
+`TheSmallestNormalIsWrittenWithEightDigits` 断言本库现在的八位并读回来 ——
+两边任一变化都会红。**目录里已有的那张 310 个 float 的写出表逐条相同**，说明这个差别
+很窄（约三百分之一）。
 
 ## 7. 尚未迁移的原因（按大类）
 
