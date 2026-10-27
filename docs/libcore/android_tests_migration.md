@@ -3466,6 +3466,31 @@ get:k            表里这个键现在是什么
 变异六组全部转红（`/home/xilong/hd8t/tmp/mut_se.py`）：`equals` 只比键、哈希只算键、文本用冒号连、
 `setValue` 答新值、不可变的那个允许改、`GetKey` 答成值。
 
+### 6.34 ByteBuffer 的状态机与 JDK 逐条对照（2026-10-26，24 行）
+
+`testByteBufferViews` 15 → 17 例。真值机是本机 JDK 17 的 `java.nio.ByteBuffer`：探针
+`/home/xilong/hd8t/tmp/jprobe/BB76.java` → `bb76.txt`，**24 行全部进表**（另加一例专门钉住字符宽度，
+见下）。
+
+```
+al:n     造一个 n 字节的缓冲                cap pos lim rem hr   它说的那几个数
+pos:n  lim:n      设位置 / 设上限           fl rw cl mk rs       翻过来 / 回到头 / 清空 / 记号 / 回记号
+p:v  g            Put(byte) / Get()         pi gi pl gl ps gs pc gc   各类数值的写入与读出
+cp                把没读的挪到头上           dp  Duplicate         b0  回到被复制的那一个
+ro                AsReadOnlyBuffer
+```
+
+**23 行逐条相同**（`fl`/`rw`/`cl`/`mk`/`rs`、两种上限拒绝、越界读写、compact、duplicate 共享内容
+而位置各自独立、只读缓冲的拒绝都对）。**第 24 行不同，查清是契约文档写错了**（§8 第 12 条）：
+`IByteBuffer.cdl` 的 `GetChar`/`PutChar` 写着「两个字节」，而实现取的是**四个字节**、位置也前进四个。
+四个才是这一边的用法：COMO 的 `Char` 是一个码点而不是 java 的两字节单元，`AsCharBuffer` 那一边的
+`余量 / 4` 早就是既有用例钉着的（`EXPECT_EQ(remaining / 4, CapacityOf(mCharBuffer))`）。所以这一批
+**改的是文档**（四处「两个字节」改成四个、并写明为什么），另加一例把「四字节」钉住：
+`ACharTakesFourBytesHereBecauseACharIsACodePoint`。
+
+变异六组全部转红（`/home/xilong/hd8t/tmp/mut_bb.py`）：翻过来时上限取容量、回到头时不动、回到记号时
+不动、位置越过上限照样收、上限越过容量照样收、compact 之后位置不挪到剩下那些的后面。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -3822,6 +3847,17 @@ get:k            表里这个键现在是什么
    `skipDelimiters` 里 NPE；这一边 `StringTokenizer::Constructor` 一进门就答
    `E_NULL_POINTER_EXCEPTION`。两边交出来的 tokenizer 都不可用（java 那个一问就炸），
    差别只在「哪一次调用挨这一下」，所以不改实现、也不把这一问写进 §6.30 的表。
+12. **`ByteBuffer.getChar()` 这一边取四个字节，java 取两个（2026-10-26 查清，只改文档）**：
+   `libcore/cdl/como/io/IByteBuffer.cdl` 原先写着 GetChar/PutChar「取两个字节、位置前进两个」，
+   而实现（`HeapByteBuffer::GetChar`/`PutChar` → `Bits::GetChar/GetCharB/GetCharL`）取四个、
+   `NextGetIndex(4, …)`，`CheckIndex(index, 4)`。四个才是这一边的用法：`Char` 在 COMO 里是一个
+   **码点**而不是 java 的两字节 UTF-16 单元，所以「缓冲看成字符缓冲」那边每个字符也是四字节
+   （`testByteBufferViews` 既有断言 `remaining / 4 == capacity` 钉的就是这个）。实测对照：
+   4 字节里放一个 `putInt(1)`（大端是 00 00 00 01）再 `getChar()`，java 答 0（前两个字节），
+   这一边答 1（四个字节一起读，是个码点 1）。**改的是文档，不是实现**：把四处「两个字节」改成
+   四个并写明原因，另加一例 `ACharTakesFourBytesHereBecauseACharIsACodePoint` 钉住这一边的宽度。
+   凡是把 java 的 `ByteBuffer` 逐字节移植过来、又用 `getChar`/`putChar` 的地方，都要按四字节重算。
+
 
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
