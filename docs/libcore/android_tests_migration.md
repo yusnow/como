@@ -1737,6 +1737,37 @@ Objects.checkFromIndexSize(1, 0, Integer.MIN_VALUE)   java: IndexOutOfBoundsExce
 两个数哈希时第二个不参与、把「没有」的哈希答成 1、`toString` 对「没有」答空串、`toString(o, d)` 不理 d、
 比较器为空也照调（段错误）、`requireNonNull(o, message)` 不拒。
 
+### 5.39 无参造出来的 BitSet 一个字的位置都没有（已修，2026-10-27）
+
+补 BitSet 那张 34 段跑动的真值表时撞出来的。java 的无参造法是
+
+```java
+public BitSet() {
+    initWords(BITS_PER_WORD);   // 先给一个字的位置
+    sizeIsSticky = false;      // 但随时可以长大
+}
+```
+
+于是 `new BitSet().size()` 答 **64**，`new BitSet().set(0, size())` 会把 0..63 都设上。
+本库的 `BitSet::Constructor()` 只写了两句：
+
+```c
+mWordsInUse = 0;
+mSizeIsSticky = false;
+```
+
+`mWords` 一个字都不留，而 `Size()` 是 `mWords.GetLength() * 64` —— 于是答 0，
+「全设」一个都不设。真值表里红的就是那两段（`n;size;…` 与 `n;s;…`）。
+
+改法：照 java 补一句 `InitWords(BITS_PER_WORD)`（`mSizeIsSticky` 仍是 false）。
+注意 `new BitSet(0)` 与无参不是一回事：前者是「零个字的位置」，`size()` 答 0 是对的，
+本库的 `Constructor(nbits)` 本来就对。
+
+变异 9 组全部转红（`/home/xilong/tmp/mut_95.py`），其中一组就是把这次修复改回去。
+**一组第一版写错了**：往 `Intersects` 的 `return NOERROR;` 前面塞 `result = true;` 是绿的
+—— 那一处 `return` 紧跟在 `result = true;` 之后，等于什么都没改；改成「进门就答真」
+立刻红。**变异锚点落在「本来就这么写」的位置上，不转红是自然的。**
+
 ### 5.38 装箱的窄化用了 C++ 的强转（已修，2026-10-27）
 
 补 `CDouble` / `CFloat` 的真值表时撞出来的。四个窄化方法都是直接强转：
@@ -4271,6 +4302,37 @@ eh         装箱自己的 hashCode
 `TheSmallestNormalIsWrittenWithEightDigits` 断言本库现在的八位并读回来 ——
 两边任一变化都会红。**目录里已有的那张 310 个 float 的写出表逐条相同**，说明这个差别
 很窄（约三百分之一）。
+
+### 6.53 BitSet 的三十四段跑动与 java 逐条对照（2026-10-27，34 段）
+
+`testBitSet` 29 → 30 例。这个目录原有 29 例是手写断言（其中两例是更早一轮拿一次性探针
+对出来的结论），没有常驻的真值表；这一批把整套接口放进「跑动」里问：每段是
+「造出来 + 一串操作与问法」，答案逐段对齐。真值机是本机 JDK 17（`java.util.BitSet`，
+探针 `/home/xilong/tmp/jprobe/BS95.java` → `bs95.txt`）。
+
+```
+n / n:cap            两种造法                s / c / f 后面不带、带位号、带 from-to、带位号=0/1
+g:i                  某一位                  nsb / ncb / psb / pcb   四种搜索
+len / card / size / empty                     toString / toByteArray（十六进制）/ toLongArray（按字）
+h                    哈希                    and / or / xor / andnot / inter / eq  与另一张按位号造的表
+```
+
+**34 段里改后逐条相同**，改前两段红（都是 §5.39 那处）。钉住的 java 事实：
+
+- `new BitSet()` 大小 64、`new BitSet(0)` 是 0、`new BitSet(1)` 也是 64（零头算一个字）；
+  `set(64)` 之后 128；
+- `length()` 是「最高位位号 + 1」，`size()` 是「字数 × 64」——所以 `{63}` 两个都是 64，
+  `{64}` 是 65 与 128；
+- `toByteArray` 把最高的那个字节写在末尾（大端），`{63}` 答 `0000000000000080`，
+  空集合答零个字节；`toLongArray` 只到最高的非零字，`{0,64}` 答 `1,1`；
+- `hashCode` = `1234` 起、逐字 `h ^= word * (i+1)`、最后 `(h>>32) ^ h` 取低 32 位；
+  `{}` 答 1234、`{0}` 答 1235、`{0,1,2,63,64,130}` 答 -2147482405、`{0,64}` 答 1233；
+- `previousSetBit(-1)` 与 `previousClearBit(-1)` 答 -1 而**不拒绝**，`nextSetBit(-1)` 才拒绝；
+- 空集合上 `nextClearBit(0)` 答 0、`previousClearBit(0)` 答 0。
+
+**两处解释器自己的坑**（都不是实现的缺陷）：`s:0,2,4,6` 这种「一串位号」的写法要单独
+解析（第一版落进了「单个位号」那一支，`atoi("0,2,4,6")` 得 0，整族假红）；「全设」在
+java 里是 `set(0, size())`，本库没有不带参数的 `Set()`，要照着 size 写。
 
 ## 7. 尚未迁移的原因（按大类）
 
