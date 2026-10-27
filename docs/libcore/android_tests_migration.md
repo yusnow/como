@@ -4334,6 +4334,39 @@ h                    哈希                    and / or / xor / andnot / inter /
 解析（第一版落进了「单个位号」那一支，`atoi("0,2,4,6")` 得 0，整族假红）；「全设」在
 java 里是 `set(0, size())`，本库没有不带参数的 `Set()`，要照着 size 写。
 
+### 6.54 PushbackInputStream 的三十段跑动与 java 逐条对照（2026-10-27，30 段）
+
+`testPushbackInputStream` 22 → 23 例。原有 22 例把每一问都问过一遍（读、推回、
+跳过、可读、标记、关闭、构造器的拒绝），这一批问的是**交错**：每段是
+
+```
+<推回缓冲有几格> | <底下那条流里的字节，逗号分隔的十六进制> | <一串操作>
+r 读一个      rb:n 读 n 个       u:hh 推回一个      uv:hh,hh 推回一串
+uo:hh,hh,hh:off:len 推回窗口      sk:n 跳过          av 可读     ms 支持标记
+mk:n 标记      rs 重置           cl 关闭
+```
+
+真值机是本机 JDK 17（`java.io.PushbackInputStream` 套 `ByteArrayInputStream`，探针
+`/home/xilong/tmp/jprobe/PB96.java` → `pb96.txt`）。生成器
+`/home/xilong/tmp/append_pb96.py`，变异 `/home/xilong/tmp/mut_96.py`（5 组全红）。
+
+**30 段逐条相同，没有抓到缺陷**。钉住的 java 事实：
+
+- 缓冲只有一格时，推回一个之后再推第二个是 `IOException`，而**先读掉一个**就又有地方了
+  （`r;u:7a;r;…` 那一段问的就是这个）；
+- 推回一串之后读回来的次序与数组里一致；`unread(buf, off, len)` 的**窗口越界**是
+  `ArrayIndexOutOfBoundsException`（`off+len` 超出数组、负 `off`、负 `len` 都算），
+  而窗口合法但缓冲装不下是 `IOException` —— 两种拒绝分属两处，别混；
+- 关掉之后读是 `IOException`，再关一次不报错；空流上读答 -1、`available` 答 0；
+  `markSupported` 答假、`reset` 答 `IOException`、`mark` 什么都不做；
+- 缓冲大小必须是正数（`new PushbackInputStream(in, 0)` 是 `IllegalArgumentException`）。
+
+**三处解释器自己的坑**（白跑三轮，写这类「跑动」表都会遇到）：行的「头」要单独拆出来
+（它的**第二根竖线之后**才是第一步，否则第一步被吞进行头的字节里，整行的答案少一列）；
+字节串在 java 侧是逗号分隔的十六进制（`61,62,63`），写成连着的六个字符时 `split(",")`
+只切出一段、整条流里就一个字节（症状是「读一次就 -1」）；「推回的一串」同样是逗号分隔，
+两处解析要一致。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
