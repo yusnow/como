@@ -118,4 +118,91 @@ ECode 的位布局（Facility / Namespace / Code）见 design-decisions §8。
 · 新增的 gtest 用例名用一句完整的英文陈述（testing.md §3）
 · 提交说明用中文，写清「改之前是什么样 / 证据 / 修了什么 / 加的用例怎么守」—— 这是近期的惯例，继续它
 · 改自己的那一处即可，不要顺手重排别人的代码
+· 表达式与语句的排版细节（else 换行、不许连等、比较加括号、for 的空格）见 §12
 ```
+
+## 12. 排版：表达式与语句的形状
+
+「照着周围的写」落到具体形状上的那几条。以下均为 Current：已在本树代码中执行过一遍，
+样例见 `libcore/src/como/misc/FloatingDecimal.cpp`（全文件按本节套过一遍）。
+**改一个文件时按同一把尺子把整个文件套完**，不要只改自己正在看的那一处。
+
+### 12.1 `else` 另起一行
+
+```cpp
+// 错
+if (...) {
+    ...
+} else if (...) {
+    ...
+} else {
+    ...
+}
+
+// 对
+if (...) {
+    ...
+}
+else if (...) {
+    ...
+}
+else {
+    ...
+}
+```
+
+`}` 之后换行再写 `else`，缩进与它配对的那个 `}` 对齐。行尾注释跟着 `else` 走：
+
+```cpp
+else {  // Normalize denormalized numbers.
+```
+
+### 12.2 一条语句只做一件事：不许连等
+
+```cpp
+// 错
+high = low = false;
+
+// 对（书写顺序与原式一致：原式先给 low 赋值）
+low = false;
+high = false;
+```
+
+### 12.3 `&&` / `||` 的每一个「比较运算」都加括号
+
+```cpp
+// 错
+if (!isCompatibleFormat || decExp < -3 || decExp >= 8) {
+while (q == U'9' && i > mFirstDigitIndex) {
+for (i = 1; i < signifLength && nextShift >= 0; i++) {
+
+// 对
+if (!isCompatibleFormat || (decExp < -3) || (decExp >= 8)) {
+while ((q == U'9') && (i > mFirstDigitIndex)) {
+for (i = 1;  (i < signifLength) && (nextShift >= 0);  i++) {
+```
+
+- 只给比较运算（`==` `!=` `<` `<=` `>` `>=`）加括号；**布尔量本身与取反保持裸写**：
+  `!high`、`round`、`sticky`、`!isCompatibleFormat`、`s.IsEmpty()`、`group1.Equals("-")`。
+  所以 `while (!low && !high)`、`if ((q == 0) && !high)` 这样的形状是对的，不要去加。
+- 加完超过 100 列就把条件拆行，运算符留在行尾、续行缩进对齐上一层的括号：
+
+```cpp
+if ((i < len) &&
+    ((i != len - 1) ||
+     ((in.GetChar(i) != U'f') && (in.GetChar(i) != U'F') &&
+      (in.GetChar(i) != U'd') && (in.GetChar(i) != U'D')))) {
+```
+
+### 12.4 `for` 头部三段之间两个空格
+
+```cpp
+// 错
+for (Integer i = 1; i < iDigits; i++) {
+
+// 对
+for (Integer i = 1;  i < iDigits;  i++) {
+for (j = 0;  exp > 1;  j++, exp >>= 1) {   // 逗号属于同一段内部，后接一个空格
+```
+
+分号是段分隔符，用两个空格把它跟前后的表达式分开；逗号不是段分隔符，保持一个空格。
