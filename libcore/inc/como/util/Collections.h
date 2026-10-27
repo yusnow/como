@@ -970,6 +970,20 @@ public:
         /* [in] */ Integer i,
         /* [in] */ Integer j);
 
+    /**
+     * Puts what the list holds in the order the comparator says, the order the
+     * elements say of themselves when none is given.
+     *
+     * The order is kept: two elements the comparator says are the same stay in
+     * the order they were in. A list that is not there answers
+     * E_NULL_POINTER_EXCEPTION; an element that says nothing of its own order
+     * answers E_CLASS_CAST_EXCEPTION; a list that will not have its places
+     * written in answers whatever it answers - and nothing is written in it.
+     */
+    static ECode Sort(
+        /* [in] */ IList* list,
+        /* [in] */ IComparator* comparator);
+
     static AutoPtr<ISet> CreateUnmodifiableSet(
         /* [in] */ ISet* set);
 

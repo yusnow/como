@@ -18,6 +18,7 @@
 #include <como/core/StringUtils.h>
 #include <como/util/AbstractSet.h>
 #include <como/util/Collections.h>
+#include <como/util/Arrays.h>
 #include "como.core.ICharSequence.h"
 #include "como.core.IInteger.h"
 #include "como.core.ISynchronize.h"
@@ -834,6 +835,153 @@ TEST(CollectionsTest, ASetThatHandsOverNoWalkIsRefused)
 
 
 
+
+
+
+//---- Sorting a list ----
+
+using como::util::Arrays;
+using como::util::IID_IComparator;
+
+
+static AutoPtr<IList> NumberedList(
+    /* [in] */ std::initializer_list<Integer> numbers)
+{
+    AutoPtr<IList> list = NewList();
+    for (Integer one : numbers) {
+        list->Add(CoreUtils::Box(one));
+    }
+    return list;
+}
+
+static std::vector<Integer> NumbersIn(
+    /* [in] */ IList* list)
+{
+    std::vector<Integer> all;
+    Integer size = 0;
+    list->GetSize(size);
+    for (Integer i = 0;  i < size;  i++) {
+        AutoPtr<IInterface> one;
+        list->Get(i, one);
+        Integer value = -1;
+        IInteger::Probe(one)->GetValue(value);
+        all.push_back(value);
+    }
+    return all;
+}
+
+/** Tells two numbers apart by their tens digit alone, so ties keep their order. */
+class ComparingTheTens
+    : public SyncObject
+    , public IComparator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Compare(
+        /* [in] */ IInterface* one,
+        /* [in] */ IInterface* other,
+        /* [out] */ Integer& result) override
+    {
+        Integer a = 0;
+        Integer b = 0;
+        IInteger::Probe(one)->GetValue(a);
+        IInteger::Probe(other)->GetValue(b);
+        result = (a / 10) - (b / 10);
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& isEqual) override
+    {
+        isEqual = (obj == (IInterface*)(IComparator*)this);
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(ComparingTheTens, SyncObject, IComparator);
+
+TEST(CollectionsTest, SortingAListPutsItsNumbersInOrder)
+{
+    // What java answers to the same runs (jprobe/SORT74.java).
+    AutoPtr<IList> list = NumberedList({3, 1, 2});
+    EXPECT_EQ(NOERROR, Collections::Sort(list, nullptr));
+    EXPECT_EQ((std::vector<Integer>{1, 2, 3}), NumbersIn(list));
+
+    AutoPtr<IList> repeated = NumberedList({5, 3, 5, 1, 3});
+    EXPECT_EQ(NOERROR, Collections::Sort(repeated, nullptr));
+    EXPECT_EQ((std::vector<Integer>{1, 3, 3, 5, 5}), NumbersIn(repeated));
+
+    AutoPtr<IList> big = NewList();
+    for (Integer i = 40;  i > 0;  i--) {
+        big->Add(CoreUtils::Box((i * 7) % 41));
+    }
+    EXPECT_EQ(NOERROR, Collections::Sort(big, nullptr));
+    std::vector<Integer> ascending;
+    for (Integer i = 1;  i <= 40;  i++) {
+        ascending.push_back(i);
+    }
+    EXPECT_EQ(ascending, NumbersIn(big));
+}
+
+TEST(CollectionsTest, SortingKeepsTheOrderOfWhatTheOrderCannotTellApart)
+{
+    AutoPtr<IList> list = NumberedList({21, 11, 22, 12});
+    AutoPtr<ComparingTheTens> byTens = new ComparingTheTens();
+    EXPECT_EQ(NOERROR, Collections::Sort(list, byTens));
+    EXPECT_EQ((std::vector<Integer>{11, 12, 21, 22}), NumbersIn(list));
+}
+
+TEST(CollectionsTest, SortingTheOtherWayRound)
+{
+    AutoPtr<IList> list = NumberedList({21, 11, 22, 12});
+    EXPECT_EQ(NOERROR, Collections::Sort(list, Collections::ReverseOrder()));
+    EXPECT_EQ((std::vector<Integer>{22, 21, 12, 11}), NumbersIn(list));
+}
+
+TEST(CollectionsTest, SortingAListThatIsNotThereOrHoldsLittle)
+{
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, Collections::Sort(nullptr, nullptr));
+
+    AutoPtr<IList> none = NewList();
+    EXPECT_EQ(NOERROR, Collections::Sort(none, nullptr));
+    EXPECT_TRUE(NumbersIn(none).empty());
+
+    AutoPtr<IList> one = NumberedList({7});
+    EXPECT_EQ(NOERROR, Collections::Sort(one, nullptr));
+    EXPECT_EQ((std::vector<Integer>{7}), NumbersIn(one));
+}
+
+TEST(CollectionsTest, SortingWhatAListMadeOfAnArrayHoldsWritesThrough)
+{
+    Array<IInterface*> array(3);
+    array.Set(0, CoreUtils::Box(3));
+    array.Set(1, CoreUtils::Box(1));
+    array.Set(2, CoreUtils::Box(2));
+
+    AutoPtr<IList> view;
+    EXPECT_EQ(NOERROR, Arrays::AsList(array, &view));
+    EXPECT_EQ(NOERROR, Collections::Sort(view, nullptr));
+
+    Integer first = 0;
+    Integer second = 0;
+    Integer third = 0;
+    IInteger::Probe(array[0])->GetValue(first);
+    IInteger::Probe(array[1])->GetValue(second);
+    IInteger::Probe(array[2])->GetValue(third);
+    EXPECT_EQ(1, first);
+    EXPECT_EQ(2, second);
+    EXPECT_EQ(3, third);
+}
+
+TEST(CollectionsTest, SortingAListThatCannotBeChangedIsRefusedAndChangesNothing)
+{
+    AutoPtr<IList> list = NumberedList({3, 1, 2});
+    AutoPtr<IList> frozen = Collections::CreateUnmodifiableList(list);
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION, Collections::Sort(frozen, nullptr));
+    EXPECT_EQ((std::vector<Integer>{3, 1, 2}), NumbersIn(list));
+}
 
 
 //---- What java answers to a scripted run over a list that cannot be changed ----

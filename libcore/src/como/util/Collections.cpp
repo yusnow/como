@@ -98,6 +98,124 @@ ECode Collections::Swap(
     return list->Set(i, e2);
 }
 
+namespace {
+
+/** Which of two elements comes first, the way the caller asked for. */
+ECode OrderOfTwo(
+    /* [in] */ IComparator* comparator,
+    /* [in] */ IInterface* one,
+    /* [in] */ IInterface* other,
+    /* [out] */ Integer& order)
+{
+    if (nullptr != comparator) {
+        return comparator->Compare(one, other, order);
+    }
+
+    IComparable* asComparable = IComparable::Probe(one);
+    if (nullptr == asComparable) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+
+    return asComparable->CompareTo(other, order);
+}
+
+/**
+ * The two runs that stand sorted in the scratch array, put back into the one
+ * being sorted, the left run first where the two are the same: that is what
+ * keeps the order of elements the comparator cannot tell apart.
+ */
+ECode MergeTwoRuns(
+    /* [in] */ Array<IInterface*>& all,
+    /* [in] */ Array<IInterface*>& scratch,
+    /* [in] */ Integer from,
+    /* [in] */ Integer mid,
+    /* [in] */ Integer to,
+    /* [in] */ IComparator* comparator)
+{
+    Integer left = from;
+    Integer right = mid;
+    Integer at = from;
+    while ((left < mid) && (right < to)) {
+        Integer order = 0;
+        FAIL_RETURN(OrderOfTwo(comparator, scratch[left], scratch[right], order));
+        if (order <= 0) {
+            all.Set(at++, scratch[left++]);
+        }
+        else {
+            all.Set(at++, scratch[right++]);
+        }
+    }
+    while (left < mid) {
+        all.Set(at++, scratch[left++]);
+    }
+    while (right < to) {
+        all.Set(at++, scratch[right++]);
+    }
+
+    return NOERROR;
+}
+
+/** Every place of the array in its order, by cutting it in two until one is left. */
+ECode SortByMerging(
+    /* [in] */ Array<IInterface*>& all,
+    /* [in] */ Array<IInterface*>& scratch,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [in] */ IComparator* comparator)
+{
+    if (to - from < 2) {
+        return NOERROR;
+    }
+
+    Integer mid = from + ((to - from) / 2);
+    FAIL_RETURN(SortByMerging(all, scratch, from, mid, comparator));
+    FAIL_RETURN(SortByMerging(all, scratch, mid, to, comparator));
+
+    for (Integer i = from;  i < to;  i++) {
+        scratch.Set(i, all[i]);
+    }
+
+    return MergeTwoRuns(all, scratch, from, mid, to, comparator);
+}
+
+} // anonymous namespace
+
+ECode Collections::Sort(
+    /* [in] */ IList* list,
+    /* [in] */ IComparator* comparator)
+{
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+    if (size < 2) {
+        return NOERROR;
+    }
+
+    /**
+     * What the list holds is taken out first and put back afterwards, the way
+     * java does it: a list that will not have its places written in is refused
+     * by the first write and keeps everything it held.
+     */
+    Array<IInterface*> all(size);
+    for (Integer i = 0;  i < size;  i++) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(list->Get(i, one));
+        all.Set(i, one.Get());
+    }
+
+    Array<IInterface*> scratch(size);
+    FAIL_RETURN(SortByMerging(all, scratch, 0, size, comparator));
+
+    for (Integer i = 0;  i < size;  i++) {
+        FAIL_RETURN(list->Set(i, all[i], nullptr));
+    }
+
+    return NOERROR;
+}
+
 AutoPtr<ISet> Collections::CreateUnmodifiableSet(
     /* [in] */ ISet* set)
 {
