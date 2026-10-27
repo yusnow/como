@@ -3683,6 +3683,46 @@ seed 123 n=10   -> 7,9,2,5,10,4,1,8,6,3
 变异三组全部转红（`/home/xilong/hd8t/tmp/mut_sh.py`）：最后一格不参与交换、随机数的上界少一格、
 交换时选错了那一格。
 
+### 6.41 CLinkedList 与 JDK 的 java.util.LinkedList 逐条对照（2026-10-26，77 行）
+
+`testLinkedList` 64 → 65 例。这一类此前只有 jsr166 迁来的用例、**没有 java 真值表**。真值机是本机
+JDK 17 的 `java.util.LinkedList`（同时当表、当队列、当双端队列用）：探针
+`/home/xilong/hd8t/tmp/jprobe/LL83.java` → `ll83.txt`，**77 行全部进表**。表的骨架与 §6.9（ArrayDeque）
+那一张相同（`n`/`nc` 两种造法、两端进出的十四个入口、按值删、`size`/`isEmpty`/`contains`/`clear`/
+`toArray`/`toString`、`addAll` 四式、两个方向的走法与走法上的取删），再加**表自己的那几问**：
+
+```
+gt:i  st:i,v  adi:i,v  rmi:i     Get / Set / Add(index) / Remove(index)
+io:v  lio:v                      IndexOf / LastIndexOf
+li lin lir lis lia               列出走法、Next、Remove、Set、Add
+sub:f,t 与 ssz sget sset ssadd srm   窗口与它上面的取、写、加、删
+```
+
+**77 行逐条相同，没有抓到缺陷。** 值得记的几条：
+
+- **`LinkedList` 收「没有」**：`add(null)`、`addFirst(null)`、`offer(null)` 全部收下（与 ArrayDeque 正相反），
+  `size` 跟着涨；`contains(null)`/`remove(null)` 也正常答；
+- **`addAll(自己)` 不抛**：`[1]` 自己加自己是 `[1,1]`、`[1,2,3]` 是 `[1,2,3,1,2,3]`（java 17 的
+  `LinkedList` 走下来没有 ConcurrentModificationException），这一边的走法是快照，答案一致；
+- `addAll` 里装一个「没有」也收（`[1, null]`）；
+- 表的下标越界答 IndexOutOfBoundsException（`gt:3` 在三个元素上），而队列那一头的 `remove()`/`getFirst()`
+  空的时候答 NoSuchElementException；
+- `Set(index)` 答旧值，`Remove(index)` 也答旧值；`Add(index)` 答空；
+- 列出走法的 `set`/`add`/`remove` 各按 java 的位置规则走（`lin` 之后 `lir` 删的是刚交出来的那个、
+  `lis` 换的也是它）；走到底再 `lin` 答 NoSuchElementException；
+- 窗口（`subList`）是**视图**：`sset:0,9` 之后原来那张表的 `str` 跟着变；窗口两端不合法时三种回答与
+  java 一致（`2,1` → IllegalArgumentException、`-1,2` 与 `0,9` → IndexOutOfBoundsException）；
+- 两边取值的次序、`descendingIterator` 的次序、`toArray` 的次序都相同。
+
+**一处测试侧自己的坑（差点当成缺陷）**：我在移植 ArrayDeque 那张表时把 `aa:~` 照抄成「把整个集合答
+成空（null）」，而在 java 探针里 `~` 是**一个装着「没有」的集合**。ArrayDeque 那一台两边都答 NPE
+（它不收「没有」），所以当时看不出来；LinkedList 收「没有」，于是 java 答 `true`/长度 1、这一边答
+NPE —— 差异出在我的解释器，不在实现。把 `aa:~` 改成「一个装着「没有」的集合」之后 77/77。
+
+变异三组，两组转红（`/home/xilong/hd8t/tmp/mut_ll.py`）：`IsElementIndex` 只要不是负数就算下标
+（越界变合法，直接段错误）、从表尾往回走时少走一格；**绿的那一组是等价**：把 `index < (mSize >> 1)`
+改成 `index + 1 < (mSize >> 1)` 只改变「从哪一头开始找」，找出来的结点是同一个（那是纯性能上的分岔）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
