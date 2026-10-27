@@ -17,6 +17,7 @@
 #include "como/core/CoreUtils.h"
 #include "como.util.CStringTokenizer.h"
 #include "como.util.IStringTokenizer.h"
+#include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
 
@@ -570,4 +571,199 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+
+
+//---- What java answers to a scripted walk over a text ----
+
+using como::util::IStringTokenizer;
+
+/** The name java gives to what a call was refused with. */
+static String NameOfWhatWentWrong(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::util::E_NO_SUCH_ELEMENT_EXCEPTION) {
+        return String("NoSuchElementException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("NullPointerException");
+    }
+    return String::Format("%d", ec);
+}
+
+static void AppendAnswer(
+    /* [in, out] */ String& out,
+    /* [in] */ const String& answer)
+{
+    if (out.GetLength() > 0) {
+        out += String("|");
+    }
+    out += answer;
+}
+
+static void AppendDone(
+    /* [in, out] */ String& out)
+{
+    AppendAnswer(out, String("-"));
+}
+
+/** The text a token stands for, ~ being the text that is not there. */
+static String TextIn(
+    /* [in] */ const String& token)
+{
+    return token.Equals("~") ? String() : String(token.string());
+}
+
+/** A token as it was handed over, or why the walk refused to hand it over. */
+static void AppendToken(
+    /* [in, out] */ String& out,
+    /* [in] */ ECode ec,
+    /* [in] */ const String& token)
+{
+    if (FAILED(ec)) {
+        AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+    }
+    else {
+        AppendAnswer(out, token);
+    }
+}
+
+/**
+ * One scripted walk over a text, answered the way the java probe answers it.
+ */
+static String AskOfATokenizer(
+    /* [in] */ const char* row)
+{
+    AutoPtr<IStringTokenizer> tokenizer;
+    String out;
+
+    String all(row);
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        Integer colon = step.IndexOf(":");
+        String op = (colon < 0) ? step : step.Substring(0, colon);
+        String rest = (colon < 0) ? String("")
+                                  : step.Substring(colon + 1, step.GetLength());
+
+        if (op.Equals("c") || op.Equals("cr")) {
+            Integer at = rest.IndexOf("@");
+            String body = TextIn(rest.Substring(0, at));
+            String delims = TextIn(rest.Substring(at + 1, rest.GetLength()));
+            tokenizer = nullptr;
+            ECode ec = CStringTokenizer::New(body, delims, op.Equals("cr"),
+                    IID_IStringTokenizer, (IInterface**)&tokenizer);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendDone(out);
+            }
+            continue;
+        }
+
+        if (nullptr == tokenizer.Get()) {
+            AppendAnswer(out, String("!NullPointerException"));
+            continue;
+        }
+
+        if (op.Equals("nt")) {
+            String token;
+            ECode ec = tokenizer->NextToken(token);
+            AppendToken(out, ec, token);
+        }
+        else if (op.Equals("ntd")) {
+            String token;
+            ECode ec = tokenizer->NextToken(TextIn(rest), token);
+            AppendToken(out, ec, token);
+        }
+        else if (op.Equals("ne")) {
+            AutoPtr<IInterface> element;
+            ECode ec = tokenizer->NextElement(element);
+            if (FAILED(ec)) {
+                AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+            }
+            else {
+                AppendAnswer(out, Object::ToString(element));
+            }
+        }
+        else if (op.Equals("hm")) {
+            Boolean more = false;
+            ECode ec = tokenizer->HasMoreTokens(more);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (more ? String("true") : String("false")));
+        }
+        else if (op.Equals("hn")) {
+            Boolean more = false;
+            ECode ec = tokenizer->HasMoreElements(more);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : (more ? String("true") : String("false")));
+        }
+        else if (op.Equals("ct")) {
+            Integer number = -1;
+            ECode ec = tokenizer->CountTokens(number);
+            AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
+                                         : String::Format("%d", number));
+        }
+        else {
+            AppendAnswer(out, String("!RuntimeException"));
+        }
+    }
+
+    return out;
+}
+
+struct WhatJavaAnsweredOfATokenizer {
+    const char* spec;
+    const char* answers;
+};
+
+static const WhatJavaAnsweredOfATokenizer JAVA_ANSWERED_OF_A_TOKENIZER[] = {
+    { "c:a b c@ ;nt;nt;nt;nt;hm", "-|a|b|c|!NoSuchElementException|false" },
+    { "c:a b c@ ;ct;nt;ct;nt;nt;ct;hm;hn", "-|3|a|2|b|c|0|false|false" },
+    { "c: a  b @ ;ct;nt;nt;nt", "-|2|a|b|!NoSuchElementException" },
+    { "c:a,b+c@,+;nt;nt;nt;nt", "-|a|b|c|!NoSuchElementException" },
+    { "c:a,b+c@,+;nt;ntd:+;nt;nt", "-|a|,b|c|!NoSuchElementException" },
+    { "c:a,b@,;ct;hm;nt;hm;nt;hm", "-|2|true|a|true|b|false" },
+    { "cr:a,b@,;ct;nt;nt;nt;nt;nt", "-|3|a|,|b|!NoSuchElementException|!NoSuchElementException" },
+    { "cr:a,,b@,;ct;nt;nt;nt;nt;nt;nt", "-|4|a|,|,|b|!NoSuchElementException|!NoSuchElementException" },
+    { "cr:,,@,;ct;nt;nt;nt;nt", "-|2|,|,|!NoSuchElementException|!NoSuchElementException" },
+    { "c:,,@,;ct;hm;nt", "-|0|false|!NoSuchElementException" },
+    { "c:@ ;ct;hm;hm;nt;hn;ne", "-|0|false|false|!NoSuchElementException|false|!NoSuchElementException" },
+    { "c:abc@,;ct;nt;hm", "-|1|abc|false" },
+    { "c:a b@;ct;nt;nt", "-|1|a b|!NoSuchElementException" },
+    { "c:abc@ ;ntd:,;nt;nt", "-|abc|!NoSuchElementException|!NoSuchElementException" },
+    { "c:a,b c@,;nt;ntd: ;nt;nt", "-|a|,b|c|!NoSuchElementException" },
+    { "c:~@,;ct", "!NullPointerException|!NullPointerException" },
+    { "c:a b@ ;ne;ne;ne", "-|a|b|!NoSuchElementException" },
+    { "c:a b@ ;ct;ct;ct;hn;hn", "-|2|2|2|true|true" },
+    { "c:aXbXc@X;nt;ntd:X;nt;ntd:X;nt;nt", "-|a|b|c|!NoSuchElementException|!NoSuchElementException|!NoSuchElementException" },
+    { "cr:a b@ ;ct;nt;nt;nt;nt;nt", "-|3|a| |b|!NoSuchElementException|!NoSuchElementException" },
+    { "c:a  b@  ;nt;nt;nt", "-|a|b|!NoSuchElementException" },
+    { "c:tab here@ ;ct;nt", "-|2|tab" },
+    { "c:,a@ ;hm;ntd:,;nt;nt", "-|true|a|!NoSuchElementException|!NoSuchElementException" },
+    { "cr:,a@ ;hm;ntd:,;nt;nt", "-|true|,|a|!NoSuchElementException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERS_OF_A_TOKENIZER \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TOKENIZER) / \
+               sizeof(JAVA_ANSWERED_OF_A_TOKENIZER[0])))
+
+TEST(StringTokenizerTest, WhatJavaAnswersToEachOfTheseWalks)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERS_OF_A_TOKENIZER;  i++) {
+        String got = AskOfATokenizer(JAVA_ANSWERED_OF_A_TOKENIZER[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_TOKENIZER[i].answers, got.string())
+                << "the walk: " << JAVA_ANSWERED_OF_A_TOKENIZER[i].spec;
+    }
 }
