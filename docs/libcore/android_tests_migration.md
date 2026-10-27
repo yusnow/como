@@ -3491,6 +3491,43 @@ ro                AsReadOnlyBuffer
 变异六组全部转红（`/home/xilong/hd8t/tmp/mut_bb.py`）：翻过来时上限取容量、回到头时不动、回到记号时
 不动、位置越过上限照样收、上限越过容量照样收、compact 之后位置不挪到剩下那些的后面。
 
+### 6.35 一个字节缓冲的几种视图与 JDK 逐条对照（2026-10-26，28 行）
+
+`testByteBufferViews` 16 → 18 例。真值机是本机 JDK 17 的 `ByteBuffer.asIntBuffer()` / `asShortBuffer()`
+/ `asLongBuffer()` / `asCharBuffer()` 与它们的只读副本：探针
+`/home/xilong/hd8t/tmp/jprobe/BV77.java` → `bv77.txt`，**28 行全部进表**。
+
+```
+al:n           造一个 n 字节的缓冲              b0  回到它（离开视图）
+vi vs vl vc    它的 int / short / long / char 视图（并转过去）
+pv:v  gv       当前缓冲按自己的宽度写 / 读一个值
+g gi gl gs gc  字节缓冲自己的几种读法
+cap pos pos:n lim lim:n rem hr       状态机说的那几个数
+fl rw cl                             翻过来 / 回到头 / 清空
+ro             当前缓冲的只读副本（并转过去）
+```
+
+**28 行逐条相同，没有抓到缺陷。** 被钉住的 java 事实：
+
+- 视图的容量是「字节缓冲此刻**剩下**的那些」按宽度除下去（`al:8` 的 int 视图容量 2、short 4、
+  long 1）；位置 4 上再取 int 视图容量是 1；**除不尽就舍掉**（9 个字节的 int 视图容量还是 2）；
+- 视图的位置 / 上限与字节缓冲**各自一份**，内容却是**同一块**：视图写进去的、回到字节缓冲按自己的
+  读法读出来是同一个数（int 视图写 7、8 → 字节缓冲 `getInt` 得 7、8；short 视图写 1、2 → `getInt`
+  得 65538；long 视图写 4294967296 → `getLong` 得同一个数；char 视图写 65 → `getChar` 得 65）；
+- 视图的 `flip`/`clear` 只改自己（`clear` 之后位置 0、上限回到容量，字节缓冲不动）；
+- 视图上的越界两种说法：`lim:3`（超过容量）答 IllegalArgumentException，第三个 `put` 答
+  BufferOverflowException，`lim:0` 之后 `get` 答 BufferUnderflowException；
+- **只读是一路传下去的**：字节缓冲的只读副本上再取 int/short/long 视图，写进去答
+  ReadOnlyBufferException（视图自己 `asReadOnlyBuffer()` 之后再写也是）；读还是照常。
+
+变异四组全部转红（`/home/xilong/hd8t/tmp/mut_bv.py`）：int 视图容量按 2 字节算、short 视图按 4 字节算、
+long 视图按 4 字节算、视图不照抄底下那个的只读位（于是只读缓冲的视图让人写进去）。
+
+**这一批的「读只读位」那一组值得一提**：`ByteBufferAsIntegerBuffer::Constructor` 里
+`bb->IsReadOnly(mIsReadOnly);` 是**丢掉返回值**的一问（与第 70/71 批那一族同形），但 `IsReadOnly`
+这一边不会失败，所以行为是对的；把那一句换成 `mIsReadOnly = false` 时，新加的四行只读用例立刻转红，
+说明判据真的压在这一位上。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
