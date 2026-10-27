@@ -1062,6 +1062,46 @@ public:
         /* [out] */ Boolean& result);
 
     /**
+     * Puts all the given ones into the collection, answering whether any of
+     * them went in - what Collections.addAll answers, a collection that
+     * already held one of them taking the rest.
+     */
+    static ECode AddAll(
+        /* [in] */ ICollection* c,
+        /* [in] */ Array<IInterface*>& values,
+        /* [out] */ Boolean* changed);
+
+    /**
+     * Puts the new value in every place the old one stood, answering whether
+     * any place was changed. The old value may be nothing, which is then the
+     * thing looked for.
+     */
+    static ECode ReplaceAll(
+        /* [in] */ IList* list,
+        /* [in] */ IInterface* oldValue,
+        /* [in] */ IInterface* newValue,
+        /* [out] */ Boolean& result);
+
+    /**
+     * Answers where the target first stands in the source as a whole, -1 when
+     * it does not stand there at all; a target with nothing in it stands at
+     * the beginning.
+     */
+    static ECode IndexOfSubList(
+        /* [in] */ IList* source,
+        /* [in] */ IList* target,
+        /* [out] */ Integer& index);
+
+    /**
+     * The same, answering the last place it stands at; a target with nothing
+     * in it stands at the end.
+     */
+    static ECode LastIndexOfSubList(
+        /* [in] */ IList* source,
+        /* [in] */ IList* target,
+        /* [out] */ Integer& index);
+
+    /**
      * A list of that one thing, and a set of it, neither of which can be
      * changed - what Collections.singletonList and Collections.singleton
      * answer. The thing may be nothing, which both of them count as a

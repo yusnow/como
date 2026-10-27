@@ -1297,6 +1297,115 @@ TEST(CollectionsTest, TheSameOneManyTimesCannotBeChangedEither)
     EXPECT_STREQ("[null, null]", text.string());
 }
 
+
+//---- Putting many in, replacing one value, and where a part of a list stands ----
+
+TEST(CollectionsTest, PuttingAllOfThemInAnswersWhetherAnyWentIn)
+{
+    // What java answers to the same runs (jprobe/CU81.java).
+    AutoPtr<IList> list = NumberedList({1, 2});
+    Array<IInterface*> values(2);
+    values.Set(0, CoreUtils::Box(3));
+    values.Set(1, CoreUtils::Box(4));
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, Collections::AddAll(ICollection::Probe(list.Get()), values, &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ((std::vector<Integer>{1, 2, 3, 4}), NumbersIn(list));
+
+    Array<IInterface*> nothing(0);
+    EXPECT_EQ(NOERROR, Collections::AddAll(ICollection::Probe(list.Get()), nothing, &changed));
+    EXPECT_FALSE(changed);
+
+    // A set that already held one of them still takes the rest, and answers
+    // that something went in.
+    AutoPtr<ISet> set;
+    CHashSet::New(IID_ISet, (IInterface**)&set);
+    EXPECT_EQ(NOERROR, set->Add(CoreUtils::Box(1), &changed));
+    Array<IInterface*> some(2);
+    some.Set(0, CoreUtils::Box(1));
+    some.Set(1, CoreUtils::Box(2));
+    EXPECT_EQ(NOERROR, Collections::AddAll(ICollection::Probe(set.Get()), some, &changed));
+    EXPECT_TRUE(changed);
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, ICollection::Probe(set.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+TEST(CollectionsTest, ReplacingEveryPlaceTheOldValueStands)
+{
+    AutoPtr<IList> list = NumberedList({1, 2, 1});
+    Boolean changed = false;
+    EXPECT_EQ(NOERROR, Collections::ReplaceAll(list, CoreUtils::Box(1), CoreUtils::Box(9), changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ((std::vector<Integer>{9, 2, 9}), NumbersIn(list));
+
+    EXPECT_EQ(NOERROR, Collections::ReplaceAll(list, CoreUtils::Box(5), CoreUtils::Box(0), changed));
+    EXPECT_FALSE(changed);
+    EXPECT_EQ((std::vector<Integer>{9, 2, 9}), NumbersIn(list));
+
+    // The same value in and out is still answered as a change, the way java
+    // answers it: it walks the list and puts the same thing back.
+    EXPECT_EQ(NOERROR, Collections::ReplaceAll(list, CoreUtils::Box(9), CoreUtils::Box(9), changed));
+    EXPECT_TRUE(changed);
+
+    AutoPtr<IList> withNothing = NewList();
+    withNothing->Add(CoreUtils::Box(1), nullptr);
+    withNothing->Add(nullptr, nullptr);
+    withNothing->Add(CoreUtils::Box(1), nullptr);
+    EXPECT_EQ(NOERROR, Collections::ReplaceAll(withNothing, nullptr, CoreUtils::Box(7), changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ((std::vector<Integer>{1, 7, 1}), NumbersIn(withNothing));
+
+    EXPECT_EQ(NOERROR, Collections::ReplaceAll(withNothing, CoreUtils::Box(1), nullptr, changed));
+    EXPECT_TRUE(changed);
+
+    // Read one by one: a place that is nothing has no number to ask for.
+    for (Integer i = 0;  i < 3;  i++) {
+        AutoPtr<IInterface> one;
+        EXPECT_EQ(NOERROR, withNothing->Get(i, one));
+        if (1 == i) {
+            Integer value = 0;
+            ASSERT_NE(nullptr, one.Get());
+            IInteger::Probe(one)->GetValue(value);
+            EXPECT_EQ(7, value);
+        }
+        else {
+            EXPECT_EQ(nullptr, one.Get());
+        }
+    }
+}
+
+TEST(CollectionsTest, WhereAPartOfAListStands)
+{
+    AutoPtr<IList> source = NumberedList({1, 2, 3, 1, 2});
+    Integer at = -100;
+
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NumberedList({1, 2}).Get(), at));
+    EXPECT_EQ(0, at);
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NumberedList({2, 3}).Get(), at));
+    EXPECT_EQ(1, at);
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NumberedList({9}).Get(), at));
+    EXPECT_EQ(-1, at);
+    // The first place matches and the rest does not: nothing stands there.
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NumberedList({1, 9}).Get(), at));
+    EXPECT_EQ(-1, at);
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NumberedList({1, 3}).Get(), at));
+    EXPECT_EQ(-1, at);
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, NewList().Get(), at));
+    EXPECT_EQ(0, at);
+    EXPECT_EQ(NOERROR, Collections::IndexOfSubList(NumberedList({1, 2}).Get(), source.Get(), at));
+    EXPECT_EQ(-1, at);
+
+    EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, NumberedList({1, 2}).Get(), at));
+    EXPECT_EQ(3, at);
+    EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, NumberedList({2, 3}).Get(), at));
+    EXPECT_EQ(1, at);
+    EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, NumberedList({1, 9}).Get(), at));
+    EXPECT_EQ(-1, at);
+    EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, NewList().Get(), at));
+    EXPECT_EQ(5, at);
+}
+
 //---- What java answers to a scripted run over a list that cannot be changed ----
 
 using como::util::CLinkedList;

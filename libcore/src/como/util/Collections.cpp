@@ -487,6 +487,156 @@ ECode Collections::Disjoint(
     return NOERROR;
 }
 
+ECode Collections::AddAll(
+    /* [in] */ ICollection* c,
+    /* [in] */ Array<IInterface*>& values,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr == c) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Boolean any = false;
+    for (Long i = 0;  i < values.GetLength();  i++) {
+        Boolean went = false;
+        FAIL_RETURN(c->Add(values[i], &went));
+        if (went) {
+            any = true;
+        }
+    }
+
+    if (nullptr != changed) {
+        *changed = any;
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::ReplaceAll(
+    /* [in] */ IList* list,
+    /* [in] */ IInterface* oldValue,
+    /* [in] */ IInterface* newValue,
+    /* [out] */ Boolean& result)
+{
+    if (nullptr == list) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    result = false;
+
+    Integer size = 0;
+    FAIL_RETURN(list->GetSize(size));
+    for (Integer i = 0;  i < size;  i++) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(list->Get(i, one));
+
+        Boolean same = (nullptr == oldValue)
+                ? (nullptr == one.Get())
+                : Object::Equals(oldValue, one.Get());
+        if (!same) {
+            continue;
+        }
+
+        FAIL_RETURN(list->Set(i, newValue, nullptr));
+        result = true;
+    }
+
+    return NOERROR;
+}
+
+namespace {
+
+/** Whether the target stands in the source with its first place at the given one. */
+ECode StandsAt(
+    /* [in] */ IList* source,
+    /* [in] */ IList* target,
+    /* [in] */ Integer at,
+    /* [in] */ Integer length,
+    /* [out] */ Boolean& stands)
+{
+    stands = true;
+    for (Integer i = 0;  i < length;  i++) {
+        AutoPtr<IInterface> fromSource;
+        AutoPtr<IInterface> fromTarget;
+        FAIL_RETURN(source->Get(at + i, fromSource));
+        FAIL_RETURN(target->Get(i, fromTarget));
+        if (!Object::Equals(fromSource.Get(), fromTarget.Get())) {
+            stands = false;
+            return NOERROR;
+        }
+    }
+
+    return NOERROR;
+}
+
+} // anonymous namespace
+
+ECode Collections::IndexOfSubList(
+    /* [in] */ IList* source,
+    /* [in] */ IList* target,
+    /* [out] */ Integer& index)
+{
+    if ((nullptr == source) || (nullptr == target)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer sourceSize = 0;
+    Integer targetSize = 0;
+    FAIL_RETURN(source->GetSize(sourceSize));
+    FAIL_RETURN(target->GetSize(targetSize));
+
+    /** What is not there at all stands at the beginning, as in java. */
+    if (0 == targetSize) {
+        index = 0;
+        return NOERROR;
+    }
+
+    for (Integer i = 0;  i + targetSize <= sourceSize;  i++) {
+        Boolean stands = false;
+        FAIL_RETURN(StandsAt(source, target, i, targetSize, stands));
+        if (stands) {
+            index = i;
+            return NOERROR;
+        }
+    }
+
+    index = -1;
+    return NOERROR;
+}
+
+ECode Collections::LastIndexOfSubList(
+    /* [in] */ IList* source,
+    /* [in] */ IList* target,
+    /* [out] */ Integer& index)
+{
+    if ((nullptr == source) || (nullptr == target)) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer sourceSize = 0;
+    Integer targetSize = 0;
+    FAIL_RETURN(source->GetSize(sourceSize));
+    FAIL_RETURN(target->GetSize(targetSize));
+
+    /** What is not there at all stands at the end. */
+    if (0 == targetSize) {
+        index = sourceSize;
+        return NOERROR;
+    }
+
+    for (Integer i = sourceSize - targetSize;  i >= 0;  i--) {
+        Boolean stands = false;
+        FAIL_RETURN(StandsAt(source, target, i, targetSize, stands));
+        if (stands) {
+            index = i;
+            return NOERROR;
+        }
+    }
+
+    index = -1;
+    return NOERROR;
+}
+
 ECode Collections::CreateSingletonList(
     /* [in] */ IInterface* obj,
     /* [out] */ AutoPtr<IList>& list)
