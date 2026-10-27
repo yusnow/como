@@ -3528,6 +3528,30 @@ long 视图按 4 字节算、视图不照抄底下那个的只读位（于是只
 这一边不会失败，所以行为是对的；把那一句换成 `mIsReadOnly = false` 时，新加的四行只读用例立刻转红，
 说明判据真的压在这一位上。
 
+### 6.36 补上 `Collections::BinarySearch`（2026-10-26，2 例）
+
+与 §6.32 的 `Sort` 配套：全树原本也没有对**单子**的二分查找（`Arrays` 那边有，单子这边没有）。补上
+
+```cpp
+static ECode BinarySearch(IList* list, IInterface* key, IComparator* comparator, Integer& index);
+```
+
+答的是 java 的那个编码：找到了答它在的位置；没找到答 **-(该插的位置) - 1**，所以答案永远不是单子里
+的一个位置（这就是 java 用负数区分「没有」的办法）。比较器为空时用元素自己的次序。
+
+判据的期望值来自本机 JDK 17 的同一批操作（探针 `/home/xilong/hd8t/tmp/jprobe/BS78.java`）：
+
+```
+[1,3,5,7] 查 0..8   -> -1,0,-2,1,-3,2,-4,3,-5
+[7,5,3,1] 反序查 0..8 -> -5,3,-4,2,-3,1,-2,0,-1
+空单子查 5          -> -1
+[5] 查 5 / 4 / 6    -> 0 / -1 / -2
+空指针单子          -> NullPointerException（这一边 E_NULL_POINTER_EXCEPTION）
+```
+
+变异三组全部转红（`/home/xilong/hd8t/tmp/mut_bs.py`）：没找到时答 `-low` 而不是 `-low - 1`、
+两个半边取反、空单子直接放行。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
