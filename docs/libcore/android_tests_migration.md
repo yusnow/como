@@ -1737,6 +1737,47 @@ Objects.checkFromIndexSize(1, 0, Integer.MIN_VALUE)   java: IndexOutOfBoundsExce
 两个数哈希时第二个不参与、把「没有」的哈希答成 1、`toString` 对「没有」答空串、`toString(o, d)` 不理 d、
 比较器为空也照调（段错误）、`requireNonNull(o, message)` 不拒。
 
+### 5.37 例外值的两问答了「办成了」却一个字都没写（已修，2026-10-27）
+
+补 `FloatingDecimal` 的「写出去的数字面」那张真值表时撞出来的。对正负无穷与 `NaN`
+（这一类叫 exceptional，没有任何数字可言）：
+
+```c
+// libcore/src/como/misc/FloatingDecimal.cpp，ExceptionalBinaryToASCIIBuffer
+ECode ...::DigitsRoundedUp(Boolean& roundedUp)
+{
+    Logger::E("FloatingDecimal", "Exceptional value is not rounded");
+    return NOERROR;          // roundedUp 一个字都没写
+}
+```
+
+`DecimalDigitsExact` 一模一样。调用方拿到的是**它自己那个变量的残留值**，而回答是「办成了」。
+java 四个问法在这里一律抛 `IllegalArgumentException`（`getDigits` 那句原文是
+`Exceptional value does not have digits`），而同一个类里读同一批数字的
+`GetDecimalExponent` 与 `GetDigits` 早就是拒绝的 —— **自己人不一致**又一次是最快的线索。
+
+改法：两处答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（日志留着，与另外两问同形）。
+
+`IFloatingDecimal.cdl` 里这四问的契约文字原来都写着「Always answers NOERROR」，
+与实现（前两问拒绝）和 java（四问都拒绝）都不符，一并改成
+
+```
+ * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when this number is one of the
+ * exceptional ones, which have no figures to ask about.
+```
+
+只动注释，元数据逐字节不变（生成物无需比对）。
+
+改前对照：真值表里红的正是三行 —— `Infinity`、`-Infinity`、`NaN`，且只有最后两列不同
+（`…|1|0|0|1|1|**1**|**1**` 对 java 的 `…|1|0|0|1|1|**!IllegalArgumentException**|**!IllegalArgumentException**`）。
+改后 483 行逐条相同。
+
+九组变异全部转红（`/home/xilong/hd8t/tmp/mut_fd93.py`），没有等价变异，其中两组就是
+把这次的修复改回去。**一处变异第一版写错了**：`IsExceptional` 改成
+`(mNDigits == 0)` 是绿的 —— 非例外值的 `mNDigits` 恒不小于 1，那个式子在它们身上恒假，
+与被改掉的 `false` 同义；改成 `true` 立刻红。**变异不转红先看「改出来的东西在这一族
+输入上到底能不能取到那个值」。**
+
 ### 5.36 一个空 deque 把它自己加进来，被拒了（已修，2026-10-26）
 
 `ArrayDeque::AddAll(c)` 对「容器就是它自己」另走一支：先把它装的抄一份，再逐个放到尾上，最后答
@@ -4109,6 +4150,52 @@ nb / hx / tb / dec / mi        归一化偏置 / 十六进制 / 转 BigInteger /
   读，`sl:20` 变成移 32 位、`sl:28` 变成移 40 位，整族假红；
 - **`vm`（三个字段）不能先走四字段的解析器**：那会答 `!NumberFormatException` 并且把运行值
   清成空，后面每一步都跟着答 NPE。
+
+### 6.51 FloatingDecimal 写出去的数字面与 Android 那份 java 逐条对照（2026-10-27，483 行）
+
+`testFloatingDecimal` 4 → 5 例。这个目录原有 4 例问的是「读进来」（`ParseDouble`/`ParseFloat`
+的结果按位）与「写出去」（`ToFormatString` 的文本），**数字面一个都没问过**：数字串、
+小数点指数、四个标志。
+
+**真值机（第十九台，与第十八台同底座）**：Android 的 `sun/misc/FloatingDecimal.java`
+加 `DoubleConsts.java`、`FloatConsts.java`（这三个都在 `sun/misc` 下，换包名
+`and17.sun.misc` 即编过；`FloatingDecimal` 本身只 import `java.util.Arrays` 与
+`java.util.regex.*`，但正文用 `DoubleConsts`/`FloatConsts`）。探针
+`/home/xilong/hd8t/tmp/jprobe/and17/FD93.java` → `fd93.txt`（793 行：double 483 +
+float 310）。生成器 `/home/xilong/hd8t/tmp/append_fd93.py`，变异
+`/home/xilong/hd8t/tmp/mut_fd93.py`（9 组，全部转红）。
+
+**值就是目录里已有那两张写出表的 483 个 double**（真值机直接吃那些位的十六进制写法），
+每个值问八样：
+
+```
+t  toJavaFormatString        e  getDecimalExponent      d  数字串      n  多少位
+g  isNegative                x  isExceptional          u  digitsRoundedUp
+c  decimalDigitsExact
+```
+
+**483 行逐条相同**，改前只有三行不同（见 §5.37：例外值是这一批唯一的缺陷）。钉住的 java 事实：
+
+- 例外值（`Infinity`/`-Infinity`/`NaN`）的四问一律 `IllegalArgumentException`，而
+  `toJavaFormatString`、`isNegative`、`isExceptional` 照常答；
+- 零与负零的数字串是 `"0"`、个数 1、指数 0，`isNegative` 只有负零为真；
+- 最小次正规数（`1` 那一位）答 `4.9E-324`、指数 `-323`、数字 `49`、两位，
+  **`digitsRoundedUp` 为假而 `decimalDigitsExact` 也为假**（这是最早的例子：
+  文本最短、数字却只是最近的那个数）；
+- 数字串里的「几位」由 `getDigits` 填进**调用方给的数组**，返回填了几位 ——
+  这一边 `BinaryToASCIIBuffer::GetDigits` 正是 `digits.Copy(...)`，与 java 同一个约定；
+  **因此测试必须先给一个够长的数组**（第一版传了空数组，483 行全在「数字串为空但个数
+  不小」上假红，一眼像实现没写进去）。
+
+**两处「问不到」如实记下**：
+
+1. **float 的那一半**：java 侧的 `getBinaryToASCIIConverter(float)` 与本库的同名方法
+   都是私有的，所以单精度值的数字面两边都够不着，只问 double；
+2. **`AppendTo` 那一列**：它要一个 `IAppendable`，而本测试目录按设计没有 cdlc 客户端
+   桩（`CMakeLists.txt` 里写着「No cdlc client stub is generated」），拿不到
+   `CStringBuilder` 的生成头（它只在 `system/entrypoint` 与各测试自己的生成目录里）。
+   少的那一列在 java 侧 483 行里与 `toJavaFormatString` **逐字相同**
+   （`toJavaFormatString` 本身就是 `appendTo` 再取文本），所以不影响判断。
 
 ## 7. 尚未迁移的原因（按大类）
 
