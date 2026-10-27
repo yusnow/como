@@ -16,6 +16,8 @@
 
 #include "como/core/AutoLock.h"
 #include "como.core.IComparable.h"
+#include "como/util/CArrayList.h"
+#include "como/util/CHashSet.h"
 #include "como/util/CHashMap.h"
 #include "como/util/Collections.h"
 #include "como.util.IListIterator.h"
@@ -480,6 +482,76 @@ ECode Collections::Disjoint(
             result = false;
             return NOERROR;
         }
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::CreateSingletonList(
+    /* [in] */ IInterface* obj,
+    /* [out] */ AutoPtr<IList>& list)
+{
+    AutoPtr<IList> behind;
+    CArrayList::New(1, IID_IList, (IInterface**)&behind);
+    if (nullptr == behind) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    Boolean changed = false;
+    FAIL_RETURN(behind->Add(obj, &changed));
+
+    list = CreateUnmodifiableList(behind);
+    if (nullptr == list.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::CreateSingletonSet(
+    /* [in] */ IInterface* obj,
+    /* [out] */ AutoPtr<ISet>& set)
+{
+    AutoPtr<ISet> behind;
+    CHashSet::New(1, IID_ISet, (IInterface**)&behind);
+    if (nullptr == behind) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    Boolean changed = false;
+    FAIL_RETURN(behind->Add(obj, &changed));
+
+    set = CreateUnmodifiableSet(behind);
+    if (nullptr == set.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    return NOERROR;
+}
+
+ECode Collections::CreateNCopies(
+    /* [in] */ Integer number,
+    /* [in] */ IInterface* obj,
+    /* [out] */ AutoPtr<IList>& list)
+{
+    if (number < 0) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    AutoPtr<IList> behind;
+    CArrayList::New(number, IID_IList, (IInterface**)&behind);
+    if (nullptr == behind) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    Boolean changed = false;
+    for (Integer i = 0;  i < number;  i++) {
+        FAIL_RETURN(behind->Add(obj, &changed));
+    }
+
+    list = CreateUnmodifiableList(behind);
+    if (nullptr == list.Get()) {
+        return E_OUT_OF_MEMORY_ERROR;
     }
 
     return NOERROR;

@@ -1162,6 +1162,141 @@ TEST(CollectionsTest, HowManyOfThemAreThatOneAndWhetherTheTwoShareAny)
     EXPECT_TRUE(apart);
 }
 
+
+//---- A list of one, a set of one, and a list of the same one many times ----
+
+TEST(CollectionsTest, AListsOfOneThingCannotBeChanged)
+{
+    // What java answers to the same runs (jprobe/SG80.java).
+    AutoPtr<IList> one;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonList(CoreUtils::Box(5), one));
+    ASSERT_NE(nullptr, one.Get());
+    EXPECT_EQ((std::vector<Integer>{5}), NumbersIn(one));
+    Integer listSize = 0;
+    EXPECT_EQ(NOERROR, ICollection::Probe(one.Get())->GetSize(listSize));
+    EXPECT_EQ(1, listSize);
+
+    Boolean held = false;
+    EXPECT_EQ(NOERROR, one->Contains(CoreUtils::Box(5), held));
+    EXPECT_TRUE(held);
+    EXPECT_EQ(NOERROR, one->Contains(nullptr, held));
+    EXPECT_FALSE(held);
+
+    String text;
+    EXPECT_EQ(NOERROR, IObject::Probe(one.Get())->ToString(text));
+    EXPECT_STREQ("[5]", text.string());
+
+    Long hash = 0;
+    EXPECT_EQ(NOERROR, one->GetHashCode(hash));
+    EXPECT_EQ(36, (Integer)hash);   // 31 + 5, the hash of a list of one 5
+
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            one->Add(CoreUtils::Box(6), nullptr));
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            one->Set(0, CoreUtils::Box(6), nullptr));
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            one->Remove(CoreUtils::Box(5), nullptr));
+
+    // A list of the same one thing is equal to it, of another is not.
+    AutoPtr<IList> same;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonList(CoreUtils::Box(5), same));
+    EXPECT_EQ(NOERROR, one->Equals(same, held));
+    EXPECT_TRUE(held);
+    AutoPtr<IList> other;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonList(CoreUtils::Box(6), other));
+    EXPECT_EQ(NOERROR, one->Equals(other, held));
+    EXPECT_FALSE(held);
+}
+
+TEST(CollectionsTest, AListOfOneThatIsNotThereHoldsThat)
+{
+    AutoPtr<IList> nothing;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonList(nullptr, nothing));
+    ASSERT_NE(nullptr, nothing.Get());
+    Integer nothingSize = 0;
+    EXPECT_EQ(NOERROR, ICollection::Probe(nothing.Get())->GetSize(nothingSize));
+    EXPECT_EQ(1, nothingSize);
+
+    Boolean held = false;
+    EXPECT_EQ(NOERROR, nothing->Contains(nullptr, held));
+    EXPECT_TRUE(held);
+
+    String text;
+    EXPECT_EQ(NOERROR, IObject::Probe(nothing.Get())->ToString(text));
+    EXPECT_STREQ("[null]", text.string());
+}
+
+TEST(CollectionsTest, ASetOfOneThingCannotBeChangedEither)
+{
+    AutoPtr<ISet> one;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonSet(CoreUtils::Box(5), one));
+    ASSERT_NE(nullptr, one.Get());
+
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, ICollection::Probe(one.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    Boolean held = false;
+    EXPECT_EQ(NOERROR, one->Contains(CoreUtils::Box(5), held));
+    EXPECT_TRUE(held);
+    EXPECT_EQ(NOERROR, one->Contains(nullptr, held));
+    EXPECT_FALSE(held);
+
+    String text;
+    EXPECT_EQ(NOERROR, IObject::Probe(one.Get())->ToString(text));
+    EXPECT_STREQ("[5]", text.string());
+
+    Long hash = 0;
+    EXPECT_EQ(NOERROR, one->GetHashCode(hash));
+    EXPECT_EQ(5, (Integer)hash);    // a set of one has the hash of that one
+
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            one->Add(CoreUtils::Box(6), nullptr));
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            one->Remove(CoreUtils::Box(5), nullptr));
+
+    AutoPtr<ISet> nothing;
+    EXPECT_EQ(NOERROR, Collections::CreateSingletonSet(nullptr, nothing));
+    ASSERT_NE(nullptr, nothing.Get());
+    EXPECT_EQ(NOERROR, nothing->Contains(nullptr, held));
+    EXPECT_TRUE(held);
+}
+
+TEST(CollectionsTest, TheSameOneManyTimesCannotBeChangedEither)
+{
+    AutoPtr<IList> copies;
+    EXPECT_EQ(NOERROR, Collections::CreateNCopies(3, CoreUtils::Box(7), copies));
+    ASSERT_NE(nullptr, copies.Get());
+    EXPECT_EQ((std::vector<Integer>{7, 7, 7}), NumbersIn(copies));
+
+    Long hash = 0;
+    EXPECT_EQ(NOERROR, copies->GetHashCode(hash));
+    EXPECT_EQ(36742, (Integer)hash);
+
+    String text;
+    EXPECT_EQ(NOERROR, IObject::Probe(copies.Get())->ToString(text));
+    EXPECT_STREQ("[7, 7, 7]", text.string());
+
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION,
+            copies->Set(0, CoreUtils::Box(9), nullptr));
+
+    AutoPtr<IList> none;
+    EXPECT_EQ(NOERROR, Collections::CreateNCopies(0, CoreUtils::Box(7), none));
+    ASSERT_NE(nullptr, none.Get());
+    EXPECT_TRUE(NumbersIn(none).empty());
+
+    AutoPtr<IList> refused;
+    EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+            Collections::CreateNCopies(-1, CoreUtils::Box(7), refused));
+    EXPECT_EQ(nullptr, refused.Get());
+
+    AutoPtr<IList> nothings;
+    EXPECT_EQ(NOERROR, Collections::CreateNCopies(2, nullptr, nothings));
+    ASSERT_NE(nullptr, nothings.Get());
+    EXPECT_EQ(NOERROR, IObject::Probe(nothings.Get())->ToString(text));
+    EXPECT_STREQ("[null, null]", text.string());
+}
+
 //---- What java answers to a scripted run over a list that cannot be changed ----
 
 using como::util::CLinkedList;

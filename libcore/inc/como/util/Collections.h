@@ -1061,6 +1061,30 @@ public:
         /* [in] */ ICollection* c2,
         /* [out] */ Boolean& result);
 
+    /**
+     * A list of that one thing, and a set of it, neither of which can be
+     * changed - what Collections.singletonList and Collections.singleton
+     * answer. The thing may be nothing, which both of them count as a
+     * member.
+     */
+    static ECode CreateSingletonList(
+        /* [in] */ IInterface* obj,
+        /* [out] */ AutoPtr<IList>& list);
+
+    static ECode CreateSingletonSet(
+        /* [in] */ IInterface* obj,
+        /* [out] */ AutoPtr<ISet>& set);
+
+    /**
+     * A list holding that one thing that many times, which cannot be changed
+     * either. A number less than nothing is refused with
+     * E_ILLEGAL_ARGUMENT_EXCEPTION.
+     */
+    static ECode CreateNCopies(
+        /* [in] */ Integer number,
+        /* [in] */ IInterface* obj,
+        /* [out] */ AutoPtr<IList>& list);
+
     static AutoPtr<ISet> CreateUnmodifiableSet(
         /* [in] */ ISet* set);
 
