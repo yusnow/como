@@ -4937,6 +4937,41 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
 
 所以这一批的成色与其它各批一致；先前记的「变异待补」到此了结。
 
+### 6.72 还没进表的目录，以及各自要付的代价（2026-10-27）
+
+到这一批为止，`test/libcore/como` 下凡是有 java 对应物、又能拿本机 JDK 当真值的目录，
+基本都已经有表了；剩下的要么没有 java 对应物，要么有，但代价不同。这份清单是给下一次
+接着做的人看的，**每一条都写了「坑在哪」**，因为踩过。
+
+**没有 java 对应物的（永远不会有表，别再找）**：`util/stdvector`(51)、`util/stdstring`(33)、
+`util/dataview`(49)、`core/stringutils`(15)、`security/cca`(22，结构专属)、`util/concurrent/*`
+里那些按线程走的（时间相关，不是「同输入同输出」）。
+
+**有对应物但要先解决真值机的**：
+
+- `util/calendar`(37) 与 `util/gregoriancalendar`(20)：`Calendar` 的答案依赖默认时区，
+  而 §8.5 已经记过两条日历用例依赖机器默认时区。要配表，**先把时区钉死**（java 侧
+  `Calendar.getInstance(TimeZone.getTimeZone("GMT"))`，本库侧 `TimeZone::SetDefaultID`），
+  否则换台机器就红；
+- `text/simpledateformat`(24)、`util/formatter`(18)、`util/locale`(21)、`util/regex`(48)：
+  都走 ICU，答案随 ICU 版本变。要用就得先确认本机 ICU 与 android 那份一致，否则表的红
+  不代表缺陷；
+- `io/outputstreamwriter`(14)：字符集，同上；
+- `io/directbytebuffer`(16)：`CDirectByteBuffer::New(cap, address, fd, isReadOnly, …)`
+  **要一个裸地址**，测试得自己 mmap 一块再交进去。能做，但不是「顺手」的量，单独一批；
+- `math/bigdecimal`(49) 与 `math/biginteger`(69)：已有 java 表（各 9 处、多张），但**方法面
+  远没有问全**（`setScale`/`divide` 的十一种舍入、`toPlainString`/`toEngineeringString`、
+  `movePointXxx`、`pow` 的边界）。下一块最肥的一块地就在这里。
+
+**三条留给后来人的经验**（都是这一轮踩出来的）：
+
+1. 凡逐字符看一个 `String` 的表，**用 `GetChar(i)`**，不要用 `s[i]` —— 后者是 utf-8 的字节
+   （§6.69）；
+2. 做「边界检查」类变异之前，**先做一个必然可观察的变异**（例如少写一个字节）确认表有牙，
+   否则分不清「表不灵」与「下层本来就有兜底」（§6.71 补做那一段）；
+3. 跑全套前**导出 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`**，否则 cmake 重配会悄悄把 ZeroMQ
+   掉掉、九个 RPC 二进制假红；`bug_hunting/zeromq` 偶尔会因事件计数抖动，单跑复验即可。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
