@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CInteger.h"
+#include "como/core/Math.h"
 #include "como.core.IntegerStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.IInteger.h"
@@ -38,6 +39,7 @@ using namespace como;
 using como::core::E_ARITHMETIC_EXCEPTION;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
+using como::core::Math;
 
 static AutoPtr<IInteger> NewInteger(
     /* [in] */ Integer value)
@@ -1160,3 +1162,279 @@ TEST(IntegerTest, WhatIsReadOfTheSystemPropertiesAsJavaDoes)
         EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
     }
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of an int, of its box, and of a text read as one.
+ *
+ * Every answer here is one java decides: the writings in four bases, the
+ * unsigned readings of the same bits, the bit tricks, the narrowings of the
+ * box, and what a text does when it is read in a base. The values are the ends
+ * of the int kind and the shapes a bit trick is easiest to get wrong on.
+ *------------------------------------------------------------------------*/
+
+/** One value and what java answers of it. */
+struct AnsweredOfAnInt {
+    const char* figures;
+    const char* answers;
+};
+
+/** One text, the base it is read in, and what java answers. */
+struct AnsweredOfAText {
+    const char* spec;
+    const char* answers;
+};
+
+/** The figures of a word, as java writes them. */
+static String HexOfAWord100(
+    /* [in] */ Integer word)
+{
+    return String::Format("%x", (unsigned int)word);
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal100(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one value. */
+static String AskOfOneInt(
+    /* [in] */ Integer value)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    AutoPtr<IInteger> box;
+    if (FAILED(CInteger::New(value, IID_IInteger, (IInterface**)&box))) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    String said;
+    Integer number = 0;
+    Long wide = 0;
+    Byte small = 0;
+    Short shorter = 0;
+    Float single = 0.0f;
+    Double wide2 = 0.0;
+
+    ec = cls->ToString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+    ec = cls->ToBinaryString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+    ec = cls->ToOctalString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+    ec = cls->ToHexString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+
+    ec = cls->ToUnsignedString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+    ec = cls->ToUnsignedString(value, 16, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal100(ec));
+    ec = cls->ToUnsignedLong(value, wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal100(ec));
+
+    ec = cls->BitCount(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->HighestOneBit(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->LowestOneBit(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->NumberOfLeadingZeros(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->NumberOfTrailingZeros(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->Signum(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->Reverse(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->ReverseBytes(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->RotateLeft(value, 4, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->RotateRight(value, 4, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->Compare(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+
+    ec = box->ByteValue(small);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+            : NameOfTheRefusal100(ec));
+    ec = box->ShortValue(shorter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+            : NameOfTheRefusal100(ec));
+    ec = box->IntegerValue(number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal100(ec));
+    ec = box->LongValue(wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal100(ec));
+    AutoPtr<IObject> face = IObject::Probe(box.Get());
+    ec = face->GetHashCode(wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal100(ec));
+
+    ec = box->FloatValue(single);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%x", (unsigned int)Math::FloatToRawIntegerBits(single))
+            : NameOfTheRefusal100(ec));
+    ec = box->DoubleValue(wide2);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%llx", (unsigned long long)Math::DoubleToRawLongBits(wide2))
+            : NameOfTheRefusal100(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one text, read plainly and read in a base. */
+static String AskOfOneText(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    Integer bar = spec.IndexOf("|");
+    String text = spec.Substring(0, bar);
+    Integer radix = (Integer)strtol(
+            spec.Substring(bar + 1, spec.GetLength()).string(), nullptr, 10);
+
+    std::vector<String> answers;
+    Integer value = 0;
+    ECode ec = cls->ParseInt(text, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", value)
+            : NameOfTheRefusal100(ec));
+
+    value = 0;
+    ec = cls->ParseInt(text, radix, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", value)
+            : NameOfTheRefusal100(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAnInt ANSWERED_OF_EACH_INT[] = {
+    { "0", "0|0|0|0|0|0|0|0|0|0|32|32|0|0|0|0|0|0|0|0|0|0|0|0|0|0" },
+    { "1", "1|1|1|1|1|1|1|1|1|1|31|0|1|-2147483648|16777216|16|268435456|1|1|1|1|1|1|1|3f800000|3ff0000000000000" },
+    { "ffffffff", "-1|11111111111111111111111111111111|37777777777|ffffffff|4294967295|ffffffff|4294967295|32|-2147483648|1|0|0|-1|-1|-1|-1|-1|-1|-1|-1|-1|-1|-1|-1|bf800000|bff0000000000000" },
+    { "2", "2|10|2|2|2|2|2|1|2|2|30|1|1|1073741824|33554432|32|536870912|1|2|2|2|2|2|2|40000000|4000000000000000" },
+    { "fffffffe", "-2|11111111111111111111111111111110|37777777776|fffffffe|4294967294|fffffffe|4294967294|31|-2147483648|2|0|1|-1|2147483647|-16777217|-17|-268435457|-1|-2|-2|-2|-2|-2|-2|c0000000|c000000000000000" },
+    { "7fffffff", "2147483647|1111111111111111111111111111111|17777777777|7fffffff|2147483647|7fffffff|2147483647|31|1073741824|1|1|0|1|-2|-129|-9|-134217729|1|2147483647|-1|-1|2147483647|2147483647|2147483647|4f000000|41dfffffffc00000" },
+    { "80000000", "-2147483648|10000000000000000000000000000000|20000000000|80000000|2147483648|80000000|2147483648|1|-2147483648|-2147483648|0|31|-1|1|128|8|134217728|-1|-2147483648|0|0|-2147483648|-2147483648|-2147483648|cf000000|c1e0000000000000" },
+    { "7f", "127|1111111|177|7f|127|7f|127|7|64|1|25|0|1|-33554432|2130706432|2032|-268435449|1|127|127|127|127|127|127|42fe0000|405fc00000000000" },
+    { "80", "128|10000000|200|80|128|80|128|1|128|128|24|7|1|16777216|-2147483648|2048|8|1|128|-128|128|128|128|128|43000000|4060000000000000" },
+    { "ff", "255|11111111|377|ff|255|ff|255|8|128|1|24|0|1|-16777216|-16777216|4080|-268435441|1|255|-1|255|255|255|255|437f0000|406fe00000000000" },
+    { "ffff", "65535|1111111111111111|177777|ffff|65535|ffff|65535|16|32768|1|16|0|1|-65536|-65536|1048560|-268431361|1|65535|-1|-1|65535|65535|65535|477fff00|40efffe000000000" },
+    { "10000", "65536|10000000000000000|200000|10000|65536|10000|65536|1|65536|65536|15|16|1|32768|256|1048576|4096|1|65536|0|0|65536|65536|65536|47800000|40f0000000000000" },
+    { "55555555", "1431655765|1010101010101010101010101010101|12525252525|55555555|1431655765|55555555|1431655765|16|1073741824|1|1|0|1|-1431655766|1431655765|1431655765|1431655765|1|1431655765|85|21845|1431655765|1431655765|1431655765|4eaaaaab|41d5555555400000" },
+    { "aaaaaaaa", "-1431655766|10101010101010101010101010101010|25252525252|aaaaaaaa|2863311530|aaaaaaaa|2863311530|16|-2147483648|2|0|1|-1|1431655765|-1431655766|-1431655766|-1431655766|-1|-1431655766|-86|-21846|-1431655766|-1431655766|-1431655766|ceaaaaab|c1d5555555800000" },
+    { "f0f0f0f", "252645135|1111000011110000111100001111|1703607417|f0f0f0f|252645135|f0f0f0f|252645135|16|134217728|1|4|0|1|-252645136|252645135|-252645136|-252645136|1|252645135|15|3855|252645135|252645135|252645135|4d70f0f1|41ae1e1e1e000000" },
+    { "ff00ff", "16711935|111111110000000011111111|77600377|ff00ff|16711935|ff00ff|16711935|16|8388608|1|8|0|1|-16711936|-16711936|267390960|-267390961|1|16711935|-1|255|16711935|16711935|16711935|4b7f00ff|416fe01fe0000000" },
+    { "12345678", "305419896|10010001101000101011001111000|2215053170|12345678|305419896|12345678|305419896|13|268435456|8|3|3|1|510274632|2018915346|591751041|-2128394905|1|305419896|120|22136|305419896|305419896|305419896|4d91a2b4|41b2345678000000" },
+    { "a", "10|1010|12|a|10|a|10|2|8|2|28|1|1|1342177280|167772160|160|-1610612736|1|10|10|10|10|10|10|41200000|4024000000000000" },
+    { "64", "100|1100100|144|64|100|64|100|3|64|4|25|2|1|637534208|1677721600|1600|1073741830|1|100|100|100|100|100|100|42c80000|4059000000000000" },
+    { "40000000", "1073741824|1000000000000000000000000000000|10000000000|40000000|1073741824|40000000|1073741824|1|1073741824|1073741824|1|30|1|2|64|4|67108864|1|1073741824|0|0|1073741824|1073741824|1073741824|4e800000|41d0000000000000" },
+    { "fffe", "65534|1111111111111110|177776|fffe|65534|fffe|65534|15|32768|2|16|1|1|2147418112|-16842752|1048544|-536866817|1|65534|-2|-2|65534|65534|65534|477ffe00|40efffc000000000" },
+    { "7ffffff0", "2147483632|1111111111111111111111111110000|17777777760|7ffffff0|2147483632|7ffffff0|2147483632|27|1073741824|16|1|4|1|268435454|-251658369|-249|134217727|1|2147483632|-16|-16|2147483632|2147483632|2147483632|4f000000|41dffffffc000000" },
+    { "ffffff80", "-128|11111111111111111111111110000000|37777777600|ffffff80|4294967168|ffffff80|4294967168|25|-2147483648|128|0|7|-1|33554431|-2130706433|-2033|268435448|-1|-128|-128|-128|-128|-128|-128|c3000000|c060000000000000" },
+    { "80000001", "-2147483647|10000000000000000000000000000001|20000000001|80000001|2147483649|80000001|2147483649|2|-2147483648|1|0|0|-1|-2147483647|16777344|24|402653184|-1|-2147483647|1|1|-2147483647|-2147483647|-2147483647|cf000000|c1dfffffffc00000" },
+};
+
+static const AnsweredOfAText ANSWERED_OF_EACH_TEXT[] = {
+    { "0|10", "0|0" },
+    { "+0|10", "0|0" },
+    { "-0|10", "0|0" },
+    { "1|10", "1|1" },
+    { "-1|10", "-1|-1" },
+    { "2147483647|10", "2147483647|2147483647" },
+    { "-2147483648|10", "-2147483648|-2147483648" },
+    { "2147483648|10", "!NumberFormatException|!NumberFormatException" },
+    { "-2147483649|10", "!NumberFormatException|!NumberFormatException" },
+    { "|10", "!NumberFormatException|!NumberFormatException" },
+    { "+|10", "!NumberFormatException|!NumberFormatException" },
+    { "-|10", "!NumberFormatException|!NumberFormatException" },
+    { " 1|10", "!NumberFormatException|!NumberFormatException" },
+    { "1 |10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|16", "!NumberFormatException|26" },
+    { "ff|16", "!NumberFormatException|255" },
+    { "-ff|16", "!NumberFormatException|-255" },
+    { "z|36", "!NumberFormatException|35" },
+    { "10|2", "10|2" },
+    { "10|8", "10|8" },
+    { "777|8", "777|511" },
+    { "7fffffff|16", "!NumberFormatException|2147483647" },
+    { "-80000000|16", "-80000000|-2147483648" },
+    { "zzzzzz|36", "!NumberFormatException|!NumberFormatException" },
+    { "1|1", "1|!NumberFormatException" },
+    { "1|0", "1|!NumberFormatException" },
+    { "1|37", "1|!NumberFormatException" },
+    { "1|36", "1|1" },
+    { "+2147483647|10", "2147483647|2147483647" },
+    { "--1|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|16", "!NumberFormatException|!NumberFormatException" },
+};
+
+#define HOW_MANY_ANSWERED_OF_AN_INT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_INT) / sizeof(ANSWERED_OF_EACH_INT[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_TEXT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_TEXT) / sizeof(ANSWERED_OF_EACH_TEXT[0])))
+
+TEST(IntegerTest, WhatJavaAnswersOfEachIntAndOfEachText)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_AN_INT;  i++) {
+        const AnsweredOfAnInt& row = ANSWERED_OF_EACH_INT[i];
+        Integer value = (Integer)strtol(row.figures, nullptr, 16);
+        String got = AskOfOneInt(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the value: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_TEXT;  i++) {
+        const AnsweredOfAText& row = ANSWERED_OF_EACH_TEXT[i];
+        String got = AskOfOneText(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.spec;
+    }
+}
+
