@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CByte.h"
+#include "como/core/Math.h"
 #include "como.core.ByteStatic.Class.h"
 #include "como.core.IByte.h"
 #include "como.core.IComparable.h"
@@ -33,6 +34,7 @@
 #include "como.core.CBoolean.h"
 using namespace como;
 using namespace como::core;
+using como::core::Math;
 
 static AutoPtr<IByte> NewByte(
     /* [in] */ Byte value)
@@ -678,3 +680,235 @@ TEST(ByteTest, ABoxOfAnotherKindIsNotTheSameBox)
     EXPECT_EQ(NOERROR, box->CompareTo(yes.Get(), result));
     EXPECT_EQ(-1, result) << "yes";
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a byte, of its box, and of a text read as one.
+ *
+ * The narrowest of the whole kinds: the answers are about how its eight bits
+ * are read wide, and about a comparison that answers the difference rather
+ * than a sign.
+ *------------------------------------------------------------------------*/
+
+/** One value and what java answers of it. */
+struct AnsweredOfAByte {
+    const char* figures;
+    const char* answers;
+};
+
+/** One text, the base it is read in, and what java answers. */
+struct AnsweredOfAByteText {
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal103(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one value. */
+static String AskOfOneByte(
+    /* [in] */ Byte value)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    AutoPtr<IByte> box;
+    if (FAILED(CByte::New(value, IID_IByte, (IInterface**)&box))) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    String said;
+    Integer number = 0;
+    Long word = 0;
+    Byte small = 0;
+    Short shorter = 0;
+    Integer narrow = 0;
+    Float single = 0.0f;
+    Double wide = 0.0;
+
+    ec = cls->ToString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal103(ec));
+
+    ec = cls->ToUnsignedInt(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal103(ec));
+    ec = cls->ToUnsignedLong(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal103(ec));
+    ec = cls->Compare(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal103(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal103(ec));
+
+    ec = box->ByteValue(small);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+            : NameOfTheRefusal103(ec));
+    ec = box->ShortValue(shorter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+            : NameOfTheRefusal103(ec));
+    ec = box->IntegerValue(narrow);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", narrow)
+            : NameOfTheRefusal103(ec));
+    ec = box->LongValue(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal103(ec));
+
+    AutoPtr<IObject> face = IObject::Probe(box.Get());
+    ec = face->GetHashCode(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal103(ec));
+
+    ec = box->FloatValue(single);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%x", (unsigned int)Math::FloatToRawIntegerBits(single))
+            : NameOfTheRefusal103(ec));
+    ec = box->DoubleValue(wide);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%llx", (unsigned long long)Math::DoubleToRawLongBits(wide))
+            : NameOfTheRefusal103(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one text, read plainly and read in a base. */
+static String AskOfAByteText(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<ByteStatic::Class> cls = GetByteClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    Integer bar = spec.IndexOf("|");
+    String text = spec.Substring(0, bar);
+    Integer radix = (Integer)strtol(
+            spec.Substring(bar + 1, spec.GetLength()).string(), nullptr, 10);
+
+    std::vector<String> answers;
+    Byte value = 0;
+    ECode ec = cls->ParseByte(text, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)value)
+            : NameOfTheRefusal103(ec));
+
+    value = 0;
+    ec = cls->ParseByte(text, radix, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)value)
+            : NameOfTheRefusal103(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAByte ANSWERED_OF_EACH_BYTE[] = {
+    { "0", "0|0|0|0|0|0|0|0|0|0|0|0" },
+    { "1", "1|1|1|1|1|1|1|1|1|1|3f800000|3ff0000000000000" },
+    { "ff", "-1|255|255|-1|-1|-1|-1|-1|-1|-1|bf800000|bff0000000000000" },
+    { "2", "2|2|2|2|2|2|2|2|2|2|40000000|4000000000000000" },
+    { "fe", "-2|254|254|-2|-2|-2|-2|-2|-2|-2|c0000000|c000000000000000" },
+    { "7f", "127|127|127|127|127|127|127|127|127|127|42fe0000|405fc00000000000" },
+    { "80", "-128|128|128|-128|-128|-128|-128|-128|-128|-128|c3000000|c060000000000000" },
+    { "f", "15|15|15|15|15|15|15|15|15|15|41700000|402e000000000000" },
+    { "10", "16|16|16|16|16|16|16|16|16|16|41800000|4030000000000000" },
+    { "55", "85|85|85|85|85|85|85|85|85|85|42aa0000|4055400000000000" },
+    { "aa", "-86|170|170|-86|-86|-86|-86|-86|-86|-86|c2ac0000|c055800000000000" },
+    { "a", "10|10|10|10|10|10|10|10|10|10|41200000|4024000000000000" },
+    { "64", "100|100|100|100|100|100|100|100|100|100|42c80000|4059000000000000" },
+    { "40", "64|64|64|64|64|64|64|64|64|64|42800000|4050000000000000" },
+    { "81", "-127|129|129|-127|-127|-127|-127|-127|-127|-127|c2fe0000|c05fc00000000000" },
+    { "11", "17|17|17|17|17|17|17|17|17|17|41880000|4031000000000000" },
+    { "22", "34|34|34|34|34|34|34|34|34|34|42080000|4041000000000000" },
+    { "33", "51|51|51|51|51|51|51|51|51|51|424c0000|4049800000000000" },
+    { "44", "68|68|68|68|68|68|68|68|68|68|42880000|4051000000000000" },
+    { "7e", "126|126|126|126|126|126|126|126|126|126|42fc0000|405f800000000000" },
+    { "70", "112|112|112|112|112|112|112|112|112|112|42e00000|405c000000000000" },
+    { "8f", "-113|143|143|-113|-113|-113|-113|-113|-113|-113|c2e20000|c05c400000000000" },
+    { "dd", "-35|221|221|-35|-35|-35|-35|-35|-35|-35|c20c0000|c041800000000000" },
+    { "20", "32|32|32|32|32|32|32|32|32|32|42000000|4040000000000000" },
+};
+
+static const AnsweredOfAByteText ANSWERED_OF_EACH_BYTE_TEXT[] = {
+    { "0|10", "0|0" },
+    { "+0|10", "0|0" },
+    { "-0|10", "0|0" },
+    { "1|10", "1|1" },
+    { "-1|10", "-1|-1" },
+    { "127|10", "127|127" },
+    { "-128|10", "-128|-128" },
+    { "128|10", "!NumberFormatException|!NumberFormatException" },
+    { "-129|10", "!NumberFormatException|!NumberFormatException" },
+    { "|10", "!NumberFormatException|!NumberFormatException" },
+    { "+|10", "!NumberFormatException|!NumberFormatException" },
+    { "-|10", "!NumberFormatException|!NumberFormatException" },
+    { " 1|10", "!NumberFormatException|!NumberFormatException" },
+    { "1 |10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|16", "!NumberFormatException|26" },
+    { "ff|16", "!NumberFormatException|!NumberFormatException" },
+    { "-ff|16", "!NumberFormatException|!NumberFormatException" },
+    { "z|36", "!NumberFormatException|35" },
+    { "10|2", "10|2" },
+    { "10|8", "10|8" },
+    { "777|8", "!NumberFormatException|!NumberFormatException" },
+    { "7f|16", "!NumberFormatException|127" },
+    { "-80|16", "-80|-128" },
+    { "zz|36", "!NumberFormatException|!NumberFormatException" },
+    { "1|1", "1|!NumberFormatException" },
+    { "1|0", "1|!NumberFormatException" },
+    { "1|37", "1|!NumberFormatException" },
+    { "+127|10", "127|127" },
+    { "--1|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|16", "!NumberFormatException|!NumberFormatException" },
+    { "255|10", "!NumberFormatException|!NumberFormatException" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_BYTE \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_BYTE) / sizeof(ANSWERED_OF_EACH_BYTE[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_BYTE_TEXT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_BYTE_TEXT) / \
+               sizeof(ANSWERED_OF_EACH_BYTE_TEXT[0])))
+
+TEST(ByteTest, WhatJavaAnswersOfEachByteAndOfEachText)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_BYTE;  i++) {
+        const AnsweredOfAByte& row = ANSWERED_OF_EACH_BYTE[i];
+        Byte value = (Byte)strtol(row.figures, nullptr, 16);
+        String got = AskOfOneByte(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the value: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_BYTE_TEXT;  i++) {
+        const AnsweredOfAByteText& row = ANSWERED_OF_EACH_BYTE_TEXT[i];
+        String got = AskOfAByteText(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.spec;
+    }
+}
+

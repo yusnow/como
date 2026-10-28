@@ -197,7 +197,11 @@ ECode CByte::Compare(
     /* [in] */ Byte anotherValue,
     /* [out] */ Integer& result)
 {
-    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    /**
+     * Java answers the difference itself here, as Short.compare and
+     * Character.compare do, and not the -1, 0, 1 of Integer.compare.
+     */
+    result = (Integer)value - (Integer)anotherValue;
     return NOERROR;
 }
 

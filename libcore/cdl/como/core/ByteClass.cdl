@@ -105,9 +105,9 @@ interface Class
         [out] Long& result);
 
     /**
-     * Compares two numbers, the way java.lang.Byte.compare does: 0 when the
-     * two are the same, and otherwise -1 or 1 to say which of them is the
-     * lesser.
+     * Compares two numbers, the way java.lang.Byte.compare does, which is to
+     * answer the difference itself: this - anotherValue. As with Short and
+     * Character, this is not the -1, 0, 1 that Integer.compare answers.
      */
     Compare(
         [in] Byte value,
