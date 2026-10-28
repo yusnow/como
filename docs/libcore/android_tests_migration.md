@@ -4753,6 +4753,36 @@ c 关掉            f flush
 变异 6 组全部转红（`/home/xilong/tmp/mut_107.py`）：模式印回数字、`UNNECESSARY` 印成
 `HALF_EVEN`、精度少一、负精度放行、`Equals` 恒真、只给精度的文本也收下。
 
+### 6.66 ByteArrayInputStream 的二十五段跑动与 java 逐条对照（2026-10-27，25 段）
+
+`testByteArrayInputStream` 13 → 15 例。与 BufferedInputStream 那批同形，问的是跑动：每段给
+字节、给窗口，然后读、标记、复位、跳过、关闭按顺序来。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/bytearrayinputstream/BAI108.java` → `bai108.txt`）。
+
+```
+<字节>|<起点>:<长度>|<步骤>      r 读一个   rb:n 读 n 个   sk:n 跳过
+                                av 可读    mk:n 标记       rs 复位   c 关掉
+```
+
+**25 段逐条相同。** 钉住的 java 事实：
+
+- 这一类上的**标记永远不会失效**：标记之后读多远都能复位（字节本来就都在手上），
+  与 BufferedInputStream「读过去多少就失效」**正相反**；
+- **没有标记时 `reset` 不是错误**：构造时 mark 就等于起点，所以 `rs;r` 读到的是第一个字节；
+  读到尽头之后再 `rs` 也照样落到起点；
+- 窗口**伸到字节之外不报错，只是被截短**：四个字节上开 `0:9`，读一个之后 `available` 是 3；
+- 窗口正好落在末尾（`4:0`）读答 -1、`available` 答 0；
+- `skip` 到头就停并答真跳过的个数，负数答 0；
+- **关掉之后还能读、还能问 `available`**（这一类没有「关掉了」这回事），再关一次也不报错；
+- 空数组上读 -1、`available` 0、`skip` 答 0。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_108.py`）：`available` 不算已读、复位多走一格、
+标记记晚一格、`skip` 越过末尾、窗口不截短、读越过末尾。
+
+**一处偏离，只记不改**（§8 第 17 条）：窗口**起在字节之前**（`-1:2`）时 java 在造的时候
+什么都不看，第一次读才越到数组前面抛 `ArrayIndexOutOfBoundsException`；本库在造的时候就
+拒绝。那一行因此没有进表，另写一例 `AWindowBeforeTheBytesIsRefusedAtOnceHere` 钉住本库的选择。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -5161,6 +5191,16 @@ c 关掉            f flush
     本库与它移植的那份源码一致，所以这不是缺陷，而是**真值机版本不同**：拿 JDK 当真值
     会把正确的实现判红。§6.63 那张表因此把这两列拿掉，其余十二列照问。以后要给这两问
     配真值，得先把 Android 那份 `Math.java` 改包名编译出来当机器。
+
+17. **窗口起在字节之前：java 造得出来、第一次读才抛，本库造的时候就拒（2026-10-27 查清，只记不改）**：
+    `new ByteArrayInputStream(buf, -1, 2)` 在 java 里**不报错** —— 构造器只记下起点与终点
+    （`pos = offset; count = min(offset+length, buf.length)`），第一次 `read()` 才越到数组
+    前面，抛的是 `ArrayIndexOutOfBoundsException`。本库在构造器里就校验
+    `offset < 0 || offset > length || length < 0`，答 `IllegalArgumentException`。
+    两种都是拒绝，但**异常种类与出错时机都不同**（一个在造的时候，一个在第一次读的时候）。
+    本库的写法更早更明确，改回 java 的写法要在每次读里做边界检查，代价与收益不成比例，
+    所以 §6.66 那张表把这一行拿出、另写一例钉住本库的选择。窗口**伸到末尾之外**两边的
+    行为倒是一致的（截短，不报错）。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
