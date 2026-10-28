@@ -482,6 +482,52 @@ TEST(MathTest, TestIntegerDivision)
     }
 }
 
+/*--------------------------------------------------------------------------
+ * The whole-number divisions at the edges of the type.
+ *
+ * java works both of them out through a product, and at these two edges that
+ * product is not a value the type can hold: 2147483647 with a divisor of -2
+ * asks for 2147483648, and the smallest value over -1 asks for the same. The
+ * answers below are java's (jprobe FD), and the reason this case exists is
+ * that the product used to be written out in full: in the tree with the
+ * undefined-behaviour sanitizer, asking floorMod(2147483647, -4) reported
+ *
+ *     Math.h:740:31: runtime error: signed integer overflow: -4 * -536870912
+ *     Math.h:740:33: runtime error: signed integer overflow: 2147483647 - -2147483648
+ *
+ * which is a product the compiler may do anything it likes with. Both
+ * divisions now ask the remainder instead.
+ *------------------------------------------------------------------------*/
+TEST(MathTest, TheWholeNumberDivisionsAtTheEdgesOfTheType)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    ASSERT_NE(nullptr, math.Get());
+
+    Integer i = 0;
+    EXPECT_EQ(NOERROR, math->FloorDiv((Integer)0x7fffffff, -2, i));
+    EXPECT_EQ(-1073741824, i);
+    EXPECT_EQ(NOERROR, math->FloorMod((Integer)0x7fffffff, -2, i));
+    EXPECT_EQ(-1, i);
+    EXPECT_EQ(NOERROR, math->FloorDiv((Integer)0x7fffffff, -4, i));
+    EXPECT_EQ(-536870912, i);
+    EXPECT_EQ(NOERROR, math->FloorMod((Integer)0x7fffffff, -4, i));
+    EXPECT_EQ(-1, i);
+    EXPECT_EQ(NOERROR, math->FloorDiv((Integer)0x80000000, -1, i));
+    EXPECT_EQ((Integer)0x80000000, i);
+    EXPECT_EQ(NOERROR, math->FloorMod((Integer)0x80000000, -1, i));
+    EXPECT_EQ(0, i);
+
+    Long l = 0;
+    EXPECT_EQ(NOERROR, math->FloorDiv((Long)0x7fffffffffffffffll, (Long)-2, l));
+    EXPECT_EQ((Long)0xc000000000000000ll, l);
+    EXPECT_EQ(NOERROR, math->FloorMod((Long)0x7fffffffffffffffll, (Long)-2, l));
+    EXPECT_EQ((Long)-1, l);
+    EXPECT_EQ(NOERROR, math->FloorDiv((Long)0x8000000000000000ll, (Long)-1, l));
+    EXPECT_EQ((Long)0x8000000000000000ll, l);
+    EXPECT_EQ(NOERROR, math->FloorMod((Long)0x8000000000000000ll, (Long)-1, l));
+    EXPECT_EQ((Long)0, l);
+}
+
 TEST(MathTest, TestSpecialValues)
 {
     AutoPtr<MathStatic::Class> math = NewMath();
@@ -579,8 +625,8 @@ TEST(MathTest, TestMetadata)
         { "GetExponent", 2 },   { "Hypot", 1 },     { "IEEEremainder", 1 },
         { "IsFinite", 1 },      { "IsInfinite", 1 },{ "IsNaN", 2 },
         { "Log", 1 },           { "Log10", 1 },     { "Log1p", 1 },
-        { "Max", 4 },           { "Min", 4 },       { "NextAfter", 1 },
-        { "NextDown", 1 },      { "NextUp", 1 },    { "Pow", 1 },
+        { "Max", 4 },           { "Min", 4 },       { "NextAfter", 2 },
+        { "NextDown", 2 },      { "NextUp", 2 },    { "Pow", 1 },
         { "Random", 1 },        { "Rint", 1 },      { "Round", 2 },
         { "Signum", 2 },        { "Sin", 1 },       { "Sinh", 1 },
         { "Sqrt", 1 },          { "Tan", 1 },       { "Tanh", 1 },
@@ -588,7 +634,7 @@ TEST(MathTest, TestMetadata)
     };
     static const Integer METHOD_NUMBER = sizeof(DECLARED_METHODS) /
             sizeof(DECLARED_METHODS[0]);
-    static const Integer OVERLOAD_NUMBER = 59;
+    static const Integer OVERLOAD_NUMBER = 62;
 
     /** The constants of the contract, with the value they were declared with. */
     struct ConstantCase {
@@ -1226,3 +1272,124 @@ TEST(MathTest, WhatJavaAnswersOfEachNumberAndOfEachWhole)
     }
 }
 
+
+
+/*--------------------------------------------------------------------------
+ * The floats next to a float, and the float next to one in the direction of a
+ * double.
+ *
+ * java.lang.Math has nextUp(float), nextDown(float) and nextAfter(float,
+ * double), and the first two are not the double answers narrowed: the
+ * neighbour of 1.0f is 1.0000001f, a distance no double narrowed to a float
+ * can hold, while the neighbour of 1.0d is a distance a float cannot hold at
+ * all. The third one takes the direction as a double so that it may stand
+ * between two floats, and the two of them being the same number answers the
+ * second one narrowed - which is how the sign of a zero is kept.
+ *
+ * The answers are read from test/libcore/probes/core/math/NF142.java, which
+ * prints the bits of every float it is asked about: two spellings of one value
+ * are one answer, one bit in the last place is not.
+ *------------------------------------------------------------------------*/
+
+/** One float and the two floats next to it. */
+struct NeighboursOfAFloat {
+    const char* figures;
+    const char* above;
+    const char* below;
+};
+
+/** A float, the double that says which way to go, and the float next to it. */
+struct AFloatTowardsADouble {
+    const char* start;
+    const char* direction;
+    const char* answer;
+};
+
+/**
+ * The zeros, the smallest and the largest of each kind, both infinities, a
+ * NaN and three ordinary numbers. The largest subnormal and the smallest
+ * normal are the pair that tells a neighbour from an increment.
+ */
+static const NeighboursOfAFloat NEIGHBOURS_OF_A_FLOAT[] = {
+    { "00000000", "00000001", "80000001" },
+    { "80000000", "00000001", "80000001" },
+    { "00000001", "00000002", "00000000" },
+    { "80000001", "80000000", "80000002" },
+    { "007fffff", "00800000", "007ffffe" },
+    { "00800000", "00800001", "007fffff" },
+    { "3f800000", "3f800001", "3f7fffff" },
+    { "bf800000", "bf7fffff", "bf800001" },
+    { "7f7fffff", "7f800000", "7f7ffffe" },
+    { "ff7fffff", "ff7ffffe", "ff800000" },
+    { "7f800000", "7f800000", "7f7fffff" },
+    { "ff800000", "ff7fffff", "ff800000" },
+    { "7fc00000", "7fc00000", "7fc00000" },
+    { "40490fdb", "40490fdc", "40490fda" },
+    { "41200000", "41200001", "411fffff" },
+    { "42f6e979", "42f6e97a", "42f6e978" },
+};
+
+static const AFloatTowardsADouble A_FLOAT_TOWARDS_A_DOUBLE[] = {
+    { "3f800000", "4000000000000000", "3f800001" },
+    { "3f800000", "3ff0000000000000", "3f800000" },
+    { "3f800000", "0000000000000000", "3f7fffff" },
+    { "3f800000", "bff0000000000000", "3f7fffff" },
+    { "00000000", "8000000000000000", "80000000" },
+    { "80000000", "0000000000000000", "00000000" },
+    { "00000000", "01a56e1fc2f8f359", "00000001" },
+    { "00000000", "81a56e1fc2f8f359", "80000001" },
+    { "00000000", "7e37e43c8800759c", "00000001" },
+    { "7f7fffff", "7e37e43c8800759c", "7f800000" },
+    { "ff7fffff", "fe37e43c8800759c", "ff800000" },
+    { "00000001", "0000000000000000", "00000000" },
+    { "3f800000", "7ff8000000000000", "7fc00000" },
+    { "7fc00000", "3ff0000000000000", "7fc00000" },
+    { "7f800000", "0000000000000000", "7f7fffff" },
+    { "ff800000", "0000000000000000", "ff7fffff" },
+};
+
+#define HOW_MANY_NEIGHBOURS_OF_A_FLOAT \
+    ((Integer)(sizeof(NEIGHBOURS_OF_A_FLOAT) / sizeof(NEIGHBOURS_OF_A_FLOAT[0])))
+
+#define HOW_MANY_A_FLOAT_TOWARDS_A_DOUBLE \
+    ((Integer)(sizeof(A_FLOAT_TOWARDS_A_DOUBLE) / sizeof(A_FLOAT_TOWARDS_A_DOUBLE[0])))
+
+/** The figures of a float, as the probe writes them. */
+static Integer FiguresOfAFloat(
+    /* [in] */ const char* figures)
+{
+    return (Integer)strtoul(figures, nullptr, 16);
+}
+
+TEST(MathTest, TheFloatNextToOneOfThemAndTheOneTowardsADouble)
+{
+    AutoPtr<MathStatic::Class> cls = NewMath();
+    ASSERT_NE(nullptr, cls.Get());
+
+    for (Integer i = 0;  i < HOW_MANY_NEIGHBOURS_OF_A_FLOAT;  i++) {
+        const NeighboursOfAFloat& row = NEIGHBOURS_OF_A_FLOAT[i];
+        Float value = Math::IntegerBitsToFloat(FiguresOfAFloat(row.figures));
+        Float got = 0.0f;
+
+        ASSERT_EQ(NOERROR, cls->NextUp(value, got)) << "nextUp of " << row.figures;
+        EXPECT_EQ(FiguresOfAFloat(row.above), Math::FloatToRawIntegerBits(got))
+                << "nextUp of " << row.figures;
+
+        got = 0.0f;
+        ASSERT_EQ(NOERROR, cls->NextDown(value, got)) << "nextDown of " << row.figures;
+        EXPECT_EQ(FiguresOfAFloat(row.below), Math::FloatToRawIntegerBits(got))
+                << "nextDown of " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_A_FLOAT_TOWARDS_A_DOUBLE;  i++) {
+        const AFloatTowardsADouble& row = A_FLOAT_TOWARDS_A_DOUBLE[i];
+        Float start = Math::IntegerBitsToFloat(FiguresOfAFloat(row.start));
+        Double direction = Math::LongBitsToDouble((Long)strtoull(row.direction, nullptr, 16));
+        Float got = 0.0f;
+
+        ASSERT_EQ(NOERROR, cls->NextAfter(start, direction, got))
+                << "nextAfter of " << row.start << " towards " << row.direction;
+        EXPECT_EQ(FiguresOfAFloat(row.answer), Math::FloatToRawIntegerBits(got))
+                << "nextAfter of " << row.start << " towards " << row.direction;
+    }
+}

@@ -286,6 +286,19 @@ public:
     ECode Ulp(
         /* [in] */ Float f,
         /* [out] */ Float& result) override;
+
+    ECode NextUp(
+        /* [in] */ Float f,
+        /* [out] */ Float& result) override;
+
+    ECode NextDown(
+        /* [in] */ Float f,
+        /* [out] */ Float& result) override;
+
+    ECode NextAfter(
+        /* [in] */ Float start,
+        /* [in] */ Double direction,
+        /* [out] */ Float& result) override;
 };
 
 }  // namespace core

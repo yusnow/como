@@ -277,6 +277,16 @@ public:
     static Float Ulp(
         /* [in] */ Float f);
 
+    static Float NextUp(
+        /* [in] */ Float f);
+
+    static Float NextDown(
+        /* [in] */ Float f);
+
+    static Float NextAfter(
+        /* [in] */ Float start,
+        /* [in] */ Double direction);
+
     static Integer FloorDiv(
         /* [in] */ Integer x,
         /* [in] */ Integer y);
@@ -632,6 +642,52 @@ inline Float Math::Ulp(
     return nextafterf(f, 1.0f / 0.0f) - f;
 }
 
+/**
+ * The float next to the argument towards the greater numbers, which is not
+ * nextUp(double) narrowed: the neighbour of 1.0f is 1.0000001f, a difference
+ * no double narrowed to a float can hold.
+ */
+inline Float Math::NextUp(
+    /* [in] */ Float f) {
+    if (isnan(f) || f == 1.0f / 0.0f) {
+        return f;
+    }
+    if (f == 0.0f) {
+        return 1.4e-45f;  // Float.MIN_VALUE
+    }
+    return (f > 0.0f) ? nextafterf(f, 1.0f / 0.0f) : nextafterf(f, 0.0f);
+}
+
+inline Float Math::NextDown(
+    /* [in] */ Float f) {
+    if (isnan(f) || f == -1.0f / 0.0f) {
+        return f;
+    }
+    if (f == 0.0f) {
+        return -1.4e-45f;  // -Float.MIN_VALUE
+    }
+    return (f > 0.0f) ? nextafterf(f, 0.0f) : nextafterf(f, -1.0f / 0.0f);
+}
+
+/**
+ * The float next to the argument in the direction given by a double, which may
+ * stand between two floats: 1.0f towards 1.0 is 1.0f itself, because that is
+ * what the second argument is, narrowed. A zero keeps the sign of the number
+ * it was told to go towards, and a NaN on either side answers NaN.
+ */
+inline Float Math::NextAfter(
+    /* [in] */ Float start,
+    /* [in] */ Double direction) {
+    if (isnan(start) || isnan(direction)) {
+        return start + (Float)direction;
+    }
+    if ((Double)start == direction) {
+        return (Float)direction;
+    }
+    return nextafterf(start, ((Double)start < direction) ?
+            1.0f / 0.0f : -1.0f / 0.0f);
+}
+
 inline Integer Math::FloorDiv(
     /* [in] */ Integer x,
     /* [in] */ Integer y)
@@ -647,7 +703,13 @@ inline Integer Math::FloorDiv(
         return x;
     }
     Integer r = x / y;
-    if ((x ^ y) < 0 && (r * y != x)) {
+    /**
+     * The product r * y is asked about through the remainder instead: the
+     * two are the same question (r * y is x exactly when nothing is left
+     * over), and a product of two Integers as wide as these is not a value
+     * the type can hold - 2147483647 / -2, taken the other way, overflows.
+     */
+    if (((x ^ y) < 0) && ((x % y) != 0)) {
         r--;
     }
     return r;
@@ -662,7 +724,8 @@ inline Long Math::FloorDiv(
         return x;
     }
     Long r = x / y;
-    if ((x ^ y) < 0 && (r * y != x)) {
+    /* The same question as r * y != x, asked without the product. */
+    if (((x ^ y) < 0) && ((x % y) != 0)) {
         r--;
     }
     return r;
@@ -681,7 +744,18 @@ inline Integer Math::FloorMod(
                       // 3 2 1 0
         return 0;
     }
-    return x - FloorDiv(x, y) * y;
+    /**
+     * java works it out as x - floorDiv(x, y) * y, and that product is not a
+     * value the type can hold on the way (2147483647 with a divisor of -2
+     * asks for 2147483648): the remainder of the division, moved by one
+     * divisor when the two signs differ, is the same answer and stays inside
+     * the type.
+     */
+    Integer r = x % y;
+    if ((r != 0) && ((r ^ y) < 0)) {
+        r += y;
+    }
+    return r;
 }
 
 inline Long Math::FloorMod(
@@ -692,7 +766,11 @@ inline Long Math::FloorMod(
                     // 7 6 5 4 3 2 1 0
         return 0;
     }
-    return x - FloorDiv(x, y) * y;
+    Long r = x % y;
+    if ((r != 0) && ((r ^ y) < 0)) {
+        r += y;
+    }
+    return r;
 }
 
 }  // namespace core

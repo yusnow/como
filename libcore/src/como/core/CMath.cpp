@@ -541,5 +541,30 @@ ECode CMath::Ulp(
     return NOERROR;
 }
 
+ECode CMath::NextUp(
+    /* [in] */ Float f,
+    /* [out] */ Float& result)
+{
+    result = Math::NextUp(f);
+    return NOERROR;
+}
+
+ECode CMath::NextDown(
+    /* [in] */ Float f,
+    /* [out] */ Float& result)
+{
+    result = Math::NextDown(f);
+    return NOERROR;
+}
+
+ECode CMath::NextAfter(
+    /* [in] */ Float start,
+    /* [in] */ Double direction,
+    /* [out] */ Float& result)
+{
+    result = Math::NextAfter(start, direction);
+    return NOERROR;
+}
+
 }  // namespace core
 }  // namespace como

@@ -580,6 +580,38 @@ interface Class
         [in] Long x,
         [in] Long y,
         [out] Long& result);
+
+    /**
+     * Returns the Float value adjacent to the argument in the direction
+     * of the positive infinity.
+     *
+     * The neighbour of a float is a float: the neighbour of 1.0f is
+     * 1.0000001f, which is a difference no double can be narrowed back
+     * from, so this is not nextUp(double) narrowed.
+     */
+    NextUp(
+        [in] Float f,
+        [out] Float& result);
+
+    /**
+     * Returns the Float value adjacent to the argument in the direction
+     * of the negative infinity.
+     */
+    NextDown(
+        [in] Float f,
+        [out] Float& result);
+
+    /**
+     * Returns the Float value adjacent to the first argument in the
+     * direction of the second one, which is a Double and may therefore
+     * stand between two floats. The two arguments being the same number
+     * returns the second one narrowed, so that the sign of a zero is kept;
+     * a NaN in either returns NaN.
+     */
+    NextAfter(
+        [in] Float start,
+        [in] Double direction,
+        [out] Float& result);
 }
 
 } // namespace MathStatic
