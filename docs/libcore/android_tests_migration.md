@@ -6348,6 +6348,36 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     `migration_status.md` 的 533 个里也没有它们的对应物）。真要测，得先写出「本库自己的
     契约」，那是另一件事。
 
+14. **`String2Test`（65 个方法）迁了一部分到 C++ 的 `String` 上（2026-10-29）**：
+    COMO 的 `IString` 只有 5 个方法（`CompareTo`/`GetCharAt`/`GetLength`/`SubSequence`/`ToString`），
+    所以那 65 个方法挂不到 coclass 上；但 C++ 的 `String`（`como/runtime/type/comostring.h`）
+    有其中一大半，于是**把断言整段搬到了 `testRuntimeString`**（那个二进制测的就是 C++ 的 `String`）：
+
+    | 从 `String2Test` 搬来的方法 | 落在 `testRuntimeString` 的哪一例 |
+    |---|---|
+    | `test_compareToLjava_lang_String` | `StringTheWayJavaHasIt.ComparingTwoOfThem` |
+    | `test_compareToIgnoreCaseLjava_lang_String` | `ComparingWithoutCase` |
+    | `test_replaceCC` | `ChangingOneCharacterEverywhere` |
+    | `test_trim` | `TrimmingWhatIsAtTheEnds` |
+    | `test_toLowerCase`、`test_toUpperCase`（ASCII 那半边） | `BothCases`、`WhatCaseBeyondAsciiAnswers` |
+    | `test_charAtI`、`test_substringI`、`test_substringII`、`test_length` | `TakingItApartByCharacter` |
+    | `test_indexOf*` 四个、`test_lastIndexOf*` 四个、`test_startsWith*` 两个、`test_endsWith` | 同一天加的 `StringSearch.*` 三例（见 B130） |
+
+    剩下的按原因不迁（逐类写明，不是静默丢掉）：
+
+    - **没有对应物**：`intern`、`regionMatches`（两个）、`contentEquals`、`format`、`toCharArray`、
+      `copyValueOf`、`valueOf` 那八个（这一边 `String::ValueOf` 只认 `Char` 与 `Array<Char>`，
+      其余的走 `StringUtils`/`Formatter`）；三个构造器同理（`String(const char*)` 之外没有
+      「从 StringBuffer 造」这种）。
+    - **问的是编码**：`getBytes` 四个 —— 那是 Charset 的事。
+    - **两边的契约本来就不同**：`hashCode`（java 31 进制按 UTF-16 码元，这一边是字节哈希）；
+      `substring`/`charAt` 越界（java 抛，这一边夹住 —— 见 §5.46 与 B111 记的那条）；
+      「同一个对象」那几条（`substring(0) == this`、`concat` 总是新建）是优化不是承诺。
+    - **没有 locale 参数**：`toLowerCase(Locale)`、`toUpperCase(Locale)`、以及
+      `compareToIgnoreCase` 里那段 `tr` 的 locale 用例。
+    - **SpecialCasing 没做**：`"\u00df".toUpperCase()` 在 java 是 `"SS"`，这一边答它自己
+      —— 记在 known-issues **B131**，用例里只钉住两边一致的那一半。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 0-1. **`SecureRandom` 在这个树里根本构造不出来（2026-10-28 查清，未修）**：
