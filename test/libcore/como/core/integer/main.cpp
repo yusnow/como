@@ -1527,3 +1527,92 @@ TEST(IntegerTest, WhatJavaAnswersOfEachTextWrittenInOtherDigits)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by decode.
+//
+// decode is not parseInt with something added: it reads the prefixes parseInt
+// refuses, and it reads a leading nought as the sign of an octal number, so
+// "010" is eight and "0x10" is sixteen while "10" is ten. Three ways of
+// writing a base and one way of writing a sign, and a text has to have the
+// sign on the outside of the base to be taken at all.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfADecodedText {
+    const char* text;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal130(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+static const AnsweredOfADecodedText JAVA_ANSWERED_OF_A_DECODED_TEXT[] = {
+    { "0", "0" },
+    { "1", "1" },
+    { "-1", "-1" },
+    { "+1", "1" },
+    { "10", "10" },
+    { "010", "8" },
+    { "0x10", "16" },
+    { "0X10", "16" },
+    { "#10", "16" },
+    { "-0x10", "-16" },
+    { "+0x10", "16" },
+    { "0x", "!NumberFormatException" },
+    { "0b10", "!NumberFormatException" },
+    { "-010", "-8" },
+    { "+010", "8" },
+    { "0x1f", "31" },
+    { "#1F", "31" },
+    { "00", "0" },
+    { "0x0", "0" },
+    { " 0x10", "!NumberFormatException" },
+    { "0x10 ", "!NumberFormatException" },
+    { "0xg", "!NumberFormatException" },
+    { "-", "!NumberFormatException" },
+    { "+", "!NumberFormatException" },
+    { "0x7fffffff", "2147483647" },
+    { "0x80000000", "!NumberFormatException" },
+    { "077777777777", "!NumberFormatException" },
+    { "0xffffffff", "!NumberFormatException" },
+    { "0x7fff", "32767" },
+    { "0x8000", "32768" },
+    { "0177777", "65535" },
+    { "0x7f", "127" },
+    { "0x80", "128" },
+    { "0377", "255" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_TEXT \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_DECODED_TEXT) / \
+               sizeof(JAVA_ANSWERED_OF_A_DECODED_TEXT[0])))
+
+TEST(IntegerTest, WhatJavaAnswersOfEachTextReadByDecode)
+{
+    AutoPtr<IntegerStatic::Class> cls = IntegerStatic::Class::Probe(NewInteger(0));
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_TEXT;  i++) {
+        const AnsweredOfADecodedText& row = JAVA_ANSWERED_OF_A_DECODED_TEXT[i];
+        AutoPtr<IInteger> value;
+        ECode ec = cls->Decode(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = NameOfTheRefusal130(ec);
+        }
+        else {
+            Integer narrow = 0;
+            value->IntegerValue(narrow);
+            got = String::Format("%d", narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+
