@@ -4638,6 +4638,35 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 的越界判断搬到调用方写成「越界答 0」，与 java 自己对越界答 `'\u0000'` 同值 ——
 那个判断本来就在 `ForDigit` 里面。
 
+### 6.63 Math 里规范上精确的那些与 java 逐条对照（2026-10-27，22 + 11 + 5 行）
+
+`testMath` 20 → 21 例。这一批**有意不问**交给机器库解析的那些（`sin` / `cos` / `exp` /
+`log` / `pow` / `cbrt` / `hypot` / `sinh` …）：它们的末位由本机 libm 决定，差一位不是这个
+库的错。只问语言钉死了的：
+
+```
+22 个数 × 12 列   abs / 装箱的 float 位 / ceil / floor / rint / round 到 long /
+                  signum / ulp / nextUp / nextDown / getExponent / sqrt
+11 个整数 × 12 列  abs、max、min；floorDiv 与 floorMod 分别对 4、-4、0（0 要
+                  ArithmeticException）；同一批在 long 上的 abs / floorDiv / floorMod
+5 对 × 2 列       IEEEremainder(x, 3.0) 与 copySign(x, -1.0)
+```
+
+真值机是本机 JDK 17（探针已收进仓库：`test/libcore/probes/core/math/MA105.java` →
+`ma105.txt`）。
+
+**43 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `abs(Integer.MIN_VALUE)` 仍是 `MIN_VALUE`（溢出是定义的，不是错误）；
+- `floorDiv(1, -4)` 答 -1 而 `floorMod(1, -4)` 答 -3 —— 向下取整的余数**跟着除数走**；
+- `round(1.5)` 答 2、`round(-1.5)` 答 -1 —— 它是 `floor(x + 0.5)`，不是「四舍五入」；
+- `rint(2.5)` 答 2 —— 银行家舍入；
+- `sqrt(-3.0)` 答 NaN、`ulp(0.0)` 答 `4.9e-324`、`nextUp(-0.0)` 答 `Double.MIN_VALUE`；
+- 除数为 0 时 `floorDiv` 与 `floorMod` 都是 `ArithmeticException`。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_105.py`）：ceil 换成 floor、ulp 换常数、
+nextUp 换成 nextDown、指数 +1、floorMod 换成 `%`、floorDiv 换成 `/`。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -5032,6 +5061,20 @@ n    底层流里现在有什么（按「几个:十六进制」答）
     已分别按新配的 57 行真值表改掉（§5.40、§5.41）；**`Character.compare` 原来就没错**
     —— `Character::Compare` 在 `libcore/inc/como/core/Character.h` 里本来就是 `return x - y`，
     这一条先前把它与 Byte 并列是记错了，§6.62 那张 40 行表可以作证（改前改后都绿）。
+
+16. **`toRadians` 与 `toDegrees` 不能拿本机 JDK 当真值（2026-10-27 查清，只记不改）**：
+    Android 8 的 `java.lang.Math` 写的是 `angdeg / 180.0 * PI` 与 `angrad * 180.0 / PI`
+    （`libcore/inc/como/core/Math.h` 里就是这两句），而本机 JDK 17 换成了乘一个预算好的
+    常量，于是同一批输入差 1 个 ulp：
+
+    ```
+    toRadians(3.0)     JDK 17 3faacee9f37bebd6    Android/本库 3faacee9f37bebd5
+    toDegrees(1e100)   JDK 17 55105f412f4733f4    Android/本库 55105f412f4733f5
+    ```
+
+    本库与它移植的那份源码一致，所以这不是缺陷，而是**真值机版本不同**：拿 JDK 当真值
+    会把正确的实现判红。§6.63 那张表因此把这两列拿掉，其余十二列照问。以后要给这两问
+    配真值，得先把 Android 那份 `Math.java` 改包名编译出来当机器。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
