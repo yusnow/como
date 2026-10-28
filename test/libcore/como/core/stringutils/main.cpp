@@ -650,3 +650,40 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * Reading bytes as text in a named charset. The text handed in is not text at
+ * all: it is the bytes of a stream, each held in one character -- which is how
+ * a byte array stream hands its content over -- and the name says in which
+ * charset those bytes are to be read.
+ *
+ * "e4 b8 ad" is the three bytes of the two-byte-wide form of one character in
+ * utf-8, and that character is what reading them as utf-8 must give: U+4E2D.
+ * Reading the same three bytes as ascii gives three replacement characters,
+ * because no byte of them stands alone in ascii.
+ */
+TEST(StringUtilsTest, ReadsBytesAsTextInANamedCharset)
+{
+    Array<Char> bytes(3);
+    bytes[0] = (Char)0xe4;
+    bytes[1] = (Char)0xb8;
+    bytes[2] = (Char)0xad;
+    String asBytes(bytes);
+
+    String decoded;
+    EXPECT_EQ(NOERROR, StringUtils::ToString(asBytes, String("utf-8"), decoded));
+    EXPECT_EQ(1, decoded.GetLength());
+    EXPECT_EQ(0x4E2D, (Integer)decoded.GetChar(0));
+
+    String fromAscii;
+    EXPECT_EQ(NOERROR, StringUtils::ToString(asBytes, String("ascii"), fromAscii));
+    EXPECT_EQ(3, fromAscii.GetLength());
+    for (Integer i = 0;  i < 3;  i++) {
+        EXPECT_EQ(0xFFFD, (Integer)fromAscii.GetChar(i));
+    }
+
+    // a name that names no charset is the one refusal java makes here
+    String nothing;
+    EXPECT_EQ(como::io::E_UNSUPPORTED_ENCODING_EXCEPTION,
+            StringUtils::ToString(asBytes, String("no-such-charset"), nothing));
+}

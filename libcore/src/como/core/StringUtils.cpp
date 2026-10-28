@@ -21,7 +21,9 @@
 #include "como/core/Math.h"
 #include "como/core/RealToString.h"
 #include "como/core/StringToReal.h"
+#include "como/core/StringFactory.h"
 #include "como/core/StringUtils.h"
+#include "como/io/charset/Charset.h"
 #include "como/misc/DoubleConsts.h"
 #include "como/util/CFormatter.h"
 #include "como/util/regex/Pattern.h"
@@ -674,7 +676,34 @@ ECode StringUtils::ToString(
     /* [in] */ const String& charsetName,
     /* [out] */ String& decodedStr)
 {
-    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    /**
+     * The text handed in here is not text at all: it is the bytes of a
+     * stream, each held in one character, and the caller says in which
+     * charset those bytes are to be read. A name that names no charset is
+     * the one refusal java makes here (UnsupportedEncodingException), and
+     * bytes that do not read as that charset follow the charset's own
+     * rule for what to do about them.
+     */
+    AutoPtr<como::io::charset::ICharset> charset;
+    ECode ec = como::io::charset::Charset::ForNameUEE(charsetName, charset);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    Array<Char> chars = str.GetChars();
+    Array<Byte> bytes(chars.GetLength());
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        bytes[i] = (Byte)(chars[i] & 0xff);
+    }
+
+    String decoded;
+    ec = StringFactory::NewStringFromBytes(bytes, 0, (Integer)bytes.GetLength(),
+            charset.Get(), &decoded);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    decodedStr = decoded;
+    return NOERROR;
 }
 
 ECode StringUtils::ReplaceFirst(
