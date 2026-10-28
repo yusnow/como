@@ -5006,6 +5006,36 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
 边界（0^0、负指数、MathContext）、`divideToIntegralValue` 与 `remainder` 的符号、
 `xxxValueExact` 的五个拒绝、`ulp`、`round(MathContext)`。
 
+### 6.74 BigDecimal 的幂、精确窄化、整除与余数（2026-10-27，58 行）
+
+`testBigDecimal` 50 → 52 例，接着 §6.73 末尾那份清单把这一块收完。真值机是本机 JDK 17
+（探针已收进仓库：`test/libcore/probes/math/bigdecimal/BD117.java` → `bd117.txt`）。
+
+```
+14 行  pow：0..10、负底、0^0、0^-1、2^-1、小数底、1^100、0.1^2
+16 行  四个精确窄化：每一行同时问 byte / short / int / long
+10 行  divideToIntegralValue 与 remainder：±7 对 ±2、7.5/2、1/0.3、0/5、20 位数/7
+ 8 行  stripTrailingZeros（含 1E+3、0.10、123.4500）
+ 5 行  scaleByPowerOfTen（正负指数）
+ 7 行  ulp
+```
+
+**57 行逐条相同。** 钉住的 java 事实：
+
+- **精确窄化是「整且装得下」两件事**：`1.5` 与 `1.0` 里只有后者被接受；`1E+2` 四问都答
+  `100`；`128` 被 byte 拒、被 short/int/long 收；`0.00` 四问都答 `0`；
+- `pow` 的负指数一律 `ArithmeticException`（不是「取倒数」）；`0^0` 答 1、`0^3` 答 0、
+  `0^-1` 与 `2^-1` 拒绝；
+- **`remainder` 的符号跟着被除数走**：`-7` 余 `2` 答 `-1`，`7` 余 `-2` 答 `1`，
+  `7.5` 余 `2` 答 `1.5`；
+- **`divideToIntegralValue` 向零取整**（`-7/2` 答 `-3`，不是 -4）—— 与 `floorDiv` 不同，
+  这一条最容易照「向下取整」写错；
+- `ulp` 是 `10^-scale`：`1` 答 1、`1.0` 答 0.1、`1E+5` 答 1E+5、`0.001` 答 0.001。
+
+变异 4 组全部转红（`/home/xilong/tmp/mut_117.py`）。
+
+**一处偏离，只记不改**（§8 第 19 条）：零的 `stripTrailingZeros()`。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -5431,6 +5461,15 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
     `NOERROR`（日志里有一句 Seek error）。§6.70 那张表因此把这一行拿出来，另写一例
     `ASkipOfANegativeNumberAnswersMinusOneHere` 钉住本库的做法。要改的话改的是「负数的
     skip 到底算不算出错」这条判断，不是某个算错。
+
+19. **零调 `stripTrailingZeros()`：java 答 ZERO，本库答原样（2026-10-27 查清，只记不改）**：
+    java 的 `BigDecimal("0.000").stripTrailingZeros()` 答 `0`（标度 0、精度 1）—— javadoc
+    明写「If this BigDecimal is numerically equal to zero, then BigDecimal.ZERO is returned」。
+    本库答 `0.000`（标度 3），因为它是照着 Android（Harmony）那份源码移植的，那份在
+    `StripTrailingZeros` 开头有一句注释：「Preserve RI compatibility, so BigDecimal.equals
+    (which checks value *and* scale) continues to work」。本库把那句行为一并保留了。
+    §6.74 那张表因此把「零的 strip」两行拿出来，另写一例
+    `AZeroKeepsWhatItStandsAsWhenTrimmedHere` 钉住本库的做法；两边任一处变了都会红。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
