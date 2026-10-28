@@ -49,6 +49,7 @@ using como::math::IID_IBigDecimal;
 using como::math::IID_IMathContext;
 using como::math::IMathContext;
 using como::math::RoundingMode;
+using como::IObject;
 
 void AssertPrecision(
     /* [in] */ Integer expectedPrecision,
@@ -4029,3 +4030,304 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers of the rounding of a BigDecimal and of its writings.
+//
+// The rounding is asked twice for every row: once with the mode named, which
+// always answers, and once with the mode left out, which answers only when no
+// figure has to be dropped. That is where the two ways of asking part company.
+//-------------------------------------------------------------------------
+
+/** One way of asking and what java answered. */
+struct AnsweredOfARoundingRun {
+    const char* kind;
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal116(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** A number made from its text, or null when this side will not make one. */
+static AutoPtr<IBigDecimal> MadeOfTheText116(
+    /* [in] */ const String& text,
+    /* [out] */ ECode& ec)
+{
+    AutoPtr<IBigDecimal> made;
+    ec = CBigDecimal::New(text, IID_IBigDecimal, (IInterface**)&made);
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    return made;
+}
+
+/** What a result reads as, with its scale and its precision beside it. */
+static String WithScaleAndPrecision116(
+    /* [in] */ IBigDecimal* value)
+{
+    // the printed form is the object's own, the context carries only the
+    // reading of it
+    AutoPtr<IObject> face = IObject::Probe(value);
+    String said;
+    if (FAILED(face->ToString(said))) {
+        return String("!NoSuchElementException");
+    }
+    Integer scale = 0;
+    Integer precision = 0;
+    if (FAILED(value->Scale(scale)) || FAILED(value->Precision(precision))) {
+        return said + String("|!NoSuchElementException");
+    }
+    return said + String::Format("|%d|%d", scale, precision);
+}
+
+/** The nine figures of a text as a number. */
+static Integer NumberInTheSpec116(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** One answer of a run, the text of it being built as we go. */
+static void Add116(
+    /* [in, out] */ std::vector<String>& answers,
+    /* [in] */ Boolean done,
+    /* [in] */ ECode ec,
+    /* [in] */ const String& said)
+{
+    answers.push_back(done ? said : NameOfTheRefusal116(ec));
+}
+
+/** What java answers of one row. */
+static String AskOfARoundingRun116(
+    /* [in] */ const char* kind,
+    /* [in] */ const String& spec)
+{
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+
+    if (String(kind).Equals("S")) {
+        // text|scale|mode: with the mode named, and with it left out
+        Integer bar = spec.IndexOf("|");
+        Integer second = spec.IndexOf("|", bar + 1);
+        String text = spec.Substring(0, bar);
+        Integer scale = NumberInTheSpec116(spec.Substring(bar + 1, second));
+        Integer mode = NumberInTheSpec116(
+                spec.Substring(second + 1, spec.GetLength()));
+
+        AutoPtr<IBigDecimal> made = MadeOfTheText116(text, ec);
+        if (made == nullptr) {
+            answers.push_back(NameOfTheRefusal116(ec));
+            answers.push_back(NameOfTheRefusal116(ec));
+            return answers[0] + String("|") + answers[1];
+        }
+
+        AutoPtr<IBigDecimal> rounded;
+        ec = made->SetScale(scale, (Integer)mode, rounded);
+        Add116(answers, SUCCEEDED(ec) && (rounded != nullptr), ec,
+                (rounded == nullptr) ? String("") : WithScaleAndPrecision116(rounded.Get()));
+
+        // the second asking reads the number alone: java prints it, and there
+        // is no scale and precision beside it to compare
+        AutoPtr<IBigDecimal> plain;
+        ec = made->SetScale(scale, plain);
+        String printed;
+        if (SUCCEEDED(ec) && (plain != nullptr)) {
+            IObject::Probe(plain.Get())->ToString(printed);
+        }
+        Add116(answers, SUCCEEDED(ec) && (plain != nullptr), ec, printed);
+
+        return answers[0] + String("|") + answers[1];
+    }
+
+    if (String(kind).Equals("D")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<IBigDecimal> one = MadeOfTheText116(spec.Substring(0, bar), ec);
+        AutoPtr<IBigDecimal> other = MadeOfTheText116(
+                spec.Substring(bar + 1, spec.GetLength()), ec);
+        if ((one == nullptr) || (other == nullptr)) {
+            return NameOfTheRefusal116(ec);
+        }
+        AutoPtr<IBigDecimal> result;
+        ec = one->Divide(other, result);
+        String printed;
+        if (SUCCEEDED(ec) && (result != nullptr)) {
+            IObject::Probe(result.Get())->ToString(printed);
+        }
+        return (SUCCEEDED(ec) && (result != nullptr)) ? printed
+                : NameOfTheRefusal116(ec);
+    }
+
+    if (String(kind).Equals("E")) {
+        Integer bar = spec.IndexOf("|");
+        Integer second = spec.IndexOf("|", bar + 1);
+        Integer third = spec.IndexOf("|", second + 1);
+        AutoPtr<IBigDecimal> one = MadeOfTheText116(spec.Substring(0, bar), ec);
+        AutoPtr<IBigDecimal> other = MadeOfTheText116(
+                spec.Substring(bar + 1, second), ec);
+        Integer scale = NumberInTheSpec116(spec.Substring(second + 1, third));
+        Integer mode = NumberInTheSpec116(
+                spec.Substring(third + 1, spec.GetLength()));
+        if ((one == nullptr) || (other == nullptr)) {
+            return NameOfTheRefusal116(ec);
+        }
+        AutoPtr<IBigDecimal> result;
+        ec = one->Divide(other, scale, (Integer)mode, result);
+        String printed;
+        if (SUCCEEDED(ec) && (result != nullptr)) {
+            IObject::Probe(result.Get())->ToString(printed);
+        }
+        return (SUCCEEDED(ec) && (result != nullptr)) ? printed
+                : NameOfTheRefusal116(ec);
+    }
+
+    if (String(kind).Equals("W")) {
+        AutoPtr<IBigDecimal> made = MadeOfTheText116(spec, ec);
+        if (made == nullptr) {
+            return NameOfTheRefusal116(ec);
+        }
+        String plain;
+        String engineering;
+        String printed;
+        ec = made->ToPlainString(plain);
+        Add116(answers, SUCCEEDED(ec), ec, plain);
+        ec = made->ToEngineeringString(engineering);
+        Add116(answers, SUCCEEDED(ec), ec, engineering);
+        ec = IObject::Probe(made.Get())->ToString(printed);
+        Add116(answers, SUCCEEDED(ec), ec, printed);
+        return answers[0] + String("|") + answers[1] + String("|") + answers[2];
+    }
+
+    if (String(kind).Equals("M")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<IBigDecimal> made = MadeOfTheText116(spec.Substring(0, bar), ec);
+        Integer n = NumberInTheSpec116(
+                spec.Substring(bar + 1, spec.GetLength()));
+        if (made == nullptr) {
+            return NameOfTheRefusal116(ec);
+        }
+        AutoPtr<IBigDecimal> left;
+        AutoPtr<IBigDecimal> right;
+        String leftText;
+        String rightText;
+        ec = made->MovePointLeft(n, left);
+        if (SUCCEEDED(ec) && (left != nullptr)) {
+            IObject::Probe(left.Get())->ToString(leftText);
+        }
+        else {
+            leftText = NameOfTheRefusal116(ec);
+        }
+        ec = made->MovePointRight(n, right);
+        if (SUCCEEDED(ec) && (right != nullptr)) {
+            IObject::Probe(right.Get())->ToString(rightText);
+        }
+        else {
+            rightText = NameOfTheRefusal116(ec);
+        }
+        return leftText + String("|") + rightText;
+    }
+
+    return String("!RuntimeException");
+}
+
+static const AnsweredOfARoundingRun JAVA_ANSWERED_OF_A_ROUNDING_RUN[] = {
+    { "S", "1.005|2|4", "1.01|2|3|!ArithmeticException" },
+    { "S", "1.005|2|5", "1.00|2|3|!ArithmeticException" },
+    { "S", "1.005|2|6", "1.00|2|3|!ArithmeticException" },
+    { "S", "-1.005|2|4", "-1.01|2|3|!ArithmeticException" },
+    { "S", "-1.005|2|6", "-1.00|2|3|!ArithmeticException" },
+    { "S", "2.5|0|4", "3|0|1|!ArithmeticException" },
+    { "S", "2.5|0|6", "2|0|1|!ArithmeticException" },
+    { "S", "-2.5|0|4", "-3|0|1|!ArithmeticException" },
+    { "S", "-2.5|0|3", "-3|0|1|!ArithmeticException" },
+    { "S", "2.5|0|0", "3|0|1|!ArithmeticException" },
+    { "S", "2.5|0|1", "2|0|1|!ArithmeticException" },
+    { "S", "2.5|0|2", "3|0|1|!ArithmeticException" },
+    { "S", "2.5|0|7", "!ArithmeticException|!ArithmeticException" },
+    { "S", "0.125|2|4", "0.13|2|2|!ArithmeticException" },
+    { "S", "0.125|2|5", "0.12|2|2|!ArithmeticException" },
+    { "S", "0.125|2|6", "0.12|2|2|!ArithmeticException" },
+    { "S", "999.99|0|0", "1000|0|4|!ArithmeticException" },
+    { "S", "999.99|0|1", "999|0|3|!ArithmeticException" },
+    { "S", "-999.99|0|2", "-999|0|3|!ArithmeticException" },
+    { "S", "-999.99|0|3", "-1000|0|4|!ArithmeticException" },
+    { "S", "1234.5678|2|6", "1234.57|2|6|!ArithmeticException" },
+    { "S", "1234.5678|-2|4", "1.2E+3|-2|2|!ArithmeticException" },
+    { "S", "1E+10|2|4", "10000000000.00|2|13|10000000000.00" },
+    { "S", "1E-10|2|4", "0.00|2|1|!ArithmeticException" },
+    { "S", "0.000|-2|4", "0E+2|-2|1|0E+2" },
+    { "S", "-0.000|2|4", "0.00|2|1|0.00" },
+    { "S", "1|0|7", "1|0|1|1" },
+    { "D", "1|2", "0.5" },
+    { "D", "1|3", "!ArithmeticException" },
+    { "D", "10|4", "2.5" },
+    { "D", "100|8", "12.5" },
+    { "D", "2.5|0.5", "5" },
+    { "D", "1|0", "!ArithmeticException" },
+    { "D", "0|5", "0" },
+    { "D", "-1|3", "!ArithmeticException" },
+    { "D", "1E+10|3", "!ArithmeticException" },
+    { "D", "12345678901234567890|2", "6172839450617283945" },
+    { "E", "1|3|5|4", "0.33333" },
+    { "E", "1|3|5|5", "0.33333" },
+    { "E", "1|3|5|6", "0.33333" },
+    { "E", "1|3|5|0", "0.33334" },
+    { "E", "1|3|5|1", "0.33333" },
+    { "E", "1|3|5|2", "0.33334" },
+    { "E", "1|3|5|3", "0.33333" },
+    { "E", "1|3|5|7", "!ArithmeticException" },
+    { "E", "-1|3|2|4", "-0.33" },
+    { "E", "2|3|0|6", "1" },
+    { "E", "1|0|5|4", "!ArithmeticException" },
+    { "E", "10|4|3|4", "2.500" },
+    { "W", "0", "0|0|0" },
+    { "W", "0.00", "0.00|0.00|0.00" },
+    { "W", "-0.00", "0.00|0.00|0.00" },
+    { "W", "1", "1|1|1" },
+    { "W", "-1", "-1|-1|-1" },
+    { "W", "1.5", "1.5|1.5|1.5" },
+    { "W", "1E+10", "10000000000|10E+9|1E+10" },
+    { "W", "1E-10", "0.0000000001|100E-12|1E-10" },
+    { "W", "1.23E+7", "12300000|12.3E+6|1.23E+7" },
+    { "W", "1.23E-7", "0.000000123|123E-9|1.23E-7" },
+    { "W", "12345678901234567890", "12345678901234567890|12345678901234567890|12345678901234567890" },
+    { "W", "0.000001", "0.000001|0.000001|0.000001" },
+    { "W", "1000000", "1000000|1000000|1000000" },
+    { "W", "100000000000000000000", "100000000000000000000|100000000000000000000|100000000000000000000" },
+    { "W", "1E+100", "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000|10E+99|1E+100" },
+    { "W", "-1E-100", "-0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001|-100E-102|-1E-100" },
+    { "M", "1|3", "0.001|1000" },
+    { "M", "1|-3", "1000|0.001" },
+    { "M", "123.456|2", "1.23456|12345.6" },
+    { "M", "123.456|-2", "12345.6|1.23456" },
+    { "M", "0|5", "0.00000|0" },
+    { "M", "1E+10|5", "100000|1000000000000000" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_ROUNDING_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_ROUNDING_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_ROUNDING_RUN[0])))
+
+TEST(BigDecimalTest, WhatJavaAnswersOfEachRoundingAndOfEachWriting)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_ROUNDING_RUN;  i++) {
+        const AnsweredOfARoundingRun& row = JAVA_ANSWERED_OF_A_ROUNDING_RUN[i];
+        String got = AskOfARoundingRun116(row.kind, String(row.spec));
+        EXPECT_STREQ(row.answers, got.string())
+                << "the run: " << row.kind << " " << row.spec;
+    }
+}
+
