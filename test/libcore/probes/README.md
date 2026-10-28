@@ -39,6 +39,7 @@ place is not.
 | `core/short/SH102.java` | a short over the whole static face of `java.lang.Short`, and texts read as shorts | `test/libcore/como/core/short` | 57 | §6.60 |
 | `core/long/LN101.java` | a long over the whole static face of `java.lang.Long`, pairs read as unsigned, and texts read as longs | `test/libcore/como/core/long` | 67 | §6.59 |
 | `core/integer/IN100.java` | an int over the whole static face of `java.lang.Integer`, and texts read as ints | `test/libcore/como/core/integer` | 57 | §6.58 |
+| `io/bytearrayoutputstream/BA106.java` | a run of writes into one `ByteArrayOutputStream`, and what is handed out of it when | `test/libcore/como/io/bytearrayoutputstream` | 28 (24 in the table; see §6.64) | §6.64 |
 | `io/bufferedoutputstream/BO99.java` | a run of writes through one `BufferedOutputStream`, and what has reached the stream underneath after each | `test/libcore/como/io/bufferedoutputstream` | 28 (25 in the table; see §8) | §6.57 |
 
 ## Running one

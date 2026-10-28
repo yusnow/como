@@ -4667,6 +4667,38 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 变异 6 组全部转红（`/home/xilong/tmp/mut_105.py`）：ceil 换成 floor、ulp 换常数、
 nextUp 换成 nextDown、指数 +1、floorMod 换成 `%`、floorDiv 换成 `/`。
 
+### 6.64 ByteArrayOutputStream 的二十四段跑动与 java 逐条对照（2026-10-27，24 段）
+
+`testByteArrayOutputStream` 14 → 15 例。这一类的问题都在「交接」上，所以问的是跑动：
+每段给起始容量，然后写、复位、**取快照**、把内容交给另一条流，按顺序来。真值机是本机
+JDK 17（探针已收进仓库：`test/libcore/probes/io/bytearrayoutputstream/BA106.java` →
+`ba106.txt`）。
+
+```
+b:hh 写一个字节   w:hh,hh 写一串   w:hh,hh,hh:off:len 写一个窗口
+n 长度与内容（十六进制）            t toString()       r 复位
+s 取快照          p 重读快照        o 交给另一条流（看那条流的长度与内容）
+c 关掉            f flush
+```
+
+**24 段逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `toByteArray` 交出来的是**副本**：取过快照之后再写、再读快照，快照仍是取的那一刻的内容；
+- 复位只把长度归零，**不碰已经交出去的那一份**；
+- 起始容量为 0 也能攒；负的容量在造的时候就被拒（`IllegalArgumentException`），
+  之后每一步都被问到「没有东西」上；
+- 写越界的窗口是 `IndexOutOfBoundsException`，而 `off + len` 正好等于长度是合法的；
+- `close` 与 `flush` 都不改变已攒的内容（关掉之后还能写，也能读）；
+- `writeTo` 把当前内容**追加**到目标流上 —— 连着两次 `writeTo`，目标流里是两遍。
+
+**一族没有进表，如实说明**：带字符集名的 `toString(charset)` 那三行被拿掉 ——
+`StringUtils::ToString` 在这一边还是个桩，答 `E_UNSUPPORTED_OPERATION_EXCEPTION`，
+目录里既有的 `ToStringDecodesTheCollectedBytes` 注释里就写着「not implemented yet」。
+另有一行（写一个 0x00 字节再 `toString()`）也拿掉：java 的答案里带一个真的 NUL，
+写进 C++ 字符串字面量会把源文件变成二进制。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_106.py`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
