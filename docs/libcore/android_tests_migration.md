@@ -56,6 +56,12 @@ COMO libcore 侧：222 个接口、121 个构件，现有 libcore 测试 115 个
 
 ## 3. 逐构件状态
 
+> 这一张表是手写的，会过期（下面那段口径说明自己就在刷数）。**按测试类与方法数的对齐
+> 以 `docs/libcore/migration_status.md` 为准** —— 那一页由 `tools/libcore_migration_status.py`
+> 从两棵 Android 测试树与本仓库的 `TEST(…)` 现数出来，每次全套之后重跑一遍即可；
+> 它只报「有多少、对得上几个」，为什么没迁仍看本文件、`jsr166_tests_migration.md`
+> 与 `libcore_gap.md`。
+
 | COMO 构件 | Android 测试类 | Android 方法数 | COMO 现有测试数 | 状态 | 说明 |
 |---|---|---:|---:|---|---|
 
@@ -1633,6 +1639,48 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
 2. `walked->AddAll(walked, &changed)` 这种「把 `AutoPtr<ISet>` 交给要 `ICollection*` 的
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
+
+### 5.46 `floorDiv` / `floorMod` 把乘积原样写出来，在类型边上是有符号溢出（已修，2026-10-28）
+
+java 的这两问都是这么写的（`Math.java`）：
+
+```java
+long r = x / y;
+if ((x ^ y) < 0 && (r * y != x)) r--;      // floorDiv
+return x - floorDiv(x, y) * y;             // floorMod
+```
+
+本库逐字照抄，**答案一直是对的**，因为 C++ 的有符号溢出在这台机器上按补码回绕，回绕之后
+正好是 java 的答案。问题在于「回绕」这件事在 C++ 里是**未定义行为**：编译器有权当它没有发生，
+也有权据此推出一条根本不成立的边界。fuzz 不到、断言也看不见 —— 它是**跑 sanitizer 才现形**的：
+
+```
+libcore/inc/como/core/Math.h:754:31: runtime error: signed integer overflow: -2 * -1073741824 cannot be represented in type 'int'
+libcore/inc/como/core/Math.h:754:33: runtime error: signed integer overflow: 2147483647 - -2147483648 cannot be represented in type 'int'
+libcore/inc/como/core/Math.h:765:31: runtime error: signed integer overflow: -2 * -4611686018427387904 cannot be represented in type 'long long int'
+libcore/inc/como/core/Math.h:765:33: runtime error: signed integer overflow: 9223372036854775807 - -9223372036854775808 cannot be represented in type 'long long int'
+```
+
+四条来自同一个新用例 `TheWholeNumberDivisionsAtTheEdgesOfTheType`（`floorDiv`/`floorMod` 在
+`INT_MAX` 与 `LONG_MAX` 上、除数为 `-2`；以及最小整数除 `-1`）。这几个答案 java 都是定的
+（`floorDiv(2147483647, -2) = -1073741824`、`floorMod(2147483647, -2) = -1`、
+`floorDiv(Long.MAX_VALUE, -2) = -4611686018427387904`、两个最小整数除 `-1` 就是它自己 / 0），
+所以**判据不是「答案变了」，而是「答案不变、报告没了」**。
+
+改法两处，都是把「乘积」换成不必算出乘积的问法：
+
+- `FloorDiv`：`r * y != x` 改成 `x % y != 0`（截断除法下 `x = r * y + rem`，两者问的是同一件事，
+  而余数永远在类型内）；
+- `FloorMod`：`x - FloorDiv(x, y) * y` 改成「先取余数，余数与除数异号时再加一个除数」
+  （`floorMod` 的定义本身，全程不越界；最小整数除 `-1` 那一条仍单独答 0，因为那里的
+  `%` 自己就是未定义的）。
+
+改后 aubsan 树同一个用例：**只剩 `external/fdlibm/src/s_rint.c:60` 那一条**（第三方代码里
+`1 << 31`，既有，不在本库）。release 树 `testMath` **23/23**（21 → 22 → 23：这一轮加了
+两个用例，`nextUp/nextDown/nextAfter(float, double)` 一条、这一条）。
+
+**教训**：凡是从 java 逐字抄来的 `r * y`、`x - q * y` 这类写法，都要问一句「这个中间结果装得下吗」。
+`r * y` 在 `long` 上尤其危险（它约等于 `x`，而 `x` 本来就在类型的边上）。
 
 ### 5.45 `ByteArrayOutputStream.toString(charset)` 先解了一遍 UTF-8，再按字符集读（已修，2026-10-27）
 
@@ -5806,6 +5854,87 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.97 这一轮：先核实、补上三个 float 邻居、又撞出一处溢出（2026-10-28）
+
+**一、先核实，不能因为代码在就认为它是对的。**
+
+- release 树整树构建后全套：**236 二进制 / 234 passed / 0 failed / 2 skipped / 3523 例**
+  （这一批改动之前）。
+- **aubsan 树是坏的**：整树 `make` 有 **10 个编译错误**，全部落在
+  `test/libcore/como/core/{class,method,constructor}/main.cpp` 上 ——
+  「`IClass` 没有 `GetSignature`」「cannot convert `String` to
+  `const Array<IClass*>&`」。原因是上一轮给公共 `.cdl` 加了**按签名问方法**
+  （B122）：release 树重编过，而 aubsan 树的测试目录里由 cdlc 生成的
+  `libcore.cpp` / `_cdlc_generated_all.{h,cpp}` / `como.*.h` 还是旧的，
+  与新的 `libcore.so` 配在一起就是 ABI 不一致。修法照既有那条：
+  `find $OUT_PATH/test -name libcore.cpp -delete`（连带两个 `_cdlc_generated_all.*`）
+  再整树 `make -j16 -k`，**0 error**；随后整树重编一次再跑全套，
+  **236 二进制 / 234 passed / 0 failed / 2 skipped / 3530 例**。这一条值得单独写，
+  因为「sanitizer 树是绿的」这种结论在树没重编时整个是假的。
+- `test/compiler` 的 `cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave`
+  在**没有 `source build/envsetup.sh`（`LIB_PATH` 未设）**时必然失败：
+  `[ERROR] MetadataUtils : The file path is null or empty` →
+  `Load metadata from comort failed` → cdlc 答 255。A/B 过：把
+  `MathClass.cdl` 换回 HEAD 版一样失败；带上环境之后
+  `[ 83%] Built target comort` + cdlc 正常退出。**不是哪一次改坏的，是构建时少了环境。**
+
+**二、补测：`java.lang.Math` 三个「float 的邻居」此前根本没有。**
+
+`java.lang.Math` 有 `nextUp(float)`、`nextDown(float)`、`nextAfter(float, double)`，
+这一边三个都没有（`Math::Scalb(double, int)` 早就实现了，只是没暴露，Formatter 在用）。
+这一批补上，做法照本库已有的「静态方法挂在 `MathStatic::Class` 上」，**追加在接口末尾**，
+既有的方法索引一个不动：
+
+| 成员 | 这一边为什么不能拿 double 的顶替 | 实现 |
+|---|---|---|
+| `NextUp(Float)` / `NextDown(Float)` | 1.0f 的邻居是 1.0000001f，这个差是任何 double 收窄回 float 都办不到的；1.0d 的邻居是 2.2e-16，float 连表示都表示不了 | `nextafterf`，零单独答 ±`Float.MIN_VALUE` |
+| `NextAfter(Float, Double)` | 方向是 **double**，它可以站在两个 float 之间（`nextAfter(1.0f, 1.0)` 答 1.0f 本身，答的不是"下一个 float"） | 两个数相等时答方向收窄（这样 ±0 的符号才留得住）；否则按大小挑 `nextafterf` 的朝向；任一侧 NaN 答 NaN |
+
+真值机 `test/libcore/probes/core/math/NF142.java`（16 + 16 行），表进
+`testMath`（**21 → 22 例**），元数据那条用例的 `OVERLOAD_NUMBER`
+**59 → 62**（三个名字各多一个重载，1 → 2）。**32 行逐条相同，没抓到缺陷**
+（这几处本来就是照 JDK 的位运算写法移植的）。
+
+**三、变异：两组红、一组查清是等价。**
+
+1. 去掉 `NextAfter(Float, Double)` 里 `(Double)start == direction` 那一支 →
+   **3 行红**，正好是 `1.0f→1.0`、`+0→-0`、`-0→+0`；
+2. `NextDown(Float)` 的零答成 `+Float.MIN_VALUE` → **2 行红**（两个零）；
+3. 去掉 `NextUp(Float)` 里「负数往零走」那一支（只留 `nextafterf(f, +∞)`）→ **绿**，
+   而这不是用例没写够：`nextafterf` 对负数朝 `+∞` 走本来就是**往零走**，
+   也就是 nextUp 要的方向，两支本来同值。**等价变异，记在这里免得下次当成漏洞。**
+
+**三之二、补测时撞到一处真缺陷（只在 sanitizer 里现形）。**
+
+新加的第二条用例 `TheWholeNumberDivisionsAtTheEdgesOfTheType` 把
+`floorDiv` / `floorMod` 问到类型边上（`INT_MAX` 与 `LONG_MAX`、除数 `-2`；最小整数除 `-1`），
+aubsan 树立刻报出**四条有符号溢出**（`Math.h` 里 `r * y` 与 `x - q * y`）。答案一直是对的
+（补码回绕后正好是 java 的答案），所以任何断言都看不出来 —— 已改用「余数」那一套写法，
+详见 §5.46。`testMath` 因此 **22 → 23 例**，改后同一个用例只剩 `external/fdlibm` 里
+`1 << 31` 那一条（第三方代码，既有）。
+
+**四、这一轮新增的进度页。**
+
+`docs/libcore/migration_status.md` 由 `tools/libcore_migration_status.py` 生成，
+回答「两个 Android 树各有多少测试方法、COMO 有多少用例、哪些类对得上号」：
+
+```
+harmony-tests  642 个 .java（584 个 *Test.java）  7596 个测试方法声明  4768 个不同方法名
+jsr166-tests    93 个 .java（ 91 个 *Test.java）  3408                    1391
+COMO          153 个测试目录  181 个测试类  2594 个 TEST(…)  142 个类与 Android 同名
+全套          236 二进制 / 233 passed / 1 failed / 2 skipped / 3524 例
+```
+
+「对得上号」只说明这一类有本地判据，**不说明覆盖了几成** —— 一个 COMO 用例常常盖住
+Android 的两三条，而 Android 里大量方法这一边没有对应 API。剩下 533 个对不上号的类
+按方法数排在那一页第 4 节，逐条原因仍写在本文件 §7 与那两份迁移文档里。
+
+**全套里那一个失败是既存的抖动，不是这一批带来的**：
+`bug_hunting/zeromq` 的 `ASocketThatAskedAndWasNeverAnsweredGivesEverythingBack`
+在整套负载下报「eventfd 由 5 涨到 7，上限是 +1」，单跑 `--gtest_filter='ZeroMQSocket.*'`
+连跑三次都是 2/2 通过。它量的是进程里 eventfd 的条数，另一个用例同时在用的 socket
+会让它多算一条 —— 与 `Math` 无关，也与这一批的任何一行无关。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -6277,6 +6406,23 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-28（这一轮：先核实、再补 `Math` 的三个 float 邻居，并修掉一处溢出）**：
+
+| 跑法 | 结果 |
+|---|---|
+| release 全套（改动前） | 236 二进制 / 234 passed / 0 failed / 2 skipped / **3523** 例 |
+| release 全套（改动后） | 236 二进制 / 233 passed / **1 failed** / 2 skipped / 3524 例 |
+| aubsan 全套（整树重编之后、最终代码） | 236 二进制 / 234 passed / **0 failed** / 2 skipped / **3530** 例 |
+| 单项目标 | `testMath` **23/23**（21 → 22 → 23） |
+
+那一个 failed 是 `bug_hunting/zeromq` 的 eventfd 计数抖动（10 passed / 2 failed，
+单跑 `--gtest_filter='ZeroMQSocket.*'` 三次都 2/2 通过），与这一批无关。
+
+改动涉及公共 `.cdl`（`MathClass.cdl` 末尾追加三个成员）与公共头 `Math.h`，
+所以**都是带构建跑的全套**，不是 `-s`。改完 `.cdl` 之后 release 与 aubsan 两棵树
+都要把用到它的测试目录里由 cdlc 生成的 `libcore.cpp` / `_cdlc_generated_all.*` 删掉
+再编，否则就是 ABI 不一致 —— 这一轮 aubsan 树就是这么坏的，见 §6.97 第一段。
 
 **§3 的「COMO 用例」那一列以这里的数字为准，它本身滞后。** 2026-10-24 核过几处：
 `CFile` 写 15、实际 17；`CStringBuilder` 写 13、实际 25（`stringbuilder` 目录下

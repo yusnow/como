@@ -41,6 +41,7 @@ place is not.
 | `math/bigdecimal/BD117.java` | the powers, the four exact narrowings, the remainders and the ulps of a `java.math.BigDecimal` | `test/libcore/como/math/bigdecimal` | 60 (58 in the table; see §8) | §6.74 |
 | `math/bigdecimal/BD116.java` | the rounding and the writings of a `java.math.BigDecimal` | `test/libcore/como/math/bigdecimal` | 71 | §6.73 |
 | `core/math/MA105.java` | the part of `java.lang.Math` the language pins down exactly, and the whole-number divisions | `test/libcore/como/core/math` | 43 | §6.63 |
+| `core/math/NF142.java` | the two floats next to a float, and the float next to one in the direction of a double (`nextUp(float)`, `nextDown(float)`, `nextAfter(float, double)`) | `test/libcore/como/core/math` | 32 | §6.97 |
 | `core/character/CH104.java` | a character over the whole static face of `java.lang.Character`, and digits made in a radix | `test/libcore/como/core/character` | 40 | §6.62 |
 | `core/byte/BY103.java` | a byte over the whole static face of `java.lang.Byte`, and texts read as bytes | `test/libcore/como/core/byte` | 57 | §6.61 |
 | `core/short/SH102.java` | a short over the whole static face of `java.lang.Short`, and texts read as shorts | `test/libcore/como/core/short` | 57 | §6.60 |
