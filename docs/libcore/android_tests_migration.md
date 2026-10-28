@@ -1634,6 +1634,32 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.42 MathContext 的 toString 把舍入模式印成数字（已修，2026-10-27）
+
+补 MathContext 那张 28 行表时撞出来的：凡是能造出来的行，第三列（`toString`）都不同。
+
+```
+java   precision=9 roundingMode=HALF_UP
+本库   precision=9 roundingMode=4
+```
+
+不是「两种写法都对」那种差别：java 的 `MathContext(String)` **只收它自己 `toString`
+印出来的那个形**（`precision=N roundingMode=X`，模式必须是**名字**），所以本库印数字之后
+在 java 那边读不回来 —— 一个本该往返回来的圈断了，而 `MathContext` 的文本形存在的意义
+就是这一来一回。
+
+改法：`MathContext::ToString` 改用枚举的名字（文件内新增 `NameOfTheRoundingMode`，
+八个名字照 java 的 `RoundingMode`；认不出的值退回数字，防御用）。
+
+**既有那条用例把错误行为写成了期望**：`MathContextTest.ToString` 原来断言
+`precision=7 roundingMode=6` 之类，一并改成 `precision=7 roundingMode=HALF_EVEN`。
+这是本批唯一动到既有断言的地方。
+
+**一处不进口径的说明**：`hashCode` 没进表。java 的 `MathContext.hashCode()` 是
+`precision + roundingMode.hashCode() * 59`，而枚举常量的 `hashCode()` 是**身份哈希** ——
+本机连着两次跑碰巧同值，但那取决于 JVM 里对象的身份，换台机器或换次启动就可能变，
+写进表里不成立。
+
 ### 5.41 Byte 的比较也答差值（已修，2026-10-27）
 
 §5.40 把 Short 改掉时记下「`Byte.compare` 与 `Character.compare` 是同一个形状，但它们
@@ -4702,6 +4728,30 @@ c 关掉            f flush
 **一处更正的记录**：这一批测试那次提交（`ae080b70`）的信息里有一句
 「这一边 `s=与`StringUtils::ToString` 还是个桩」，`s=与` 三个字是笔误，应为
 「这一边的 `StringUtils::ToString` 还是个桩」。内容以本节为准。
+
+### 6.65 MathContext 的二十八行真值表（2026-10-27）
+
+`testMathContext` 16 → 17 例，并修了 §5.42。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/math/mathcontext/MC107.java` → `mc107.txt`）。
+
+```
+7 条   只给精度：p:0、p:1、p:9、p:34、p:100、p:-1、p:-100
+14 条  精度配模式：q:9:0 … q:9:7（八个模式各一）、q:0:0、q:5:3 …
+7 条   文本：正确的三种，加上 "9"、"+9"、" 9 "、"9 HALF_UP"、"precision=9"、
+       "precision=9 roundingMode=FOO"、小写 half_up
+每行四列  精度 / 模式序数 / toString / 与同规格再造一个是否相等
+```
+
+**28 行改后逐条相同。** 钉住的 java 事实：
+
+- 精度为 0 合法（`UNLIMITED`），负的精度在造的时候就被拒（`IllegalArgumentException`）；
+- 文本形**只收** `precision=N roundingMode=X`：`"9"`、`"+9"`、`" 9 "`、`"9 HALF_UP"`、
+  `"precision=9"`、小写 `half_up` 全是 `IllegalArgumentException`；
+- 只给精度时模式默认 `HALF_UP`（所以 `p:9` 与 `q:9:4` 的 `toString` 是同一个）；
+- 模式在 `toString` 里写的是枚举的**名字**，不是序数（见 §5.42）。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_107.py`）：模式印回数字、`UNNECESSARY` 印成
+`HALF_EVEN`、精度少一、负精度放行、`Equals` 恒真、只给精度的文本也收下。
 
 ## 7. 尚未迁移的原因（按大类）
 
