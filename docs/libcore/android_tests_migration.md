@@ -4829,6 +4829,39 @@ c 关掉            f flush
 变异 4 组全部转红（`/home/xilong/tmp/mut_109.py`）：关掉之后照样「就绪」、照样复位、
 负限额照收、`skip` 越过末尾。
 
+### 6.68 BufferedWriter 的十七段跑动与 java 逐条对照（2026-10-27，17 段）
+
+`testBufferedWriter` 13 → 14 例。上一批（§5.43）在 `StringReader` 上撞出「关掉之后还有三扇门
+没关」，这一批就是顺着那条线来查同族的写入侧 —— 结果是它查得很齐：`EnsureOpen()` 在
+`Write`、`FlushBuffer`、`Flush`、`Close` 上都调了，关闭之后写入、`newLine`、`flush`
+一律 `IOException`，与 java 一致。
+
+真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/bufferedwriter/BW110.java` → `bw110.txt`）。
+
+```
+<缓冲格数>|<步骤>   c:hh 写一个字符   s:hh,hh 写一串   w:hh,hh:off:len 写一个窗口
+                   n 底层现在有什么（按「几个:编号,…」答）  nl 换行   f flush   cl 关掉
+```
+
+**17 段逐条相同。** 钉住的 java 事实：
+
+- 装得下的写**等在缓冲里**（写一个之后底层还是 0 个字符），满了才推下去；
+- 块**不小于缓冲**时先推空再直写 —— 所以一格缓冲的 `1|` 每写一个都立刻到底层；
+- `newLine()` 走同一个缓冲（两次换行在八格缓冲里也先等着）；
+- 关闭会把攒着的推下去；之后写与 `flush` 都是 `IOException`，**而读底层仍然可以**
+  （底层是另一条流，关的是缓冲这一层）；
+- 缓冲格数不是正数时造不出来（`IllegalArgumentException`），之后每一步都被问到「没有东西」上。
+
+**三行没有进表，各有各的由头**：
+
+1. 窗口越界那两行只差异常的**名字** —— java 是 `StringIndexOutOfBoundsException`，本库对
+   数组与文本只有一种 `IndexOutOfBoundsException`（§8 第 8 条那一族）；
+2. `append` 那几行没进表：这一批走的是「写」的三条路，字符序列那一条留待 `Writer` 那一批。
+
+变异 3 组全部转红（`/home/xilong/tmp/mut_110.py`）：`EnsureOpen` 恒真、`FlushBuffer` 不推
+下去、`newLine` 什么都不写。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
