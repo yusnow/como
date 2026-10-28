@@ -6679,6 +6679,13 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-29（`String` 的查找族按 java 对齐，并把 `String2Test` 的断言搬过来）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3543 例**（上一轮 3533，+10：`testRuntimeString`
+12 → **19 例**，`testBugHuntCore` 的一条断言改写不算新增）；aubsan 树整树重编之后
+**237 / 235 / 0 / 2 / 3541 例** —— 那一轮跑在最后七个搬运用例之前，所以 `testRuntimeString`
+（19/19）与 `testBugHuntCore`（52/52）是两个二进制单跑复核的，零 sanitizer 报告。
+这一轮改的是运行时的 `String`（`como/runtime/type/comostring.*`），所以两棵树都是**带构建**跑的。
+
 **2026-10-28 第五轮（`SecureRandom` 的判据与缺的那一整层）**：release 全套
 **237 二进制**（新增 `testSecureRandom`）/ 235 passed / 0 failed / 2 skipped / 3533 例 ——
 新二进制是「PASSED，0 例」，六条用例全部 `GTEST_SKIP`（树里没有 SecureRandom 的供应商，

@@ -28,7 +28,7 @@
 | 用例（`TEST(…)` 计数） | 2608 |
 | 与 Android 测试类对得上号的 | 142 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3533 例**。
+最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3543 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
