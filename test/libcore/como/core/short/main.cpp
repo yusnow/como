@@ -992,3 +992,60 @@ TEST(ShortTest, WhatJavaAnswersOfEachTextReadByDecodeAtThreeWidths)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by valueOf, at this width.
+//
+// valueOf is parseShort and a box around it: decimal only, and a number that
+// does not fit the width is refused after it is read. It is beside decode, not
+// above it: decode reads the bases, valueOf refuses them.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfAValueOfText134 {
+    const char* text;
+    const char* answers;
+};
+
+static const AnsweredOfAValueOfText134 JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134[] = {
+    { "10", "10" },
+    { "-10", "-10" },
+    { "010", "10" },
+    { "0x10", "!NumberFormatException" },
+    { "+10", "10" },
+    { "32767", "32767" },
+    { "32768", "!NumberFormatException" },
+    { "-32769", "!NumberFormatException" },
+    { "127", "127" },
+    { "128", "128" },
+    { "-129", "-129" },
+    { "2147483648", "!NumberFormatException" },
+    { "", "!NumberFormatException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134) / \
+               sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134[0])))
+
+TEST(ShortTest, WhatJavaAnswersOfEachTextReadByValueOf)
+{
+    AutoPtr<ShortStatic::Class> cls = NewShort(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134;  i++) {
+        const AnsweredOfAValueOfText134& row =
+                JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_134[i];
+        AutoPtr<IShort> value;
+        ECode ec = cls->ValueOf(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = String("!NumberFormatException");
+        }
+        else {
+            Short narrow = 0;
+            value->ShortValue(narrow);
+            got = String::Format("%d", (Integer)narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+
