@@ -4606,6 +4606,38 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 
 变异 4 组全部转红（`/home/xilong/tmp/mut_103.py`）。
 
+### 6.62 Character 的整个静态面与 java 逐条对照（2026-10-27，28 个字符 + 12 个数字）
+
+`testCharacter` 15 → 16 例。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/core/character/CH104.java` → `ch104.txt`）。
+
+```
+28 个字符 × 27 列  码点 / compare / hashCode / digit 三种基数 / getNumericValue / getType /
+                  toLowerCase、toUpperCase、toTitleCase /
+                  十六个 isXxx（Alphabetic、Defined、Digit、Ideographic、
+                  IdentifierIgnorable、ISOControl、Letter、LetterOrDigit、LowerCase、
+                  Mirrored、SpaceChar、TitleCase、UnicodeIdentifierStart、Part、
+                  UpperCase、Whitespace）/ 四位十六进制
+12 条 forDigit    含 digit 等于基数、大于基数、radix 1/37、digit -1
+```
+
+**40 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `Character.compare` 答的是**差值**（`x - y`），与 Short、Byte 同一个写法；
+- `digit('A', 10)` 答 -1 而 `digit('A', 16)` 答 10 —— 基数决定字母算不算数字；
+- `getNumericValue('中')` 答 -1、`getType('中')` 答 5（OTHER_LETTER）；
+- 全角字母（`ff21` / `ff41`）与半角互不相干，各自转到自己那一半；
+- `forDigit` 在 digit 不小于基数、或基数不在 2..36 时答 `'\u0000'`。
+
+**一处「问不到」的如实记录**：码点那一族（`isValidCodePoint` / `isBmpCodePoint` /
+`isSupplementaryCodePoint`）两边契约不同 —— java 收 `int`，这一边收 `Char`（十六位）。
+于是那三个问法在这里只能问十六位以内，与 java 的 `isValidCodePoint(0x110000)` 之类
+对不上，这一批**整族不问**，而不是把两种不同的问法硬凑成一行。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_104.py`）。**一组是等价变异**：把 `forDigit`
+的越界判断搬到调用方写成「越界答 0」，与 java 自己对越界答 `'\u0000'` 同值 ——
+那个判断本来就在 `ForDigit` 里面。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -4994,10 +5026,12 @@ n    底层流里现在有什么（按「几个:十六进制」答）
     目录里的 `TestIntegerToUnsigned` 也正是这么断言的 —— 是**写进契约的选择**，不是漏改，
     所以只记不改。要改的话得连 CDL 那句话与那条既有用例一起改。
 
-15. ~~**`Byte.compare` 与 `Character.compare` 也是「答差值」**~~ —— **Byte 已改（§5.41），
-    `Character.compare` 仍未改**：java 里这三个与 `Short.compare` 同一个写法
-    （`return x - y`），本库原来一律答 -1/0/1。Short 见 §5.40、Byte 见 §5.41，都是用新配的
-    57 行真值表作判据改的；`core/character` 还没有表，等它那一批带上表再动。
+15. ~~**`Byte.compare` 与 `Character.compare` 也是「答差值」**~~ —— **全部收清，2026-10-27**：
+    java 里 `Short.compare`、`Byte.compare`、`Character.compare` 都是 `return x - y`，
+    只有 `Integer.compare` 与 `Long.compare` 归一化成 -1/0/1。Short 与 Byte 原来答符号，
+    已分别按新配的 57 行真值表改掉（§5.40、§5.41）；**`Character.compare` 原来就没错**
+    —— `Character::Compare` 在 `libcore/inc/como/core/Character.h` 里本来就是 `return x - y`，
+    这一条先前把它与 Byte 并列是记错了，§6.62 那张 40 行表可以作证（改前改后都绿）。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
