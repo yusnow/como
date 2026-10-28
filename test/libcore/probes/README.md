@@ -43,6 +43,7 @@ place is not.
 | `core/math/MA105.java` | the part of `java.lang.Math` the language pins down exactly, and the whole-number divisions | `test/libcore/como/core/math` | 43 | §6.63 |
 | `core/math/NF142.java` | the two floats next to a float, and the float next to one in the direction of a double (`nextUp(float)`, `nextDown(float)`, `nextAfter(float, double)`) | `test/libcore/como/core/math` | 32 | §6.97 |
 | `core/math/SC143.java` | the two whole-number scalings of `java.lang.Math` (`scalb(double, int)` and `scalb(float, int)`), both arguments and answers as bits | `test/libcore/como/core/math` | 644 | §6.98 |
+| `util/concurrent/atomic/atomicboolean/AB143.java` | what `AtomicBoolean` answers to runs of get / getAndSet / set / lazySet / the two compare-and-sets | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 22 | §6.99 |
 | `core/character/CH104.java` | a character over the whole static face of `java.lang.Character`, and digits made in a radix | `test/libcore/como/core/character` | 40 | §6.62 |
 | `core/byte/BY103.java` | a byte over the whole static face of `java.lang.Byte`, and texts read as bytes | `test/libcore/como/core/byte` | 57 | §6.61 |
 | `core/short/SH102.java` | a short over the whole static face of `java.lang.Short`, and texts read as shorts | `test/libcore/como/core/short` | 57 | §6.60 |

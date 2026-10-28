@@ -5854,6 +5854,80 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.99 `AtomicBoolean` 的 22 条跑法（2026-10-28）
+
+这个小类只有六个方法（`Get` / `GetAndSet` / `Set` / `LzaySet` / `CompareAndSet` /
+`WeakCompareAndSet`），既有 11 例是手写的、逐条问「设了之后读是不是它」，
+**没有一处问「没改成的时候留下了什么」** —— 而这六个方法最容易写错的正是那一面：
+比较并设置的期望不在时**不许改动**、`Set` **总是**改动、`GetAndSet` 答的是**改之前**的值。
+
+判据：真值机 `test/libcore/probes/util/concurrent/atomic/atomicboolean/AB143.java`，
+**22 条跑法**（每条是「初值；步骤；步骤…」，步骤是 `g`/`q:V`/`s:V`/`l:V`/`c:A,B`/`w:A,B`，
+最后再问一次 `get`），每条的**每一步的回答**都按顺序比。`testAtomicBoolean`
+**11 → 12 例**（一个用例、22 行、逐行 EXPECT，一行红了不挡住后面）。
+**22 条逐条相同，没抓到缺陷。**
+
+**一处要写明白的契约差别（不是缺陷，但换机器会变）**：java 文档写着
+`weakCompareAndSet` **可以**在期望值就在的时候答 false 且一个不动。这 22 条里
+`w:` 那八处的真值都是「和 `compareAndSet` 一样答」，因为本机的
+`CompareExchangeWeakRelaxed` 在单线程下不会空失败。**所以这几行钉的是「在这台机器上」，
+不是契约**：将来换到一条会空失败的机器上，那几行要按契约放宽（答 false 且不动也接受），
+不能反过来当成实现坏了。这一点写进用例的注释里了。
+
+**变异四组全部转红**：`Set` 空转、`LzaySet` 空转、`GetAndSet` 答新值而不是旧值、
+`CompareAndSet` 不看期望值一律写入。
+
+**教训**：小类也值得一张表，但表的重点要放在**它最容易错的那一面**
+（这里是「没改成时留下了什么」），而不是把六个方法各问一遍就算完了。
+
+### 6.98 `java.lang.Math` 剩下的那一族：两个 `scalb`（2026-10-28）
+
+上一批补完 `nextUp/nextDown/nextAfter` 之后，把 `java.lang.Math` 的公开静态成员逐条对了一遍，
+**只差一处既有实现、没有对外**：`scalb`。两个重载里 `Math::Scalb(Double, Integer)` 早就照
+java 写好了（`libcore/src/como/core/Math.cpp`，Formatter 在用），`scalb(float, int)` 干脆没有。
+java 8 的公开静态里剩下的就是「精确算术」那一族（`addExact`/`multiplyExact`/`toIntExact` 等），
+那是**刻意不收**的，理由写在 `MathClass.cdl` 里（本库的整数溢出按 C++ 的语义走，不另立一套
+抛异常的算术），所以 `scalb` 是最后一个洞。
+
+**为什么它值得单独一问，而不只是「暴露一下」。** java 把这两个都写在 Java 里而不是交给平台：
+
+- 先**夹住**比例因子 —— double 那条夹到 ±2099（`MAX_EXPONENT + -MIN_EXPONENT +
+  SIGNIFICAND_WIDTH + 1`），float 那条夹到 ±278；
+- 夹是**分两段**做的（先乘 `2^(scale % 512)`，再一段段乘 `2^±512`），这样缩小时最多只舍入一次；
+- float 那条**在 double 里算再收窄**，于是「唯一的一次舍入」是收窄那一下。
+
+这三点没有一条能由 `ldexp` 反推出来（`ldexp` 的比例因子是不夹的），所以照抄语义而不是
+换一个 libm 调用。
+
+**改法**（三处，都很小）：
+
+- `MathClass.cdl` 末尾追加 `Scalb(Double, Integer)` 与 `Scalb(Float, Integer)`（既有索引不动）；
+- `Math::Scalb(Float, Integer)` 新增在 `Math.cpp`：夹到 ±278，然后
+  `(Float)((Double)f * PowerOfTwoD(scaleFactor))`；
+- `CMath` 两个转发。
+
+**判据**：真值机 `test/libcore/probes/core/math/SC143.java`，**644 行**
+（14 个 double × 23 个比例因子 = 322；14 个 float × 23 = 322），每个参数与每个答案都按
+**位**比 —— 这样零的符号与 NaN 的载荷都在里面。比例因子挑的是：0、±1、±2、
+两段夹的下标（512 / 513 与 149 / 150）、夹的两端与再往外一格（±2099 / ±2100、±278 / ±279）、
+以及 `Integer` 的两头。`testMath` **23 → 24 例**，元数据用例的 `OVERLOAD_NUMBER`
+**62 → 64**、方法表里多一行 `{ "Scalb", 2 }`。
+
+**644 行逐条相同，没抓到缺陷** —— 这一处（double 那条）是本库早就照 java 写好、只是没人问过
+的那一类，所以判据的价值在「以后谁敢改成 `ldexp` 就会被抓住」，见下面变异表最后一行。
+
+**变异四组，三红一绿：**
+
+| 变异 | 结果 |
+|---|---|
+| double 那条的比例因子上限改成 512 | **红**（84 行）—— `2100` 那一族从 `+inf` 变成有限值 |
+| float 那条的上限改成 127 | **红**（84 行）—— `scalb(1.0f, 149)` 从 `+inf` 变成 1.7e38 |
+| float 那条改成 `f * (Float)PowerOfTwoD(n)`（先在 float 里乘） | **红**（41 行）—— 收窄之前就溢出/丢精度了 |
+| float 那条改成 `ldexpf(f, n)` | **绿**，而且是**等价**：`ldexpf` 本身就是单次正确舍入，而 java 那条路里 double 乘积是**精确**的（比例因子夹在 ±278，远在 double 指数范围之内），所以两条路都只舍入一次、舍入点相同。JDK 注释里担心的「两次乘法」不是 `ldexpf`，是 `d *= 2^MIN_EXPONENT; d *= 2^(n % MIN_EXPONENT)` 那种写法 |
+
+**教训**：查「Java 有、这边没有」不要只比类名 —— 这一处是**实现早就在、接口上没露**。
+`grep -n "^\w* Math::" libcore/src/como/core/Math.cpp` 对着 `MathClass.cdl` 比一遍就出来了。
+
 ### 6.97 这一轮：先核实、补上三个 float 邻居、又撞出一处溢出（2026-10-28）
 
 **一、先核实，不能因为代码在就认为它是对的。**
@@ -6153,6 +6227,31 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     `ComputeFields` 的调度）。`sun.util.calendar` 里的 `java.util.TimeZone` 要一并
     换成拷过来的那一份。
 
+12. **`StrictMathTest`（56 个方法）不是「没做」，是「无处可迁」，但函数内容已经被钉住（2026-10-28 查清）**：
+    COMO 里没有 `CStrictMath`（`java.lang.StrictMath` 这一边没有对应构件），所以那 56 个
+    `test_xxx` 一个也挂不上去。可是逐条看下来，**56 个方法要问的函数，`MathStatic::Class`
+    现在一个不缺** —— 那些方法名就是 java 的成员名，`test_nextAfter_FD`、`test_scalb_FI`
+    这几条要问的正是 §6.97、§6.98 刚补上的。所以它们的函数内容由 `testMath` 覆盖，
+    而且比 harmony 那一批更严：harmony 的断言多半是「取一个看看」，这边按**位**比。
+
+    | `StrictMathTest` 里的方法 | COMO 成员 | 覆盖它的用例（`testMath`） |
+    |---|---|---|
+    | `absD/F/I/J` | `Abs`（四个重载） | `TestAbs`、`TheLeastIntegerHasNoAbsoluteValueThatFits` |
+    | `acosD`、`asinD`、`atanD`、`atan2DD`、`cosD`、`sinD`、`tanD`、`cosh_D`、`sinh_D`、`tanh_D`、`toRadiansD`、`toDegreesD` | 同名 | `TestTrigonometry` |
+    | `cbrt_D`、`expD`、`expm1_D`、`logD`、`log10_D`、`log1p_D`、`powDD`、`sqrtD`、`hypot_DD` | 同名 | `TestExponentialAndLogarithm` |
+    | `ceilD`、`floorD`、`rintD`、`roundD`、`roundF` | 同名 | `TestRounding`、`RoundingGoesTowardsTheGreaterNumber`、`TiesAreSettledTowardsTheEvenNumber` |
+    | `copySign_DD`、`copySign_FF` | `CopySign`（两个重载） | `ASignTakenFromOneNumberAndGivenToAnother` |
+    | `getExponent_D`、`getExponent_F`、`IEEEremainderDD`、`ulp_D`、`ulp_f` | 同名 | `TestIeeeRemainderAndBits` |
+    | `maxDD`、`maxFF`、`maxII`、`maxJJ`、`min` 那四个 | `Max`/`Min`（各四个重载） | `TestMinMax`、`TheLeastOfTwoNumbersWhereOneIsNotANumber`、`TheLeastAndGreatestOfTheTwoZeros` |
+    | `nextAfter_DD`、`nextAfter_FD`、`nextUp_D`、`nextUp_F`、`nextDown_D`、`nextDown_F` | 同名（六个） | `WhatJavaAnswersOfEachNumberAndOfEachWhole`、`TheFloatNextToOneOfThemAndTheOneTowardsADouble` |
+    | `scalb_DI`、`scalb_FI` | `Scalb`（两个重载） | `ThePowerOfTwoScalingsOfBothKinds` |
+    | `signum_D`、`signum_F` | `Signum`（两个重载） | `TestSignum`、`WhatIsAskedOfTheSignOfANumber` |
+    | `random` | `Random` | `TestRandom` |
+
+    所以这一档的处理是**记录而不是迁移**：真要迁，得到的就是上面这十一行已经有的东西，
+    逐方法搬过来只会把同一批断言再写一遍，而且写得更松。**若以后有人加 `CStrictMath`，
+    这 56 个方法可以整批搬过去**，那时它们就有地方挂了。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 1. ~~**七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**~~ ——
@@ -6406,6 +6505,12 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-28 第二轮（`scalb` 两个重载 + `AtomicBoolean` 的 22 条跑法）**：release 树
+**236 二进制 / 234 passed / 0 failed / 2 skipped / 3527 例**；aubsan 树同样
+**236 / 234 / 0 / 2 / 3532 例**。单项目标：`testMath` **24/24**（23 → 24，§6.98）、
+`testAtomicBoolean` **12/12**（11 → 12，§6.99），两棵树各跑一遍、aubsan 下零报告。
+两批都改了公共 `.cdl`（`MathClass.cdl` 追加两个 `Scalb`），所以都是**带构建**跑的全套。
 
 **2026-10-28（这一轮：先核实、再补 `Math` 的三个 float 邻居，并修掉一处溢出）**：
 

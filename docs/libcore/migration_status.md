@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 153 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 181 |
-| 用例（`TEST(…)` 计数） | 2594 |
+| 用例（`TEST(…)` 计数） | 2596 |
 | 与 Android 测试类对得上号的 | 142 |
 
-最近一次全套：**236 二进制 / 233 passed / 1 failed / 2 skipped / 3524 例**。
+最近一次全套：**236 二进制 / 234 passed / 0 failed / 2 skipped / 3527 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -57,7 +57,7 @@
 | jsr166 | ConcurrentSkipListSubSetTest | 64 | `test/libcore/como/util/concurrent/skiplist` | 10 |
 | harmony | VectorTest | 63 | `test/libcore/como/util/vector` | 27 |
 | jsr166 | ConcurrentLinkedDequeTest | 62 | `test/libcore/como/util/concurrent/concurrentlinkeddeque` | 13 |
-| harmony | MathTest | 60 | `test/libcore/como/core/math`, `test/libcore/como/core/cmath` | 33 |
+| harmony | MathTest | 60 | `test/libcore/como/core/math`, `test/libcore/como/core/cmath` | 34 |
 | jsr166 | ArrayDequeTest | 60 | `test/libcore/como/util/arraydeque` | 15 |
 | jsr166 | ConcurrentSkipListMapTest | 60 | `test/libcore/como/util/concurrent/skiplist` | 10 |
 | harmony | FileTest | 59 | `test/libcore/como/io/file` | 17 |
@@ -162,7 +162,7 @@
 | harmony | ObservableTest | 10 | `test/libcore/como/util/observable` | 3 |
 | harmony | SimpleEntryTest | 10 | `test/libcore/como/util/simpleentry` | 9 |
 | harmony | SimpleImmutableEntryTest | 10 | `test/libcore/como/util/simpleimmutableentry` | 10 |
-| jsr166 | AtomicBooleanTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 11 |
+| jsr166 | AtomicBooleanTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 12 |
 | jsr166 | AtomicReferenceTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicreference` | 8 |
 | jsr166 | CountDownLatchTest | 9 | `test/libcore/como/util/concurrent/countdownlatch` | 11 |
 | harmony | ParsePositionTest | 8 | `test/libcore/como/text/parseposition` | 9 |
