@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CCharacter.h"
+#include <vector>
 #include "como.core.ICharacter.h"
 #include "como.core.CharacterStatic.Class.h"
 #include <comoapi.h>
@@ -871,3 +872,228 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a character: the two that read its bits as a number, the
+ * three radix readings of it as a figure, its numeric value, its kind, the
+ * three cases of it, and the sixteen questions of what may be done with it.
+ * Plus what forDigit makes of a digit in a radix.
+ *
+ * The kind and the questions are read out of the Unicode tables, so what is
+ * asked here is not only this side's arithmetic but also whether it is reading
+ * the same tables as the java on the machine.
+ *------------------------------------------------------------------------*/
+
+/** One character and what java answers of it. */
+struct AnsweredOfACharacter {
+    const char* figures;
+    const char* answers;
+};
+
+/** One digit in a radix and the character java makes of it. */
+struct AnsweredOfADigit {
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal104(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** 1 or 0, the way java's booleans are written in the table. */
+static String FlagOf104(
+    /* [in] */ Boolean said)
+{
+    return said ? String("1") : String("0");
+}
+
+/** What java answers of one character. */
+static String AskOfOneCharacter(
+    /* [in] */ Char value)
+{
+    AutoPtr<CharacterStatic::Class> cls = NewCharacter();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Char letter = 0;
+    Boolean said = false;
+
+    answers.push_back(String::Format("%d", (Integer)value));
+
+    ec = cls->Compare(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal104(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal104(ec));
+
+    const Integer radices[] = {10, 16, 36};
+    for (Integer i = 0;  i < 3;  i++) {
+        number = 0;
+        ec = cls->Digit(value, radices[i], number);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal104(ec));
+    }
+
+    ec = cls->GetNumericValue(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal104(ec));
+    ec = cls->GetType(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal104(ec));
+
+    ec = cls->ToLowerCase(value, letter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)letter)
+            : NameOfTheRefusal104(ec));
+    ec = cls->ToUpperCase(value, letter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)letter)
+            : NameOfTheRefusal104(ec));
+    ec = cls->ToTitleCase(value, letter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)letter)
+            : NameOfTheRefusal104(ec));
+
+    ec = cls->IsAlphabetic(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsDefined(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsDigit(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsIdeographic(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsIdentifierIgnorable(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsISOControl(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsLetter(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsLetterOrDigit(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsLowerCase(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsMirrored(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsSpaceChar(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsTitleCase(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsUnicodeIdentifierStart(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsUnicodeIdentifierPart(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsUpperCase(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+    ec = cls->IsWhitespace(value, said);
+    answers.push_back(SUCCEEDED(ec) ? FlagOf104(said) : NameOfTheRefusal104(ec));
+
+    answers.push_back(String::Format("%04x", (unsigned int)value));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java makes of one digit in a radix. */
+static String AskOfOneDigit(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<CharacterStatic::Class> cls = NewCharacter();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    Integer bar = spec.IndexOf("|");
+    Integer digit = (Integer)strtol(spec.Substring(0, bar).string(), nullptr, 10);
+    Integer radix = (Integer)strtol(
+            spec.Substring(bar + 1, spec.GetLength()).string(), nullptr, 10);
+
+    Char letter = 0;
+    ECode ec = cls->ForDigit(digit, radix, letter);
+    return SUCCEEDED(ec) ? String::Format("%d", (Integer)letter)
+            : NameOfTheRefusal104(ec);
+}
+
+static const AnsweredOfACharacter ANSWERED_OF_EACH_CHARACTER[] = {
+    { "0", "0|0|0|-1|-1|-1|-1|15|0|0|0|0|1|0|0|1|1|0|0|0|0|0|0|0|1|0|0|0000" },
+    { "1", "1|1|1|-1|-1|-1|-1|15|1|1|1|0|1|0|0|1|1|0|0|0|0|0|0|0|1|0|0|0001" },
+    { "9", "9|9|9|-1|-1|-1|-1|15|9|9|9|0|1|0|0|0|1|0|0|0|0|0|0|0|0|0|1|0009" },
+    { "a", "10|10|10|-1|-1|-1|-1|15|10|10|10|0|1|0|0|0|1|0|0|0|0|0|0|0|0|0|1|000a" },
+    { "d", "13|13|13|-1|-1|-1|-1|15|13|13|13|0|1|0|0|0|1|0|0|0|0|0|0|0|0|0|1|000d" },
+    { "20", "32|32|32|-1|-1|-1|-1|12|32|32|32|0|1|0|0|0|0|0|0|0|0|1|0|0|0|0|1|0020" },
+    { "21", "33|33|33|-1|-1|-1|-1|24|33|33|33|0|1|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0021" },
+    { "30", "48|48|48|0|0|0|0|9|48|48|48|0|1|1|0|0|0|0|1|0|0|0|0|0|1|0|0|0030" },
+    { "39", "57|57|57|9|9|9|9|9|57|57|57|0|1|1|0|0|0|0|1|0|0|0|0|0|1|0|0|0039" },
+    { "41", "65|65|65|-1|10|10|10|1|97|65|65|1|1|0|0|0|0|1|1|0|0|0|0|1|1|1|0|0041" },
+    { "5a", "90|90|90|-1|-1|35|35|1|122|90|90|1|1|0|0|0|0|1|1|0|0|0|0|1|1|1|0|005a" },
+    { "61", "97|97|97|-1|10|10|10|2|97|65|65|1|1|0|0|0|0|1|1|1|0|0|0|1|1|0|0|0061" },
+    { "7a", "122|122|122|-1|-1|35|35|2|122|90|90|1|1|0|0|0|0|1|1|1|0|0|0|1|1|0|0|007a" },
+    { "7f", "127|127|127|-1|-1|-1|-1|15|127|127|127|0|1|0|0|1|1|0|0|0|0|0|0|0|1|0|0|007f" },
+    { "80", "128|128|128|-1|-1|-1|-1|15|128|128|128|0|1|0|0|1|1|0|0|0|0|0|0|0|1|0|0|0080" },
+    { "a0", "160|160|160|-1|-1|-1|-1|12|160|160|160|0|1|0|0|0|0|0|0|0|0|1|0|0|0|0|0|00a0" },
+    { "e9", "233|233|233|-1|-1|-1|-1|2|233|201|201|1|1|0|0|0|0|1|1|1|0|0|0|1|1|0|0|00e9" },
+    { "ff", "255|255|255|-1|-1|-1|-1|2|255|376|376|1|1|0|0|0|0|1|1|1|0|0|0|1|1|0|0|00ff" },
+    { "100", "256|256|256|-1|-1|-1|-1|1|257|256|256|1|1|0|0|0|0|1|1|0|0|0|0|1|1|1|0|0100" },
+    { "660", "1632|1632|1632|0|0|0|0|9|1632|1632|1632|0|1|1|0|0|0|0|1|0|0|0|0|0|1|0|0|0660" },
+    { "200b", "8203|8203|8203|-1|-1|-1|-1|16|8203|8203|8203|0|1|0|0|1|0|0|0|0|0|0|0|0|1|0|0|200b" },
+    { "3000", "12288|12288|12288|-1|-1|-1|-1|12|12288|12288|12288|0|1|0|0|0|0|0|0|0|0|1|0|0|0|0|1|3000" },
+    { "4e2d", "20013|20013|20013|-1|-1|-1|-1|5|20013|20013|20013|1|1|0|1|0|0|1|1|0|0|0|0|1|1|0|0|4e2d" },
+    { "d800", "55296|55296|55296|-1|-1|-1|-1|19|55296|55296|55296|0|1|0|0|0|0|0|0|0|0|0|0|0|0|0|0|d800" },
+    { "ff21", "65313|65313|65313|-1|10|10|10|1|65345|65313|65313|1|1|0|0|0|0|1|1|0|0|0|0|1|1|1|0|ff21" },
+    { "ff41", "65345|65345|65345|-1|10|10|10|2|65345|65313|65313|1|1|0|0|0|0|1|1|1|0|0|0|1|1|0|0|ff41" },
+    { "fffe", "65534|65534|65534|-1|-1|-1|-1|0|65534|65534|65534|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|fffe" },
+    { "ffff", "65535|65535|65535|-1|-1|-1|-1|0|65535|65535|65535|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|0|ffff" },
+};
+
+static const AnsweredOfADigit ANSWERED_OF_EACH_DIGIT[] = {
+    { "0|10", "48" },
+    { "5|10", "53" },
+    { "9|10", "57" },
+    { "10|10", "0" },
+    { "15|16", "102" },
+    { "16|16", "0" },
+    { "35|36", "122" },
+    { "36|36", "0" },
+    { "1|1", "0" },
+    { "1|37", "0" },
+    { "-1|10", "0" },
+    { "0|2", "48" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_CHARACTER \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_CHARACTER) / \
+               sizeof(ANSWERED_OF_EACH_CHARACTER[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_DIGIT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_DIGIT) / \
+               sizeof(ANSWERED_OF_EACH_DIGIT[0])))
+
+TEST(CharacterTest, WhatJavaAnswersOfEachCharacterAndOfEachDigit)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_CHARACTER;  i++) {
+        const AnsweredOfACharacter& row = ANSWERED_OF_EACH_CHARACTER[i];
+        Char value = (Char)strtol(row.figures, nullptr, 16);
+        String got = AskOfOneCharacter(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the character: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_DIGIT;  i++) {
+        const AnsweredOfADigit& row = ANSWERED_OF_EACH_DIGIT[i];
+        String got = AskOfOneDigit(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the digit: " << row.spec;
+    }
+}
+
