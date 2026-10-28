@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CLong.h"
+#include "como/core/Math.h"
 #include "como.core.LongStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.ILong.h"
@@ -38,6 +39,7 @@ using namespace como;
 using como::core::E_ARITHMETIC_EXCEPTION;
 using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using namespace como::core;
+using como::core::Math;
 
 static AutoPtr<ILong> NewLong(
     /* [in] */ Long value)
@@ -978,3 +980,368 @@ TEST(LongTest, WhatIsReadOfTheSystemPropertiesAsJavaDoes)
         EXPECT_EQ(std::string(JDK[i]), got[i]) << "line " << i + 1;
     }
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a long: the writings, the bit tricks, the narrowings of
+ * the box, and the three unsigned readings of a pair, and the texts read as
+ * one. The unsigned kinds are the interesting half here: java reads the very
+ * same bits as a number that is twice as large, so a division of two negatives
+ * is a division of two large numbers.
+ *------------------------------------------------------------------------*/
+
+/** One value and what java answers of it. */
+struct AnsweredOfALong {
+    const char* figures;
+    const char* answers;
+};
+
+/** Two values and what java answers of the pair. */
+struct AnsweredOfALongPair {
+    const char* one;
+    const char* other;
+    const char* answers;
+};
+
+/** One text, the base it is read in, and what java answers. */
+struct AnsweredOfALongText {
+    const char* spec;
+    const char* answers;
+};
+
+/** The figures of a word, as java writes them. */
+static String HexOfALong101(
+    /* [in] */ Long word)
+{
+    return String::Format("%llx", (unsigned long long)word);
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal101(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one value. */
+static String AskOfOneLong(
+    /* [in] */ Long value)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    AutoPtr<ILong> box;
+    if (FAILED(CLong::New(value, IID_ILong, (IInterface**)&box))) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    String said;
+    Integer number = 0;
+    Long word = 0;
+    Byte small = 0;
+    Short shorter = 0;
+    Integer narrow = 0;
+    Float single = 0.0f;
+    Double wide = 0.0;
+
+    ec = cls->ToString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+    ec = cls->ToBinaryString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+    ec = cls->ToOctalString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+    ec = cls->ToHexString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+    ec = cls->ToUnsignedString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+    ec = cls->ToUnsignedString(value, 16, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal101(ec));
+
+    ec = cls->BitCount(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+    ec = cls->HighestOneBit(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->LowestOneBit(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->NumberOfLeadingZeros(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+    ec = cls->NumberOfTrailingZeros(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+    ec = cls->Signum(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+    ec = cls->Reverse(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->ReverseBytes(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->RotateLeft(value, 4, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->RotateRight(value, 4, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+    ec = cls->Compare(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal101(ec));
+
+    ec = box->ByteValue(small);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+            : NameOfTheRefusal101(ec));
+    ec = box->ShortValue(shorter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+            : NameOfTheRefusal101(ec));
+    ec = box->IntegerValue(narrow);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", narrow)
+            : NameOfTheRefusal101(ec));
+    ec = box->LongValue(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    AutoPtr<IObject> face = IObject::Probe(box.Get());
+    ec = face->GetHashCode(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    ec = box->FloatValue(single);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%x", (unsigned int)Math::FloatToRawIntegerBits(single))
+            : NameOfTheRefusal101(ec));
+    ec = box->DoubleValue(wide);
+    answers.push_back(SUCCEEDED(ec) ? HexOfALong101(Math::DoubleToRawLongBits(wide))
+            : NameOfTheRefusal101(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of two values taken as though they had no sign. */
+static String AskOfALongPair(
+    /* [in] */ Long one,
+    /* [in] */ Long other)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Integer order = 0;
+    Long word = 0;
+    String said;
+
+    ec = cls->CompareUnsigned(one, other, order);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", order)
+            : NameOfTheRefusal101(ec));
+
+    ec = cls->DivideUnsigned(one, other, word);
+    if (SUCCEEDED(ec)) {
+        cls->ToUnsignedString(word, said);
+        answers.push_back(said);
+    }
+    else {
+        answers.push_back(NameOfTheRefusal101(ec));
+    }
+
+    ec = cls->RemainderUnsigned(one, other, word);
+    if (SUCCEEDED(ec)) {
+        cls->ToUnsignedString(word, said);
+        answers.push_back(said);
+    }
+    else {
+        answers.push_back(NameOfTheRefusal101(ec));
+    }
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one text, read four ways. */
+static String AskOfALongText(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<LongStatic::Class> cls = GetLongClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    Integer bar = spec.IndexOf("|");
+    String text = spec.Substring(0, bar);
+    Integer radix = (Integer)strtol(
+            spec.Substring(bar + 1, spec.GetLength()).string(), nullptr, 10);
+
+    std::vector<String> answers;
+    Long word = 0;
+    ECode ec = cls->ParseLong(text, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    word = 0;
+    ec = cls->ParseLong(text, radix, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    word = 0;
+    ec = cls->ParseUnsignedLong(text, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    word = 0;
+    ec = cls->ParseUnsignedLong(text, radix, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal101(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfALong ANSWERED_OF_EACH_LONG[] = {
+    { "0", "0|0|0|0|0|0|0|0|0|64|64|0|0|0|0|0|0|0|0|0|0|0|0|0|0" },
+    { "1", "1|1|1|1|1|1|1|1|1|63|0|1|-9223372036854775808|72057594037927936|16|1152921504606846976|1|1|1|1|1|1|1|3f800000|3ff0000000000000" },
+    { "ffffffffffffffff", "-1|1111111111111111111111111111111111111111111111111111111111111111|1777777777777777777777|ffffffffffffffff|18446744073709551615|ffffffffffffffff|64|-9223372036854775808|1|0|0|-1|-1|-1|-1|-1|-1|0|-1|-1|-1|-1|0|bf800000|bff0000000000000" },
+    { "2", "2|10|2|2|2|2|1|2|2|62|1|1|4611686018427387904|144115188075855872|32|2305843009213693952|1|2|2|2|2|2|2|40000000|4000000000000000" },
+    { "fffffffffffffffe", "-2|1111111111111111111111111111111111111111111111111111111111111110|1777777777777777777776|fffffffffffffffe|18446744073709551614|fffffffffffffffe|63|-9223372036854775808|2|0|1|-1|9223372036854775807|-72057594037927937|-17|-1152921504606846977|-1|1|-2|-2|-2|-2|1|c0000000|c000000000000000" },
+    { "7fffffffffffffff", "9223372036854775807|111111111111111111111111111111111111111111111111111111111111111|777777777777777777777|7fffffffffffffff|9223372036854775807|7fffffffffffffff|63|4611686018427387904|1|1|0|1|-2|-129|-9|-576460752303423489|1|-2147483648|-1|-1|-1|9223372036854775807|-2147483648|5f000000|43e0000000000000" },
+    { "8000000000000000", "-9223372036854775808|1000000000000000000000000000000000000000000000000000000000000000|1000000000000000000000|8000000000000000|9223372036854775808|8000000000000000|1|-9223372036854775808|-9223372036854775808|0|63|-1|1|128|8|576460752303423488|-1|-2147483648|0|0|0|-9223372036854775808|-2147483648|df000000|c3e0000000000000" },
+    { "7f", "127|1111111|177|7f|127|7f|7|64|1|57|0|1|-144115188075855872|9151314442816847872|2032|-1152921504606846969|1|127|127|127|127|127|127|42fe0000|405fc00000000000" },
+    { "80", "128|10000000|200|80|128|80|1|128|128|56|7|1|72057594037927936|-9223372036854775808|2048|8|1|128|-128|128|128|128|128|43000000|4060000000000000" },
+    { "ff", "255|11111111|377|ff|255|ff|8|128|1|56|0|1|-72057594037927936|-72057594037927936|4080|-1152921504606846961|1|255|-1|255|255|255|255|437f0000|406fe00000000000" },
+    { "ffff", "65535|1111111111111111|177777|ffff|65535|ffff|16|32768|1|48|0|1|-281474976710656|-281474976710656|1048560|-1152921504606842881|1|65535|-1|-1|65535|65535|65535|477fff00|40efffe000000000" },
+    { "10000", "65536|10000000000000000|200000|10000|65536|10000|1|65536|65536|47|16|1|140737488355328|1099511627776|1048576|4096|1|65536|0|0|65536|65536|65536|47800000|40f0000000000000" },
+    { "5555555555555555", "6148914691236517205|101010101010101010101010101010101010101010101010101010101010101|525252525252525252525|5555555555555555|6148914691236517205|5555555555555555|32|4611686018427387904|1|1|0|1|-6148914691236517206|6148914691236517205|6148914691236517205|6148914691236517205|1|0|85|21845|1431655765|6148914691236517205|0|5eaaaaab|43d5555555555555" },
+    { "aaaaaaaaaaaaaaaa", "-6148914691236517206|1010101010101010101010101010101010101010101010101010101010101010|1252525252525252525252|aaaaaaaaaaaaaaaa|12297829382473034410|aaaaaaaaaaaaaaaa|32|-9223372036854775808|2|0|1|-1|6148914691236517205|-6148914691236517206|-6148914691236517206|-6148914691236517206|-1|0|-86|-21846|-1431655766|-6148914691236517206|0|deaaaaab|c3d5555555555555" },
+    { "f0f0f0f0f0f0f0f", "1085102592571150095|111100001111000011110000111100001111000011110000111100001111|74170360741703607417|f0f0f0f0f0f0f0f|1085102592571150095|f0f0f0f0f0f0f0f|32|576460752303423488|1|4|0|1|-1085102592571150096|1085102592571150095|-1085102592571150096|-1085102592571150096|1|0|15|3855|252645135|1085102592571150095|0|5d70f0f1|43ae1e1e1e1e1e1e" },
+    { "ff00ff00ff00ff", "71777214294589695|11111111000000001111111100000000111111110000000011111111|3770017740077600377|ff00ff00ff00ff|71777214294589695|ff00ff00ff00ff|32|36028797018963968|1|8|0|1|-71777214294589696|-71777214294589696|1148435428713435120|-1148435428713435121|1|0|-1|255|16711935|71777214294589695|0|5b7f00ff|436fe01fe01fe020" },
+    { "123456789abcdef", "81985529216486895|100100011010001010110011110001001101010111100110111101111|4432126361152746757|123456789abcdef|81985529216486895|123456789abcdef|32|72057594037927936|1|7|0|1|-597899502893742976|-1167088121787636991|1311768467463790320|-1147797409030816546|1|-2004318072|-17|-12817|-1985229329|81985529216486895|-2004318072|5b91a2b4|43723456789abcdf" },
+    { "a", "10|1010|12|a|10|a|2|8|2|60|1|1|5764607523034234880|720575940379279360|160|-6917529027641081856|1|10|10|10|10|10|10|41200000|4024000000000000" },
+    { "64", "100|1100100|144|64|100|64|3|64|4|57|2|1|2738188573441261568|7205759403792793600|1600|4611686018427387910|1|100|100|100|100|100|100|42c80000|4059000000000000" },
+    { "4000000000000000", "4611686018427387904|100000000000000000000000000000000000000000000000000000000000000|400000000000000000000|4000000000000000|4611686018427387904|4000000000000000|1|4611686018427387904|4611686018427387904|1|62|1|2|64|4|288230376151711744|1|1073741824|0|0|0|4611686018427387904|1073741824|5e800000|43d0000000000000" },
+    { "7ffffffffffffff0", "9223372036854775792|111111111111111111111111111111111111111111111111111111111110000|777777777777777777760|7ffffffffffffff0|9223372036854775792|7ffffffffffffff0|59|4611686018427387904|16|1|4|1|1152921504606846974|-1080863910568919169|-249|576460752303423487|1|-2147483633|-16|-16|-16|9223372036854775792|-2147483633|5f000000|43e0000000000000" },
+    { "ffffffffffffff80", "-128|1111111111111111111111111111111111111111111111111111111110000000|1777777777777777777600|ffffffffffffff80|18446744073709551488|ffffffffffffff80|57|-9223372036854775808|128|0|7|-1|144115188075855871|-9151314442816847873|-2033|1152921504606846968|-1|127|-128|-128|-128|-128|127|c3000000|c060000000000000" },
+    { "8000000000000001", "-9223372036854775807|1000000000000000000000000000000000000000000000000000000000000001|1000000000000000000001|8000000000000001|9223372036854775809|8000000000000001|2|-9223372036854775808|1|0|0|-1|-9223372036854775807|72057594037928064|24|1729382256910270464|-1|-2147483647|1|1|1|-9223372036854775807|-2147483647|df000000|c3e0000000000000" },
+    { "7ffffffffffffffe", "9223372036854775806|111111111111111111111111111111111111111111111111111111111111110|777777777777777777776|7ffffffffffffffe|9223372036854775806|7ffffffffffffffe|62|4611686018427387904|2|1|1|1|9223372036854775806|-72057594037928065|-25|-1729382256910270465|1|-2147483647|-2|-2|-2|9223372036854775806|-2147483647|5f000000|43e0000000000000" },
+};
+
+static const AnsweredOfALongPair ANSWERED_OF_EACH_LONG_PAIR[] = {
+    { "1", "2", "-1|0|1" },
+    { "ffffffffffffffff", "2", "1|9223372036854775807|1" },
+    { "ffffffffffffffff", "fffffffffffffffe", "1|1|1" },
+    { "8000000000000000", "7fffffffffffffff", "1|1|1" },
+    { "8000000000000000", "ffffffffffffffff", "-1|0|9223372036854775808" },
+    { "0", "0", "0|!ArithmeticException|!ArithmeticException" },
+    { "64", "a", "1|10|0" },
+    { "64", "0", "1|!ArithmeticException|!ArithmeticException" },
+    { "7fffffffffffffff", "ffffffffffffffff", "-1|0|9223372036854775807" },
+    { "fffffffe", "ffffffff", "-1|0|4294967294" },
+};
+
+static const AnsweredOfALongText ANSWERED_OF_EACH_LONG_TEXT[] = {
+    { "0|10", "0|0|0|0" },
+    { "+0|10", "0|0|0|0" },
+    { "-0|10", "0|0|!NumberFormatException|!NumberFormatException" },
+    { "1|10", "1|1|1|1" },
+    { "-1|10", "-1|-1|!NumberFormatException|!NumberFormatException" },
+    { "9223372036854775807|10", "9223372036854775807|9223372036854775807|9223372036854775807|9223372036854775807" },
+    { "-9223372036854775808|10", "-9223372036854775808|-9223372036854775808|!NumberFormatException|!NumberFormatException" },
+    { "9223372036854775808|10", "!NumberFormatException|!NumberFormatException|-9223372036854775808|-9223372036854775808" },
+    { "-9223372036854775809|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "18446744073709551615|10", "!NumberFormatException|!NumberFormatException|-1|-1" },
+    { "|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "+|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "-|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { " 1|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "1 |10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "1a|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "1a|16", "!NumberFormatException|26|!NumberFormatException|26" },
+    { "ff|16", "!NumberFormatException|255|!NumberFormatException|255" },
+    { "-ff|16", "!NumberFormatException|-255|!NumberFormatException|!NumberFormatException" },
+    { "z|36", "!NumberFormatException|35|!NumberFormatException|35" },
+    { "10|2", "10|2|10|2" },
+    { "10|8", "10|8|10|8" },
+    { "777|8", "777|511|777|511" },
+    { "7fffffffffffffff|16", "!NumberFormatException|9223372036854775807|!NumberFormatException|9223372036854775807" },
+    { "-8000000000000000|16", "-8000000000000000|-9223372036854775808|!NumberFormatException|!NumberFormatException" },
+    { "zzzzzz|36", "!NumberFormatException|2176782335|!NumberFormatException|2176782335" },
+    { "1|1", "1|!NumberFormatException|1|!NumberFormatException" },
+    { "1|0", "1|!NumberFormatException|1|!NumberFormatException" },
+    { "1|37", "1|!NumberFormatException|1|!NumberFormatException" },
+    { "+9223372036854775807|10", "9223372036854775807|9223372036854775807|9223372036854775807|9223372036854775807" },
+    { "--1|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "0x10|10", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "0x10|16", "!NumberFormatException|!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_LONG \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_LONG) / sizeof(ANSWERED_OF_EACH_LONG[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_LONG_PAIR \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_LONG_PAIR) / \
+               sizeof(ANSWERED_OF_EACH_LONG_PAIR[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_LONG_TEXT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_LONG_TEXT) / \
+               sizeof(ANSWERED_OF_EACH_LONG_TEXT[0])))
+
+TEST(LongTest, WhatJavaAnswersOfEachLongPairAndText)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_LONG;  i++) {
+        const AnsweredOfALong& row = ANSWERED_OF_EACH_LONG[i];
+        Long value = (Long)strtoull(row.figures, nullptr, 16);
+        String got = AskOfOneLong(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the value: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_LONG_PAIR;  i++) {
+        const AnsweredOfALongPair& row = ANSWERED_OF_EACH_LONG_PAIR[i];
+        String got = AskOfALongPair((Long)strtoull(row.one, nullptr, 16),
+                                    (Long)strtoull(row.other, nullptr, 16));
+        EXPECT_STREQ(row.answers, got.string())
+                << "the pair: " << row.one << " and " << row.other;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_LONG_TEXT;  i++) {
+        const AnsweredOfALongText& row = ANSWERED_OF_EACH_LONG_TEXT[i];
+        String got = AskOfALongText(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.spec;
+    }
+}
+
