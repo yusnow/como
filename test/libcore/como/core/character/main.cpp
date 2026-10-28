@@ -1162,3 +1162,68 @@ TEST(CharacterTest, WhatJavaAnswersOfTheCharactersThatCatchATableOut)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// The class of a character, one sample from every class there is.
+//
+// The classes are numbered by java, and the numbering is what a table gets
+// wrong: nought is "not assigned", not "control"; eight is the combining marks
+// that stand on their own; nineteen is the surrogates; and the fullwidth forms
+// are letters while the ideographic space is a separator.
+//-------------------------------------------------------------------------
+
+/** One character and the class java put it in. */
+struct AnsweredOfAClassSample {
+    const char* character;
+    const char* className;
+};
+
+static const AnsweredOfAClassSample JAVA_ANSWERED_OF_A_CLASS_SAMPLE[] = {
+    { "0000", "15" },
+    { "0007", "15" },
+    { "0020", "12" },
+    { "00a0", "12" },
+    { "00ad", "16" },
+    { "0301", "6" },
+    { "0488", "7" },
+    { "0024", "26" },
+    { "002b", "25" },
+    { "005e", "27" },
+    { "00a9", "28" },
+    { "0041", "1" },
+    { "0061", "2" },
+    { "01c5", "3" },
+    { "02b0", "4" },
+    { "4e2d", "5" },
+    { "0660", "9" },
+    { "2160", "10" },
+    { "00b2", "11" },
+    { "005f", "23" },
+    { "2014", "20" },
+    { "2028", "13" },
+    { "2029", "14" },
+    { "d800", "19" },
+    { "e000", "18" },
+    { "0378", "0" },
+    { "ff21", "1" },
+    { "3000", "12" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_CLASS_SAMPLE \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_CLASS_SAMPLE) / \
+               sizeof(JAVA_ANSWERED_OF_A_CLASS_SAMPLE[0])))
+
+TEST(CharacterTest, WhatJavaAnswersOfTheClassOfEachSample)
+{
+    AutoPtr<CharacterStatic::Class> cls = NewCharacter();
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_CLASS_SAMPLE;  i++) {
+        const AnsweredOfAClassSample& row = JAVA_ANSWERED_OF_A_CLASS_SAMPLE[i];
+        Char one = (Char)strtol(row.character, nullptr, 16);
+        Integer type = 0;
+        cls->GetType(one, type);
+        EXPECT_STREQ(row.className, String::Format("%d", type).string())
+                << "the character: " << row.character;
+    }
+}
+
