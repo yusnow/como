@@ -1634,6 +1634,34 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.45 `ByteArrayOutputStream.toString(charset)` 先解了一遍 UTF-8，再按字符集读（已修，2026-10-27）
+
+§5.44 末尾记下「`BA106` 那三行放回表里仍红、答案为空」。这一批顺着看，根因在字节流这一侧：
+
+```cpp
+return StringUtils::ToString(String(mBuf, 0, mCount), charsetName, desc);
+```
+
+`String(mBuf, 0, mCount)` **已经把字节按 UTF-8 解成字符了** —— `e4 b8 ad` 变成 U+4E2D 一个
+字符；交给 `StringUtils` 之后，那边再把字符截成字节（`U+4E2D & 0xff = 0x2D`），读出来正是
+一个 `-`。**两次解码，中间把原始字节丢了一次。**
+
+改法：在这一层直接按字节读，不经过「先变成文本」：
+
+```cpp
+Charset::ForNameUEE(charsetName, charset);
+StringFactory::NewStringFromBytes(mBuf, 0, mCount, charset, &desc);
+```
+
+判据是 `BA106` 那张表：三行放回去，**改后 27 行逐条相同**（改前那三行答 `-` 或答空），
+原有 24 行不受影响。
+
+变异 2 组全部转红（`/home/xilong/tmp/mut_125.py`）：不看你说的字符集（一律按 ascii 读）、
+写出去的最后那个字节不交给解码。
+
+**教训**：`String(Array<Byte>, off, len)` 是**解码**，不是「把字节塞进字符」。凡是要拿原始
+字节的地方，都得从字节数组本身取，不能从已经解成文本的 `String` 里再取。
+
 ### 5.44 `StringUtils::ToString` 的字符集那一条从桩变成了实现（2026-10-27）
 
 `StringUtils::ToString(str, charsetName, decodedStr)` 原来只有一句
