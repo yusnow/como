@@ -1485,3 +1485,76 @@ TEST(LongTest, WhatJavaAnswersOfEachTextReadByValueOf)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a system property read by getLong.
+//
+// getLong is not valueOf: it reads a property by decode's rules, and what it
+// cannot read it answers null instead of throwing. The second answer is the
+// shape that takes a value to answer instead of null.
+//-------------------------------------------------------------------------
+
+/** One property value and what java answered of it. */
+struct AnsweredOfAGetLong {
+    const char* value;
+    const char* answer;
+    const char* answerWithDefault;
+};
+
+static const AnsweredOfAGetLong JAVA_ANSWERED_OF_A_GET_LONG[] = {
+    { "10", "10", "10" },
+    { "0x10", "16", "16" },
+    { "#10", "16", "16" },
+    { "010", "8", "8" },
+    { " 10 ", "null", "7" },
+    { "abc", "null", "7" },
+    { "", "null", "7" },
+    { "-0x10", "-16", "-16" },
+    { "0x100000000", "4294967296", "4294967296" },
+    { "9223372036854775808", "null", "7" },
+    { "0x7fffffffffffffff", "9223372036854775807", "9223372036854775807" },
+    { "(absent)", "null", "7" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_GET_LONG \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_GET_LONG) / \
+               sizeof(JAVA_ANSWERED_OF_A_GET_LONG[0])))
+
+TEST(LongTest, WhatJavaAnswersOfEachPropertyReadByGetLong)
+{
+    AutoPtr<LongStatic::Class> cls = NewLong(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_GET_LONG;  i++) {
+        const AnsweredOfAGetLong& row = JAVA_ANSWERED_OF_A_GET_LONG[i];
+        String name = String::Format("como.getlong.%d", i);
+        System::SetUnchangeableSystemProperty(name, String(row.value));
+
+        AutoPtr<ILong> one;
+        ECode ec = cls->GetLong(name, one);
+        String got;
+        if (FAILED(ec) || (one == nullptr)) {
+            got = String("null");
+        }
+        else {
+            Long wide = 0;
+            one->LongValue(wide);
+            got = String::Format("%lld", wide);
+        }
+
+        AutoPtr<ILong> other;
+        ec = cls->GetLong(name, (Long)7, other);
+        got += String("|");
+        if (FAILED(ec) || (other == nullptr)) {
+            got += String("null");
+        }
+        else {
+            Long wide = 0;
+            other->LongValue(wide);
+            got += String::Format("%lld", wide);
+        }
+
+        String expected = String(row.answer) + String("|") + String(row.answerWithDefault);
+        EXPECT_STREQ(expected.string(), got.string()) << "the property value: " << row.value;
+    }
+}
+
