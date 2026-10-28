@@ -113,9 +113,10 @@ interface Class
         [out] Long& result);
 
     /**
-     * Compares two numbers, the way java.lang.Short.compare does: 0 when the
-     * two are the same, and otherwise -1 or 1 to say which of them is the
-     * lesser.
+     * Compares two numbers, the way java.lang.Short.compare does, which is to
+     * answer the difference itself: this - anotherValue. Note that this is
+     * not the -1, 0, 1 that Integer.compare and Long.compare answer, and
+     * that a caller may read it as a distance.
      */
     Compare(
         [in] Short value,

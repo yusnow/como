@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CShort.h"
+#include "como/core/Math.h"
 #include "como.core.ShortStatic.Class.h"
 #include "como.core.IComparable.h"
 #include "como.core.IShort.h"
@@ -33,6 +34,7 @@
 #include "como.core.CBoolean.h"
 using namespace como;
 using namespace como::core;
+using como::core::Math;
 
 static AutoPtr<IShort> NewShort(
     /* [in] */ Short value)
@@ -666,3 +668,240 @@ TEST(ShortTest, ABoxOfAnotherKindIsNotTheSameBox)
     EXPECT_EQ(NOERROR, box->CompareTo(yes.Get(), result));
     EXPECT_EQ(-1, result) << "yes";
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a short, of its box, and of a text read as one.
+ *
+ * The kind is the narrow one of the two whole kinds, so the answers here are
+ * mostly about how its bits are read wide: the unsigned readings, the two
+ * narrowings of the box, and the texts that do and do not fit.
+ *------------------------------------------------------------------------*/
+
+/** One value and what java answers of it. */
+struct AnsweredOfAShort {
+    const char* figures;
+    const char* answers;
+};
+
+/** One text, the base it is read in, and what java answers. */
+struct AnsweredOfAShortText {
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal102(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one value. */
+static String AskOfOneShort(
+    /* [in] */ Short value)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    AutoPtr<IShort> box;
+    if (FAILED(CShort::New(value, IID_IShort, (IInterface**)&box))) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    String said;
+    Integer number = 0;
+    Long word = 0;
+    Short reversed = 0;
+    Byte small = 0;
+    Short shorter = 0;
+    Integer narrow = 0;
+    Float single = 0.0f;
+    Double wide = 0.0;
+
+    ec = cls->ToString(value, said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal102(ec));
+    answers.push_back(String::Format("%x", (unsigned int)(value & 0xffff)));
+
+    ec = cls->ToUnsignedInt(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal102(ec));
+    ec = cls->ToUnsignedLong(value, word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal102(ec));
+    ec = cls->ReverseBytes(value, reversed);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)reversed)
+            : NameOfTheRefusal102(ec));
+    ec = cls->Compare(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal102(ec));
+    ec = cls->HashCode(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal102(ec));
+
+    ec = box->ByteValue(small);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+            : NameOfTheRefusal102(ec));
+    ec = box->ShortValue(shorter);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+            : NameOfTheRefusal102(ec));
+    ec = box->IntegerValue(narrow);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", narrow)
+            : NameOfTheRefusal102(ec));
+    ec = box->LongValue(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal102(ec));
+
+    AutoPtr<IObject> face = IObject::Probe(box.Get());
+    ec = face->GetHashCode(word);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", word)
+            : NameOfTheRefusal102(ec));
+
+    ec = box->FloatValue(single);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%x", (unsigned int)Math::FloatToRawIntegerBits(single))
+            : NameOfTheRefusal102(ec));
+    ec = box->DoubleValue(wide);
+    answers.push_back(SUCCEEDED(ec)
+            ? String::Format("%llx", (unsigned long long)Math::DoubleToRawLongBits(wide))
+            : NameOfTheRefusal102(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one text, read plainly and read in a base. */
+static String AskOfAShortText(
+    /* [in] */ const String& spec)
+{
+    AutoPtr<ShortStatic::Class> cls = GetShortClass();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    Integer bar = spec.IndexOf("|");
+    String text = spec.Substring(0, bar);
+    Integer radix = (Integer)strtol(
+            spec.Substring(bar + 1, spec.GetLength()).string(), nullptr, 10);
+
+    std::vector<String> answers;
+    Short value = 0;
+    ECode ec = cls->ParseShort(text, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)value)
+            : NameOfTheRefusal102(ec));
+
+    value = 0;
+    ec = cls->ParseShort(text, radix, value);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)value)
+            : NameOfTheRefusal102(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAShort ANSWERED_OF_EACH_SHORT[] = {
+    { "0", "0|0|0|0|0|0|0|0|0|0|0|0|0|0" },
+    { "1", "1|1|1|1|256|1|1|1|1|1|1|1|3f800000|3ff0000000000000" },
+    { "ffff", "-1|ffff|65535|65535|-1|-1|-1|-1|-1|-1|-1|-1|bf800000|bff0000000000000" },
+    { "2", "2|2|2|2|512|2|2|2|2|2|2|2|40000000|4000000000000000" },
+    { "fffe", "-2|fffe|65534|65534|-257|-2|-2|-2|-2|-2|-2|-2|c0000000|c000000000000000" },
+    { "7fff", "32767|7fff|32767|32767|-129|32767|32767|-1|32767|32767|32767|32767|46fffe00|40dfffc000000000" },
+    { "8000", "-32768|8000|32768|32768|128|-32768|-32768|0|-32768|-32768|-32768|-32768|c7000000|c0e0000000000000" },
+    { "7f", "127|7f|127|127|32512|127|127|127|127|127|127|127|42fe0000|405fc00000000000" },
+    { "80", "128|80|128|128|-32768|128|128|-128|128|128|128|128|43000000|4060000000000000" },
+    { "ff", "255|ff|255|255|-256|255|255|-1|255|255|255|255|437f0000|406fe00000000000" },
+    { "100", "256|100|256|256|1|256|256|0|256|256|256|256|43800000|4070000000000000" },
+    { "7f00", "32512|7f00|32512|32512|127|32512|32512|0|32512|32512|32512|32512|46fe0000|40dfc00000000000" },
+    { "aa", "170|aa|170|170|-22016|170|170|-86|170|170|170|170|432a0000|4065400000000000" },
+    { "5555", "21845|5555|21845|21845|21845|21845|21845|85|21845|21845|21845|21845|46aaaa00|40d5554000000000" },
+    { "aaaa", "-21846|aaaa|43690|43690|-21846|-21846|-21846|-86|-21846|-21846|-21846|-21846|c6aaac00|c0d5558000000000" },
+    { "f0f", "3855|f0f|3855|3855|3855|3855|3855|15|3855|3855|3855|3855|4570f000|40ae1e0000000000" },
+    { "1234", "4660|1234|4660|4660|13330|4660|4660|52|4660|4660|4660|4660|4591a000|40b2340000000000" },
+    { "a", "10|a|10|10|2560|10|10|10|10|10|10|10|41200000|4024000000000000" },
+    { "64", "100|64|100|100|25600|100|100|100|100|100|100|100|42c80000|4059000000000000" },
+    { "4000", "16384|4000|16384|16384|64|16384|16384|0|16384|16384|16384|16384|46800000|40d0000000000000" },
+    { "7ffe", "32766|7ffe|32766|32766|-385|32766|32766|-2|32766|32766|32766|32766|46fffc00|40dfff8000000000" },
+    { "8001", "-32767|8001|32769|32769|384|-32767|-32767|1|-32767|-32767|-32767|-32767|c6fffe00|c0dfffc000000000" },
+    { "fe", "254|fe|254|254|-512|254|254|-2|254|254|254|254|437e0000|406fc00000000000" },
+    { "81", "129|81|129|129|-32512|129|129|-127|129|129|129|129|43010000|4060200000000000" },
+};
+
+static const AnsweredOfAShortText ANSWERED_OF_EACH_SHORT_TEXT[] = {
+    { "0|10", "0|0" },
+    { "+0|10", "0|0" },
+    { "-0|10", "0|0" },
+    { "1|10", "1|1" },
+    { "-1|10", "-1|-1" },
+    { "32767|10", "32767|32767" },
+    { "-32768|10", "-32768|-32768" },
+    { "32768|10", "!NumberFormatException|!NumberFormatException" },
+    { "-32769|10", "!NumberFormatException|!NumberFormatException" },
+    { "|10", "!NumberFormatException|!NumberFormatException" },
+    { "+|10", "!NumberFormatException|!NumberFormatException" },
+    { "-|10", "!NumberFormatException|!NumberFormatException" },
+    { " 1|10", "!NumberFormatException|!NumberFormatException" },
+    { "1 |10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|10", "!NumberFormatException|!NumberFormatException" },
+    { "1a|16", "!NumberFormatException|26" },
+    { "ff|16", "!NumberFormatException|255" },
+    { "-ff|16", "!NumberFormatException|-255" },
+    { "z|36", "!NumberFormatException|35" },
+    { "10|2", "10|2" },
+    { "10|8", "10|8" },
+    { "777|8", "777|511" },
+    { "7fff|16", "!NumberFormatException|32767" },
+    { "-8000|16", "-8000|-32768" },
+    { "zzzz|36", "!NumberFormatException|!NumberFormatException" },
+    { "1|1", "1|!NumberFormatException" },
+    { "1|0", "1|!NumberFormatException" },
+    { "1|37", "1|!NumberFormatException" },
+    { "+32767|10", "32767|32767" },
+    { "--1|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|10", "!NumberFormatException|!NumberFormatException" },
+    { "0x10|16", "!NumberFormatException|!NumberFormatException" },
+    { "65535|10", "!NumberFormatException|!NumberFormatException" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_SHORT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_SHORT) / sizeof(ANSWERED_OF_EACH_SHORT[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_SHORT_TEXT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_SHORT_TEXT) / \
+               sizeof(ANSWERED_OF_EACH_SHORT_TEXT[0])))
+
+TEST(ShortTest, WhatJavaAnswersOfEachShortAndOfEachText)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_SHORT;  i++) {
+        const AnsweredOfAShort& row = ANSWERED_OF_EACH_SHORT[i];
+        Short value = (Short)strtol(row.figures, nullptr, 16);
+        String got = AskOfOneShort(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the value: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_SHORT_TEXT;  i++) {
+        const AnsweredOfAShortText& row = ANSWERED_OF_EACH_SHORT_TEXT[i];
+        String got = AskOfAShortText(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.spec;
+    }
+}
+

@@ -206,7 +206,14 @@ ECode CShort::Compare(
     /* [in] */ Short anotherValue,
     /* [out] */ Integer& result)
 {
-    result = (value == anotherValue) ? 0 : (value < anotherValue ? -1 : 1);
+    /**
+     * Java answers the difference itself here, not the -1, 0, 1 that
+     * Integer.compare and Long.compare answer: Short.compare, Byte.compare
+     * and Character.compare are all "x - y". A caller that reads the
+     * answer as a distance rather than as a sign can tell the two apart,
+     * so it is the difference that is answered.
+     */
+    result = (Integer)value - (Integer)anotherValue;
     return NOERROR;
 }
 
