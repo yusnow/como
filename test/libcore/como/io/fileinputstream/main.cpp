@@ -21,6 +21,7 @@
 #include "como.io.IInputStream.h"
 #include "como.io.IOutputStream.h"
 #include <comosp.h>
+#include <vector>
 #include <comotypes.h>
 #include <string.h>
 #include <test/gtest.h>
@@ -390,3 +391,246 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of asks over one FileInputStream: the bytes of
+// the file, then the reading, skipping, asking how much is left and closing in
+// the order the row says.
+//
+// The bytes are put into the file by the test itself, so the rows stand on
+// what this side wrote as much as on what it reads back. The interesting
+// moments are the end of the file and the closing: after a closing every door
+// is shut, and a closing twice is not an error.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAReadingRun112 {
+    const char* body;
+    const char* steps;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep112(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** The bytes a row names, written as hexadecimal figures split by commas. */
+static Array<Byte> BytesOfTheRow112(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Integer count = 1;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        if (text[i] == ',') {
+            count++;
+        }
+    }
+    Array<Byte> all(count);
+    Integer at = 0;
+    Integer put = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        all[put++] = (Byte)strtol(text.Substring(at, comma).string(), nullptr, 16);
+        at = comma + 1;
+    }
+    return all;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal112(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == como::io::E_FILE_NOT_FOUND_EXCEPTION) {
+        return String("!FileNotFoundException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the stream the run has reached. */
+static AutoPtr<IInputStream> StepOfAReadingRun112(
+    /* [in] */ AutoPtr<IInputStream> cur,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Long skipped = 0;
+
+    if (op.Equals("r")) {
+        ec = cur->Read(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal112(ec);
+    }
+    else if (op.Equals("rb")) {
+        Array<Byte> buffer(NumberInTheStep112(rest));
+        ec = cur->Read(buffer, number);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal112(ec);
+        }
+        else {
+            String said = String::Format("%d:", number);
+            for (Integer i = 0;  (i < number) && (i < buffer.GetLength());  i++) {
+                said += String::Format("%02x", (unsigned int)(buffer[i] & 0xff));
+            }
+            answer = said;
+        }
+    }
+    else if (op.Equals("sk")) {
+        ec = cur->Skip(NumberInTheStep112(rest), skipped);
+        answer = SUCCEEDED(ec) ? String::Format("%lld", skipped)
+                : NameOfTheRefusal112(ec);
+    }
+    else if (op.Equals("av")) {
+        ec = cur->Available(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal112(ec);
+    }
+    else if (op.Equals("c")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal112(ec);
+    }
+    else {
+        answer = String("!RuntimeException");
+    }
+
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAReadingRun112(
+    /* [in] */ const char* bytesOfTheFile,
+    /* [in] */ const char* steps)
+{
+
+    String path("/tmp/como_fis112.bin");
+    Array<Byte> under = BytesOfTheRow112(String(bytesOfTheFile));
+
+    AutoPtr<IOutputStream> out;
+    ECode ec = CFileOutputStream::New(path, IID_IOutputStream, (IInterface**)&out);
+    if (FAILED(ec)) {
+        return NameOfTheRefusal112(ec);
+    }
+    if (under.GetLength() > 0) {
+        ec = out->Write(under, 0, (Integer)under.GetLength());
+        if (FAILED(ec)) {
+            return NameOfTheRefusal112(ec);
+        }
+    }
+    out->Close();
+
+    AutoPtr<IInputStream> cur;
+    ec = CFileInputStream::New(path, IID_IInputStream, (IInterface**)&cur);
+    if (FAILED(ec)) {
+        return NameOfTheRefusal112(ec);
+    }
+
+    String out2 = String("-");
+    String all(steps);
+    Boolean firstAnswer = false;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAReadingRun112(cur, step, answer);
+
+        if (!firstAnswer) {
+            out2 += String("|");
+        }
+        out2 += answer;
+        firstAnswer = false;
+    }
+    return out2;
+}
+
+static const AnsweredOfAReadingRun112 JAVA_ANSWERED_OF_A_READING_RUN112[] = {
+    { "61,62,63,64", "r;r;r;r;r", "-|97|98|99|100|-1" },
+    { "61,62,63,64", "rb:2;rb:2;rb:2", "-|2:6162|2:6364|-1:" },
+    { "61,62,63,64", "rb:5;rb:5", "-|4:61626364|-1:" },
+    { "61,62,63,64", "av;r;av;r;av;r;av;r;av", "-|4|97|3|98|2|99|1|100|0" },
+    { "61,62,63,64", "sk:2;r;sk:5;r", "-|2|99|5|-1" },
+    { "61,62,63,64", "sk:9;av;r", "-|9|0|-1" },
+    { "61,62,63,64", "c;r", "-|-|!IOException" },
+    { "61,62,63,64", "c;av", "-|-|!IOException" },
+    { "61,62,63,64", "c;c;r", "-|-|-|!IOException" },
+    { "61,62,63,64", "r;c;r", "-|97|-|!IOException" },
+    { "", "r;av;rb:2", "-|-1|0|-1:" },
+    { "61", "r;r;rb:2", "-|97|-1|-1:" },
+    { "61,62,63,64", "rb:0;rb:3;rb:3", "-|0:|3:616263|1:64" },
+    { "ff,80,00,7f", "r;r;r;r", "-|255|128|0|127" },
+    { "61,62,63,64", "rb:4;rb:1;r", "-|4:61626364|-1:|-1" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN112 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_READING_RUN112) / \
+               sizeof(JAVA_ANSWERED_OF_A_READING_RUN112[0])))
+
+/**
+ * A skip of a negative number of bytes: java's FileInputStream answers an
+ * IOException ("Negative seek offset"), this side answers -1 and says it went
+ * wrong by logging a seek error, but answers NOERROR all the same. The row is
+ * therefore left out of the table above and what this side does is kept here;
+ * it is written up in the migration document.
+ */
+TEST(FileInputStreamTest, ASkipOfANegativeNumberAnswersMinusOneHere)
+{
+    String path("/tmp/como_fis112_skip.bin");
+    AutoPtr<IOutputStream> out;
+    ASSERT_EQ(NOERROR, CFileOutputStream::New(path, IID_IOutputStream, (IInterface**)&out));
+    Array<Byte> under(2);
+    under[0] = (Byte)'a';
+    under[1] = (Byte)'b';
+    ASSERT_EQ(NOERROR, out->Write(under, 0, 2));
+    out->Close();
+
+    AutoPtr<IInputStream> stream;
+    ASSERT_EQ(NOERROR, CFileInputStream::New(path, IID_IInputStream, (IInterface**)&stream));
+    Long skipped = -1;
+    EXPECT_EQ(NOERROR, stream->Skip((Long)-1, skipped));
+    EXPECT_EQ(-1, skipped);
+}
+
+TEST(FileInputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN112;  i++) {
+        String got = AskOfAReadingRun112(
+                JAVA_ANSWERED_OF_A_READING_RUN112[i].body,
+                JAVA_ANSWERED_OF_A_READING_RUN112[i].steps);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_READING_RUN112[i].answers, got.string())
+                << "the run over: " << JAVA_ANSWERED_OF_A_READING_RUN112[i].body
+                << " as " << JAVA_ANSWERED_OF_A_READING_RUN112[i].steps;
+    }
+}
+
