@@ -1616,3 +1616,57 @@ TEST(IntegerTest, WhatJavaAnswersOfEachTextReadByDecode)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by valueOf, beside what decode answers of
+// the same text.
+//
+// valueOf reads a decimal text and nothing else: "010" is ten, not eight, and
+// "0x10" is refused. decode reads the same texts by its own rules, so the two
+// disagree on exactly the two texts that carry a base.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfAValueOfText {
+    const char* text;
+    const char* answers;
+};
+
+static const AnsweredOfAValueOfText JAVA_ANSWERED_OF_A_VALUE_OF_TEXT[] = {
+    { "10", "10" },
+    { "-10", "-10" },
+    { "0x10", "!NumberFormatException" },
+    { "010", "10" },
+    { " 10", "!NumberFormatException" },
+    { "10 ", "!NumberFormatException" },
+    { "", "!NumberFormatException" },
+    { "abc", "!NumberFormatException" },
+    { "+10", "10" },
+    { "2147483648", "!NumberFormatException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT) / \
+               sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT[0])))
+
+TEST(IntegerTest, WhatJavaAnswersOfEachTextReadByValueOf)
+{
+    AutoPtr<IntegerStatic::Class> cls = NewInteger(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT;  i++) {
+        const AnsweredOfAValueOfText& row = JAVA_ANSWERED_OF_A_VALUE_OF_TEXT[i];
+        AutoPtr<IInteger> value;
+        ECode ec = cls->ValueOf(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = String("!NumberFormatException");
+        }
+        else {
+            Integer narrow = 0;
+            value->IntegerValue(narrow);
+            got = String::Format("%d", narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+
