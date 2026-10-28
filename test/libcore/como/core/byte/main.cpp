@@ -912,3 +912,89 @@ TEST(ByteTest, WhatJavaAnswersOfEachByteAndOfEachText)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by decode, at this width.
+//
+// decode reads the prefixes parseInt refuses (0x, 0X and # for sixteen, a
+// leading nought for eight) and then narrows what it read to this width, so a
+// number that reads fine and does not fit is refused after all.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfADecodedByte {
+    const char* text;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal132(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+static const AnsweredOfADecodedByte HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE[] = {
+    { "0", "0" },
+    { "1", "1" },
+    { "-1", "-1" },
+    { "+1", "1" },
+    { "10", "10" },
+    { "010", "8" },
+    { "0x10", "16" },
+    { "0X10", "16" },
+    { "#10", "16" },
+    { "-0x10", "-16" },
+    { "+0x10", "16" },
+    { "0x", "!NumberFormatException" },
+    { "0b10", "!NumberFormatException" },
+    { "-010", "-8" },
+    { "+010", "8" },
+    { "0x1f", "31" },
+    { "#1F", "31" },
+    { "00", "0" },
+    { "0x0", "0" },
+    { " 0x10", "!NumberFormatException" },
+    { "0x10 ", "!NumberFormatException" },
+    { "0xg", "!NumberFormatException" },
+    { "-", "!NumberFormatException" },
+    { "+", "!NumberFormatException" },
+    { "0x7fffffff", "!NumberFormatException" },
+    { "0x80000000", "!NumberFormatException" },
+    { "077777777777", "!NumberFormatException" },
+    { "0xffffffff", "!NumberFormatException" },
+    { "0x7fff", "!NumberFormatException" },
+    { "0x8000", "!NumberFormatException" },
+    { "0177777", "!NumberFormatException" },
+    { "0x7f", "127" },
+    { "0x80", "!NumberFormatException" },
+    { "0377", "!NumberFormatException" },
+};
+
+#define HOW_MANY_HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE \
+    ((Integer)(sizeof(HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE) / sizeof(HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE[0])))
+
+TEST(ByteTest, WhatJavaAnswersOfEachTextReadByDecode)
+{
+    AutoPtr<ByteStatic::Class> cls = NewByte(0);
+
+    for (Integer i = 0;  i < HOW_MANY_HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE;  i++) {
+        const AnsweredOfADecodedByte& row = HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_BYTE[i];
+        AutoPtr<IByte> value;
+        ECode ec = cls->Decode(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = NameOfTheRefusal132(ec);
+        }
+        else {
+            Byte narrow = 0;
+            value->ByteValue(narrow);
+            got = String::Format("%d", (Integer)narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+

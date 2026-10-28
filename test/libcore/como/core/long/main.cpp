@@ -1345,3 +1345,89 @@ TEST(LongTest, WhatJavaAnswersOfEachLongPairAndText)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by decode, at this width.
+//
+// decode reads the prefixes parseInt refuses (0x, 0X and # for sixteen, a
+// leading nought for eight) and then narrows what it read to this width, so a
+// number that reads fine and does not fit is refused after all.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfADecodedLong {
+    const char* text;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal132(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+static const AnsweredOfADecodedLong HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG[] = {
+    { "0", "0" },
+    { "1", "1" },
+    { "-1", "-1" },
+    { "+1", "1" },
+    { "10", "10" },
+    { "010", "8" },
+    { "0x10", "16" },
+    { "0X10", "16" },
+    { "#10", "16" },
+    { "-0x10", "-16" },
+    { "+0x10", "16" },
+    { "0x", "!NumberFormatException" },
+    { "0b10", "!NumberFormatException" },
+    { "-010", "-8" },
+    { "+010", "8" },
+    { "0x1f", "31" },
+    { "#1F", "31" },
+    { "00", "0" },
+    { "0x0", "0" },
+    { " 0x10", "!NumberFormatException" },
+    { "0x10 ", "!NumberFormatException" },
+    { "0xg", "!NumberFormatException" },
+    { "-", "!NumberFormatException" },
+    { "+", "!NumberFormatException" },
+    { "0x7fffffff", "2147483647" },
+    { "0x80000000", "2147483648" },
+    { "077777777777", "8589934591" },
+    { "0xffffffff", "4294967295" },
+    { "0x7fff", "32767" },
+    { "0x8000", "32768" },
+    { "0177777", "65535" },
+    { "0x7f", "127" },
+    { "0x80", "128" },
+    { "0377", "255" },
+};
+
+#define HOW_MANY_HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG \
+    ((Integer)(sizeof(HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG) / sizeof(HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG[0])))
+
+TEST(LongTest, WhatJavaAnswersOfEachTextReadByDecode)
+{
+    AutoPtr<LongStatic::Class> cls = NewLong(0);
+
+    for (Integer i = 0;  i < HOW_MANY_HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG;  i++) {
+        const AnsweredOfADecodedLong& row = HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_LONG[i];
+        AutoPtr<ILong> value;
+        ECode ec = cls->Decode(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = NameOfTheRefusal132(ec);
+        }
+        else {
+            Long narrow = 0;
+            value->LongValue(narrow);
+            got = String::Format("%lld", narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+
