@@ -5220,6 +5220,90 @@ java 底座」**——把 Android 8 的 `libcore/luni` 里那几个类连同 ICU
 3. 自检脚本不进仓库（它只是把探针重跑一遍），但它跑出来的**行数表**进了 README 与本节的
    对照表 —— 下次再跑，比这两个数就知道有没有漂。
 
+### 6.80 一族之内谁规矩、谁不规矩（2026-10-27，跨批汇总）
+
+这一批不开新表，做的是把**散在各批里的同一族事实收拢**。它们各自在当时的表里都验过，
+但只有并排看才发现「同一族里谁跟谁不一样」——而这正是写新代码时最容易照错的地方。
+
+#### 一、`compare` 五兄弟，两个归一化、三个答差值（§6.58、§6.59、§5.40、§5.41、§6.62）
+
+| 类 | java 的答法 | 本库 |
+|---|---|---|
+| `Integer.compare` | `-1 / 0 / 1` | 同 |
+| `Long.compare` | `-1 / 0 / 1` | 同 |
+| `Short.compare` | **`x - y`（差值）** | 改后同（§5.40） |
+| `Byte.compare` | **`x - y`** | 改后同（§5.41） |
+| `Character.compare` | **`x - y`** | 本来就同（§6.62） |
+
+**规律**：窄的那三个（`Short` / `Byte` / `Character`）答差值，宽的两个答符号。原文先按
+「都归一化」写，两批里各撞了一次（§5.40、§5.41 是修，§6.62 是我记错了、查证后撤回）。
+
+#### 二、无符号读法（§6.59、§6.60、§6.61、§8 第 14 条）
+
+- `parseUnsignedLong("18446744073709551615")` 答 **-1**：那 64 个 1 读成有符号的样子；
+  `parseLong` 对同一串是 `NumberFormatException`；
+- `parseUnsignedLong("-1")` **拒绝** —— 无符号读法不认负号；
+- `divideUnsigned` / `remainderUnsigned` / `compareUnsigned` 把负数当最大的数：
+  `divideUnsigned(-1, 2)` 答 9223372036854775807、`compareUnsigned(-1, 2)` 答 1；
+- 除数为零时那两个是 **`ArithmeticException`**（不是别的）；
+- **一处偏离**：`toUnsignedString(value, radix)` 对界外进制（0、1、37、-1），java 一律
+  **落回十进制**、从不抛；本库答 `E_NUMBER_FORMAT_EXCEPTION`（§8 第 14 条，写进契约的选择）。
+
+#### 三、浮点窄化到整数（§5.38）
+
+JLS 5.1.3 三条一起：**NaN → 0**、**越界饱和**到该种数的 MAX / MIN、其余**向零取整**；
+而 `byte` / `short` 是**先按 `int` 转换再截断**（所以 `(byte)1.797e308` 是 -1，不是 0）。
+本库原来直接用 C++ 强转，x86 上越界给 MIN 或 0，四处（`Byte/Short/Integer/Long` ×
+`double/float`）一并改了。
+
+#### 四、「关掉之后」谁拒谁不拒（§5.43、§6.66–§6.71、§8 第 13 条）
+
+| 类 | 关掉之后 | 本库 |
+|---|---|---|
+| `BufferedOutputStream` | **照收**（只进缓冲，底层容忍就不报错） | 拒（`E_IO_EXCEPTION`，§8 第 13 条） |
+| `BufferedWriter` | 拒（写与 `flush` 都 `IOException`） | 同 |
+| `StringWriter` | **什么都不做**，照写 | 同 |
+| `StringReader` | 五问（读 / 就绪 / 复位 / 标记 / 跳过）**全拒** | 三处原来没查，已补（§5.43） |
+| `ByteArrayInputStream` | **没有「关掉」这回事** | 同 |
+| `FileInputStream` / `FileOutputStream` | 读 / 写都 `IOException`，再关一次不报错 | 同 |
+
+**教训**：「关掉」这件事只要有一处漏了就等于没关（§5.43），而 java 自己在这一族里也**并不
+统一** —— 写缓冲的有两种做法，读缓冲的干脆没有这个概念。
+
+#### 五、标记（`mark`）能撑多久（§6.54、§6.56、§6.66、§6.67）
+
+| 类 | 标记何时失效 |
+|---|---|
+| `BufferedInputStream` | **读过去多少就失效**：限额是「标记之后读过多少」，同一个限额在不同缓冲大小下答案不同 |
+| `ByteArrayInputStream` | **永不失效**（字节都在手上） |
+| `StringReader` | **永不失效**，且没有标记时 `reset` 落到起点（不是报错） |
+| `PushbackInputStream` | `markSupported` 答假，`reset` 答 `IOException` |
+
+#### 六、`skip` 的负数（§6.55、§6.66–§6.71、§8 第 18 条）
+
+多数答 **0**（`ByteArrayInputStream`、`StringReader`、`InputStream.skip` 的契约）；
+`DataInputStream.skipBytes` 答**真跳过的个数**；而 `FileInputStream.skip(-1)` 在 java 里是
+**`IOException`**，本库答 **-1** 且不报错（§8 第 18 条，只记不改）。
+
+#### 七、两条「读一个对象」的坑（§6.69）
+
+1. **`String` 的 `GetLength()` 数的是字符，`operator[]` 索引的是 utf-8 字节** —— 只在纯
+   ASCII 上碰巧一致；逐字符看一个 `String` 必须用 `GetChar(i)`；
+2. 拼答案时**不要用「串长度是不是零」判断是不是第一个答案** —— 第一个答案可能本身就是空串
+   （`readUTF` 读长度为零），那样会少一个分隔符。
+
+#### 八、真值机本身的三种「不能」（§8 第 16、19 条、§6.78）
+
+- **版本差**：`toRadians` / `toDegrees`（Android 与 JDK 17 的写法不同，差 1 个 ulp）；
+- **身份哈希**：`MathContext.hashCode()` 建在枚举常量的身份哈希上，跨机器不稳；
+- **数据源不同**：一切走 ICU 的（`Locale` / 格式化 / 正则的边界），JDK 用自带 CLDR、
+  本库用系统 ICU 70、Android 8 是 ICU 58 —— 两边不同首先是**数据版本**不同。
+
+---
+
+**这一节怎么用**：写新代码时先在这里查它属于哪一族；表里的每一格都能顺着节号走回
+那一批的探针与真值，不是转述。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
