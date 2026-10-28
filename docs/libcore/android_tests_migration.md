@@ -4899,6 +4899,19 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
 变异 3 组全部转红（`/home/xilong/tmp/mut_111.py`）：关闭答失败、读出来的永远是空串、
 写进去的文本被截成一半。
 
+### 6.70 FileInputStream 的十五段跑动与 java 逐条对照（2026-10-27，15 段）
+
+`testFileInputStream` 10 → 12 例。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/fileinputstream/FI112.java` → `fi112.txt`）。每段先把字节写进 `/tmp`
+下的一个文件，再开一条流读回来 —— 所以这些行同时押在「写进去」与「读出来」两头。
+
+**15 段逐条相同。** 钉住的 java 事实：读到头答 -1 而 `available` 答 0；空文件上两者同样；
+`skip` 到头就停并答真跳过的个数；**关掉之后读与问 `available` 都是 `IOException`，再关一次
+不报错**；`0xff` 与 `0x80` 按 0..255 读出（不做符号延伸）。
+
+变异 2 组：关闭之后仍能读 → 红；关闭之后仍能问 `available` → **绿（等价）** —— 关掉时
+文件描述符一并放掉了，`available(fd)` 自己就失败，去掉那句检查看不出差别。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -5317,6 +5330,13 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
     本库的写法更早更明确，改回 java 的写法要在每次读里做边界检查，代价与收益不成比例，
     所以 §6.66 那张表把这一行拿出、另写一例钉住本库的选择。窗口**伸到末尾之外**两边的
     行为倒是一致的（截短，不报错）。
+
+18. **`skip(-1)`：java 的 FileInputStream 抛 IOException，本库答 -1 且不报错（2026-10-27 查清，只记不改）**：
+    java 答 `IOException`（Negative seek offset）；`InputStream` 的契约只说「不大于零的数
+    答 0」，所以三种做法（抛、答 0、答 -1）里 java 选了抛，本库选了答 -1 且 ECode 是
+    `NOERROR`（日志里有一句 Seek error）。§6.70 那张表因此把这一行拿出来，另写一例
+    `ASkipOfANegativeNumberAnswersMinusOneHere` 钉住本库的做法。要改的话改的是「负数的
+    skip 到底算不算出错」这条判断，不是某个算错。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 

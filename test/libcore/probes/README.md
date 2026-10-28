@@ -40,6 +40,7 @@ place is not.
 | `core/short/SH102.java` | a short over the whole static face of `java.lang.Short`, and texts read as shorts | `test/libcore/como/core/short` | 57 | §6.60 |
 | `core/long/LN101.java` | a long over the whole static face of `java.lang.Long`, pairs read as unsigned, and texts read as longs | `test/libcore/como/core/long` | 67 | §6.59 |
 | `core/integer/IN100.java` | an int over the whole static face of `java.lang.Integer`, and texts read as ints | `test/libcore/como/core/integer` | 57 | §6.58 |
+| `io/fileinputstream/FI112.java` | a run of reads over one `java.io.FileInputStream`, the bytes being written into a file first | `test/libcore/como/io/fileinputstream` | 16 (15 in the table; see §8) | §6.70 |
 | `io/stringwriter/SW111.java` | a run of writes and appends into one `java.io.StringWriter` | `test/libcore/como/io/stringwriter` | 20 | §6.69 |
 | `io/bufferedwriter/BW110.java` | a run of writes through one `java.io.BufferedWriter`, and what has reached the writer underneath | `test/libcore/como/io/bufferedwriter` | 21 (17 in the table; see §6.68) | §6.68 |
 | `io/stringreader/SR109.java` | a run of reads over one `java.io.StringReader` | `test/libcore/como/io/reader` | 23 | §6.67 |
