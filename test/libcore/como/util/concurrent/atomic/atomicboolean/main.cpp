@@ -15,6 +15,8 @@
 //=========================================================================
 
 #include <como/core/Thread.h>
+#include <cstring>
+#include <string>
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
@@ -789,3 +791,137 @@ TEST(AtomicBooleanTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
     }
 }
 
+
+/*--------------------------------------------------------------------------
+ * What java answers to the same run of operations.
+ *
+ * The class has six answers and they are all plain: get, getAndSet, set,
+ * lazySet and the two compare-and-sets. What is worth pinning is what they do
+ * to the flag that is left behind - a compare-and-set whose expectation is not
+ * there must change nothing, a set always changes it, and the value a
+ * getAndSet answers is the one from before it - so each row is a run of steps
+ * and the answers of all of them, read off
+ * test/libcore/probes/util/concurrent/atomic/atomicboolean/AB143.java.
+ *
+ * The weak form is asked too: java documents that it may answer false and
+ * change nothing even when the flag is the expected one, and these rows record
+ * that on this machine it does not - if a machine ever says otherwise, that
+ * row is the contract and not this one.
+ *
+ * A run is written "start;step;step", a step being g, q:V, s:V, l:V, c:A,B or
+ * w:A,B; the answers are tab separated, "-" for the two that answer nothing.
+ *------------------------------------------------------------------------*/
+
+struct ARunOfOneBox {
+    const char* mSpec;
+    const char* mAnswers;
+};
+
+static const ARunOfOneBox RUNS_OF_ONE_BOX[] = {
+    { "0;g;q:1;g", "0\t0\t0\t1\t1" },
+    { "1;g;q:0;g", "1\t1\t1\t0\t0" },
+    { "0;c:0,1;g", "0\t1\t1\t1" },
+    { "0;c:1,0;g", "0\t0\t0\t0" },
+    { "1;c:1,0;g", "1\t1\t0\t0" },
+    { "1;c:0,1;g", "1\t0\t1\t1" },
+    { "0;w:0,1;g", "0\t1\t1\t1" },
+    { "0;w:1,0;g", "0\t0\t0\t0" },
+    { "1;w:1,0;g", "1\t1\t0\t0" },
+    { "1;w:0,1;g", "1\t0\t1\t1" },
+    { "0;s:1;g;s:0;g", "0\t-\t1\t-\t0\t0" },
+    { "0;l:1;g;l:0;g", "0\t-\t1\t-\t0\t0" },
+    { "0;c:0,1;c:1,0;c:0,1;g", "0\t1\t1\t1\t1\t1" },
+    { "1;q:0;q:1;q:0;g", "1\t1\t0\t1\t0\t0" },
+    { "0;q:1;c:1,0;c:0,1;g", "0\t0\t1\t1\t1\t1" },
+    { "0;s:1;w:1,0;g", "0\t-\t1\t0\t0" },
+    { "0;s:1;c:0,0;g", "0\t-\t0\t1\t1" },
+    { "1;l:0;c:0,1;g", "1\t-\t1\t1\t1" },
+    { "0;g;g;g;g", "0\t0\t0\t0\t0\t0" },
+    { "1;q:1;q:1;q:1;g", "1\t1\t1\t1\t1\t1" },
+    { "0;s:1;c:1,0;s:0;c:0,0;g", "0\t-\t1\t-\t1\t0\t0" },
+    { "1;w:1,0;w:0,1;w:0,1;g", "1\t1\t1\t0\t1\t1" },
+};
+
+#define HOW_MANY_RUNS_OF_ONE_BOX \
+    ((Integer)(sizeof(RUNS_OF_ONE_BOX) / sizeof(RUNS_OF_ONE_BOX[0])))
+
+/** The flag a ":1" or a ":0" stands for. */
+static Boolean TheValueIn(
+    /* [in] */ const std::string& text)
+{
+    return !text.empty() && (text[text.size() - 1] == '1');
+}
+
+/** Runs one spec and answers what the box said, tab separated as the probe does. */
+static std::string ARunOfTheBox(
+    /* [in] */ IAtomicBoolean* box,
+    /* [in] */ const std::string& spec)
+{
+    std::string out;
+    size_t at = spec.find(';');
+    out += spec.substr(0, at);
+
+    while (at != std::string::npos) {
+        size_t next = spec.find(';', at + 1);
+        std::string step = spec.substr(at + 1,
+                (next == std::string::npos) ? std::string::npos : (next - at - 1));
+        std::string rest = step.substr(1);
+        Boolean answer = false;
+        Boolean answersAValue = true;
+
+        switch (step[0]) {
+            case 'g':
+                box->Get(answer);
+                break;
+            case 'q':
+                box->GetAndSet(TheValueIn(rest), answer);
+                break;
+            case 's':
+                box->Set(TheValueIn(rest));
+                answersAValue = false;
+                break;
+            case 'l':
+                box->LzaySet(TheValueIn(rest));
+                answersAValue = false;
+                break;
+            case 'c': {
+                size_t comma = rest.find(',');
+                box->CompareAndSet(TheValueIn(rest.substr(0, comma)),
+                        TheValueIn(rest.substr(comma + 1)), &answer);
+                break;
+            }
+            case 'w': {
+                size_t comma = rest.find(',');
+                box->WeakCompareAndSet(TheValueIn(rest.substr(0, comma)),
+                        TheValueIn(rest.substr(comma + 1)), &answer);
+                break;
+            }
+        }
+
+        out += '\t';
+        out += answersAValue ? (answer ? '1' : '0') : '-';
+        at = next;
+    }
+
+    Boolean last = false;
+    box->Get(last);
+    out += '\t';
+    out += last ? '1' : '0';
+
+    return out;
+}
+
+TEST(AtomicBooleanTest, WhatJavaAnswersToTheSameRun)
+{
+    for (Integer i = 0;  i < HOW_MANY_RUNS_OF_ONE_BOX;  i++) {
+        AutoPtr<IAtomicBoolean> box;
+        ECode ec = CAtomicBoolean::New(RUNS_OF_ONE_BOX[i].mSpec[0] == '1',
+                IID_IAtomicBoolean, (IInterface**)&box);
+        ASSERT_EQ(NOERROR, ec) << RUNS_OF_ONE_BOX[i].mSpec;
+        ASSERT_TRUE(box != nullptr) << RUNS_OF_ONE_BOX[i].mSpec;
+
+        EXPECT_STREQ(RUNS_OF_ONE_BOX[i].mAnswers,
+                ARunOfTheBox(box, RUNS_OF_ONE_BOX[i].mSpec).c_str())
+                << RUNS_OF_ONE_BOX[i].mSpec;
+    }
+}
