@@ -5854,6 +5854,49 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.100 两个 adder 的「它也是一个 Number」这一面（2026-10-28）
+
+`java.util.concurrent.atomic.LongAdder` 与 `DoubleAdder` 在 java 里**都 extends Number**，
+所以除了 `sum()` 它们还答应六样东西（`intValue`/`longValue`/`floatValue`/`doubleValue`/
+`byteValue`/`shortValue`）与一个 `toString`（就是总和写出来）。这一边：
+
+- `CLongAdder` 只服务 `ILongAdder`，六样一个没有，`toString` 走的是 `IObject` 那份
+  （答的是对象地址）；
+- `CDoubleAdder` 同样。
+
+也就是说**契约少了一整面**，而不是「实现写错了」。改法是照 `CInteger` 那一套：
+cdl 的 coclass 体里加一句 `interface INumber;`，类多继承 `public INumber`，
+`COMO_INTERFACE_IMPL_1` 改成 `_2`，再把六样与 `ToString` 补上。
+
+**这里有两处不是「转一下」就完事的，都是 java 的语义：**
+
+1. `DoubleAdder` 的 `intValue()` 是 java 的**双精度到整数的收窄**：朝零取整、
+   **不装得下就答类型的两头**（不是 C 转换那种回绕）、NaN 答 0；`byteValue()`/`shortValue()`
+   是**再把这个 int 收窄**。所以 `300.0` 的 `byteValue` 是 **44**（300 而不是 127），
+   `1.0E10` 的 `byteValue` 是 **-1**（2147483647 收窄，不是 1e10），`-1.0E10` 的是 0。
+   **C 的 `(int)` 对装不下的 double 是未定义行为，两者都不能直接用。** 新增两个文件内
+   static：`IntegerOfADouble`（饱和 + NaN→0）与 `LongOfADouble`。
+2. `LongAdder` 的 `intValue()` 是**截低 32 位**：`2^32` 答 **0**、`Long.MAX_VALUE` 答 **-1**。
+   与上面那条方向相反，所以两个类不能共用一份收窄。
+
+`toString`：`LongAdder` 用 `StringUtils::ToString(Long)`，`DoubleAdder` 用
+`StringUtils::ToString(Double)`（就是 `Double.toString`，所以 `0.0`、`1.5`、`2.147483648E9`、
+`Infinity`、`NaN` 都对得上）。
+
+**判据**：`testLongAdder` **6 → 7 例**、`testDoubleAdder` **5 → 6 例**，各一张表，
+值是 java 打出来的（探针 `LV144`、`DA2`、`DB`），浮点的两条**按位**比。
+
+**变异五组全部转红**：`LongAdder` 的整数改成饱和、`LongAdder::ToString` 印收窄后的那个、
+`DoubleAdder` 的 `intValue` 改回 C 转换（回绕）、`DoubleAdder` 的 `longValue` 改回 C 转换、
+`DoubleAdder::ToString` 印收窄后的那个。
+
+**两个测试自己的坑（记下来）**：
+
+- **`0.0 / 0.0` 在 C++ 里是「负 NaN」（`0xFFF8000000000000`），而 `Double.NaN` 是正的**
+  （`0x7FF8000000000000`）—— 按位比就红了，红在「表的错」上。用 `<cmath>` 的 `NAN`。
+- `ILongAdder` 上**没有** `ToString`（它在 `IObject` 上），所以要
+  `IObject::Probe(adder)->ToString(text)` 来问；`INumber` 那六样因为这次加进了 coclass
+  的接口表，`INumber::Probe` 才问得到 —— 改前 Probe 出来是空。
 ### 6.99 `AtomicBoolean` 的 22 条跑法（2026-10-28）
 
 这个小类只有六个方法（`Get` / `GetAndSet` / `Set` / `LzaySet` / `CompareAndSet` /
@@ -6505,6 +6548,12 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-28 第三轮（两个 adder 的 Number 面）**：release 树
+**236 二进制 / 234 passed / 0 failed / 2 skipped / 3529 例**（上一轮 3527，+2 即
+`testLongAdder` 6 → 7 与 `testDoubleAdder` 5 → 6）。单项目标两棵树各跑一遍：
+`testLongAdder` 7/7、`testDoubleAdder` 6/6，aubsan 下零报告。这一批改了公共 `.cdl`
+（`CLongAdder`/`CDoubleAdder` 各多服务一个 `INumber`），所以是**带构建**跑的全套。
 
 **2026-10-28 第二轮（`scalb` 两个重载 + `AtomicBoolean` 的 22 条跑法）**：release 树
 **236 二进制 / 234 passed / 0 failed / 2 skipped / 3527 例**；aubsan 树同样
