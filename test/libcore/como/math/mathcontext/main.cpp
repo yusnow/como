@@ -25,9 +25,15 @@
 #include "como.math.IMathContext.h"
 #include <comoobj.h>
 #include <comosp.h>
+#include <vector>
 #include <gtest/gtest.h>
 
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::IObject;
+using como::math::CMathContext;
+using como::math::IMathContext;
+using como::math::IID_IMathContext;
+using como::math::RoundingMode;
 using como::IInterface;
 using como::Object;
 using como::io::IID_ISerializable;
@@ -271,15 +277,15 @@ TEST(MathContextTest, GetHashCode)
 
 TEST(MathContextTest, ToString)
 {
-    EXPECT_STREQ("precision=7 roundingMode=6",
+    EXPECT_STREQ("precision=7 roundingMode=HALF_EVEN",
             Object::ToString(DECIMAL32()).string());
-    EXPECT_STREQ("precision=16 roundingMode=6",
+    EXPECT_STREQ("precision=16 roundingMode=HALF_EVEN",
             Object::ToString(DECIMAL64()).string());
-    EXPECT_STREQ("precision=34 roundingMode=6",
+    EXPECT_STREQ("precision=34 roundingMode=HALF_EVEN",
             Object::ToString(DECIMAL128()).string());
-    EXPECT_STREQ("precision=0 roundingMode=4",
+    EXPECT_STREQ("precision=0 roundingMode=HALF_UP",
             Object::ToString(UNLIMITED()).string());
-    EXPECT_STREQ("precision=3 roundingMode=0",
+    EXPECT_STREQ("precision=3 roundingMode=UP",
             Object::ToString(NewContext(3, RoundingMode::UP)).string());
 }
 
@@ -378,3 +384,163 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a MathContext, made three ways: from a precision alone,
+ * from a precision and a rounding mode, and from a text.
+ *
+ * The text form is the narrow one: java only takes what its own toString hands
+ * back, "precision=N roundingMode=X", and refuses everything else -- a bare
+ * number, a lower case mode, a missing half. Those refusals are asked here as
+ * much as the answers are.
+ *------------------------------------------------------------------------*/
+
+/** One way of making a context and what java answers. */
+struct AnsweredOfAContext {
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal107(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** The context a spec names, or null when this side refuses to make one. */
+static AutoPtr<IMathContext> MakeOfTheSpec(
+    /* [in] */ const String& spec,
+    /* [out] */ ECode& ec)
+{
+    Integer first = spec.IndexOf(":");
+    String kind = spec.Substring(0, first);
+    String rest = spec.Substring(first + 1, spec.GetLength());
+
+    AutoPtr<IInterface> made;
+    if (kind.Equals("p")) {
+        ec = CMathContext::New((Integer)strtol(rest.string(), nullptr, 10),
+                IID_IMathContext, (IInterface**)&made);
+    }
+    else if (kind.Equals("q")) {
+        Integer second = rest.IndexOf(":");
+        Integer precision = (Integer)strtol(
+                rest.Substring(0, second).string(), nullptr, 10);
+        Integer mode = (Integer)strtol(
+                rest.Substring(second + 1, rest.GetLength()).string(), nullptr, 10);
+        ec = CMathContext::New(precision, (RoundingMode)mode,
+                IID_IMathContext, (IInterface**)&made);
+    }
+    else {
+        ec = CMathContext::New(rest, IID_IMathContext, (IInterface**)&made);
+    }
+
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    return (IMathContext*)made.Get();
+}
+
+/** What java answers of one way of making a context. */
+static String AskOfOneContext(
+    /* [in] */ const String& spec)
+{
+    ECode ec = NOERROR;
+    AutoPtr<IMathContext> made = MakeOfTheSpec(spec, ec);
+    if (made == nullptr) {
+        return NameOfTheRefusal107(ec);
+    }
+
+    std::vector<String> answers;
+    Integer number = 0;
+    Long wide = 0;
+    String said;
+    RoundingMode mode = RoundingMode::HALF_UP;
+    Boolean same = false;
+
+    ec = made->GetPrecision(number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal107(ec));
+    ec = made->GetRoundingMode(mode);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)mode)
+            : NameOfTheRefusal107(ec));
+    // the text, the hash and the sameness are the object's own, not the
+    // context's: the interface carries only the two readings
+    AutoPtr<IObject> face = IObject::Probe(made.Get());
+    ec = face->ToString(said);
+    answers.push_back(SUCCEEDED(ec) ? said : NameOfTheRefusal107(ec));
+
+    ECode other = NOERROR;
+    AutoPtr<IMathContext> again = MakeOfTheSpec(spec, other);
+    if (again == nullptr) {
+        answers.push_back(String("!NoSuchElementException"));
+    }
+    else {
+        ec = face->Equals(again.Get(), same);
+        answers.push_back(SUCCEEDED(ec) ? (same ? String("1") : String("0"))
+                : NameOfTheRefusal107(ec));
+    }
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAContext ANSWERED_OF_EACH_CONTEXT[] = {
+    { "p:0", "0|4|precision=0 roundingMode=HALF_UP|1" },
+    { "p:1", "1|4|precision=1 roundingMode=HALF_UP|1" },
+    { "p:9", "9|4|precision=9 roundingMode=HALF_UP|1" },
+    { "p:34", "34|4|precision=34 roundingMode=HALF_UP|1" },
+    { "p:100", "100|4|precision=100 roundingMode=HALF_UP|1" },
+    { "p:-1", "!IllegalArgumentException" },
+    { "p:-100", "!IllegalArgumentException" },
+    { "q:9:0", "9|0|precision=9 roundingMode=UP|1" },
+    { "q:9:1", "9|1|precision=9 roundingMode=DOWN|1" },
+    { "q:9:4", "9|4|precision=9 roundingMode=HALF_UP|1" },
+    { "q:9:6", "9|6|precision=9 roundingMode=HALF_EVEN|1" },
+    { "q:9:7", "9|7|precision=9 roundingMode=UNNECESSARY|1" },
+    { "q:0:0", "0|0|precision=0 roundingMode=UP|1" },
+    { "q:5:3", "5|3|precision=5 roundingMode=FLOOR|1" },
+    { "t:precision=9 roundingMode=HALF_UP", "9|4|precision=9 roundingMode=HALF_UP|1" },
+    { "t:precision=9 roundingMode=UNNECESSARY", "9|7|precision=9 roundingMode=UNNECESSARY|1" },
+    { "t:precision=34 roundingMode=HALF_EVEN", "34|6|precision=34 roundingMode=HALF_EVEN|1" },
+    { "t:precision=0 roundingMode=HALF_UP", "0|4|precision=0 roundingMode=HALF_UP|1" },
+    { "t:precision=-1 roundingMode=HALF_UP", "!IllegalArgumentException" },
+    { "t:9", "!IllegalArgumentException" },
+    { "t:+9", "!IllegalArgumentException" },
+    { "t: 9 ", "!IllegalArgumentException" },
+    { "t:9 HALF_UP", "!IllegalArgumentException" },
+    { "t:", "!IllegalArgumentException" },
+    { "t:precision=9", "!IllegalArgumentException" },
+    { "t:precision=9 roundingMode=FOO", "!IllegalArgumentException" },
+    { "t:precision=9 roundingMode=half_up", "!IllegalArgumentException" },
+    { "t:9HALF_UP", "!IllegalArgumentException" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_CONTEXT \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_CONTEXT) / \
+               sizeof(ANSWERED_OF_EACH_CONTEXT[0])))
+
+TEST(MathContextTest, WhatJavaAnswersOfEachContext)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_CONTEXT;  i++) {
+        const AnsweredOfAContext& row = ANSWERED_OF_EACH_CONTEXT[i];
+        String got = AskOfOneContext(String(row.spec));
+        EXPECT_STREQ(row.answers, got.string()) << "the spec: " << row.spec;
+    }
+}
+

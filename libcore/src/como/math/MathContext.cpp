@@ -151,10 +151,34 @@ ECode MathContext::GetHashCode(
     return NOERROR;
 }
 
+/** The name java writes for a rounding mode, its enum's name. */
+static String NameOfTheRoundingMode(
+    /* [in] */ RoundingMode mode)
+{
+    switch (mode) {
+        case RoundingMode::UP: { return String("UP"); }
+        case RoundingMode::DOWN: { return String("DOWN"); }
+        case RoundingMode::CEILING: { return String("CEILING"); }
+        case RoundingMode::FLOOR: { return String("FLOOR"); }
+        case RoundingMode::HALF_UP: { return String("HALF_UP"); }
+        case RoundingMode::HALF_DOWN: { return String("HALF_DOWN"); }
+        case RoundingMode::HALF_EVEN: { return String("HALF_EVEN"); }
+        case RoundingMode::UNNECESSARY: { return String("UNNECESSARY"); }
+        default: { return String::Format("%d", (Integer)mode); }
+    }
+}
+
 ECode MathContext::ToString(
     /* [out] */ String& desc)
 {
-    desc = String::Format("precision=%d roundingMode=%d", mPrecision, mRoundingMode);
+    /**
+     * Java writes the rounding mode by the name of its enum, and the text
+     * it writes is the only text its own reading of a context takes back:
+     * writing the mode as a number would make "new MathContext(one.toString())"
+     * answer something else than the one.
+     */
+    desc = String::Format("precision=%d roundingMode=%s",
+            mPrecision, NameOfTheRoundingMode(mRoundingMode).string());
     return NOERROR;
 }
 
