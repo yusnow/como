@@ -1097,3 +1097,68 @@ TEST(CharacterTest, WhatJavaAnswersOfEachCharacterAndOfEachDigit)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// The figures and the cases that catch a table out: the letter that has no
+// single-letter capital, the capital that lowers to a letter without its dot,
+// the final sigma that does not come back from its capital, and the digits
+// that live outside the latin block.
+//-------------------------------------------------------------------------
+
+/** One character and what java answered of it. */
+struct AnsweredOfATrickyCharacter {
+    const char* character;
+    const char* digitAtTen;
+    const char* digitAtSixteen;
+    const char* upper;
+    const char* lower;
+    const char* type;
+};
+
+static const AnsweredOfATrickyCharacter JAVA_ANSWERED_OF_A_TRICKY_CHARACTER[] = {
+    { "00df", "-1", "-1", "00df", "00df", "2" },
+    { "0130", "-1", "-1", "0130", "0069", "1" },
+    { "03c2", "-1", "-1", "03a3", "03c2", "2" },
+    { "03a3", "-1", "-1", "03a3", "03c3", "1" },
+    { "ff11", "1", "1", "ff11", "ff11", "9" },
+    { "0661", "1", "1", "0661", "0661", "9" },
+    { "00b2", "-1", "-1", "00b2", "00b2", "11" },
+    { "ff41", "-1", "10", "ff21", "ff41", "2" },
+    { "0131", "-1", "-1", "0049", "0131", "2" },
+    { "01c5", "-1", "-1", "01c4", "01c6", "3" },
+    { "1f80", "-1", "-1", "1f88", "1f80", "2" },
+    { "0049", "-1", "-1", "0049", "0069", "1" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_TRICKY_CHARACTER \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TRICKY_CHARACTER) / \
+               sizeof(JAVA_ANSWERED_OF_A_TRICKY_CHARACTER[0])))
+
+TEST(CharacterTest, WhatJavaAnswersOfTheCharactersThatCatchATableOut)
+{
+    AutoPtr<CharacterStatic::Class> cls = NewCharacter();
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_TRICKY_CHARACTER;  i++) {
+        const AnsweredOfATrickyCharacter& row = JAVA_ANSWERED_OF_A_TRICKY_CHARACTER[i];
+        Char one = (Char)strtol(row.character, nullptr, 16);
+
+        Integer atTen = 0;
+        Integer atSixteen = 0;
+        Char upper = 0;
+        Char lower = 0;
+        Integer type = 0;
+        cls->Digit(one, 10, atTen);
+        cls->Digit(one, 16, atSixteen);
+        cls->ToUpperCase(one, upper);
+        cls->ToLowerCase(one, lower);
+        cls->GetType(one, type);
+
+        String got = String::Format("%d|%d|%04x|%04x|%d", atTen, atSixteen,
+                (unsigned int)upper, (unsigned int)lower, type);
+        String expected = String(row.digitAtTen) + String("|") + String(row.digitAtSixteen)
+                + String("|") + String(row.upper) + String("|") + String(row.lower)
+                + String("|") + String(row.type);
+        EXPECT_STREQ(expected.string(), got.string()) << "the character: " << row.character;
+    }
+}
+
