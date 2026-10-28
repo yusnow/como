@@ -41,6 +41,9 @@
 #include <como/core/CoreUtils.h>
 #include <comoobj.h>
 #include <comosp.h>
+#include <vector>
+#include "como.util.CGregorianCalendar.h"
+#include "como.util.CSimpleTimeZone.h"
 #include <gtest/gtest.h>
 #include <como/util/Calendar.h>
 #include <como/util/CalendarFactory.h>
@@ -59,6 +62,9 @@ using como::core::IComparable;
 using como::core::IID_ICharSequence;
 using como::core::IInteger;
 using como::util::Calendar;
+using como::util::CGregorianCalendar;
+using como::util::CSimpleTimeZone;
+using como::util::IID_ITimeZone;
 using como::util::CalendarFactory;
 using como::util::CLocale;
 using como::util::IID_ILocale;
@@ -1741,3 +1747,196 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers of the least and the greatest a field may be, and of the
+// weeks of a year.
+//
+// Every row stands on the same calendar: Greenwich, so that the answers do not
+// depend on the machine's own idea of a zone. The six questions of a field are
+// asked together because they only make sense together: the least a field may
+// be, the greatest, the greatest of its least, the least of its greatest, and
+// the two the field really takes at the moment the calendar stands at.
+//-------------------------------------------------------------------------
+
+/** One way of asking and what java answered. */
+struct AnsweredOfAFieldRun {
+    const char* kind;
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a spec. */
+static Integer NumberInTheSpec119(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** The long of a spec, read whole. */
+static Long LongInTheSpec119(
+    /* [in] */ const String& text)
+{
+    return (Long)strtoll(text.string(), nullptr, 10);
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal119(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!ArrayIndexOutOfBoundsException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** A calendar standing at a moment, in Greenwich. */
+static AutoPtr<ICalendar> CalendarAt119(
+    /* [in] */ Long millis,
+    /* [out] */ ECode& ec)
+{
+    AutoPtr<ITimeZone> zone;
+    ec = CSimpleTimeZone::New(0, String("UTC"), IID_ITimeZone,
+            (IInterface**)&zone);
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    AutoPtr<ICalendar> calendar;
+    ec = CGregorianCalendar::New(zone.Get(), IID_ICalendar,
+            (IInterface**)&calendar);
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    ec = calendar->SetTimeInMillis(millis);
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    return calendar;
+}
+
+/** One answer of a question, the field being read. */
+static String Answered119(
+    /* [in] */ ECode ec,
+    /* [in] */ Integer value)
+{
+    return SUCCEEDED(ec) ? String::Format("%d", value) : NameOfTheRefusal119(ec);
+}
+
+/** What java answers of one row. */
+static String AskOfAFieldRun119(
+    /* [in] */ const char* kind,
+    /* [in] */ const String& spec)
+{
+    ECode ec = NOERROR;
+    Integer value = 0;
+    std::vector<String> answers;
+
+    if (String(kind).Equals("M")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<ICalendar> calendar = CalendarAt119(
+                LongInTheSpec119(spec.Substring(0, bar)), ec);
+        Integer field = NumberInTheSpec119(
+                spec.Substring(bar + 1, spec.GetLength()));
+        if (calendar == nullptr) {
+            return NameOfTheRefusal119(ec);
+        }
+        ec = calendar->GetMinimum(field, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetMaximum(field, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetGreatestMinimum(field, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetLeastMaximum(field, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetActualMaximum(field, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetActualMinimum(field, value);
+        answers.push_back(Answered119(ec, value));
+    }
+    else {
+        Integer first = spec.IndexOf("|");
+        Integer second = spec.IndexOf("|", first + 1);
+        Integer third = spec.IndexOf("|", second + 1);
+        AutoPtr<ICalendar> calendar = CalendarAt119(
+                LongInTheSpec119(spec.Substring(0, first)), ec);
+        Integer firstDay = NumberInTheSpec119(
+                spec.Substring(first + 1, second));
+        Integer minimalDays = NumberInTheSpec119(
+                spec.Substring(second + 1, third));
+        if (calendar == nullptr) {
+            return NameOfTheRefusal119(ec);
+        }
+        calendar->SetFirstDayOfWeek(firstDay);
+        calendar->SetMinimalDaysInFirstWeek(minimalDays);
+
+        ec = calendar->Get(3, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetActualMaximum(3, value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetFirstDayOfWeek(value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetMinimalDaysInFirstWeek(value);
+        answers.push_back(Answered119(ec, value));
+        ec = calendar->GetWeekYear(value);
+        answers.push_back(Answered119(ec, value));
+    }
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfAFieldRun JAVA_ANSWERED_OF_A_FIELD_RUN[] = {
+    { "M", "0|1", "1|292278994|1|292269054|292278994|1" },
+    { "M", "0|2", "0|11|0|11|11|0" },
+    { "M", "0|5", "1|31|1|28|31|1" },
+    { "M", "0|7", "1|7|1|7|7|1" },
+    { "M", "0|6", "1|366|1|355|365|1" },
+    { "M", "0|3", "1|53|1|50|52|1" },
+    { "M", "0|11", "0|23|0|23|23|0" },
+    { "M", "0|13", "0|59|0|59|59|0" },
+    { "M", "0|14", "0|999|0|999|999|0" },
+    { "M", "0|0", "0|1|0|1|1|0" },
+    { "M", "0|15", "-46800000|50400000|-46800000|50400000|50400000|-46800000" },
+    { "M", "0|9", "0|1|0|1|1|0" },
+    { "M", "0|16", "0|7200000|0|1200000|7200000|0" },
+    { "M", "0|17", "!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException|!ArrayIndexOutOfBoundsException" },
+    { "M", "0|4", "0|6|0|3|5|0" },
+    { "M", "951782400000|2", "0|11|0|11|11|0" },
+    { "M", "951782400000|5", "1|31|1|28|29|1" },
+    { "M", "983750400000|2", "0|11|0|11|11|0" },
+    { "M", "983750400000|5", "1|31|1|28|31|1" },
+    { "M", "946684800000|3", "1|53|1|50|53|1" },
+    { "M", "946684800000|6", "1|366|1|355|366|1" },
+    { "M", "4102444800000|1", "1|292278994|1|292269054|292278994|1" },
+    { "W", "946684800000|1|1|3", "1|53|1|1|2000" },
+    { "W", "946684800000|1|7|3", "52|53|1|7|1999" },
+    { "W", "946684800000|2|1|3", "1|53|2|1|2000" },
+    { "W", "946684800000|2|7|3", "52|52|2|7|1999" },
+    { "W", "946684800000|1|4|3", "52|52|1|4|1999" },
+    { "W", "915148800000|1|1|3", "1|52|1|1|1999" },
+    { "W", "915148800000|1|7|3", "52|52|1|7|1998" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_FIELD_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_FIELD_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_FIELD_RUN[0])))
+
+TEST(CalendarTest, WhatJavaAnswersOfEachFieldAndOfEachWeekSetting)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_FIELD_RUN;  i++) {
+        const AnsweredOfAFieldRun& row = JAVA_ANSWERED_OF_A_FIELD_RUN[i];
+        String got = AskOfAFieldRun119(row.kind, String(row.spec));
+        EXPECT_STREQ(row.answers, got.string())
+                << "the run: " << row.kind << " " << row.spec;
+    }
+}
+
