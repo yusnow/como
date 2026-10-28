@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 153 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 181 |
-| 用例（`TEST(…)` 计数） | 2598 |
+| 用例（`TEST(…)` 计数） | 2602 |
 | 与 Android 测试类对得上号的 | 142 |
 
-最近一次全套：**236 二进制 / 234 passed / 0 failed / 2 skipped / 3529 例**。
+最近一次全套：**236 二进制 / 234 passed / 0 failed / 2 skipped / 3533 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -125,8 +125,8 @@
 | jsr166 | AtomicIntegerTest | 20 | `test/libcore/como/util/concurrent/atomic/atomicinteger` | 20 |
 | jsr166 | AtomicLongTest | 20 | `test/libcore/como/util/concurrent/atomic/atomiclong` | 19 |
 | harmony | FileOutputStreamTest | 19 | `test/libcore/como/io/fileoutputstream` | 15 |
-| jsr166 | AtomicIntegerArrayTest | 19 | `test/libcore/como/util/concurrent/atomic/integerarray` | 8 |
-| jsr166 | AtomicLongArrayTest | 19 | `test/libcore/como/util/concurrent/atomic/longarray` | 8 |
+| jsr166 | AtomicIntegerArrayTest | 19 | `test/libcore/como/util/concurrent/atomic/integerarray` | 9 |
+| jsr166 | AtomicLongArrayTest | 19 | `test/libcore/como/util/concurrent/atomic/longarray` | 9 |
 | harmony | FileInputStreamTest | 18 | `test/libcore/como/io/fileinputstream` | 12 |
 | harmony | HashSetTest | 18 | `test/libcore/como/util/hashset` | 19 |
 | harmony | ThreadGroupTest | 18 | `test/libcore/como/core/threadgroup` | 10 |
@@ -150,7 +150,7 @@
 | harmony | ByteArrayOutputStreamTest | 13 | `test/libcore/como/io/bytearrayoutputstream` | 15 |
 | harmony | PushbackInputStreamTest | 13 | `test/libcore/como/io/pushbackinputstream` | 23 |
 | harmony | TimeZoneTest | 13 | `test/libcore/como/util/timezone` | 13 |
-| jsr166 | AtomicReferenceArrayTest | 13 | `test/libcore/como/util/concurrent/atomic/referencearray` | 7 |
+| jsr166 | AtomicReferenceArrayTest | 13 | `test/libcore/como/util/concurrent/atomic/referencearray` | 8 |
 | jsr166 | LongAdderTest | 13 | `test/libcore/como/util/concurrent/atomic/longadder` | 7 |
 | harmony | BooleanTest | 12 | `test/libcore/como/core/boolean` | 11 |
 | harmony | FieldPositionTest | 12 | `test/libcore/como/text/fieldposition` | 12 |
@@ -163,7 +163,7 @@
 | harmony | SimpleEntryTest | 10 | `test/libcore/como/util/simpleentry` | 9 |
 | harmony | SimpleImmutableEntryTest | 10 | `test/libcore/como/util/simpleimmutableentry` | 10 |
 | jsr166 | AtomicBooleanTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 12 |
-| jsr166 | AtomicReferenceTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicreference` | 8 |
+| jsr166 | AtomicReferenceTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicreference` | 9 |
 | jsr166 | CountDownLatchTest | 9 | `test/libcore/como/util/concurrent/countdownlatch` | 11 |
 | harmony | ParsePositionTest | 8 | `test/libcore/como/text/parseposition` | 9 |
 | harmony | ReaderTest | 8 | `test/libcore/como/io/reader` | 14 |

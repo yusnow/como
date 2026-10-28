@@ -5854,6 +5854,41 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.101 四个原子类的 `toString`（2026-10-28）
+
+java 里这三个数组类与 `AtomicReference` 都重写了 `toString`，这一边四个都没有 ——
+走的是 `IObject` 那份（对象自身的表示）。java 的文本是：
+
+```
+new AtomicIntegerArray(new int[]{1,2,3})        -> "[1, 2, 3]"      空的一支 -> "[]"
+new AtomicLongArray(new long[]{4,5})            -> "[4, 5]"
+new AtomicReferenceArray<>(new Integer[]{6,7})  -> "[6, 7]"         null -> "null"
+new AtomicReference<>("hi")                     -> "hi"             null -> "null"
+```
+
+三处写法上的讲究：
+
+- **两个数数组**照 `Arrays.toString` 拼 `", "`，元素是 `StringUtils::ToString`，
+  所以类型的两个尽头写全（`-9223372036854775808`）；
+- **引用数组**的元素交给 `Object::ToString(IInterface*)`（它自己就把「没有」写成
+  `null`），并且**把元素在锁内拷一份再拼** —— 这个类的每一处访问都在 `mMutex` 底下，
+  边拼边让别人改一样的元素是这一层本来就没有的写法；
+- `AtomicReference` 也是 `Object::ToString(get())`，所以拿着一个 `Integer` 就印 `42`，
+  拿着别的 coclass 就印它自己的文本。
+
+**`AtomicMarkableReference`/`AtomicStampedReference` 在 java 里没有重写**（打出来是
+`AtomicMarkableReference@18b4aac2` 这种），所以那两个**不要动** —— 这一条写在这里，
+是因为「同族里谁重写了、谁没有」只能一个个查，不能按族推。
+
+判据：四个二进制各 +1 例（`testAtomicIntegerArray` 8 → 9、`testAtomicLongArray` 8 → 9、
+`testAtomicReferenceArray` 7 → 8、`testAtomicReference` 8 → 9），文本按上面的表逐条比，
+空的那一支与含 `null` 的那一支都在里面。**变异四组全部转红**：逗号去掉空格、
+长整数按 32 位印、方括号换成花括号、「没有」印成空串。
+
+**一个测试侧的坑**：`String::ValueOf("a")` 交回的是 `String` 而不是装箱后的接口指针；
+各目录自己的 `NewIntegerObject`/`NewNumber` 才是把值装进 `CInteger` 的那一个。
+（这与 §6.34 记的 `String::ValueOf` 只认 `Char`/`Array<Char>` 是同一件事。）
+
 ### 6.100 两个 adder 的「它也是一个 Number」这一面（2026-10-28）
 
 `java.util.concurrent.atomic.LongAdder` 与 `DoubleAdder` 在 java 里**都 extends Number**，
@@ -6295,9 +6330,27 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     逐方法搬过来只会把同一批断言再写一遍，而且写得更松。**若以后有人加 `CStrictMath`，
     这 56 个方法可以整批搬过去**，那时它们就有地方挂了。
 
+13. **从来没在任何测试源码里被点名的 30 个 coclass（2026-10-28 数出来的，逐个定性）**：
+    口径是「188 个 coclass 里，`test/libcore`、`test/bug_hunting`、`test/stress` 的 .cpp
+    一个都没提到它」。**这只是「没被点名」，不等于「没被走到」** —— 例如
+    `CFDBigInteger` 是 `BigDecimal`/`FloatingDecimal` 的用例间接走到的（§6.50 那张 58 行
+    的真值就是它），`CAttributedCharacterIteratorAttribute` 由 MessageFormat 的用例走到。
+    真正没测的按原因分四组：
+
+    | 组 | 类 | 为什么没测 |
+    |---|---|---|
+    | 系统调用结构 | `CStructAddrinfo`、`CStructCapUserData`、`CStructCapUserHeader`、`CStructFlock`、`CStructGroupReq`、`CStructGroupSourceReq`、`CStructIfaddrs`、`CStructLinger`、`CStructPasswd`、`CStructPollfd`、`CStructStat`、`CStructStatVfs`、`CStructTimeval`、`CStructUcred`、`CStructUtsname`（15 个） | java 里没有对应类（它直接调 native），本库把它们做成 coclass 是为了跨 RPC 传；**测它们等于测生成的 getter/setter**，没有一条来自 java 的期望可对 |
+    | 要真内核/真 socket | `CSocketOptions`、`CSocketTagger` | 前者要一条真 socket 才谈得上选项，后者是 libcore 的 socket 打标（要 iptables/root）；不在单测范围 |
+    | 守卫与权限（语义未定） | `CBlockGuard`、`CCloseGuard`、`CPermissions`、`CPropertyPermission`、`CGetPropertyAction` | `CPermissions` 这一边是「一律放行」的草稿（§8 第 3 条），**要测就得先把语义定下来**；`CCloseGuard` 报的是「没关就回收」，需要一个能观察到的出口；`CBlockGuard` 是 libcore 的政策钩子，本库没有接上 |
+    | 内部件 | `CICU`、`CLocaleData`、`CTimeZoneNames`、`CLibcore`、`COs`、`CPathClassLoader`、`CReporter` | ICU 数据层（真值在 icu4c 里，要另外搭）、加载器、行缓冲、上报器 —— 它们是别的类的零件，没有自己的契约 |
+
+    这一组**不列入「待迁」**：`java.*` 那一侧没有同名测试类可对（§3 与
+    `migration_status.md` 的 533 个里也没有它们的对应物）。真要测，得先写出「本库自己的
+    契约」，那是另一件事。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
-0. **四个原子类的 `toString` 与 java 不一样（2026-10-28 查清，未改）**：
+0. ~~**四个原子类的 `toString` 与 java 不一样**~~ —— **2026-10-28 已修**（见 §6.101）：
    java 的 `AtomicIntegerArray`/`AtomicLongArray`/`AtomicReferenceArray` 与
    `AtomicReference` 都重写了 `toString`，这一边四个 `ToString` 一个都没有，
    走的是 `IObject` 那份（对象自身的表示）。java 打出来的是：
@@ -6313,9 +6366,7 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 
    而 `AtomicMarkableReference`/`AtomicStampedReference` 在 java 里**没有**重写
    （`AtomicMarkableReference@18b4aac2` 这种），所以那两个与这边一致，不要动。
-   改法很短（数组那一族照 `Arrays.toString` 的 `", "` 拼，`AtomicReference` 是
-   `String.valueOf(get())`），但它是四个新方法 + 四组文本断言，留作下一批；
-   `toString` 的文本一改就有人依赖，**要先确认没有别的用例比过这个字符串**。
+   改法是四个新方法 + 四组文本断言（§6.101 记了行数与变异）。
 
 
 1. ~~**七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**~~ ——
@@ -6569,6 +6620,12 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-28 第四轮（四个原子类的 `toString`）**：release 树
+**236 二进制 / 234 passed / 0 failed / 2 skipped / 3533 例**（上一轮 3529，+4）；
+aubsan 树整树重编之后 **236 / 234 / 0 / 2 / 3538 例**。单项目标：
+`testAtomicIntegerArray` 9/9、`testAtomicLongArray` 9/9、`testAtomicReferenceArray` 8/8、
+`testAtomicReference` 9/9，两棵树各一遍、aubsan 下零报告。
 
 **2026-10-28 第三轮（两个 adder 的 Number 面）**：release 树
 **236 二进制 / 234 passed / 0 failed / 2 skipped / 3529 例**（上一轮 3527，+2 即
