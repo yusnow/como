@@ -30,6 +30,7 @@
 #include <comosp.h>
 #include <gtest/gtest.h>
 #include <string.h>
+#include <vector>
 
 using namespace como;
 using como::io::CBufferedReader;
@@ -51,6 +52,7 @@ using como::io::IID_IReader;
 using como::io::IInputStream;
 using como::io::IOutputStream;
 using como::io::IReader;
+using como::io::CStringReader;
 
 static Array<Char> Chars(const char* text)
 {
@@ -492,3 +494,218 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of asks over one StringReader: the characters it
+// is made on, then the reading, skipping, marking, resetting, asking whether
+// it is ready, and closing in the order the row says.
+//
+// A reader of this kind keeps its own place among characters that are already
+// in hand, so a mark never stops being usable, reset without a mark goes back
+// to the first character, and closing shuts every door at once.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAReadingRun109 {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep109(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** The characters a row names, written as their numbers split by commas. */
+static String TextOfTheRow109(
+    /* [in] */ const String& text)
+{
+    String out = String("");
+    Integer at = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        Integer figure = NumberInTheStep109(text.Substring(at, comma));
+        out += String::ValueOf((Char)figure);
+        at = comma + 1;
+    }
+    return out;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal109(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!IndexOutOfBoundsException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the reader the run has reached. */
+static AutoPtr<IReader> StepOfAReadingRun109(
+    /* [in] */ AutoPtr<IReader> cur,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Long skipped = 0;
+    Boolean said = false;
+
+    if (op.Equals("r")) {
+        ec = cur->Read(number);
+        answer = SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal109(ec);
+        return cur;
+    }
+    else if (op.Equals("rb")) {
+        Array<Char> buffer(NumberInTheStep109(rest));
+        ec = cur->Read(buffer, number);
+        if (FAILED(ec)) {
+            answer = NameOfTheRefusal109(ec);
+            return cur;
+        }
+        String saidIt = String::Format("%d:", number);
+        for (Integer i = 0;  (i < number) && (i < buffer.GetLength());  i++) {
+            saidIt += String::Format("%d,", (Integer)buffer[i]);
+        }
+        answer = saidIt;
+        return cur;
+    }
+    else if (op.Equals("sk")) {
+        ec = cur->Skip(NumberInTheStep109(rest), skipped);
+        answer = SUCCEEDED(ec) ? String::Format("%lld", skipped)
+                : NameOfTheRefusal109(ec);
+        return cur;
+    }
+    else if (op.Equals("rd")) {
+        ec = cur->IsReady(said);
+        answer = SUCCEEDED(ec) ? (said ? String("1") : String("0"))
+                : NameOfTheRefusal109(ec);
+        return cur;
+    }
+    else if (op.Equals("mk")) {
+        ec = cur->Mark(NumberInTheStep109(rest));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal109(ec);
+        return cur;
+    }
+    else if (op.Equals("rs")) {
+        ec = cur->Reset();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal109(ec);
+        return cur;
+    }
+    else if (op.Equals("c")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal109(ec);
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAReadingRun109(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+
+    Integer bar = all.IndexOf("|");
+    String body = all.Substring(0, bar);
+    String rest = all.Substring(bar + 1, all.GetLength());
+
+    AutoPtr<IReader> cur;
+    ECode ec = CStringReader::New(TextOfTheRow109(body), IID_IReader,
+            (IInterface**)&cur);
+    out += SUCCEEDED(ec) ? String("-") : NameOfTheRefusal109(ec);
+
+    Boolean firstAnswer = false;
+    Integer from = 0;
+    while (from <= rest.GetLength()) {
+        Integer semi = rest.IndexOf(";", from);
+        if (semi < 0) {
+            semi = rest.GetLength();
+        }
+        String step = rest.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAReadingRun109(cur, step, answer);
+
+        if (!firstAnswer) {
+            out += String("|");
+        }
+        out += answer;
+        firstAnswer = false;
+    }
+    return out;
+}
+
+static const AnsweredOfAReadingRun109 JAVA_ANSWERED_OF_A_READING_RUN109[] = {
+    { "97,98,99,100|r;r;r;r;r", "-|97|98|99|100|-1" },
+    { "97,98,99,100|rb:2;rb:2;rb:2", "-|2:97,98,|2:99,100,|-1:" },
+    { "97,98,99,100|rb:3;rb:3", "-|3:97,98,99,|1:100," },
+    { "97,98,99,100|sk:2;r;sk:5;r", "-|2|99|1|-1" },
+    { "97,98,99,100|sk:0;sk:-1;r", "-|0|0|97" },
+    { "97,98,99,100|sk:9;r", "-|4|-1" },
+    { "97,98,99,100|mk:0;r;r;rs;r", "-|-|97|98|-|97" },
+    { "97,98,99,100|rs;r", "-|-|97" },
+    { "97,98,99,100|r;rs;r", "-|97|-|97" },
+    { "97,98,99,100|r;r;mk:1;r;r;rs;r;r", "-|97|98|-|99|100|-|99|100" },
+    { "97,98,99,100|rd;r;rd;c;rd", "-|1|97|1|-|!IOException" },
+    { "97,98,99,100|c;r", "-|-|!IOException" },
+    { "97,98,99,100|c;c;rs", "-|-|-|!IOException" },
+    { "97,98,99,100|c;sk:1", "-|-|!IOException" },
+    { "|r;rb:2;rd;sk:1", "-|-1|-1:|1|0" },
+    { "97|r;r;rb:2", "-|97|-1|-1:" },
+    { "20013,25991,23383|r;r;rb:2", "-|20013|25991|1:23383," },
+    { "97,98,99,100|rb:0;rb:3;rb:3", "-|0:|3:97,98,99,|1:100," },
+    { "97,98,99,100|mk:9;r;r;r;r;r;rs", "-|-|97|98|99|100|-1|-" },
+    { "97,98,99,100|rb:4;rb:1;r", "-|4:97,98,99,100,|-1:|-1" },
+    { "97,98,99,100|mk:-1;r", "-|!IllegalArgumentException|97" },
+    { "97,98,99,100|mk:2;c;mk:1;rs", "-|-|-|!IOException|!IOException" },
+    { "97,98,99,100|r;c;sk:1;av", "-|97|-|!IOException|!RuntimeException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN109 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_READING_RUN109) / \
+               sizeof(JAVA_ANSWERED_OF_A_READING_RUN109[0])))
+
+TEST(ReaderTest, WhatJavaAnswersToEachOfTheseStringReaderRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN109;  i++) {
+        String got = AskOfAReadingRun109(
+                JAVA_ANSWERED_OF_A_READING_RUN109[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_READING_RUN109[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_READING_RUN109[i].spec;
+    }
+}
+

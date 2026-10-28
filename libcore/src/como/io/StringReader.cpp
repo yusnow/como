@@ -117,6 +117,8 @@ ECode StringReader::IsReady(
     /* [out] */ Boolean& ready)
 {
     AutoLock lock(mLock);
+    FAIL_RETURN(EnsureOpen());
+
     ready = (mStr.IsNull() == false);
     return NOERROR;
 }
@@ -132,6 +134,14 @@ ECode StringReader::Mark(
     /* [in] */ Integer readAheadLimit)
 {
     AutoLock lock(mLock);
+    FAIL_RETURN(EnsureOpen());
+    // The limit means nothing to a reader whose characters are all in
+    // hand, but a negative one is still not a limit, and java refuses it.
+    if (readAheadLimit < 0) {
+        Logger::E("StringReader", "Read limit is negative: %d", readAheadLimit);
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     mMark = mNext;
     return NOERROR;
 }
@@ -139,6 +149,10 @@ ECode StringReader::Mark(
 ECode StringReader::Reset()
 {
     AutoLock lock(mLock);
+    // Closing a reader shuts every door, and reading where it points is
+    // one of them.
+    FAIL_RETURN(EnsureOpen());
+
     mNext = mMark;
     return NOERROR;
 }
