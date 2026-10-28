@@ -905,3 +905,90 @@ TEST(ShortTest, WhatJavaAnswersOfEachShortAndOfEachText)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by decode, at the three narrow widths and
+// at the wide one, side by side.
+//
+// They are kept in one table because the branch between them is the point:
+// decode reads the text as a wide number first and then narrows, so "0xffff"
+// answers 65535 for a long, -1 for a short and -1 for a byte, while "0x10000"
+// is a number a short cannot hold and is refused.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it at the four widths. */
+struct AnsweredOfADecodedTextAtThreeWidths {
+    const char* text;
+    const char* shortAnswer;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal131(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+static const AnsweredOfADecodedTextAtThreeWidths JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS[] = {
+    { "0", "0" },
+    { "1", "1" },
+    { "-1", "-1" },
+    { "+1", "1" },
+    { "10", "10" },
+    { "010", "8" },
+    { "0x10", "16" },
+    { "0X10", "16" },
+    { "#10", "16" },
+    { "-0x10", "-16" },
+    { "+0x10", "16" },
+    { "0x", "!NumberFormatException" },
+    { "0b10", "!NumberFormatException" },
+    { "-010", "-8" },
+    { "+010", "8" },
+    { "0x1f", "31" },
+    { "#1F", "31" },
+    { "00", "0" },
+    { "0x0", "0" },
+    { " 0x10", "!NumberFormatException" },
+    { "0x10 ", "!NumberFormatException" },
+    { "0xg", "!NumberFormatException" },
+    { "-", "!NumberFormatException" },
+    { "+", "!NumberFormatException" },
+    { "0x7fffffff", "!NumberFormatException" },
+    { "0x80000000", "!NumberFormatException" },
+    { "077777777777", "!NumberFormatException" },
+    { "0xffffffff", "!NumberFormatException" },
+    { "0x7fff", "32767" },
+    { "0x8000", "!NumberFormatException" },
+    { "0177777", "!NumberFormatException" },
+    { "0x7f", "127" },
+    { "0x80", "128" },
+    { "0377", "255" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS) / \
+               sizeof(JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS[0])))
+
+TEST(ShortTest, WhatJavaAnswersOfEachTextReadByDecodeAtThreeWidths)
+{
+    AutoPtr<ShortStatic::Class> shorts = NewShort(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS;  i++) {
+        const AnsweredOfADecodedTextAtThreeWidths& row =
+                JAVA_ANSWERED_OF_A_DECODED_TEXT_AT_THREE_WIDTHS[i];
+
+        AutoPtr<IShort> narrow;
+        Short shortValue = 0;
+        ECode ec = shorts->Decode(String(row.text), narrow);
+        String got = (SUCCEEDED(ec) && (narrow != nullptr)
+                && SUCCEEDED(narrow->ShortValue(shortValue)))
+                ? String::Format("%d", (Integer)shortValue) : NameOfTheRefusal131(ec);
+
+        EXPECT_STREQ(row.shortAnswer, got.string()) << "the text: " << row.text;
+    }
+}
+
