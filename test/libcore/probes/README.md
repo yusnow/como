@@ -29,6 +29,7 @@ place is not.
 |---|---|---|---|---|
 | `core/double/D94.java` | a double box: the text, the bits, the four narrowings, and pairs of values taken together | `test/libcore/como/core/double` | 41 | `docs/libcore/android_tests_migration.md` §6.52 |
 | (same `D94.java`) | the same for a float box, printed as `S` rows | `test/libcore/como/core/float` | 32 | §6.52 |
+| `util/gregoriancalendar/GC118.java` | a run of settings and questions on one Gregorian calendar, pinned to Greenwich | `test/libcore/como/util/gregoriancalendar` | 18 | §6.75 |
 | `util/bitset/BS95.java` | a run of asks over one `BitSet` | `test/libcore/como/util/bitset` | 39 | §6.53 |
 | `io/pushbackinputstream/PB96.java` | a run over one `PushbackInputStream`: the room, the bytes underneath, then reads and pushes back | `test/libcore/como/io/pushbackinputstream` | 36 | §6.54 |
 | `io/datastream/DS97.java` | a run of reads over one `DataInputStream` | `test/libcore/como/io/datastream` | 33 | §6.55 |

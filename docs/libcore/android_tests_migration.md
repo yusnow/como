@@ -5036,6 +5036,39 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
 
 **一处偏离，只记不改**（§8 第 19 条）：零的 `stripTrailingZeros()`。
 
+### 6.75 GregorianCalendar 的十八段跑动与 java 逐条对照（2026-10-27，18 段）
+
+`testGregorianCalendar` 20 → 21 例。§6.72 把日历这一块列为「要先钉住时区」的，这一批
+先把时区钉死再问：真值机走 `new GregorianCalendar(TimeZone.getTimeZone("GMT"))`，本库走
+`CSimpleTimeZone::New(0, "UTC", …)` 再造日历 —— **两边都不看机器的默认时区**，所以这张表
+换台机器也一样。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/util/gregoriancalendar/GC118.java` → `gc118.txt`）。
+
+```
+t:<millis> 设时刻     l:0|1 严格 or 宽松    c 清空
+s:<字段>:<值> 设      a:<字段>:<n> 加       r:<字段>:<n> 滚
+m 读时刻             f 读十个字段（年月日时分秒毫秒、星期、年内第几天、年内第几周）
+```
+
+**18 段逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- 纪元 0 是 1970-01-01 星期四（`day_of_week` 5、`day_of_year` 1、`week_of_year` 10）；
+  `t:-1` 是 1969-12-31 23:59:59.999；
+- **宽松日历把 2000-02-29 收下、2000-02-30 顺延成 2000-03-01**；严格日历（`l:0`）下
+  `s:2:13` 要到**读时刻那一刻**才抛 `IllegalArgumentException` —— 设在字段时不抛；
+- `add(MONTH,1)` 跨年进位，`add(DATE,31)` 到 1970-02-01，`add(DAY_OF_YEAR,365)` 到 1971-01-01；
+- **`roll(MONTH,13)` 不进位**（停在 1970 年内）—— 这是 roll 与 add 的分野；
+- 清空之后只设年份，其余字段落回 1970-01-01 00:00:00 的默认。
+
+变异 3 组转红（`/home/xilong/tmp/mut_118.py`、`mut_118d.py`）：`SetLenient` 恒真、
+读时刻 +1、不先算时间就直接交 `mTime`。**另两组查清是等价变异**：把 `Calendar::Roll(field,
+true)` 换成 `Add` —— GregorianCalendar 自己重写了 `Roll(field, amount)`，走的不是那一条；
+把清空后的两个「已设」标记置真 —— 字段都是 0 且 `mIsTimeSet` 已假，算出来一样。
+
+**一处写探针时自己的坑**（值得记）：最初有三行以「现在」为起点（`f;m`、只设年月日的两行），
+真值两次跑出来不同 —— 时刻里的时分秒跟着机器时钟走。改法是每行先用 `t:0` 或 `c` 把时刻
+钉住。**凡表里出现「现在」，它就不是表。**
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
