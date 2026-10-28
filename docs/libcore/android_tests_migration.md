@@ -4456,6 +4456,32 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 变异 6 组全部转红（`/home/xilong/tmp/mut_99.py`）：缓冲格数不查正负、单字节写的边界
 用 `>`、正好一块的不直通、`FlushBuffer` 空转、`Flush` 不先推、`Close` 不先 flush。
 
+### 6.58 Integer 的整个静态面与 java 逐条对照（2026-10-27，24 个值 + 33 条文本）
+
+`testInteger` 27 → 28 例。原有 27 例各问一面（有的已经按 JDK 对过几行），但没有一张把
+「一个值在整个静态面上」问全的表。这一批问两族，真值机是本机 JDK 17
+（探针已收进仓库：`test/libcore/probes/core/integer/IN100.java` → `in100.txt`）。
+
+```
+24 个值 × 26 列   十进制 / 二进制 / 八进制 / 十六进制   按无符号读（十、十六、toUnsignedLong）
+                  bitCount / highestOneBit / lowestOneBit / 前导零 / 尾随零 / signum
+                  reverse / reverseBytes / rotateLeft(4) / rotateRight(4) / 与零比 / hashCode
+                  装箱的 byte / short / int / long 四个窄化，装箱哈希，装箱的 float / double 位
+33 条文本 × 2 列  parseInt(text) 与 parseInt(text, radix)
+```
+
+**57 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- 负数的四种写法都按位来（-1 的十六进制是 `ffffffff`），无符号读法是 `4294967295`；
+- `highestOneBit(0)` 与 `lowestOneBit(0)` 都答 0，`numberOfLeadingZeros(0)` 答 32；
+- `rotateLeft(v,4)` 与 `rotateRight(v,4)` 互逆（`-2` 左右转各答 2147483647 与 -17），
+  而 `reverse` 与 `reverseBytes` 毫不相干（`-2` 答 2147483647 与 -16777217）；
+- `parseInt(" 1")`、`parseInt("1 ")` 都是 `NumberFormatException`（去空白是调用方的事），
+  `parseInt("0x10")` 在十进制下拒绝，`parseInt("0x10", 16)` 同样拒绝（`x` 不是数字）；
+- `parseInt("zzzzzz", 36)` 答 2176782335；`parseInt("7fffffff", 16)` 答 2147483647。
+
+变异 7 组全部转红（`/home/xilong/tmp/mut_100.py`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -4835,6 +4861,14 @@ n    底层流里现在有什么（按「几个:十六进制」答）
     `ClosedStreamRejectsFurtherWrites` 正是这么写的，所以**不改实现**：那张表的 25 行里
     删掉会露头的三行，另加一例 `AWriteAfterClosingIsRefusedHereThoughJavaTakesIt`
     断言本库的拒绝。要改的话得连那条既有用例与 CDL 的契约文字一起改。
+
+14. **`toUnsignedString(i, radix)` 对界外进制：java 落回十进制，这一边拒绝（2026-10-27 查清，只记不改）**：
+    真值机实测 `Integer.toUnsignedString(-1, 0/1/37/-1)` 全都答 `4294967295`（java 的
+    `Long.toString(long, radix)` 对 `radix < 2 || radix > 36` 一律当十进制），**从不抛**。
+    本库答 `E_NUMBER_FORMAT_EXCEPTION`，而 `core2.cdl` 里这处契约定写作
+    「A radix outside MIN_RADIX to MAX_RADIX is refused with E_NUMBER_FORMAT_EXCEPTION」，
+    目录里的 `TestIntegerToUnsigned` 也正是这么断言的 —— 是**写进契约的选择**，不是漏改，
+    所以只记不改。要改的话得连 CDL 那句话与那条既有用例一起改。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 

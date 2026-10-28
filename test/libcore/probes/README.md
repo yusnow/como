@@ -33,6 +33,7 @@ place is not.
 | `io/pushbackinputstream/PB96.java` | a run over one `PushbackInputStream`: the room, the bytes underneath, then reads and pushes back | `test/libcore/como/io/pushbackinputstream` | 36 | §6.54 |
 | `io/datastream/DS97.java` | a run of reads over one `DataInputStream` | `test/libcore/como/io/datastream` | 33 | §6.55 |
 | `io/bufferedinputstream/BI98.java` | a run over one `BufferedInputStream`, mostly about when a mark stops being usable | `test/libcore/como/io/bufferedinputstream` | 30 | §6.56 |
+| `core/integer/IN100.java` | an int over the whole static face of `java.lang.Integer`, and texts read as ints | `test/libcore/como/core/integer` | 57 | §6.58 |
 | `io/bufferedoutputstream/BO99.java` | a run of writes through one `BufferedOutputStream`, and what has reached the stream underneath after each | `test/libcore/como/io/bufferedoutputstream` | 28 (25 in the table; see §8) | §6.57 |
 
 ## Running one
