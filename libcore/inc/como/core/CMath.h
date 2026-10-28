@@ -299,6 +299,16 @@ public:
         /* [in] */ Float start,
         /* [in] */ Double direction,
         /* [out] */ Float& result) override;
+
+    ECode Scalb(
+        /* [in] */ Double d,
+        /* [in] */ Integer scaleFactor,
+        /* [out] */ Double& result) override;
+
+    ECode Scalb(
+        /* [in] */ Float f,
+        /* [in] */ Integer scaleFactor,
+        /* [out] */ Float& result) override;
 };
 
 }  // namespace core

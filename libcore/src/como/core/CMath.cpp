@@ -566,5 +566,23 @@ ECode CMath::NextAfter(
     return NOERROR;
 }
 
+ECode CMath::Scalb(
+    /* [in] */ Double d,
+    /* [in] */ Integer scaleFactor,
+    /* [out] */ Double& result)
+{
+    result = Math::Scalb(d, scaleFactor);
+    return NOERROR;
+}
+
+ECode CMath::Scalb(
+    /* [in] */ Float f,
+    /* [in] */ Integer scaleFactor,
+    /* [out] */ Float& result)
+{
+    result = Math::Scalb(f, scaleFactor);
+    return NOERROR;
+}
+
 }  // namespace core
 }  // namespace como

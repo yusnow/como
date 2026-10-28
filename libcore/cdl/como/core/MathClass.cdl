@@ -612,6 +612,28 @@ interface Class
         [in] Float start,
         [in] Double direction,
         [out] Float& result);
+
+    /**
+     * Returns the first argument times 2 to the power of the second one,
+     * rounded as a single multiplication to a member of the double value
+     * set: the scale factor is clamped to +-2099 before it is used, the
+     * result being an infinity or a zero of the same sign when the value
+     * overflows or underflows. NaN and an infinity come back unchanged.
+     */
+    Scalb(
+        [in] Double d,
+        [in] Integer scaleFactor,
+        [out] Double& result);
+
+    /**
+     * The same for a float, clamped to +-278 and rounded to the float value
+     * set: the product is exact in a double, so the narrowing is the only
+     * rounding.
+     */
+    Scalb(
+        [in] Float f,
+        [in] Integer scaleFactor,
+        [out] Float& result);
 }
 
 } // namespace MathStatic

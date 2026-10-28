@@ -121,6 +121,10 @@ public:
         /* [in] */ Double d,
         /* [in] */ Integer scaleFactor);
 
+    static Float Scalb(
+        /* [in] */ Float f,
+        /* [in] */ Integer scaleFactor);
+
     static Boolean IsNaN(
         /* [in] */ Float f);
 

@@ -328,6 +328,26 @@ Double Math::Scalb(
     return d;
 }
 
+Float Math::Scalb(
+    /* [in] */ Float f,
+    /* [in] */ Integer scaleFactor)
+{
+    /*
+     * The same two-stage clamp as the double one, against the float edges:
+     * MAX_SCALE is 127 + 126 + 24 + 1, a power of two far enough out that
+     * every finite value either overflows or underflows.
+     *
+     * The product is worked out in a double and narrowed once at the end,
+     * which is the correctly rounded float answer: the scale factor stays
+     * within +-278, well inside the double exponent range, so the double
+     * product is exact and the cast is the only rounding.
+     */
+    Integer MAX_SCALE = FloatConsts::MAX_EXPONENT + -FloatConsts::MIN_EXPONENT +
+                        FloatConsts::SIGNIFICAND_WIDTH + 1;
+    scaleFactor = Math::Max(Math::Min(scaleFactor, MAX_SCALE), -MAX_SCALE);
+    return (Float)((Double)f * PowerOfTwoD(scaleFactor));
+}
+
 Double Math::PowerOfTwoD(
     /* [in] */ Integer n)
 {
