@@ -5360,6 +5360,50 @@ JLS 5.1.3 三条一起：**NaN → 0**、**越界饱和**到该种数的 MAX / M
 **这一节怎么用**：写新代码时先在这里查它属于哪一族；表里的每一格都能顺着节号走回
 那一批的探针与真值，不是转述。
 
+### 6.81 空实现的审计：一百二十一减到五十五，再减到「没有该改的」（2026-10-27）
+
+§5.44、§5.45 连着修了两处「java 有行为、本库只有一句 `return
+E_UNSUPPORTED_OPERATION_EXCEPTION;`」，于是这一批把这一类整个数一遍，看还有没有。
+
+```
+grep -rn "return E_UNSUPPORTED_OPERATION_EXCEPTION;" --include=*.cpp libcore/src | wc -l
+121
+```
+
+121 处里大部分不是「整个方法是桩」——有的是分支里的一行（例如 `IsSupported` 的一条路）。
+按「方法体只有这一句」筛，剩 **55 处**。逐一看过，**没有一处是该改的**，理由分三类：
+
+**一、java 自己也抛（忠实）**：
+
+| 位置 | java 的同一处 |
+|---|---|
+| `CharsetDecoder::IsCharsetDetected` / `GetDetectedCharset` | `UnsupportedOperationException`（实测本机 JDK 17 就是抛） |
+| `Calendar::GetWeekYear` / `SetWeekDate` / `GetWeeksInWeekYear`（基类） | 基类抛 `UnsupportedOperationException`；能答的是子类 |
+| `NumberFormat::GetRoundingMode` / `SetRoundingMode` / `GetCurrency` / `SetCurrency`（基类） | 基类同样抛；能答的是 `DecimalFormat` |
+| `AbstractList::Set/Add/Remove`、`AbstractCollection::Add`、`AbstractMap::Put`、`Arrays::Remove` | 抽象集合的默认实现就是抛 |
+| `Thread::Stop/Destroy/Suspend/Resume` | java 8 起同样抛 |
+| `ImmutableGregorianDate` 的十七个 `SetXxx`/`AddXxx` | 名字里就写着不可改，java 同样抛 |
+| `ByteBuffer::SetAccessible`、`File::ToURL` | 本库自加的口子，`como/net/IURL.cdl` 里写明没有 IURL 可交 |
+
+**二、具体类补上了（基类桩是对的）**：上文那三族都能在子类里答 ——
+`GregorianCalendar::GetWeekYear/SetWeekDate/GetWeeksInWeekYear` 都实现了（§6.75 那张表的
+`getWeekYear` 一行就是判据，1999-12-31 答 2000）；`DecimalFormat::GetRoundingMode/GetCurrency`
+都实现了（后者走到 `mSymbols->GetCurrency`）。
+
+**三、判定一个桩是不是缺陷的准绳**（这一批最值得留下的东西）：
+
+> **看 java 的同一个方法答不答得出值。** java 自己抛 `UnsupportedOperationException`，
+> 这一边答 `E_UNSUPPORTED_OPERATION_EXCEPTION` 就是**忠实**；java 答得出值，这一边还是桩，
+> 才是**缺陷**。
+
+按这条准绳回头看：§5.44 的 `StringUtils::ToString(str, charset)` 与 §5.45 的
+`ByteArrayOutputStream::toString(charset)` 之所以是缺陷，正是因为 **java 在同样的位置答得出
+值**（`new String(bytes, "utf-8")` 与 `baos.toString("utf-8")`）。那两处现在都修好了，
+各有一张/一条用例钉住。
+
+**所以这一批的结论是：这一类到此没有该改的了。** 实现侧若还有活，不在「空方法」上，而在
+**行为不完整**上 —— 那要靠新的真值表去找，正是前面三十多批在做的事。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
