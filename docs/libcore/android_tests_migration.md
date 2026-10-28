@@ -5069,6 +5069,36 @@ true)` 换成 `Add` —— GregorianCalendar 自己重写了 `Roll(field, amount
 真值两次跑出来不同 —— 时刻里的时分秒跟着机器时钟走。改法是每行先用 `t:0` 或 `c` 把时刻
 钉住。**凡表里出现「现在」，它就不是表。**
 
+### 6.76 Calendar 的字段上下限与周年（2026-10-27，29 行）
+
+`testCalendar` 37 → 38 例。§6.75 给了 GregorianCalendar 的跑动表，这一批问的是**一个字段
+到底能取什么**：六问一起问（最小值、最大值、最大者中的最小、最小者中的最大、此刻的实际
+最大与最小），因为分开问看不出它们的分野。日历同样钉在 Greenwich。真值机是本机 JDK 17
+（探针已收进仓库：`test/libcore/probes/util/calendar/CA119.java` → `ca119.txt`）。
+
+```
+22 行  某时刻 × 某字段 × 六问：ERA / YEAR / MONTH / DATE / DAY_OF_YEAR / DAY_OF_WEEK /
+       WEEK_OF_YEAR / AM_PM / HOUR_OF_DAY / MINUTE / SECOND / MILLISECOND /
+       DAY_OF_MONTH / DAY_OF_WEEK_IN_MONTH，时刻取纪元 0、2000-02（闰）、2001-02（平）、
+       1999-12-31、2100-01-01
+ 7 行  周年设定：firstDayOfWeek（周日/周一）× minimalDaysInFirstWeek（1/3/4），
+       问 WEEK_OF_YEAR、它的实际最大值、getWeekYear
+```
+
+**29 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- **闰年二月**：`getActualMaximum(MONTH)` 与 `getActualMaximum(DATE)` 是两件事 ——
+  2000-02 时前者答 1（月份从 0 数）、后者答 29；平年后者答 28；
+- **`getMaximum(DATE)` 恒答 31，而 `getLeastMaximum(DATE)` 答 28** —— 「最大」与
+  「最小者中的最大」不是一回事，这一对分开问才看得见；
+- `getActualMaximum(YEAR)` 答 292278994（公元上限），`getActualMinimum(YEAR)` 答 1；
+- 字段 17（`ZONE_OFFSET`）六问一律 `ArrayIndexOutOfBoundsException` —— 内部数组只到 16；
+  本库答 `E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION`，同义；
+- **周年可以跨年**：1999-12-31 在「周日起、第一周至少 3 天」下属于 **2000** 年的第 1 周，
+  `getWeekYear()` 答 2000，而 `get(YEAR)` 仍是 1999。
+
+变异 2 组全部转红（`/home/xilong/tmp/mut_119.py`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
