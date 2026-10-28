@@ -45,6 +45,7 @@ place is not.
 | `core/byte/BY103.java` | a byte over the whole static face of `java.lang.Byte`, and texts read as bytes | `test/libcore/como/core/byte` | 57 | §6.61 |
 | `core/short/SH102.java` | a short over the whole static face of `java.lang.Short`, and texts read as shorts | `test/libcore/como/core/short` | 57 | §6.60 |
 | `core/long/LN101.java` | a long over the whole static face of `java.lang.Long`, pairs read as unsigned, and texts read as longs | `test/libcore/como/core/long` | 67 | §6.59 |
+| `core/integer/IN129.java` | texts whose figures are not the ascii ones, read at three radixes | `test/libcore/como/core/integer` | 10 | §6.83 |
 | `core/integer/IN100.java` | an int over the whole static face of `java.lang.Integer`, and texts read as ints | `test/libcore/como/core/integer` | 57 | §6.58 |
 | `io/fileoutputstream/FO113.java` | a run of writes through one `java.io.FileOutputStream`, read back from outside the stream | `test/libcore/como/io/fileoutputstream` | 14 | §6.71 |
 | `io/fileinputstream/FI112.java` | a run of reads over one `java.io.FileInputStream`, the bytes being written into a file first | `test/libcore/como/io/fileinputstream` | 16 (15 in the table; see §8) | §6.70 |
