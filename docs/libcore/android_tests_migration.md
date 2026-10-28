@@ -1634,6 +1634,34 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.40 Short 的比较答的是符号，java 答的是差值（已修，2026-10-27）
+
+补 Short 那张真值表时撞出来的。`Short.compare` 在 java 里是
+
+```java
+public static int compare(short x, short y) { return x - y; }   // 差值本身
+```
+
+`Byte.compare` 与 `Character.compare` 同样；只有 `Integer.compare` 与 `Long.compare`
+才是 `(x < y) ? -1 : ((x == y) ? 0 : 1)`。本库四者一律 -1/0/1，于是
+
+```
+Short.compare((short)2, (short)0)      java 答 2      本库答 1
+Short.compare((short)-32768, (short)0) java 答 -32768 本库答 -1
+```
+
+把答案当**距离**用的调用方能看出来（`if (compare(a,b) > 5)` 之类）。
+
+改法：`CShort::Compare` 改成 `(Integer)value - (Integer)anotherValue`；
+`core/ShortClass.cdl` 那句「otherwise -1 or 1 to say which of them is the lesser」也一起改成
+「answer the difference itself: this - anotherValue」，并写明这不是 Integer/Long 的写法。
+
+**既有用例为什么一直绿**：`TestShortCompareAndHashCode` 只问了三对差为 ±1 的值
+（(1,2)、(2,1)、(2,2)），两种写法在那三对上同值。判据是这一批新加的那张 57 行真值表。
+
+`Byte.compare` 与 `Character.compare` 是同一个形状，**这一批没有改**（它们各自还没有表，
+改了没有判据）—— 记在 §8 第 15 条，等它们各自的批次带上表再改。
+
 ### 5.39 只读单子：问一个不存在的窗口答「办成了」，问它的走法一律被拒（已修，2026-10-26）
 
 `Collections.unmodifiableList(...)` 交出的那张单子上有两处，都与「把底下那个的回答丢了」同族：
@@ -4511,6 +4539,31 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 变异 7 组全部转红（`/home/xilong/tmp/mut_101.py`）：无符号除、余、比各自退回有符号、
 位数少算、左转丢高位、`reverse` 空转、无符号写法带上符号。
 
+### 6.60 Short 的整个静态面与 java 逐条对照（2026-10-27，24 个值 + 33 条文本）
+
+`testShort` 16 → 17 例，并修了 §5.40。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/core/short/SH102.java` → `sh102.txt`）。
+
+```
+24 个值 × 14 列   十进制 / 十六进制 / toUnsignedInt / toUnsignedLong / reverseBytes /
+                  compare / hashCode / 装箱的 byte、short、int、long 四个窄化 /
+                  装箱哈希 / 装箱的 float、double 位
+33 条文本 × 2 列  parseShort(text) 与 parseShort(text, radix)
+```
+
+**57 行改后逐条相同。** 钉住的 java 事实：
+
+- `Short.compare(2, 0)` 答 **2**、`Short.compare(-32768, 0)` 答 **-32768**（差值，不是符号）；
+- `toUnsignedInt((short)-1)` 答 65535、`toUnsignedLong` 同，而 `hashCode` 答 -1；
+- `reverseBytes((short)0x1234)` 答 13330（即 `0x3412`）；
+- `parseShort("65535")` 与 `parseShort("65535", 10)` 都是 `NumberFormatException`
+  —— 基数不改变宽度，装不下就是装不下；
+- `32768` 与 `-32769` 越界拒绝，`" 1"`、`"1 "` 也拒绝；
+- 装箱的 `byteValue` 是截低八位（`(byte)0xffff` 答 -1），不是饱和。
+
+变异 5 组全部转红；**一组是等价变异**：`static_cast<Byte>(mValue & 0xff)` 与
+`static_cast<Byte>(mValue)` 同值，因为强转到 Byte 本来就截低八位，那个掩码是空操作。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -4898,6 +4951,11 @@ n    底层流里现在有什么（按「几个:十六进制」答）
     「A radix outside MIN_RADIX to MAX_RADIX is refused with E_NUMBER_FORMAT_EXCEPTION」，
     目录里的 `TestIntegerToUnsigned` 也正是这么断言的 —— 是**写进契约的选择**，不是漏改，
     所以只记不改。要改的话得连 CDL 那句话与那条既有用例一起改。
+
+15. **`Byte.compare` 与 `Character.compare` 也是「答差值」，本库同样答 -1/0/1（2026-10-27 查清，待各自带表时改）**：
+    java 里这两个与 `Short.compare` 同一个写法（`return x - y`），本库与 Short 修改前一样
+    答符号。Short 已在 §5.40 改掉（有 57 行真值表作判据）；这两个目录还没有表，**先不改**，
+    等 `core/byte` 与 `core/character` 各自那一批带上表再动，免得改了没有判据。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
