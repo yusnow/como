@@ -1227,6 +1227,7 @@ int main(int argc, char **argv)
     return RUN_ALL_TESTS();
 }
 
+
 //-------------------------------------------------------------------------
 // What java answers to a run of reads over one DataInputStream: the bytes of
 // the stream underneath, and then the reads in the order the row says. The
@@ -1509,6 +1510,9 @@ static const AnsweredOfAReadingRun JAVA_ANSWERED_OF_A_READING_RUN[] = {
     { "00,00,00,01|i;i", "1|!EOFException" },
     { "80,00,00,00|i;f", "-2147483648|!EOFException" },
     { "00,05,61,00,00|utf;b;b", "!EOFException|!EOFException|!EOFException" },
+    { "01,02,03,04,05|fl:5;av;fl:1", "0102030405|0|!EOFException" },
+    { "00,03,61,62,63,00,03,61,62,63|utf;utf;av", "abc|abc|0" },
+    { "7f,ff,ff,ff|f;f;av", "2147483647|!EOFException|0" },
 };
 
 #define HOW_MANY_JAVA_ANSWERED_OF_A_READING_RUN \

@@ -1194,6 +1194,7 @@ int main(int argc, char **argv)
     return RUN_ALL_TESTS();
 }
 
+
 //-------------------------------------------------------------------------
 // What java answers to a run of asks over one BitSet. The row each run starts
 // from and the answers to its steps are the things java decides; the runs walk
@@ -1544,6 +1545,11 @@ static const AnsweredOfABitSetRun JAVA_ANSWERED_OF_A_BITSET_RUN[] = {
     { "n:1;s:64;size;card;len;ts", "-|-|128|1|65|{64}" },
     { "n;s:1000;size;len;card;nsb:0;tl", "-|-|1024|1001|1|1000|0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10000000000" },
     { "n;s:0-3;g:3;c:3;g:3;len;card", "-|-|0|-|0|3|3" },
+    { "n:128;s:0-127;size;len;card;tl;tlw:1", "-|-|128|127|127|ffffffffffffffff,7fffffffffffffff|7fffffffffffffff" },
+    { "n;s:0-64;tl;tlw:1;tb", "-|-|ffffffffffffffff|!ArrayIndexOutOfBoundsException|ffffffffffffffff" },
+    { "n;s:1000;s:999;size;len;card;nsb:990", "-|-|-|1024|1001|2|999" },
+    { "n;s:0-200;c:100-150;len;card;nsb:99;ncb:99", "-|-|-|200|150|99|100" },
+    { "n;s:0-63;f:0-63;len;size;card;ts", "-|-|-|0|64|0|{}" },
 };
 
 #define HOW_MANY_JAVA_ANSWERED_OF_A_BITSET_RUN \

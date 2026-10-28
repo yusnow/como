@@ -624,6 +624,7 @@ int main(int argc, char **argv)
     return RUN_ALL_TESTS();
 }
 
+
 //-------------------------------------------------------------------------
 // What java answers to a run of asks over one PushbackInputStream: the room
 // its pushback buffer has, the bytes of the stream underneath, and then the
@@ -914,6 +915,12 @@ static const AnsweredOfAPushbackRun JAVA_ANSWERED_OF_A_PUSHBACK_RUN[] = {
     { "4|61,62,63,64|uo:31,32,33,34:1:2;rb:4", "-|-|4:32336162" },
     { "2|61,62,63|sk:1;u:7a;sk:1;av;r", "-|1|-|1|2|98" },
     { "2|61,62,63|r;r;r;av;r;av", "-|97|98|99|0|-1|0" },
+    { "8|61,62,63,64,65|uv:41,42,43,44,45;r;r;r;r;r;r", "-|-|65|66|67|68|69|97" },
+    { "6|61,62,63|uo:31,32,33,34,35:2:2;uo:31,32,33,34:0:3;r;r;r;r;r", "-|-|-|49|50|51|51|52" },
+    { "4|61,62,63|uo:31,32,33,34:1:3;uo:35,36:0:2;rb:6", "-|-|!IOException|6:323334616263" },
+    { "8|61,62,63,64,65,66,67,68|uv:41,42,43,44,45,46,47,48;rb:10;av", "-|-|10:41424344454647486162|6" },
+    { "2|61,62,63|cl;av;r", "-|-|!IOException|!IOException" },
+    { "3|61,62,63|u:31;uv:32,33;r;r;r", "-|-|-|50|51|49" },
 };
 
 #define HOW_MANY_JAVA_ANSWERED_OF_A_PUSHBACK_RUN \
