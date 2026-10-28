@@ -6297,6 +6297,27 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
+0. **四个原子类的 `toString` 与 java 不一样（2026-10-28 查清，未改）**：
+   java 的 `AtomicIntegerArray`/`AtomicLongArray`/`AtomicReferenceArray` 与
+   `AtomicReference` 都重写了 `toString`，这一边四个 `ToString` 一个都没有，
+   走的是 `IObject` 那份（对象自身的表示）。java 打出来的是：
+
+   ```
+   new AtomicIntegerArray(new int[]{1,2,3})        -> "[1, 2, 3]"
+   new AtomicLongArray(new long[]{4,5})            -> "[4, 5]"
+   new AtomicReferenceArray<>(new Integer[]{6,7})  -> "[6, 7]"
+   new AtomicReference<>("hi")                     -> "hi"
+   new AtomicReference<>((Object)null)             -> "null"
+   new AtomicReference<>(new int[]{1,2})           -> "[I@73d16e93"   （数组不重写，就是对象表示）
+   ```
+
+   而 `AtomicMarkableReference`/`AtomicStampedReference` 在 java 里**没有**重写
+   （`AtomicMarkableReference@18b4aac2` 这种），所以那两个与这边一致，不要动。
+   改法很短（数组那一族照 `Arrays.toString` 的 `", "` 拼，`AtomicReference` 是
+   `String.valueOf(get())`），但它是四个新方法 + 四组文本断言，留作下一批；
+   `toString` 的文本一改就有人依赖，**要先确认没有别的用例比过这个字符串**。
+
+
 1. ~~**七个包装类的 `CompareTo` 对 null 答 `NOERROR` 且 `result = -1`**~~ ——
    **2026-10-24 已修**（九个类：七个包装类加上 `CChar` 与 `CString`；见 §5.30）。
    Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo`、`File::CompareTo`、
@@ -6551,9 +6572,9 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 **2026-10-28 第三轮（两个 adder 的 Number 面）**：release 树
 **236 二进制 / 234 passed / 0 failed / 2 skipped / 3529 例**（上一轮 3527，+2 即
-`testLongAdder` 6 → 7 与 `testDoubleAdder` 5 → 6）。单项目标两棵树各跑一遍：
-`testLongAdder` 7/7、`testDoubleAdder` 6/6，aubsan 下零报告。这一批改了公共 `.cdl`
-（`CLongAdder`/`CDoubleAdder` 各多服务一个 `INumber`），所以是**带构建**跑的全套。
+`testLongAdder` 6 → 7 与 `testDoubleAdder` 5 → 6）；aubsan 树整树重编之后
+**236 / 234 / 0 / 2 / 3534 例**。这一批改了公共 `.cdl`（`CLongAdder`/`CDoubleAdder`
+各多服务一个 `INumber`），所以是**带构建**跑的全套。
 
 **2026-10-28 第二轮（`scalb` 两个重载 + `AtomicBoolean` 的 22 条跑法）**：release 树
 **236 二进制 / 234 passed / 0 failed / 2 skipped / 3527 例**；aubsan 树同样
