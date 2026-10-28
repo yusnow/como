@@ -29,6 +29,7 @@ place is not.
 |---|---|---|---|---|
 | `core/double/D94.java` | a double box: the text, the bits, the four narrowings, and pairs of values taken together | `test/libcore/como/core/double` | 41 | `docs/libcore/android_tests_migration.md` §6.52 |
 | (same `D94.java`) | the same for a float box, printed as `S` rows | `test/libcore/como/core/float` | 32 | §6.52 |
+| `util/locale/LC121.java` | the codes and the English names of a few locales, and what an unknown tag answers | (none: see §6.78) | 31 | §6.78 |
 | `util/calendar/CA119.java` | the least and the greatest of each calendar field, and the weeks of a year, pinned to Greenwich | `test/libcore/como/util/calendar` | 29 | §6.76 |
 | `util/gregoriancalendar/GC118.java` | a run of settings and questions on one Gregorian calendar, pinned to Greenwich | `test/libcore/como/util/gregoriancalendar` | 18 | §6.75 |
 | `util/bitset/BS95.java` | a run of asks over one `BitSet` | `test/libcore/como/util/bitset` | 39 | §6.53 |

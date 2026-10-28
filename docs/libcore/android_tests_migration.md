@@ -5126,6 +5126,40 @@ true)` 换成 `Add` —— GregorianCalendar 自己重写了 `Roll(field, amount
 路径里没有；`duplicate` 与 `slice` 两行交回的是**另一条缓冲**，而这张表只问一条缓冲的
 四个数。这三处若要问，得各自再起一张表。
 
+### 6.78 ICU 那些类能不能进表：一次试水的结论（2026-10-27，结论是「不能照 JDK 建表」）
+
+§6.72 把 `simpledateformat`、`formatter`、`regex`、`locale`、`outputstreamwriter` 记为
+「走 ICU，先要确认真值机成立」。这一批就是去确认，代价很小，结论如下。
+
+**三套数据源，不是一套**：
+
+| 谁 | 用的数据 |
+|---|---|
+| 本机 JDK 17 | 自带的 CLDR 数据（与 ICU 库无关） |
+| 本库 | **系统 ICU 70**（`ldd libcore.so` → `libicuuc.so.70`、`libicui18n.so.70`、`libicudata.so.70`） |
+| Android 8（本库移植的那份） | ICU 58 上下 |
+
+所以「同一输入、两边不同」在这几个目录里**首先是数据版本不同，不是实现不同**。拿 JDK 的
+答案去判本库，红的是数据源，不是缺陷。
+
+**两处实证**（探针已收进仓库，`test/libcore/probes/util/locale/LC121.java` → `lc121.txt`）：
+
+1. `Locale.forLanguageTag("zz-ZZ").getISO3Language()` 在 JDK 17 答
+   `MissingResourceException` —— 语言表里没有 `zz`，取码就抛。这类「查表查不到」的回答
+   随数据版本变；
+2. 本库的 `ILocale` **根本没有 ISO3 取码的方法**（只有 `GetLanguage` / `GetCountry` /
+   `GetDisplayLanguage` / `GetDisplayCountry` / `GetDisplayVariant` / `ToLanguageTag`），
+   所以 JDK 那两个方法在这里连对应的问法都没有。
+
+**因此这三件事不做**：不给这几个目录照 JDK 建真值表；不把「显示名不同」当缺陷登记；
+不在这些目录上做变异验证（没有真值就没有判据）。**要真做，得先有「本库那一版 ICU 的
+java 底座」**——把 Android 8 的 `libcore/luni` 里那几个类连同 ICU 58 一起搭起来，成本远高于
+本轮的其它批次。这一条留在这里，供以后决定要不要付这个成本。
+
+**仍然可以做的**（与本条不冲突）：不经 ICU 的纯逻辑面 —— 例如正则的**语法错误位置**
+（`PatternSyntaxException` 的 index 只由解析器决定）、`SimpleDateFormat` 的**模式解析**
+（`applyPattern` 的接受与拒绝）。这两块与数据版本无关，若以后要做，从它们入手。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
