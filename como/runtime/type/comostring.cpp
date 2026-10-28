@@ -571,7 +571,7 @@ Integer String::CompareIgnoreCase(
     Integer mine = GetByteLength();
     Integer theirs = (Integer)strlen(string);
     Integer least = (mine < theirs) ? mine : theirs;
-    for (Integer i = 0; i < least; i++) {
+    for (Integer i = 0;  i < least;  i++) {
         Integer a = tolower((unsigned char)mString[i]);
         Integer b = tolower((unsigned char)string[i]);
         if (a != b) {
@@ -1205,7 +1205,7 @@ String String::ReplaceInternal(
     const char* end = mString + sourceSize;
 
     const char* index = nullptr;
-    for (const char* q = mString; (q + step) <= end; q++) {
+    for (const char* q = mString;  (q + step) <= end;  q++) {
         if (0 == memcmp(q, target, (size_t)step)) {
             index = q;
             break;
@@ -1230,7 +1230,7 @@ String String::ReplaceInternal(
 
         p = index + step;
         index = nullptr;
-        for (const char* q = p; (q + step) <= end; q++) {
+        for (const char* q = p;  (q + step) <= end;  q++) {
             if (0 == memcmp(q, target, (size_t)step)) {
                 index = q;
                 break;
