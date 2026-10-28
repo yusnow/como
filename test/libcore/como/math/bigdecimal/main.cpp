@@ -50,6 +50,7 @@ using como::math::IID_IMathContext;
 using como::math::IMathContext;
 using como::math::RoundingMode;
 using como::IObject;
+using como::IObject;
 
 void AssertPrecision(
     /* [in] */ Integer expectedPrecision,
@@ -4326,6 +4327,299 @@ TEST(BigDecimalTest, WhatJavaAnswersOfEachRoundingAndOfEachWriting)
     for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_ROUNDING_RUN;  i++) {
         const AnsweredOfARoundingRun& row = JAVA_ANSWERED_OF_A_ROUNDING_RUN[i];
         String got = AskOfARoundingRun116(row.kind, String(row.spec));
+        EXPECT_STREQ(row.answers, got.string())
+                << "the run: " << row.kind << " " << row.spec;
+    }
+}
+
+
+//-------------------------------------------------------------------------
+// What java answers of the powers of a BigDecimal, of the five exact
+// narrowings, of the whole part and the remainder of a division, of the
+// trailing figures taken off, of a move by powers of ten, and of its ulp.
+//
+// The exact narrowings are the interesting half: each of them answers only
+// when the number is a whole number that fits the kind, and refuses the same
+// number for one kind while taking it for a wider one.
+//-------------------------------------------------------------------------
+
+/** One way of asking and what java answered. */
+struct AnsweredOfAPowerRun {
+    const char* kind;
+    const char* spec;
+    const char* answers;
+};
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal117(
+    /* [in] */ ECode ec)
+{
+    if (ec == E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** A number made from its text. */
+static AutoPtr<IBigDecimal> MadeOfTheText117(
+    /* [in] */ const String& text,
+    /* [out] */ ECode& ec)
+{
+    AutoPtr<IBigDecimal> made;
+    ec = CBigDecimal::New(text, IID_IBigDecimal, (IInterface**)&made);
+    if (FAILED(ec)) {
+        return nullptr;
+    }
+    return made;
+}
+
+/** The printed form of a number. */
+static String Printed117(
+    /* [in] */ IBigDecimal* value)
+{
+    String said;
+    IObject::Probe(value)->ToString(said);
+    return said;
+}
+
+/** The number a text names, after the work the kind asks for. */
+static Integer NumberInTheSpec117(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** What java answers of one row. */
+static String AskOfAPowerRun117(
+    /* [in] */ const char* kind,
+    /* [in] */ const String& spec)
+{
+    ECode ec = NOERROR;
+    String said;
+
+    if (String(kind).Equals("P")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<IBigDecimal> made = MadeOfTheText117(spec.Substring(0, bar), ec);
+        Integer n = NumberInTheSpec117(
+                spec.Substring(bar + 1, spec.GetLength()));
+        if (made == nullptr) {
+            return NameOfTheRefusal117(ec);
+        }
+        AutoPtr<IBigDecimal> result;
+        ec = made->Pow(n, result);
+        return (SUCCEEDED(ec) && (result != nullptr)) ? Printed117(result.Get())
+                : NameOfTheRefusal117(ec);
+    }
+
+    if (String(kind).Equals("X")) {
+        AutoPtr<IBigDecimal> made = MadeOfTheText117(spec, ec);
+        if (made == nullptr) {
+            return NameOfTheRefusal117(ec);
+        }
+        std::vector<String> answers;
+        Byte small = 0;
+        Short shorter = 0;
+        Integer narrow = 0;
+        Long wide = 0;
+
+        ec = made->ByteValueExact(small);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)small)
+                : NameOfTheRefusal117(ec));
+        ec = made->ShortValueExact(shorter);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", (Integer)shorter)
+                : NameOfTheRefusal117(ec));
+        ec = made->IntegerValueExact(narrow);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", narrow)
+                : NameOfTheRefusal117(ec));
+        ec = made->LongValueExact(wide);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+                : NameOfTheRefusal117(ec));
+
+        return answers[0] + String("|") + answers[1] + String("|") + answers[2]
+                + String("|") + answers[3];
+    }
+
+    if (String(kind).Equals("I")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<IBigDecimal> one = MadeOfTheText117(spec.Substring(0, bar), ec);
+        AutoPtr<IBigDecimal> other = MadeOfTheText117(
+                spec.Substring(bar + 1, spec.GetLength()), ec);
+        if ((one == nullptr) || (other == nullptr)) {
+            return NameOfTheRefusal117(ec);
+        }
+        AutoPtr<IBigDecimal> whole;
+        AutoPtr<IBigDecimal> left;
+        String wholeText;
+        String leftText;
+        ec = one->DivideToIntegralValue(other, whole);
+        if (SUCCEEDED(ec) && (whole != nullptr)) {
+            wholeText = Printed117(whole.Get());
+        }
+        else {
+            wholeText = NameOfTheRefusal117(ec);
+        }
+        ec = one->Remainder(other, left);
+        if (SUCCEEDED(ec) && (left != nullptr)) {
+            leftText = Printed117(left.Get());
+        }
+        else {
+            leftText = NameOfTheRefusal117(ec);
+        }
+        return wholeText + String("|") + leftText;
+    }
+
+    if (String(kind).Equals("Z")) {
+        AutoPtr<IBigDecimal> made = MadeOfTheText117(spec, ec);
+        if (made == nullptr) {
+            return NameOfTheRefusal117(ec);
+        }
+        AutoPtr<IBigDecimal> trimmed;
+        ec = made->StripTrailingZeros(trimmed);
+        if (FAILED(ec) || (trimmed == nullptr)) {
+            return NameOfTheRefusal117(ec);
+        }
+        Integer scale = 0;
+        Integer precision = 0;
+        trimmed->Scale(scale);
+        trimmed->Precision(precision);
+        return Printed117(trimmed.Get()) + String::Format("|%d|%d", scale, precision);
+    }
+
+    if (String(kind).Equals("T")) {
+        Integer bar = spec.IndexOf("|");
+        AutoPtr<IBigDecimal> made = MadeOfTheText117(spec.Substring(0, bar), ec);
+        Integer n = NumberInTheSpec117(
+                spec.Substring(bar + 1, spec.GetLength()));
+        if (made == nullptr) {
+            return NameOfTheRefusal117(ec);
+        }
+        AutoPtr<IBigDecimal> result;
+        ec = made->ScaleByPowerOfTen(n, result);
+        return (SUCCEEDED(ec) && (result != nullptr)) ? Printed117(result.Get())
+                : NameOfTheRefusal117(ec);
+    }
+
+    if (String(kind).Equals("U")) {
+        AutoPtr<IBigDecimal> made = MadeOfTheText117(spec, ec);
+        if (made == nullptr) {
+            return NameOfTheRefusal117(ec);
+        }
+        AutoPtr<IBigDecimal> result;
+        ec = made->Ulp(result);
+        return (SUCCEEDED(ec) && (result != nullptr)) ? Printed117(result.Get())
+                : NameOfTheRefusal117(ec);
+    }
+
+    return String("!RuntimeException");
+}
+
+static const AnsweredOfAPowerRun JAVA_ANSWERED_OF_A_POWER_RUN[] = {
+    { "P", "2|0", "1" },
+    { "P", "2|1", "2" },
+    { "P", "2|10", "1024" },
+    { "P", "-2|3", "-8" },
+    { "P", "-2|2", "4" },
+    { "P", "0|0", "1" },
+    { "P", "0|3", "0" },
+    { "P", "0|-1", "!ArithmeticException" },
+    { "P", "2|-1", "!ArithmeticException" },
+    { "P", "1.5|3", "3.375" },
+    { "P", "-1.5|2", "2.25" },
+    { "P", "10|5", "100000" },
+    { "P", "1|100", "1" },
+    { "P", "0.1|2", "0.01" },
+    { "X", "0", "0|0|0|0" },
+    { "X", "1", "1|1|1|1" },
+    { "X", "-1", "-1|-1|-1|-1" },
+    { "X", "127", "127|127|127|127" },
+    { "X", "128", "!ArithmeticException|128|128|128" },
+    { "X", "-128", "-128|-128|-128|-128" },
+    { "X", "-129", "!ArithmeticException|-129|-129|-129" },
+    { "X", "32767", "!ArithmeticException|32767|32767|32767" },
+    { "X", "32768", "!ArithmeticException|!ArithmeticException|32768|32768" },
+    { "X", "2147483647", "!ArithmeticException|!ArithmeticException|2147483647|2147483647" },
+    { "X", "2147483648", "!ArithmeticException|!ArithmeticException|!ArithmeticException|2147483648" },
+    { "X", "9223372036854775807", "!ArithmeticException|!ArithmeticException|!ArithmeticException|9223372036854775807" },
+    { "X", "1.0", "1|1|1|1" },
+    { "X", "1.5", "!ArithmeticException|!ArithmeticException|!ArithmeticException|!ArithmeticException" },
+    { "X", "1E+2", "100|100|100|100" },
+    { "X", "0.00", "0|0|0|0" },
+    { "I", "7|2", "3|1" },
+    { "I", "-7|2", "-3|-1" },
+    { "I", "7|-2", "-3|1" },
+    { "I", "-7|-2", "3|-1" },
+    { "I", "7.5|2", "3.0|1.5" },
+    { "I", "1|0.3", "3|0.1" },
+    { "I", "100|7", "14|2" },
+    { "I", "0|5", "0|0" },
+    { "I", "-1|3", "0|-1" },
+    { "I", "12345678901234567890|7", "1763668414462081127|1" },
+    { "Z", "1.00", "1|0|1" },
+    { "Z", "100", "1E+2|-2|1" },
+    { "Z", "1E+3", "1E+3|-3|1" },
+    { "Z", "0.10", "0.1|1|1" },
+    { "Z", "123.4500", "123.45|2|5" },
+    { "Z", "1000.000", "1E+3|-3|1" },
+    { "T", "1.23|3", "1.23E+3" },
+    { "T", "1.23|-3", "0.00123" },
+    { "T", "123|2", "1.23E+4" },
+    { "T", "0|5", "0E+5" },
+    { "T", "1E+5|-2", "1E+3" },
+    { "U", "1", "1" },
+    { "U", "1.0", "0.1" },
+    { "U", "0", "1" },
+    { "U", "-1", "1" },
+    { "U", "1E+5", "1E+5" },
+    { "U", "0.001", "0.001" },
+    { "U", "1.00", "0.01" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_POWER_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_POWER_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_POWER_RUN[0])))
+
+/**
+ * A zero that is trimmed: java answers BigDecimal.ZERO, so "0.000" comes back
+ * as "0" with the scale 0 and the precision 1. The source this library is a
+ * port of keeps the number exactly as it stands instead, and says why in a
+ * comment of its own ("Preserve RI compatibility, so BigDecimal.equals, which
+ * checks value and scale, continues to work"). The two rows that would show it
+ * are therefore left out of the table above and the choice is kept here; it is
+ * written up in the migration document.
+ */
+TEST(BigDecimalTest, AZeroKeepsWhatItStandsAsWhenTrimmedHere)
+{
+    AutoPtr<IBigDecimal> zero;
+    ASSERT_EQ(NOERROR, CBigDecimal::New(String("0.000"), IID_IBigDecimal,
+            (IInterface**)&zero));
+
+    AutoPtr<IBigDecimal> trimmed;
+    ASSERT_EQ(NOERROR, zero->StripTrailingZeros(trimmed));
+    ASSERT_NE(nullptr, trimmed.Get());
+
+    String said;
+    IObject::Probe(trimmed.Get())->ToString(said);
+    EXPECT_STREQ("0.000", said.string());
+
+    Integer scale = 0;
+    Integer precision = 0;
+    trimmed->Scale(scale);
+    trimmed->Precision(precision);
+    EXPECT_EQ(3, scale);
+    EXPECT_EQ(1, precision);
+}
+
+TEST(BigDecimalTest, WhatJavaAnswersOfEachPowerAndOfEachExactNarrowing)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_POWER_RUN;  i++) {
+        const AnsweredOfAPowerRun& row = JAVA_ANSWERED_OF_A_POWER_RUN[i];
+        String got = AskOfAPowerRun117(row.kind, String(row.spec));
         EXPECT_STREQ(row.answers, got.string())
                 << "the run: " << row.kind << " " << row.spec;
     }
