@@ -1438,3 +1438,92 @@ TEST(IntegerTest, WhatJavaAnswersOfEachIntAndOfEachText)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text whose figures are not the ascii ones.
+//
+// A figure is a figure whichever block of the standard it comes from: java
+// reads a text by asking, character by character, what figure that character
+// stands for in the radix at hand, and the answer does not care whether the
+// character was written in the latin block or the fullwidth one. What it does
+// care about is the difference between "a character with a numeric value" and
+// "a character that is a digit in this radix": the superscript two has a value
+// and is still not a digit.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it at three radixes. */
+struct AnsweredOfATextInOtherDigits {
+    const char* figures;
+    const char* answers;
+};
+
+/** The characters a row names, written as their figures split by commas. */
+static String TextOfTheRow129(
+    /* [in] */ const String& text)
+{
+    Array<Char> chars(16);
+    Integer count = 0;
+    Integer at = 0;
+    while ((at < text.GetLength()) && (count < chars.GetLength())) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        chars[count++] = (Char)strtol(text.Substring(at, comma).string(),
+                nullptr, 16);
+        at = comma + 1;
+    }
+    return String(chars, 0, count);
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal129(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return String("!NumberFormatException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+static const AnsweredOfATextInOtherDigits JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS[] = {
+    { "ff11,ff12,ff13", "123|291|1371" },
+    { "0661,0662,0663", "123|291|1371" },
+    { "0967,0968,0969", "123|291|1371" },
+    { "06f1,06f2,06f3", "123|291|1371" },
+    { "ff11", "1|1|1" },
+    { "00b2", "!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "ff0b,ff11", "!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "ff11,20,ff12", "!NumberFormatException|!NumberFormatException|!NumberFormatException" },
+    { "ff11,ff12", "12|18|38" },
+    { "0031,0662", "12|18|38" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS) / \
+               sizeof(JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS[0])))
+
+TEST(IntegerTest, WhatJavaAnswersOfEachTextWrittenInOtherDigits)
+{
+    const Integer radixes[] = {10, 16, 36};
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS;  i++) {
+        const AnsweredOfATextInOtherDigits& row =
+                JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS[i];
+        AutoPtr<IntegerStatic::Class> cls = IntegerStatic::Class::Probe(NewInteger(0));
+        String text = TextOfTheRow129(String(row.figures));
+
+        String got = String("");
+        for (Integer k = 0;  k < 3;  k++) {
+            Integer value = 0;
+            ECode ec = cls->ParseInt(text, radixes[k], value);
+            if (k > 0) {
+                got += String("|");
+            }
+            got += SUCCEEDED(ec) ? String::Format("%d", value)
+                    : NameOfTheRefusal129(ec);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.figures;
+    }
+}
+
