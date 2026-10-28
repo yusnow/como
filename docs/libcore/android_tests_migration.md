@@ -4862,6 +4862,43 @@ c 关掉            f flush
 变异 3 组全部转红（`/home/xilong/tmp/mut_110.py`）：`EnsureOpen` 恒真、`FlushBuffer` 不推
 下去、`newLine` 什么都不写。
 
+### 6.69 StringWriter 的二十段跑动与 java 逐条对照（2026-10-27，20 段）
+
+`testStringWriter` 9 → 10 例。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/stringwriter/SW111.java` → `sw111.txt`）。
+
+```
+c:hh 写一个字符   s:hh,hh 写一串   s:hh,hh:off:len 写一个窗口
+a:hh,hh 追加一串  a:hh,hh:s:e 追加一个窗口   ac:hh 追加一个字符   an 追加 null
+n 现在攒了什么（按「几个:编号,…」答）   f flush   cl 关掉
+```
+
+**20 段逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- 写的三条路与追加的三条路**落进同一个缓冲**，先后次序就是进来的次序；
+- `append(null)` 落下的是四个字母 `null`（不是什么都不落）；
+- **`close()` 什么都不做 —— 关掉之后照写**；`flush()` 也是空转（没有下游）。
+  这与 §6.68 的 BufferedWriter 正相反（那里关闭之后写是 `IOException`）；
+- 窗口越界是 `StringIndexOutOfBoundsException` —— 本库有专用码
+  `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION`，一开始我拿通用的 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
+  去对，误以为只是异名。
+
+**这一批先被我自己的探针卡住过一次，值得记下来。** 第一版把 `n` 步写成 `said[i]`，
+于是「中文」读回来是 `-28,-72`（那是「中」的 utf-8 头两个字节），我一度以为写入器把
+非 ASCII 弄坏了、并中止了这一批。最小复现（临时 gtest）给出的是：
+
+```
+String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
+                      s[0]=-28        s[1]=-72
+```
+
+**`String` 的 `GetLength()` 数的是字符，而 `operator[]` 索引的是 utf-8 字节** —— 两者
+只在纯 ASCII 文本上碰巧一致。改成 `GetChar(i)` 之后 20 段全绿，写入器本身没有问题。
+**凡是要逐字符看一个 `String` 的表，都必须用 `GetChar`；此前所有表都是 ASCII，从未踩到。**
+
+变异 3 组全部转红（`/home/xilong/tmp/mut_111.py`）：关闭答失败、读出来的永远是空串、
+写进去的文本被截成一半。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
