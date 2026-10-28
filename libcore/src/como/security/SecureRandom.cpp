@@ -66,7 +66,10 @@ ECode SecureRandom::GetDefaultPRNG(
 {
     String prng = GetPrngAlgorithm();
     if (prng.IsNull()) {
-        Logger::E("SecureRandom", "No SecureRandom implementation!");
+        // Not an error of this call: the caller is answered with
+        // E_ILLEGAL_STATE_EXCEPTION, and what is missing is the build's
+        // supplier of one - see docs/libcore/android_tests_migration.md §8.
+        Logger::W("SecureRandom", "No SecureRandom implementation!");
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     } else {
         AutoPtr<ISecureRandom> random;
@@ -131,7 +134,7 @@ ECode SecureRandom::GetInstance(
                                             algorithm, provider, &instance);
     if (FAILED(ec)) {
         if (provider.Equals("Crypto")) {
-            Logger::E("SecureRandom", "COMO no longer support the Crypto provider.");
+            Logger::W("SecureRandom", "COMO no longer support the Crypto provider.");
         }
         return ec;
     }
