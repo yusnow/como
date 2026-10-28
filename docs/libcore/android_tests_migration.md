@@ -4699,6 +4699,10 @@ c 关掉            f flush
 
 变异 6 组全部转红（`/home/xilong/tmp/mut_106.py`）。
 
+**一处更正的记录**：这一批测试那次提交（`ae080b70`）的信息里有一句
+「这一边 `s=与`StringUtils::ToString` 还是个桩」，`s=与` 三个字是笔误，应为
+「这一边的 `StringUtils::ToString` 还是个桩」。内容以本节为准。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
