@@ -1634,6 +1634,28 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.43 StringReader 关掉之后还有三扇门没关（已修，2026-10-27）
+
+补 StringReader 那张 23 段跑动的表时撞出来的。java 的 `StringReader` 在 `close()` 之后
+**每一扇门都关**：`read`、`ready`、`reset`、`mark`、`skip` 都先过 `ensureOpen()`，答
+`IOException("Stream closed")`。本库只有 `Read` 与 `Skip` 过了 `EnsureOpen()`：
+
+```
+c;rd      java !IOException     本库 0（说还没就绪）
+c;c;rs    java !IOException     本库 -（照样复位成功）
+c;mk:1    java !IOException     本库 -（照样记下标记）
+```
+
+**「关掉」这件事只要有一处漏了就等于没关**：调用方以为自己在问一条死流，却拿到答案。
+这一类缺陷在第六十六、六十七批（BufferedInputStream 关掉之后再写、FloatingDecimal 的例外值）
+已经各出现过一次，都是「自己人里有的查了、有的没查」。
+
+顺带一处：`mark(-1)` 在 java 里是 `IllegalArgumentException`（先看读者关没关，再看限额的
+正负），本库原来照收。两处一并补上：`IsReady`/`Reset`/`Mark` 各加 `FAIL_RETURN(EnsureOpen())`，
+`Mark` 再加负限额的拒绝。
+
+判据是这一批新加的 23 段表：改前三段红（`c;rd`、`c;c;rs`、`c;mk:1`），另加 `mk:-1;r` 一行。
+
 ### 5.42 MathContext 的 toString 把舍入模式印成数字（已修，2026-10-27）
 
 补 MathContext 那张 28 行表时撞出来的：凡是能造出来的行，第三列（`toString`）都不同。
@@ -4782,6 +4804,30 @@ c 关掉            f flush
 **一处偏离，只记不改**（§8 第 17 条）：窗口**起在字节之前**（`-1:2`）时 java 在造的时候
 什么都不看，第一次读才越到数组前面抛 `ArrayIndexOutOfBoundsException`；本库在造的时候就
 拒绝。那一行因此没有进表，另写一例 `AWindowBeforeTheBytesIsRefusedAtOnceHere` 钉住本库的选择。
+
+### 6.67 StringReader 的二十三段跑动与 java 逐条对照（2026-10-27，23 段）
+
+`testReader` 13 → 14 例，并修了 §5.43。这个目录原来只有四例问 StringReader，且各问一面；
+这一批问跑动。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/stringreader/SR109.java` → `sr109.txt`）。
+
+```
+<字符的编号，逗号分隔>|<步骤>   r 读一个   rb:n 读 n 个   sk:n 跳过
+                               rd 就绪     mk:n 标记       rs 复位    c 关掉
+```
+
+**23 段改后逐条相同。** 钉住的 java 事实：
+
+- 标记**永不失效**（字符都在手上），没有标记时 `reset` 落到第一个字符；读到尽头之后再
+  `reset` 照样回起点，`read` 再答 -1；
+- **`ready` 在正常读的时候恒答真** —— 字符都在手上，不用等；
+- `skip` 到头就停并答真跳过的个数，负数答 0；空串上读 -1、`ready` 仍答真；
+- 关掉之后 `read`、`ready`、`reset`、`mark`、`skip` **一律 IOException**，再关一次不报错；
+- `mark(-1)` 是 `IllegalArgumentException`，而 `mark(9)`（限额比剩下的还大）照收 ——
+  限额在这个类上没有意义，只有「负数不是限额」这一条要管。
+
+变异 4 组全部转红（`/home/xilong/tmp/mut_109.py`）：关掉之后照样「就绪」、照样复位、
+负限额照收、`skip` 越过末尾。
 
 ## 7. 尚未迁移的原因（按大类）
 
