@@ -5167,6 +5167,59 @@ java 底座」**——把 Android 8 的 `libcore/luni` 里那几个类连同 ICU
 模式两边都拒），但这个决定本身出自 ICU 的解析器，边缘情形随版本变 —— 与本条开头的理由同一个，
 所以也不建表。**`SimpleDateFormat` 的模式解析**是纯解析、不经 ICU 数据，仍可做，留给下一批。
 
+### 6.79 全表自检：二十六个探针、二十六张表、三处对不对得上（2026-10-27）
+
+这一批不开新表，做的是把事情对一遍：把仓库里二十六个 java 探针**逐个重新编译、重新跑**，
+把它们此刻印出的行数与读者在 README / 各节里被告知的行数比一遍，再看「探针 ↔ 表 ↔ 文档
+节号」这条链有没有断的。（脚本 `/home/xilong/tmp/audit_123.py`，跑法就是 javac + java，
+`TZ=UTC`。）
+
+| 探针 | 行数 | 表在哪 | 节 |
+|---|---|---|---|
+| `core/byte/BY103.java` | 57 | `test/libcore/como/core/byte` | §6.61 |
+| `core/character/CH104.java` | 40 | `core/character` | §6.62 |
+| `core/double/D94.java` | 74（double 41 + float 33） | `core/double`、`core/float` | §6.52 |
+| `core/integer/IN100.java` | 57 | `core/integer` | §6.58 |
+| `core/long/LN101.java` | 67 | `core/long` | §6.59 |
+| `core/math/MA105.java` | 43 | `core/math` | §6.63 |
+| `core/short/SH102.java` | 57 | `core/short` | §6.60 |
+| `io/bufferedinputstream/BI98.java` | 30 | `io/bufferedinputstream` | §6.56 |
+| `io/bufferedoutputstream/BO99.java` | 28 | `io/bufferedoutputstream` | §6.57 |
+| `io/bufferedwriter/BW110.java` | 21 | `io/bufferedwriter` | §6.68 |
+| `io/bytearrayinputstream/BAI108.java` | 26 | `io/bytearrayinputstream` | §6.66 |
+| `io/bytearrayoutputstream/BA106.java` | 28 | `io/bytearrayoutputstream` | §6.64 |
+| `io/datastream/DS97.java` | 33 | `io/datastream` | §6.55 |
+| `io/directbytebuffer/DB120.java` | 22 | `io/directbytebuffer` | §6.77 |
+| `io/fileinputstream/FI112.java` | 16 | `io/fileinputstream` | §6.70 |
+| `io/fileoutputstream/FO113.java` | 14 | `io/fileoutputstream` | §6.71 |
+| `io/pushbackinputstream/PB96.java` | 36 | `io/pushbackinputstream` | §6.54 |
+| `io/stringreader/SR109.java` | 23 | `io/reader` | §6.67 |
+| `io/stringwriter/SW111.java` | 20 | `io/stringwriter` | §6.69 |
+| `math/bigdecimal/BD116.java` | 71 | `math/bigdecimal` | §6.73 |
+| `math/bigdecimal/BD117.java` | 60 | `math/bigdecimal` | §6.74 |
+| `math/mathcontext/MC107.java` | 28 | `math/mathcontext` | §6.65 |
+| `util/bitset/BS95.java` | 39 | `util/bitset` | §6.53 |
+| `util/calendar/CA119.java` | 29 | `util/calendar` | §6.76 |
+| `util/gregoriancalendar/GC118.java` | 18 | `util/gregoriancalendar` | §6.75 |
+| `util/locale/LC121.java` | 31 | 不建表（§6.78） | §6.78 |
+
+**结果：二十六个探针全部编译通过、全部跑出预期形状；二十五处行数与记录一致，一处不一致，
+已修**：
+
+- `core/double/D94.java` 印 **74** 行，而 README 里写的是 41 —— 41 只是 double 那一半，
+  另 33 行（float 26 个值 + 7 对）喂的是 `core/float` 那张表（§6.52 的后半）。README 改成
+  「74（41 for double, 33 for float）」。
+
+**几点值得记的**：
+
+1. 探针与表之间有一条隐含约定：**探针印的行数 ≥ 表里的行数**，差额是那些「登记为偏离、
+   特意没有进表」的行（例如 `BO99` 28 印 / 25 进表，`BAI108` 26 / 25，`DB120` 22 / 19）。
+   这次自检没有让任何一张表的行数**超过**探针，说明没有凭空写进去的行；
+2. 每张表的文件里都留着它自己的**行数宏**（`HOW_MANY_...`），而用例断言的是逐行相等，
+   所以「表少一行」不会被静默放过；
+3. 自检脚本不进仓库（它只是把探针重跑一遍），但它跑出来的**行数表**进了 README 与本节的
+   对照表 —— 下次再跑，比这两个数就知道有没有漂。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
