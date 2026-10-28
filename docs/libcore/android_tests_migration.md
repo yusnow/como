@@ -1634,6 +1634,25 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.41 Byte 的比较也答差值（已修，2026-10-27）
+
+§5.40 把 Short 改掉时记下「`Byte.compare` 与 `Character.compare` 是同一个形状，但它们
+各自还没有表，先不改」。这一批给 Byte 配了表，于是带着判据把它一并改掉。
+
+改前对照是这一批最干净的一次：57 行里只有 24 个值那一段的**第 4 列**（compare）不同 ——
+
+```
+Byte.compare((byte)2, (byte)0)     java 答 2   本库答 1
+Byte.compare((byte)-2, (byte)0)    java 答 -2  本库答 -1
+Byte.compare((byte)-128, (byte)0)  java 答 -128 本库答 -1
+```
+
+改法同 Short：`CByte::Compare` 改成 `(Integer)value - (Integer)anotherValue`，
+`core/ByteClass.cdl` 里那句「otherwise -1 or 1」改成「answer the difference itself」。
+既有 `TestByteCompareAndHashCode` 只问差为 ±1 的对，改前改后都是绿的。
+
+`Character.compare` 仍在 §8 第 15 条里等着它自己那张表。
+
 ### 5.40 Short 的比较答的是符号，java 答的是差值（已修，2026-10-27）
 
 补 Short 那张真值表时撞出来的。`Short.compare` 在 java 里是
@@ -4564,6 +4583,29 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 变异 5 组全部转红；**一组是等价变异**：`static_cast<Byte>(mValue & 0xff)` 与
 `static_cast<Byte>(mValue)` 同值，因为强转到 Byte 本来就截低八位，那个掩码是空操作。
 
+### 6.61 Byte 的整个静态面与 java 逐条对照（2026-10-27，24 个值 + 33 条文本）
+
+`testByte` 17 → 18 例，并修了 §5.41。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/core/byte/BY103.java` → `by103.txt`）。
+
+```
+24 个值 × 12 列   十进制 / toUnsignedInt / toUnsignedLong / compare / hashCode /
+                  装箱的 byte、short、int、long 四个窄化 / 装箱哈希 / 装箱的 float、double 位
+33 条文本 × 2 列  parseByte(text) 与 parseByte(text, radix)
+```
+
+**57 行改后逐条相同。** 钉住的 java 事实：
+
+- `toUnsignedInt((byte)-1)` 答 255、`toUnsignedLong` 同，而 `hashCode` 答 -1；
+- `Byte.compare(-128, 0)` 答 **-128**（差值，不是符号）；
+- `parseByte("255")` 与 `parseByte("255", 10)` 都是 `NumberFormatException` ——
+  基数不改变宽度；
+- `128` 与 `-129` 越界拒绝，`" 1"`、`"1 "` 也拒绝；`"+127"` 收下；
+- 装箱的 `byteValue` 就是原值（八位的那一种），`shortValue`/`intValue`/`longValue`
+  都按符号延伸。
+
+变异 4 组全部转红（`/home/xilong/tmp/mut_103.py`）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -4952,10 +4994,10 @@ n    底层流里现在有什么（按「几个:十六进制」答）
     目录里的 `TestIntegerToUnsigned` 也正是这么断言的 —— 是**写进契约的选择**，不是漏改，
     所以只记不改。要改的话得连 CDL 那句话与那条既有用例一起改。
 
-15. **`Byte.compare` 与 `Character.compare` 也是「答差值」，本库同样答 -1/0/1（2026-10-27 查清，待各自带表时改）**：
-    java 里这两个与 `Short.compare` 同一个写法（`return x - y`），本库与 Short 修改前一样
-    答符号。Short 已在 §5.40 改掉（有 57 行真值表作判据）；这两个目录还没有表，**先不改**，
-    等 `core/byte` 与 `core/character` 各自那一批带上表再动，免得改了没有判据。
+15. ~~**`Byte.compare` 与 `Character.compare` 也是「答差值」**~~ —— **Byte 已改（§5.41），
+    `Character.compare` 仍未改**：java 里这三个与 `Short.compare` 同一个写法
+    （`return x - y`），本库原来一律答 -1/0/1。Short 见 §5.40、Byte 见 §5.41，都是用新配的
+    57 行真值表作判据改的；`core/character` 还没有表，等它那一批带上表再动。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
