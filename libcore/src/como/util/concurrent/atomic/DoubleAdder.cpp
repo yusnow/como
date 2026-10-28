@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/StringUtils.h"
 #include "como/util/concurrent/atomic/DoubleAdder.h"
 
 #include <thread>
@@ -23,6 +24,9 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
+using como::core::IID_INumber;
+using como::core::StringUtils;
+
 /**
  * The most slots there ever are: java does not set a number either, and there
  * is nothing to be gained by more slots than there are threads to keep them
@@ -30,7 +34,7 @@ namespace atomic {
  */
 static const Integer DOUBLEADDER_MOST_SLOTS = 64;
 
-COMO_INTERFACE_IMPL_1(DoubleAdder, SyncObject, IDoubleAdder);
+COMO_INTERFACE_IMPL_2(DoubleAdder, SyncObject, IDoubleAdder, INumber);
 
 ECode DoubleAdder::Constructor()
 {
@@ -148,6 +152,110 @@ ECode DoubleAdder::IsZero(
     Double total = 0.0;
     Sum(total);
     zero = (0.0 == total);
+    return NOERROR;
+}
+
+
+/**
+ * java's double to int: towards zero, and a number that does not fit answers
+ * the end of the type instead of wrapping - which is the opposite of what a C
+ * cast does, and one of those is not a thing this may ask the machine for.
+ */
+static Integer IntegerOfADouble(
+    /* [in] */ Double value)
+{
+    if (value != value) {
+        return 0;
+    }
+    if (value >= 2147483647.0) {
+        return (Integer)0x7fffffff;
+    }
+    if (value <= -2147483648.0) {
+        return (Integer)0x80000000;
+    }
+    return (Integer)value;
+}
+
+/** The same for a long, whose ends java answers the same way. */
+static Long LongOfADouble(
+    /* [in] */ Double value)
+{
+    if (value != value) {
+        return 0;
+    }
+    if (value >= 9223372036854775807.0) {
+        return (Long)0x7fffffffffffffffll;
+    }
+    if (value <= -9223372036854775808.0) {
+        return (Long)0x8000000000000000ll;
+    }
+    return (Long)value;
+}
+
+/*
+ * java's DoubleAdder is a Number: the six conversions narrow the total, and
+ * toString answers it as String.valueOf would. The two whole-number ones go
+ * through the saturating double-to-int of java rather than a C cast, and the
+ * two short ones narrow that int again - which is why 300.0 reads as 44 for a
+ * byte and 1.0E10 as -1 (2147483647 narrowed, not 1.0E10).
+ */
+ECode DoubleAdder::ToString(
+    /* [out] */ String& desc)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    desc = StringUtils::ToString(sum);
+    return NOERROR;
+}
+
+ECode DoubleAdder::IntegerValue(
+    /* [out] */ Integer& value)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    value = IntegerOfADouble(sum);
+    return NOERROR;
+}
+
+ECode DoubleAdder::LongValue(
+    /* [out] */ Long& value)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    value = LongOfADouble(sum);
+    return NOERROR;
+}
+
+ECode DoubleAdder::FloatValue(
+    /* [out] */ Float& value)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    value = (Float)sum;
+    return NOERROR;
+}
+
+ECode DoubleAdder::DoubleValue(
+    /* [out] */ Double& value)
+{
+    return Sum(value);
+}
+
+ECode DoubleAdder::ByteValue(
+    /* [out] */ Byte& value)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    value = (Byte)IntegerOfADouble(sum);
+    return NOERROR;
+}
+
+ECode DoubleAdder::ShortValue(
+    /* [out] */ Short& value)
+{
+    Double sum = 0.0;
+    FAIL_RETURN(Sum(sum));
+    value = (Short)IntegerOfADouble(sum);
     return NOERROR;
 }
 

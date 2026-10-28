@@ -13,10 +13,17 @@
 #include "como.util.concurrent.atomic.CDoubleAdder.h"
 #include "como.util.concurrent.atomic.IDoubleAdder.h"
 #include <como/core/Math.h>
+#include "como.core.INumber.h"
+#include <como/core/Math.h>
 #include <comosp.h>
 #include <test/gtest.h>
 
 using namespace como;
+using como::core::INumber;
+#include <cmath>
+using como::core::Math;
+using como::IObject;
+#include <cstdlib>
 using como::core::IID_IThread;
 using como::core::Thread;
 using como::util::concurrent::CCyclicBarrier;
@@ -336,4 +343,92 @@ ECode Main(Array<String>& args)
     testing::InitGoogleTest(args);
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
+}
+
+/*--------------------------------------------------------------------------
+ * The face java's DoubleAdder has besides the total: it is a Number.
+ *
+ * java's DoubleAdder extends Number, so the six conversions and toString are
+ * part of what it promises, and none of them was here. Two of them are not a
+ * C cast: java's double to int goes towards zero but **saturates** instead of
+ * wrapping, a NaN answers 0, and the two short ones narrow that int again -
+ * which is why 300.0 reads as 44 for a byte, and 1.0E10 as -1.
+ *
+ * The rows are java's own answers (probes over the JDK, DA2 and DB), with the
+ * two floating ones compared as bits.
+ *------------------------------------------------------------------------*/
+
+struct ATotalOfDoublesAsANumber {
+    Double mTotal;
+    Integer mAsInteger;
+    Long mAsLong;
+    const char* mAsFloat;
+    const char* mAsDouble;
+    Integer mAsByte;
+    Integer mAsShort;
+    const char* mAsText;
+};
+
+static const ATotalOfDoublesAsANumber A_TOTAL_OF_DOUBLES_AS_A_NUMBER[] = {
+    { 0.0, 0, 0, "00000000", "0000000000000000", 0, 0, "0.0" },
+    { 1.5, 1, 1, "3fc00000", "3ff8000000000000", 1, 1, "1.5" },
+    { -2.75, -2, -2, "c0300000", "c006000000000000", -2, -2, "-2.75" },
+    { 300.0, 300, 300, "43960000", "4072c00000000000", 44, 300, "300.0" },
+    { 2147483648.0, 2147483647, (Long)2147483648ll, "4f000000", "41e0000000000000", -1, -1, "2.147483648E9" },
+    { 1.0e10, 2147483647, (Long)10000000000ll, "501502f9", "4202a05f20000000", -1, -1, "1.0E10" },
+    { -1.0e10, (Integer)0x80000000, (Long)-10000000000ll, "d01502f9", "c202a05f20000000", 0, 0, "-1.0E10" },
+    { 1.0 / 0.0, 2147483647, (Long)0x7fffffffffffffffll, "7f800000", "7ff0000000000000", -1, -1, "Infinity" },
+    { -1.0 / 0.0, (Integer)0x80000000, (Long)0x8000000000000000ll, "ff800000", "fff0000000000000", 0, 0, "-Infinity" },
+    /* NAN, not 0.0 / 0.0: the machine makes that one a negative NaN. */
+    { (Double)NAN, 0, 0, "7fc00000", "7ff8000000000000", 0, 0, "NaN" },
+};
+
+#define HOW_MANY_A_TOTAL_OF_DOUBLES_AS_A_NUMBER \
+    ((Integer)(sizeof(A_TOTAL_OF_DOUBLES_AS_A_NUMBER) / \
+               sizeof(A_TOTAL_OF_DOUBLES_AS_A_NUMBER[0])))
+
+TEST(DoubleAdderTest, WhatJavaAnswersOfTheTotalAsANumber)
+{
+    for (Integer i = 0;  i < HOW_MANY_A_TOTAL_OF_DOUBLES_AS_A_NUMBER;  i++) {
+        const ATotalOfDoublesAsANumber& row = A_TOTAL_OF_DOUBLES_AS_A_NUMBER[i];
+        AutoPtr<IDoubleAdder> adder = NewAdder();
+        ASSERT_TRUE(nullptr != adder.Get());
+        EXPECT_EQ(NOERROR, adder->Add(row.mTotal));
+
+        AutoPtr<INumber> number = INumber::Probe(adder.Get());
+        ASSERT_TRUE(nullptr != number.Get())
+                << "a DoubleAdder is a Number in java, and was not one here";
+
+        Integer asInteger = 0;
+        EXPECT_EQ(NOERROR, number->IntegerValue(asInteger)) << row.mTotal;
+        EXPECT_EQ(row.mAsInteger, asInteger) << row.mTotal;
+
+        Long asLong = 0;
+        EXPECT_EQ(NOERROR, number->LongValue(asLong)) << row.mTotal;
+        EXPECT_EQ(row.mAsLong, asLong) << row.mTotal;
+
+        Float asFloat = 0.0f;
+        EXPECT_EQ(NOERROR, number->FloatValue(asFloat)) << row.mTotal;
+        EXPECT_EQ((Integer)strtoul(row.mAsFloat, nullptr, 16),
+                Math::FloatToRawIntegerBits(asFloat)) << row.mTotal;
+
+        Double asDouble = 0.0;
+        EXPECT_EQ(NOERROR, number->DoubleValue(asDouble)) << row.mTotal;
+        EXPECT_EQ((Long)strtoull(row.mAsDouble, nullptr, 16),
+                Math::DoubleToRawLongBits(asDouble)) << row.mTotal;
+
+        Byte asByte = 0;
+        EXPECT_EQ(NOERROR, number->ByteValue(asByte)) << row.mTotal;
+        EXPECT_EQ((Byte)row.mAsByte, asByte) << row.mTotal;
+
+        Short asShort = 0;
+        EXPECT_EQ(NOERROR, number->ShortValue(asShort)) << row.mTotal;
+        EXPECT_EQ((Short)row.mAsShort, asShort) << row.mTotal;
+
+        AutoPtr<IObject> object = IObject::Probe(adder.Get());
+        ASSERT_TRUE(nullptr != object.Get());
+        String text;
+        EXPECT_EQ(NOERROR, object->ToString(text)) << row.mTotal;
+        EXPECT_STREQ(row.mAsText, text.string()) << row.mTotal;
+    }
 }

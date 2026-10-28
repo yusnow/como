@@ -25,10 +25,16 @@
 #include <como/core/Thread.h>
 #include "como.util.concurrent.atomic.CLongAdder.h"
 #include "como.util.concurrent.atomic.ILongAdder.h"
+#include "como.core.INumber.h"
+#include <como/core/Math.h>
 #include <comosp.h>
 #include <test/gtest.h>
 
 using namespace como;
+using como::core::INumber;
+using como::core::Math;
+using como::IObject;
+#include <cstdlib>
 using como::core::IID_IThread;
 using como::core::Thread;
 using como::util::concurrent::atomic::CLongAdder;
@@ -360,4 +366,85 @@ ECode Main(Array<String>& args)
     testing::InitGoogleTest(args);
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
+}
+
+/*--------------------------------------------------------------------------
+ * The face java's LongAdder has besides the total: it is a Number.
+ *
+ * java's LongAdder extends Number, so the six conversions and toString are
+ * part of what it promises, and none of them was here. What a C cast would
+ * answer is not what java answers in one place: a long too wide for an
+ * Integer narrows the way java's narrowing does - 2^32 reads as 0, and the
+ * largest long as -1 - which is the low 32 bits and not a saturation.
+ *
+ * The rows are java's own answers (a probe over the JDK, LV144), with the two
+ * floating ones compared as bits so that a -0.0 or a NaN payload would show.
+ *------------------------------------------------------------------------*/
+
+struct ATotalAsANumber {
+    Long mTotal;
+    Integer mAsInteger;
+    Long mAsLong;
+    const char* mAsFloat;
+    const char* mAsDouble;
+    Integer mAsByte;
+    Integer mAsShort;
+    const char* mAsText;
+};
+
+static const ATotalAsANumber A_TOTAL_AS_A_NUMBER[] = {
+    { 0, 0, 0, "00000000", "0000000000000000", 0, 0, "0" },
+    { 2147483647, 2147483647, 2147483647, "4f000000", "41dfffffffc00000", -1, -1, "2147483647" },
+    { -1, -1, -1, "bf800000", "bff0000000000000", -1, -1, "-1" },
+    { (Long)4294967296ll, 0, (Long)4294967296ll, "4f800000", "41f0000000000000", 0, 0, "4294967296" },
+    { (Long)0x7fffffffffffffffll, -1, (Long)0x7fffffffffffffffll, "5f000000", "43e0000000000000", -1, -1, "9223372036854775807" },
+};
+
+#define HOW_MANY_A_TOTAL_AS_A_NUMBER \
+    ((Integer)(sizeof(A_TOTAL_AS_A_NUMBER) / sizeof(A_TOTAL_AS_A_NUMBER[0])))
+
+TEST(LongAdderTest, WhatJavaAnswersOfTheTotalAsANumber)
+{
+    for (Integer i = 0;  i < HOW_MANY_A_TOTAL_AS_A_NUMBER;  i++) {
+        const ATotalAsANumber& row = A_TOTAL_AS_A_NUMBER[i];
+        AutoPtr<ILongAdder> adder = NewAdder();
+        ASSERT_TRUE(nullptr != adder.Get());
+        EXPECT_EQ(NOERROR, adder->Add(row.mTotal));
+
+        AutoPtr<INumber> number = INumber::Probe(adder.Get());
+        ASSERT_TRUE(nullptr != number.Get())
+                << "a LongAdder is a Number in java, and was not one here";
+
+        Integer asInteger = 0;
+        EXPECT_EQ(NOERROR, number->IntegerValue(asInteger)) << row.mTotal;
+        EXPECT_EQ(row.mAsInteger, asInteger) << row.mTotal;
+
+        Long asLong = 0;
+        EXPECT_EQ(NOERROR, number->LongValue(asLong)) << row.mTotal;
+        EXPECT_EQ(row.mAsLong, asLong) << row.mTotal;
+
+        Float asFloat = 0.0f;
+        EXPECT_EQ(NOERROR, number->FloatValue(asFloat)) << row.mTotal;
+        EXPECT_EQ((Integer)strtoul(row.mAsFloat, nullptr, 16),
+                Math::FloatToRawIntegerBits(asFloat)) << row.mTotal;
+
+        Double asDouble = 0.0;
+        EXPECT_EQ(NOERROR, number->DoubleValue(asDouble)) << row.mTotal;
+        EXPECT_EQ((Long)strtoull(row.mAsDouble, nullptr, 16),
+                Math::DoubleToRawLongBits(asDouble)) << row.mTotal;
+
+        Byte asByte = 0;
+        EXPECT_EQ(NOERROR, number->ByteValue(asByte)) << row.mTotal;
+        EXPECT_EQ((Byte)row.mAsByte, asByte) << row.mTotal;
+
+        Short asShort = 0;
+        EXPECT_EQ(NOERROR, number->ShortValue(asShort)) << row.mTotal;
+        EXPECT_EQ((Short)row.mAsShort, asShort) << row.mTotal;
+
+        AutoPtr<IObject> object = IObject::Probe(adder.Get());
+        ASSERT_TRUE(nullptr != object.Get());
+        String text;
+        EXPECT_EQ(NOERROR, object->ToString(text)) << row.mTotal;
+        EXPECT_STREQ(row.mAsText, text.string()) << row.mTotal;
+    }
 }

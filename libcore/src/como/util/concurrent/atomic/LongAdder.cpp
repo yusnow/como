@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/StringUtils.h"
 #include "como/util/concurrent/atomic/LongAdder.h"
 
 #include <thread>
@@ -23,6 +24,9 @@ namespace util {
 namespace concurrent {
 namespace atomic {
 
+using como::core::IID_INumber;
+using como::core::StringUtils;
+
 /**
  * The most slots there ever are: java does not set a number either, and
  * there is nothing to be gained by more slots than there are threads to
@@ -30,7 +34,7 @@ namespace atomic {
  */
 static const Integer LONGADDER_MOST_SLOTS = 64;
 
-COMO_INTERFACE_IMPL_1(LongAdder, SyncObject, ILongAdder);
+COMO_INTERFACE_IMPL_2(LongAdder, SyncObject, ILongAdder, INumber);
 
 ECode LongAdder::Constructor()
 {
@@ -143,6 +147,74 @@ ECode LongAdder::IsZero(
     zero = (0 == total);
     return NOERROR;
 }
+
+
+/*
+ * java's LongAdder is a Number as well: the six conversions answer the total
+ * narrowed the way a long is narrowed, and toString answers the total as
+ * String.valueOf would. None of them is a moment of its own - each brings the
+ * slots together, which is what Sum does.
+ */
+ECode LongAdder::ToString(
+    /* [out] */ String& desc)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    desc = StringUtils::ToString(sum);
+    return NOERROR;
+}
+
+ECode LongAdder::IntegerValue(
+    /* [out] */ Integer& value)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    value = (Integer)sum;
+    return NOERROR;
+}
+
+ECode LongAdder::LongValue(
+    /* [out] */ Long& value)
+{
+    return Sum(value);
+}
+
+ECode LongAdder::FloatValue(
+    /* [out] */ Float& value)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    value = (Float)sum;
+    return NOERROR;
+}
+
+ECode LongAdder::DoubleValue(
+    /* [out] */ Double& value)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    value = (Double)sum;
+    return NOERROR;
+}
+
+ECode LongAdder::ByteValue(
+    /* [out] */ Byte& value)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    value = (Byte)sum;
+    return NOERROR;
+}
+
+ECode LongAdder::ShortValue(
+    /* [out] */ Short& value)
+{
+    Long sum = 0;
+    FAIL_RETURN(Sum(sum));
+    value = (Short)sum;
+    return NOERROR;
+}
+
 
 }
 }

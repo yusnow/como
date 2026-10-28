@@ -17,10 +17,12 @@
 #ifndef COMO_UTIL_CONCURRENT_ATOMIC_DOUBLEADDER_H_
 #define COMO_UTIL_CONCURRENT_ATOMIC_DOUBLEADDER_H_
 
+#include "como.core.INumber.h"
 #include "como/core/SyncObject.h"
 #include "como.util.concurrent.atomic.IDoubleAdder.h"
 #include <atomic>
 
+using como::core::INumber;
 using como::core::SyncObject;
 
 namespace como {
@@ -47,6 +49,7 @@ namespace atomic {
 class COM_PUBLIC DoubleAdder
     : public SyncObject
     , public IDoubleAdder
+    , public INumber
 {
 public:
     COMO_INTERFACE_DECL();
@@ -68,6 +71,28 @@ public:
 
     ECode IsZero(
         /* [out] */ Boolean& zero) override;
+
+    /** The total as java's String.valueOf of it: what Sum answers, written out. */
+    ECode ToString(
+        /* [out] */ String& desc) override;
+
+    ECode ByteValue(
+        /* [out] */ Byte& value) override;
+
+    ECode DoubleValue(
+        /* [out] */ Double& value) override;
+
+    ECode FloatValue(
+        /* [out] */ Float& value) override;
+
+    ECode IntegerValue(
+        /* [out] */ Integer& value) override;
+
+    ECode LongValue(
+        /* [out] */ Long& value) override;
+
+    ECode ShortValue(
+        /* [out] */ Short& value) override;
 
 private:
     /**

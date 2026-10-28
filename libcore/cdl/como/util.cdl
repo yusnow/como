@@ -2431,6 +2431,7 @@ coclass CLongAdder
     Constructor();
 
     interface ILongAdder;
+    interface INumber;
 }
 
 /**
@@ -2495,6 +2496,7 @@ coclass CDoubleAdder
     Constructor();
 
     interface IDoubleAdder;
+    interface INumber;
 }
 
 
