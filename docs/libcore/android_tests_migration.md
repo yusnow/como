@@ -6350,6 +6350,34 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
+0-1. **`SecureRandom` 在这个树里根本构造不出来（2026-10-28 查清，未修）**：
+   `java.security.SecureRandom` 的整个类都在（`GetInstance` 三式、`GetProvider`、
+   `SetSeed` 两式、`GenerateSeed`、`NextBytes` 从 `Random` 继承），但**一次也造不出来**：
+   `SecureRandom::GetDefaultPRNG` 先问「有没有哪个 provider 提供一种叫 `CSecureRandom` 的
+   算法」（`GetPrngAlgorithm`），没有就答 `E_ILLEGAL_STATE_EXCEPTION`。而这个树里：
+
+   - `Providers::GetProviderList()` **一开始是空的**，没有任何地方注册默认 provider；
+   - 全树**没有一个 coclass 实现 `IProvider`/`IProviderService`**，也没有任何
+     `SecureRandomSpi` 的实现（`libcore/inc/como/security/SecureRandomSpi.h` 只有抽象基类，
+     `grep -rn "ISecureRandomSpi" libcore/src` 只命中基类本身）。
+
+   于是 `CSecureRandom::New()` 一律失败，java 里 `new SecureRandom()` 则永远成功（平台自带
+   一个 provider）。**这不是「实现写错了」，而是缺一整层**：要让它工作，至少要
+   (a) 一个 SPI 实现（`/dev/urandom`／`getrandom(2)`，或 Android 那个 SHA-1 的
+   `SHA1PRNG`），(b) 一个 `IProvider` 与它下面的 `IProviderService` coclass，
+   (c) 一处默认注册。那是功能开发，不是修 bug，所以**没有动**。
+
+   判据先落下来了：新建 `test/libcore/como/security/securerandom`（6 个用例，
+   `testSecureRandom`），把 java 的契约逐条写住 —— 同一个种子两次跑出同一串、另一个种子
+   跑出另一串、重新播种会从头开始、`GenerateSeed(n)` 就是 n 个字节、`NextBytes` 写满且两次
+   不同、作为 `Random` 的那些答案都在界内。**这六条今天全部 `GTEST_SKIP`**，跳过的原因写在
+   用例里，**有一个 provider 的那天它们自己就开始跑**（套件里这个二进制是「PASSED，0 例」）。
+
+   顺手改了一处日志级别：`SecureRandom.cpp` 里那两句 `Logger::E`（「没有实现」「不再支持
+   Crypto provider」）改成 `Logger::W` —— 这两种情况调用方都拿得到 ECode，
+   属于提示性信息，不该按错误日志打（与清单 §8.2 的同一个规矩）。
+
+
 0. ~~**四个原子类的 `toString` 与 java 不一样**~~ —— **2026-10-28 已修**（见 §6.101）：
    java 的 `AtomicIntegerArray`/`AtomicLongArray`/`AtomicReferenceArray` 与
    `AtomicReference` 都重写了 `toString`，这一边四个 `ToString` 一个都没有，
@@ -6620,6 +6648,11 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-28 第五轮（`SecureRandom` 的判据与缺的那一整层）**：release 全套
+**237 二进制**（新增 `testSecureRandom`）/ 235 passed / 0 failed / 2 skipped / 3533 例 ——
+新二进制是「PASSED，0 例」，六条用例全部 `GTEST_SKIP`（树里没有 SecureRandom 的供应商，
+见 §8 第 0-1 条）。aubsan 树同样编过、同样六条跳过、零 sanitizer 报告。
 
 **2026-10-28 第四轮（四个原子类的 `toString`）**：release 树
 **236 二进制 / 234 passed / 0 failed / 2 skipped / 3533 例**（上一轮 3529，+4）；
