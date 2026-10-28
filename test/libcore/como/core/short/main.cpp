@@ -1049,3 +1049,74 @@ TEST(ShortTest, WhatJavaAnswersOfEachTextReadByValueOf)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// The same texts in other digits, read at this width.
+//
+// The figures are figures whichever block they come from, and the width still
+// answers for what the text adds up to: five fullwidth figures read as
+// sixteen-base make 74565, which a short cannot hold.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it at two radixes. */
+struct AnsweredOfATextInOtherDigits139 {
+    const char* figures;
+    const char* atTen;
+    const char* atSixteen;
+};
+
+static const AnsweredOfATextInOtherDigits139
+        JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139[] = {
+    { "ff11,ff12,ff13", "123", "291" },
+    { "0661,0662,0663", "123", "291" },
+    { "0967,0968,0969", "123", "291" },
+    { "06f1,06f2,06f3", "123", "291" },
+    { "ff11", "1", "1" },
+    { "00b2", "!NumberFormatException", "!NumberFormatException" },
+    { "ff0b,ff11", "!NumberFormatException", "!NumberFormatException" },
+    { "ff11,20,ff12", "!NumberFormatException", "!NumberFormatException" },
+    { "ff11,ff12", "12", "18" },
+    { "0031,0662", "12", "18" },
+    { "ff11,ff12,ff13,ff14,ff15", "12345", "!NumberFormatException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139) / \
+               sizeof(JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139[0])))
+
+TEST(ShortTest, WhatJavaAnswersOfEachTextWrittenInOtherDigits)
+{
+    AutoPtr<ShortStatic::Class> cls = NewShort(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139;  i++) {
+        const AnsweredOfATextInOtherDigits139& row =
+                JAVA_ANSWERED_OF_A_TEXT_IN_OTHER_DIGITS_139[i];
+        Array<Char> chars(16);
+        Integer count = 0;
+        String spec(row.figures);
+        Integer at = 0;
+        while ((at < spec.GetLength()) && (count < chars.GetLength())) {
+            Integer comma = spec.IndexOf(",", at);
+            if (comma < 0) {
+                comma = spec.GetLength();
+            }
+            chars[count++] = (Char)strtol(spec.Substring(at, comma).string(), nullptr, 16);
+            at = comma + 1;
+        }
+        String text(chars, 0, count);
+
+        String got;
+        Short narrow = 0;
+        ECode ec = cls->ParseShort(text, 10, narrow);
+        got = SUCCEEDED(ec) ? String::Format("%d", (Integer)narrow)
+                : String("!NumberFormatException");
+        got += String("|");
+        ec = cls->ParseShort(text, 16, narrow);
+        got += SUCCEEDED(ec) ? String::Format("%d", (Integer)narrow)
+                : String("!NumberFormatException");
+
+        String expected = String(row.atTen) + String("|") + String(row.atSixteen);
+        EXPECT_STREQ(expected.string(), got.string()) << "the text: " << row.figures;
+    }
+}
+
