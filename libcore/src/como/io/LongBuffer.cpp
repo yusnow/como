@@ -68,8 +68,9 @@ ECode LongBuffer::Allocate(
     }
 
     AutoPtr<HeapLongBuffer> hlb = new HeapLongBuffer();
-    if (nullptr == hlb)
+    if (nullptr == hlb) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     FAIL_RETURN(hlb->Constructor(capacity, capacity));
     *buffer = hlb;
@@ -86,8 +87,9 @@ ECode LongBuffer::Wrap(
     VALIDATE_NOT_NULL(buffer);
 
     AutoPtr<HeapLongBuffer> hlb = new HeapLongBuffer();
-    if (nullptr == hlb)
+    if (nullptr == hlb) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     FAIL_RETURN(hlb->Constructor(array, offset, length));
     *buffer = hlb;
