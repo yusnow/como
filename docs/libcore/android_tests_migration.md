@@ -4401,6 +4401,37 @@ cdl 上写着 `[out]`，实现是**填进调用方给的数组**（与 java 同�
 少了一列。另：畸形文本在本库答的是 `como::io::E_UTF_DATA_FORMAT_EXCEPTION`
 （0x80010310），不是我一开始猜的 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
 
+### 6.56 BufferedInputStream 的三十段跑动与 java 逐条对照（2026-10-27，30 段）
+
+`testBufferedInputStream` 17 → 18 例。原有 17 例把手写的每一面都问过；这一批问的是
+**「标记还能不能用」这个时刻** —— java 只在「标记还站在缓冲里的那些字节上」认它，
+而这条线随着读过去多少字节在动，单条断言问不出来。真值机是本机 JDK 17
+（`java.io.BufferedInputStream` 套 `ByteArrayInputStream`，探针
+`/home/xilong/tmp/jprobe/BI98.java` → `bi98.txt`），生成器
+`/home/xilong/tmp/append_bi98.py`，变异 `/home/xilong/tmp/mut_98.py`（6 组全红）。
+
+```
+r 读一个      rb:n 读 n 个       sk:n 跳过        av 可读
+ms 支持标记   mk:n 标记          rs 重置          cl 关闭
+```
+
+**30 段逐条相同，没有抓到缺陷**。钉住的 java 事实：
+
+- 限额限制的是**「标记之后读过多少」**：`mark(2)` 读两个再 `reset` 可以
+  （`mk:2;r;r;rs;r;r` 答 97,98,97,98），`mark(1)` 读两个就不行（`!IOException`）；
+- **同一个 readlimit、不同的缓冲大小，答案不同**：缓冲 2 格时 `mark(9)` 连读四个之后
+  标记已被挤掉（`rs` 答 IOException），缓冲 8 格时同样的读法还能 `reset`
+  （答 97,98,99,100,-,97）；
+- 没有标记时 `reset` 是 IOException，**关闭之后 `reset` 也是**；
+- 关闭之后读是 IOException，再关一次不报错；读完 `available` 是 0；
+- `skip` 负数答 0，到头就停（要 5 只有 3 答 3）；`markSupported` 答真。
+
+**写法上与上一批的一处分别（不是缺陷）**：这一批的 `firstAnswer` 初值是 `false`，
+因为「造出来」那一步的答案已经先写进串里了，第一个**步骤**前面就该有一个分隔符；
+而 PushbackInputStream 那批是先写头再走循环，标记要从 `true` 起。两处的差别只在于
+「头是不是已经算一个答案」，不要照抄初值。**分隔符永远不要用「串长度是不是零」来判**
+—— `readUTF` 读长度为零时第一个答案就是空串，那样会少一个分隔符（上一批踩过）。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
