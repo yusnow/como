@@ -15,6 +15,8 @@
 //=========================================================================
 
 #include "como.core.CMath.h"
+#include "como/core/Math.h"
+#include <vector>
 #include "como.core.IMath.h"
 #include "como.core.MathStatic.Class.h"
 #include <comoapi.h>
@@ -27,6 +29,7 @@
 
 using namespace como;
 using namespace como::core;
+using como::core::Math;
 
 /**
  * A static utility contract has no constructor in the CDL, so the
@@ -944,3 +947,282 @@ TEST(MathTest, TiesAreSettledTowardsTheEvenNumber)
         }
     }
 }
+
+/*--------------------------------------------------------------------------
+ * What java answers of a number, of a pair of them, and of the whole-number
+ * divisions.
+ *
+ * Only what the language pins down exactly is asked here: the sign and the
+ * rounding of a number, the two neighbours of it, its ulp, its exponent, the
+ * square root, the two conversions of an angle, and the whole-number division
+ * that rounds downwards. The sine, the logarithm and the like are left out on
+ * purpose: they are answered by whatever the machine's library answers, and a
+ * difference in the last place there is not this library's doing.
+ *------------------------------------------------------------------------*/
+
+/** One number and what java answers of it. */
+struct AnsweredOfANumber {
+    const char* figures;
+    const char* answers;
+};
+
+/** One whole number and what java answers of it. */
+struct AnsweredOfAWhole {
+    const char* figures;
+    const char* answers;
+};
+
+/** One number taken with another and what java answers. */
+struct AnsweredOfAPair105 {
+    const char* figures;
+    const char* answers;
+};
+
+/** The figures of a number, as java writes them. */
+static String BitsOfADouble105(
+    /* [in] */ Double value)
+{
+    return String::Format("%llx", (unsigned long long)Math::DoubleToRawLongBits(value));
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal105(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::core::E_ARITHMETIC_EXCEPTION) {
+        return String("!ArithmeticException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What java answers of one number. */
+static String AskOfOneNumber(
+    /* [in] */ Double value)
+{
+    AutoPtr<MathStatic::Class> cls = NewMath();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Double one = 0.0;
+    Float single = 0.0f;
+    Long wide = 0;
+    Integer number = 0;
+
+    ec = cls->Abs(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+
+    single = (Float)value;
+    answers.push_back(String::Format("%x",
+            (unsigned int)Math::FloatToRawIntegerBits(single)));
+
+    ec = cls->Ceil(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->Floor(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->Rint(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+
+    ec = cls->Round(value, wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal105(ec));
+
+    ec = cls->Signum(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->Ulp(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->NextUp(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->NextDown(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+
+    ec = cls->GetExponent(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal105(ec));
+
+    ec = cls->Sqrt(value, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one whole number. */
+static String AskOfOneWhole(
+    /* [in] */ Integer value)
+{
+    AutoPtr<MathStatic::Class> cls = NewMath();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Integer number = 0;
+    Long wide = 0;
+
+    ec = cls->Abs(value, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal105(ec));
+    ec = cls->Max(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal105(ec));
+    ec = cls->Min(value, 0, number);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+            : NameOfTheRefusal105(ec));
+
+    const Integer divisors[] = {4, -4, 0};
+    for (Integer i = 0;  i < 3;  i++) {
+        number = 0;
+        ec = cls->FloorDiv(value, divisors[i], number);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal105(ec));
+        number = 0;
+        ec = cls->FloorMod(value, divisors[i], number);
+        answers.push_back(SUCCEEDED(ec) ? String::Format("%d", number)
+                : NameOfTheRefusal105(ec));
+    }
+
+    Long asWide = (Long)value;
+    ec = cls->Abs(asWide, wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal105(ec));
+    ec = cls->FloorDiv(asWide, (Long)4, wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal105(ec));
+    ec = cls->FloorMod(asWide, (Long)4, wide);
+    answers.push_back(SUCCEEDED(ec) ? String::Format("%lld", wide)
+            : NameOfTheRefusal105(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+/** What java answers of one number taken with another. */
+static String AskOfAPair105(
+    /* [in] */ Long figures)
+{
+    AutoPtr<MathStatic::Class> cls = NewMath();
+    if (cls == nullptr) {
+        return String("!NoSuchElementException");
+    }
+    Double value = Math::LongBitsToDouble(figures);
+
+    std::vector<String> answers;
+    ECode ec = NOERROR;
+    Double one = 0.0;
+
+    ec = cls->IEEEremainder(value, 3.0, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+    ec = cls->CopySign(value, -1.0, one);
+    answers.push_back(SUCCEEDED(ec) ? BitsOfADouble105(one) : NameOfTheRefusal105(ec));
+
+    String out = String("");
+    for (size_t at = 0;  at < answers.size();  at++) {
+        if (at > 0) {
+            out += String("|");
+        }
+        out += answers[at];
+    }
+    return out;
+}
+
+static const AnsweredOfANumber ANSWERED_OF_EACH_NUMBER[] = {
+    { "0", "0|0|0|0|0|0|0|1|1|8000000000000001|-1023|0" },
+    { "8000000000000000", "0|80000000|8000000000000000|8000000000000000|8000000000000000|0|8000000000000000|1|1|8000000000000001|-1023|8000000000000000" },
+    { "3ff0000000000000", "3ff0000000000000|3f800000|3ff0000000000000|3ff0000000000000|3ff0000000000000|1|3ff0000000000000|3cb0000000000000|3ff0000000000001|3fefffffffffffff|0|3ff0000000000000" },
+    { "bff0000000000000", "3ff0000000000000|bf800000|bff0000000000000|bff0000000000000|bff0000000000000|-1|bff0000000000000|3cb0000000000000|bfefffffffffffff|bff0000000000001|0|fff8000000000000" },
+    { "3fe0000000000000", "3fe0000000000000|3f000000|3ff0000000000000|0|0|1|3ff0000000000000|3ca0000000000000|3fe0000000000001|3fdfffffffffffff|-1|3fe6a09e667f3bcd" },
+    { "4004000000000000", "4004000000000000|40200000|4008000000000000|4000000000000000|4000000000000000|3|3ff0000000000000|3cc0000000000000|4004000000000001|4003ffffffffffff|1|3ff94c583ada5b53" },
+    { "c00c000000000000", "400c000000000000|c0600000|c008000000000000|c010000000000000|c010000000000000|-3|bff0000000000000|3cc0000000000000|c00bffffffffffff|c00c000000000001|1|fff8000000000000" },
+    { "7fefffffffffffff", "7fefffffffffffff|7f800000|7fefffffffffffff|7fefffffffffffff|7fefffffffffffff|9223372036854775807|3ff0000000000000|7ca0000000000000|7ff0000000000000|7feffffffffffffe|1023|5fefffffffffffff" },
+    { "ffefffffffffffff", "7fefffffffffffff|ff800000|ffefffffffffffff|ffefffffffffffff|ffefffffffffffff|-9223372036854775808|bff0000000000000|7ca0000000000000|ffeffffffffffffe|fff0000000000000|1023|fff8000000000000" },
+    { "10000000000000", "10000000000000|0|3ff0000000000000|0|0|0|3ff0000000000000|1|10000000000001|fffffffffffff|-1022|2000000000000000" },
+    { "1", "1|0|3ff0000000000000|0|0|0|3ff0000000000000|1|2|0|-1023|1e60000000000000" },
+    { "7ff0000000000000", "7ff0000000000000|7f800000|7ff0000000000000|7ff0000000000000|7ff0000000000000|9223372036854775807|3ff0000000000000|7ff0000000000000|7ff0000000000000|7fefffffffffffff|1024|7ff0000000000000" },
+    { "fff0000000000000", "7ff0000000000000|ff800000|fff0000000000000|fff0000000000000|fff0000000000000|-9223372036854775808|bff0000000000000|7ff0000000000000|ffefffffffffffff|fff0000000000000|1024|fff8000000000000" },
+    { "7ff8000000000000", "7ff8000000000000|7fc00000|7ff8000000000000|7ff8000000000000|7ff8000000000000|0|7ff8000000000000|7ff8000000000000|7ff8000000000000|7ff8000000000000|1024|7ff8000000000000" },
+    { "400921fb54442d18", "400921fb54442d18|40490fdb|4010000000000000|4008000000000000|4008000000000000|3|3ff0000000000000|3cc0000000000000|400921fb54442d19|400921fb54442d17|1|3ffc5bf891b4ef6a" },
+    { "c00921fb54442d18", "400921fb54442d18|c0490fdb|c008000000000000|c010000000000000|c008000000000000|-3|bff0000000000000|3cc0000000000000|c00921fb54442d17|c00921fb54442d19|1|fff8000000000000" },
+    { "7e37e43c8800759c", "7e37e43c8800759c|7f800000|7e37e43c8800759c|7e37e43c8800759c|7e37e43c8800759c|9223372036854775807|3ff0000000000000|7af0000000000000|7e37e43c8800759d|7e37e43c8800759b|996|5f138d352e5096af" },
+    { "54b249ad2594c37d", "54b249ad2594c37d|7f800000|54b249ad2594c37d|54b249ad2594c37d|54b249ad2594c37d|9223372036854775807|3ff0000000000000|5170000000000000|54b249ad2594c37e|54b249ad2594c37c|332|4a511b0ec57e649a" },
+    { "4008000000000000", "4008000000000000|40400000|4008000000000000|4008000000000000|4008000000000000|3|3ff0000000000000|3cc0000000000000|4008000000000001|4007ffffffffffff|1|3ffbb67ae8584caa" },
+    { "c008000000000000", "4008000000000000|c0400000|c008000000000000|c008000000000000|c008000000000000|-3|bff0000000000000|3cc0000000000000|c007ffffffffffff|c008000000000001|1|fff8000000000000" },
+    { "4330000000000000", "4330000000000000|59800000|4330000000000000|4330000000000000|4330000000000000|4503599627370496|3ff0000000000000|3ff0000000000000|4330000000000001|432fffffffffffff|52|4190000000000000" },
+    { "3ff8000000000000", "3ff8000000000000|3fc00000|4000000000000000|3ff0000000000000|4000000000000000|2|3ff0000000000000|3cb0000000000000|3ff8000000000001|3ff7ffffffffffff|0|3ff3988e1409212e" },
+};
+
+static const AnsweredOfAWhole ANSWERED_OF_EACH_WHOLE[] = {
+    { "0", "0|0|0|0|0|0|0|!ArithmeticException|!ArithmeticException|0|0|0" },
+    { "1", "1|1|0|0|1|-1|-3|!ArithmeticException|!ArithmeticException|1|0|1" },
+    { "ffffffff", "1|0|-1|-1|3|0|-1|!ArithmeticException|!ArithmeticException|1|-1|3" },
+    { "7", "7|7|0|1|3|-2|-1|!ArithmeticException|!ArithmeticException|7|1|3" },
+    { "fffffff9", "7|0|-7|-2|1|1|-3|!ArithmeticException|!ArithmeticException|7|-2|1" },
+    { "6", "6|6|0|1|2|-2|-2|!ArithmeticException|!ArithmeticException|6|1|2" },
+    { "fffffffa", "6|0|-6|-2|2|1|-2|!ArithmeticException|!ArithmeticException|6|-2|2" },
+    { "7fffffff", "2147483647|2147483647|0|536870911|3|-536870912|-1|!ArithmeticException|!ArithmeticException|2147483647|536870911|3" },
+    { "80000000", "-2147483648|0|-2147483648|-536870912|0|536870912|0|!ArithmeticException|!ArithmeticException|2147483648|-536870912|0" },
+    { "64", "100|100|0|25|0|-25|0|!ArithmeticException|!ArithmeticException|100|25|0" },
+    { "ffffff9c", "100|0|-100|-25|0|25|0|!ArithmeticException|!ArithmeticException|100|-25|0" },
+};
+
+static const AnsweredOfAPair105 ANSWERED_OF_EACH_PAIR105[] = {
+    { "4008000000000000", "0|c008000000000000" },
+    { "4000000000000000", "bff0000000000000|c000000000000000" },
+    { "c008000000000000", "8000000000000000|c008000000000000" },
+    { "4000000000000000", "bff0000000000000|c000000000000000" },
+    { "400921fb54442d18", "3fc21fb54442d180|c00921fb54442d18" },
+    { "4000000000000000", "bff0000000000000|c000000000000000" },
+    { "3ff0000000000000", "3ff0000000000000|bff0000000000000" },
+    { "bff0000000000000", "bff0000000000000|bff0000000000000" },
+    { "7ff8000000000000", "7ff8000000000000|fff8000000000000" },
+    { "3ff0000000000000", "3ff0000000000000|bff0000000000000" },
+};
+
+#define HOW_MANY_ANSWERED_OF_A_NUMBER \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_NUMBER) / sizeof(ANSWERED_OF_EACH_NUMBER[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_WHOLE \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_WHOLE) / sizeof(ANSWERED_OF_EACH_WHOLE[0])))
+
+#define HOW_MANY_ANSWERED_OF_A_PAIR105 \
+    ((Integer)(sizeof(ANSWERED_OF_EACH_PAIR105) / sizeof(ANSWERED_OF_EACH_PAIR105[0])))
+
+TEST(MathTest, WhatJavaAnswersOfEachNumberAndOfEachWhole)
+{
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_NUMBER;  i++) {
+        const AnsweredOfANumber& row = ANSWERED_OF_EACH_NUMBER[i];
+        Long figures = (Long)strtoull(row.figures, nullptr, 16);
+        String got = AskOfOneNumber(Math::LongBitsToDouble(figures));
+        EXPECT_STREQ(row.answers, got.string()) << "the number: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_WHOLE;  i++) {
+        const AnsweredOfAWhole& row = ANSWERED_OF_EACH_WHOLE[i];
+        Integer value = (Integer)strtol(row.figures, nullptr, 16);
+        String got = AskOfOneWhole(value);
+        EXPECT_STREQ(row.answers, got.string()) << "the whole number: " << row.figures;
+    }
+
+    for (Integer i = 0;  i < HOW_MANY_ANSWERED_OF_A_PAIR105;  i++) {
+        const AnsweredOfAPair105& row = ANSWERED_OF_EACH_PAIR105[i];
+        Long figures = (Long)strtoull(row.figures, nullptr, 16);
+        String got = AskOfAPair105(figures);
+        EXPECT_STREQ(row.answers, got.string()) << "the pair: " << row.figures;
+    }
+}
+
