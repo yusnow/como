@@ -4972,6 +4972,40 @@ String s = 中 文      GetLength()=2   GetChar(0)=20013  GetChar(1)=25991
 3. 跑全套前**导出 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`**，否则 cmake 重配会悄悄把 ZeroMQ
    掉掉、九个 RPC 二进制假红；`bug_hunting/zeromq` 偶尔会因事件计数抖动，单跑复验即可。
 
+### 6.73 BigDecimal 的舍入族与写法族（2026-10-27，71 行）
+
+`testBigDecimal` 49 → 50 例。§6.72 把这一块列为「最肥的一块地」，这一批先收了最要紧的一半：
+**舍入**与**写法**。真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/math/bigdecimal/BD116.java` → `bd116.txt`）。
+
+```
+27 行  setScale：`<值>|<标度>|<模式>`，每行问两遍 —— 带模式与不带模式
+10 行  divide 不带标度：`<a>|<b>`
+12 行  divide 带标度：`<a>|<b>|<标度>|<模式>`
+15 行  三种写法：toPlainString / toEngineeringString / toString
+ 6 行  movePointLeft 与 movePointRight（含负位数）
+```
+
+**71 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- **setScale 的两问不是一个问题**：不带模式就是 `UNNECESSARY` —— 要丢数字就
+  `ArithmeticException`，不丢数字才答。`1|0|7` 那一行两种问法都答，而 `1.005` 的两问
+  一个答一个拒；
+- `1E+10` 保留标度 2 是 `10000000000.00`（精度 13），`0.000` 保留标度 -2 是 `0E+2`
+  —— **负标度在 toString 里写成指数**；
+- `divide` 不带标度只在**整除**时答，`2.5/0.5` 答 `5`（不是 `5.0`）；`1/0` 是
+  `ArithmeticException`（不是别的）；
+- `1/3` 带标度 5：UP/CEILING/HALF_UP 答 `0.33334`，DOWN/FLOOR/HALF_DOWN/HALF_EVEN
+  答 `0.33333`；
+- `toPlainString` 与 `toString` 在负标度与大字上分道：`1E+10` 前者 `10000000000`、
+  后者 `1E+10`；`toEngineeringString` 的指数是 **3 的倍数**（`1E+10` → `10E+9`）。
+
+变异 4 组全部转红（`/home/xilong/tmp/mut_116.py`）。
+
+**还没问的另一半**（留给下一批）：`stripTrailingZeros`、`scaleByPowerOfTen`、`pow` 的
+边界（0^0、负指数、MathContext）、`divideToIntegralValue` 与 `remainder` 的符号、
+`xxxValueExact` 的五个拒绝、`ulp`、`round(MathContext)`。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/

@@ -34,6 +34,7 @@ place is not.
 | `io/datastream/DS97.java` | a run of reads over one `DataInputStream` | `test/libcore/como/io/datastream` | 33 | §6.55 |
 | `io/bufferedinputstream/BI98.java` | a run over one `BufferedInputStream`, mostly about when a mark stops being usable | `test/libcore/como/io/bufferedinputstream` | 30 | §6.56 |
 | `math/mathcontext/MC107.java` | a `MathContext` made three ways, and the text form it takes back | `test/libcore/como/math/mathcontext` | 28 | §6.65 |
+| `math/bigdecimal/BD116.java` | the rounding and the writings of a `java.math.BigDecimal` | `test/libcore/como/math/bigdecimal` | 71 | §6.73 |
 | `core/math/MA105.java` | the part of `java.lang.Math` the language pins down exactly, and the whole-number divisions | `test/libcore/como/core/math` | 43 | §6.63 |
 | `core/character/CH104.java` | a character over the whole static face of `java.lang.Character`, and digits made in a radix | `test/libcore/como/core/character` | 40 | §6.62 |
 | `core/byte/BY103.java` | a byte over the whole static face of `java.lang.Byte`, and texts read as bytes | `test/libcore/como/core/byte` | 57 | §6.61 |
