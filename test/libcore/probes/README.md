@@ -33,6 +33,7 @@ place is not.
 | `util/gregoriancalendar/GC118.java` | a run of settings and questions on one Gregorian calendar, pinned to Greenwich | `test/libcore/como/util/gregoriancalendar` | 18 | §6.75 |
 | `util/bitset/BS95.java` | a run of asks over one `BitSet` | `test/libcore/como/util/bitset` | 39 | §6.53 |
 | `io/pushbackinputstream/PB96.java` | a run over one `PushbackInputStream`: the room, the bytes underneath, then reads and pushes back | `test/libcore/como/io/pushbackinputstream` | 36 | §6.54 |
+| `io/directbytebuffer/DB120.java` | a run of asks over one `java.nio.ByteBuffer` allocated direct | `test/libcore/como/io/directbytebuffer` | 22 (19 in the table; see §6.77) | §6.77 |
 | `io/datastream/DS97.java` | a run of reads over one `DataInputStream` | `test/libcore/como/io/datastream` | 33 | §6.55 |
 | `io/bufferedinputstream/BI98.java` | a run over one `BufferedInputStream`, mostly about when a mark stops being usable | `test/libcore/como/io/bufferedinputstream` | 30 | §6.56 |
 | `math/mathcontext/MC107.java` | a `MathContext` made three ways, and the text form it takes back | `test/libcore/como/math/mathcontext` | 28 | §6.65 |

@@ -5099,6 +5099,33 @@ true)` 换成 `Add` —— GregorianCalendar 自己重写了 `Roll(field, amount
 
 变异 2 组全部转红（`/home/xilong/tmp/mut_119.py`）。
 
+### 6.77 DirectByteBuffer 的十九段跑动与 java 逐条对照（2026-10-27，19 段）
+
+`testDirectByteBuffer` 16 → 17 例。§6.72 把这一块记为「要一个裸地址」——这一批照目录里
+既有的 `MemoryBlock` 做法：自己 `malloc` 一块零内存交给 `CDirectByteBuffer::New`，用完释放。
+真值机是本机 JDK 17（探针已收进仓库：
+`test/libcore/probes/io/directbytebuffer/DB120.java` → `db120.txt`）。问的是**四个数一起**：
+`position/limit/capacity/remaining` 一次读出来，因为 `flip` 与 `compact` 各动其中两个，
+分开问看不出它们的关系。
+
+**19 段逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- 新缓冲 0/8/8/8；写两个是 2/8/8/6；`flip` 后 0/2/8/2；`rewind` 是 0/8/8/8；
+- **`compact` 把没读的搬到前面**：写过 61 62 63、flip 后读掉 61，compact 之后位置 2、
+  上限 8，前两个字节是 62 63；
+- 读到底再读 `BufferUnderflowException`，写满了再写 `BufferOverflowException`；
+- 位置越界、上限越界、负位置都是 `IllegalArgumentException`；
+- **没有标记时 `reset` 是 `InvalidMarkException`**；
+- **绝对读 `get(i)` 只受上限约束**：flip 到上限 0 之后 `get(0)` 是
+  `IndexOutOfBoundsException`，而上限之内、位置之外的读是合法的。
+
+变异 2 组全部转红（`/home/xilong/tmp/mut_120.py`）：`flip` 不把上限挪到位置上、
+`clear` 不把上限挪回容量。
+
+**三处没进表，各有由头**：字节序那一行要 `ByteOrder` 的 coclass 头，这个目录的 include
+路径里没有；`duplicate` 与 `slice` 两行交回的是**另一条缓冲**，而这张表只问一条缓冲的
+四个数。这三处若要问，得各自再起一张表。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
