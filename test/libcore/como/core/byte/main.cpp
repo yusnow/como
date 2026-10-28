@@ -998,3 +998,57 @@ TEST(ByteTest, WhatJavaAnswersOfEachTextReadByDecode)
     }
 }
 
+
+//-------------------------------------------------------------------------
+// What java answers of a text read by valueOf, at this width.
+//
+// valueOf is the parse and a box around it: decimal only, and a number that
+// does not fit the width is refused after it is read.
+//-------------------------------------------------------------------------
+
+/** One text and what java answered of it. */
+struct AnsweredOfAValueOfText135 {
+    const char* text;
+    const char* answers;
+};
+
+static const AnsweredOfAValueOfText135 JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135[] = {
+    { "10", "10" },
+    { "-10", "-10" },
+    { "010", "10" },
+    { "0x10", "!NumberFormatException" },
+    { "+10", "10" },
+    { "32767", "!NumberFormatException" },
+    { "32768", "!NumberFormatException" },
+    { "-32769", "!NumberFormatException" },
+    { "127", "127" },
+    { "128", "!NumberFormatException" },
+    { "-129", "!NumberFormatException" },
+    { "2147483648", "!NumberFormatException" },
+    { "", "!NumberFormatException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135) / sizeof(JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135[0])))
+
+TEST(ByteTest, WhatJavaAnswersOfEachTextReadByValueOf)
+{
+    AutoPtr<ByteStatic::Class> cls = NewByte(0);
+
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135;  i++) {
+        const AnsweredOfAValueOfText135& row = JAVA_ANSWERED_OF_A_VALUE_OF_TEXT_135[i];
+        AutoPtr<IByte> value;
+        ECode ec = cls->ValueOf(String(row.text), value);
+        String got;
+        if (FAILED(ec) || (value == nullptr)) {
+            got = String("!NumberFormatException");
+        }
+        else {
+            Byte narrow = 0;
+            value->ByteValue(narrow);
+            got = String::Format("%d", (Integer)narrow);
+        }
+        EXPECT_STREQ(row.answers, got.string()) << "the text: " << row.text;
+    }
+}
+
