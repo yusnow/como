@@ -171,6 +171,20 @@ ECode AtomicReference::WeakCompareAndSet(
     return NOERROR;
 }
 
+
+/**
+ * java's toString: String.valueOf(get()) - the object's own text, and "null"
+ * when this place holds nothing.
+ */
+ECode AtomicReference::ToString(
+    /* [out] */ String& desc)
+{
+    AutoPtr<IInterface> value;
+    FAIL_RETURN(Get(value));
+    desc = Object::ToString(value.Get());
+    return NOERROR;
+}
+
 }
 }
 }

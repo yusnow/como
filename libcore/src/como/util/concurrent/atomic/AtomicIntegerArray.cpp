@@ -14,10 +14,12 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/StringUtils.h"
 #include "como/util/concurrent/atomic/AtomicIntegerArray.h"
 
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
+using como::core::StringUtils;
 
 namespace como {
 namespace util {
@@ -215,6 +217,26 @@ ECode AtomicIntegerArray::WeakCompareAndSet(
     // promises nothing either way: it is CompareAndSet for a caller that
     // tries again.
     return CompareAndSet(i, expect, update, succeeded);
+}
+
+/**
+ * java's toString: what Arrays.toString writes, "[1, 2, 3]", and "[]" for an
+ * array of none. Each element is read the way Get reads it, so a value put in
+ * by another thread while this runs is either in the text or not.
+ */
+ECode AtomicIntegerArray::ToString(
+    /* [out] */ String& desc)
+{
+    String text("[");
+    for (Integer i = 0;  i < mLength;  i++) {
+        if (i > 0) {
+            text += String(", ");
+        }
+        text += StringUtils::ToString(mValues[i].LoadAcquire());
+    }
+    text += String("]");
+    desc = text;
+    return NOERROR;
 }
 
 }  // namespace atomic

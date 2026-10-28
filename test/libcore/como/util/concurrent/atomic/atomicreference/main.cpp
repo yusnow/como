@@ -585,3 +585,29 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/*--------------------------------------------------------------------------
+ * What java writes of one: String.valueOf(get()), so the object's own text,
+ * and "null" for a place holding nothing.
+ *------------------------------------------------------------------------*/
+TEST(AtomicReferenceTest, WhatJavaWritesOfIt)
+{
+    AutoPtr<IAtomicReference> empty;
+    ASSERT_EQ(NOERROR, CAtomicReference::New(IID_IAtomicReference,
+            (IInterface**)&empty));
+    AutoPtr<IObject> emptyObject = IObject::Probe(empty.Get());
+    ASSERT_TRUE(nullptr != emptyObject.Get());
+
+    String text;
+    EXPECT_EQ(NOERROR, emptyObject->ToString(text));
+    EXPECT_STREQ("null", text.string());
+
+    AutoPtr<IAtomicReference> place;
+    ASSERT_EQ(NOERROR, CAtomicReference::New(NewNumber(42), IID_IAtomicReference,
+            (IInterface**)&place));
+    AutoPtr<IObject> object = IObject::Probe(place.Get());
+    ASSERT_TRUE(nullptr != object.Get());
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("42", text.string());
+}

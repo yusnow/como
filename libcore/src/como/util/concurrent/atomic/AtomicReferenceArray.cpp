@@ -19,6 +19,8 @@
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
 
+using como::Object;
+
 namespace como {
 namespace util {
 namespace concurrent {
@@ -142,6 +144,33 @@ ECode AtomicReferenceArray::WeakCompareAndSet(
     // promises nothing either way: it is CompareAndSet for a caller that
     // tries again.
     return CompareAndSet(i, expect, update, succeeded);
+}
+
+/**
+ * java's toString: "[6, 7]" - each element the way String.valueOf writes it,
+ * so a place holding nothing reads as "null". What is asked of the array is
+ * copied out under the lock first, so that another thread handing in or taking
+ * out cannot change an element while it is being written out.
+ */
+ECode AtomicReferenceArray::ToString(
+    /* [out] */ String& desc)
+{
+    std::vector<AutoPtr<IInterface>> held;
+    {
+        std::lock_guard<std::mutex> guard(mMutex);
+        held = mValues;
+    }
+
+    String text("[");
+    for (size_t i = 0;  i < held.size();  i++) {
+        if (i > 0) {
+            text += String(", ");
+        }
+        text += Object::ToString(held[i].Get());
+    }
+    text += String("]");
+    desc = text;
+    return NOERROR;
 }
 
 }  // namespace atomic

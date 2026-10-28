@@ -703,3 +703,34 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/*--------------------------------------------------------------------------
+ * What java writes of it: Arrays.toString of String.valueOf of each place, so
+ * "[a, b]", "[null, x]" and "[]" for none.
+ *------------------------------------------------------------------------*/
+TEST(AtomicReferenceArrayTest, WhatJavaWritesOfIt)
+{
+    AutoPtr<IAtomicReferenceArray> none = NewRow(0);
+    ASSERT_TRUE(nullptr != none.Get());
+    AutoPtr<IObject> noneObject = IObject::Probe(none.Get());
+    ASSERT_TRUE(nullptr != noneObject.Get());
+    String text;
+    EXPECT_EQ(NOERROR, noneObject->ToString(text));
+    EXPECT_STREQ("[]", text.string());
+
+    AutoPtr<IAtomicReferenceArray> row = NewRow(2);
+    ASSERT_TRUE(nullptr != row.Get());
+    EXPECT_EQ(NOERROR, row->Set(0, NewIntegerObject(6)));
+    EXPECT_EQ(NOERROR, row->Set(1, NewIntegerObject(7)));
+    AutoPtr<IObject> object = IObject::Probe(row.Get());
+    ASSERT_TRUE(nullptr != object.Get());
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[6, 7]", text.string());
+
+    /* A place holding nothing reads as "null", as String.valueOf writes it. */
+    EXPECT_EQ(NOERROR, row->Set(0, nullptr));
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[null, 7]", text.string());
+}

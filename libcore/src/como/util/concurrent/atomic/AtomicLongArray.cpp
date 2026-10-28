@@ -14,10 +14,12 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/StringUtils.h"
 #include "como/util/concurrent/atomic/AtomicLongArray.h"
 
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
+using como::core::StringUtils;
 
 namespace como {
 namespace util {
@@ -215,6 +217,24 @@ ECode AtomicLongArray::WeakCompareAndSet(
     // promises nothing either way: it is CompareAndSet for a caller that
     // tries again.
     return CompareAndSet(i, expect, update, succeeded);
+}
+
+/**
+ * java's toString, the same as the Integer one: "[4, 5]", and "[]" for none.
+ */
+ECode AtomicLongArray::ToString(
+    /* [out] */ String& desc)
+{
+    String text("[");
+    for (Integer i = 0;  i < mLength;  i++) {
+        if (i > 0) {
+            text += String(", ");
+        }
+        text += StringUtils::ToString(mValues[i].LoadAcquire());
+    }
+    text += String("]");
+    desc = text;
+    return NOERROR;
 }
 
 }  // namespace atomic

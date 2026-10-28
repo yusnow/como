@@ -90,6 +90,15 @@ public:
         /* [in] */ IInterface* update,
         /* [out] */ Boolean* succeeded = nullptr) override;
 
+
+    /**
+     * The text java's toString answers: the elements the way Arrays.toString
+     * writes them, or - for a place holding one object - what Object.toString
+     * answers of it.
+     */
+    ECode ToString(
+        /* [out] */ String& desc) override;
+
 private:
     /**
      * Whether i is a place in the row, which is the one thing every call asks

@@ -742,3 +742,41 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/*--------------------------------------------------------------------------
+ * What java writes of it.
+ *
+ * java's AtomicIntegerArray overrides toString with Arrays.toString, so what
+ * comes out is "[1, 2, 3]" and "[]" for a row with no places in it - not the
+ * object's own address, which is what came out before.
+ *------------------------------------------------------------------------*/
+TEST(AtomicIntegerArrayTest, WhatJavaWritesOfIt)
+{
+    AutoPtr<IAtomicIntegerArray> none = NewRow(0);
+    ASSERT_TRUE(nullptr != none.Get());
+    AutoPtr<IObject> noneObject = IObject::Probe(none.Get());
+    ASSERT_TRUE(nullptr != noneObject.Get());
+    String text;
+    EXPECT_EQ(NOERROR, noneObject->ToString(text));
+    EXPECT_STREQ("[]", text.string());
+
+    AutoPtr<IAtomicIntegerArray> row = NewRow(3);
+    ASSERT_TRUE(nullptr != row.Get());
+    Integer values[] = { 1, 2, 3 };
+    for (Integer i = 0;  i < 3;  i++) {
+        EXPECT_EQ(NOERROR, row->Set(i, values[i]));
+    }
+    AutoPtr<IObject> object = IObject::Probe(row.Get());
+    ASSERT_TRUE(nullptr != object.Get());
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[1, 2, 3]", text.string());
+
+    /* The ends of the type are written out in full, signs and all. */
+    EXPECT_EQ(NOERROR, row->Set(0, 0));
+    EXPECT_EQ(NOERROR, row->Set(1, -1));
+    EXPECT_EQ(NOERROR, row->Set(2, (Integer)0x80000000));
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[0, -1, -2147483648]", text.string());
+}

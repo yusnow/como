@@ -109,6 +109,15 @@ public:
         /* [in] */ Integer update,
         /* [out] */ Boolean* succeeded = nullptr) override;
 
+
+    /**
+     * The text java's toString answers: the elements the way Arrays.toString
+     * writes them, or - for a place holding one object - what Object.toString
+     * answers of it.
+     */
+    ECode ToString(
+        /* [out] */ String& desc) override;
+
 private:
     /**
      * The place at i, or E_INDEX_OUT_OF_BOUNDS_EXCEPTION when there is no such

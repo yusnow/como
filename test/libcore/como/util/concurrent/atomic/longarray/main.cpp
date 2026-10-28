@@ -715,3 +715,34 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/*--------------------------------------------------------------------------
+ * What java writes of it: Arrays.toString, so "[4, 5]" and "[]" for none, and
+ * the ends of the type in full.
+ *------------------------------------------------------------------------*/
+TEST(AtomicLongArrayTest, WhatJavaWritesOfIt)
+{
+    AutoPtr<IAtomicLongArray> none = NewRow(0);
+    ASSERT_TRUE(nullptr != none.Get());
+    AutoPtr<IObject> noneObject = IObject::Probe(none.Get());
+    ASSERT_TRUE(nullptr != noneObject.Get());
+    String text;
+    EXPECT_EQ(NOERROR, noneObject->ToString(text));
+    EXPECT_STREQ("[]", text.string());
+
+    AutoPtr<IAtomicLongArray> row = NewRow(3);
+    ASSERT_TRUE(nullptr != row.Get());
+    EXPECT_EQ(NOERROR, row->Set(0, (Long)4));
+    EXPECT_EQ(NOERROR, row->Set(1, (Long)5));
+    EXPECT_EQ(NOERROR, row->Set(2, (Long)0x7fffffffffffffffll));
+    AutoPtr<IObject> object = IObject::Probe(row.Get());
+    ASSERT_TRUE(nullptr != object.Get());
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[4, 5, 9223372036854775807]", text.string());
+
+    EXPECT_EQ(NOERROR, row->Set(0, (Long)0x8000000000000000ll));
+    text = String("");
+    EXPECT_EQ(NOERROR, object->ToString(text));
+    EXPECT_STREQ("[-9223372036854775808, 5, 9223372036854775807]", text.string());
+}
