@@ -28,6 +28,7 @@
 #include "como.util.ITimeZone.h"
 #include <comoobj.h>
 #include <comosp.h>
+#include <vector>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -43,6 +44,9 @@ using como::util::CDate;
 using como::util::CLocale;
 using como::util::CSimpleTimeZone;
 using como::util::ICalendar;
+using como::util::CSimpleTimeZone;
+using como::util::ITimeZone;
+using como::util::IID_ITimeZone;
 using como::util::IID_ICalendar;
 using como::util::IID_IGregorianCalendar;
 using como::util::IDate;
@@ -5106,3 +5110,188 @@ TEST(GregorianCalendarTest, ReplaysTheTwelfthTruthMachine) {
         }
     }
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of settings and questions on one Gregorian
+// calendar, the calendar being the same one every time: Greenwich, so that
+// nothing here depends on the machine's own idea of a time zone.
+//
+// `f` reads the ten fields the run is about, in the order the java probe reads
+// them, and `m` reads the moment the calendar stands at.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfACalendarRun118 {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep118(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal118(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** The ten fields a run reads, in the order the java probe reads them. */
+static String PartsOfTheCalendar118(
+    /* [in] */ ICalendar* calendar)
+{
+    const Integer fields[] = {1, 2, 5, 11, 12, 13, 14, 7, 6, 3};
+    String out = String("");
+    for (Integer i = 0;  i < 10;  i++) {
+        Integer value = 0;
+        if (FAILED(calendar->Get(fields[i], value))) {
+            return String("!NoSuchElementException");
+        }
+        if (i > 0) {
+            out += String(",");
+        }
+        out += String::Format("%d", value);
+    }
+    return out;
+}
+
+/** One step of the run. */
+static String StepOfACalendarRun118(
+    /* [in] */ ICalendar* calendar,
+    /* [in] */ const String& step)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    ECode ec = NOERROR;
+    Long wide = 0;
+
+    if (op.Equals("t")) {
+        ec = calendar->SetTimeInMillis((Long)strtoll(rest.string(), nullptr, 10));
+        return SUCCEEDED(ec) ? String("-") : NameOfTheRefusal118(ec);
+    }
+    if (op.Equals("l")) {
+        ec = calendar->SetLenient(rest.Equals("1"));
+        return SUCCEEDED(ec) ? String("-") : NameOfTheRefusal118(ec);
+    }
+    if (op.Equals("c")) {
+        ec = calendar->Clear();
+        return SUCCEEDED(ec) ? String("-") : NameOfTheRefusal118(ec);
+    }
+    if (op.Equals("s") || op.Equals("a") || op.Equals("r")) {
+        Integer bar = rest.IndexOf(":");
+        Integer field = NumberInTheStep118(rest.Substring(0, bar));
+        Integer amount = NumberInTheStep118(
+                rest.Substring(bar + 1, rest.GetLength()));
+        if (op.Equals("s")) {
+            ec = calendar->Set(field, amount);
+        }
+        else if (op.Equals("a")) {
+            ec = calendar->Add(field, amount);
+        }
+        else {
+            ec = calendar->Roll(field, amount);
+        }
+        return SUCCEEDED(ec) ? String("-") : NameOfTheRefusal118(ec);
+    }
+    if (op.Equals("m")) {
+        ec = calendar->GetTimeInMillis(wide);
+        return SUCCEEDED(ec) ? String::Format("%lld", wide) : NameOfTheRefusal118(ec);
+    }
+    if (op.Equals("f")) {
+        return PartsOfTheCalendar118(calendar);
+    }
+
+    return String("!RuntimeException");
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfACalendarRun118(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+
+    // Greenwich: a zone of no offset and no summer time, so that nothing here
+    // depends on the machine's own idea of a zone
+    AutoPtr<ITimeZone> zone;
+    ECode ec = CSimpleTimeZone::New(0, String("UTC"), IID_ITimeZone,
+            (IInterface**)&zone);
+    AutoPtr<ICalendar> calendar;
+    if (SUCCEEDED(ec)) {
+        ec = CGregorianCalendar::New(zone.Get(), IID_ICalendar,
+                (IInterface**)&calendar);
+    }
+
+    Boolean firstAnswer = true;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer = (calendar == nullptr)
+                ? NameOfTheRefusal118(ec)
+                : StepOfACalendarRun118(calendar.Get(), step);
+
+        if (!firstAnswer) {
+            out += String("|");
+        }
+        out += answer;
+        firstAnswer = false;
+    }
+    return out;
+}
+
+static const AnsweredOfACalendarRun118 JAVA_ANSWERED_OF_A_CALENDAR_RUN[] = {
+    { "c;s:1:2000;s:2:0;s:5:1;f;m", "-|-|-|-|2000,0,1,0,0,0,0,7,1,1|946684800000" },
+    { "t:0;f;m", "-|1970,0,1,0,0,0,0,5,1,1|0" },
+    { "t:1000000000000;f;m", "-|2001,8,9,1,46,40,0,1,252,37|1000000000000" },
+    { "t:-1;f", "-|1969,11,31,23,59,59,999,4,365,1" },
+    { "t:0;s:1:2000;s:2:1;s:5:29;m;f", "-|-|-|-|951782400000|2000,1,29,0,0,0,0,3,60,10" },
+    { "t:0;s:1:2000;s:2:1;s:5:30;m;f", "-|-|-|-|951868800000|2000,2,1,0,0,0,0,4,61,10" },
+    { "l:0;s:2:13;m", "-|-|!IllegalArgumentException" },
+    { "l:0;s:1:2000;s:2:13;s:5:1;m", "-|-|-|-|!IllegalArgumentException" },
+    { "t:0;a:1:1;a:2:1;f", "-|-|-|1971,1,1,0,0,0,0,2,32,6" },
+    { "t:0;a:5:31;f", "-|-|1970,1,1,0,0,0,0,1,32,6" },
+    { "t:0;a:5:-1;f", "-|-|1969,11,31,0,0,0,0,4,365,1" },
+    { "t:0;r:2:13;f", "-|-|1970,1,1,0,0,0,0,1,32,6" },
+    { "t:0;r:5:31;f", "-|-|1970,0,1,0,0,0,0,5,1,1" },
+    { "t:0;c;s:1:1999;f;m", "-|-|-|1999,0,1,0,0,0,0,6,1,1|915148800000" },
+    { "t:0;c;m", "-|-|0" },
+    { "t:946684800000;s:11:0;s:12:0;s:13:0;f;m", "-|-|-|-|2000,0,1,0,0,0,0,7,1,1|946684800000" },
+    { "t:0;a:6:365;f;m", "-|-|1971,0,1,0,0,0,0,6,1,1|31536000000" },
+    { "t:0;r:3:5;f", "-|-|1970,1,5,0,0,0,0,5,36,6" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_CALENDAR_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_CALENDAR_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_CALENDAR_RUN[0])))
+
+TEST(GregorianCalendarTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_CALENDAR_RUN;  i++) {
+        const AnsweredOfACalendarRun118& row = JAVA_ANSWERED_OF_A_CALENDAR_RUN[i];
+        String got = AskOfACalendarRun118(row.spec);
+        EXPECT_STREQ(row.answers, got.string()) << "the run: " << row.spec;
+    }
+}
+
