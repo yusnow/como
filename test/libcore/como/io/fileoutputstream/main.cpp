@@ -28,6 +28,7 @@
 #include "como.io.IReader.h"
 #include "como.io.IWriter.h"
 #include <comosp.h>
+#include <vector>
 #include <gtest/gtest.h>
 #include <string.h>
 
@@ -482,3 +483,236 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of writes through one FileOutputStream: whether
+// the stream appends or starts the file over, what was already in the file,
+// then the writes, the flushes and the closing in the order the row says.
+//
+// `n` reads the file back from outside the stream, so it shows what has
+// really reached the file rather than what the stream believes it wrote.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAWritingRun113 {
+    const char* append;
+    const char* before;
+    const char* steps;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep113(
+    /* [in] */ const String& text,
+    /* [in] */ Integer radix)
+{
+    return (Integer)strtol(text.string(), nullptr, radix);
+}
+
+/** The bytes a part of a row names, written as hexadecimal figures. */
+static Array<Byte> BytesOfTheRow113(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Integer count = 1;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        if (text[i] == ',') {
+            count++;
+        }
+    }
+    Array<Byte> all(count);
+    Integer at = 0;
+    Integer put = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        all[put++] = (Byte)strtol(text.Substring(at, comma).string(), nullptr, 16);
+        at = comma + 1;
+    }
+    return all;
+}
+
+/** The figures of the file, read back from outside the stream. */
+static String WhatTheFileHolds113(
+    /* [in] */ const String& path)
+{
+    AutoPtr<IInputStream> in;
+    if (FAILED(CFileInputStream::New(path, IID_IInputStream, (IInterface**)&in))) {
+        return String("!NoSuchElementException");
+    }
+    Array<Byte> all(1024);
+    Integer number = 0;
+    in->Read(all, number);
+    in->Close();
+    if (number < 0) {
+        // an empty file answers -1 for the whole read, which is nought bytes
+        number = 0;
+    }
+
+    String said = String::Format("%d:", number);
+    for (Integer i = 0;  (i < number) && (i < all.GetLength());  i++) {
+        said += String::Format("%02x", (unsigned int)(all[i] & 0xff));
+    }
+    return said;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal113(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == como::io::E_FILE_NOT_FOUND_EXCEPTION) {
+        return String("!FileNotFoundException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the stream the run has reached. */
+static AutoPtr<IOutputStream> StepOfAWritingRun113(
+    /* [in] */ AutoPtr<IOutputStream> cur,
+    /* [in] */ const String& path,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (op.Equals("n")) {
+        answer = WhatTheFileHolds113(path);
+        return cur;
+    }
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+
+    if (op.Equals("w")) {
+        Array<Byte> all = BytesOfTheRow113(rest);
+        ec = cur->Write(all, 0, (Integer)all.GetLength());
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal113(ec);
+    }
+    else if (op.Equals("b")) {
+        ec = cur->Write(NumberInTheStep113(rest, 16));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal113(ec);
+    }
+    else if (op.Equals("f")) {
+        ec = cur->Flush();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal113(ec);
+    }
+    else if (op.Equals("c")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal113(ec);
+    }
+    else {
+        answer = String("!RuntimeException");
+    }
+
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAWritingRun113(
+    /* [in] */ Boolean append,
+    /* [in] */ const char* before,
+    /* [in] */ const char* steps)
+{
+    String path("/tmp/como_fos113.bin");
+
+    // the file the run starts from is made here, then the stream is opened
+    AutoPtr<IFile> file;
+    if (SUCCEEDED(CFile::New(path, IID_IFile, (IInterface**)&file))) {
+        Boolean deleted = false;
+        file->Delete(&deleted);
+    }
+    Array<Byte> already = BytesOfTheRow113(String(before));
+    if (already.GetLength() > 0) {
+        AutoPtr<IOutputStream> first;
+        ECode made = CFileOutputStream::New(path, IID_IOutputStream,
+                (IInterface**)&first);
+        if (FAILED(made)) {
+            return NameOfTheRefusal113(made);
+        }
+        first->Write(already, 0, (Integer)already.GetLength());
+        first->Close();
+    }
+
+    AutoPtr<IOutputStream> cur;
+    ECode ec = CFileOutputStream::New(path, append, IID_IOutputStream,
+            (IInterface**)&cur);
+    String out = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal113(ec);
+    if (FAILED(ec)) {
+        cur = nullptr;
+    }
+
+    String all(steps);
+    Boolean firstAnswer = false;
+    Integer from = 0;
+    while (from <= all.GetLength()) {
+        Integer semi = all.IndexOf(";", from);
+        if (semi < 0) {
+            semi = all.GetLength();
+        }
+        String step = all.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAWritingRun113(cur, path, step, answer);
+
+        if (!firstAnswer) {
+            out += String("|");
+        }
+        out += answer;
+        firstAnswer = false;
+    }
+    return out;
+}
+
+static const AnsweredOfAWritingRun113 JAVA_ANSWERED_OF_A_WRITING_RUN113[] = {
+    { "0", "", "w:61,62,63;n", "-|-|3:616263" },
+    { "0", "61,62,63", "w:64;n", "-|-|1:64" },
+    { "1", "61,62,63", "w:64;n", "-|-|4:61626364" },
+    { "1", "", "w:61;n", "-|-|1:61" },
+    { "0", "", "b:61;b:62;n", "-|-|-|2:6162" },
+    { "0", "61,62,63", "b:64;n", "-|-|1:64" },
+    { "1", "61,62,63", "b:64;n", "-|-|4:61626364" },
+    { "0", "", "w:61,62;f;n;w:63;n", "-|-|-|2:6162|-|3:616263" },
+    { "0", "", "w:61,62;c;n", "-|-|-|2:6162" },
+    { "0", "", "w:61,62;c;c;n", "-|-|-|-|2:6162" },
+    { "0", "", "n;n", "-|0:|0:" },
+    { "1", "", "w:ff,80,00;n", "-|-|3:ff8000" },
+    { "0", "", "w:;n", "-|-|0:" },
+    { "0", "", "w:61,62,63;c;w:64", "-|-|-|!IOException" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN113 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN113) / \
+               sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN113[0])))
+
+TEST(FileOutputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN113;  i++) {
+        const AnsweredOfAWritingRun113& row = JAVA_ANSWERED_OF_A_WRITING_RUN113[i];
+        String got = AskOfAWritingRun113(String(row.append).Equals("1"),
+                row.before, row.steps);
+        EXPECT_STREQ(row.answers, got.string())
+                << "the run: " << row.append << "|" << row.before << "|" << row.steps;
+    }
+}
+
