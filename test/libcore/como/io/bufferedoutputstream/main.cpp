@@ -27,6 +27,9 @@ using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CBufferedOutputStream;
+using como::io::IByteArrayOutputStream;
+using como::io::IID_IBufferedOutputStream;
+using como::io::IID_IByteArrayOutputStream;
 using como::io::CByteArrayOutputStream;
 using como::io::E_IO_EXCEPTION;
 using como::io::IBufferedOutputStream;
@@ -386,3 +389,266 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of writes through one BufferedOutputStream: the
+// room the buffer has, then the writes, flushes and closing in the order the
+// row says, and after each of them the figures of what has reached the stream
+// underneath. What these rows are for is that moment: a write may go into the
+// buffer, or through it, or be held until the buffer is full, and the same
+// sequence of writes gives a different answer for each room.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAWritingRun {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep99(
+    /* [in] */ const String& text,
+    /* [in] */ Integer radix)
+{
+    return (Integer)strtol(text.string(), nullptr, radix);
+}
+
+/** The bytes a step names, written as hexadecimal figures split by commas. */
+static Array<Byte> BytesOfTheStep99(
+    /* [in] */ const String& text)
+{
+    if (text.GetLength() == 0) {
+        return Array<Byte>(0);
+    }
+    Integer count = 1;
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        if (text[i] == ',') {
+            count++;
+        }
+    }
+    Array<Byte> all(count);
+    Integer at = 0;
+    Integer put = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        all[put++] = (Byte)strtol(text.Substring(at, comma).string(), nullptr, 16);
+        at = comma + 1;
+    }
+    return all;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal99(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** One step of the run, answering the stream the run has written into. */
+static AutoPtr<IOutputStream> StepOfAWritingRun(
+    /* [in] */ AutoPtr<IOutputStream> cur,
+    /* [in, out] */ AutoPtr<IByteArrayOutputStream>& sink,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+    Integer byte = 0;
+
+    if (op.Equals("w")) {
+        Array<Byte> all = BytesOfTheStep99(rest);
+        ec = cur->Write(all, 0, (Integer)all.GetLength());
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal99(ec);
+        return cur;
+    }
+    else if (op.Equals("b")) {
+        ec = cur->Write(NumberInTheStep99(rest, 16));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal99(ec);
+        return cur;
+    }
+    else if (op.Equals("f")) {
+        ec = cur->Flush();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal99(ec);
+        return cur;
+    }
+    else if (op.Equals("c")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal99(ec);
+        return cur;
+    }
+    else if (op.Equals("n")) {
+        Array<Byte>* held = nullptr;
+        ec = sink->ToByteArray(&held);
+        if (FAILED(ec) || (held == nullptr)) {
+            answer = NameOfTheRefusal99(ec);
+            return cur;
+        }
+        String said = String("");
+        for (Integer i = 0;  i < held->GetLength();  i++) {
+            said += String::Format("%02x", (unsigned int)((*held)[i] & 0xff));
+        }
+        answer = String::Format("%d:", held->GetLength()) + said;
+        delete held;
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAWritingRun(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+
+    Integer bar = all.IndexOf("|");
+    String head = all.Substring(0, bar);
+    String rest = all.Substring(bar + 1, all.GetLength());
+
+    AutoPtr<IByteArrayOutputStream> sink;
+    AutoPtr<IOutputStream> cur;
+    if (FAILED(CByteArrayOutputStream::New(IID_IByteArrayOutputStream,
+            (IInterface**)&sink))) {
+        return String("!NoSuchElementException");
+    }
+    AutoPtr<IOutputStream> rawSink = IOutputStream::Probe(sink.Get());
+
+    AutoPtr<IInterface> made;
+    ECode ec = CBufferedOutputStream::New(rawSink,
+            NumberInTheStep99(head, 10), IID_IBufferedOutputStream,
+            (IInterface**)&made);
+    if (FAILED(ec)) {
+        out += NameOfTheRefusal99(ec);
+        cur = nullptr;
+    }
+    else {
+        out += String("-");
+        cur = IOutputStream::Probe(made.Get());
+    }
+
+    Boolean first = false;
+    Integer from = 0;
+    while (from <= rest.GetLength()) {
+        Integer semi = rest.IndexOf(";", from);
+        if (semi < 0) {
+            semi = rest.GetLength();
+        }
+        String step = rest.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAWritingRun(cur, sink, step, answer);
+
+        if (!first) {
+            out += String("|");
+        }
+        out += answer;
+        first = false;
+    }
+    return out;
+}
+
+static const AnsweredOfAWritingRun JAVA_ANSWERED_OF_A_WRITING_RUN[] = {
+    { "4|b:61;n;b:62;n;f;n", "-|-|0:|-|0:|-|2:6162" },
+    { "4|b:61;b:62;b:63;b:64;n;b:65;n", "-|-|-|-|-|0:|-|4:61626364" },
+    { "4|w:61,62;n;w:63,64;n;w:65,66;n", "-|-|0:|-|0:|-|4:61626364" },
+    { "2|w:61,62,63;n", "-|-|3:616263" },
+    { "2|w:61;n;w:62;n;w:63;n", "-|-|0:|-|0:|-|2:6162" },
+    { "8|w:61,62,63,64,65,66,67,68;n;w:69;n", "-|-|8:6162636465666768|-|8:6162636465666768" },
+    { "4|w:;n;w:61;n", "-|-|0:|-|0:" },
+    { "4|b:61;f;f;n", "-|-|-|-|1:61" },
+    { "4|b:61;c;n", "-|-|-|1:61" },
+    { "4|b:61;c;c", "-|-|-|-" },
+    { "1|b:61;b:62;b:63;n", "-|-|-|-|2:6162" },
+    { "1|w:61,62;n", "-|-|2:6162" },
+    { "8|w:61,62,63;n;f;w:64,65,66,67,68,69,70,71,72;n", "-|-|0:|-|-|12:616263646566676869707172" },
+    { "4|b:61;b:62;b:63;b:64;b:65;b:66;b:67;b:68;b:69;n", "-|-|-|-|-|-|-|-|-|-|8:6162636465666768" },
+    { "3|w:61,62,63,64;n;w:65;n", "-|-|4:61626364|-|4:61626364" },
+    { "3|w:61,62;w:63,64;n;f;n", "-|-|-|2:6162|-|4:61626364" },
+    { "16|w:61,62,63,64,65,66,67,68,69,6a,6b,6c,6d,6e,6f,70;n;w:71;n;f;n", "-|-|16:6162636465666768696a6b6c6d6e6f70|-|16:6162636465666768696a6b6c6d6e6f70|-|17:6162636465666768696a6b6c6d6e6f7071" },
+    { "2|w:61,62,63,64,65,66;n;n", "-|-|6:616263646566|6:616263646566" },
+    { "4|b:ff;n;b:80;n;f;n", "-|-|0:|-|0:|-|2:ff80" },
+    { "0|b:61;n", "!IllegalArgumentException|!NullPointerException|!NullPointerException" },
+    { "4|b:61;b:62;c;n", "-|-|-|-|2:6162" },
+    { "2|b:61;w:62,63,64;n", "-|-|-|4:61626364" },
+    { "4|w:61,62,63;n;f;n;c;n", "-|-|0:|-|3:616263|-|3:616263" },
+    { "2|b:61;b:62;b:63;f;n;b:64;n", "-|-|-|-|-|3:616263|-|3:616263" },
+    { "4|w:61,62,63,64,65;n;f;n", "-|-|5:6162636465|-|5:6162636465" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN) / \
+               sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN[0])))
+
+/**
+ * A write or a flush after the stream is closed is refused here, while java
+ * lets both through in silence: java's BufferedOutputStream keeps no idea of
+ * being closed, so a write only goes into the buffer and a flush of an empty
+ * buffer only asks the stream underneath, which may well not mind. The three
+ * runs that would show it are therefore left out of the table above, and the
+ * choice this library makes is kept here instead. It is written up in the
+ * migration document, in the section of things found but not changed.
+ */
+TEST(BufferedOutputStreamTest, AWriteAfterClosingIsRefusedHereThoughJavaTakesIt)
+{
+    AutoPtr<IByteArrayOutputStream> sink;
+    ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IByteArrayOutputStream,
+            (IInterface**)&sink));
+
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, CBufferedOutputStream::New(
+            IOutputStream::Probe(sink.Get()), 4, IID_IBufferedOutputStream, (IInterface**)&obj));
+    AutoPtr<IOutputStream> stream = IOutputStream::Probe(obj.Get());
+
+    EXPECT_EQ(NOERROR, stream->Write((Integer)'a'));
+    EXPECT_EQ(NOERROR, stream->Close());
+    EXPECT_EQ(NOERROR, stream->Close());
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, stream->Write((Integer)'b'));
+
+    AutoPtr<IByteArrayOutputStream> sink2;
+    ASSERT_EQ(NOERROR, CByteArrayOutputStream::New(IID_IByteArrayOutputStream,
+            (IInterface**)&sink2));
+    AutoPtr<IInterface> obj2;
+    ASSERT_EQ(NOERROR, CBufferedOutputStream::New(
+            IOutputStream::Probe(sink2.Get()), 4, IID_IBufferedOutputStream, (IInterface**)&obj2));
+    AutoPtr<IOutputStream> stream2 = IOutputStream::Probe(obj2.Get());
+    EXPECT_EQ(NOERROR, stream2->Write((Integer)'a'));
+    EXPECT_EQ(NOERROR, stream2->Close());
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, stream2->Flush());
+}
+
+TEST(BufferedOutputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN;  i++) {
+        String got = AskOfAWritingRun(JAVA_ANSWERED_OF_A_WRITING_RUN[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_WRITING_RUN[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_WRITING_RUN[i].spec;
+    }
+}
+
