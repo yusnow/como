@@ -262,7 +262,15 @@ public:
         /* [in] */ const String& prefix) const;
 
     inline Boolean StartsWith(
+        /* [in] */ const String& prefix,
+        /* [in] */ Integer fromCharIndex) const;
+
+    inline Boolean StartsWith(
         /* [in] */ const char* prefix) const;
+
+    inline Boolean StartsWith(
+        /* [in] */ const char* prefix,
+        /* [in] */ Integer fromCharIndex) const;
 
     Boolean EndsWith(
         /* [in] */ const String& prefix) const;
@@ -682,10 +690,16 @@ Integer String::IndexOf(
 Integer String::LastIndexOf(
     /* [in] */ const String& other) const
 {
+    /**
+     * The place is the end of the text, not one before it: a needle of
+     * nothing is at the end of the text in java (lastIndexOf("") of "abc" is
+     * 3), and for a needle of something the search clamps the place back to
+     * the last one a match could start at.
+     */
     return LastIndexOfInternal(
             other.mString,
             (nullptr == other.mString) ? 0 : other.GetByteLength(),
-            GetLength() - 1);
+            GetLength());
 }
 
 Integer String::LastIndexOf(
@@ -701,13 +715,41 @@ Integer String::LastIndexOf(
 Boolean String::StartsWith(
     /* [in] */ const String& prefix) const
 {
-    return IndexOf(prefix) == 0;
+    return StartsWith(prefix, 0);
+}
+
+/**
+ * java's startsWith(prefix, toffset): the text starts with prefix at that
+ * place, which is nothing at all when the place is before the start or past
+ * the end. A prefix of nothing is a prefix of every text, at every place from
+ * the start to the end of it - inclusive of the end, where the search of a
+ * needle of nothing also answers.
+ */
+Boolean String::StartsWith(
+    /* [in] */ const String& prefix,
+    /* [in] */ Integer fromCharIndex) const
+{
+    if (fromCharIndex < 0) {
+        return false;
+    }
+    Integer prefixLength = prefix.GetLength();
+    if (fromCharIndex > GetLength() - prefixLength) {
+        return false;
+    }
+    return IndexOf(prefix, fromCharIndex) == fromCharIndex;
 }
 
 Boolean String::StartsWith(
     /* [in] */ const char* prefix) const
 {
-    return IndexOf(prefix) == 0;
+    return StartsWith(String(prefix), 0);
+}
+
+Boolean String::StartsWith(
+    /* [in] */ const char* prefix,
+    /* [in] */ Integer fromCharIndex) const
+{
+    return StartsWith(String(prefix), fromCharIndex);
 }
 
 Boolean String::EndsWith(

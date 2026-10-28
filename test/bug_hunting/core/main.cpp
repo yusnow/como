@@ -271,9 +271,14 @@ TEST(StringBoundary, IndexOfEmptyAndMissing)
 {
     String text("abc");
 
-    // Asking for nothing is not something this finds: an empty string is not
-    // a thing to look for here, and -1 is the answer it has always given.
-    EXPECT_EQ(-1, text.IndexOf(""));
+    /*
+     * A needle of nothing is at every place, which is what java answers: 0 for
+     * the start of the text, and the end of it for a place past it. This case
+     * used to hold -1 here - the answer this side gave, not the one java
+     * gives - and was changed when the search was brought in line with it.
+     */
+    EXPECT_EQ(0, text.IndexOf(""));
+    EXPECT_EQ(3, text.IndexOf("", 9));
     EXPECT_EQ(-1, text.IndexOf("abcd"));
     EXPECT_EQ(-1, text.IndexOf("z"));
     EXPECT_EQ(1, text.IndexOf("b"));

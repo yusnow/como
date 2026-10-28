@@ -175,3 +175,117 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/*--------------------------------------------------------------------------
+ * The searching family: indexOf, lastIndexOf, startsWith, endsWith, contains.
+ *
+ * The rows are java's own answers, with the text "abcabc", and they single out
+ * the two places where a search is not a plain comparison of characters:
+ *
+ *   - the needle that is nothing at all. java answers 0 for indexOf(""), 6 for
+ *     lastIndexOf(""), true for startsWith("") and contains(""), and it puts
+ *     the answer of indexOf("", n) at n or at the end of the text, whichever
+ *     comes first - so "abcabc".indexOf("", 9) is 6, not -1;
+ *   - a place before the start. java reads indexOf(c, -5) as indexOf(c, 0),
+ *     while lastIndexOf(c, -1) is -1 and startsWith("", -1) is false.
+ *
+ * Both were answered the other way round here: a needle of nothing was "not
+ * found", and a place before the start answered "not found" as well.
+ *------------------------------------------------------------------------*/
+
+/** One text, one needle, and what java answers for each of the six questions. */
+struct ASearch {
+    const char* mText;
+    const char* mNeedle;
+    Integer mIndexOf;
+    Integer mLastIndexOf;
+    Boolean mStartsWith;
+    Boolean mEndsWith;
+    Boolean mContains;
+};
+
+static const ASearch THE_SEARCHES[] = {
+    { "abcabc", "",     0,  6, true,  true,  true  },
+    { "abcabc", "abc",  0,  3, true,  true,  true  },
+    { "abcabc", "cab",  2,  2, false, false, true  },
+    { "abcabc", "bc",   1,  4, false, true,  true  },
+    { "abcabc", "zz",  -1, -1, false, false, false },
+    { "abcabc", "abcabc", 0, 0, true, true, true  },
+    { "abcabc", "abcabcx", -1, -1, false, false, false },
+    { "",       "",     0,  0, true,  true,  true  },
+    { "",       "a",   -1, -1, false, false, false },
+};
+
+TEST(StringSearch, WhatJavaAnswersForEachNeedle)
+{
+    const size_t rows = sizeof(THE_SEARCHES) / sizeof(THE_SEARCHES[0]);
+    for (size_t row = 0;  row < rows;  row++) {
+        const ASearch& one = THE_SEARCHES[row];
+        String text(one.mText);
+        String needle(one.mNeedle);
+
+        EXPECT_EQ(one.mIndexOf, text.IndexOf(needle))
+                << "indexOf(\"" << one.mNeedle << "\") of \"" << one.mText << "\"";
+        EXPECT_EQ(one.mLastIndexOf, text.LastIndexOf(needle))
+                << "lastIndexOf(\"" << one.mNeedle << "\") of \"" << one.mText << "\"";
+        EXPECT_EQ(one.mStartsWith, text.StartsWith(needle))
+                << "startsWith(\"" << one.mNeedle << "\") of \"" << one.mText << "\"";
+        EXPECT_EQ(one.mEndsWith, text.EndsWith(needle))
+                << "endsWith(\"" << one.mNeedle << "\") of \"" << one.mText << "\"";
+        EXPECT_EQ(one.mContains, text.Contains(needle))
+                << "contains(\"" << one.mNeedle << "\") of \"" << one.mText << "\"";
+    }
+}
+
+/**
+ * A place before the start, and a place past the end.
+ *
+ * java reads a negative place as the start of the text for indexOf, so
+ * "abcabc".indexOf('b', -5) is 1; for lastIndexOf a place before the start is
+ * -1, because there is nothing before the start to search back from.
+ */
+TEST(StringSearch, WhatJavaAnswersForAPlaceBeforeTheStart)
+{
+    String text("abcabc");
+
+    EXPECT_EQ(1, text.IndexOf('b', -5)) << "indexOf('b', -5)";
+    EXPECT_EQ(-1, text.IndexOf('b', 9)) << "indexOf('b', 9)";
+    EXPECT_EQ(-1, text.LastIndexOf('b', -1)) << "lastIndexOf('b', -1)";
+    EXPECT_EQ(4, text.LastIndexOf('b', 9)) << "lastIndexOf('b', 9)";
+
+    /* The needle that is nothing follows the same rule. */
+    EXPECT_EQ(0, text.IndexOf(String(""), -5)) << "indexOf(\"\", -5)";
+    EXPECT_EQ(6, text.IndexOf(String(""), 9)) << "indexOf(\"\", 9)";
+    EXPECT_EQ(-1, text.LastIndexOf(String(""), -1)) << "lastIndexOf(\"\", -1)";
+    EXPECT_EQ(6, text.LastIndexOf(String(""), 9)) << "lastIndexOf(\"\", 9)";
+
+    /* Past the end is past the end, even for a needle of nothing. */
+    EXPECT_FALSE(text.StartsWith(String(""), 9)) << "startsWith(\"\", 9)";
+    EXPECT_FALSE(text.StartsWith(String(""), -1)) << "startsWith(\"\", -1)";
+    EXPECT_TRUE(text.StartsWith(String(""), 6)) << "startsWith(\"\", 6)";
+}
+
+/**
+ * Places are counted in characters, not in bytes, which is where a search that
+ * walked the bytes instead would answer something else: the text below is
+ * six characters and ten bytes.
+ */
+static const char THE_IDEOGRAPHS[] = "\xe4\xb8\xad\xe6\x96\x87";   /* U+4E2D U+6587 */
+static const char THE_WHOLE_TEXT[] = "ab\xe4\xb8\xad\xe6\x96\x87" "cd";
+
+TEST(StringSearch, APlaceIsCountedInCharactersNotBytes)
+{
+    String text(THE_WHOLE_TEXT);
+    String ideographs(THE_IDEOGRAPHS);
+
+    EXPECT_EQ(6, text.GetLength());
+    EXPECT_EQ(10, text.GetByteLength());
+
+    EXPECT_EQ(2, text.IndexOf(ideographs)) << "indexOf of the first ideograph";
+    EXPECT_EQ(4, text.IndexOf('c')) << "indexOf('c')";
+    EXPECT_EQ(5, text.LastIndexOf('d')) << "lastIndexOf('d')";
+    EXPECT_EQ(6, text.IndexOf(String(""), 99)) << "indexOf(\"\", 99)";
+    EXPECT_TRUE(text.Contains(ideographs));
+    EXPECT_TRUE(text.StartsWith(ideographs, 2));
+    EXPECT_FALSE(text.StartsWith(ideographs));
+}

@@ -695,8 +695,12 @@ Integer String::IndexOf(
     /* [in] */ Char c,
     /* [in] */ Integer fromCharIndex) const
 {
-    if (IsEmpty() || (fromCharIndex < 0)) {
+    if (IsEmpty()) {
         return -1;
+    }
+    if (fromCharIndex < 0) {
+        // java reads a place before the start as the start of the text.
+        fromCharIndex = 0;
     }
 
     Integer byteSize, i = 0;
@@ -733,7 +737,22 @@ Integer String::IndexOfInternal(
     /* [in] */ Integer needleSize,
     /* [in] */ Integer fromCharIndex) const
 {
-    if (IsEmpty() || (nullptr == string) || (needleSize <= 0)) {
+    if ((nullptr == string) || (needleSize < 0)) {
+        return -1;
+    }
+    if (fromCharIndex < 0) {
+        fromCharIndex = 0;
+    }
+    if (0 == needleSize) {
+        /**
+         * A needle of nothing is at every place, so java answers the place
+         * asked for, or the end of the text when the place is past it:
+         * "abcabc".indexOf("", 9) is 6, and "".indexOf("") is 0.
+         */
+        Integer length = GetLength();
+        return (fromCharIndex < length) ? fromCharIndex : length;
+    }
+    if (IsEmpty()) {
         return -1;
     }
 
@@ -759,7 +778,7 @@ Integer String::IndexOfInternal(
         i++;
     }
 
-    for (const char* q = p; (q + needleSize) <= end; q++) {
+    for (const char* q = p;  (q + needleSize) <= end;  q++) {
         if (0 != memcmp(q, string, (size_t)needleSize)) {
             continue;
         }
@@ -804,8 +823,12 @@ Integer String::LastIndexOf(
 Integer String::LastIndexOf(
     /* [in] */ const char* string) const
 {
-    if ((string == nullptr) || (string[0] == '\0')) {
+    if (string == nullptr) {
         return -1;
+    }
+    if (string[0] == '\0') {
+        // The last place a needle of nothing is at is the end of the text.
+        return GetLength();
     }
 
     Integer byteIndex = LastByteIndexOfInternal(
@@ -827,17 +850,29 @@ Integer String::LastIndexOfInternal(
     /* [in] */ Integer needleSize,
     /* [in] */ Integer fromCharIndex) const
 {
-    if ((string == nullptr) || (needleSize <= 0) || (nullptr == mString)) {
+    if ((nullptr == string) || (needleSize < 0)) {
+        return -1;
+    }
+    if (fromCharIndex < 0) {
+        // There is nothing before the start of the text to search back from.
         return -1;
     }
 
     Integer charIndex = fromCharIndex;
+    if (0 == needleSize) {
+        /**
+         * A needle of nothing is at the place asked for, or at the end of the
+         * text when the place is past it: "abcabc".lastIndexOf("", 9) is 6.
+         */
+        Integer length = GetLength();
+        return (charIndex < length) ? charIndex : length;
+    }
+    if (nullptr == mString) {
+        return -1;
+    }
     if (charIndex >= GetLength()) {
         // a search that starts past the end of the text starts at its end
         charIndex = GetLength() - 1;
-    }
-    if (charIndex < 0) {
-        return -1;
     }
 
     Integer charByteSize;
@@ -850,7 +885,7 @@ Integer String::LastIndexOfInternal(
     // index of the first byte of the text, so that the text found is the one
     // that starts at or before `fromCharIndex`.
     Integer byteIndex = LastByteIndexOfInternal(
-            string, needleSize, fromByteIndex);
+                            string, needleSize, fromByteIndex);
     return ToCharIndex(byteIndex);
 }
 
