@@ -25,6 +25,7 @@
 #include "como.io.IStringWriter.h"
 #include "como.io.IWriter.h"
 #include <comosp.h>
+#include <vector>
 #include <gtest/gtest.h>
 #include <string.h>
 
@@ -411,3 +412,232 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//-------------------------------------------------------------------------
+// What java answers to a run of writes through one BufferedWriter: the room
+// the buffer has, then the writes, the new lines, the flushes and the closing
+// in the order the row says, and after each of them the figures of what has
+// reached the writer underneath.
+//
+// What these rows are for is the moment a character leaves the buffer: a write
+// that fits waits, one that does not fit pushes what is waiting down first,
+// and a flush or a closing pushes everything. After a closing every write and
+// every flush is refused, while reading what the writer underneath holds still
+// works.
+//-------------------------------------------------------------------------
+
+/** One run and what java answered to its steps. */
+struct AnsweredOfAWritingRun110 {
+    const char* spec;
+    const char* answers;
+};
+
+/** A number read from the text of a step. */
+static Integer NumberInTheStep110(
+    /* [in] */ const String& text)
+{
+    return (Integer)strtol(text.string(), nullptr, 10);
+}
+
+/** The characters a step names, written as their numbers split by commas. */
+static String TextOfTheStep110(
+    /* [in] */ const String& text)
+{
+    String out = String("");
+    Integer at = 0;
+    while (at < text.GetLength()) {
+        Integer comma = text.IndexOf(",", at);
+        if (comma < 0) {
+            comma = text.GetLength();
+        }
+        out += String::ValueOf((Char)NumberInTheStep110(text.Substring(at, comma)));
+        at = comma + 1;
+    }
+    return out;
+}
+
+/** What java calls the exception this side answers with. */
+static String NameOfTheRefusal110(
+    /* [in] */ ECode ec)
+{
+    if (ec == como::io::E_IO_EXCEPTION) {
+        return String("!IOException");
+    }
+    if (ec == como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION) {
+        return String("!IndexOutOfBoundsException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String::Format("!ECode 0x%x", ec);
+}
+
+/** What the writer underneath holds, as java writes it. */
+static String WhatTheSinkHolds(
+    /* [in] */ IStringWriter* sink)
+{
+    AutoPtr<IObject> face = IObject::Probe(sink);
+    String said;
+    if (FAILED(face->ToString(said))) {
+        return String("!NoSuchElementException");
+    }
+    String out = String::Format("%d:", said.GetLength());
+    for (Integer i = 0;  i < said.GetLength();  i++) {
+        out += String::Format("%d,", (Integer)said[i]);
+    }
+    return out;
+}
+
+/** One step of the run, answering the writer the run has reached. */
+static AutoPtr<IWriter> StepOfAWritingRun110(
+    /* [in] */ AutoPtr<IWriter> cur,
+    /* [in] */ IStringWriter* sink,
+    /* [in] */ const String& step,
+    /* [in, out] */ String& answer)
+{
+    Integer colon = step.IndexOf(":");
+    String op = (colon < 0) ? step : step.Substring(0, colon);
+    String rest = (colon < 0) ? String("")
+            : step.Substring(colon + 1, step.GetLength());
+
+    if (cur == nullptr) {
+        answer = String("!NullPointerException");
+        return nullptr;
+    }
+
+    ECode ec = NOERROR;
+
+    if (op.Equals("c")) {
+        ec = cur->Write(NumberInTheStep110(rest));
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+    else if (op.Equals("s")) {
+        String text = TextOfTheStep110(rest);
+        ec = cur->Write(text, 0, text.GetLength());
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+    else if (op.Equals("w")) {
+        Integer first = rest.IndexOf(":");
+        Integer second = rest.IndexOf(":", first + 1);
+        String text = TextOfTheStep110(rest.Substring(0, first));
+        Integer offset = NumberInTheStep110(rest.Substring(first + 1, second));
+        Integer size = NumberInTheStep110(
+                rest.Substring(second + 1, rest.GetLength()));
+        ec = cur->Write(text, offset, size);
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+    else if (op.Equals("n")) {
+        answer = WhatTheSinkHolds(sink);
+        return cur;
+    }
+    else if (op.Equals("nl")) {
+        ec = IBufferedWriter::Probe(cur.Get())->NewLine();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+    else if (op.Equals("f")) {
+        ec = cur->Flush();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+    else if (op.Equals("cl")) {
+        ec = cur->Close();
+        answer = SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+        return cur;
+    }
+
+    answer = String("!RuntimeException");
+    return cur;
+}
+
+/** One scripted run, the steps being the ones the java probe takes. */
+static String AskOfAWritingRun110(
+    /* [in] */ const char* row)
+{
+    String out;
+    String all(row);
+
+    Integer bar = all.IndexOf("|");
+    Integer room = NumberInTheStep110(all.Substring(0, bar));
+    String rest = all.Substring(bar + 1, all.GetLength());
+
+    AutoPtr<IStringWriter> sink;
+    ECode ec = CStringWriter::New(IID_IStringWriter, (IInterface**)&sink);
+    if (FAILED(ec)) {
+        return NameOfTheRefusal110(ec);
+    }
+    AutoPtr<IWriter> rawSink = IWriter::Probe(sink.Get());
+
+    AutoPtr<IBufferedWriter> buffered;
+    ec = CBufferedWriter::New(rawSink, room, IID_IBufferedWriter,
+            (IInterface**)&buffered);
+    // java refuses a room that is not positive when it is asked for one, and
+    // every step of the run is then asked of nothing, so the run goes on
+    out += SUCCEEDED(ec) ? String("-") : NameOfTheRefusal110(ec);
+    AutoPtr<IWriter> cur = SUCCEEDED(ec) ? IWriter::Probe(buffered.Get()) : nullptr;
+
+    Boolean firstAnswer = false;
+    Integer from = 0;
+    while (from <= rest.GetLength()) {
+        Integer semi = rest.IndexOf(";", from);
+        if (semi < 0) {
+            semi = rest.GetLength();
+        }
+        String step = rest.Substring(from, semi);
+        from = semi + 1;
+        if (step.GetLength() == 0) {
+            continue;
+        }
+
+        String answer;
+        cur = StepOfAWritingRun110(cur, sink.Get(), step, answer);
+
+        if (!firstAnswer) {
+            out += String("|");
+        }
+        out += answer;
+        firstAnswer = false;
+    }
+    return out;
+}
+
+static const AnsweredOfAWritingRun110 JAVA_ANSWERED_OF_A_WRITING_RUN110[] = {
+    { "8|c:97;n;s:98,99;n;f;n", "-|-|0:|-|0:|-|3:97,98,99," },
+    { "8|c:97;s:98,99,100;n;nl;n", "-|-|-|0:|-|0:" },
+    { "4|c:97;c:98;c:99;c:100;c:101;n", "-|-|-|-|-|-|4:97,98,99,100," },
+    { "1|c:97;c:98;c:99;n", "-|-|-|-|2:97,98," },
+    { "8|s:97,98,99,100,101,102,103,104,105;n", "-|-|8:97,98,99,100,101,102,103,104," },
+    { "4|s:97,98,99,100,101;n", "-|-|4:97,98,99,100," },
+    { "8|w:97,98,99:1:1;n", "-|-|0:" },
+    { "8|c:97;f;f;n", "-|-|-|-|1:97," },
+    { "8|c:97;cl;n", "-|-|-|1:97," },
+    { "8|c:97;cl;cl", "-|-|-|-" },
+    { "8|c:97;cl;c:98", "-|-|-|!IOException" },
+    { "8|c:97;cl;f", "-|-|-|!IOException" },
+    { "8|c:97;cl;n", "-|-|-|1:97," },
+    { "8|nl;nl;n", "-|-|-|0:" },
+    { "8|s:20013,25991;n", "-|-|0:" },
+    { "0|c:97;n", "!IllegalArgumentException|!NullPointerException|!NullPointerException" },
+    { "8|c:97;s:;n", "-|-|-|0:" },
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN110 \
+    ((Integer)(sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN110) / \
+               sizeof(JAVA_ANSWERED_OF_A_WRITING_RUN110[0])))
+
+TEST(BufferedWriterTest, WhatJavaAnswersToEachOfTheseRuns)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_WRITING_RUN110;  i++) {
+        String got = AskOfAWritingRun110(
+                JAVA_ANSWERED_OF_A_WRITING_RUN110[i].spec);
+        EXPECT_STREQ(JAVA_ANSWERED_OF_A_WRITING_RUN110[i].answers, got.string())
+                << "the run: " << JAVA_ANSWERED_OF_A_WRITING_RUN110[i].spec;
+    }
+}
+
