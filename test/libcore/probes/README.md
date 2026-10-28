@@ -1,0 +1,82 @@
+# The java programs the truth tables were read from
+
+Every table in `test/libcore/como/**` that says what java answers was taken from a small
+java program kept here. The programs are not part of any build: each one is a plain
+`main` that walks a list of rows, asks java about each row, and prints one line per row.
+The C++ side of the test holds the same rows and the answers, and compares them.
+
+Keeping them here is what makes a table re-derivable: change a row in the java program,
+run it, and the new answers can be pasted into the table.
+
+## How a probe speaks
+
+Each row is a small script in a language of its own, described in the comment at the top
+of the probe. The probe prints
+
+```
+Q <0x10> <the row> <0x10> <answer> <0x10> <answer> ...
+```
+
+where `<0x10>` is U+0010, a character no answer ever holds. A step that java refuses is
+written as `!` and the simple name of the exception, for instance `!IOException`. Numbers
+of the language that have a bit pattern are written as the bits, in hexadecimal, because
+two spellings of one value are the same answer while one bit of difference in the last
+place is not.
+
+## The probes
+
+| probe | what it asks | test it feeds | rows | written up in |
+|---|---|---|---|---|
+| `core/double/D94.java` | a double box: the text, the bits, the four narrowings, and pairs of values taken together | `test/libcore/como/core/double` | 41 | `docs/libcore/android_tests_migration.md` §6.52 |
+| (same `D94.java`) | the same for a float box, printed as `S` rows | `test/libcore/como/core/float` | 32 | §6.52 |
+| `util/bitset/BS95.java` | a run of asks over one `BitSet` | `test/libcore/como/util/bitset` | 39 | §6.53 |
+| `io/pushbackinputstream/PB96.java` | a run over one `PushbackInputStream`: the room, the bytes underneath, then reads and pushes back | `test/libcore/como/io/pushbackinputstream` | 36 | §6.54 |
+| `io/datastream/DS97.java` | a run of reads over one `DataInputStream` | `test/libcore/como/io/datastream` | 33 | §6.55 |
+| `io/bufferedinputstream/BI98.java` | a run over one `BufferedInputStream`, mostly about when a mark stops being usable | `test/libcore/como/io/bufferedinputstream` | 30 | §6.56 |
+
+## Running one
+
+```
+cd test/libcore/probes/util/bitset
+javac -d . BS95.java
+java -cp . BS95 > bs95.txt
+```
+
+Nothing else is needed: these classes are `java.util` / `java.io`, taken from the JDK on
+the machine, and the tables were read off a JDK 17.
+
+## The two probes that are missing
+
+Two probes were lost when the scratch disk they lived on was unmounted, and are **not**
+here:
+
+- the one for `FDBigInteger` (58 rows, §6.50): it asked `mk` / `vp` / `vm` to make a value,
+  then `dec`, `hx`, `tb`, `nb`, `cmp`, `cmpv`, `cp52`, `aac`, `sl`, `mi`, `md`, `mp`,
+  `lis`, `ris`, `qri` in the order a row gives;
+- the one for the figures `FloatingDecimal` writes (483 rows, §6.51): eight answers per
+  double — the text, the decimal exponent, the digits and how many, and the four flags.
+
+Both needed the Android sources of `sun.misc` repackaged into another package; see below.
+The answers themselves are preserved in the two test files, so nothing is lost except the
+convenience of re-deriving them; rebuilding either probe means writing back the row list
+from the table it feeds.
+
+## Asking android's own code instead of the JDK
+
+Two of the classes under test are ports of `libcore/ojluni` sources rather than of the
+JDK's, and for those the truth has to come from the Android source, not from the JDK on
+the machine: the JDK's `FloatingDecimal` and `FDBigInteger` are a later rewrite and answer
+some texts differently.
+
+`android/repack.sh` copies the four files out of an Android tree and rewrites their
+package so that they can live beside a probe:
+
+```
+./android/repack.sh ~/Android80/libcore/ojluni/src/main/java/sun/misc ./work
+javac -d ./work ./work/sun/misc/*.java
+```
+
+The probes that used them are not here (see above), but the recipe is, because it is the
+part that is easy to get wrong: `sun.misc` is a package the JDK already owns, so it cannot
+be compiled as it stands — the package line has to be rewritten first, and every file that
+mentions a sibling class has to be compiled together.
