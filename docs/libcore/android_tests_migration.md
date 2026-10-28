@@ -5156,9 +5156,16 @@ true)` 换成 `Add` —— GregorianCalendar 自己重写了 `Roll(field, amount
 java 底座」**——把 Android 8 的 `libcore/luni` 里那几个类连同 ICU 58 一起搭起来，成本远高于
 本轮的其它批次。这一条留在这里，供以后决定要不要付这个成本。
 
-**仍然可以做的**（与本条不冲突）：不经 ICU 的纯逻辑面 —— 例如正则的**语法错误位置**
-（`PatternSyntaxException` 的 index 只由解析器决定）、`SimpleDateFormat` 的**模式解析**
-（`applyPattern` 的接受与拒绝）。这两块与数据版本无关，若以后要做，从它们入手。
+~~**仍然可以做的**：正则的语法错误位置。~~ —— **这一条也不成立**，2026-10-27 当日查证：
+本库的正则只答一个 `E_PATTERN_SYNTAX_EXCEPTION`（`libcore/cdl/como/util/regex/Exceptions.cdl`
+里就那一个常量），**没有 index 这个出口**；`Pattern::Compile` 在拒绝时把它原样交回
+（`libcore/src/como/util/regex/Pattern.cpp` 末段的 `return E_PATTERN_SYNTAX_EXCEPTION;`），
+调用方拿不到「第几个字符出错」。java 的 `PatternSyntaxException.getIndex()` 在这里没有对应，
+所以错误位置这一面连问法都没有。
+
+剩下唯一还能碰的是**接受与拒绝这一位**（`"("`、`"["`、`"*"`、`"a{2,1}"` 这类明显不合法的
+模式两边都拒），但这个决定本身出自 ICU 的解析器，边缘情形随版本变 —— 与本条开头的理由同一个，
+所以也不建表。**`SimpleDateFormat` 的模式解析**是纯解析、不经 ICU 数据，仍可做，留给下一批。
 
 ## 7. 尚未迁移的原因（按大类）
 
