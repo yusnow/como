@@ -1634,6 +1634,34 @@ NOERROR）转红（`/home/xilong/hd8t/tmp/mut76.py`）。`UnmodifiableSet`/`List
    形参」编不过，要 `(ICollection*)walked.Get()` —— `AutoPtr` 的用户转换只走到 `ISet*`
    为止。
 
+### 5.44 `StringUtils::ToString` 的字符集那一条从桩变成了实现（2026-10-27）
+
+`StringUtils::ToString(str, charsetName, decodedStr)` 原来只有一句
+`return E_UNSUPPORTED_OPERATION_EXCEPTION;` —— 一处**空实现**，不是「还没轮到」。这一批把它
+做出来：按名字取字符集（`Charset::ForNameUEE`）、把入参里「一个字符一个字节」还原成字节
+数组、交给 `StringFactory::NewStringFromBytes`。
+
+三条规矩照 java，**判据不是从实现倒推的**，而是从 `BA106` 那批的 java 真值里搬过来的：
+
+| 输入 | 按 | java 答 | 本库改后 |
+|---|---|---|---|
+| `e4 b8 ad` | `utf-8` | U+4E2D（一个字符） | 同 |
+| `e4 b8 ad` | `ascii` | 三个 U+FFFD | 同 |
+| 任意 | 不存在的名字 | `UnsupportedEncodingException` | `E_UNSUPPORTED_ENCODING_EXCEPTION` |
+
+这三条落在 `testStringUtils`（15 → 16 例，`ReadsBytesAsTextInANamedCharset`）。
+
+**一处没做到底，如实记**：`ByteArrayOutputStream::ToString(charset)` 走的是另一条路 —— 它
+自己把缓冲交给这个方法。把 `BA106` 那三行「带字符集」放回表里**仍然红**：第三列答的是空而
+不是文本，说明那一条链上还有一处没接好（多半在
+`ByteArrayOutputStream::ToString(const String&, String&)` 里，或它构造出的那个
+`String(mBuf, 0, mCount)` 上）。这一批没继续追（那是字节流那一侧的事），`BA106` 因此维持
+原样、三行仍在表外，留给下一批从这里顺着看。
+
+**这一批的做法值得留一份**：本轮三十多批都是「先取 java 真值，再看实现」，这一批反过来 ——
+从一个已知的空实现出发，**用别处已经验过的 java 真值当判据**去验它。判据仍然是 java 的，
+只是来源不是新探针。
+
 ### 5.43 StringReader 关掉之后还有三扇门没关（已修，2026-10-27）
 
 补 StringReader 那张 23 段跑动的表时撞出来的。java 的 `StringReader` 在 `close()` 之后
