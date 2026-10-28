@@ -386,6 +386,15 @@ int main(int argc, char **argv)
 // The interesting half is the snapshot: toByteArray hands back a copy, so what
 // was taken must not change when the stream goes on being written to, and a
 // reset must leave the stream empty without touching what was already taken.
+
+//-------------------------------------------------------------------------
+// What java answers to a run of writes into one ByteArrayOutputStream: the
+// room it starts with, then the writes, resets, snapshots and hand-overs in
+// the order the row says.
+//
+// The interesting half is the snapshot: toByteArray hands back a copy, so what
+// was taken must not change when the stream goes on being written to, and a
+// reset must leave the stream empty without touching what was already taken.
 //-------------------------------------------------------------------------
 
 /** One run and what java answered to its steps. */
@@ -660,7 +669,10 @@ static const AnsweredOfACollectingRun JAVA_ANSWERED_OF_A_COLLECTING_RUN[] = {
     { "32|w:61,62,63;s;r;p;n", "-|-|-|-|616263|0:" },
     { "32|b:61;s;b:62;s;p", "-|-|-|-|-|6162" },
     { "32|w:68,65,6c,6c,6f;t", "-|-|hello" },
+    { "32|w:68,65,6c,6c,6f;d:utf-8", "-|-|hello" },
     { "32|w:e4,b8,ad;t", "-|-|中" },
+    { "32|w:e4,b8,ad;d:utf-8", "-|-|中" },
+    { "32|w:e4,b8,ad;d:ascii", "-|-|���" },
     { "32|b:61;o;n", "-|-|1:61|1:61" },
     { "32|b:61;b:62;o;n", "-|-|-|2:6162|2:6162" },
     { "32|w:61,62,63;o;o;n", "-|-|3:616263|6:616263616263|3:616263" },

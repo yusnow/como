@@ -15,7 +15,9 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include "como/core/StringFactory.h"
 #include "como/core/StringUtils.h"
+#include "como/io/charset/Charset.h"
 #include "como/io/ByteArrayOutputStream.h"
 #include "como/util/Arrays.h"
 #include <comolog.h>
@@ -159,7 +161,17 @@ ECode ByteArrayOutputStream::ToString(
     /* [out] */ String& desc)
 {
     AutoLock lock(this);
-    return StringUtils::ToString(String(mBuf, 0, mCount), charsetName, desc);
+    /**
+     * The bytes are read where they lie: asking for the text first and
+     * then reading the bytes back out of it would read the bytes of the
+     * text, not the bytes that were written.
+     */
+    AutoPtr<como::io::charset::ICharset> charset;
+    ECode ec = como::io::charset::Charset::ForNameUEE(charsetName, charset);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    return como::core::StringFactory::NewStringFromBytes(mBuf, 0, mCount, charset.Get(), &desc);
 }
 
 ECode ByteArrayOutputStream::Close()
