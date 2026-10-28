@@ -4432,6 +4432,30 @@ ms 支持标记   mk:n 标记          rs 重置          cl 关闭
 「头是不是已经算一个答案」，不要照抄初值。**分隔符永远不要用「串长度是不是零」来判**
 —— `readUTF` 读长度为零时第一个答案就是空串，那样会少一个分隔符（上一批踩过）。
 
+### 6.57 BufferedOutputStream 的二十五段写入与 java 逐条对照（2026-10-27，25 段）
+
+`testBufferedOutputStream` 14 → 16 例。原有 14 例各问一面；这一批问的是**写入落在哪一层**：
+每段给缓冲的格数，然后按顺序写、`flush`、关掉，每步之后再看底层流里到底已经有了什么。
+真值机是本机 JDK 17（`java.io.BufferedOutputStream` 套 `ByteArrayOutputStream`），探针已收进仓库：
+`test/libcore/probes/io/bufferedoutputstream/BO99.java` → `bo99.txt`。
+
+```
+b:hh 写一个字节      w:hh,hh 写一串      f flush      c 关掉
+n    底层流里现在有什么（按「几个:十六进制」答）
+```
+
+**25 段逐条相同**（另有 3 段没有进表，见 §8 第 13 条）。钉住的 java 事实：
+
+- 一格的缓冲：写三个字节时每个都会先把前一个挤出去；
+- **正好等于缓冲大小的块直接穿过缓冲**（`8|` 写八个、`2|` 写三个，底层立刻拿到全部），
+  而「差一个」的块还是先进缓冲；
+- 写 0 个字节什么都不动；`flush` 连做两次答案一样；关掉会把攒着的推出去；
+- 缓冲格数不是正数时造不出来（`IllegalArgumentException`）；
+- `0xff` 与 `0x80` 按字节原样落下（不做符号处理）。
+
+变异 6 组全部转红（`/home/xilong/tmp/mut_99.py`）：缓冲格数不查正负、单字节写的边界
+用 `>`、正好一块的不直通、`FlushBuffer` 空转、`Flush` 不先推、`Close` 不先 flush。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
@@ -4800,6 +4824,17 @@ ms 支持标记   mk:n 标记          rs 重置          cl 关闭
    凡是把 java 的 `ByteBuffer` 逐字节移植过来、又用 `getChar`/`putChar` 的地方，都要按四字节重算。
 
 
+
+13. **关掉之后还写、还 flush，java 照收，这一边拒绝（2026-10-27 查清，只记不改）**：
+    `BufferedOutputStream` 在 java 里**自己不记「关掉了」**（`FilterOutputStream` 有
+    `closed` 与 `ensureOpen`，但 `BufferedOutputStream` 的 `write` 不调它），所以关掉之后
+    `write` 只是把字节写进缓冲、答成功，`flush` 只去问底层那一条（底层是
+    `ByteArrayOutputStream` 就什么都不介意）—— 真值机实测 `b:61;c;b:62` 与 `c;f` 都答成功。
+    本库把关闭做成「缓冲置空、底层放掉」，`EnsureOpen` 认得出，于是这两处答
+    `E_IO_EXCEPTION`。这是更严的选择，且目录里原有的一条
+    `ClosedStreamRejectsFurtherWrites` 正是这么写的，所以**不改实现**：那张表的 25 行里
+    删掉会露头的三行，另加一例 `AWriteAfterClosingIsRefusedHereThoughJavaTakesIt`
+    断言本库的拒绝。要改的话得连那条既有用例与 CDL 的契约文字一起改。
 
 ## 8.5 那两条日历用例依赖机器的默认时区（2026-10-24 查清、已修）
 
