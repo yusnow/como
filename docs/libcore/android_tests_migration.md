@@ -4482,6 +4482,35 @@ n    底层流里现在有什么（按「几个:十六进制」答）
 
 变异 7 组全部转红（`/home/xilong/tmp/mut_100.py`）。
 
+### 6.59 Long 的整个静态面与 java 逐条对照（2026-10-27，24 个值 + 10 对 + 33 条文本）
+
+`testLong` 22 → 23 例。与上一批（Integer）同形，但 64 位这一边多了三样真正值钱的东西：
+**无符号比较、无符号除、无符号余数** —— 同一串位在 java 里要按「两倍大的数」读。真值机是
+本机 JDK 17（探针已收进仓库：`test/libcore/probes/core/long/LN101.java` → `ln101.txt`）。
+
+```
+24 个值 × 26 列   四种写法 / 两种无符号写法 / bitCount / highestOneBit / lowestOneBit /
+                  前导零 / 尾随零 / signum / reverse / reverseBytes / 左右转 / 与零比 /
+                  hashCode / 装箱的四个窄化 / 装箱哈希 / 装箱的 float、double 位
+10 对值 × 3 列    compareUnsigned / divideUnsigned / remainderUnsigned（含除数为零）
+33 条文本 × 4 列  parseLong 与 parseUnsignedLong，各带与不带进制
+```
+
+**67 行逐条相同，没有抓到缺陷。** 钉住的 java 事实：
+
+- `parseUnsignedLong("18446744073709551615")` 答 **-1**（那 64 个 1 读成有符号的样子），
+  `parseUnsignedLong("9223372036854775808")` 答 `MIN_VALUE`，而 `parseLong` 对这两个都是
+  `NumberFormatException`；
+- `parseUnsignedLong("-1")` 拒绝 —— 无符号读法不认负号；
+- `divideUnsigned(-1, 2)` 答 9223372036854775807、`remainderUnsigned(-1, 2)` 答 1，
+  与有符号的 `-1/2 = 0`、`-1%2 = -1` 完全不同；`compareUnsigned(-1, 2)` 答 1
+  （负数在这里是最大的数），有符号比较给 -1；
+- 除数为零时 `divideUnsigned` 与 `remainderUnsigned` 都答 **`ArithmeticException`**
+  （真值表实测；**前一次提交 `c06757cf` 的信息里把这两个异常名写反了，以本节为准**）。
+
+变异 7 组全部转红（`/home/xilong/tmp/mut_101.py`）：无符号除、余、比各自退回有符号、
+位数少算、左转丢高位、`reverse` 空转、无符号写法带上符号。
+
 ## 7. 尚未迁移的原因（按大类）
 
 1. **静态方法未暴露（已部分解决）。** COMO 的 `IInteger`/`ILong`/`IByte`/
