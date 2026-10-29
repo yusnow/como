@@ -709,6 +709,7 @@ coclass CString
     interface ICharSequence;
     interface IComparable;
     interface IString;
+    interface como::core::StringStatic::Class;
 }
 
 /**

@@ -21,6 +21,7 @@
 #include "como.core.ICharSequence.h"
 #include "como.core.IComparable.h"
 #include "como.core.IString.h"
+#include "como.core.StringStatic.Class.h"
 #include "como.io.ISerializable.h"
 #include "_como_core_CString.h"
 #include <comostring.h>
@@ -31,7 +32,7 @@ namespace como {
 namespace core {
 
 Coclass(CString), public SyncObject, public ICharSequence, public IComparable, public ISerializable,
-    public IString {
+    public IString, public StringStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -162,6 +163,54 @@ public:
 
     ECode ToCharArray(
         /* [out] */ Array<Char>& chars) override;
+
+    ECode ValueOf(
+        /* [in] */ Boolean b,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ Char c,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ const Array<Char>& data,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ const Array<Char>& data,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer count,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ Double d,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ Float f,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ Integer i,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ Long l,
+        /* [out] */ String& str) override;
+
+    ECode ValueOf(
+        /* [in] */ IInterface* obj,
+        /* [out] */ String& str) override;
+
+    ECode CopyValueOf(
+        /* [in] */ const Array<Char>& data,
+        /* [out] */ String& str) override;
+
+    ECode CopyValueOf(
+        /* [in] */ const Array<Char>& data,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer count,
+        /* [out] */ String& str) override;
 
 private:
     String mString;

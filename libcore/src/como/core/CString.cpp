@@ -15,13 +15,17 @@
 //=========================================================================
 
 #include "como/core/CString.h"
+#include "como/core/StringUtils.h"
 
+using como::core::StringStatic::Class;
+using como::core::StringStatic::IID_Class;
 using como::io::IID_ISerializable;
 
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_4(CString, SyncObject, ICharSequence, IComparable, ISerializable, IString);
+COMO_INTERFACE_IMPL_5(CString, SyncObject, ICharSequence, IComparable, ISerializable, IString,
+                      Class);
 COMO_OBJECT_IMPL(CString);
 
 /**
@@ -393,6 +397,111 @@ ECode CString::ToCharArray(
 {
     chars = mString.GetChars();
     return NOERROR;
+}
+
+/*
+ * The static members of java.lang.String: the ones that answer a text out of
+ * something that is not a text. None of them looks at this - the coclass is
+ * only where they are declared - and each of them answers java's text.
+ */
+
+ECode CString::ValueOf(
+    /* [in] */ Boolean b,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(b);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ Char c,
+    /* [out] */ String& str)
+{
+    str = String::ValueOf(c);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ const Array<Char>& data,
+    /* [out] */ String& str)
+{
+    str = String::ValueOf(data);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ const Array<Char>& data,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer count,
+    /* [out] */ String& str)
+{
+    // java's valueOf(char[], int, int) checks the range before it copies.
+    if ((offset < 0) || (count < 0) || (offset > (data.GetLength() - count))) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    str = String::ValueOf(data, offset, count);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ Double d,
+    /* [out] */ String& str)
+{
+    // The text java's Double.toString writes: 1.0, 0.9, 1.0E10, Infinity, NaN.
+    str = StringUtils::ToString(d);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ Float f,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(f);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ Integer i,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(i);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ Long l,
+    /* [out] */ String& str)
+{
+    str = StringUtils::ToString(l);
+    return NOERROR;
+}
+
+ECode CString::ValueOf(
+    /* [in] */ IInterface* obj,
+    /* [out] */ String& str)
+{
+    // java answers "null" for a place holding nothing, which is what
+    // Object::ToString answers as well.
+    str = Object::ToString(obj);
+    return NOERROR;
+}
+
+ECode CString::CopyValueOf(
+    /* [in] */ const Array<Char>& data,
+    /* [out] */ String& str)
+{
+    str = String::ValueOf(data);
+    return NOERROR;
+}
+
+ECode CString::CopyValueOf(
+    /* [in] */ const Array<Char>& data,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer count,
+    /* [out] */ String& str)
+{
+    return ValueOf(data, offset, count, str);
 }
 
 }  // namespace core

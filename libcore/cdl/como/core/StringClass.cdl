@@ -1,0 +1,149 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace core {
+
+/**
+ * The static members of java.lang.String (see libcore/luni
+ * java/lang/String.java), declared on the interface COMO sets aside for the
+ * purpose: Class, served by coclass CString in core2.cdl.
+ *
+ * Why its own namespace: como::core holds a good many coclasses, several of
+ * which carry static members of their own, and the one reserved name cannot
+ * serve two masters at once. This one keeps to the statics of CString.
+ *
+ * Nothing in this interface may touch this: these are answered with no object
+ * of their own behind them, and when reflection hands one over the answer has
+ * to be the same. Every one of them is answered about the argument it is
+ * given - there is no state to keep from one call to the next.
+ *
+ * What is not here, and where it lives instead:
+ *
+ *   - format, format(Locale, ...) - the Formatter family (como.text);
+ *   - getBytes, getBytes(Charset) - a Charset question, and Charset has no
+ *     coclass on this side yet (docs/libcore/android_tests_migration.md §7);
+ *   - intern - a pool of its own, which is a thing the JVM has and a counted
+ *     String value does not;
+ *   - join, the two of them - they are new in java 8 and this side has no
+ *     CharSequence-heavy signature to build them out of.
+ */
+/*
+ * @Involve interface como::core::IString
+ */
+
+namespace StringStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers with the text of a Boolean, which is "true" or "false".
+     */
+    ValueOf(
+        [in] Boolean b,
+        [out] String& str);
+
+    /**
+     * Answers with a text of the one Char given.
+     */
+    ValueOf(
+        [in] Char c,
+        [out] String& str);
+
+    /**
+     * Answers with a text holding the chars of the array.
+     */
+    ValueOf(
+        [in] Array<Char> data,
+        [out] String& str);
+
+    /**
+     * Answers with a text holding count chars of the array from offset.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when offset or count is
+     * negative, or when the two do not fit in the array - java's
+     * valueOf(char[], int, int) is not forgiving about the range.
+     */
+    ValueOf(
+        [in] Array<Char> data,
+        [in] Integer offset,
+        [in] Integer count,
+        [out] String& str);
+
+    /**
+     * Answers with the text of a Double, written the way java's
+     * Double.toString writes it.
+     */
+    ValueOf(
+        [in] Double d,
+        [out] String& str);
+
+    /**
+     * Answers with the text of a Float, written the way java's
+     * Float.toString writes it.
+     */
+    ValueOf(
+        [in] Float f,
+        [out] String& str);
+
+    /**
+     * Answers with the text of an Integer in base ten.
+     */
+    ValueOf(
+        [in] Integer i,
+        [out] String& str);
+
+    /**
+     * Answers with the text of a Long in base ten.
+     */
+    ValueOf(
+        [in] Long l,
+        [out] String& str);
+
+    /**
+     * Answers with the text of any object: its own toString when it has one,
+     * and "null" when there is no object at all.
+     */
+    ValueOf(
+        [in] IInterface* obj,
+        [out] String& str);
+
+    /**
+     * java's copyValueOf(char[]): the same answer as ValueOf of that array.
+     * It is the older name of the same thing and is kept for the callers that
+     * still ask for it.
+     */
+    CopyValueOf(
+        [in] Array<Char> data,
+        [out] String& str);
+
+    /**
+     * java's copyValueOf(char[], int, int), the older name of ValueOf of the
+     * same three arguments.
+     */
+    CopyValueOf(
+        [in] Array<Char> data,
+        [in] Integer offset,
+        [in] Integer count,
+        [out] String& str);
+}
+
+} // namespace StringStatic
+} // namespace core
+} // namespace como

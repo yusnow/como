@@ -14,9 +14,12 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como.core.CInteger.h"
+#include "como.core.IInteger.h"
 #include "como.core.CString.h"
 #include "como.core.ICharSequence.h"
 #include "como.core.IString.h"
+#include "como.core.StringStatic.Class.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -13004,6 +13007,138 @@ TEST(StringTest, WhatJavaAnswersOfItsHashAndOfItsOrder)
         EXPECT_EQ(row.mOrder, order)
                 << "order of [" << row.mOne << "] and [" << row.mOther << "]";
     }
+}
+
+/*--------------------------------------------------------------------------
+ * The static members of java.lang.String: valueOf in its nine forms and
+ * copyValueOf in its two.
+ *
+ * They are reached through the Class interface the coclass serves, the way
+ * java.lang.Character's static members are: one CString is made, and it is
+ * asked for that interface.
+ *
+ * The rows are java's own answers, taken from the assertions in
+ * String2Test (test_valueOf*, test_copyValueOf*) of the harmony tests, and the
+ * two ranges are java's: valueOf(char) over every char of the basic plane, and
+ * the doubles and floats written the way Double.toString and Float.toString
+ * write them.
+ *------------------------------------------------------------------------*/
+
+static AutoPtr<StringStatic::Class> NewStringClass()
+{
+    AutoPtr<IString> object;
+    ECode ec = CString::New(String(""), IID_IString, (IInterface**)&object);
+    EXPECT_EQ(NOERROR, ec);
+    return StringStatic::Class::Probe(object.Get());
+}
+
+TEST(StringTest, WhatJavaAnswersOfEachValueOfAndOfEachCopyValueOf)
+{
+    AutoPtr<StringStatic::Class> cls = NewStringClass();
+    ASSERT_NE(nullptr, cls.Get()) << "a CString serves the Class interface in java";
+
+    String str;
+
+    // valueOf(boolean)
+    ASSERT_EQ(NOERROR, cls->ValueOf(true, str));
+    EXPECT_STREQ("true", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf(false, str));
+    EXPECT_STREQ("false", str.string());
+
+    // valueOf(int) and valueOf(long)
+    ASSERT_EQ(NOERROR, cls->ValueOf(1, str));
+    EXPECT_STREQ("1", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf((Integer)0x80000000, str));
+    EXPECT_STREQ("-2147483648", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf((Long)927654321098ll, str));
+    EXPECT_STREQ("927654321098", str.string());
+
+    // valueOf(double): the largest double, written as java writes it
+    ASSERT_EQ(NOERROR, cls->ValueOf(1.7976931348623157E308, str));
+    EXPECT_STREQ("1.7976931348623157E308", str.string());
+
+    // valueOf(float): three of them, as the harmony case asks for
+    ASSERT_EQ(NOERROR, cls->ValueOf(1.0f, str));
+    EXPECT_STREQ("1.0", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf(0.9f, str));
+    EXPECT_STREQ("0.9", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf(109.567f, str));
+    EXPECT_STREQ("109.567", str.string());
+
+    /*
+     * valueOf(char) over every char of the basic plane: one char in, one out.
+     *
+     * The surrogates (0xD800..0xDFFF) are left out on purpose, and the next
+     * block says why: on this side a Char is a code point and a text is UTF-8,
+     * and neither can hold an unpaired surrogate - java's char is a UTF-16 unit
+     * and its String can. Those two are the one place the two sides cannot
+     * agree, and it is B133 in docs/ai/known-issues.md.
+     */
+    Integer wrong = -1;
+    for (Integer i = 0;  i < 0x10000;  i++) {
+        if ((i >= 0xD800) && (i <= 0xDFFF)) {
+            continue;
+        }
+        ASSERT_EQ(NOERROR, cls->ValueOf((Char)i, str)) << i;
+        if ((1 != str.GetLength()) || (str.GetChar(0) != (Char)i)) {
+            wrong = i;
+            break;
+        }
+    }
+    EXPECT_EQ(-1, wrong) << "valueOf(char) of " << wrong << " answered another char"
+            << " (text length " << str.GetLength() << ", first char "
+            << (Integer)str.GetChar(0) << ")";
+
+    /*
+     * The surrogate range, written down rather than left out: an unpaired
+     * surrogate has no UTF-8 spelling, so valueOf of one answers the empty
+     * text here. java answers a text of one char, because a char there is a
+     * UTF-16 unit. This is pinned so that a change to it is noticed, and it is
+     * B133 in docs/ai/known-issues.md.
+     */
+    ASSERT_EQ(NOERROR, cls->ValueOf((Char)0xD800, str));
+    EXPECT_EQ(0, str.GetLength()) << "an unpaired surrogate has no text on this side";
+
+    // valueOf(char[]) and valueOf(char[], int, int)
+    Array<Char> buf(1);
+    buf[0] = (Char)'W';
+    Array<Char> world(5);
+    const char* theWord = "World";
+    for (Integer i = 0;  i < 5;  i++) {
+        world[i] = (Char)theWord[i];
+    }
+    ASSERT_EQ(NOERROR, cls->ValueOf(world, str));
+    EXPECT_STREQ("World", str.string());
+
+    Array<Char> letters(10);
+    const char* theText = "HelloWorld";
+    for (Integer i = 0;  i < 10;  i++) {
+        letters[i] = (Char)theText[i];
+    }
+    ASSERT_EQ(NOERROR, cls->ValueOf(letters, 5, 5, str));
+    EXPECT_STREQ("World", str.string());
+
+    // A range that does not fit is refused, the way java refuses it.
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            cls->ValueOf(letters, -1, 5, str));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            cls->ValueOf(letters, 6, 5, str));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            cls->ValueOf(letters, 0, -1, str));
+
+    // valueOf(Object): the object's own text, and "null" for nothing at all
+    AutoPtr<IInterface> number;
+    ASSERT_EQ(NOERROR, CInteger::New(42, IID_IInteger, (IInterface**)&number));
+    ASSERT_EQ(NOERROR, cls->ValueOf(number.Get(), str));
+    EXPECT_STREQ("42", str.string());
+    ASSERT_EQ(NOERROR, cls->ValueOf(nullptr, str));
+    EXPECT_STREQ("null", str.string());
+
+    // copyValueOf is the same answer under its older name
+    ASSERT_EQ(NOERROR, cls->CopyValueOf(letters, str));
+    EXPECT_STREQ("HelloWorld", str.string());
+    ASSERT_EQ(NOERROR, cls->CopyValueOf(letters, 5, 5, str));
+    EXPECT_STREQ("World", str.string());
 }
 
 /**

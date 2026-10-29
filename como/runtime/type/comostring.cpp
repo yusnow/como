@@ -1690,7 +1690,13 @@ String String::ValueOf(
     char buf[5];
     WriteUTF8Bytes(buf, c, byteSize);
     buf[byteSize] = '\0';
-    return String(buf);
+    /**
+     * The bytes are handed over with their count: a char whose code is nothing
+     * is one byte of nothing, and the constructor that takes a C string stops
+     * at that byte - so valueOf('\\u0000') answered an empty text instead of a
+     * text of one char.
+     */
+    return FromBytes(buf, byteSize);
 }
 
 String String::ValueOf(
