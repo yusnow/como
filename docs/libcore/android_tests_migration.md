@@ -5854,6 +5854,47 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.102 `IString` 从 5 个方法长到 22 个：把 `String2Test` 的断言搬回 coclass 面（2026-10-29）
+
+**为什么是这一批**：`String2Test` 有 65 个方法，而 COMO 的 `IString` 只有 5 个
+（`CompareTo` / `GetCharAt` / `GetLength` / `SubSequence` / `ToString`）—— 那 65 个方法
+**没有地方挂**。C++ 的 `String` 早就有一大半，B130 又把查找族的语义对到了 java，
+缺的只是「把它露出来」。
+
+**加了什么（17 个，全部追加在接口末尾，既有方法索引一个不动）**：
+
+| 成员 | java 的对应 | 语义上要注意的 |
+|---|---|---|
+| `IndexOf(Char, Integer)` / `IndexOf(String, Integer)` | `indexOf(int, int)` / `indexOf(String, int)` | 负数起点读作起点；空针答 `min(from, length)`（B130 的语义） |
+| `LastIndexOf(Char, Integer)` / `LastIndexOf(String, Integer)` | 同名 | 负数起点答 -1（没有「开始之前」可往回找） |
+| `StartsWith(String, Integer)` / `EndsWith` / `Contains` | 同名 | 位置 `< 0` 或 `> length - prefixLength` 答 false；空针在 `[0, length]` 上都是前缀 |
+| `IsEmpty` | `isEmpty()` | — |
+| `Trim` / `ToLowerCase` / `ToUpperCase` | 同名 | trim 去的是码点 ≤ 0x20（不是「空白」）；大小写按码点映射（B131 记的 SpecialCasing 差别仍在） |
+| `Replace(Char, Char)` / `Replace(String, String)` | `replace(char,char)` / `replace(CharSequence,CharSequence)` | 见 B132：**空目标要在每个字符边界各插一次** |
+| `Substring(Integer)` / `Substring(Integer, Integer)` | `substring(...)` | **越界答 `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION`**，与 C++ `String::Substring` 的「夹住」有意分叉（B132 末尾记了理由） |
+| `EqualsIgnoreCase` / `CompareIgnoreCase` | 同名 | 只承诺符号（java 答的是差值，这一边答的是字节差，见 B130 的同族说明） |
+
+**判据**：真值机 `test/libcore/probes/core/string/ST144.java`，**3969 行**（12 个文本 ×
+15 个针 × 4 个位置 + 每个下标的 `substring`，越界的那一行写 `!`），字段一律
+`#<十六进制字节>` 或十进制，**没有一处靠眼睛对**。表进
+`testCString`（**13 → 14 例**，一个新用例跑 3969 行，一行红了不挡住后面）。
+
+**这一轮里最值得记的一件事：真值机自己写错了一行，而实现是对的。**
+第一版的探针把 `lastIndexOf(c)`（不带位置）的答案贴在了 `arg2 = 0` 的行上，
+于是 `"ab".lastIndexOf('b', 0)` 那一行写着 java 答 **1**（真值是 **-1**）——
+跑出来是「实现错」的样子。用 `/tmp/J.java` 直接问 java 才发现是表的错：
+`lastIndexOf(c)` **不等于** `lastIndexOf(c, 0)`。改法是把那两行删掉（位置 0 由循环里
+带位置的行走），**并且**在探针里写清这条差别。教训：**表也要验**，验的办法是拿
+两三行直接问一次 java，不能因为「是探针打出来的」就当它对。
+
+**变异六组全部转红**：`IndexOf(String)` 忽略位置、`LastIndexOf(Char)` 忽略位置、
+`StartsWith` 把界放宽、`Substring` 放过越界一位、空目标 `Replace` 退回「原样不动」、
+`Trim` 只去左端。
+
+**顺带在 C++ 面补的回归**：`testRuntimeString` 19 → **20 例**
+（`StringSearch.ReplacingARunOfText`：`replace` 的十种情形，含空针与多字节字符），
+因为它守的是同一个 `ReplaceInternal`。
+
 ### 6.101 四个原子类的 `toString`（2026-10-28）
 
 java 里这三个数组类与 `AtomicReference` 都重写了 `toString`，这一边四个都没有 ——
@@ -6678,6 +6719,13 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-29 第二轮（`IString` 从 5 个方法长到 22 个）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3544 例**；单项目标 `testCString`
+**14/14**（13 → 14，3969 行真值）、`testRuntimeString` **20/20**（19 → 20）；
+aubsan 树重编后 `testCString` **14/14**、零 sanitizer 报告。这一批改了公共 `.cdl`
+（`IString.cdl` 追加 17 个成员）与 `String::Replace` 的语义，所以是**带构建**跑的全套，
+并且测试目录里由 cdlc 生成的 `libcore.cpp` / `_cdlc_generated_all.*` 都先删掉再编。
 
 **2026-10-29（`String` 的查找族按 java 对齐，并把 `String2Test` 的断言搬过来）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3543 例**（上一轮 3533，+10：`testRuntimeString`
