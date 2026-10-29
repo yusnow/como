@@ -5854,6 +5854,31 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.104 `compareTo` 与 `hashCode` 改成 java 的数（2026-10-29）
+
+**背景**：`IString::CompareTo` 一直只承诺**符号** —— 实现走的是 `String::Compare`，
+那是 `memcmp` 的字节差加一个 ±1 的长度差。java 的 `compareTo` 答的是
+**最先不同的两个 UTF-16 码元之差**，相等时答**码元个数之差**；`GetHashCode` 走的是
+`String::GetHashCode`（字节哈希），java 的是 `h = 31 * h + 码元` 的 32 位回绕。
+两处都「顺序对、数不对」。
+
+**为什么现在能改**：java 的这两问都只跟**码元**有关，而码元可以从码点算出来
+（基本平面之外一个码点 = 一对代理）。于是 `CString` 里加一个 `CodeUnitsOf`：
+把文本按码点翻成 UTF-16 码元数组，`CompareTo` 与 `GetHashCode` 都在这上面算。
+`GetHashCode` 的乘法用**无符号**做（有符号乘法溢出在 C++ 里是未定义的，而 java 的答案
+就是它回绕之后的值），最后按 32 位有符号交出去。
+
+**判据**：探针 `test/libcore/probes/core/string/HC146.java` —— **16 条 hashCode**
+与这 16 个文本两两之间的 **256 条 compareTo**，其中四个文本在基本平面之外
+（`😀`、`a😀b` 等）、还有 `ß` 与 `İ`。进 `testCString`（**17 → 18 例**）。
+**变异三组全部转红**：hash 按码点算、order 按码点算、order 只答符号。
+
+**顺带查清并记档的一件事（B133）**：`GetLength` 的注释写着「UTF-16 code units」，
+实现数的却是**码点** —— 基本平面之外每字符差一（`"😀".length()` java 答 2、这一边答 1），
+`charAt`/`substring` 的下标也跟着是码点。改它等于把 `String` 的整套下标换成码元，
+是贯穿全库的重构，这一轮**没有做**（任务要求不做无关的大重构），记进 B133；
+`compareTo`/`hashCode` 这两处已经用自己的 `CodeUnitsOf` 绕过去了。
+
 ### 6.103 B131 结案：一个字符变两个字符的大小写（2026-10-29）
 
 **为什么这不是「把 `u_toupper` 换个参数」**：java 的 `String.toUpperCase` 不是
@@ -6782,6 +6807,11 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-29 第四轮（`compareTo` 与 `hashCode` 改成 java 的数）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3549 例**；`testCString` **18/18**
+（17 → 18），aubsan 树下同样 18/18、零报告。`GetHashCode` 是**全库都在用**的一处
+（`CHashMap`/`CHashSet` 的桶），所以这一轮的全套是必跑的：**0 failed**。
 
 **2026-10-29 第三轮（B131 结案：SpecialCasing 与 Final_Sigma）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3548 例**；单项目标 `testCString`
