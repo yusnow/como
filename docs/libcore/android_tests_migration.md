@@ -5854,6 +5854,37 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.105 数组那一面：`ToCharArray` 与两个「从字符数组造」的构造器（2026-10-29）
+
+`String2Test` 里还有一组方法挂不上去，因为这一边**没有对应的入口**，而不是没有实现：
+`test_toCharArray` 要 `toCharArray()`、`test_Constructor$CII`/`test_copyValueOf` 要
+`String(char[])` 与 `String(char[], int, int)`。这一批把三个入口补上（都是纯转发，
+`String` 里早已有 `GetChars()` 与 `String(const Array<Char>&, Integer, Integer)`）：
+
+| 新增 | java 的对应 | 语义 |
+|---|---|---|
+| `IString::ToCharArray([out] Array<Char>&)` | `toCharArray()` | 字符数组，基本平面之外一个码点仍是一个元素 |
+| `coclass CString` 的 `Constructor(Array<Char>)` | `String(char[])` | — |
+| `coclass CString` 的 `Constructor(Array<Char>, Integer, Integer)` | `String(char[], int, int)` | **越界答 `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION`**（java 也不宽容） |
+
+**判据**：`testCString` **18 → 19 例**（`ATextMadeOutOfAnArrayAndAskedForItsCharsBack`）：
+整数组造、带起点与个数的造、三种越界（起点为负、起点加个数超出、个数为负），
+以及 `ToCharArray` 在五种文本上的元素数（含 `中文` 与 `a😀b`）和逐元素取值。
+**变异三组全部转红**：`ToCharArray` 少给第一个字符、从数组造时少给最后一个、
+range 检查整段去掉。
+
+**这一轮又踩到一个测试自己的坑（记下来）**：`"a\xe4\xb8\xadb"` 里的 `\xadb` 会被当成
+**一个**十六进制转义（`\x` 吃掉后面所有十六进制数字），于是文本根本不是想的那三个字符，
+而表现是「`ToCharArray` 少数了一个」—— 看着像实现的错。改成 `"a\xe4\xb8\xad" "b"`
+两个相邻字面量。教训：**十六进制转义后面紧跟 ASCII 字母时，必须断开字面量**。
+
+**仍然挂不上去的（原因更新在 §7 第 14 条）**：`getBytes` 四个（要 charset 这一层，
+`CCharset` 不是 coclass）、`getChars(int,int,char[],int)`（要**调用方提供**的数组，
+这一边的数组参数是 `[out]` 或 `[in]`，没有 `[in, out]` 的数组）、`intern`
+（JVM 概念，这一边的 String 是带计数的值对象）、`format`（在 Formatter 那一族）、
+`valueOf` 八个与 `copyValueOf`（要一个 `StringClass` 静态接口，这一边还没有；
+`test_copyValueOf` 的内容其实被上面两个构造器覆盖了）。
+
 ### 6.104 `compareTo` 与 `hashCode` 改成 java 的数（2026-10-29）
 
 **背景**：`IString::CompareTo` 一直只承诺**符号** —— 实现走的是 `String::Compare`，
@@ -6466,6 +6497,7 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     | `test_trim` | `TrimmingWhatIsAtTheEnds` |
     | `test_toLowerCase`、`test_toUpperCase`（ASCII 那半边） | `BothCases`、`WhatCaseBeyondAsciiAnswers` |
     | `test_charAtI`、`test_substringI`、`test_substringII`、`test_length` | `TakingItApartByCharacter` |
+    | `test_toCharArray`、`test_Constructor$CII` | `ATextMadeOutOfAnArrayAndAskedForItsCharsBack`（§6.105，coclass 面） |
     | `test_indexOf*` 四个、`test_lastIndexOf*` 四个、`test_startsWith*` 两个、`test_endsWith` | 同一天加的 `StringSearch.*` 三例（见 B130） |
 
     **第二批（同一天，§6.102）**：把 `IString` 从 5 个方法长到 24 个（indexOf /
@@ -6807,6 +6839,11 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-29 第五轮（数组那一面：`ToCharArray` 与两个构造器）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3550 例**；`testCString` **19/19**
+（18 → 19），aubsan 树下同样 19/19、零报告。这一批改了 `.cdl`（`IString` 追加一个成员、
+`CString` 追加两个构造器），所以两棵树都先删掉测试目录里由 cdlc 生成的文件再整树编。
 
 **2026-10-29 第四轮（`compareTo` 与 `hashCode` 改成 java 的数）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3549 例**；`testCString` **18/18**
