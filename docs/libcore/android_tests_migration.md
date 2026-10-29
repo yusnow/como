@@ -5854,6 +5854,54 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.106 `StringStatic::Class`：`String2Test` 最后一批「有实现、只缺入口」（2026-10-29）
+
+`String2Test` 里还有十一个方法挂不上，原因是**没有静态入口**：`valueOf` 的九个重载与
+`copyValueOf` 的两个，在 java 里都是 `String` 的静态成员，而这一边的 `IString` 只有实例方法
+（`valueOf(Char)` / `valueOf(char[])` / `valueOf(char[],int,int)` 在 C++ 的 `String` 里有，
+另外六个在 `StringUtils` 里，`valueOf(Object)` 在 `Object::ToString` 里 —— **一个都不缺实现**）。
+
+**做法**：照 `CharacterClass.cdl` 的样子新开一份 `StringClass.cdl`，`namespace StringStatic {
+interface Class }`，由 `coclass CString` 一并服务（`interface como::core::StringStatic::Class;`
++ `public StringStatic::Class` + `COMO_INTERFACE_IMPL_4` → `_5`）。十一个成员全部是转发：
+
+| 成员 | 转发到 | java 的答案（用例里钉住的） |
+|---|---|---|
+| `ValueOf(Boolean)` | `StringUtils::ToString` | `"true"` / `"false"` |
+| `ValueOf(Char)` | `String::ValueOf` | 一个字符进、一个字符出（**基本平面 65534 个逐个问**） |
+| `ValueOf(Array<Char>)` | `String::ValueOf` | `"World"` |
+| `ValueOf(Array<Char>, Integer, Integer)` | `String::ValueOf` | `"World"`；越界答 `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION` |
+| `ValueOf(Double)` | `StringUtils::ToString` | `"1.7976931348623157E308"` |
+| `ValueOf(Float)` | `StringUtils::ToString` | `"1.0"`、`"0.9"`、`"109.567"` |
+| `ValueOf(Integer)` | `StringUtils::ToString` | `"1"`、`"-2147483648"` |
+| `ValueOf(Long)` | `StringUtils::ToString` | `"927654321098"` |
+| `ValueOf(IInterface*)` | `Object::ToString` | 对象的文本；`null` → `"null"` |
+| `CopyValueOf(Array<Char>)` / `(…, Integer, Integer)` | 同 `ValueOf` | `"HelloWorld"` / `"World"` |
+
+判据：`testCString` **19 → 20 例**，值是 java 的（harmony `test_valueOf*` / `test_copyValueOf*`
+那几段的原文）。**变异七组全部转红**：`valueOf(boolean)` 答反、`valueOf(Integer)` 按十六进制、
+`valueOf(Char)` 走 C 字符串构造、range 检查去掉、`valueOf(Object)` 答空、`valueOf(Double)` 按
+float 印、以及**把 `valueOf(char)` 的 NUL 修法退回**（见下）。
+
+**补测时撞到的一处真缺陷（B134）**：`String::ValueOf(Char)` 先写进 `char buf[5]` 再用
+`String(buf)` 造 —— 那是按 **C 字符串**的构造，碰到第一个 NUL 就停，于是
+`valueOf('\u0000')` 答的是**空文本**（长度 0，java 是 1）。改成 `FromBytes(buf, byteSize)`，
+与 B132「一个 C 字符串不是一个文本」同一个根因。判据就是上面那个 65534 次的循环 —— 它在
+0 处当场红。
+
+**代理那一半不修，钉住（B133）**：`valueOf((char)0xD800)` 答空文本，因为一个不成对的代理在
+UTF-8 里没有写法（这一边的单位是码点，java 的是 UTF-16 码元）。用例把它写下来并注释指向
+B133，改掉它会被发现。
+
+**一处构建上的坑（记下来，代价不小）**：这一批加了**新的接口头**
+（`como.core.StringStatic.Class.h`），于是要把测试目录里由 cdlc 生成的 `como.*.h` 清掉重生成。
+但 `find test -name "como.*.h" -delete` 会把**测试自己的构件头**（`como.test.IBar.h`、
+`como.demo.IFoo.h` 这些）也删掉，而那些 `add_custom_command` **没有 `DEPENDS`** ——
+只要 OUTPUT 还在就永不重跑，删掉头之后整树编不过（12 个 `fatal error: … No such file`）。
+两个正确的做法：只删 OUTPUT（`_como_*.cpp`、`*Pub.cpp`、`MetadataWrapper.cpp`），
+或者把 `build.make` 里那 220 条 cdlc 命令重跑一遍。这一轮是后者（`grep -rh "tools/x64/cdlc"
+test --include=build.make` 之后逐条执行），顺带说明：**清生成物要清「输出」，不是清「副产物」**。
+
 ### 6.105 数组那一面：`ToCharArray` 与两个「从字符数组造」的构造器（2026-10-29）
 
 `String2Test` 里还有一组方法挂不上去，因为这一边**没有对应的入口**，而不是没有实现：
@@ -6509,10 +6557,11 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 
     剩下的按原因不迁（逐类写明，不是静默丢掉）：
 
-    - **没有对应物**：`intern`、`regionMatches`（两个）、`contentEquals`、`format`、`toCharArray`、
-      `copyValueOf`、`valueOf` 那八个（这一边 `String::ValueOf` 只认 `Char` 与 `Array<Char>`，
-      其余的走 `StringUtils`/`Formatter`）；三个构造器同理（`String(const char*)` 之外没有
-      「从 StringBuffer 造」这种）。
+    - **已经补上的**（2026-10-29 之后不再是「没对应物」）：`toCharArray`（§6.105）、
+      两个「从字符数组造」的构造器（§6.105）、`valueOf` 九个与 `copyValueOf` 两个
+      （§6.106 的 `StringStatic::Class`）、`regionMatches` 两个（§6.102）。
+    - **没有对应物**：`intern`、`contentEquals`、`format`（在 `Formatter` 那一族）；
+      「从 StringBuffer 造」的构造器（`IStringBuffer` 不是 `ICharSequence`）。
     - **问的是编码**：`getBytes` 四个 —— 那是 Charset 的事。
     - **两边的契约本来就不同**：`hashCode`（java 31 进制按 UTF-16 码元，这一边是字节哈希）；
       `substring`/`charAt` 越界（java 抛，这一边夹住 —— 见 §5.46 与 B111 记的那条）；
@@ -6839,6 +6888,11 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-29 第六轮（`StringStatic::Class`：`valueOf` 九个与 `copyValueOf` 两个）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3551 例**；`testCString` **20/20**
+（19 → 20），aubsan 树同样 20/20、零报告。这一批加了**新接口**（`StringStatic::Class`），
+两棵树的测试目录都要重生成 `como.*.h`，做法与代价见 §6.106 最后一段。
 
 **2026-10-29 第五轮（数组那一面：`ToCharArray` 与两个构造器）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3550 例**；`testCString` **19/19**
