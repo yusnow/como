@@ -24,6 +24,44 @@ namespace core {
 COMO_INTERFACE_IMPL_4(CString, SyncObject, ICharSequence, IComparable, ISerializable, IString);
 COMO_OBJECT_IMPL(CString);
 
+/**
+ * The UTF-16 code units of a text, which is what java's String is a sequence
+ * of: a char outside the basic plane is two units there and one code point
+ * here, and java's length, compareTo and hashCode are all about units.
+ *
+ * This is the side where those three answers have to be java's, so the units
+ * are worked out here rather than asked of the String value, which counts
+ * code points (see docs/ai/known-issues.md).
+ */
+static Array<Char> CodeUnitsOf(
+    /* [in] */ const String& text)
+{
+    Array<Char> chars = text.GetChars();
+    Integer units = 0;
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        units += (chars[i] > 0xFFFF) ? 2 : 1;
+    }
+    if (units <= 0) {
+        return Array<Char>(0);
+    }
+
+    Array<Char> out(units);
+    Integer k = 0;
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        unsigned int c = (unsigned int)chars[i];
+        if (c > 0xFFFF) {
+            c -= 0x10000;
+            out[k++] = (Char)(0xD800 + (c >> 10));
+            out[k++] = (Char)(0xDC00 + (c & 0x3FF));
+        }
+        else {
+            out[k++] = chars[i];
+        }
+    }
+    return out;
+}
+
+
 ECode CString::Constructor(
     /* [in] */ const String& str)
 {
@@ -85,7 +123,26 @@ ECode CString::CompareTo(
 
     String str;
     o->ToString(str);
-    result = mString.Compare(str);
+
+    /**
+     * java's compareTo is over the UTF-16 code units: the difference of the
+     * first two units that differ, and the difference of the counts when one
+     * is a beginning of the other. An answer that is only the sign is what
+     * this used to be, over the bytes - which is the same order for text in
+     * UTF-8 and a different number.
+     */
+    Array<Char> mine = CodeUnitsOf(mString);
+    Array<Char> theirs = CodeUnitsOf(str);
+    Integer least = (mine.GetLength() < theirs.GetLength())
+                            ? mine.GetLength() : theirs.GetLength();
+    for (Integer i = 0;  i < least;  i++) {
+        if (mine[i] != theirs[i]) {
+            result = (Integer)mine[i] - (Integer)theirs[i];
+            return NOERROR;
+        }
+    }
+
+    result = mine.GetLength() - theirs.GetLength();
     return NOERROR;
 }
 
@@ -105,10 +162,23 @@ ECode CString::Equals(
     return NOERROR;
 }
 
+/**
+ * java's String.hashCode: h = 31 * h + unit over the UTF-16 code units, in 32
+ * bits that wrap around, answering a Long that holds that int's value. The
+ * arithmetic is done unsigned because a signed product that overflows is not
+ * a thing the language defines, and java's answer is the one it wraps to.
+ */
 ECode CString::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = mString.GetHashCode();
+    Array<Char> units = CodeUnitsOf(mString);
+
+    unsigned int h = 0;
+    for (Integer i = 0;  i < units.GetLength();  i++) {
+        h = 31u * h + (unsigned int)units[i];
+    }
+
+    hash = (Long)(int)h;
     return NOERROR;
 }
 
