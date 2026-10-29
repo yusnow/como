@@ -5874,10 +5874,18 @@ char 表顺手写就会写错**的那些字符。
 | `Substring(Integer)` / `Substring(Integer, Integer)` | `substring(...)` | **越界答 `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION`**，与 C++ `String::Substring` 的「夹住」有意分叉（B132 末尾记了理由） |
 | `EqualsIgnoreCase` / `CompareIgnoreCase` | 同名 | 只承诺符号（java 答的是差值，这一边答的是字节差，见 B130 的同族说明） |
 
+**第二批（同一天）**：`RegionMatches` / `RegionMatchesIgnoreCase` 两个（java 的
+`regionMatches` 与 `regionMatches(true, …)`）。C++ 的 `String` 早就实现了这两问，
+规则也和 java 一样（位置为负、位置越过「长度减计数」、计数为负都答 false），
+所以是纯转发；判据是同一台真值机加出来的 **8000 行**（8 个文本 × 5 个文本 × 5 个位置 ×
+4 个位置 × 5 个计数，含越界与负计数），进 `testCString` 的第二个用例。
+变异两组：去掉「两端留不够」的检查、把忽略大小写那一条改成精确比较 —— 都转红。
+
 **判据**：真值机 `test/libcore/probes/core/string/ST144.java`，**3969 行**（12 个文本 ×
 15 个针 × 4 个位置 + 每个下标的 `substring`，越界的那一行写 `!`），字段一律
 `#<十六进制字节>` 或十进制，**没有一处靠眼睛对**。表进
-`testCString`（**13 → 14 例**，一个新用例跑 3969 行，一行红了不挡住后面）。
+`testCString`（**13 → 15 例**：两个用例，一个跑 3969 行、一个跑 8000 行，
+一行红了不挡住后面）。
 
 **这一轮里最值得记的一件事：真值机自己写错了一行，而实现是对的。**
 第一版的探针把 `lastIndexOf(c)`（不带位置）的答案贴在了 `arg2 = 0` 的行上，
@@ -6720,9 +6728,9 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
-**2026-10-29 第二轮（`IString` 从 5 个方法长到 22 个）**：release 全套
-**237 二进制 / 235 passed / 0 failed / 2 skipped / 3544 例**；单项目标 `testCString`
-**14/14**（13 → 14，3969 行真值）、`testRuntimeString` **20/20**（19 → 20）；
+**2026-10-29 第二轮（`IString` 从 5 个方法长到 24 个）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3546 例**；单项目标 `testCString`
+**15/15**（13 → 15：3969 行 + 8000 行两张真值表）、`testRuntimeString` **20/20**（19 → 20）；
 aubsan 树重编后 `testCString` **14/14**、零 sanitizer 报告。这一批改了公共 `.cdl`
 （`IString.cdl` 追加 17 个成员）与 `String::Replace` 的语义，所以是**带构建**跑的全套，
 并且测试目录里由 cdlc 生成的 `libcore.cpp` / `_cdlc_generated_all.*` 都先删掉再编。
