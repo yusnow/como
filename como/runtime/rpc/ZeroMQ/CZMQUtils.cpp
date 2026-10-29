@@ -1015,9 +1015,23 @@ Integer CZMQUtils::CzmqRecvMsg(HANDLE& hChannel, Integer& eventCode,
          * parked the thread for ~50 hours after the first idle timeout --
          * that is what stopped the service answering requests.
          */
-        if (EAGAIN != zmq_errno()) {
+        /**
+         * Two of the ways this call ends are not faults:
+         *
+         *   EAGAIN - the receive timeout of an endpoint nobody is calling;
+         *   ETERM  - what a receive parked in a socket answers when the
+         *            context is being torn down at the end of the process.
+         *
+         * The second one is why a program that never called RPC still used to
+         * print "Context was terminated" as an ERROR on its way out: the
+         * listener thread is parked inside zmq_recv, and the way it is woken is
+         * the context being shut down. Saying so at error level reports the
+         * shutdown as a fault. Only the rest is worth a line.
+         */
+        int err = zmq_errno();
+        if ((EAGAIN != err) && (ETERM != err)) {
             Logger::E("CZMQUtils::CzmqRecvMsg", "zmq_recv error, %d, %s",
-                                            zmq_errno(), zmq_strerror(zmq_errno()));
+                                            err, zmq_strerror(err));
         }
         eventCode = MAKE_COMORT_ECODE(0x1, zmq_errno());
         return (-2 - zmq_errno());
@@ -1741,9 +1755,19 @@ void *CZMQUtils::CzmqGetRepSocket(void *context, const char *endpoint)
     if (nullptr != worker ) {
         int rc = zmq_connect(worker, endpoint);
         if (0 != rc) {
-            Logger::E("CZMQUtils::CzmqGetRepSocket",
-                      "zmq_bind error, endpoint: \"%s\", errno %d, %s", endpoint,
-                      zmq_errno(), zmq_strerror(zmq_errno()));
+            /**
+             * ETERM means the context has been shut down, which is what the
+             * end of the process looks like from here: a listener thread that
+             * is started that late has nothing to listen on, and saying so at
+             * error level reports the shutdown as a fault. The answer is the
+             * same either way - no socket - so only the rest is worth a line.
+             */
+            int err = zmq_errno();
+            if (ETERM != err) {
+                Logger::E("CZMQUtils::CzmqGetRepSocket",
+                          "zmq_connect error, endpoint: \"%s\", errno %d, %s",
+                          endpoint, err, zmq_strerror(err));
+            }
             (void)zmq_close(worker);
             return nullptr;
         }

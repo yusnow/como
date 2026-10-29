@@ -89,7 +89,19 @@ void *ThreadPoolZmqActor::threadHandleMessage(void *threadData)
 
     socket = CZMQUtils::CzmqGetRepSocket(nullptr, nullptr);
     if (nullptr == socket) {
-        Logger::E("threadHandleMessage", "socket is nullptr");
+        /**
+         * Nothing to listen on. While the runtime is leaving that is the
+         * ordinary answer - the context has been shut down, and every socket
+         * operation answers ETERM from then on - so a thread started that late
+         * goes away quietly instead of reporting the shutdown as an error.
+         */
+        if (shutdown) {
+            Logger::D("threadHandleMessage",
+                      "the context is gone, no socket to listen on, leaving");
+        }
+        else {
+            Logger::E("threadHandleMessage", "socket is nullptr");
+        }
         return nullptr;
     }
 
@@ -785,6 +797,20 @@ HandleMessage_Default:
         if (MAKE_COMORT_ECODE(0x1, EAGAIN) == eventCode) {
             Logger::D("threadHandleMessage",
                       "CzmqRecvMsg timed out, ECode: 0x%X", eventCode);
+        }
+        else if (MAKE_COMORT_ECODE(0x1, ETERM) == eventCode) {
+            /**
+             * The context was terminated. That is how a receive parked in a
+             * socket is woken when the process is leaving, and it is not a
+             * fault of this thread - the same reason CzmqRecvMsg keeps quiet
+             * about it. Leaving the loop here rather than going round again is
+             * what keeps a terminated context from becoming a spin: every
+             * receive after this one would answer ETERM at once.
+             */
+            Logger::D("threadHandleMessage",
+                      "the context was terminated, leaving, ECode: 0x%X",
+                      eventCode);
+            break;
         }
         else {
             Logger::E("threadHandleMessage",
