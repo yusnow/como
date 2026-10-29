@@ -5854,6 +5854,37 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.103 B131 结案：一个字符变两个字符的大小写（2026-10-29）
+
+**为什么这不是「把 `u_toupper` 换个参数」**：java 的 `String.toUpperCase` 不是
+`Character.toUpperCase` 逐字符来一遍。Unicode 的 SpecialCasing 里有一百来个码点
+答的是**文本**（`ß`→`SS`、`ﬁ`→`FI`），一个答的是**降级**（`İ`→`i`+U+0307），
+还有一个要看上下文（希腊大写 sigma 在词尾是 `ς`、在别处是 `σ`）—— 最后这一条
+根本不是一个码点的函数。
+
+**表从哪来**：不手抄。探针 `test/libcore/probes/core/string/SC145.java` 把
+`U+0000..U+10FFFF` 的每个码点都问一遍（跳过代理区），只打印「`String` 的答案与简单映射
+不同」的那些，**103 行**（102 个大写、1 个小写），每行给 java 的完整答案（不省略那半边）。
+C++ 里是一张 `{ 码点, 大写字节, 小写字节 }` 的表，二分查找。
+
+**实现**：`ToUpperCase`/`ToLowerCase` 从「原地按字节改」改成「逐字符重建」——
+原地改只在「一个字符换一个字符、长度不变」时成立，遇到 `ß`→`SS` 就不成立了。
+Final_Sigma 按 SpecialCasing 的原话：往前看穿 case-ignorable 的字符要碰到 cased 的，
+往后看穿之后不能再碰到 cased 的。
+
+**判据**：`testCString` **15 → 17 例**（103 行对上下两边都问；另加五条 sigma 语境：
+单独、词尾、词首、词中、连续两个），`testRuntimeString` 的
+`WhatCaseBeyondAsciiAnswers` 从「把差别写住」改成断 java 的答案。
+**变异四组全部转红**：大写不看表、小写不看表、sigma 一律不是词尾形、词尾方向反过来。
+
+**改写时踩到的坑（记下来）**：第一版重建用的是 `text += buf`（C 字符串），
+于是**码点为 0 的字符被丢掉**了 —— 既有用例 `ATextWithANulInItIsATextLikeAnyOther`
+当场抓住（它是为 §5.x 那批 NUL 工作写的）。改成 `FromBytes(buf, size)` 带长度交过去。
+教训：**逐字符重建时，「一个字符」不是「一个 C 字符串」**，NUL 是合法的字符。
+
+**仍然差的一处（写进 B131）**：case-ignorable 只认了撇号、软连字符、几个标点与
+U+0300–U+036F，完整的派生属性没搬进来。
+
 ### 6.102 `IString` 从 5 个方法长到 22 个：把 `String2Test` 的断言搬回 coclass 面（2026-10-29）
 
 **为什么是这一批**：`String2Test` 有 65 个方法，而 COMO 的 `IString` 只有 5 个
@@ -6751,6 +6782,12 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-29 第三轮（B131 结案：SpecialCasing 与 Final_Sigma）**：release 全套
+**237 二进制 / 235 passed / 0 failed / 2 skipped / 3548 例**；单项目标 `testCString`
+**17/17**（15 → 17）、`testRuntimeString` **20/20**；aubsan 树重编后两者都是满的、
+零 sanitizer 报告。这一批只改了运行时的 `comostring.cpp`（表 + 两个函数），
+没动 `.cdl`，所以是不带生成物清理的一次整树构建。
 
 **2026-10-29 第二轮（`IString` 从 5 个方法长到 24 个）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3546 例**；单项目标 `testCString`

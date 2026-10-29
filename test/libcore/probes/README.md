@@ -44,6 +44,7 @@ place is not.
 | `core/math/NF142.java` | the two floats next to a float, and the float next to one in the direction of a double (`nextUp(float)`, `nextDown(float)`, `nextAfter(float, double)`) | `test/libcore/como/core/math` | 32 | §6.97 |
 | `core/math/SC143.java` | the two whole-number scalings of `java.lang.Math` (`scalb(double, int)` and `scalb(float, int)`), both arguments and answers as bits | `test/libcore/como/core/math` | 644 | §6.98 |
 | `core/string/ST144.java` | the searching and changing family of `java.lang.String` that `IString` grew: indexOf, lastIndexOf, startsWith, endsWith, contains, isEmpty, trim, toLowerCase, toUpperCase, replace (both forms), substring (both forms), equalsIgnoreCase, compareToIgnoreCase | `test/libcore/como/core/string` | 11969 | §6.102 |
+| `core/string/SC145.java` | every code point whose upper or lower case is not the simple mapping (the SpecialCasing entries), asked of both directions | `test/libcore/como/core/string` | 103 | §6.103 |
 | `util/concurrent/atomic/atomicboolean/AB143.java` | what `AtomicBoolean` answers to runs of get / getAndSet / set / lazySet / the two compare-and-sets | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 22 | §6.99 |
 | `core/character/CH104.java` | a character over the whole static face of `java.lang.Character`, and digits made in a radix | `test/libcore/como/core/character` | 40 | §6.62 |
 | `core/byte/BY103.java` | a byte over the whole static face of `java.lang.Byte`, and texts read as bytes | `test/libcore/como/core/byte` | 57 | §6.61 |
