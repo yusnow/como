@@ -1188,8 +1188,41 @@ String String::ReplaceInternal(
     /* [in] */ const char* replacement,
     /* [in] */ Integer replacementSize) const
 {
-    if (IsEmpty() || (nullptr == target) || (targetSize <= 0)
-                                          || (nullptr == replacement)) {
+    if ((nullptr == target) || (nullptr == replacement)) {
+        return *this;
+    }
+
+    if (0 == targetSize) {
+        /**
+         * A target of nothing stands between every two chars and at both ends,
+         * which is what java answers: "abc".replace("", "-") is "-a-b-c-", and
+         * "".replace("", "-") is "-". The walk below cannot answer that - it
+         * looks for a target among the bytes - so it is written out here.
+         *
+         * The bytes are walked by char: a byte is the start of one unless it
+         * is a continuation byte, so a replacement never lands inside a char.
+         */
+        String matched(nullptr);
+        if (FAILED(matched.AppendBytes(replacement, replacementSize))) {
+            return *this;
+        }
+
+        Integer byteLength = GetByteLength();
+        for (Integer i = 0;  i < byteLength;  ) {
+            Integer start = i;
+            i++;
+            while ((i < byteLength) && ((mString[i] & 0xC0) == 0x80)) {
+                i++;    // the rest of this char
+            }
+            if (FAILED(matched.AppendBytes(mString + start, i - start)) ||
+                    FAILED(matched.AppendBytes(replacement, replacementSize))) {
+                return *this;
+            }
+        }
+        return matched;
+    }
+
+    if (IsEmpty()) {
         return *this;
     }
 

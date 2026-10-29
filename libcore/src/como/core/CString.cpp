@@ -119,5 +119,161 @@ ECode CString::ToString(
     return NOERROR;
 }
 
+ECode CString::IndexOf(
+    /* [in] */ Char c,
+    /* [in] */ Integer fromCharIndex,
+    /* [out] */ Integer& result)
+{
+    result = mString.IndexOf(c, fromCharIndex);
+    return NOERROR;
+}
+
+ECode CString::IndexOf(
+    /* [in] */ const String& substr,
+    /* [in] */ Integer fromCharIndex,
+    /* [out] */ Integer& result)
+{
+    result = mString.IndexOf(substr, fromCharIndex);
+    return NOERROR;
+}
+
+ECode CString::LastIndexOf(
+    /* [in] */ Char c,
+    /* [in] */ Integer fromCharIndex,
+    /* [out] */ Integer& result)
+{
+    result = mString.LastIndexOf(c, fromCharIndex);
+    return NOERROR;
+}
+
+ECode CString::LastIndexOf(
+    /* [in] */ const String& substr,
+    /* [in] */ Integer fromCharIndex,
+    /* [out] */ Integer& result)
+{
+    result = mString.LastIndexOf(substr, fromCharIndex);
+    return NOERROR;
+}
+
+ECode CString::StartsWith(
+    /* [in] */ const String& prefix,
+    /* [in] */ Integer fromCharIndex,
+    /* [out] */ Boolean& result)
+{
+    result = mString.StartsWith(prefix, fromCharIndex);
+    return NOERROR;
+}
+
+ECode CString::EndsWith(
+    /* [in] */ const String& suffix,
+    /* [out] */ Boolean& result)
+{
+    result = mString.EndsWith(suffix);
+    return NOERROR;
+}
+
+ECode CString::Contains(
+    /* [in] */ const String& substr,
+    /* [out] */ Boolean& result)
+{
+    result = mString.Contains(substr);
+    return NOERROR;
+}
+
+ECode CString::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    result = mString.IsEmpty();
+    return NOERROR;
+}
+
+ECode CString::Trim(
+    /* [out] */ String& result)
+{
+    result = mString.Trim();
+    return NOERROR;
+}
+
+ECode CString::ToLowerCase(
+    /* [out] */ String& result)
+{
+    result = mString.ToLowerCase();
+    return NOERROR;
+}
+
+ECode CString::ToUpperCase(
+    /* [out] */ String& result)
+{
+    result = mString.ToUpperCase();
+    return NOERROR;
+}
+
+ECode CString::Replace(
+    /* [in] */ Char oldChar,
+    /* [in] */ Char newChar,
+    /* [out] */ String& result)
+{
+    result = mString.Replace(oldChar, newChar);
+    return NOERROR;
+}
+
+ECode CString::Replace(
+    /* [in] */ const String& target,
+    /* [in] */ const String& replacement,
+    /* [out] */ String& result)
+{
+    result = mString.Replace(target, replacement);
+    return NOERROR;
+}
+
+/**
+ * java's substring answers nothing for a place outside the text, and this is
+ * the java-facing side: the checking is done here rather than in the String
+ * value the C++ side uses, which clamps instead - see the note in
+ * docs/ai/known-issues.md.
+ */
+ECode CString::Substring(
+    /* [in] */ Integer beginIndex,
+    /* [out] */ String& result)
+{
+    Integer length = mString.GetLength();
+    if ((beginIndex < 0) || (beginIndex > length)) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    result = mString.Substring(beginIndex);
+    return NOERROR;
+}
+
+ECode CString::Substring(
+    /* [in] */ Integer beginIndex,
+    /* [in] */ Integer endIndex,
+    /* [out] */ String& result)
+{
+    Integer length = mString.GetLength();
+    if ((beginIndex < 0) || (beginIndex > endIndex) || (endIndex > length)) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    result = mString.Substring(beginIndex, endIndex);
+    return NOERROR;
+}
+
+ECode CString::EqualsIgnoreCase(
+    /* [in] */ const String& other,
+    /* [out] */ Boolean& result)
+{
+    result = mString.EqualsIgnoreCase(other);
+    return NOERROR;
+}
+
+ECode CString::CompareIgnoreCase(
+    /* [in] */ const String& other,
+    /* [out] */ Integer& result)
+{
+    result = mString.CompareIgnoreCase(other);
+    return NOERROR;
+}
+
 }  // namespace core
 }  // namespace como

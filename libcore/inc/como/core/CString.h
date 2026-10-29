@@ -66,6 +66,78 @@ public:
     ECode ToString(
         /* [out] */ String& str) override;
 
+    ECode IndexOf(
+        /* [in] */ Char c,
+        /* [in] */ Integer fromCharIndex,
+        /* [out] */ Integer& result) override;
+
+    ECode IndexOf(
+        /* [in] */ const String& substr,
+        /* [in] */ Integer fromCharIndex,
+        /* [out] */ Integer& result) override;
+
+    ECode LastIndexOf(
+        /* [in] */ Char c,
+        /* [in] */ Integer fromCharIndex,
+        /* [out] */ Integer& result) override;
+
+    ECode LastIndexOf(
+        /* [in] */ const String& substr,
+        /* [in] */ Integer fromCharIndex,
+        /* [out] */ Integer& result) override;
+
+    ECode StartsWith(
+        /* [in] */ const String& prefix,
+        /* [in] */ Integer fromCharIndex,
+        /* [out] */ Boolean& result) override;
+
+    ECode EndsWith(
+        /* [in] */ const String& suffix,
+        /* [out] */ Boolean& result) override;
+
+    ECode Contains(
+        /* [in] */ const String& substr,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& result) override;
+
+    ECode Trim(
+        /* [out] */ String& result) override;
+
+    ECode ToLowerCase(
+        /* [out] */ String& result) override;
+
+    ECode ToUpperCase(
+        /* [out] */ String& result) override;
+
+    ECode Replace(
+        /* [in] */ Char oldChar,
+        /* [in] */ Char newChar,
+        /* [out] */ String& result) override;
+
+    ECode Replace(
+        /* [in] */ const String& target,
+        /* [in] */ const String& replacement,
+        /* [out] */ String& result) override;
+
+    ECode Substring(
+        /* [in] */ Integer beginIndex,
+        /* [out] */ String& result) override;
+
+    ECode Substring(
+        /* [in] */ Integer beginIndex,
+        /* [in] */ Integer endIndex,
+        /* [out] */ String& result) override;
+
+    ECode EqualsIgnoreCase(
+        /* [in] */ const String& other,
+        /* [out] */ Boolean& result) override;
+
+    ECode CompareIgnoreCase(
+        /* [in] */ const String& other,
+        /* [out] */ Integer& result) override;
+
 private:
     String mString;
 };

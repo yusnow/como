@@ -90,6 +90,211 @@ interface IString
      */
     ToString(
         [out] String& str);
+
+    /**
+     * Answers with the place of the first char equal to the given one, at or
+     * after fromCharIndex, and -1 when there is none.
+     *
+     * A place before the start reads as the start of the text, the way java
+     * reads a negative fromIndex; a place past the end answers -1.
+     *
+     * Always answers NOERROR.
+     */
+    IndexOf(
+        [in] Char c,
+        [in] Integer fromCharIndex,
+        [out] Integer& result);
+
+    /**
+     * Answers with the place of the first text equal to the given one, at or
+     * after fromCharIndex, and -1 when there is none.
+     *
+     * A needle of nothing is at every place: the answer is the place asked for,
+     * or the length of the text when the place is past it - which is what java
+     * answers for indexOf("").
+     *
+     * Always answers NOERROR.
+     */
+    IndexOf(
+        [in] String substr,
+        [in] Integer fromCharIndex,
+        [out] Integer& result);
+
+    /**
+     * Answers with the place of the last char equal to the given one, at or
+     * before fromCharIndex, and -1 when there is none.
+     *
+     * A place before the start answers -1, because there is nothing before the
+     * start to look back from; a place past the end reads as the last char.
+     *
+     * Always answers NOERROR.
+     */
+    LastIndexOf(
+        [in] Char c,
+        [in] Integer fromCharIndex,
+        [out] Integer& result);
+
+    /**
+     * Answers with the place of the last text equal to the given one, at or
+     * before fromCharIndex, and -1 when there is none.
+     *
+     * A place before the start answers -1; a needle of nothing answers the
+     * place asked for, or the length of the text when the place is past it.
+     *
+     * Always answers NOERROR.
+     */
+    LastIndexOf(
+        [in] String substr,
+        [in] Integer fromCharIndex,
+        [out] Integer& result);
+
+    /**
+     * Answers whether the text begins with the given prefix at fromCharIndex.
+     *
+     * A place before the start or past the end of the text minus the length of
+     * the prefix answers false; a prefix of nothing is a prefix of every text
+     * at every place from the start to the end, the end included.
+     *
+     * Always answers NOERROR.
+     */
+    StartsWith(
+        [in] String prefix,
+        [in] Integer fromCharIndex,
+        [out] Boolean& result);
+
+    /**
+     * Answers whether the text ends with the given suffix.
+     *
+     * A suffix of nothing is a suffix of every text, the empty one included.
+     *
+     * Always answers NOERROR.
+     */
+    EndsWith(
+        [in] String suffix,
+        [out] Boolean& result);
+
+    /**
+     * Answers whether the text holds the given text somewhere.
+     *
+     * A text of nothing is held by every text, the empty one included.
+     *
+     * Always answers NOERROR.
+     */
+    Contains(
+        [in] String substr,
+        [out] Boolean& result);
+
+    /**
+     * Answers whether the text holds no char at all.
+     *
+     * Always answers NOERROR.
+     */
+    IsEmpty(
+        [out] Boolean& result);
+
+    /**
+     * Answers with this text without the chars whose code is not greater than
+     * the space (0x20) at either end, which is what java's trim answers.
+     *
+     * Always answers NOERROR.
+     */
+    Trim(
+        [out] String& result);
+
+    /**
+     * Answers with this text in lower case.
+     *
+     * The mapping goes one code point at a time, which is what java's
+     * toLowerCase does for everything but the few characters whose case is two
+     * characters, or whose case depends on the word they stand in.
+     *
+     * Always answers NOERROR.
+     */
+    ToLowerCase(
+        [out] String& result);
+
+    /**
+     * Answers with this text in upper case, mapped the same way ToLowerCase
+     * maps it.
+     *
+     * Always answers NOERROR.
+     */
+    ToUpperCase(
+        [out] String& result);
+
+    /**
+     * Answers with a new text holding this one with every occurrence of
+     * oldChar changed to newChar, which is what java's replace(char, char)
+     * answers.
+     *
+     * Always answers NOERROR.
+     */
+    Replace(
+        [in] Char oldChar,
+        [in] Char newChar,
+        [out] String& result);
+
+    /**
+     * Answers with a new text holding this one with every occurrence of target
+     * changed to replacement, from left to right and without overlapping,
+     * which is what java's replace(CharSequence, CharSequence) answers.
+     *
+     * A target of nothing stands between every two chars and at both ends, so
+     * "abc" with a target of nothing and a replacement of "-" answers
+     * "-a-b-c-". A target that is not there answers this text unchanged.
+     *
+     * Always answers NOERROR.
+     */
+    Replace(
+        [in] String target,
+        [in] String replacement,
+        [out] String& result);
+
+    /**
+     * Answers with the text from beginIndex to the end of this one.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when beginIndex is
+     * negative or greater than the length of the text - java's substring is
+     * not forgiving about the ends, and neither is this one, while the String
+     * value the C++ side uses holds the other way round.
+     */
+    Substring(
+        [in] Integer beginIndex,
+        [out] String& result);
+
+    /**
+     * Answers with the text from beginIndex, included, to endIndex, excluded.
+     *
+     * Returns E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when beginIndex is
+     * negative, when beginIndex is greater than endIndex, or when endIndex is
+     * greater than the length of the text.
+     */
+    Substring(
+        [in] Integer beginIndex,
+        [in] Integer endIndex,
+        [out] String& result);
+
+    /**
+     * Answers whether this text and the given one are equal with case folded
+     * away.
+     *
+     * Always answers NOERROR.
+     */
+    EqualsIgnoreCase(
+        [in] String other,
+        [out] Boolean& result);
+
+    /**
+     * Compares this text with another one with case folded away, answering
+     * what CompareTo answers for the folded texts: a negative number when this
+     * one comes first, zero when the two are equal that way and a positive
+     * number otherwise.
+     *
+     * Always answers NOERROR.
+     */
+    CompareIgnoreCase(
+        [in] String other,
+        [out] Integer& result);
 }
 
 }

@@ -407,3 +407,37 @@ TEST(StringTheWayJavaHasIt, WhatCaseBeyondAsciiAnswers)
     EXPECT_EQ(1, sharpS.ToUpperCase().GetLength())
             << "one code point in, one out - see B131 for what java answers";
 }
+
+/*--------------------------------------------------------------------------
+ * Replacing a run of text by another: java's replace(CharSequence,
+ * CharSequence), every occurrence, left to right, without overlapping.
+ *
+ * The rows are java's own answers, and two of them are the reason this case
+ * exists: a target of nothing stands between every two chars and at both ends
+ * ("abc" with "" and "-" is "-a-b-c-", and the empty text answers "-"), which
+ * this side used to answer unchanged; and a multi-byte char must be found and
+ * replaced as a char, not as bytes.
+ *------------------------------------------------------------------------*/
+TEST(StringSearch, ReplacingARunOfText)
+{
+    EXPECT_STREQ("aXaX", String("abcabc").Replace(String("bc"), String("X")).string());
+    EXPECT_STREQ("abcabc", String("abcabc").Replace(String("zz"), String("X")).string())
+            << "a target that is not there changes nothing";
+    EXPECT_STREQ("", String("abc").Replace(String("abc"), String("")).string())
+            << "everything can be taken away";
+    EXPECT_STREQ("abc", String("aXbXc").Replace(String("X"), String("")).string());
+
+    EXPECT_STREQ("-a-b-c-", String("abc").Replace(String(""), String("-")).string())
+            << "a target of nothing is between every two chars, and at both ends";
+    EXPECT_STREQ("-", String("").Replace(String(""), String("-")).string())
+            << "the empty text is one place for a target of nothing";
+    EXPECT_STREQ("abc", String("abc").Replace(String(""), String("")).string())
+            << "replacing nothing by nothing changes nothing";
+
+    EXPECT_STREQ("a--b--", String("a\u4e2db\u4e2d")
+            .Replace(String("\u4e2d"), String("--")).string())
+            << "a char is found as a char, not as bytes";
+    EXPECT_STREQ("bb", String("aaaa").Replace(String("aa"), String("b")).string())
+            << "occurrences do not overlap";
+    EXPECT_STREQ("bANANa", String("banana").Replace(String("an"), String("AN")).string());
+}
