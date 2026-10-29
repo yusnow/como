@@ -275,5 +275,27 @@ ECode CString::CompareIgnoreCase(
     return NOERROR;
 }
 
+ECode CString::RegionMatches(
+    /* [in] */ Integer toffset,
+    /* [in] */ const String& other,
+    /* [in] */ Integer ooffset,
+    /* [in] */ Integer length,
+    /* [out] */ Boolean& result)
+{
+    result = mString.RegionMatches(toffset, other, ooffset, length);
+    return NOERROR;
+}
+
+ECode CString::RegionMatchesIgnoreCase(
+    /* [in] */ Integer toffset,
+    /* [in] */ const String& other,
+    /* [in] */ Integer ooffset,
+    /* [in] */ Integer length,
+    /* [out] */ Boolean& result)
+{
+    result = mString.RegionMatchesIgnoreCase(toffset, other, ooffset, length);
+    return NOERROR;
+}
+
 }  // namespace core
 }  // namespace como

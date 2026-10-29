@@ -138,6 +138,20 @@ public:
         /* [in] */ const String& other,
         /* [out] */ Integer& result) override;
 
+    ECode RegionMatches(
+        /* [in] */ Integer toffset,
+        /* [in] */ const String& other,
+        /* [in] */ Integer ooffset,
+        /* [in] */ Integer length,
+        /* [out] */ Boolean& result) override;
+
+    ECode RegionMatchesIgnoreCase(
+        /* [in] */ Integer toffset,
+        /* [in] */ const String& other,
+        /* [in] */ Integer ooffset,
+        /* [in] */ Integer length,
+        /* [out] */ Boolean& result) override;
+
 private:
     String mString;
 };

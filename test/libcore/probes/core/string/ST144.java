@@ -138,6 +138,29 @@ public class ST144 {
         }
     }
 
+    /**
+     * java's regionMatches and regionMatches(ignoreCase): whether the chars of
+     * this text from a place match the chars of another text from a place, for
+     * a count of chars. The places are asked out of range on purpose, and so is
+     * a count that is zero and one that is negative.
+     */
+    private static void regions(String text, String other) {
+        int[] toffsets = { -1, 0, 1, 2, 99 };
+        int[] ooffsets = { -1, 0, 1, 99 };
+        int[] lens = { -1, 0, 1, 2, 3 };
+        for (int toffset : toffsets) {
+            for (int ooffset : ooffsets) {
+                for (int len : lens) {
+                    row("REGION", text, txt(other), toffset + "," + ooffset + "," + len,
+                        text.regionMatches(toffset, other, ooffset, len));
+                    row("REGIONIC", text, txt(other),
+                        toffset + "," + ooffset + "," + len,
+                        text.regionMatches(true, toffset, other, ooffset, len));
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
         String[] texts = {
             "", "a", "ab", "abc", "abcabc", " a b ", "\ta\n", "Hello World",
@@ -147,6 +170,14 @@ public class ST144 {
             searches(t);
             changes(t);
         }
+        String[] others = { "", "a", "abc", "bc", "ABC" };
+        String[] regionTexts = { "", "a", "abc", "abcabc", "ABCabc", " a b ", "\u4e2d\u6587", "a\u4e2db" };
+        for (String t : regionTexts) {
+            for (String o : others) {
+                regions(t, o);
+            }
+        }
+
         for (String line : rows) {
             System.out.println(line);
         }

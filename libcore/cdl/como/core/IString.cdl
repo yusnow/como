@@ -295,6 +295,37 @@ interface IString
     CompareIgnoreCase(
         [in] String other,
         [out] Integer& result);
+
+    /**
+     * Answers whether the chars of this text from toffset, included, match the
+     * chars of the given text from ooffset, for length chars, which is java's
+     * regionMatches.
+     *
+     * A place before the start, a place past the end of either text, or a
+     * length that is negative answers false; so does a place that leaves fewer
+     * than length chars in either text.
+     *
+     * Always answers NOERROR.
+     */
+    RegionMatches(
+        [in] Integer toffset,
+        [in] String other,
+        [in] Integer ooffset,
+        [in] Integer length,
+        [out] Boolean& result);
+
+    /**
+     * The same as RegionMatches with case folded away, java's
+     * regionMatches(true, ...).
+     *
+     * Always answers NOERROR.
+     */
+    RegionMatchesIgnoreCase(
+        [in] Integer toffset,
+        [in] String other,
+        [in] Integer ooffset,
+        [in] Integer length,
+        [out] Boolean& result);
 }
 
 }
