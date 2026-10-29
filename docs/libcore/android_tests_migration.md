@@ -6397,7 +6397,7 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     `migration_status.md` 的 533 个里也没有它们的对应物）。真要测，得先写出「本库自己的
     契约」，那是另一件事。
 
-14. **`String2Test`（65 个方法）迁了一部分到 C++ 的 `String` 上（2026-10-29）**：
+14. **`String2Test`（65 个方法）：C++ 面搬了一部分，coclass 面在 §6.102 之后也补上了（2026-10-29，两批）**：
     COMO 的 `IString` 只有 5 个方法（`CompareTo`/`GetCharAt`/`GetLength`/`SubSequence`/`ToString`），
     所以那 65 个方法挂不到 coclass 上；但 C++ 的 `String`（`como/runtime/type/comostring.h`）
     有其中一大半，于是**把断言整段搬到了 `testRuntimeString`**（那个二进制测的就是 C++ 的 `String`）：
@@ -6411,6 +6411,13 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     | `test_toLowerCase`、`test_toUpperCase`（ASCII 那半边） | `BothCases`、`WhatCaseBeyondAsciiAnswers` |
     | `test_charAtI`、`test_substringI`、`test_substringII`、`test_length` | `TakingItApartByCharacter` |
     | `test_indexOf*` 四个、`test_lastIndexOf*` 四个、`test_startsWith*` 两个、`test_endsWith` | 同一天加的 `StringSearch.*` 三例（见 B130） |
+
+    **第二批（同一天，§6.102）**：把 `IString` 从 5 个方法长到 24 个（indexOf /
+    lastIndexOf / startsWith / endsWith / contains / isEmpty / trim / toLowerCase /
+    toUpperCase / replace ×2 / substring ×2 / equalsIgnoreCase / compareToIgnoreCase /
+    regionMatches ×2），于是 `String2Test` 里那 65 个方法**在 coclass 面也有了落点**，
+    判据是 `testCString` 的两张真值表（3969 + 8000 行）。下表「搬到 C++ 面」的那几行，
+    现在两边都有判据了。
 
     剩下的按原因不迁（逐类写明，不是静默丢掉）：
 
@@ -6426,6 +6433,23 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       `compareToIgnoreCase` 里那段 `tr` 的 locale 用例。
     - **SpecialCasing 没做**：`"\u00df".toUpperCase()` 在 java 是 `"SS"`，这一边答它自己
       —— 记在 known-issues **B131**，用例里只钉住两边一致的那一半。
+
+15. **「实现了却没人能调」这一次是系统查过的（2026-10-29）**：把 57 个 coclass 头文件里的
+    `ECode Xxx::Member(` 和它们服务的接口声明逐一对了一遍，**31 个类**头一眼看过去有
+    「接口上没有的方法」（`CMath` 43 个、`CInteger` 31 个、`CCharacter` 31 个、
+    `CLong` 30 个、`CFloat`/`CDouble` 各 15 个、`CShort`/`CByte` 各 11 个、
+    `CBoolean` 10 个……）。逐个查下来，**它们全是「静态成员的 Class 接口」**：
+    `MathStatic::Class`、`IIntegerClass`、`ICharacterClass`（`CharacterClass.cdl`，
+    31 个方法一个不多一个不少，与 `CCharacter.cpp` 的 31 个正好对上）、
+    `IFloatClass` 之类 —— 也就是说这些方法的**唯一入口**就是那个 Class 接口，
+    从 coclass 那边看是「接口上没有」，从 `Probe` 那边看一个都不缺。剩下几个
+    （`CString::Equals`/`GetHashCode`、`CURI`、`CChar`、`CInetAddress`）挂在
+    `IObject`/`IInterface` 上，本来就不该在各自的接口里再声明一次。
+
+    所以**这一族到此为止没有缺口了**：`IString`（§6.102）是最后一个真正
+    「实现了、写了注释、就是没露出来」的地方。查法也留在这里：拿头文件里的
+    `ECode` 方法名减掉「该 coclass 服务的接口 + 它们的 `*Class` 接口 + `IObject`」
+    的成员名，剩下的就是候选，再逐个看它是不是 `IObject` 那一族。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
