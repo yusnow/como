@@ -326,6 +326,15 @@ interface IString
         [in] Integer ooffset,
         [in] Integer length,
         [out] Boolean& result);
+
+    /**
+     * Answers with the chars of this text as an array, the counterpart of
+     * java's toCharArray.
+     *
+     * Always answers NOERROR.
+     */
+    ToCharArray(
+        [out] Array<Char>& chars);
 }
 
 }

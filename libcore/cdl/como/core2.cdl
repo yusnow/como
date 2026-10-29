@@ -685,6 +685,26 @@ coclass CString
     Constructor(
         [in] String str);
 
+    /**
+     * Creates a string object holding the chars of the given array, the
+     * counterpart of java's String(char[]).
+     */
+    Constructor(
+        [in] Array<Char> chars);
+
+    /**
+     * Creates a string object holding the chars of the given array from start,
+     * included, for length chars, the counterpart of java's
+     * String(char[], int, int).
+     *
+     * Answers E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION when start or length is
+     * negative, or when the two do not fit in the array.
+     */
+    Constructor(
+        [in] Array<Char> chars,
+        [in] Integer start,
+        [in] Integer length);
+
     interface ISerializable;
     interface ICharSequence;
     interface IComparable;

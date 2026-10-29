@@ -13254,3 +13254,65 @@ TEST(StringTest, ATextIsTrimmedTheWayJavaTrimsIt)
 }
 
 
+
+/*--------------------------------------------------------------------------
+ * The array side of java's String: a text made out of an array of chars, and a
+ * text asked for its chars as an array (toCharArray).
+ *
+ * java's String(char[], int, int) is not forgiving about the range, and
+ * neither is this one: a start or a count that does not fit in the array
+ * answers an exception rather than a shorter text.
+ *------------------------------------------------------------------------*/
+TEST(StringTest, ATextMadeOutOfAnArrayAndAskedForItsCharsBack)
+{
+    // new String(char[] {'a', 'b', 'c'})
+    Array<Char> letters(3);
+    letters[0] = (Char)'a';
+    letters[1] = (Char)'b';
+    letters[2] = (Char)'c';
+
+    AutoPtr<IString> whole;
+    ASSERT_EQ(NOERROR, CString::New(letters, IID_IString, (IInterface**)&whole));
+    String text;
+    ASSERT_EQ(NOERROR, whole->ToString(text));
+    EXPECT_STREQ("abc", text.string());
+
+    // new String(char[] {'a', 'b', 'c'}, 1, 2) is "bc"
+    AutoPtr<IString> part;
+    ASSERT_EQ(NOERROR, CString::New(letters, 1, 2, IID_IString, (IInterface**)&part));
+    text = String("");
+    ASSERT_EQ(NOERROR, part->ToString(text));
+    EXPECT_STREQ("bc", text.string());
+
+    // A range that does not fit is refused, the way java refuses it.
+    AutoPtr<IString> refused;
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            CString::New(letters, -1, 2, IID_IString, (IInterface**)&refused));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            CString::New(letters, 2, 2, IID_IString, (IInterface**)&refused));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+            CString::New(letters, 0, -1, IID_IString, (IInterface**)&refused));
+
+    // toCharArray, of text in and out of the basic plane
+    // A hex escape takes every hex digit after it, so a text whose last
+    // char is multi-byte and which goes on with ASCII is written in two
+    // literals: "\x80b" would be one escape and not two chars.
+    const char* theTexts[] = { "", "a", "abc", "\xe4\xb8\xad\xe6\x96\x87",
+                               "a\xf0\x9f\x98\x80" "b" };
+    const Integer theCounts[] = { 0, 1, 3, 2, 3 };
+    for (Integer i = 0;  i < 5;  i++) {
+        AutoPtr<IString> boxed = NewString(String(theTexts[i]));
+        Array<Char> chars;
+        ASSERT_EQ(NOERROR, boxed->ToCharArray(chars)) << i;
+        EXPECT_EQ(theCounts[i], chars.GetLength()) << "chars of case " << i;
+    }
+
+    // and the chars are the ones the text was made of
+    AutoPtr<IString> mixed = NewString(String("a\xe4\xb8\xad" "b"));
+    Array<Char> chars;
+    ASSERT_EQ(NOERROR, mixed->ToCharArray(chars));
+    ASSERT_EQ(3, chars.GetLength());
+    EXPECT_EQ((Char)'a', chars[0]);
+    EXPECT_EQ((Char)0x4E2D, chars[1]);
+    EXPECT_EQ((Char)'b', chars[2]);
+}

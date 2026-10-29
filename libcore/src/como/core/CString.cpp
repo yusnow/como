@@ -69,6 +69,27 @@ ECode CString::Constructor(
     return NOERROR;
 }
 
+ECode CString::Constructor(
+    /* [in] */ const Array<Char>& chars)
+{
+    mString = String(chars);
+    return NOERROR;
+}
+
+ECode CString::Constructor(
+    /* [in] */ const Array<Char>& chars,
+    /* [in] */ Integer start,
+    /* [in] */ Integer length)
+{
+    // java's String(char[], int, int) is not forgiving about the range.
+    if ((start < 0) || (length < 0) || (start > (chars.GetLength() - length))) {
+        return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    mString = String(chars, start, length);
+    return NOERROR;
+}
+
 ECode CString::GetLength(
     /* [out] */ Integer& number)
 {
@@ -364,6 +385,13 @@ ECode CString::RegionMatchesIgnoreCase(
     /* [out] */ Boolean& result)
 {
     result = mString.RegionMatchesIgnoreCase(toffset, other, ooffset, length);
+    return NOERROR;
+}
+
+ECode CString::ToCharArray(
+    /* [out] */ Array<Char>& chars)
+{
+    chars = mString.GetChars();
     return NOERROR;
 }
 

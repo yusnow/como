@@ -40,6 +40,14 @@ public:
     ECode Constructor(
         /* [in] */ const String& str);
 
+    ECode Constructor(
+        /* [in] */ const Array<Char>& chars);
+
+    ECode Constructor(
+        /* [in] */ const Array<Char>& chars,
+        /* [in] */ Integer start,
+        /* [in] */ Integer length);
+
     ECode GetLength(
         /* [out] */ Integer& number) override;
 
@@ -151,6 +159,9 @@ public:
         /* [in] */ Integer ooffset,
         /* [in] */ Integer length,
         /* [out] */ Boolean& result) override;
+
+    ECode ToCharArray(
+        /* [out] */ Array<Char>& chars) override;
 
 private:
     String mString;
