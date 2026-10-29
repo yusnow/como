@@ -12478,6 +12478,194 @@ TEST(StringTest, WhatJavaAnswersAboutTwoRegionsMatching)
     }
 }
 
+/*--------------------------------------------------------------------------
+ * The code points whose case is not one char to one char: the SpecialCasing
+ * entries of the Unicode data, which java's String.toUpperCase and
+ * String.toLowerCase answer and Character.toUpperCase does not.
+ *
+ * The rows are java's own answers, printed by
+ * test/libcore/probes/core/string/SC145.java: it asks every code point of the
+ * Unicode space and prints only the ones where String's answer differs from
+ * the simple mapping - 103 of them, most in upper case, one in lower case
+ * (U+0130 answers two chars), and the capital sigma answers neither here
+ * because its answer depends on the word it stands in - that is the case after
+ * this one.
+ *
+ * A side written "#" is the side where the simple mapping is the answer.
+ *------------------------------------------------------------------------*/
+
+/** One code point whose case is not the simple mapping, and java's answers. */
+struct ASpecialCase {
+    Integer mCodePoint;
+    const char* mUpper;
+    const char* mLower;
+};
+
+static const ASpecialCase THE_SPECIAL_CASES[] = {
+    { 0x00DF, "#5353", "#c39f" },
+    { 0x0130, "#c4b0", "#69cc87" },
+    { 0x0149, "#cabc4e", "#c589" },
+    { 0x01F0, "#4acc8c", "#c7b0" },
+    { 0x0390, "#ce99cc88cc81", "#ce90" },
+    { 0x03B0, "#cea5cc88cc81", "#ceb0" },
+    { 0x0587, "#d4b5d592", "#d687" },
+    { 0x1E96, "#48ccb1", "#e1ba96" },
+    { 0x1E97, "#54cc88", "#e1ba97" },
+    { 0x1E98, "#57cc8a", "#e1ba98" },
+    { 0x1E99, "#59cc8a", "#e1ba99" },
+    { 0x1E9A, "#41cabe", "#e1ba9a" },
+    { 0x1F50, "#cea5cc93", "#e1bd90" },
+    { 0x1F52, "#cea5cc93cc80", "#e1bd92" },
+    { 0x1F54, "#cea5cc93cc81", "#e1bd94" },
+    { 0x1F56, "#cea5cc93cd82", "#e1bd96" },
+    { 0x1F80, "#e1bc88ce99", "#e1be80" },
+    { 0x1F81, "#e1bc89ce99", "#e1be81" },
+    { 0x1F82, "#e1bc8ace99", "#e1be82" },
+    { 0x1F83, "#e1bc8bce99", "#e1be83" },
+    { 0x1F84, "#e1bc8cce99", "#e1be84" },
+    { 0x1F85, "#e1bc8dce99", "#e1be85" },
+    { 0x1F86, "#e1bc8ece99", "#e1be86" },
+    { 0x1F87, "#e1bc8fce99", "#e1be87" },
+    { 0x1F88, "#e1bc88ce99", "#e1be80" },
+    { 0x1F89, "#e1bc89ce99", "#e1be81" },
+    { 0x1F8A, "#e1bc8ace99", "#e1be82" },
+    { 0x1F8B, "#e1bc8bce99", "#e1be83" },
+    { 0x1F8C, "#e1bc8cce99", "#e1be84" },
+    { 0x1F8D, "#e1bc8dce99", "#e1be85" },
+    { 0x1F8E, "#e1bc8ece99", "#e1be86" },
+    { 0x1F8F, "#e1bc8fce99", "#e1be87" },
+    { 0x1F90, "#e1bca8ce99", "#e1be90" },
+    { 0x1F91, "#e1bca9ce99", "#e1be91" },
+    { 0x1F92, "#e1bcaace99", "#e1be92" },
+    { 0x1F93, "#e1bcabce99", "#e1be93" },
+    { 0x1F94, "#e1bcacce99", "#e1be94" },
+    { 0x1F95, "#e1bcadce99", "#e1be95" },
+    { 0x1F96, "#e1bcaece99", "#e1be96" },
+    { 0x1F97, "#e1bcafce99", "#e1be97" },
+    { 0x1F98, "#e1bca8ce99", "#e1be90" },
+    { 0x1F99, "#e1bca9ce99", "#e1be91" },
+    { 0x1F9A, "#e1bcaace99", "#e1be92" },
+    { 0x1F9B, "#e1bcabce99", "#e1be93" },
+    { 0x1F9C, "#e1bcacce99", "#e1be94" },
+    { 0x1F9D, "#e1bcadce99", "#e1be95" },
+    { 0x1F9E, "#e1bcaece99", "#e1be96" },
+    { 0x1F9F, "#e1bcafce99", "#e1be97" },
+    { 0x1FA0, "#e1bda8ce99", "#e1bea0" },
+    { 0x1FA1, "#e1bda9ce99", "#e1bea1" },
+    { 0x1FA2, "#e1bdaace99", "#e1bea2" },
+    { 0x1FA3, "#e1bdabce99", "#e1bea3" },
+    { 0x1FA4, "#e1bdacce99", "#e1bea4" },
+    { 0x1FA5, "#e1bdadce99", "#e1bea5" },
+    { 0x1FA6, "#e1bdaece99", "#e1bea6" },
+    { 0x1FA7, "#e1bdafce99", "#e1bea7" },
+    { 0x1FA8, "#e1bda8ce99", "#e1bea0" },
+    { 0x1FA9, "#e1bda9ce99", "#e1bea1" },
+    { 0x1FAA, "#e1bdaace99", "#e1bea2" },
+    { 0x1FAB, "#e1bdabce99", "#e1bea3" },
+    { 0x1FAC, "#e1bdacce99", "#e1bea4" },
+    { 0x1FAD, "#e1bdadce99", "#e1bea5" },
+    { 0x1FAE, "#e1bdaece99", "#e1bea6" },
+    { 0x1FAF, "#e1bdafce99", "#e1bea7" },
+    { 0x1FB2, "#e1bebace99", "#e1beb2" },
+    { 0x1FB3, "#ce91ce99", "#e1beb3" },
+    { 0x1FB4, "#ce86ce99", "#e1beb4" },
+    { 0x1FB6, "#ce91cd82", "#e1beb6" },
+    { 0x1FB7, "#ce91cd82ce99", "#e1beb7" },
+    { 0x1FBC, "#ce91ce99", "#e1beb3" },
+    { 0x1FC2, "#e1bf8ace99", "#e1bf82" },
+    { 0x1FC3, "#ce97ce99", "#e1bf83" },
+    { 0x1FC4, "#ce89ce99", "#e1bf84" },
+    { 0x1FC6, "#ce97cd82", "#e1bf86" },
+    { 0x1FC7, "#ce97cd82ce99", "#e1bf87" },
+    { 0x1FCC, "#ce97ce99", "#e1bf83" },
+    { 0x1FD2, "#ce99cc88cc80", "#e1bf92" },
+    { 0x1FD3, "#ce99cc88cc81", "#e1bf93" },
+    { 0x1FD6, "#ce99cd82", "#e1bf96" },
+    { 0x1FD7, "#ce99cc88cd82", "#e1bf97" },
+    { 0x1FE2, "#cea5cc88cc80", "#e1bfa2" },
+    { 0x1FE3, "#cea5cc88cc81", "#e1bfa3" },
+    { 0x1FE4, "#cea1cc93", "#e1bfa4" },
+    { 0x1FE6, "#cea5cd82", "#e1bfa6" },
+    { 0x1FE7, "#cea5cc88cd82", "#e1bfa7" },
+    { 0x1FF2, "#e1bfbace99", "#e1bfb2" },
+    { 0x1FF3, "#cea9ce99", "#e1bfb3" },
+    { 0x1FF4, "#ce8fce99", "#e1bfb4" },
+    { 0x1FF6, "#cea9cd82", "#e1bfb6" },
+    { 0x1FF7, "#cea9cd82ce99", "#e1bfb7" },
+    { 0x1FFC, "#cea9ce99", "#e1bfb3" },
+    { 0xFB00, "#4646", "#efac80" },
+    { 0xFB01, "#4649", "#efac81" },
+    { 0xFB02, "#464c", "#efac82" },
+    { 0xFB03, "#464649", "#efac83" },
+    { 0xFB04, "#46464c", "#efac84" },
+    { 0xFB05, "#5354", "#efac85" },
+    { 0xFB06, "#5354", "#efac86" },
+    { 0xFB13, "#d584d586", "#efac93" },
+    { 0xFB14, "#d584d4b5", "#efac94" },
+    { 0xFB15, "#d584d4bb", "#efac95" },
+    { 0xFB16, "#d58ed586", "#efac96" },
+    { 0xFB17, "#d584d4bd", "#efac97" },
+};
+
+#define HOW_MANY_SPECIAL_CASES \
+    ((Integer)(sizeof(THE_SPECIAL_CASES) / sizeof(THE_SPECIAL_CASES[0])))
+
+/** A code point as a text of its own, the way the probe asked it. */
+static String ATextOfOneCodePoint(
+    /* [in] */ Integer codePoint)
+{
+    Array<Char> chars(1);
+    chars[0] = (Char)codePoint;
+    return String(chars);
+}
+
+TEST(StringTest, WhatJavaAnswersOfEachCaseThatIsNotOneCharToOneChar)
+{
+    for (Integer i = 0;  i < HOW_MANY_SPECIAL_CASES;  i++) {
+        const ASpecialCase& row = THE_SPECIAL_CASES[i];
+        AutoPtr<IString> boxed = NewString(ATextOfOneCodePoint(row.mCodePoint));
+
+        String answer;
+        ASSERT_EQ(NOERROR, boxed->ToUpperCase(answer)) << row.mCodePoint;
+        ExpectTheSameBytes(answer, row.mUpper, "upper case");
+
+        answer = String("");
+        ASSERT_EQ(NOERROR, boxed->ToLowerCase(answer)) << row.mCodePoint;
+        ExpectTheSameBytes(answer, row.mLower, "lower case");
+    }
+}
+
+/**
+ * The one case that depends on the word the char stands in: the Greek capital
+ * sigma is a final form at the end of a word (SpecialCasing's Final_Sigma:
+ * after a cased char, looking through the case-ignorable ones, and not before
+ * one). The rows are java's.
+ */
+TEST(StringTest, WhatJavaAnswersOfASigmaAtTheEndOfAWord)
+{
+    const char* theTexts[] = {
+        "\xce\xa3",                     // sigma alone
+        "\xce\x91\xce\xa3",           // ALPHA SIGMA - the end of a word
+        "\xce\xa3\xce\x91",           // SIGMA ALPHA - the start of one
+        "\xce\x91\xce\xa3\xce\x91", // ALPHA SIGMA ALPHA - the middle
+        "\xce\x91\xce\xa3\xce\xa3", // ALPHA SIGMA SIGMA - the first is not final
+    };
+    const char* theAnswers[] = {
+        "\xcf\x83",                     // sigma
+        "\xce\xb1\xcf\x82",           // alpha, final sigma
+        "\xcf\x83\xce\xb1",           // sigma, alpha
+        "\xce\xb1\xcf\x83\xce\xb1", // alpha, sigma, alpha
+        "\xce\xb1\xcf\x83\xcf\x82", // alpha, sigma, final sigma
+    };
+
+    for (Integer i = 0;  i < 5;  i++) {
+        AutoPtr<IString> boxed = NewString(String(theTexts[i]));
+        String answer;
+        ASSERT_EQ(NOERROR, boxed->ToLowerCase(answer)) << "case " << i;
+        EXPECT_STREQ(theAnswers[i], answer.string()) << "case " << i;
+    }
+}
+
 /**
  * A text with a NUL in it. The constructor that takes a C string stops there,
  * the way a C string does; the one that takes a std::string and a count of

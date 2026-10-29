@@ -386,26 +386,50 @@ TEST(StringTheWayJavaHasIt, TakingItApartByCharacter)
 }
 
 /**
- * Case beyond ASCII, where java and this one part company.
+ * Case beyond ASCII, where the simple mapping is not the answer.
  *
- * A capital Greek sigma lowercases to a sigma, which both answer. The German
- * sharp s is a different matter: java uppercases it to two letters, "SS", and
- * that is a rule about one character becoming two - it lives in SpecialCasing
- * of the Unicode data, and a mapping that goes one code point at a time (this
- * one asks ICU's u_toupper) answers the sharp s itself. What is written down
- * in docs/ai/known-issues.md (B131) is the difference, not an assertion here:
- * asserting the answer java gives would leave a case that cannot pass, and
- * asserting the answer this one gives would lock the difference in place.
+ * java's toUpperCase is not Character.toUpperCase applied char by char: a
+ * hundred or so code points answer something else - the German sharp s
+ * answers two letters, the fi ligature answers two, the dotted capital I
+ * lowercases to two - and the Greek capital sigma answers differently
+ * depending on the word it stands in. The rows are java's own answers (the
+ * probe over every code point is test/libcore/probes/core/string/SC145.java,
+ * and its 103 rows are asked of the boxed form in test/libcore/como/core/
+ * string), plus the five sigma contexts, which no single code point can show.
  */
 TEST(StringTheWayJavaHasIt, WhatCaseBeyondAsciiAnswers)
 {
+    String sharpS("\xc3\x9f");                       /* U+00DF */
+    EXPECT_STREQ("SS", sharpS.ToUpperCase().string())
+            << "the sharp s uppercases to two letters in java";
+    EXPECT_STREQ("\xc3\x9f", sharpS.ToLowerCase().string())
+            << "and lowercases to itself";
+
+    String ligature("\xef\xac\x81");                /* U+FB01, fi */
+    EXPECT_STREQ("FI", ligature.ToUpperCase().string());
+
+    String dottedI("\xc4\xb0");                      /* U+0130 */
+    EXPECT_STREQ("i\xcc\x87", dottedI.ToLowerCase().string())
+            << "a dotted capital I lowercases to two chars";
+
     String sigma("\xce\xa3");                        /* U+03A3 */
     EXPECT_STREQ("\xcf\x83", sigma.ToLowerCase().string())
-            << "a capital sigma lowercases to a sigma";
+            << "a capital sigma on its own lowercases to a sigma";
 
-    String sharpS("\xc3\x9f");                       /* U+00DF */
-    EXPECT_EQ(1, sharpS.ToUpperCase().GetLength())
-            << "one code point in, one out - see B131 for what java answers";
+    /* The final form: after a cased char and not before one. */
+    EXPECT_STREQ("\xce\xb1\xcf\x82", String("\xce\x91\xce\xa3")
+            .ToLowerCase().string()) << "ALPHA SIGMA: the end of a word";
+    EXPECT_STREQ("\xcf\x83\xce\xb1", String("\xce\xa3\xce\x91")
+            .ToLowerCase().string()) << "SIGMA ALPHA: the start of one";
+    EXPECT_STREQ("\xce\xb1\xcf\x83\xce\xb1", String("\xce\x91\xce\xa3\xce\x91")
+            .ToLowerCase().string()) << "ALPHA SIGMA ALPHA: the middle";
+    EXPECT_STREQ("\xce\xb1\xcf\x83\xcf\x82", String("\xce\x91\xce\xa3\xce\xa3")
+            .ToLowerCase().string())
+            << "ALPHA SIGMA SIGMA: only the last one is final";
+
+    /* A text with nothing to change answers itself, byte for byte. */
+    EXPECT_STREQ("hello world", String("hello world").ToUpperCase()
+            .ToLowerCase().string());
 }
 
 /*--------------------------------------------------------------------------

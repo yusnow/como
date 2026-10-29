@@ -1083,69 +1083,289 @@ String& String::operator+=(
     return *this;
 }
 
+/*
+ * The code points whose case is not the mapping of one char to one char.
+ *
+ * java's String.toUpperCase is not Character.toUpperCase over the chars of the
+ * text: a hundred or so code points answer something else, most of them two or
+ * three chars ("\u00df" answers "SS"), one of them answers fewer, and one of
+ * them - the Greek capital sigma - answers differently depending on the word it
+ * stands in. The rows below are the ones where java's answer for a text of that
+ * one code point differs from the simple mapping; they come from
+ * test/libcore/probes/core/string/SC145.java, which asks every code point and
+ * prints only the ones that differ.
+ *
+ * A side that is nullptr is the side where the simple mapping is the answer.
+ */
+struct ASpecialCasing {
+    Char mCodePoint;
+    const char* mUpper;     // the UTF-8 bytes of java's upper case
+    const char* mLower;     // the UTF-8 bytes of java's lower case
+};
+
+static const ASpecialCasing THE_SPECIAL_CASING[] = {
+    { 0x00DF, "\x53\x53"                  , nullptr },
+    { 0x0130, nullptr                     , "\x69\xcc\x87" },
+    { 0x0149, "\xca\xbc\x4e"              , nullptr },
+    { 0x01F0, "\x4a\xcc\x8c"              , nullptr },
+    { 0x0390, "\xce\x99\xcc\x88\xcc\x81"  , nullptr },
+    { 0x03B0, "\xce\xa5\xcc\x88\xcc\x81"  , nullptr },
+    { 0x0587, "\xd4\xb5\xd5\x92"          , nullptr },
+    { 0x1E96, "\x48\xcc\xb1"              , nullptr },
+    { 0x1E97, "\x54\xcc\x88"              , nullptr },
+    { 0x1E98, "\x57\xcc\x8a"              , nullptr },
+    { 0x1E99, "\x59\xcc\x8a"              , nullptr },
+    { 0x1E9A, "\x41\xca\xbe"              , nullptr },
+    { 0x1F50, "\xce\xa5\xcc\x93"          , nullptr },
+    { 0x1F52, "\xce\xa5\xcc\x93\xcc\x80"  , nullptr },
+    { 0x1F54, "\xce\xa5\xcc\x93\xcc\x81"  , nullptr },
+    { 0x1F56, "\xce\xa5\xcc\x93\xcd\x82"  , nullptr },
+    { 0x1F80, "\xe1\xbc\x88\xce\x99"      , nullptr },
+    { 0x1F81, "\xe1\xbc\x89\xce\x99"      , nullptr },
+    { 0x1F82, "\xe1\xbc\x8a\xce\x99"      , nullptr },
+    { 0x1F83, "\xe1\xbc\x8b\xce\x99"      , nullptr },
+    { 0x1F84, "\xe1\xbc\x8c\xce\x99"      , nullptr },
+    { 0x1F85, "\xe1\xbc\x8d\xce\x99"      , nullptr },
+    { 0x1F86, "\xe1\xbc\x8e\xce\x99"      , nullptr },
+    { 0x1F87, "\xe1\xbc\x8f\xce\x99"      , nullptr },
+    { 0x1F88, "\xe1\xbc\x88\xce\x99"      , nullptr },
+    { 0x1F89, "\xe1\xbc\x89\xce\x99"      , nullptr },
+    { 0x1F8A, "\xe1\xbc\x8a\xce\x99"      , nullptr },
+    { 0x1F8B, "\xe1\xbc\x8b\xce\x99"      , nullptr },
+    { 0x1F8C, "\xe1\xbc\x8c\xce\x99"      , nullptr },
+    { 0x1F8D, "\xe1\xbc\x8d\xce\x99"      , nullptr },
+    { 0x1F8E, "\xe1\xbc\x8e\xce\x99"      , nullptr },
+    { 0x1F8F, "\xe1\xbc\x8f\xce\x99"      , nullptr },
+    { 0x1F90, "\xe1\xbc\xa8\xce\x99"      , nullptr },
+    { 0x1F91, "\xe1\xbc\xa9\xce\x99"      , nullptr },
+    { 0x1F92, "\xe1\xbc\xaa\xce\x99"      , nullptr },
+    { 0x1F93, "\xe1\xbc\xab\xce\x99"      , nullptr },
+    { 0x1F94, "\xe1\xbc\xac\xce\x99"      , nullptr },
+    { 0x1F95, "\xe1\xbc\xad\xce\x99"      , nullptr },
+    { 0x1F96, "\xe1\xbc\xae\xce\x99"      , nullptr },
+    { 0x1F97, "\xe1\xbc\xaf\xce\x99"      , nullptr },
+    { 0x1F98, "\xe1\xbc\xa8\xce\x99"      , nullptr },
+    { 0x1F99, "\xe1\xbc\xa9\xce\x99"      , nullptr },
+    { 0x1F9A, "\xe1\xbc\xaa\xce\x99"      , nullptr },
+    { 0x1F9B, "\xe1\xbc\xab\xce\x99"      , nullptr },
+    { 0x1F9C, "\xe1\xbc\xac\xce\x99"      , nullptr },
+    { 0x1F9D, "\xe1\xbc\xad\xce\x99"      , nullptr },
+    { 0x1F9E, "\xe1\xbc\xae\xce\x99"      , nullptr },
+    { 0x1F9F, "\xe1\xbc\xaf\xce\x99"      , nullptr },
+    { 0x1FA0, "\xe1\xbd\xa8\xce\x99"      , nullptr },
+    { 0x1FA1, "\xe1\xbd\xa9\xce\x99"      , nullptr },
+    { 0x1FA2, "\xe1\xbd\xaa\xce\x99"      , nullptr },
+    { 0x1FA3, "\xe1\xbd\xab\xce\x99"      , nullptr },
+    { 0x1FA4, "\xe1\xbd\xac\xce\x99"      , nullptr },
+    { 0x1FA5, "\xe1\xbd\xad\xce\x99"      , nullptr },
+    { 0x1FA6, "\xe1\xbd\xae\xce\x99"      , nullptr },
+    { 0x1FA7, "\xe1\xbd\xaf\xce\x99"      , nullptr },
+    { 0x1FA8, "\xe1\xbd\xa8\xce\x99"      , nullptr },
+    { 0x1FA9, "\xe1\xbd\xa9\xce\x99"      , nullptr },
+    { 0x1FAA, "\xe1\xbd\xaa\xce\x99"      , nullptr },
+    { 0x1FAB, "\xe1\xbd\xab\xce\x99"      , nullptr },
+    { 0x1FAC, "\xe1\xbd\xac\xce\x99"      , nullptr },
+    { 0x1FAD, "\xe1\xbd\xad\xce\x99"      , nullptr },
+    { 0x1FAE, "\xe1\xbd\xae\xce\x99"      , nullptr },
+    { 0x1FAF, "\xe1\xbd\xaf\xce\x99"      , nullptr },
+    { 0x1FB2, "\xe1\xbe\xba\xce\x99"      , nullptr },
+    { 0x1FB3, "\xce\x91\xce\x99"          , nullptr },
+    { 0x1FB4, "\xce\x86\xce\x99"          , nullptr },
+    { 0x1FB6, "\xce\x91\xcd\x82"          , nullptr },
+    { 0x1FB7, "\xce\x91\xcd\x82\xce\x99"  , nullptr },
+    { 0x1FBC, "\xce\x91\xce\x99"          , nullptr },
+    { 0x1FC2, "\xe1\xbf\x8a\xce\x99"      , nullptr },
+    { 0x1FC3, "\xce\x97\xce\x99"          , nullptr },
+    { 0x1FC4, "\xce\x89\xce\x99"          , nullptr },
+    { 0x1FC6, "\xce\x97\xcd\x82"          , nullptr },
+    { 0x1FC7, "\xce\x97\xcd\x82\xce\x99"  , nullptr },
+    { 0x1FCC, "\xce\x97\xce\x99"          , nullptr },
+    { 0x1FD2, "\xce\x99\xcc\x88\xcc\x80"  , nullptr },
+    { 0x1FD3, "\xce\x99\xcc\x88\xcc\x81"  , nullptr },
+    { 0x1FD6, "\xce\x99\xcd\x82"          , nullptr },
+    { 0x1FD7, "\xce\x99\xcc\x88\xcd\x82"  , nullptr },
+    { 0x1FE2, "\xce\xa5\xcc\x88\xcc\x80"  , nullptr },
+    { 0x1FE3, "\xce\xa5\xcc\x88\xcc\x81"  , nullptr },
+    { 0x1FE4, "\xce\xa1\xcc\x93"          , nullptr },
+    { 0x1FE6, "\xce\xa5\xcd\x82"          , nullptr },
+    { 0x1FE7, "\xce\xa5\xcc\x88\xcd\x82"  , nullptr },
+    { 0x1FF2, "\xe1\xbf\xba\xce\x99"      , nullptr },
+    { 0x1FF3, "\xce\xa9\xce\x99"          , nullptr },
+    { 0x1FF4, "\xce\x8f\xce\x99"          , nullptr },
+    { 0x1FF6, "\xce\xa9\xcd\x82"          , nullptr },
+    { 0x1FF7, "\xce\xa9\xcd\x82\xce\x99"  , nullptr },
+    { 0x1FFC, "\xce\xa9\xce\x99"          , nullptr },
+    { 0xFB00, "\x46\x46"                  , nullptr },
+    { 0xFB01, "\x46\x49"                  , nullptr },
+    { 0xFB02, "\x46\x4c"                  , nullptr },
+    { 0xFB03, "\x46\x46\x49"              , nullptr },
+    { 0xFB04, "\x46\x46\x4c"              , nullptr },
+    { 0xFB05, "\x53\x54"                  , nullptr },
+    { 0xFB06, "\x53\x54"                  , nullptr },
+    { 0xFB13, "\xd5\x84\xd5\x86"          , nullptr },
+    { 0xFB14, "\xd5\x84\xd4\xb5"          , nullptr },
+    { 0xFB15, "\xd5\x84\xd4\xbb"          , nullptr },
+    { 0xFB16, "\xd5\x8e\xd5\x86"          , nullptr },
+    { 0xFB17, "\xd5\x84\xd4\xbd"          , nullptr },
+};
+
+#define HOW_MANY_SPECIAL_CASING \
+    ((Integer)(sizeof(THE_SPECIAL_CASING) / sizeof(THE_SPECIAL_CASING[0])))
+
+/** The row for a code point, or nullptr when its case is the simple mapping. */
+static const ASpecialCasing* FindSpecialCasing(
+    /* [in] */ Char c)
+{
+    Integer low = 0;
+    Integer high = HOW_MANY_SPECIAL_CASING - 1;
+    while (low <= high) {
+        Integer mid = (low + high) / 2;
+        if (THE_SPECIAL_CASING[mid].mCodePoint == c) {
+            return &THE_SPECIAL_CASING[mid];
+        }
+        if (THE_SPECIAL_CASING[mid].mCodePoint < c) {
+            low = mid + 1;
+        }
+        else {
+            high = mid - 1;
+        }
+    }
+    return nullptr;
+}
+
+/**
+ * Whether a char is one whose case takes part in the case of the word: the
+ * chars a final sigma is decided by.
+ */
+static Boolean IsCased(
+    /* [in] */ Char c)
+{
+    return (u_tolower(c) != c) || (u_toupper(c) != c);
+}
+
+/**
+ * Whether a char is one a word is looked through when its case is decided: a
+ * combining mark, an apostrophe and the like (the case-ignorable chars of the
+ * Unicode data). The list here is the part of them a word is likely to hold;
+ * the whole of the derived property is not carried by this side.
+ */
+static Boolean IsCaseIgnorable(
+    /* [in] */ Char c)
+{
+    if ((c == 0x0027) || (c == 0x2019) || (c == 0x00B7) || (c == 0x00AD) ||
+            (c == 0x05F4) || (c == 0x2027) || (c == 0x003A)) {
+        return true;
+    }
+    // the combining diacritical marks
+    return (c >= 0x0300) && (c <= 0x036F);
+}
+
+/**
+ * Whether the Greek capital sigma at this place is the final form: there is a
+ * cased char before it (looking through the ignorable ones) and none after it,
+ * which is SpecialCasing's Final_Sigma rule.
+ */
+static Boolean IsFinalSigma(
+    /* [in] */ const Array<Char>& chars,
+    /* [in] */ Integer index)
+{
+    Integer i = index - 1;
+    while ((i >= 0) && IsCaseIgnorable(chars[i])) {
+        i--;
+    }
+    if ((i < 0) || !IsCased(chars[i])) {
+        return false;
+    }
+
+    i = index + 1;
+    while ((i < chars.GetLength()) && IsCaseIgnorable(chars[i])) {
+        i++;
+    }
+    return (i >= chars.GetLength()) || !IsCased(chars[i]);
+}
+
+/** One char of the answer, appended to a text that is being built. */
+/**
+ * One char of the answer, appended to a text that is being built.
+ *
+ * The bytes are handed over with their count, not as a C string: a char
+ * whose code is nothing is one byte of nothing, and a C string of one
+ * byte of nothing is no bytes at all - which is how a text holding a NUL
+ * lost it.
+ */
+static void AppendOneChar(
+    /* [in] */ String& text,
+    /* [in] */ Char c)
+{
+    char buf[5];
+    Integer size = String::GetByteSize(c);
+    String::WriteUTF8Bytes(buf, c, size);
+    text += String::FromBytes(buf, size);
+}
+
 String String::ToLowerCase() const
 {
-    // Nothing to make lower in a string that is not there: it used to read
-    // the first character of it to find out, which is what took the process
-    // down.
+    // Nothing to make lower in a string that is not there.
     if (IsEmpty()) {
         return *this;
     }
 
+    Array<Char> chars = GetChars();
     String lowerStr(nullptr);
-    Integer byteSize;
-    const char* p = mString;
-    const char* end = mString + GetByteLength();
-    char* dst = nullptr;
-    while (p < end) {
-        Char c = GetCharInternal(p, &byteSize);
-        if (byteSize == 0 || p + byteSize > end) {
-            break;
+    Boolean changed = false;
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        Char c = chars[i];
+        Char mapped = u_tolower(c);
+
+        const ASpecialCasing* special = FindSpecialCasing(c);
+        if ((nullptr != special) && (nullptr != special->mLower)) {
+            // A case that is not one char to one char: the answer is the text
+            // the table holds, not a mapped char.
+            lowerStr += String(special->mLower);
+            changed = true;
+            continue;
         }
 
-        Char l = u_tolower(c);
-        if (l != c) {
-            if (lowerStr.IsNull()) {
-                lowerStr = FromBytes(mString, GetByteLength());
-                dst = const_cast<char*>(lowerStr.string());
-            }
-            WriteUTF8Bytes(dst + (p - mString), l, byteSize);
+        if (c == 0x03A3) {
+            // The capital sigma is a final form at the end of a word.
+            mapped = IsFinalSigma(chars, i) ? (Char)0x03C2 : (Char)0x03C3;
         }
-        p += byteSize;
+
+        if (mapped != c) {
+            changed = true;
+        }
+        AppendOneChar(lowerStr, mapped);
     }
-    return lowerStr.IsNull() ? *this : lowerStr;
+    return changed ? lowerStr : *this;
 }
 
 String String::ToUpperCase() const
 {
-    // The same for making it upper: nothing in nothing, and not a read of
-    // an address that is not there.
+    // The same for making it upper: nothing in nothing.
     if (IsEmpty()) {
         return *this;
     }
 
+    Array<Char> chars = GetChars();
     String upperStr(nullptr);
-    Integer byteSize;
-    const char* p = mString;
-    const char* end = mString + GetByteLength();
-    char* dst = nullptr;
-    while (p < end) {
-        Char c = GetCharInternal(p, &byteSize);
-        if (byteSize == 0 || p + byteSize > end) {
-            break;
+    Boolean changed = false;
+    for (Integer i = 0;  i < chars.GetLength();  i++) {
+        Char c = chars[i];
+
+        const ASpecialCasing* special = FindSpecialCasing(c);
+        if ((nullptr != special) && (nullptr != special->mUpper)) {
+            upperStr += String(special->mUpper);
+            changed = true;
+            continue;
         }
 
-        Char l = u_toupper(c);
-        if (l != c) {
-            if (upperStr.IsNull()) {
-                upperStr = FromBytes(mString, GetByteLength());
-                dst = const_cast<char*>(upperStr.string());
-            }
-            WriteUTF8Bytes(dst + (p - mString), l, byteSize);
+        Char mapped = u_toupper(c);
+        if (mapped != c) {
+            changed = true;
         }
-        p += byteSize;
+        AppendOneChar(upperStr, mapped);
     }
-    return upperStr.IsNull() ? *this : upperStr;
+    return changed ? upperStr : *this;
 }
 
 String String::Replace(
