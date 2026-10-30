@@ -1100,6 +1100,75 @@ TEST(CharsetDecoderTest, WhatTheSixteenBitDecodersReadBackFromWhatTheEncodersWri
 
 
 
+//-------------------------------------------------------------------------
+// testCanEncodechar, testCanEncodeCharSequence, test_canEncode_empty,
+// test_canEncode_null, testCanEncodeIllegalState of CharsetEncoderTest.
+//
+// The truth here is Android's ojluni CharsetEncoder, not the desktop JDK 17:
+// Android's canEncode(CharBuffer) throws an IllegalStateException while an
+// encoding operation is in progress (`else if (state != ST_RESET)
+// throwIllegalStateException(state, ST_CODING)`), and JDK 17 does not. This
+// library is the counterpart of Android's class.
+//-------------------------------------------------------------------------
+TEST(CharsetEncoderTest, WhatCanBeEncodedAndWhatIsInAnIllegalState)
+{
+    // A fresh encoder may be asked about anything.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("ISO-8859-1");
+        ASSERT_TRUE(encoder != nullptr);
+        Boolean canEncode = false;
+        ASSERT_EQ(NOERROR, encoder->CanEncode((Char)'a', canEncode));
+        EXPECT_TRUE(canEncode);
+        // U+4E2D has no byte in ISO-8859-1.
+        ASSERT_EQ(NOERROR, encoder->CanEncode((Char)0x4e2d, canEncode));
+        EXPECT_FALSE(canEncode);
+        // The empty sequence is encodable by definition.
+        ASSERT_EQ(NOERROR, encoder->CanEncode(
+                ICharSequence::Probe(CoreUtils::Box(String(""))), canEncode));
+        EXPECT_TRUE(canEncode);
+        // Nothing is not an empty sequence.
+        EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+                  encoder->CanEncode((ICharSequence*)nullptr, canEncode));
+    }
+
+    // While an encoding operation is in progress the question is refused, and
+    // it is refused whether the last step ended the input or not.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(30);
+        AutoPtr<ICharBuffer> in = CharsOfText("abc");
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, encoder->Encode(in, out, false, result));
+        Boolean canEncode = true;
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->CanEncode((Char)'a', canEncode));
+
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        RewindOf(IBuffer::Probe(in));
+        ClearOf(IBuffer::Probe(out));
+        ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->CanEncode((Char)'a', canEncode));
+    }
+
+    // After a flush the question is answered again, because a flush that
+    // completed puts the encoder back where a new run may start.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(30);
+        AutoPtr<ICharBuffer> in = CharsOfText("abc");
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+        ClearOf(IBuffer::Probe(out));
+        ASSERT_EQ(NOERROR, encoder->Flush(out, result));
+        Boolean canEncode = false;
+        ASSERT_EQ(NOERROR, encoder->CanEncode((Char)'a', canEncode));
+        EXPECT_TRUE(canEncode);
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

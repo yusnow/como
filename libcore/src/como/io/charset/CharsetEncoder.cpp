@@ -369,20 +369,26 @@ ECode CharsetEncoder::Encode(
     return NOERROR;
 }
 
-Boolean CharsetEncoder::CanEncode(
-    /* [in] */ ICharBuffer* cb)
+ECode CharsetEncoder::CanEncode(
+    /* [in] */ ICharBuffer* cb,
+    /* [out] */ Boolean& result)
 {
+    // Nothing is not an empty sequence: java answers NullPointerException for
+    // a sequence that is not there.
     if (nullptr == cb) {
-        return false;
+        return E_NULL_POINTER_EXCEPTION;
     }
     Boolean hasRemaining;
     if (IBuffer::Probe(cb)->HasRemaining(hasRemaining), !hasRemaining) {
-        return true;
+        result = true;
+        return NOERROR;
     }
 
     if (mState == ST_FLUSHED) {
         Reset();
     } else if (mState != ST_RESET) {
+        // An encoding operation is already in progress, which java answers
+        // with an IllegalStateException rather than with "cannot encode".
         return E_ILLEGAL_STATE_EXCEPTION;
     }
     AutoPtr<ICodingErrorAction> ma, ua;
@@ -396,10 +402,12 @@ Boolean CharsetEncoder::CanEncode(
     OnUnmappableCharacter(ua);
     Reset();
     if (FAILED(ec)) {
-        return false;
+        result = false;
+        return NOERROR;
     }
     IBuffer::Probe(buf)->HasRemaining(hasRemaining);
-    return hasRemaining;
+    result = hasRemaining;
+    return NOERROR;
 }
 
 ECode CharsetEncoder::CanEncode(
@@ -410,22 +418,23 @@ ECode CharsetEncoder::CanEncode(
     CharBuffer::Allocate(1, &cb);
     cb->Put(c);
     IBuffer::Probe(cb)->Flip();
-    result = CanEncode(cb);
-    return NOERROR;
+    return CanEncode(cb, result);
 }
 
 ECode CharsetEncoder::CanEncode(
     /* [in] */ ICharSequence* cs,
     /* [out] */ Boolean& result)
 {
+    if (nullptr == cs) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     AutoPtr<ICharBuffer> cb;
     if (nullptr != ICharBuffer::Probe(cs)) {
         ICharBuffer::Probe(cs)->Duplicate(cb);
     } else {
         CharBuffer::Wrap(cs, &cb);
     }
-    result = CanEncode(cb);
-    return NOERROR;
+    return CanEncode(cb, result);
 }
 
 }  // namespace charset

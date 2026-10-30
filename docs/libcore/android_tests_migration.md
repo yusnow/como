@@ -5860,7 +5860,7 @@ char 表顺手写就会写错**的那些字符。
 `CharsetEncoderTest.java`（29 个方法）。这两个类在 Android 那边是**抽象基类**，
 每个具体子类（`UTFCharsetDecoderTest`、`ISOCharsetDecoderTest` 等）只交出「哪个字符集」
 与「一段样例字节」，问题本身一样；这里按 `UTF-8` 那一个子类问。新建目录
-`test/libcore/como/io/charset/coder`，目标 `testCharsetCoder`，**13 例**。
+`test/libcore/como/io/charset/coder`，目标 `testCharsetCoder`，**18 例**。
 
 **先补的一层：`CharBufferFactory`（`libcore/inc/como/io/CharBufferFactory.h`）**。
 分步的 `Decode(bb, cb, endOfInput, result)` / `Encode(cb, bb, endOfInput, result)` /
@@ -5905,7 +5905,7 @@ mock 的地基，不是改断言能解决的）；`testDecodeCharBufferByteBuffe
 编码器的 `maxBytesPerChar` 是 **3**（JDK 也是 3、`averageBytesPerChar` 是 1.1，ICU 不同一点）。
 
 
-**同一批的后半：各字符集自己的样例（17 例中的后 4 例）**。`CharsetDecoderTest` 的每个具体子类
+**同一批的后半：各字符集自己的样例（后 5 例里的 4 例）**。`CharsetDecoderTest` 的每个具体子类
 只交出「一段字节 + 它该解成的文本」，把这四段搬过来正好把映射本身也钉住：
 
 - `UTFCharsetDecoderTest`/`UTF8CharsetDecoderTest` 的样例 —— `" buffer "` + `"Маcюля"` + `" "` +
@@ -5926,6 +5926,17 @@ mock 的地基，不是改断言能解决的）；`testDecodeCharBufferByteBuffe
 两边的换算是「一个 `Char` ↔ 一个码元」；改法（四步）与判据写在 known-issues B144，
 它动的是所有字符集共用的转换层，单独一批做。**那一条用例写好了又撤下来**（不把缺陷锁进断言），
 撤销的判定与现场记在 B144。
+
+**另一个问出来的缺陷（B145）**：`CharsetEncoder` 的私有 `CanEncode(ICharBuffer*)` 签名是 `Boolean`，
+于是「不能编码」（false）、「编码进行中」（`E_ILLEGAL_STATE_EXCEPTION`，非零即真）、
+「问的不是序列」（NPE）三种回答挤在一个布尔里 —— **编码进行中问 `canEncode` 答「能」**，
+空指针序列也不判空。Android 的 `canEncode(CharBuffer)` 是明写的
+`else if (state != ST_RESET) throwIllegalStateException(...)`，`canEncode(null)` 是 NPE。
+改成 `ECode CanEncode(ICharBuffer*, Boolean&)`，三个回答各走各的门。**真值取 Android 的
+ojluni 源码**：JDK 17 实测在任何状态都答 true（与 Android 不同），而本库对应的是 Android 那个类。
+判据 `WhatCanBeEncodedAndWhatIsInAnIllegalState`（ISO-8859-1 的 `'a'`/U+4E2D/空序列/空指针、
+`endOfInput` 真假各一次、flush 之后又能问）；变异（把那句换成 `result = true; return NOERROR;`）
+两行红。
 
 **变异 5 组全红**（`/tmp/como-probe/mut_coder.py`，把四处空检查与 `IsLegalReplacement` 的空检查
 各摘一句）：`decode-step` 与 `encode-step` 两组是 **SIGSEGV（rc=139）**，`encode-flush`、
@@ -7233,6 +7244,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（`CharsetEncoder::CanEncode` 那一处，`testCharsetCoder` 17 → 18 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3589 例**（上一次 3588，**+1**）。修掉 **B145**：私有 `CanEncode` 把「编码进行中」的错误码当布尔用，`canEncode` 因此答「能」；空指针序列也不判空。真值取 Android 的 ojluni（JDK 17 的 `canEncode` 在任何状态都答 true，与 Android 不同）。判据与变异见 §6.110。
 
 **2026-10-30（`testCharsetCoder` 的后半：各字符集自己的样例，13 → 17 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3588 例**（上一次 3584，**+4**）。四个用例搬的是 harmony 那些具体子类交出的样例：UTF-8 的西里尔+CJK 样例（编码与解码两个方向）、同一个样例前面加 `0xD8` 的畸形样例（REPORT/IGNORE/REPLACE 三答）、ISO-8859-1 与 US-ASCII 的**全 256 个字节**、四个 UTF-16 的往返。顺带测出一处没修的缺口（**B144**：基本平面以外的字符在 ICU 这一层被截成 16 位，编解码都不对，且不报错），改法与判据写在 known-issues，用例先撤下来、不把缺陷锁进断言。
 

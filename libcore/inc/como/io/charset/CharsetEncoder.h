@@ -133,8 +133,15 @@ protected:
         /* [out] */ AutoPtr<ICoderResult>& result) = 0;
 
 private:
-    Boolean CanEncode(
-        /* [in] */ ICharBuffer* cb);
+    /**
+     * The question both public entries ask. It answers through result rather
+     * than as a return value, because "cannot encode this" (false) and "an
+     * encoding operation is already in progress" (an ECode) are two different
+     * answers and java keeps them apart by throwing for the second one.
+     */
+    ECode CanEncode(
+        /* [in] */ ICharBuffer* cb,
+        /* [out] */ Boolean& result);
 
 private:
     AutoPtr<ICharset> mCharset;
