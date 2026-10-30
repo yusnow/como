@@ -92,7 +92,7 @@ ECode TreeMap::ContainsKey(
 {
     AutoPtr<TreeMapEntry> entry;
     FAIL_RETURN(GetEntry(key, &entry));
-    result = nullptr != entry;
+    result = (nullptr != entry);
     return NOERROR;
 }
 
@@ -116,7 +116,7 @@ ECode TreeMap::Get(
 {
     AutoPtr<TreeMapEntry> entry;
     FAIL_RETURN(GetEntry(key, &entry));
-    value = nullptr != entry ? entry->mValue : nullptr;
+    value = ((nullptr != entry) ? entry->mValue : nullptr);
     return NOERROR;
 }
 
@@ -1456,7 +1456,7 @@ ECode TreeMap::EntrySet::Remove(
         return NOERROR;
     }
     AutoPtr<IInterface> pv;
-    p->GetValue(pv);
+    FAIL_RETURN(p->GetValue(pv));
     if (ValEquals(pv, value)) {
         mOwner->DeleteEntry(p);
         if (nullptr != contained) {
@@ -1466,7 +1466,6 @@ ECode TreeMap::EntrySet::Remove(
     }
     if (nullptr != contained) {
         *contained = false;
-        return NOERROR;
     }
     return NOERROR;
 }
@@ -1629,7 +1628,7 @@ ECode TreeMap::KeySet::Remove(
     FAIL_RETURN(IMap::Probe(mMap)->Remove(obj));
     FAIL_RETURN(GetSize(newSize));
     if (nullptr != contained) {
-        *contained = oldSize != newSize;
+        *contained = (oldSize != newSize);
     }
     return NOERROR;
 }
@@ -1644,8 +1643,9 @@ ECode TreeMap::KeySet::SubSet(
     AutoPtr<INavigableMap> submap;
     FAIL_RETURN(mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, submap));
     subset = new KeySet(submap, true);
-    if (nullptr == subset)
+    if (nullptr == subset) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -1658,8 +1658,9 @@ ECode TreeMap::KeySet::HeadSet(
     AutoPtr<INavigableMap> headmap;
     FAIL_RETURN(mMap->HeadMap(toElement, inclusive, headmap));
     headset = new KeySet(headmap, true);
-    if (nullptr == headset)
+    if (nullptr == headset) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -1672,8 +1673,9 @@ ECode TreeMap::KeySet::TailSet(
     AutoPtr<INavigableMap> tailmap;
     FAIL_RETURN(mMap->TailMap(fromElement, inclusive, tailmap));
     tailset = new KeySet(tailmap, true);
-    if (nullptr == tailset)
+    if (nullptr == tailset) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -1715,8 +1717,9 @@ ECode TreeMap::KeySet::DescendingSet(
     AutoPtr<INavigableMap> navMap;
     mMap->DescendingMap(navMap);
     set = new KeySet(navMap, true);
-    if (nullptr == set)
+    if (nullptr == set) {
         return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return NOERROR;
 }
@@ -1786,7 +1789,7 @@ ECode TreeMap::PrivateEntryIterator::Remove()
     if (mOwner->mModCount != mExpectedModCount) {
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
-    if (nullptr != mLastReturned->mLeft && nullptr != mLastReturned->mRight) {
+    if ((nullptr != mLastReturned->mLeft) && (nullptr != mLastReturned->mRight)) {
         mNext = mLastReturned;
     }
     mOwner->DeleteEntry(mLastReturned);
@@ -1902,7 +1905,7 @@ Boolean TreeMap::NavigableSubMap::TooLow(
 {
     if (!mFromStart) {
         Integer c = mMap->Compare(key, mLo);
-        if (c < 0 || (c == 0 && !mLoInclusive)) {
+        if ((c < 0) || ((c == 0) && !mLoInclusive)) {
             return true;
         }
     }
@@ -1914,7 +1917,7 @@ Boolean TreeMap::NavigableSubMap::TooHigh(
 {
     if (!mToEnd) {
         Integer c = mMap->Compare(key, mHi);
-        if (c > 0 || (c == 0 && !mHiInclusive)) {
+        if ((c > 0) || ((c == 0) && !mHiInclusive)) {
             return true;
         }
     }
