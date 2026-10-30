@@ -159,7 +159,7 @@ ECode CharsetDecoder::Decode(
     mState = newState;
 
     for (;;) {
-        ECode ec = DecodeLoop(bb, cb, result);
+        ECode ec = DecodeLoop(bb, cb, endOfInput, result);
         if (FAILED(ec)) {
             return E_CODER_MALFUNCTION_ERROR;
         }

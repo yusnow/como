@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（B149：结尾的半截字符被当成「等着」，`testCharsetCoder` 19 → 20 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3594 例**（上一次 3593，**+1**）。`endOfInput` 从基类传进 `DecodeLoop`、ICU 按 `flush` 收下，`U_TRUNCATED_CHAR_FOUND` 答畸形；`ShouldCodecThrow` 一并改成「四种结果都不抛」，否则「输入结束」那一趟会把畸形字节当异常抛出来。判据 `WhatAResultSaysAboutItself`（CoderResult 的十个问题一次问完，含结尾半截三字节答 `MALFORMED[2]`）。
+
 **2026-10-30（B144 结案：增补平面在 ICU 层被截成 16 位，`testCharsetCoder` 18 → 19 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3593 例**（上一次 3592，**+1**）；aubsan 树`testCharsetCoder` **19/19**、`testInputStreamReader` **7/7**、`testCString` **20/20**、`testCharset` **18/18**，零 sanitizer 报告。解码与编码两个方向都改（码元↔码点），另外把装不下的码点交给解码器留到下一次、并让便利解码循环在字节读完时再走一步。**改了既有两条期望**（`inputstreamreader` 的 U+1F600 从两个代理改成一个码点、`SteppingThroughADecode…` 的「装不下的留在输入里」改成「留在解码器里」），已披露。
 
 **2026-10-30（`Thread::SetName("")`：空名字被当成没有名字，`testThreadCli` 11 → 12 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3592 例**（上一次 3591，**+1**）。修掉 **B148**：`SetName` 的判据是 `name.IsEmpty()`，把空串与空针一起拦了 —— java 收下空名字、`getName()` 原样答回，只有 `setName(null)` 是 NPE；顺带去掉了那条把边界条件报成 ERROR 的日志。判据 `AnEmptyNameIsANameAndNothingIsNot`，改前第一句红。

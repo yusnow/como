@@ -156,16 +156,24 @@ String GetCcmCanonicalName(
     return String(&result[0]);
 }
 
+/*
+ * Which of ICU's outcomes are answers rather than failures: a full output
+ * buffer, an unreadable sequence, a char the charset has no bytes for, and a
+ * sequence that the end of the input says will never be finished. All four are
+ * reported to the caller as a CoderResult, so none of them is thrown.
+ *
+ * Whether this is the end of the input does not come into it: the four mean the
+ * same thing either way, and it is the caller that decides what to do with
+ * them (the truncated one included - in the middle of the input the caller is
+ * waiting for more bytes and this one cannot happen).
+ */
 static bool ShouldCodecThrow(
     /* [in] */ Boolean flush,
     /* [in] */ UErrorCode error)
 {
-    if (flush) {
-        return (error != U_BUFFER_OVERFLOW_ERROR && error != U_TRUNCATED_CHAR_FOUND);
-    } else {
-        return (error != U_BUFFER_OVERFLOW_ERROR && error != U_INVALID_CHAR_FOUND &&
-                error != U_ILLEGAL_CHAR_FOUND);
-    }
+    (void)flush;
+    return (error != U_BUFFER_OVERFLOW_ERROR && error != U_INVALID_CHAR_FOUND &&
+            error != U_ILLEGAL_CHAR_FOUND && error != U_TRUNCATED_CHAR_FOUND);
 }
 
 /*

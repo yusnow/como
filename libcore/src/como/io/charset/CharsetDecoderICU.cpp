@@ -32,6 +32,22 @@ namespace como {
 namespace io {
 namespace charset {
 
+namespace {
+
+/*
+ * How many bytes (or chars) a malformed or unmappable result says it covers.
+ * It is what ICU counted, and ICU always counts at least one of them when it
+ * reports one - but a count of none would make the result itself none, and the
+ * caller reads the result straight away instead of asking whether it is there.
+ */
+Integer InvalidLength(
+    /* [in] */ Integer counted)
+{
+    return (counted > 0) ? counted : 1;
+}
+
+} // anonymous namespace
+
 CharsetDecoderICU::~CharsetDecoderICU()
 {
     NativeConverter::CloseConverter(mConverterHandle);
@@ -134,7 +150,7 @@ ECode CharsetDecoderICU::ImplFlush(
             result = CoderResult::GetOVERFLOW();
         } else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
             if (mData[INVALID_BYTE_COUNT] > 0) {
-                result = CoderResult::MalformedForLength(mData[INVALID_BYTE_COUNT]);
+                result = CoderResult::MalformedForLength(InvalidLength(mData[INVALID_BYTE_COUNT]));
             } else {
                 result = CoderResult::GetUNDERFLOW();
             }
@@ -153,6 +169,7 @@ ECode CharsetDecoderICU::ImplFlush(
 ECode CharsetDecoderICU::DecodeLoop(
     /* [in] */ IByteBuffer* bb,
     /* [out] */ ICharBuffer* cb,
+    /* [in] */ Boolean endOfInput,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
     // What was decoded last time but did not fit in the caller's buffer is
@@ -198,8 +215,11 @@ ECode CharsetDecoderICU::DecodeLoop(
     }
 
     Integer error;
+    // ICU is told that this is the last of the input, so that a sequence it
+    // could not finish is reported as truncated here instead of being kept for
+    // a next call that is never coming.
     ECode ec = NativeConverter::Decode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
-                                       false, mPending, mPendingNumber, &error);
+                                       endOfInput, mPending, mPendingNumber, &error);
     if (FAILED(ec)) {
         SetPosition(bb);
         SetPosition(cb);
@@ -213,9 +233,13 @@ ECode CharsetDecoderICU::DecodeLoop(
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
         } else if (error == ICU::U_INVALID_CHAR_FOUND_) {
-            result = CoderResult::UnmappableForLength(mData[INVALID_BYTE_COUNT]);
+            result = CoderResult::UnmappableForLength(InvalidLength(mData[INVALID_BYTE_COUNT]));
         } else if (error == ICU::U_ILLEGAL_CHAR_FOUND_) {
-            result = CoderResult::MalformedForLength(mData[INVALID_BYTE_COUNT]);
+            result = CoderResult::MalformedForLength(InvalidLength(mData[INVALID_BYTE_COUNT]));
+        } else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
+            // What is left is the beginning of a sequence that the end of the
+            // input says will never be finished.
+            result = CoderResult::MalformedForLength(InvalidLength(mData[INVALID_BYTE_COUNT]));
         } else {
             SetPosition(bb);
             SetPosition(cb);

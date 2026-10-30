@@ -112,9 +112,16 @@ protected:
 
     virtual void ImplReset() {}
 
+    /**
+     * One step of the decoding. endOfInput says that no more bytes are
+     * coming, which is what a decoder that kept a sequence it could not
+     * finish needs to know: at the end of the input such a sequence is
+     * malformed, and in the middle of it the answer is to wait for the rest.
+     */
     virtual ECode DecodeLoop(
         /* [in] */ IByteBuffer* bb,
         /* [out] */ ICharBuffer* cb,
+        /* [in] */ Boolean endOfInput,
         /* [out] */ AutoPtr<ICoderResult>& result) = 0;
 
 private:

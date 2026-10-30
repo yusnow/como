@@ -1225,6 +1225,110 @@ TEST(CharsetDecoderTest, ACodePointAboveThePlaneIsOneChar)
     EXPECT_EQ(0, RemainingOf(IBuffer::Probe(many)));
 }
 
+// testConstants, testIsError, testIsMalformed, testIsUnmappable, testIsOverflow,
+// testIsUnderflow, testLength, testThrowException, testToString of
+// CoderResultTest, asked of the results a decoder and an encoder hand back.
+//
+// The two that carry no length (UNDERFLOW and OVERFLOW) answer no length at
+// all - java's CoderResult.length() throws UnsupportedOperationException for
+// them - and each of the four kinds answers its own exception when asked to
+// throw one.
+TEST(CharsetDecoderTest, WhatAResultSaysAboutItself)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetDecoder> decoder;
+    ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+
+    // Underflow: the two empty bytes.
+    {
+        AutoPtr<ICharBuffer> out = CharsOf(10);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex(""), out, false, result));
+        ASSERT_TRUE(result != nullptr);
+        Boolean underflow = false, overflow = true, malformed = true, unmappable = true;
+        Boolean error = true;
+        ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+        ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+        ASSERT_EQ(NOERROR, result->IsMalformed(malformed));
+        ASSERT_EQ(NOERROR, result->IsUnmappable(unmappable));
+        ASSERT_EQ(NOERROR, result->IsError(error));
+        EXPECT_TRUE(underflow);
+        EXPECT_FALSE(overflow);
+        EXPECT_FALSE(malformed);
+        EXPECT_FALSE(unmappable);
+        EXPECT_FALSE(error);
+        // No length is a length of nothing to answer.
+        Integer length = -1;
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, result->GetLength(length));
+        String text;
+        ASSERT_EQ(NOERROR, IObject::Probe(result)->ToString(text));
+        EXPECT_STREQ("UNDERFLOW", text.string());
+    }
+
+    // A malformed byte in the middle: one byte is what it is about.
+    {
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+        AutoPtr<ICharBuffer> out = CharsOf(10);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("61c062"), out, false, result));
+        ASSERT_TRUE(result != nullptr);
+        Boolean malformed = false, error = false;
+        ASSERT_EQ(NOERROR, result->IsMalformed(malformed));
+        ASSERT_EQ(NOERROR, result->IsError(error));
+        EXPECT_TRUE(malformed);
+        EXPECT_TRUE(error);
+        Integer length = -1;
+        ASSERT_EQ(NOERROR, result->GetLength(length));
+        EXPECT_EQ(1, length);
+        String text;
+        ASSERT_EQ(NOERROR, IObject::Probe(result)->ToString(text));
+        EXPECT_STREQ("MALFORMED[1]", text.string());
+        EXPECT_EQ(E_MALFORMED_INPUT_EXCEPTION, result->ThrowException());
+    }
+
+    // A tail that stops in the middle of a char, with the end of the input
+    // declared: the bytes that are there are what it is about (java answers
+    // MALFORMED[2] for this one).
+    {
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        AutoPtr<ICharBuffer> out = CharsOf(10);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("e4b8"), out, true, result));
+        ASSERT_TRUE(result != nullptr);
+        Boolean malformed = false;
+        ASSERT_EQ(NOERROR, result->IsMalformed(malformed));
+        EXPECT_TRUE(malformed);
+        Integer length = -1;
+        ASSERT_EQ(NOERROR, result->GetLength(length));
+        EXPECT_EQ(2, length);
+    }
+
+    // An unmappable char: one char is what it is about.
+    {
+        AutoPtr<ICharset> latin;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("ISO-8859-1", latin));
+        AutoPtr<ICharsetEncoder> encoder;
+        ASSERT_EQ(NOERROR, latin->NewEncoder(encoder));
+        ASSERT_EQ(NOERROR, encoder->OnUnmappableCharacter(CodingErrorAction::GetREPORT()));
+        AutoPtr<ICharBuffer> in = CharsOfText("\xe4\xb8\xad");
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(10);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, encoder->Encode(in, out, false, result));
+        ASSERT_TRUE(result != nullptr);
+        Boolean unmappable = false;
+        ASSERT_EQ(NOERROR, result->IsUnmappable(unmappable));
+        EXPECT_TRUE(unmappable);
+        Integer length = -1;
+        ASSERT_EQ(NOERROR, result->GetLength(length));
+        EXPECT_EQ(1, length);
+        EXPECT_EQ(como::io::E_UNMAPPABLE_CHARACTER_EXCEPTION, result->ThrowException());
+    }
+}
+
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

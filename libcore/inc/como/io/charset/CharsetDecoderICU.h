@@ -55,6 +55,7 @@ protected:
     ECode DecodeLoop(
         /* [in] */ IByteBuffer* bb,
         /* [out] */ ICharBuffer* cb,
+        /* [in] */ Boolean endOfInput,
         /* [out] */ AutoPtr<ICoderResult>& result) override;
 
 private:

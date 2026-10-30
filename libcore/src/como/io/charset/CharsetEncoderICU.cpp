@@ -40,6 +40,23 @@ namespace como {
 namespace io {
 namespace charset {
 
+namespace {
+
+/*
+ * How many bytes (or chars) a malformed or unmappable result says it covers.
+ * It is what ICU counted, and ICU always counts at least one of them when it
+ * reports one - but a count of none would make the result itself none, and the
+ * caller reads the result straight away instead of asking whether it is there.
+ */
+Integer InvalidLength(
+    /* [in] */ Integer counted)
+{
+    return (counted > 0) ? counted : 1;
+}
+
+} // anonymous namespace
+
+
 static AutoPtr<IMap> CreateDEFAULT_REPLACEMENTS()
 {
     AutoPtr<IMap> replacements;
@@ -178,7 +195,7 @@ ECode CharsetEncoderICU::ImplFlush(
             result = CoderResult::GetOVERFLOW();
         } else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
             if (mData[INVALID_CHAR_COUNT] > 0) {
-                result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
+                result = CoderResult::MalformedForLength(InvalidLength(mData[INVALID_CHAR_COUNT]));
             } else {
                 result = CoderResult::GetUNDERFLOW();
             }
@@ -225,9 +242,9 @@ ECode CharsetEncoderICU::EncodeLoop(
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
         } else if (error == ICU::U_INVALID_CHAR_FOUND_) {
-            result = CoderResult::UnmappableForLength(mData[INVALID_CHAR_COUNT]);
+            result = CoderResult::UnmappableForLength(InvalidLength(mData[INVALID_CHAR_COUNT]));
         } else if (error == ICU::U_ILLEGAL_CHAR_FOUND_) {
-            result = CoderResult::MalformedForLength(mData[INVALID_CHAR_COUNT]);
+            result = CoderResult::MalformedForLength(InvalidLength(mData[INVALID_CHAR_COUNT]));
         } else {
             SetPosition(cb);
             SetPosition(bb);
