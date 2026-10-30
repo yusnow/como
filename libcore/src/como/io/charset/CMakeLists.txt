@@ -35,7 +35,8 @@ set(SOURCES
     CodingErrorAction.cpp
     StandardCharsets.cpp
     StreamDecoder.cpp
-    StreamEncoder.cpp)
+    StreamEncoder.cpp
+    ThreadLocalCoders.cpp)
 
 add_library(como_io_charset STATIC
     ${SOURCES})

@@ -18,6 +18,9 @@
 #define COMO_IO_CHARSET_CHARSETFACTORY_H_
 
 #include "como.io.charset.ICharset.h"
+#include "como.util.ISortedMap.h"
+
+using como::util::ISortedMap;
 
 namespace como {
 namespace io {
@@ -32,6 +35,22 @@ public:
     static ECode ForNameUEE(
         /* [in] */ const String& charsetName,
         /* [out] */ AutoPtr<ICharset>& cs);
+
+    /**
+     * The three questions a caller asks the registry without naming a
+     * charset: whether a name is one this process has, the whole table of
+     * them, and the one a caller that names none gets. They are the
+     * counterparts of Charset.isSupported, Charset.availableCharsets and
+     * Charset.defaultCharset, which are static in java and so are here.
+     */
+    static ECode IsSupported(
+        /* [in] */ const String& charsetName,
+        /* [out] */ Boolean& supported);
+
+    static ECode AvailableCharsets(
+        /* [out] */ AutoPtr<ISortedMap>& map);
+
+    static AutoPtr<ICharset> GetDefaultCharset();
 
 private:
     CharsetFactory();

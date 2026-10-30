@@ -21,6 +21,7 @@
 #include <comolog.h>
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
 
 namespace como {
 namespace io {
@@ -260,6 +261,11 @@ ECode CharsetDecoder::Decode(
     /* [in] */ IByteBuffer* bb,
     /* [out] */ AutoPtr<ICharBuffer>& cb)
 {
+    // A decoder is asked to decode something; what is not there is refused
+    // here rather than read through below.
+    if (nullptr == bb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer remaining;
     Float averageCharsPerByte;
     IBuffer::Probe(bb)->Remaining(remaining);

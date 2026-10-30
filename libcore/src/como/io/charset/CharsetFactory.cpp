@@ -35,6 +35,24 @@ ECode CharsetFactory::ForNameUEE(
     return Charset::ForNameUEE(charsetName, cs);
 }
 
+ECode CharsetFactory::IsSupported(
+    /* [in] */ const String& charsetName,
+    /* [out] */ Boolean& supported)
+{
+    return Charset::IsSupported(charsetName, supported);
+}
+
+ECode CharsetFactory::AvailableCharsets(
+    /* [out] */ AutoPtr<ISortedMap>& map)
+{
+    return Charset::AvailableCharsets(map);
+}
+
+AutoPtr<ICharset> CharsetFactory::GetDefaultCharset()
+{
+    return Charset::GetDefaultCharset();
+}
+
 }  // namespace charset
 }  // namespace io
 }  // namespace como

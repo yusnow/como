@@ -40,6 +40,7 @@
 
 using como::core::AutoLock;
 using como::core::CoreUtils;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::CThreadLocal;
 using como::core::ICharSequence;
 using como::core::IID_IComparable;
@@ -150,11 +151,16 @@ ECode Charset::CheckName(
     return NOERROR;
 }
 
+// The name a charset is asked by is cached together with the one it answers
+// to, and the answer is handed back: an alias whose canonical charset is
+// already in the table is the same object as the canonical name, which is what
+// java promises of forName. Building a second charset of one name and keeping
+// both would answer two objects that compare equal but are not the one the
+// canonical name answers.
 void Charset::Cache(
     /* [in] */ const String& charsetName,
-    /* [in] */ ICharset* cs_)
+    /* [in, out] */ AutoPtr<ICharset>& cs)
 {
-    AutoPtr<ICharset> cs = cs_;
     AutoPtr<IHashMap> cache2 = GetCache2();
     {
         AutoLock lock(ISynchronize::Probe(cache2));
@@ -538,10 +544,24 @@ ECode Charset::AvailableCharsets(
             CTreeMap::New(ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER(), IID_ITreeMap,
                           (IInterface**)&m);
             for (String charsetName : NativeConverter::GetAvailableCharsetNames()) {
+                // The name ICU lists is resolved the way a caller resolves it,
+                // which is what makes the table agree with forName: two
+                // converters can name one charset through their aliases, and
+                // the table has to hold the one forName answers rather than
+                // one of its own.
                 AutoPtr<ICharset> charset;
-                NativeConverter::CharsetForName(charsetName, charset);
+                Lookup(charsetName, charset);
+                // A converter ICU lists but would not answer by that name is
+                // not a charset of this process, and a name in the table that
+                // forName refuses would be a lie about what is here.
+                if (nullptr == charset) {
+                    continue;
+                }
                 String canonicalName;
                 charset->GetName(canonicalName);
+                if (canonicalName.IsEmpty()) {
+                    continue;
+                }
                 IMap::Probe(m)->Put(CoreUtils::Box(canonicalName), charset);
             }
             AutoPtr<IIterator> i = GetProviders();
@@ -655,34 +675,49 @@ ECode Charset::Decode(
     /* [in] */ IByteBuffer* bb,
     /* [out] */ AutoPtr<ICharBuffer>& cb)
 {
-    AutoPtr<ICharsetDecoder> cd = ThreadLocalCoders::DecoderFor((ICharset*)this);
-    if (nullptr != cd) {
-        cd->OnMalformedInput(CodingErrorAction::GetREPLACE());
-        cd->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
-        cd->Decode(bb, cb);
+    // Reading nothing is not reading it as empty: java answers
+    // NullPointerException here, and so does this - what is not there is
+    // refused rather than answered with a buffer that holds nothing.
+    if (nullptr == bb) {
+        return E_NULL_POINTER_EXCEPTION;
     }
-    return NOERROR;
+    AutoPtr<ICharsetDecoder> cd = ThreadLocalCoders::DecoderFor((ICharset*)this);
+    if (nullptr == cd) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    cd->OnMalformedInput(CodingErrorAction::GetREPLACE());
+    cd->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
+    // The answer of the decoder is the answer of this call: a decode that
+    // could not finish leaves nothing here, and saying that it did would
+    // hand the caller a buffer that is not there.
+    return cd->Decode(bb, cb);
 }
 
 ECode Charset::Encode(
     /* [in] */ ICharBuffer* cb,
     /* [out] */ AutoPtr<IByteBuffer>& bb)
 {
-    AutoPtr<ICharsetEncoder> ce = ThreadLocalCoders::EncoderFor((ICharset*)this);
-    if (nullptr != ce) {
-        ce->OnMalformedInput(CodingErrorAction::GetREPLACE());
-        ce->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
-        ce->Encode(cb, bb);
+    if (nullptr == cb) {
+        return E_NULL_POINTER_EXCEPTION;
     }
-    return NOERROR;
+    AutoPtr<ICharsetEncoder> ce = ThreadLocalCoders::EncoderFor((ICharset*)this);
+    if (nullptr == ce) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    ce->OnMalformedInput(CodingErrorAction::GetREPLACE());
+    ce->OnUnmappableCharacter(CodingErrorAction::GetREPLACE());
+    return ce->Encode(cb, bb);
 }
 
 ECode Charset::Encode(
     /* [in] */ const String& str,
     /* [out] */ AutoPtr<IByteBuffer>& bb)
 {
+    if (str.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     AutoPtr<ICharBuffer> cb;
-    CharBuffer::Wrap(CoreUtils::Box(str), &cb);
+    FAIL_RETURN(CharBuffer::Wrap(CoreUtils::Box(str), &cb));
     return Encode(cb, bb);
 }
 

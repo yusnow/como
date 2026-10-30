@@ -131,7 +131,7 @@ private:
 
     static void Cache(
         /* [in] */ const String& charsetName,
-        /* [in] */ ICharset* cs);
+        /* [in, out] */ AutoPtr<ICharset>& cs);
 
     static AutoPtr<IIterator> GetProviders();
 

@@ -23,6 +23,7 @@
 #include "como.io.charset.ICharsetDecoder.h"
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::util::Arrays;
 
 namespace como {
@@ -317,6 +318,11 @@ ECode CharsetEncoder::Encode(
     /* [in] */ ICharBuffer* cb,
     /* [out] */ AutoPtr<IByteBuffer>& bb)
 {
+    // An encoder is asked to encode something; what is not there is refused
+    // here rather than read through below.
+    if (nullptr == cb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer remaining;
     Float averageBytesPerChar;
     IBuffer::Probe(cb)->Remaining(remaining);
@@ -361,6 +367,9 @@ ECode CharsetEncoder::Encode(
 Boolean CharsetEncoder::CanEncode(
     /* [in] */ ICharBuffer* cb)
 {
+    if (nullptr == cb) {
+        return false;
+    }
     Boolean hasRemaining;
     if (IBuffer::Probe(cb)->HasRemaining(hasRemaining), !hasRemaining) {
         return true;

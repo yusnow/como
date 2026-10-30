@@ -427,9 +427,25 @@ ECode NativeConverter::CharsetForName(
 
     String icuCanonicalNameStr(icuCanonicalName);
 
-    // Construct the CharsetICU object.
+    // A converter ICU keeps for its own use answers no canonical name that a
+    // caller could ask for - the byte order dependent ones such as
+    // "UTF-16,version=2" among them. They are not charsets of this process:
+    // answering one under an empty name would put a name in the table that
+    // forName then refuses.
+    if (comoCanonicalName.IsEmpty()) {
+        cs = nullptr;
+        return NOERROR;
+    }
+
+    // Construct the CharsetICU object. What its constructor answers is kept:
+    // a canonical name or an alias it refuses means this is not a charset a
+    // caller can name either.
     AutoPtr<CharsetICU> charsetICU = new CharsetICU();
-    charsetICU->Constructor(comoCanonicalName, icuCanonicalNameStr, comoAliases);
+    ECode ec = charsetICU->Constructor(comoCanonicalName, icuCanonicalNameStr, comoAliases);
+    if (FAILED(ec)) {
+        cs = nullptr;
+        return NOERROR;
+    }
     cs = (ICharset*)charsetICU.Get();
     return NOERROR;
 }

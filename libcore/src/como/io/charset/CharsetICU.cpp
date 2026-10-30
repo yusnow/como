@@ -31,7 +31,16 @@ ECode CharsetICU::Constructor(
     /* [in] */ const Array<String>& aliases)
 {
     FAIL_RETURN(Charset::Constructor(canonicalName, aliases));
-    mIcuCanonicalName = icuCanonName;
+    // java's "UTF-16" writes a big endian BOM and reads what the BOM says,
+    // and reads big endian when there is none; ICU's plain "UTF-16" is the
+    // same thing in the byte order of the machine, which on a little endian
+    // machine writes the other BOM. ICU's name for what java means is
+    // "UTF-16,version=2", which is what the coders are built on.
+    if (icuCanonName.Equals(String("UTF-16"))) {
+        mIcuCanonicalName = String("UTF-16,version=2");
+    } else {
+        mIcuCanonicalName = icuCanonName;
+    }
     return NOERROR;
 }
 
