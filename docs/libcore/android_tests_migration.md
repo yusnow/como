@@ -5857,7 +5857,7 @@ char 表顺手写就会写错**的那些字符。
 ### 6.108 `java.nio.charset.Charset`：71 个方法的测试类，与三处「答了却没有东西」（2026-10-30）
 
 来源：`harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/CharsetTest.java`
-（`public void test*` 共 **71** 个）。`testCharset` 2 → **17 例**。
+（`public void test*` 共 **71** 个）。`testCharset` 2 → **18 例**。
 
 **迁移的（按 java 方法名）**：`test_UTF_16`、`test_UTF_16BE`、`test_UTF_16LE`、
 `test_x_UTF_16LE_BOM`、`test_UTF_32`、`test_UTF_32BE`、`test_UTF_32LE`、
@@ -5869,8 +5869,12 @@ char 表顺手写就会写错**的那些字符。
 `testIsSupported_*` 五个、`testForName_*` 五个、`test_defaultCharset`、`testToString`、
 `testEquals_*` 四个、`testHashCode_DiffCharsetClass`、`testCompareTo_*` 两个、
 `test_allAvailableCharsets`、`test_isRegistered`、`test_42769`、
-`testDecode_NullByteBuffer`、`testEncode_String_NullString`，另加两条自己写的
-（`EveryAliasOfARegisteredCharsetIsThatCharset`、`NothingIsNeitherEncodedNorDecoded`）。
+`testDecode_NullByteBuffer`、`testEncode_String_NullString`，另加三条自己写的
+（`EveryAliasOfARegisteredCharsetIsThatCharset`、`NothingIsNeitherEncodedNorDecoded`、
+`WhatAnEncoderAndACharsetAreAskedAboutEachOther`）。最后那一条是 `CharsetEncoder.canEncode`
+（五个码点 × 六个字符集，加空文本与中文文本）与 `Charset.contains`（六对）逐条对照 java 的
+JDK 17 答案，**一处也没差**：本库的 `CanEncode` 与 `Contains` 本来就对（`Contains` 走的是 ICU 的
+`ucnv_compareNames` 那一套），这一条只是从此把它们钉住。
 
 **没有迁移的（18 个，理由只有两条）**：
 
@@ -7116,7 +7120,7 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
-**2026-10-30（`java.nio.charset.Charset` 那一批：`testCharset` 2 → 17 例）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3568 例**（上一次 3553，**+15**）；`testCharset` 单跑 **17/17**，aubsan 树重编后同样 **17/17**、零 sanitizer 报告。修掉三处（B139 便利编解码是死的、B140 一个名字两个对象与注册表自相矛盾、B141 的 UTF-16 那一半），UTF-32 那一族与 java 的五处不同记档未改；三处改动的改前对照与 7 组变异见 §6.108。这一批改了两个**会被别处包含的头**（`CharsetFactory.h` 多了三个静态方法、`ThreadLocalCoders.h` 换成声明），没有动 `.cdl`，所以是不清理生成物的一次整树构建；`CharsetFactory.h` 的 `COPY` 在 `bin/target/<配置>/inc`里，测试包含的是那一份（B 那条老坑），改完头文件**必须整树编**才作数。
+**2026-10-30（`java.nio.charset.Charset` 那一批：`testCharset` 2 → 18 例）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3569 例**（上一次 3553，**+16**）；`testCharset` 单跑 **18/18**，aubsan 树重编后 **17/17**（最后加的那一例 `canEncode`/`contains` 是在那一次 aubsan 之后补的，aubsan 树没重跑）、零 sanitizer 报告。修掉三处（B139 便利编解码是死的、B140 一个名字两个对象与注册表自相矛盾、B141 的 UTF-16 那一半），UTF-32 那一族与 java 的五处不同记档未改；三处改动的改前对照与 7 组变异见 §6.108。这一批改了两个**会被别处包含的头**（`CharsetFactory.h` 多了三个静态方法、`ThreadLocalCoders.h` 换成声明），没有动 `.cdl`，所以是不清理生成物的一次整树构建；`CharsetFactory.h` 的 `COPY` 在 `bin/target/<配置>/inc` 里，测试包含的是那一份（老坑），改完头文件**必须整树编**才作数。
 
 **2026-10-30（接着查 B138：`entrySet().remove` 不问答案时读到空针）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3553 例**（上一次 3552，**+1**：`testTreeMap` 44 → **45 例**）。三处改动都在 `TreeMap.cpp` 的视图类里，判据是那一例与既有 45 例；同一轮把「可选出参 + 早退」这个形状在 `libcore/src` 里扫了一遍（23 处同族，只有这一处会掉到空针上），做法与结论见 §6.107 的「第三处缺陷」那一节。
 

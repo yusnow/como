@@ -743,6 +743,89 @@ TEST(CharsetTest, EveryAliasOfARegisteredCharsetIsThatCharset)
     EXPECT_GT(asked, 12);
 }
 
+
+// What was asked of an encoder and of a charset about each other. java's
+// answers (JDK 17): with "UTF-8" every one of the five code points can be
+// encoded; ISO-8859-1 holds 'a', U+00E9 and neither U+4E2D, U+0666 nor U+FFFF;
+// US-ASCII holds 'a' only. Of the charsets, each contains itself and the
+// narrower one, and the narrow one does not contain the wider: UTF-8 contains
+// US-ASCII, US-ASCII does not contain UTF-8, ISO-8859-1 contains US-ASCII,
+// UTF-16 contains UTF-16BE and the other way round, because both spell the
+// same set of code points.
+TEST(CharsetTest, WhatAnEncoderAndACharsetAreAskedAboutEachOther)
+{
+    struct CanRow {
+        const char* mCharset;
+        Boolean mHoldsA;
+        Boolean mHoldsE9;
+        Boolean mHolds4E2D;
+        Boolean mHolds0666;
+        Boolean mHoldsFFFF;
+    };
+    static const CanRow ROWS[] = {
+        { "UTF-8",      true,  true,  true,  true,  true },
+        { "ISO-8859-1", true,  true,  false, false, false },
+        { "US-ASCII",   true,  false, false, false, false },
+        { "UTF-16",     true,  true,  true,  true,  true },
+        { "UTF-16BE",   true,  true,  true,  true,  true },
+        { "UTF-32BE",   true,  true,  true,  true,  true },
+    };
+    static const Char WHAT[] = { U'a', (Char)0x00e9, (Char)0x4e2d, (Char)0x0666, (Char)0xffff };
+
+    for (const CanRow& row : ROWS) {
+        AutoPtr<ICharset> cs = CharsetNamed(row.mCharset);
+        ASSERT_TRUE(cs != nullptr) << row.mCharset;
+        AutoPtr<ICharsetEncoder> encoder;
+        ASSERT_EQ(NOERROR, cs->NewEncoder(encoder));
+        ASSERT_TRUE(encoder != nullptr) << row.mCharset;
+
+        const Boolean EXPECTED[] = {
+            row.mHoldsA, row.mHoldsE9, row.mHolds4E2D, row.mHolds0666, row.mHoldsFFFF
+        };
+        for (Integer i = 0; i < 5; i++) {
+            SCOPED_TRACE(std::string(row.mCharset) + " U+" + std::to_string((int)WHAT[i]));
+            Boolean canEncode = !EXPECTED[i];
+            ASSERT_EQ(NOERROR, encoder->CanEncode(WHAT[i], canEncode));
+            EXPECT_EQ(EXPECTED[i], canEncode);
+        }
+
+        // The same question about a whole text, and about the empty one.
+        Boolean canEncode = false;
+        ASSERT_EQ(NOERROR, encoder->CanEncode(
+                ICharSequence::Probe(CoreUtils::Box(String("abc"))), canEncode));
+        EXPECT_TRUE(canEncode) << row.mCharset;
+        ASSERT_EQ(NOERROR, encoder->CanEncode(
+                ICharSequence::Probe(CoreUtils::Box(String("\u4e2d"))), canEncode));
+        EXPECT_EQ(row.mHolds4E2D, canEncode) << row.mCharset;
+        ASSERT_EQ(NOERROR, encoder->CanEncode(
+                ICharSequence::Probe(CoreUtils::Box(String(""))), canEncode));
+        EXPECT_TRUE(canEncode) << row.mCharset;
+    }
+
+    struct ContainsRow {
+        const char* mCharset;
+        const char* mOther;
+        Boolean mContains;
+    };
+    static const ContainsRow CONTAINS[] = {
+        { "UTF-8", "US-ASCII", true },
+        { "US-ASCII", "UTF-8", false },
+        { "ISO-8859-1", "US-ASCII", true },
+        { "UTF-16", "UTF-16BE", true },
+        { "UTF-16BE", "UTF-16", true },
+        { "UTF-8", "UTF-8", true },
+    };
+    for (const ContainsRow& row : CONTAINS) {
+        AutoPtr<ICharset> cs = CharsetNamed(row.mCharset);
+        AutoPtr<ICharset> other = CharsetNamed(row.mOther);
+        ASSERT_TRUE(cs != nullptr && other != nullptr);
+        Boolean contains = !row.mContains;
+        SCOPED_TRACE(std::string(row.mCharset) + " contains " + row.mOther);
+        ASSERT_EQ(NOERROR, cs->Contains(other, contains));
+        EXPECT_EQ(row.mContains, contains);
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

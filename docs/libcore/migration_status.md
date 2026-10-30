@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 154 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 182 |
-| 用例（`TEST(…)` 计数） | 2632 |
+| 用例（`TEST(…)` 计数） | 2633 |
 | 与 Android 测试类对得上号的 | 132 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3568 例**。
+最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3569 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -49,7 +49,7 @@
 | jsr166 | SemaphoreTest | 88 | `test/libcore/como/util/concurrent/semaphore` | 15 |
 | harmony | CharacterTest | 76 | `test/libcore/como/core/character` | 18 |
 | harmony | DecimalFormatTest | 75 | `test/libcore/como/text/decimalformat` | 13 |
-| harmony | CharsetTest | 71 | `test/libcore/como/io/charset/charset` | 17 |
+| harmony | CharsetTest | 71 | `test/libcore/como/io/charset/charset` | 18 |
 | harmony | VectorTest | 63 | `test/libcore/como/util/vector` | 27 |
 | jsr166 | ConcurrentLinkedDequeTest | 62 | `test/libcore/como/util/concurrent/concurrentlinkeddeque` | 13 |
 | harmony | MathTest | 60 | `test/libcore/como/core/math`, `test/libcore/como/core/cmath` | 34 |
