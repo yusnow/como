@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（解码器的小缓冲端到端，`testCharsetCoder` 23 → 24 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3606 例**（上一次 3605，**+1**）。三个 U+1D11E 用「一次只装一个字符」的缓冲逐段解出来，每段都要吗交出一个码点、吗报 OVERFLOW，接起来必须是三个码点、输入读空 —— 这条把 B144 的「装不下的码点交给解码器留到下一次」从外面看了一遍（实测每一步正好交出一个码点，pending 那一路没有触发，如实写在用例注释里）。
+
 **2026-10-30（B156 结案：格式错该抛不该留，`testPrintWriter` 19 → 20 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3605 例**（上一次 3604，**+1**）；aubsan 树 `testPrintWriter` 20/20、`testPrintStream` 22/22，零 sanitizer 报告。`Formatter::Format` 现在按错误码分家：io 族（`0x800103xx`）照旧记进 `mLastException`，格式族（`0x800109xx`）原样交回；`PrintStream::Format` 与 `PrintWriter::Format` 的各两个重载据此「io 记 trouble、格式交回」。判据在 `testPrintStream` 与 `testPrintWriter` 各一条（`format("%d", "x")` 答`E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION` 且 `checkError()` 为 false，之后流还能用）。**写用例时踩到的坑**：`args[0] = CoreUtils::Box(...)` 会双重释放（`operator[]` 不 AddRef 而 `~Array` 会 Release），ASan 报在`AutoPtr::~AutoPtr`；改成 `args.Set(0, ...)` 或自己握住那个 `AutoPtr`。
 
 **2026-10-30（B154 只读结果缓冲、B155 PrintStream 的空数组；`testCharsetCoder` 21 → 23、`testPrintStream` 21 → 22）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3604 例**（上一次 3603，**+1**；另两例在上一批里）。B154：`AsReadOnlyBuffer()` 当结果交进 `Decode`/`Encode`/两个 `Flush` 时本库答 `NOERROR` 而东西一个没落地，四处先问 `IsReadOnly` 并答 `E_READ_ONLY_BUFFER_EXCEPTION`。B155：`PrintStream::Print(Array<Char>)` 与 `Write(Array<Byte>)` 把空数组当成「什么也不写的空文本」答 `NOERROR`（java 是 NPE），`Println(Array<Char>)` 还丢掉 `Print` 的回答照写换行。另记 **B156**（格式错被 Formatter 留在 `mLastException` 里而不是抛出去，`PrintStream::Format` 因此答 NOERROR）为已定位未修。

@@ -1445,6 +1445,58 @@ TEST(CharsetEncoderTest, AReadOnlyResultIsRefusedRatherThanWrittenThrough)
     EXPECT_EQ(como::io::E_READ_ONLY_BUFFER_EXCEPTION, encoder->Flush(readOnlyForFlush.Get(), result));
 }
 
+
+
+
+// Decoding a text of chars above the plane through buffers that hold one char
+// at a time: every step either hands over one char or asks for a bigger buffer,
+// and the chars put together are the whole text. A code point is one Char here,
+// so one char of room is enough for it - the step that overflows is the one
+// that finds the next one already waiting.
+TEST(CharsetDecoderTest, ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetDecoder> decoder;
+    ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+
+    AutoPtr<IByteBuffer> in = BytesOfHex("f09d849e" "f09d849e" "f09d849e");
+    ASSERT_TRUE(in != nullptr);
+    std::string got;
+    std::string allHex;
+    for (Integer round = 0;  round < 10;  round++) {
+        AutoPtr<ICharBuffer> one = CharsOf(1);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, one.Get(), false, result));
+        ASSERT_TRUE(result != nullptr);
+        Integer position = 0;
+        ASSERT_EQ(NOERROR, IBuffer::Probe(one)->GetPosition(position));
+        if (position > 0) {
+            String piece;
+            ASSERT_EQ(NOERROR, one->ToString(0, position, piece));
+            // A code point needs more than the two bytes a %04x of a Char
+            // would write into a three byte buffer.
+            char digits[16];
+            for (Integer i = 0;  i < piece.GetLength();  i++) {
+                snprintf(digits, sizeof(digits), "%04x", (unsigned int)piece.GetChar(i));
+                allHex += digits;
+            }
+        }
+        Boolean underflow = false, overflow = false;
+        ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+        ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+        if (underflow) {
+            break;
+        }
+        ASSERT_TRUE(overflow) << "round " << round;
+    }
+    // Three of U+1D11E.
+    EXPECT_EQ(std::string("1d11e1d11e1d11e"), allHex);
+    Integer left = -1;
+    ASSERT_EQ(NOERROR, IBuffer::Probe(in)->Remaining(left));
+    EXPECT_EQ(0, left);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
