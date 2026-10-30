@@ -528,8 +528,9 @@ ECode Thread::SetName(
     /* [in] */ const String& name)
 {
     FAIL_RETURN(CheckAccess());
-    if (name.IsEmpty()) {
-        Logger::E("Thread", "name == null");
+    // Nothing is not a name; an empty name is a name, which java accepts and
+    // answers back from getName().
+    if (name.IsNull()) {
         return E_NULL_POINTER_EXCEPTION;
     }
 

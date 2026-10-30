@@ -38,6 +38,7 @@ using como::core::ILong;
 using como::core::ISynchronize;
 using como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::ThreadState;
 using como::core::ISystem;
 using como::core::IThread;
@@ -547,4 +548,30 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * java.lang.Thread.setName(String): a name that is not there is refused with
+ * NullPointerException, and an empty name is a name - setName("") is accepted
+ * and getName() answers it.
+ */
+TEST(ThreadTest, AnEmptyNameIsANameAndNothingIsNot)
+{
+    AutoPtr<WakupTestThread> thread = new WakupTestThread();
+    ASSERT_EQ(NOERROR, thread->Constructor());
+
+    ASSERT_EQ(NOERROR, thread->SetName(String("")));
+    String name;
+    ASSERT_EQ(NOERROR, thread->GetName(name));
+    EXPECT_STREQ("", name.string());
+
+    // A name of ordinary characters still replaces it.
+    ASSERT_EQ(NOERROR, thread->SetName(String("named-again")));
+    ASSERT_EQ(NOERROR, thread->GetName(name));
+    EXPECT_STREQ("named-again", name.string());
+
+    // Nothing is not a name.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, thread->SetName(String()));
+    ASSERT_EQ(NOERROR, thread->GetName(name));
+    EXPECT_STREQ("named-again", name.string());
 }

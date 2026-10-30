@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 155 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 184 |
-| 用例（`TEST(…)` 计数） | 2655 |
+| 用例（`TEST(…)` 计数） | 2656 |
 | 与 Android 测试类对得上号的 | 134 |
 
-最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3591 例**。
+最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3592 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -83,7 +83,7 @@
 | harmony | BigDecimalTest | 38 | `test/libcore/como/math/bigdecimal` | 52 |
 | harmony | DoubleTest | 38 | `test/libcore/como/core/double` | 20 |
 | harmony | FloatTest | 38 | `test/libcore/como/core/float` | 21 |
-| harmony | ThreadTest | 38 | `test/libcore/como/core/thread/client` | 11 |
+| harmony | ThreadTest | 38 | `test/libcore/como/core/thread/client` | 12 |
 | jsr166 | ConcurrentLinkedQueueTest | 38 | `test/libcore/como/util/concurrent/concurrentlinkedqueue` | 36 |
 | jsr166 | PhaserTest | 38 | `test/libcore/como/util/concurrent/phaser` | 17 |
 | harmony | ByteTest | 37 | `test/libcore/como/core/byte` | 21 |
@@ -173,7 +173,7 @@
 | harmony | CodingErrorActionTest | 2 | `test/libcore/como/io/charset/codingerroraction` | 3 |
 | harmony | FileDescriptorTest | 2 | `test/libcore/como/io/filedescriptor` | 10 |
 | jsr166 | SystemTest | 2 | `test/libcore/como/core/system` | 4 |
-| jsr166 | ThreadTest | 2 | `test/libcore/como/core/thread/client` | 11 |
+| jsr166 | ThreadTest | 2 | `test/libcore/como/core/thread/client` | 12 |
 | harmony | MathContextTest | 1 | `test/libcore/como/math/mathcontext` | 17 |
 
 ## 4. 没有同名测试类的（要人去看是不是真的不适用）
