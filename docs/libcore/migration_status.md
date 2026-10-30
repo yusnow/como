@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 154 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 182 |
-| 用例（`TEST(…)` 计数） | 2617 |
-| 与 Android 测试类对得上号的 | 142 |
+| 用例（`TEST(…)` 计数） | 2632 |
+| 与 Android 测试类对得上号的 | 132 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3553 例**。
+最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3568 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -44,22 +44,16 @@
 | jsr166 | ReentrantReadWriteLockTest | 197 | `test/libcore/como/util/concurrent/readwritelock` | 14 |
 | harmony | ArraysTest | 151 | `test/libcore/como/util/arrays` | 44 |
 | jsr166 | ReentrantLockTest | 130 | `test/libcore/como/util/concurrent/reentrantlock` | 20 |
-| jsr166 | ThreadPoolExecutorTest | 104 | `test/libcore/como/util/concurrent/executor` | 51 |
 | jsr166 | LinkedBlockingDequeTest | 99 | `test/libcore/como/util/concurrent/linkedblockingdeque` | 16 |
-| jsr166 | ThreadPoolExecutorSubclassTest | 98 | `test/libcore/como/util/concurrent/executor` | 51 |
 | jsr166 | SynchronousQueueTest | 93 | `test/libcore/como/util/concurrent/synchronousqueue` | 16 |
-| jsr166 | ConcurrentSkipListSubMapTest | 92 | `test/libcore/como/util/concurrent/skiplist` | 10 |
 | jsr166 | SemaphoreTest | 88 | `test/libcore/como/util/concurrent/semaphore` | 15 |
-| jsr166 | ConcurrentHashMap8Test | 87 | `test/libcore/como/util/concurrent/concurrenthashmap` | 48 |
 | harmony | CharacterTest | 76 | `test/libcore/como/core/character` | 18 |
 | harmony | DecimalFormatTest | 75 | `test/libcore/como/text/decimalformat` | 13 |
-| harmony | CharsetTest | 71 | `test/libcore/como/io/charset/charset` | 2 |
-| jsr166 | ConcurrentSkipListSubSetTest | 64 | `test/libcore/como/util/concurrent/skiplist` | 10 |
+| harmony | CharsetTest | 71 | `test/libcore/como/io/charset/charset` | 17 |
 | harmony | VectorTest | 63 | `test/libcore/como/util/vector` | 27 |
 | jsr166 | ConcurrentLinkedDequeTest | 62 | `test/libcore/como/util/concurrent/concurrentlinkeddeque` | 13 |
 | harmony | MathTest | 60 | `test/libcore/como/core/math`, `test/libcore/como/core/cmath` | 34 |
 | jsr166 | ArrayDequeTest | 60 | `test/libcore/como/util/arraydeque` | 15 |
-| jsr166 | ConcurrentSkipListMapTest | 60 | `test/libcore/como/util/concurrent/skiplist` | 10 |
 | harmony | FileTest | 59 | `test/libcore/como/io/file` | 17 |
 | harmony | FormatterTest | 58 | `test/libcore/como/util/formatter` | 18 |
 | harmony | StringBuilderTest | 57 | `test/libcore/como/core/stringbuilder` | 26 |
@@ -69,7 +63,6 @@
 | harmony | CollectionsTest | 53 | `test/libcore/como/util/collections` | 35 |
 | harmony | ArrayListTest | 51 | `test/libcore/como/util/arraylist` | 34 |
 | harmony | IntegerTest | 51 | `test/libcore/como/core/integer` | 31 |
-| jsr166 | CopyOnWriteArrayListTest | 50 | `test/libcore/como/util/concurrent/copyonwrite` | 12 |
 | harmony | LinkedListTest | 49 | `test/libcore/como/util/linkedlist` | 65 |
 | jsr166 | ArrayBlockingQueueTest | 49 | `test/libcore/como/util/concurrent/arrayblockingqueue` | 11 |
 | harmony | SimpleDateFormatTest | 48 | `test/libcore/como/text/simpledateformat` | 24 |
@@ -86,7 +79,6 @@
 | harmony | PropertiesTest | 42 | `test/libcore/como/util/properties` | 45 |
 | jsr166 | StampedLockTest | 42 | `test/libcore/como/util/concurrent/stampedlock` | 16 |
 | harmony | ArrayDequeTest | 41 | `test/libcore/como/util/arraydeque` | 15 |
-| jsr166 | ConcurrentSkipListSetTest | 41 | `test/libcore/como/util/concurrent/skiplist` | 10 |
 | jsr166 | TreeSetTest | 41 | `test/libcore/como/util/treeset` | 20 |
 | harmony | BigDecimalTest | 38 | `test/libcore/como/math/bigdecimal` | 52 |
 | harmony | DoubleTest | 38 | `test/libcore/como/core/double` | 20 |
@@ -104,7 +96,6 @@
 | harmony | LinkedHashMapTest | 33 | `test/libcore/como/util/linkedhashmap` | 26 |
 | harmony | BitSetTest | 32 | `test/libcore/como/util/bitset` | 30 |
 | harmony | DateTest | 32 | `test/libcore/como/util/date` | 16 |
-| jsr166 | ExecutorsTest | 32 | `test/libcore/como/util/concurrent/executor` | 51 |
 | harmony | FieldTest | 31 | `test/libcore/como/core/field` | 5 |
 | harmony | HashMapTest | 31 | `test/libcore/como/util/hashmap` | 32 |
 | harmony | StringTest | 29 | `test/libcore/como/core/stringutils`, `test/libcore/como/core/string` | 35 |
@@ -114,7 +105,6 @@
 | harmony | DateFormatSymbolsTest | 25 | `test/libcore/como/text/dateformatsymbols` | 6 |
 | harmony | GregorianCalendarTest | 24 | `test/libcore/como/util/gregoriancalendar` | 21 |
 | harmony | SimpleTimeZoneTest | 24 | `test/libcore/como/util/simpletimezone` | 9 |
-| jsr166 | CopyOnWriteArraySetTest | 23 | `test/libcore/como/util/concurrent/copyonwrite` | 12 |
 | harmony | InetAddressTest | 22 | `test/libcore/como/net/inetaddress` | 9 |
 | harmony | OutputStreamWriterTest | 22 | `test/libcore/como/io/outputstreamwriter` | 14 |
 | harmony | ArrayTest | 21 | `test/libcore/como/core/array` | 6 |
@@ -202,9 +192,17 @@
 
 - jsr166 `CompletableFutureTest`（106 个方法）
 
+- jsr166 `ThreadPoolExecutorTest`（104 个方法）
+
+- jsr166 `ThreadPoolExecutorSubclassTest`（98 个方法）
+
+- jsr166 `ConcurrentSkipListSubMapTest`（92 个方法）
+
 - jsr166 `ForkJoinTask8Test`（91 个方法）
 
 - harmony `BigDecimalArithmeticTest`（90 个方法）
+
+- jsr166 `ConcurrentHashMap8Test`（87 个方法）
 
 - harmony `BigIntegerOperateBitsTest`（85 个方法）
 
@@ -222,9 +220,13 @@
 
 - jsr166 `AbstractQueuedSynchronizerTest`（64 个方法）
 
+- jsr166 `ConcurrentSkipListSubSetTest`（64 个方法）
+
 - jsr166 `TreeSubSetTest`（64 个方法）
 
 - jsr166 `TreeSubMapTest`（63 个方法）
+
+- jsr166 `ConcurrentSkipListMapTest`（60 个方法）
 
 - jsr166 `ScheduledExecutorTest`（59 个方法）
 
@@ -241,6 +243,8 @@
 - harmony `SSLEngineTest`（52 个方法）
 
 - harmony `RandomAccessFileTest`（50 个方法）
+
+- jsr166 `CopyOnWriteArrayListTest`（50 个方法）
 
 - jsr166 `RecursiveActionTest`（50 个方法）
 
@@ -264,6 +268,8 @@
 
 - harmony `CharBufferTest`（41 个方法）
 
+- jsr166 `ConcurrentSkipListSetTest`（41 个方法）
+
 - jsr166 `Atomic8Test`（40 个方法）
 
 - harmony `IdentityHashMapTest`（39 个方法）
@@ -285,6 +291,8 @@
 - harmony `ObjectOutputStreamTest`（33 个方法）
 
 - harmony `BigIntegerDivideTest`（32 个方法）
+
+- jsr166 `ExecutorsTest`（32 个方法）
 
 - harmony `JarFileTest`（31 个方法）
 
@@ -331,6 +339,8 @@
 - harmony `DoubleBufferTest`（23 个方法）
 
 - harmony `StreamTokenizerTest`（23 个方法）
+
+- jsr166 `CopyOnWriteArraySetTest`（23 个方法）
 
 - harmony `FloatBufferTest`（22 个方法）
 

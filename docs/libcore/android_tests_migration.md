@@ -5854,6 +5854,101 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.108 `java.nio.charset.Charset`：71 个方法的测试类，与三处「答了却没有东西」（2026-10-30）
+
+来源：`harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/CharsetTest.java`
+（`public void test*` 共 **71** 个）。`testCharset` 2 → **17 例**。
+
+**迁移的（按 java 方法名）**：`test_UTF_16`、`test_UTF_16BE`、`test_UTF_16LE`、
+`test_x_UTF_16LE_BOM`、`test_UTF_32`、`test_UTF_32BE`、`test_UTF_32LE`、
+`test_X_UTF_32BE_BOM`、`test_X_UTF_32LE_BOM`（九张编解码表，共 22 行）、
+`test_EUC_JP_replacement_character`、`test_SCSU_replacement_character`、
+`test_Shift_JIS_replacement_character`、`testEncode_String_Unmappable`、
+`testEncode_CharBuffer_Unmappable`、`test_forNameLjava_lang_String`、
+`testRequiredCharsetSupported`、`test_have_canonical_EUC_JP`、
+`testIsSupported_*` 五个、`testForName_*` 五个、`test_defaultCharset`、`testToString`、
+`testEquals_*` 四个、`testHashCode_DiffCharsetClass`、`testCompareTo_*` 两个、
+`test_allAvailableCharsets`、`test_isRegistered`、`test_42769`、
+`testDecode_NullByteBuffer`、`testEncode_String_NullString`，另加两条自己写的
+（`EveryAliasOfARegisteredCharsetIsThatCharset`、`NothingIsNeitherEncodedNorDecoded`）。
+
+**没有迁移的（18 个，理由只有两条）**：
+
+- **要自己造一个 `Charset` 子类**：`testConstructor_*` 七个、`testAliases_Multiple`、
+  `testAliases_Duplicate`、`testCanEncode`、`testIsRegistered`（这两个 mock 那个）、
+  `testDisplayName_Locale_Null`、`testEncode_CharBuffer_Normal`、`testEncode_String_Normal`、
+  `testEncode_CharBuffer_NullCharBuffer`、`testEncode_String_NullEncoder`、
+  `testDecode_Normal`、`testDecode_Malformed`、`testDecode_NullDecoder`、
+  `testCompareTo_Null`、`testEquals_Null`、`testEquals_NonCharsetObject`。java 用
+  `MockCharset extends Charset` 造一个「名字自己说了算、编解码器自己给」的字符集；
+  COMO 的 `Charset` 是 libcore 里的抽象类（`NewDecoder`/`NewEncoder`/`Contains` 是纯虚、
+  `Constructor` 是 protected），测试进程里派生它要把这三件事连同引用计数一起写一遍，
+  而这几条要问的（名字合法性的边界、别名的去重与不可变、编码器为 null 时抛 NPE）
+  在**现有字符集上问不到**（它们的别名来自 ICU，编码器总能建出来）。留作下一批。
+- **要注册 CharsetProvider**：`testIsSupported_And_ForName_NormalProvider`、
+  `testAvailableCharsets_NormalProvider`、`testForName_DuplicateWithBuiltInCharset`、
+  `testForName_withProviderWithRecursiveCall`。COMO 的 provider 走 `ServiceLoader`
+  （`ICharsetProvider`），树里没有任何 provider 服务，测试里也没有注册入口。
+
+**两处「老期望已经过时」**（按本机 JDK 17 取的真值，不照抄 harmony）：
+`UTF-16BE` 解 `fffe…`、`UTF-16LE` 解 `feff…` 时，**现在的 java 交回 U+FFFE**
+（编码层面它就是 U+FFFE，不是错误），harmony 那份期望写的是 U+FFFD。用例按 JDK 写。
+
+**修掉的三处（改动都带改前对照）**：
+
+1. **B139：`Charset.encode(String)` / `encode(CharBuffer)` / `decode(ByteBuffer)` 是死的。**
+   `ThreadLocalCoders::DecoderFor`/`EncoderFor` 是两个 `return nullptr;` 的空桩，
+   `Charset::Decode`/`Encode` 拿到空针什么都不做却答 `NOERROR`，出参留在空指针上。
+   改：把 `ThreadLocalCoders` 实现成「每线程、每字符集各留一个」的缓存（与 java 同名类
+   同一做法），`Charset::Decode`/`Encode` 判空、把编解码器的回答交回去；
+   `CharsetDecoder::Decode(bb,cb)` 与 `CharsetEncoder::Encode(cb,bb)` 各加一句空检查
+   （它们原来第一句就 `IBuffer::Probe(bb)->Remaining(...)`）。
+   **改前对照**：两个桩换回去重编，16 位那张表的 13 行**每一行都红在
+   `bb != nullptr`/`cb != nullptr`** 上（26 处）；`Decode(nullptr)` 答 `0` 而不是
+   `E_NULL_POINTER_EXCEPTION`。
+2. **B140：一个名字两个对象，注册表里还有 forName 自己拒绝的名字。**
+   `Cache` 按值收 `ICharset*`，换掉的是它自己的局部变量（`forName("UTF8") != forName("UTF-8")`）；
+   `NativeConverter::CharsetForName` 不看 `CharsetICU::Constructor` 的拒绝，于是 ICU 那些
+   只给自己用的转换器（`UTF-16,version=1/2`）以**空名字**进了注册表；
+   `AvailableCharsets` 绕过 `Lookup` 建表，于是表里有 `KSC_5601`（forName 答 `EUC-KR`）
+   与 `TIS-620`（forName 答 `x-TIS-620`）。
+   **改前对照**：`ASCII` 与 `ISO8859_1` 两个别名各是两个不同指针；注册表第一项是空名字；
+   `KSC_5601`/`TIS-620` 两行「表里的名字 ≠ forName 回来的名字」。
+3. **B141（只修了 UTF-16 那一半）**：java 的 `UTF-16` 是大端 + 大端 BOM，ICU 的 `UTF-16`
+   是平台字节序（x86 上是小端）。ICU 里 java 要的那一个叫 `UTF-16,version=2`，
+   `CharsetICU` 现在按这个开转换器 —— 16 位那张表的 13 行逐条与 java 相同。
+   **UTF-32 那一族没有 ICU 对应物**（四字节码点 + BOM 策略），五处仍然与 java 不同，
+   连同两个 `X-UTF-32*` 名字根本不存在，一并记在 B141 与下面这张表里。
+
+**这一批的变异对照（`/tmp/como-probe/mut_cs.py`，每组改一处、重编 libcore、跑 `testCharset`）**：
+7 组转红、3 组等价（逐条说明），另加两组「把两层防线一起拆掉」的复验。
+
+| 变异 | 结果 |
+|---|---|
+| `ThreadLocalCoders::DecoderFor` 换回 `return nullptr;` | 红（16 位表 13 行全在 `cb != nullptr` 上） |
+| `ThreadLocalCoders::EncoderFor` 换回 `return nullptr;` | 红（同上，`bb != nullptr`） |
+| `Charset::Cache` 不把规范名那一份交回 | 红（`TheRequiredNamesAndTheirAliases` 两行「两个不同指针」） |
+| `AvailableCharsets` 绕回 `NativeConverter::CharsetForName` | 红（`KSC_5601` 与 `TIS-620` 两行） |
+| `CharsetICU` 不把 `UTF-16` 映射到 `UTF-16,version=2` | 红（`encode UTF-16 "a٦"` 答 `fffe61006606`） |
+| `Charset::Decode` 去掉空检查 | 绿 —— **等价**：`CharsetDecoder::Decode(bb, cb)` 那一层也判了（两处都摘掉就 `SIGSEGV`，rc=139） |
+| `Charset::Encode` 去掉空检查 | 绿 —— 同上（两处都摘掉同样崩） |
+| `Charset::Encode` 把编解码器的回答换成 `NOERROR` | 绿 —— **这一批的用例还没抓到它**：表里的编码都成功，没有「编到一半失败」的行能看出来；如实记在这里 |
+| `CharsetForName` 不跳过空规范名 | 绿 —— 等价：`CharsetICU::Constructor` 与 `AvailableCharsets` 各自还挡着（三处一起摘掉，`AnIllegalName…` 红：`UTF-16,version=1` 被当成字符集收下） |
+
+**与 java 不同、因此没有进表的 5 行**（真值：本机 JDK 17；本库：ICU 70）：
+
+| 问题 | java | 本库 |
+|---|---|---|
+| `UTF-32` 编码 `a\u0666` | `0000006100000666`（大端，无 BOM） | `fffe00006100000066060000`（小端 + BOM） |
+| `UTF-32BE` 解 `0000feff0000006100000666` | `a\u0666`（吞掉自己的 BOM） | `\ufeffa\u0666`（把 BOM 当 U+FEFF 交出来） |
+| `UTF-32LE` 解 `fffe00006100000066060000` | `a\u0666` | `\ufeffa\u0666` |
+| `x-UTF-16LE-BOM` 解 `feff61006606` | `\u6100\u6606`（吞掉对方的 BOM 再按小端读） | `\ufffda\u0666`（交一个替换字符再按小端读） |
+| `X-UTF-32BE-BOM` / `X-UTF-32LE-BOM` | 存在（编码带 BOM） | 不存在（`forName` 答 `UnsupportedCharsetException`） |
+
+`UTF-32` 那三行的根子是同一件事：本库的字符集一律走 ICU（与 Android 8.0 一样），
+而 java 的 UTF-32 是 `java.nio.charset.UTF_32*` 自己按四字节码点写的；要逐条对齐得把这
+四个类照 java 实现一遍，那是另一件事，不塞进这一批。
+
 ### 6.107 窗口的窗口：`TreeMapExtendTest` 里最厚的那一块（2026-10-30，1583 行）
 
 `testTreeMap` 43 → **45 例**（44 是这张表，45 是随后查出的 B138）。这一批对着的是 harmony 的 `TreeMapExtendTest`（**154 个方法**，
@@ -6710,6 +6805,15 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     「实现了、写了注释、就是没露出来」的地方。查法也留在这里：拿头文件里的
     `ECode` 方法名减掉「该 coclass 服务的接口 + 它们的 `*Class` 接口 + `IObject`」
     的成员名，剩下的就是候选，再逐个看它是不是 `IObject` 那一族。
+16. **`java.nio.charset` 的两族（2026-10-30，见 §6.108）。**
+    `CharsetTest` 的 71 个方法里迁了 53 个（含两张编解码表），剩下的 18 个分成两族：
+    **要自己造 `Charset` 子类**的（`testConstructor_*`、`testAliases_*` 与那几个
+    「编码器为 null」「解码器为 null」的 mock 用例）与**要注册 `CharsetProvider`** 的四个。
+    本库的 `Charset` 是 libcore 里的抽象类、`Constructor` 是 protected，provider 走
+    `ServiceLoader` 而树里没有 provider —— 两条都要先加一层测试侧的地基，不是改断言能解决的。
+    另：UTF-32 那一族与 java 的字节序/BOM 规则不同（五处），两个 `X-UTF-32*` 名字不存在，
+    记在 known-issues **B141**。
+
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -7011,6 +7115,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（`java.nio.charset.Charset` 那一批：`testCharset` 2 → 17 例）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3568 例**（上一次 3553，**+15**）；`testCharset` 单跑 **17/17**，aubsan 树重编后同样 **17/17**、零 sanitizer 报告。修掉三处（B139 便利编解码是死的、B140 一个名字两个对象与注册表自相矛盾、B141 的 UTF-16 那一半），UTF-32 那一族与 java 的五处不同记档未改；三处改动的改前对照与 7 组变异见 §6.108。这一批改了两个**会被别处包含的头**（`CharsetFactory.h` 多了三个静态方法、`ThreadLocalCoders.h` 换成声明），没有动 `.cdl`，所以是不清理生成物的一次整树构建；`CharsetFactory.h` 的 `COPY` 在 `bin/target/<配置>/inc`里，测试包含的是那一份（B 那条老坑），改完头文件**必须整树编**才作数。
 
 **2026-10-30（接着查 B138：`entrySet().remove` 不问答案时读到空针）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3553 例**（上一次 3552，**+1**：`testTreeMap` 44 → **45 例**）。三处改动都在 `TreeMap.cpp` 的视图类里，判据是那一例与既有 45 例；同一轮把「可选出参 + 早退」这个形状在 `libcore/src` 里扫了一遍（23 处同族，只有这一处会掉到空针上），做法与结论见 §6.107 的「第三处缺陷」那一节。
 
