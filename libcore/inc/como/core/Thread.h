@@ -286,6 +286,15 @@ private:
 
     VOLATILE HANDLE mNative = 0;
 
+    /**
+     * Whether this thread was interrupted before it was made. A thread that
+     * has not started has no native thread of its own to carry the flag, and
+     * java's interrupt() sets it on the thread object all the same: the flag
+     * is kept here until the thread asks, which is what the first
+     * Thread::Interrupted() of its run does.
+     */
+    VOLATILE Boolean mInterruptedPending = false;
+
     Boolean mStarted = false;
 
     /**

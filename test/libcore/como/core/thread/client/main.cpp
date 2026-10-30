@@ -39,6 +39,9 @@ using como::core::ISynchronize;
 using como::core::E_ILLEGAL_MONITOR_STATE_EXCEPTION;
 using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::core::IThreadGroup;
+using como::core::E_ILLEGAL_THREAD_STATE_EXCEPTION;
+using como::IObject;
 using como::core::ThreadState;
 using como::core::ISystem;
 using como::core::IThread;
@@ -574,4 +577,100 @@ TEST(ThreadTest, AnEmptyNameIsANameAndNothingIsNot)
     EXPECT_EQ(E_NULL_POINTER_EXCEPTION, thread->SetName(String()));
     ASSERT_EQ(NOERROR, thread->GetName(name));
     EXPECT_STREQ("named-again", name.string());
+}
+
+/**
+ * What java.lang.Thread answers for the questions harmony's ThreadTest asks,
+ * with the answers of the desktop JDK 17 for the same rows.
+ *
+ * Source: harmony-tests .../java/lang/ThreadTest.java (test_setPriority,
+ * test_setDaemon, test_join, test_sleep, test_isAlive, test_getState,
+ * test_interrupt, test_getThreadGroup, test_toString).
+ */
+namespace {
+
+/** A thread that is over almost at once, for the questions about a run one. */
+class QuickThread
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        return Thread::Sleep(20);
+    }
+};
+
+COMO_INTERFACE_IMPL_1(QuickThread, Thread, IThread);
+
+} // anonymous namespace
+
+TEST(ThreadTest, WhatJavaAnswersForTheseThreadQuestions)
+{
+    AutoPtr<WakupTestThread> thread = new WakupTestThread();
+    ASSERT_EQ(NOERROR, thread->Constructor());
+
+    // The priority is one of the ten the Java method allows.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, thread->SetPriority(-1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, thread->SetPriority(11));
+    ASSERT_EQ(NOERROR, thread->SetPriority(1));
+    Integer priority = -1;
+    ASSERT_EQ(NOERROR, thread->GetPriority(priority));
+    EXPECT_EQ(1, priority);
+    ASSERT_EQ(NOERROR, thread->SetPriority(10));
+    ASSERT_EQ(NOERROR, thread->GetPriority(priority));
+    EXPECT_EQ(10, priority);
+
+    // A daemon may be asked for before the thread runs, not after.
+    ASSERT_EQ(NOERROR, thread->SetDaemon(true));
+    Boolean daemon = false;
+    ASSERT_EQ(NOERROR, thread->IsDaemon(daemon));
+    EXPECT_TRUE(daemon);
+
+    // Waiting for a negative time is not waiting.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, thread->Join((Long)-1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Thread::Sleep(-1));
+
+    // A thread that has not started is not alive, is new, and interrupting it
+    // leaves the flag set for the code it will run.
+    Boolean alive = true;
+    ASSERT_EQ(NOERROR, thread->IsAlive(alive));
+    EXPECT_FALSE(alive);
+    ThreadState state = ThreadState::RUNNABLE;
+    ASSERT_EQ(NOERROR, thread->GetState(state));
+    EXPECT_EQ(ThreadState::NEW, state);
+    ASSERT_EQ(NOERROR, thread->Interrupt());
+    Boolean interrupted = false;
+    ASSERT_EQ(NOERROR, thread->IsInterrupted(interrupted));
+    EXPECT_TRUE(interrupted);
+
+    // Every thread belongs to a group, and every thread has a number.
+    AutoPtr<IThreadGroup> group;
+    ASSERT_EQ(NOERROR, thread->GetThreadGroup(group));
+    EXPECT_TRUE(group != nullptr);
+    Long id = 0;
+    ASSERT_EQ(NOERROR, thread->GetId(id));
+    EXPECT_GT(id, (Long)0);
+
+    // What is written of it holds its name.
+    String name;
+    ASSERT_EQ(NOERROR, thread->GetName(name));
+    String description;
+    ASSERT_EQ(NOERROR, ((IObject*)(Thread*)thread.Get())->ToString(description));
+    EXPECT_NE(std::string::npos, std::string(description.string()).find(name.string()));
+
+    // Once it runs, it is alive; a daemon may no longer be asked for; once it
+    // has been waited for it is terminated.
+    AutoPtr<QuickThread> started = new QuickThread();
+    ASSERT_EQ(NOERROR, started->Constructor());
+    ASSERT_EQ(NOERROR, started->Start());
+    EXPECT_EQ(E_ILLEGAL_THREAD_STATE_EXCEPTION, started->SetDaemon(true));
+    ASSERT_EQ(NOERROR, started->IsAlive(alive));
+    EXPECT_TRUE(alive);
+    ASSERT_EQ(NOERROR, started->Join());
+    ASSERT_EQ(NOERROR, started->IsAlive(alive));
+    EXPECT_FALSE(alive);
+    ASSERT_EQ(NOERROR, started->GetState(state));
+    EXPECT_EQ(ThreadState::TERMINATED, state);
 }

@@ -374,16 +374,29 @@ ECode Thread::Start()
      */
     ECode ec = NativeCreate(this, mStackSize, mDaemon);
 
+    Boolean interruptedWhileWaiting = false;
     {
         AutoLock lock(this);
         mStarting = false;
         if (SUCCEEDED(ec)) {
             mStarted = true;
+            // An interruption that came before the thread was made is handed
+            // to the native thread as soon as there is one, so that the run
+            // sees it through Interrupted() like any other.
+            VOLATILE_GET(Boolean pending, mInterruptedPending);
+            if (pending) {
+                VOLATILE_SET(mInterruptedPending, false);
+                interruptedWhileWaiting = true;
+            }
         }
 
         if (!mStarted) {
             mGroup->ThreadStartFailed(this);
         }
+    }
+
+    if (interruptedWhileWaiting) {
+        NativeInterrupt();
     }
 
     return NOERROR;
@@ -462,7 +475,12 @@ ECode Thread::IsInterrupted(
     NativeThread* self = NativeThread::Current();
     NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
     NativeThread* thread = NativeThread::FromManagedThread(this);
-    interrupted = (nullptr != thread) ? thread->IsInterrupted() : false;
+    if (nullptr != thread) {
+        interrupted = thread->IsInterrupted();
+    } else {
+        VOLATILE_GET(Boolean pending, mInterruptedPending);
+        interrupted = pending;
+    }
     return NOERROR;
 }
 
@@ -883,6 +901,11 @@ ECode Thread::NativeInterrupt()
     NativeThread* thread = NativeThread::FromManagedThread(this);
     if (nullptr != thread) {
         thread->Interrupt(self);
+    } else {
+        // There is no native thread yet - this one has not been started - and
+        // the flag is kept here until it asks (java interrupts the thread
+        // object, not a native thread, so this is the same answer).
+        VOLATILE_SET(mInterruptedPending, true);
     }
     return NOERROR;
 }
