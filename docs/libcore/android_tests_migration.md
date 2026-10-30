@@ -5919,24 +5919,17 @@ mock 的地基，不是改断言能解决的）；`testDecodeCharBufferByteBuffe
 - `UTF-16` / `UTF-16BE` / `UTF-16LE` / `x-UTF-16LE-BOM` 四个做**往返**：编码器写出去的
   字节用同一个字符集的解码器读回来还是那段文本（含四字节的 CJK 与两字节的西里尔字母）。
 
-**一处测出来但这一批没修的缺口（B144）**：**基本平面以外的字符过不了 ICU 这一层**。实测
-`decode("f09d849e")`（U+1D11E）交出两个**落单的代理** `d834`/`dd1e`（装着它们的 `CharBuffer`
-连 `ToString()` 都是空串），而 `encode(U+1D11E)` 只写出 `ed849e`（把码点截成低 16 位）。
-根因是 `NativeConverter::Decode/Encode` 按 **UTF-16 码元**记账、而本库的 `Char` 是**码点**，
-两边的换算是「一个 `Char` ↔ 一个码元」；改法（四步）与判据写在 known-issues B144，
-它动的是所有字符集共用的转换层，单独一批做。**那一条用例写好了又撤下来**（不把缺陷锁进断言），
-撤销的判定与现场记在 B144。
-
-**另一个问出来的缺陷（B145）**：`CharsetEncoder` 的私有 `CanEncode(ICharBuffer*)` 签名是 `Boolean`，
-于是「不能编码」（false）、「编码进行中」（`E_ILLEGAL_STATE_EXCEPTION`，非零即真）、
-「问的不是序列」（NPE）三种回答挤在一个布尔里 —— **编码进行中问 `canEncode` 答「能」**，
-空指针序列也不判空。Android 的 `canEncode(CharBuffer)` 是明写的
-`else if (state != ST_RESET) throwIllegalStateException(...)`，`canEncode(null)` 是 NPE。
-改成 `ECode CanEncode(ICharBuffer*, Boolean&)`，三个回答各走各的门。**真值取 Android 的
-ojluni 源码**：JDK 17 实测在任何状态都答 true（与 Android 不同），而本库对应的是 Android 那个类。
-判据 `WhatCanBeEncodedAndWhatIsInAnIllegalState`（ISO-8859-1 的 `'a'`/U+4E2D/空序列/空指针、
-`endOfInput` 真假各一次、flush 之后又能问）；变异（把那句换成 `result = true; return NOERROR;`）
-两行红。
+**一处测出来又修好的缺口（B144）**：**基本平面以外的字符过不了 ICU 这一层** —— 实测
+`decode("f09d849e")`（U+1D11E）交出两个**落单的代理**（装着它们的 `CharBuffer` 连 `ToString()`
+都是空串），`encode(U+1D11E)` 只写出 `ed849e`（把码点截成低 16 位）。根因是
+`NativeConverter::Decode/Encode` 按 **UTF-16 码元**记账、而本库的 `Char` 是**码点**，换算是
+「一个 `Char` ↔ 一个码元」。改法四处：解码缓冲按 `2*room` 个码元开再合并代理对、按码点交出码点数；
+编码反向拆对并把交回的偏移换算回码点；装不下的码点放进 `CharsetDecoderICU` 的 `pending`
+（下一次先交出去，与 java 的 `CharsetDecoderICU` 同一做法）；便利解码循环即使在字节读完时也再走一步。
+判据 `ACodePointAboveThePlaneIsOneChar`（解出一个码点、编回四字节、三个连在一起用一次只装一个
+字符的缓冲分三步走完）。**两条既有期望跟着改（已披露）**：`inputstreamreader` 的 `kExpected`
+原先把 U+1F600 写成两个代理，`SteppingThroughADecode…` 里「装不下的留在输入里」改成
+「留在解码器里」。
 
 **变异 5 组全红**（`/tmp/como-probe/mut_coder.py`，把四处空检查与 `IsLegalReplacement` 的空检查
 各摘一句）：`decode-step` 与 `encode-step` 两组是 **SIGSEGV（rc=139）**，`encode-flush`、
@@ -7244,6 +7237,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（B144 结案：增补平面在 ICU 层被截成 16 位，`testCharsetCoder` 18 → 19 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3593 例**（上一次 3592，**+1**）；aubsan 树`testCharsetCoder` **19/19**、`testInputStreamReader` **7/7**、`testCString` **20/20**、`testCharset` **18/18**，零 sanitizer 报告。解码与编码两个方向都改（码元↔码点），另外把装不下的码点交给解码器留到下一次、并让便利解码循环在字节读完时再走一步。**改了既有两条期望**（`inputstreamreader` 的 U+1F600 从两个代理改成一个码点、`SteppingThroughADecode…` 的「装不下的留在输入里」改成「留在解码器里」），已披露。
 
 **2026-10-30（`Thread::SetName("")`：空名字被当成没有名字，`testThreadCli` 11 → 12 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3592 例**（上一次 3591，**+1**）。修掉 **B148**：`SetName` 的判据是 `name.IsEmpty()`，把空串与空针一起拦了 —— java 收下空名字、`getName()` 原样答回，只有 `setName(null)` 是 NPE；顺带去掉了那条把边界条件报成 ERROR 的日志。判据 `AnEmptyNameIsANameAndNothingIsNot`，改前第一句红。
 

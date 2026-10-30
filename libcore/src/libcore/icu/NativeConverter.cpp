@@ -168,6 +168,58 @@ static bool ShouldCodecThrow(
     }
 }
 
+/*
+ * ICU speaks UTF-16 while a Char here is a whole code point, so one of these is
+ * one or two of those: everything from U+10000 up is a surrogate pair there.
+ * The two counts are therefore kept apart - units for ICU, chars for the
+ * buffer - and the conversion between them lives here.
+ */
+static Integer CharsOfUnits(
+    /* [in] */ const UChar* units,
+    /* [in] */ Integer number,
+    /* [out] */ Array<Char>& chars,
+    /* [in] */ Integer at,
+    /* [in] */ Integer room,
+    /* [out] */ Integer& usedUnits)
+{
+    Integer written = 0;
+    Integer i = 0;
+    while (i < number && written < room) {
+        unsigned int c = (unsigned int)units[i];
+        if (c >= 0xD800 && c <= 0xDBFF && (i + 1) < number &&
+                units[i + 1] >= 0xDC00 && units[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + ((unsigned int)units[i + 1] - 0xDC00);
+            i += 2;
+        } else {
+            i += 1;
+        }
+        chars[at + written] = (Char)c;
+        written++;
+    }
+    usedUnits = i;
+    return written;
+}
+
+static Integer UnitsOfChars(
+    /* [in] */ const Array<Char>& chars,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out] */ Array<Short>& units)
+{
+    Integer written = 0;
+    for (Integer i = from;  i < to;  i++) {
+        unsigned int c = (unsigned int)chars[i];
+        if (c > 0xFFFF && c <= 0x10FFFF) {
+            unsigned int d = c - 0x10000;
+            units[written++] = (Short)(unsigned short)(0xD800 + (d >> 10));
+            units[written++] = (Short)(unsigned short)(0xDC00 + (d & 0x3FF));
+        } else {
+            units[written++] = (Short)(unsigned short)c;
+        }
+    }
+    return written;
+}
+
 ECode NativeConverter::Decode(
     /* [in] */ HANDLE handle,
     /* [in] */ const Array<Byte>& input,
@@ -176,22 +228,52 @@ ECode NativeConverter::Decode(
     /* [in] */ Integer outEnd,
     /* [out] */ Array<Integer>& data,
     /* [in] */ Boolean flush,
+    /* [out] */ Array<Char>& pending,
+    /* [out] */ Integer& pendingNumber,
     /* [out] */ Integer* error)
 {
     UConverter* cnv = ToUConverter(handle);
-
-    Array<Short> utf16chars = CoreUtils::ToUTF16Chars(output);
     int* sourceOffset = &data[0];
     int* targetOffset = &data[1];
+
+    Integer targetStart = *targetOffset;
+    Integer room = outEnd - targetStart;
+    if (room < 0) {
+        room = 0;
+    }
+
+    // Two units of room for every char the caller has: a code point above the
+    // basic plane takes two units and one char, and nothing takes more.
+    Integer unitRoom = (room > 0) ? 2 * room : 0;
+    Array<Short> units(unitRoom > 0 ? unitRoom : 1);
+
     const char* mySource = reinterpret_cast<const char*>(input.GetPayload() + *sourceOffset);
     const char* mySourceLimit = reinterpret_cast<const char*>(input.GetPayload() + inEnd);
-    UChar* cTarget = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + *targetOffset;
-    const UChar* cTargetLimit = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + outEnd;
+    UChar* cTarget = reinterpret_cast<UChar*>(units.GetPayload());
+    const UChar* cTargetLimit = cTarget + unitRoom;
     UErrorCode errorCode = U_ZERO_ERROR;
     ucnv_toUnicode(cnv, &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, flush,
                    &errorCode);
     *sourceOffset = mySource - reinterpret_cast<const char*>(input.GetPayload()) - *sourceOffset;
-    *targetOffset = cTarget - reinterpret_cast<UChar*>(utf16chars.GetPayload()) - *targetOffset;
+
+    Integer unitsWritten = (Integer)(cTarget - reinterpret_cast<UChar*>(units.GetPayload()));
+    Integer usedUnits = 0;
+    *targetOffset = CharsOfUnits(reinterpret_cast<const UChar*>(units.GetPayload()), unitsWritten,
+                                 output, targetStart, room, usedUnits);
+
+    // What the caller's buffer had no room for is handed back rather than
+    // dropped: the input it came from has already been read, so dropping it
+    // would lose text. The caller delivers it on the next call.
+    pendingNumber = 0;
+    if (unitsWritten > usedUnits && !pending.IsNull()) {
+        Integer ignored = 0;
+        pendingNumber = CharsOfUnits(
+                reinterpret_cast<const UChar*>(units.GetPayload()) + usedUnits,
+                unitsWritten - usedUnits, pending, 0, pending.GetLength(), ignored);
+        if (pendingNumber > 0 && errorCode == U_ZERO_ERROR) {
+            errorCode = U_BUFFER_OVERFLOW_ERROR;
+        }
+    }
 
     // If there was an error, count the problematic bytes.
     if (errorCode == U_ILLEGAL_CHAR_FOUND || errorCode == U_INVALID_CHAR_FOUND ||
@@ -210,7 +292,6 @@ ECode NativeConverter::Decode(
         ec = MaybeThrowIcuException("ucnv_toUnicode", errorCode);
     }
     *error = errorCode;
-    CoreUtils::ToChars(utf16chars, output);
     return ec;
 }
 
@@ -225,21 +306,41 @@ ECode NativeConverter::Encode(
     /* [out] */ Integer* error)
 {
     UConverter* cnv = ToUConverter(handle);
-
-    Array<Short> utf16chars = CoreUtils::ToUTF16Chars(input);
     int* sourceOffset = &data[0];
     int* targetOffset = &data[1];
-    const UChar* mySource = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + *sourceOffset;
-    const UChar* mySourceLimit = reinterpret_cast<UChar*>(utf16chars.GetPayload()) + inEnd;
+
+    // The chars between the start and the end are what is being encoded, and
+    // each of them takes one code unit or two.
+    Integer sourceStart = *sourceOffset;
+    if (sourceStart < 0) {
+        sourceStart = 0;
+    }
+    Integer unitRoom = 2 * (inEnd - sourceStart);
+    Array<Short> units(unitRoom > 0 ? unitRoom : 1);
+    Integer unitCount = UnitsOfChars(input, sourceStart, inEnd, units);
+
+    const UChar* mySource = reinterpret_cast<const UChar*>(units.GetPayload());
+    const UChar* mySourceLimit = mySource + unitCount;
     char* cTarget = reinterpret_cast<char*>(output.GetPayload() + *targetOffset);
     const char* cTargetLimit = reinterpret_cast<const char*>(output.GetPayload() + outEnd);
     UErrorCode errorCode = U_ZERO_ERROR;
     ucnv_fromUnicode(cnv, &cTarget, cTargetLimit, &mySource, mySourceLimit, nullptr, (UBool)flush,
                      &errorCode);
-    *sourceOffset = (mySource - reinterpret_cast<UChar*>(utf16chars.GetPayload())) - *sourceOffset;
+
+    // The units ICU consumed are handed back as the chars they came from: a
+    // code point that took two of them counts once.
+    Integer consumedUnits = (Integer)(mySource - reinterpret_cast<const UChar*>(units.GetPayload()));
+    Integer consumedChars = 0;
+    Integer taken = 0;
+    for (Integer i = sourceStart;  i < inEnd && taken < consumedUnits;  i++) {
+        taken += ((unsigned int)input[i] > 0xFFFF) ? 2 : 1;
+        consumedChars++;
+    }
+    *sourceOffset = consumedChars;
     *targetOffset = (reinterpret_cast<Byte*>(cTarget) - output.GetPayload());
 
-    // If there was an error, count the problematic characters.
+    // If there was an error, count the problematic characters. What ICU counts
+    // is code units, and a surrogate pair is one character.
     if (errorCode == U_ILLEGAL_CHAR_FOUND || errorCode == U_INVALID_CHAR_FOUND ||
         errorCode == U_TRUNCATED_CHAR_FOUND) {
         int8_t invalidUCharCount = 32;
@@ -247,7 +348,12 @@ ECode NativeConverter::Encode(
         UErrorCode minorErrorCode = U_ZERO_ERROR;
         ucnv_getInvalidUChars(cnv, invalidUChars, &invalidUCharCount, &minorErrorCode);
         if (U_SUCCESS(minorErrorCode)) {
-            data[2] = invalidUCharCount;
+            Integer count = invalidUCharCount;
+            if (count == 2 && invalidUChars[0] >= 0xD800 && invalidUChars[0] <= 0xDBFF &&
+                    invalidUChars[1] >= 0xDC00 && invalidUChars[1] <= 0xDFFF) {
+                count = 1;
+            }
+            data[2] = count;
         }
     }
 

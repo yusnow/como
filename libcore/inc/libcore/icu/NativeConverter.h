@@ -32,6 +32,13 @@ namespace icu {
 
 class NativeConverter {
 public:
+    /*
+     * The chars that the output buffer had no room for, handed back rather
+     * than dropped: ICU has already read the input they came from, so the
+     * caller owns them until it can deliver them. `pending` is a buffer the
+     * caller keeps between calls and `pendingNumber` says how many of its
+     * chars are still waiting.
+     */
     static ECode Decode(
         /* [in] */ HANDLE handle,
         /* [in] */ const Array<Byte>& input,
@@ -40,6 +47,8 @@ public:
         /* [in] */ Integer outEnd,
         /* [out] */ Array<Integer>& data,
         /* [in] */ Boolean flush,
+        /* [out] */ Array<Char>& pending,
+        /* [out] */ Integer& pendingNumber,
         /* [out] */ Integer* error);
 
     static ECode Encode(

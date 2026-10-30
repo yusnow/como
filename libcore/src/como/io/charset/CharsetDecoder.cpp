@@ -280,11 +280,13 @@ ECode CharsetDecoder::Decode(
     for (;;) {
         AutoPtr<ICoderResult> cr;
         Boolean result;
-        if (IBuffer::Probe(bb)->HasRemaining(result), result) {
-            FAIL_RETURN(Decode(bb, cb, true, cr));
-        } else {
-            cr = CoderResult::GetUNDERFLOW();
-        }
+        /**
+         * The step is asked even when the bytes are used up: a decoder that
+         * read the last bytes of a full buffer still holds the chars it could
+         * not hand over, and those are delivered on the next step. Asking
+         * nothing when there are no bytes left would leave them behind.
+         */
+        FAIL_RETURN(Decode(bb, cb, true, cr));
         if (cr->IsUnderflow(result), result) {
             Flush(cb, cr);
         }

@@ -95,6 +95,15 @@ private:
     Array<Byte> mInput;
     Array<Char> mOutput;
 
+    /**
+     * Chars that were decoded but did not fit in the caller's buffer, waiting
+     * for the next call. ICU has already read the input they came from, so
+     * they cannot be asked for again (see NativeConverter::Decode).
+     */
+    Array<Char> mPending;
+
+    Integer mPendingNumber = 0;
+
     Array<Byte> mAllocatedInput;
     Array<Char> mAllocatedOutput;
 

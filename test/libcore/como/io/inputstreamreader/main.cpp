@@ -50,8 +50,12 @@ static const char* kTestFile = "test_isr_utf8.txt";
 
 /*
  * The UTF-8 bytes of "Hello \u4E2D\u6587 caf\u00E9 \uD83D\uDE00", i.e. a mix
- * of ASCII, two 3-byte sequences, one 2-byte sequence and one 4-byte sequence
- * that decodes to a surrogate pair.
+ * of ASCII, two 3-byte sequences, one 2-byte sequence and one 4-byte sequence.
+ *
+ * The 4-byte one is one Char here: a Char is a whole code point (java spells
+ * the same code point as two chars, a surrogate pair). This table used to hold
+ * 0xD83D and 0xDE00, which is what the decoder answered before the ICU layer
+ * learned to put a pair back together.
  */
 static const Byte kUtf8[] = {
     (Byte)'H', (Byte)'e', (Byte)'l', (Byte)'l', (Byte)'o', (Byte)' ',
@@ -69,7 +73,7 @@ static const Char kExpected[] = {
     ' ', 'c', 'a', 'f',
     0x00E9,
     ' ',
-    0xD83D, 0xDE00,
+    0x1F600,
 };
 
 static const Integer kUtf8Length = (Integer)(sizeof(kUtf8) / sizeof(kUtf8[0]));

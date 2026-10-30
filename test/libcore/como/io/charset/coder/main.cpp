@@ -439,9 +439,13 @@ TEST(CharsetDecoderTest, SteppingThroughADecodeAnswersUnderflowAndOverflow)
     EXPECT_TRUE(overflow);
     EXPECT_STREQ("abc", WrittenIn(small).string());
     EXPECT_EQ(0, RemainingOf(IBuffer::Probe(small)));
-    // What does not fit is left in the input, which is what a caller that
-    // drives the decoder itself relies on.
-    EXPECT_GT(RemainingOf(IBuffer::Probe(again)), 0);
+    // The bytes have been read even though not everything they hold was
+    // handed over: the decoder keeps the chars that did not fit (java's
+    // CharsetDecoderICU carries the same overflow over in its `output`
+    // array), so the next step delivers them without reading the input
+    // again. What a caller that drives the decoder relies on is that the
+    // chars arrive in order and once, which is what is asked below.
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(again)));
 
     // The rest of it, into a buffer big enough.
     AutoPtr<ICharBuffer> rest = CharsOf(100);
@@ -1167,6 +1171,58 @@ TEST(CharsetEncoderTest, WhatCanBeEncodedAndWhatIsInAnIllegalState)
         ASSERT_EQ(NOERROR, encoder->CanEncode((Char)'a', canEncode));
         EXPECT_TRUE(canEncode);
     }
+}
+
+// A code point above the basic plane is one Char here, and two code units to
+// ICU: what it is written as (four bytes in UTF-8) and read back as, and the
+// same the other way round. java spells it as two chars (a surrogate pair),
+// which is the one place the two answers differ by design.
+//
+// Source: harmony-tests .../java/nio/charset/UTF8CharsetDecoderTest.java and
+// UTFCharsetDecoderTest.java, which test the basic plane only; what is asked
+// here is the rest of the range.
+TEST(CharsetDecoderTest, ACodePointAboveThePlaneIsOneChar)
+{
+    // U+1D11E is f0 9d 84 9e in UTF-8.
+    AutoPtr<ICharBuffer> out = DecodedBy("UTF-8", "f09d849e");
+    ASSERT_TRUE(out != nullptr);
+    String answered = CharsLeftIn(out);
+    ASSERT_EQ(1, answered.GetLength());
+    EXPECT_EQ((unsigned int)0x1d11e, (unsigned int)answered.GetChar(0));
+
+    // And it is written back as the same four bytes.
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+    AutoPtr<ICharBuffer> in = CharsOfText("\xf0\x9d\x84\x9e");
+    ASSERT_TRUE(in != nullptr);
+    AutoPtr<IByteBuffer> encoded;
+    ASSERT_EQ(NOERROR, encoder->Encode(in, encoded));
+    ASSERT_TRUE(encoded != nullptr);
+    EXPECT_EQ(std::string("f09d849e"), HexOfBytes(encoded));
+
+    // A text of nothing but those, decoded through a buffer that holds one
+    // char at a time: every step delivers one char and the chars arrive in
+    // order and once - what did not fit is kept by the decoder, not dropped.
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetDecoder> decoder;
+    ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+    AutoPtr<IByteBuffer> many = BytesOfHex("f09d849ef09d849ef09d849e");
+    const Integer COUNT = 3;
+    for (Integer i = 0; i < COUNT; i++) {
+        AutoPtr<ICharBuffer> one = CharsOf(1);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(many, one, true, result));
+        Boolean underflow = false;
+        result->IsUnderflow(underflow);
+        // A one char buffer cannot hold more than one of them, so every step
+        // but the last is told the buffer is full.
+        EXPECT_EQ(i + 1 == COUNT, underflow) << i;
+        String got = WrittenIn(one);
+        ASSERT_EQ(1, got.GetLength()) << i;
+        EXPECT_EQ((unsigned int)0x1d11e, (unsigned int)got.GetChar(0)) << i;
+    }
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(many)));
 }
 
 int main(int argc, char **argv)

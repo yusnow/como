@@ -98,6 +98,8 @@ void CharsetDecoderICU::ImplReset()
     mInput.Clear();
     mAllocatedInput.Clear();
     mAllocatedOutput.Clear();
+    mPendingNumber = 0;
+    mPending.Clear();
     mInEnd = 0;
     mOutEnd = 0;
 }
@@ -115,7 +117,7 @@ ECode CharsetDecoderICU::ImplFlush(
 
     Integer error;
     ECode ec = NativeConverter::Decode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
-                                       true, &error);
+                                       true, mPending, mPendingNumber, &error);
     if (FAILED(ec)) {
         SetPosition(cb);
         ImplReset();
@@ -125,7 +127,9 @@ ECode CharsetDecoderICU::ImplFlush(
     // The Java version computes the result inside the try block and updates
     // the output buffer position in a finally block, so it happens on every
     // exit path. Keep the same ordering here.
-    if (ICU::U_FAILURE(error)) {
+    if (mPendingNumber > 0) {
+        result = CoderResult::GetOVERFLOW();
+    } else if (ICU::U_FAILURE(error)) {
         if (error == ICU::U_BUFFER_OVERFLOW_ERROR_) {
             result = CoderResult::GetOVERFLOW();
         } else if (error == ICU::U_TRUNCATED_CHAR_FOUND_) {
@@ -151,6 +155,29 @@ ECode CharsetDecoderICU::DecodeLoop(
     /* [out] */ ICharBuffer* cb,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
+    // What was decoded last time but did not fit in the caller's buffer is
+    // delivered first: the input it came from has already been read.
+    if (mPendingNumber > 0) {
+        Integer room = 0;
+        IBuffer::Probe(cb)->Remaining(room);
+        Integer take = (room < mPendingNumber) ? room : mPendingNumber;
+        if (take > 0) {
+            ECode put = cb->Put(mPending, 0, take);
+            if (FAILED(put)) {
+                return put;
+            }
+            for (Integer i = take;  i < mPendingNumber;  i++) {
+                mPending[i - take] = mPending[i];
+            }
+            mPendingNumber -= take;
+        }
+        if (mPendingNumber > 0) {
+            // The buffer is full, and no input was read this time.
+            result = CoderResult::GetOVERFLOW();
+            return NOERROR;
+        }
+    }
+
     Boolean hasRemaining;
     if (IBuffer::Probe(bb)->HasRemaining(hasRemaining), !hasRemaining) {
         result = CoderResult::GetUNDERFLOW();
@@ -160,9 +187,19 @@ ECode CharsetDecoderICU::DecodeLoop(
     mData[INPUT_OFFSET] = GetArray(bb);
     mData[OUTPUT_OFFSET] = GetArray(cb);
 
+    // Room for what could not be delivered: at most one char per char of the
+    // caller's buffer (each char is at most two code units).
+    Integer pendingRoom = mOutEnd - mData[OUTPUT_OFFSET];
+    if (pendingRoom < 0) {
+        pendingRoom = 0;
+    }
+    if (mPending.IsNull() || mPending.GetLength() < pendingRoom) {
+        mPending = Array<Char>(pendingRoom > 0 ? pendingRoom : 1);
+    }
+
     Integer error;
     ECode ec = NativeConverter::Decode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
-                                       false, &error);
+                                       false, mPending, mPendingNumber, &error);
     if (FAILED(ec)) {
         SetPosition(bb);
         SetPosition(cb);
