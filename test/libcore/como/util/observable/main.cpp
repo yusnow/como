@@ -27,6 +27,7 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::SyncObject;
 using como::util::CObservable;
 using como::util::IID_IObservable;
@@ -475,4 +476,82 @@ TEST(ObservableTest, WhatJavaAnswersToEachOfTheseTellings)
         EXPECT_STREQ(JAVA_ANSWERED_OF_AN_OBSERVABLE[i].answers, got.string())
                 << "the telling: " << JAVA_ANSWERED_OF_AN_OBSERVABLE[i].spec;
     }
+}
+
+//-------------------------------------------------------------------------
+// The remaining three questions of the Android suite's ObservableTest:
+//   harmony-tests/src/test/java/org/apache/harmony/tests/java/util/
+//   ObservableTest.java
+// (Apache Harmony, Apache License 2.0.)
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * An observable that answers that it changed without anything marking it,
+ * which is what the Android suite's AlwaysChangedObservable does
+ * (test_observableWithOverridenHasChanged, http://b/28797950). Android's
+ * Observable asks hasChanged() rather than reading the field for exactly this
+ * reason, and so does this one.
+ */
+class AlwaysChangedObservable
+    : public Observable
+{
+public:
+    ECode HasChanged(
+        /* [out] */ Boolean& changed) override
+    {
+        changed = true;
+        return NOERROR;
+    }
+};
+
+} // anonymous namespace
+
+TEST(ObservableTest, AnObservableThatAnswersItChangedIsNotified)
+{
+    AutoPtr<AlwaysChangedObservable> impl = new AlwaysChangedObservable();
+    ASSERT_EQ(NOERROR, impl->Constructor());
+    AutoPtr<IObservable> observable = impl;
+    ASSERT_TRUE(observable != nullptr);
+
+    AutoPtr<TestObserver> observer = new TestObserver();
+    ASSERT_EQ(NOERROR, observable->AddObserver(observer));
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, observable->HasChanged(changed));
+    EXPECT_TRUE(changed);
+
+    // Nothing marked it changed, and the object says it is changed anyway:
+    // what it says is what is acted on.
+    EXPECT_EQ(NOERROR, observable->NotifyObservers());
+    EXPECT_EQ(1, observer->mCount);
+    EXPECT_EQ(observable.Get(), observer->mObservable.Get());
+
+    // It is asked again on the next telling, and answers the same.
+    EXPECT_EQ(NOERROR, observable->NotifyObservers());
+    EXPECT_EQ(2, observer->mCount);
+}
+
+TEST(ObservableTest, NothingIsNotAnObserver)
+{
+    AutoPtr<TestObservable> impl = new TestObservable();
+    ASSERT_EQ(NOERROR, impl->Constructor());
+    AutoPtr<IObservable> observable = impl;
+    ASSERT_TRUE(observable != nullptr);
+
+    AutoPtr<TestObserver> observer = new TestObserver();
+    ASSERT_EQ(NOERROR, observable->AddObserver(observer));
+
+    // java answers NullPointerException and leaves the set alone.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, observable->AddObserver(nullptr));
+    Integer number = -1;
+    ASSERT_EQ(NOERROR, observable->CountObservers(number));
+    EXPECT_EQ(1, number);
+
+    // Deleting what is not there is not an error, and deleting nothing is
+    // the same as deleting something that is not there.
+    EXPECT_EQ(NOERROR, observable->DeleteObserver(nullptr));
+    ASSERT_EQ(NOERROR, observable->CountObservers(number));
+    EXPECT_EQ(1, number);
 }

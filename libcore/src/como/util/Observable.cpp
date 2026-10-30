@@ -18,7 +18,6 @@
 #include "como/util/CObservable.h"
 #include "como/util/CVector.h"
 #include "como/util/Observable.h"
-#include <comolog.h>
 
 using como::core::AutoLock;
 using como::core::E_NULL_POINTER_EXCEPTION;
@@ -37,8 +36,10 @@ ECode Observable::Constructor()
 ECode Observable::AddObserver(
     /* [in] */ IObserver* o)
 {
+    // Adding nothing is refused the way java refuses it, and it is the
+    // caller's mistake, not an error of this object: it is answered, not
+    // logged.
     if (nullptr == o) {
-        Logger::E("Observable", "The observer must not be null.");
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -92,13 +93,19 @@ ECode Observable::NotifyObservers(
     Array<IInterface*>* arrLocalHeld = nullptr;
     {
         AutoLock lock(this);
-        if (!mChanged) {
+        // What is asked is the question, not the field behind it: Android's
+        // Observable calls hasChanged() here for the same reason, so that a
+        // subclass that answers it its own way is answered that way too. The
+        // lock is the one this object already holds and is reentrant.
+        Boolean changed = false;
+        FAIL_RETURN(HasChanged(changed));
+        if (!changed) {
             return NOERROR;
         }
         FAIL_RETURN(mObs->ToArray(&arrLocalHeld));
         if (nullptr != arrLocalHeld) { arrLocal = *arrLocalHeld; delete arrLocalHeld; }
         // clearChanged()
-        mChanged = false;
+        ClearChanged();
     }
 
     for (Integer i = (Integer)arrLocal.GetLength() - 1; i >= 0; i--) {
