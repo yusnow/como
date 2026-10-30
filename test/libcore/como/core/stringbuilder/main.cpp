@@ -1372,3 +1372,199 @@ TEST(StringBuilderTest, WhatIsAskedForAsRoomIsWhatIsAnswered)
     EXPECT_TRUE(refused == nullptr);
 }
 
+/**
+ * What StringBuilder answers for the operations the Android suite asks about,
+ * one row per question, with the answers of the desktop JDK 17 for the same
+ * rows (see the table below).
+ *
+ * Source: harmony-tests .../java/lang/StringBuilderTest.java (test_insert*,
+ * test_replace*, test_setCharAt, test_delete*, test_indexOf*, test_lastIndexOf*,
+ * test_reverse, test_ensureCapacity, test_trimToSize) and StringBufferTest.java.
+ */
+namespace {
+
+struct SbRow {
+    const char* mOp;
+    const char* mExpected;   // "!" in front of a name means "refused with that"
+};
+
+const SbRow SB_ROWS[] = {
+    { "ins4X",      "abcdX" },
+    { "ins0X",      "Xabcd" },
+    { "ins2X",      "abXcd" },
+    { "ins5X",      "!StringIndexOutOfBounds" },
+    { "ins-1X",     "!StringIndexOutOfBounds" },
+    { "ins2s",      "abZcd" },
+    { "ins4s",      "abcdZ" },
+    { "ins2b",      "abtruecd" },
+    { "ins2i",      "ab-12cd" },
+    { "ins2l",      "ab1234567890123cd" },
+    { "ins2o",      "abnullcd" },
+    { "rep14X",     "aX" },
+    { "rep22X",     "abXcd" },
+    { "rep04X",     "X" },
+    { "rep44X",     "abcdX" },
+    { "rep31X",     "!StringIndexOutOfBounds" },
+    { "set0",       "Zbcd" },
+    { "set3",       "abcZ" },
+    { "set4",       "!StringIndexOutOfBounds" },
+    { "del13",      "ad" },
+    { "del33",      "abcd" },
+    { "del04",      "" },
+    { "del24",      "ab" },
+    { "del31",      "!StringIndexOutOfBounds" },
+    { "delAt2",     "abd" },
+    { "delAt4",     "!StringIndexOutOfBounds" },
+    { "idxA",       "0" },
+    { "idxb0",      "1" },
+    { "idxb2",      "-1" },
+    { "idxb-2",     "1" },
+    { "idxb9",      "-1" },
+    { "lidxb",      "1" },
+    { "lidxb1",     "1" },
+    { "lidxb-1",    "-1" },
+    { "lidxb9",     "1" },
+    { "rev",        "cba" },
+    { "revAstral",  "ba" "\xf0\x9d\x84\x9e" },
+    { "insAstral",  "a" "\xf0\x9d\x84\x9e" "b" },
+    { "cap4",       "4" },
+    { "cap0",       "0" },
+    { "ens20",      "true" },
+    { "ens-1",      "16" },
+    { "trim",       "true" },
+};
+
+/** Runs one row against a builder of its own and reports what it answered. */
+void RunSbRow(const char* op, String& out, Boolean& refused)
+{
+    AutoPtr<IStringBuilder> sb;
+    CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
+    ASSERT_TRUE(sb != nullptr);
+    const String START("abcd");
+    String text = String(op);
+    refused = false;
+    Integer index = -1;
+
+    if (text.Equals(String("rev"))) {
+        ASSERT_EQ(NOERROR, sb->Append(String("abc")));
+        ASSERT_EQ(NOERROR, sb->Reverse());
+        ASSERT_EQ(NOERROR, sb->ToString(out));
+        return;
+    }
+    if (text.Equals(String("revAstral"))) {
+        ASSERT_EQ(NOERROR, sb->Append(String("\xf0\x9d\x84\x9e") + String("ab")));
+        ASSERT_EQ(NOERROR, sb->Reverse());
+        ASSERT_EQ(NOERROR, sb->ToString(out));
+        return;
+    }
+    if (text.Equals(String("insAstral"))) {
+        ASSERT_EQ(NOERROR, sb->Append(String("ab")));
+        ASSERT_EQ(NOERROR, sb->Insert(1, String("\xf0\x9d\x84\x9e")));
+        ASSERT_EQ(NOERROR, sb->ToString(out));
+        return;
+    }
+    if (text.Equals(String("cap4")) || text.Equals(String("cap0"))) {
+        Integer capacity = 0;
+        AutoPtr<IStringBuilder> fresh;
+        CStringBuilder::New(text.Equals(String("cap4")) ? 4 : 0, IID_IStringBuilder,
+                            (IInterface**)&fresh);
+        ASSERT_EQ(NOERROR, fresh->GetCapacity(capacity));
+        out = String::Format("%d", capacity);
+        return;
+    }
+    if (text.Equals(String("ens20"))) {
+        ASSERT_EQ(NOERROR, sb->EnsureCapacity(20));
+        Integer capacity = 0;
+        ASSERT_EQ(NOERROR, sb->GetCapacity(capacity));
+        out = (capacity >= 20) ? String("true") : String("false");
+        return;
+    }
+    if (text.Equals(String("ens-1"))) {
+        ASSERT_EQ(NOERROR, sb->EnsureCapacity(-1));
+        Integer capacity = 0;
+        ASSERT_EQ(NOERROR, sb->GetCapacity(capacity));
+        out = String::Format("%d", capacity);
+        return;
+    }
+    if (text.Equals(String("trim"))) {
+        ASSERT_EQ(NOERROR, sb->Append(START));
+        ASSERT_EQ(NOERROR, sb->TrimToSize());
+        Integer capacity = 0;
+        ASSERT_EQ(NOERROR, sb->GetCapacity(capacity));
+        out = (capacity >= 4) ? String("true") : String("false");
+        return;
+    }
+
+    ASSERT_EQ(NOERROR, sb->Append(START));
+    ECode ec = NOERROR;
+    if (text.Equals(String("ins4X")))      { ec = sb->Insert(4, String("X")); }
+    else if (text.Equals(String("ins0X"))) { ec = sb->Insert(0, String("X")); }
+    else if (text.Equals(String("ins2X"))) { ec = sb->Insert(2, String("X")); }
+    else if (text.Equals(String("ins5X"))) { ec = sb->Insert(5, String("X")); }
+    else if (text.Equals(String("ins-1X"))){ ec = sb->Insert(-1, String("X")); }
+    else if (text.Equals(String("ins2s"))) { ec = sb->Insert(2, (Char)'Z'); }
+    else if (text.Equals(String("ins4s"))) { ec = sb->Insert(4, (Char)'Z'); }
+    else if (text.Equals(String("ins2b"))) { ec = sb->Insert(2, true); }
+    else if (text.Equals(String("ins2i"))) { ec = sb->Insert(2, -12); }
+    else if (text.Equals(String("ins2l"))) { ec = sb->Insert(2, (Long)1234567890123LL); }
+    else if (text.Equals(String("ins2o"))) { ec = sb->Insert(2, (IInterface*)nullptr); }
+    else if (text.Equals(String("rep14X"))){ ec = sb->Replace(1, 4, String("X")); }
+    else if (text.Equals(String("rep22X"))){ ec = sb->Replace(2, 2, String("X")); }
+    else if (text.Equals(String("rep04X"))){ ec = sb->Replace(0, 4, String("X")); }
+    else if (text.Equals(String("rep44X"))){ ec = sb->Replace(4, 4, String("X")); }
+    else if (text.Equals(String("rep31X"))){ ec = sb->Replace(3, 1, String("X")); }
+    else if (text.Equals(String("set0")))  { ec = sb->SetCharAt(0, 'Z'); }
+    else if (text.Equals(String("set3")))  { ec = sb->SetCharAt(3, 'Z'); }
+    else if (text.Equals(String("set4")))  { ec = sb->SetCharAt(4, 'Z'); }
+    else if (text.Equals(String("del13"))) { ec = sb->Delete(1, 3); }
+    else if (text.Equals(String("del33"))) { ec = sb->Delete(3, 3); }
+    else if (text.Equals(String("del04"))) { ec = sb->Delete(0, 4); }
+    else if (text.Equals(String("del24"))) { ec = sb->Delete(2, 4); }
+    else if (text.Equals(String("del31"))) { ec = sb->Delete(3, 1); }
+    else if (text.Equals(String("delAt2"))){ ec = sb->DeleteCharAt(2); }
+    else if (text.Equals(String("delAt4"))){ ec = sb->DeleteCharAt(4); }
+    else if (text.Equals(String("idxA")))  { ec = sb->IndexOf(String("a"), index); }
+    else if (text.Equals(String("idxb0"))) { ec = sb->IndexOf(String("b"), 0, index); }
+    else if (text.Equals(String("idxb2"))) { ec = sb->IndexOf(String("b"), 2, index); }
+    else if (text.Equals(String("idxb-2"))){ ec = sb->IndexOf(String("b"), -2, index); }
+    else if (text.Equals(String("idxb9"))) { ec = sb->IndexOf(String("b"), 9, index); }
+    else if (text.Equals(String("lidxb"))) { ec = sb->LastIndexOf(String("b"), index); }
+    else if (text.Equals(String("lidxb1"))){ ec = sb->LastIndexOf(String("b"), 1, index); }
+    else if (text.Equals(String("lidxb-1"))){ ec = sb->LastIndexOf(String("b"), -1, index); }
+    else if (text.Equals(String("lidxb9"))){ ec = sb->LastIndexOf(String("b"), 9, index); }
+    else {
+        ADD_FAILURE() << "no row for " << op;
+        return;
+    }
+
+    if (FAILED(ec)) {
+        refused = true;
+        EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec) << op;
+        return;
+    }
+    if (index >= 0 || text.StartsWith(String("idx")) || text.StartsWith(String("lidx"))) {
+        out = String::Format("%d", index);
+    } else {
+        ASSERT_EQ(NOERROR, sb->ToString(out));
+    }
+}
+
+} // anonymous namespace
+
+TEST(StringBuilderTest, WhatJavaAnswersForEachOfTheseOperations)
+{
+    for (const SbRow& row : SB_ROWS) {
+        SCOPED_TRACE(row.mOp);
+        String got;
+        Boolean refused = false;
+        RunSbRow(row.mOp, got, refused);
+        std::string expected(row.mExpected);
+        if (!expected.empty() && expected[0] == '!') {
+            EXPECT_TRUE(refused) << "expected a refusal";
+            continue;
+        }
+        EXPECT_FALSE(refused);
+        EXPECT_STREQ(row.mExpected, got.string());
+    }
+}
+
