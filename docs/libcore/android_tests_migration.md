@@ -7238,7 +7238,7 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
-**2026-10-30（B150：结尾半截字符被读者悄悄丢掉，`testInputStreamReader` 7 → 8 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3596 例**（上一次 3594，**+2**：`testCharsetCoder` 20 例与 `testInputStreamReader` 8 例各加一）。`DecodeLoop` 的早退只在「不是输入末尾」时生效，`endOfInput` 时照样问 ICU，让它把上一次收下的半截交成畸形、由 REPLACE 写成 U+FFFD。判据`AHalfCharAtTheEndIsReplaced`（`abc` + `e4 b8` 必须读出 `abc\uFFFD`），改前只读出 3 个字符。
+**2026-10-30（B150：结尾半截字符被读者悄悄丢掉，`testInputStreamReader` 7 → 8 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3595 例**（上一次 3594，**+1**：`testInputStreamReader` 7 → 8）。`DecodeLoop` 的早退只在「不是输入末尾」时生效，`endOfInput` 时照样问 ICU，让它把上一次收下的半截交成畸形、由 REPLACE 写成 U+FFFD。判据 `AHalfCharAtTheEndIsReplaced`（`abc` + `e4 b8` 必须读出 `abc\uFFFD`），改前只读出 3 个字符。`testCharsetCoder` 也从 19 加到 20，那一条算在 B149 那一行。
 
 **2026-10-30（B149：结尾的半截字符被当成「等着」，`testCharsetCoder` 19 → 20 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3594 例**（上一次 3593，**+1**）。`endOfInput` 从基类传进 `DecodeLoop`、ICU 按 `flush` 收下，`U_TRUNCATED_CHAR_FOUND` 答畸形；`ShouldCodecThrow` 一并改成「四种结果都不抛」，否则「输入结束」那一趟会把畸形字节当异常抛出来。判据 `WhatAResultSaysAboutItself`（CoderResult 的十个问题一次问完，含结尾半截三字节答 `MALFORMED[2]`）。
 
