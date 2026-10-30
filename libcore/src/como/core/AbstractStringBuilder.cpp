@@ -724,8 +724,12 @@ ECode AbstractStringBuilder::SubSequence(
     /* [in] */ Integer end,
     /* [out] */ AutoPtr<ICharSequence>& subcsq)
 {
+    // A range that is not inside the text is refused, the way java's
+    // subSequence refuses it: the answer of the substring is the answer of
+    // this call, and answering an empty sequence instead would say that the
+    // tail is there and holds nothing.
     String str;
-    Substring(start, end, str);
+    FAIL_RETURN(Substring(start, end, str));
     subcsq = nullptr;
     return CString::New(str, IID_ICharSequence, (IInterface**)&subcsq);
 }

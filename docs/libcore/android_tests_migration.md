@@ -7245,6 +7245,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（`AbstractStringBuilder::SubSequence`：越界被当成空，`testStringBuilder` 27 → 27 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3590 例**（上一次 3589，**+1**）。修掉 **B146**：`SubSequence` 丢掉 `Substring` 的回答，`start > end`、负起点、终点越过文本都答「空序列」而不是 `StringIndexOutOfBoundsException`（`CString` 那一份本来就是对的，是「自己人不一致」）。判据 `ASubSequenceIsTheTailThatWasAskedForOrIsRefused`（三段正常 + 三种空区间 + 四种越界），改前同一条四行红。
+
 **2026-10-30（`CharsetEncoder::CanEncode` 那一处，`testCharsetCoder` 17 → 18 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3589 例**（上一次 3588，**+1**）。修掉 **B145**：私有 `CanEncode` 把「编码进行中」的错误码当布尔用，`canEncode` 因此答「能」；空指针序列也不判空。真值取 Android 的 ojluni（JDK 17 的 `canEncode` 在任何状态都答 true，与 Android 不同）。判据与变异见 §6.110。
 
 **2026-10-30（`testCharsetCoder` 的后半：各字符集自己的样例，13 → 17 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3588 例**（上一次 3584，**+4**）。四个用例搬的是 harmony 那些具体子类交出的样例：UTF-8 的西里尔+CJK 样例（编码与解码两个方向）、同一个样例前面加 `0xD8` 的畸形样例（REPORT/IGNORE/REPLACE 三答）、ISO-8859-1 与 US-ASCII 的**全 256 个字节**、四个 UTF-16 的往返。顺带测出一处没修的缺口（**B144**：基本平面以外的字符在 ICU 这一层被截成 16 位，编解码都不对，且不报错），改法与判据写在 known-issues，用例先撤下来、不把缺陷锁进断言。

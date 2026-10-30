@@ -1269,4 +1269,60 @@ TEST(StringBuilderTest, ASearchOverTheTextGoesPastANulInIt)
     EXPECT_EQ(-1, at) << "the NUL is part of what is looked for";
 }
 
+/**
+ * java.lang.AbstractStringBuilder.subSequence(start, end) is substring(start, end)
+ * with the answer boxed: a range of no characters is an empty sequence wherever
+ * it stands (the end of the text included), and a range that is not inside the
+ * text is refused with StringIndexOutOfBoundsException - it is not answered with
+ * an empty sequence.
+ *
+ * Source: harmony-tests .../java/lang/StringBuilderTest.java (test_subSequence)
+ * and StringBufferTest.java, asked of the builder both use.
+ */
+TEST(StringBuilderTest, ASubSequenceIsTheTailThatWasAskedForOrIsRefused)
+{
+    AutoPtr<IStringBuilder> sb = NewStringBuilder();
+    ASSERT_TRUE(sb != nullptr);
+    ASSERT_EQ(NOERROR, sb->Append(String("abcd")));
+
+    struct Range {
+        Integer mStart;
+        Integer mEnd;
+        Integer mExpected;
+        const char* mText;
+    };
+    static const Range RANGES[] = {
+        { 1, 3, NOERROR, "bc" },
+        { 0, 4, NOERROR, "abcd" },
+        { 0, 0, NOERROR, "" },
+        { 4, 4, NOERROR, "" },
+        { 2, 2, NOERROR, "" },
+        // Out of the text, in each of the three ways.
+        { 2, 1, E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, "" },
+        { -1, 2, E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, "" },
+        { 0, 5, E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, "" },
+        { 5, 5, E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, "" },
+    };
+
+    for (const Range& range : RANGES) {
+        SCOPED_TRACE(std::to_string(range.mStart) + ".." + std::to_string(range.mEnd));
+        AutoPtr<ICharSequence> sub;
+        ECode ec = sb->SubSequence(range.mStart, range.mEnd, sub);
+        EXPECT_EQ(range.mExpected, ec);
+        if (FAILED(ec)) {
+            // A refused range answers nothing rather than an empty sequence.
+            EXPECT_TRUE(sub == nullptr);
+            continue;
+        }
+        ASSERT_TRUE(sub != nullptr);
+        String text;
+        ASSERT_EQ(NOERROR, sub->ToString(text));
+        EXPECT_STREQ(range.mText, text.string());
+    }
+
+    // Asking for a tail does not change the builder.
+    String whole;
+    ASSERT_EQ(NOERROR, sb->ToString(whole));
+    EXPECT_STREQ("abcd", whole.string());
+}
 
