@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（B154 只读结果缓冲、B155 PrintStream 的空数组；`testCharsetCoder` 21 → 23、`testPrintStream` 21 → 22）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3604 例**（上一次 3603，**+1**；另两例在上一批里）。B154：`AsReadOnlyBuffer()` 当结果交进 `Decode`/`Encode`/两个 `Flush` 时本库答 `NOERROR` 而东西一个没落地，四处先问 `IsReadOnly` 并答 `E_READ_ONLY_BUFFER_EXCEPTION`。B155：`PrintStream::Print(Array<Char>)` 与 `Write(Array<Byte>)` 把空数组当成「什么也不写的空文本」答 `NOERROR`（java 是 NPE），`Println(Array<Char>)` 还丢掉 `Print` 的回答照写换行。另记 **B156**（格式错被 Formatter 留在 `mLastException` 里而不是抛出去，`PrintStream::Format` 因此答 NOERROR）为已定位未修。
+
 **2026-10-30（B154：只读结果缓冲被当成写进去了；另加 Writer 的增补平面端到端，`testCharsetCoder` 21 → 23、`testOutputStreamWriter` 14 → 15）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3603 例**（上一次 3600，**+3**）；aubsan 树 `testCharsetCoder` **23/23**、零报告。修掉 **B154**：`AsReadOnlyBuffer()` 交出来的缓冲当结果交进 `Decode`/`Encode`/两个 `Flush` 时，本库答 `NOERROR` 而一个字节也没落地（java 是 `ReadOnlyBufferException`），四处入口先问 `IsReadOnly` 并答 `E_READ_ONLY_BUFFER_EXCEPTION`。另补 `OutputStreamWriter` 的增补平面端到端（String 里一个码点、逐字符 `Write(Integer)`、连写八次）。
 
 **2026-10-30（`ArrayDeque` 的空、拒绝与两端走法，`testArrayDeque` 15 → 16 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3600 例**（上一次 3599，**+1**）。把 harmony`ArrayDequeTest` 里那些**脚本表问不到**的（空队列上四个「看一眼」答没有、五个「拿一个」答`NoSuchElementException`；五种放进去的方式都拒 null；`contains(null)` 答假；两个走法各从一端走；`removeFirstOccurrence`/`removeLastOccurrence` 的按值删与答「没删掉」）逐条对照 JDK 17，**一处也没差**。

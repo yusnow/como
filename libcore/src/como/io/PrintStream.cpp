@@ -205,17 +205,20 @@ ECode PrintStream::Write(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = mOut->Write(byte);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         if ((byte == '\n') && mAutoFlush) {
             ec = mOut->Flush();
-            if (FAILED(ec))
+            if (FAILED(ec)) {
                 goto ERROR;
+            }
         }
         return NOERROR;
     }
@@ -235,17 +238,26 @@ ECode PrintStream::Write(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
+
+        // An array that is not there is refused, the way java refuses it: an
+        // array of no bytes is a different thing and is written as nothing.
+        if (buffer.IsNull()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
 
         ec = mOut->Write(buffer, offset, size);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         if (mAutoFlush) {
             ec = mOut->Flush();
-            if (FAILED(ec))
+            if (FAILED(ec)) {
                 goto ERROR;
+            }
         }
         return NOERROR;
     }
@@ -262,12 +274,14 @@ ECode PrintStream::Flush()
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = mOut->Flush();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         return NOERROR;
     }
@@ -291,8 +305,9 @@ ECode PrintStream::Close()
         AutoPtr<IWriter> textOut = mTextOut;
         mTextOut = nullptr;
         ec = textOut->Flush();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
     }
 
     if (nullptr != mOut) {
@@ -340,21 +355,25 @@ ECode PrintStream::WriteString(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<IWriter> textOut;
         ec = GetTextOut(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = textOut->Write(s);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = HandOver(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         return NOERROR;
     }
@@ -374,21 +393,25 @@ ECode PrintStream::WriteChars(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<IWriter> textOut;
         ec = GetTextOut(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = textOut->Write(buffer, offset, size);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = HandOver(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         return NOERROR;
     }
@@ -406,21 +429,24 @@ ECode PrintStream::WriteChar(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<IWriter> textOut;
         ec = GetTextOut(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = textOut->Write(c);
         if (FAILED(ec))
             goto ERROR;
 
         ec = HandOver(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         return NOERROR;
     }
@@ -437,21 +463,25 @@ void PrintStream::NewLine()
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<IWriter> textOut;
         ec = GetTextOut(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = textOut->Write(mLineSeparator);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         ec = HandOver(textOut);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         return;
     }
@@ -499,6 +529,9 @@ ECode PrintStream::Print(
 ECode PrintStream::Print(
     /* [in] */ const Array<Char>& s)
 {
+    if (s.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return WriteChars(s, 0, s.GetLength());
 }
 
@@ -578,7 +611,9 @@ ECode PrintStream::Println(
     /* [in] */ const Array<Char>& s)
 {
     AutoLock lock(this);
-    Print(s);
+    // What Print answers is what this answers: a refused text does not end in
+    // a newline on its own.
+    FAIL_RETURN(Print(s));
     Println();
     return NOERROR;
 }
@@ -626,8 +661,9 @@ ECode PrintStream::Format(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<ILocale> l;
         if ((nullptr == mFormatter) || (mFormatter->GetLocale(l), l != Locale::GetDefault())) {
@@ -637,14 +673,20 @@ ECode PrintStream::Format(
             FAIL_RETURN(CFormatter::New(static_cast<IAppendable*>(this), IID_IFormatter,
                                         (IInterface**)&mFormatter));
         }
+        // A format that does not fit its arguments is an error of the caller
+        // and is answered as one - java lets the format exception out of
+        // format() rather than counting it as trouble. What the writing itself
+        // fails at has already been counted by Append, which answers NOERROR.
         ec = mFormatter->Format(Locale::GetDefault(), format, args);
-        if (FAILED(ec))
-            goto ERROR;
+        if (FAILED(ec)) {
+            return ec;
+        }
 
         if (mAutoFlush) {
             ec = mOut->Flush();
-            if (FAILED(ec))
+            if (FAILED(ec)) {
                 goto ERROR;
+            }
         }
         return NOERROR;
     }
@@ -664,8 +706,9 @@ ECode PrintStream::Format(
         AutoLock lock(this);
 
         ec = EnsureOpen();
-        if (FAILED(ec))
+        if (FAILED(ec)) {
             goto ERROR;
+        }
 
         AutoPtr<ILocale> fl;
         if ((nullptr == mFormatter) || (mFormatter->GetLocale(fl), fl != l)) {
@@ -674,13 +717,15 @@ ECode PrintStream::Format(
                                         (IInterface**)&mFormatter));
         }
         ec = mFormatter->Format(l, format, args);
-        if (FAILED(ec))
-            goto ERROR;
+        if (FAILED(ec)) {
+            return ec;
+        }
 
         if (mAutoFlush) {
             ec = mOut->Flush();
-            if (FAILED(ec))
+            if (FAILED(ec)) {
                 goto ERROR;
+            }
         }
         return NOERROR;
     }
