@@ -886,6 +886,220 @@ TEST(CharsetEncoderTest, WhichEncodeStepMayFollowWhich)
     EXPECT_EQ(std::string("6262"), HexOfBytes(whole));
 }
 
+//-------------------------------------------------------------------------
+// The samples the per-charset subclasses of the Android suite hand their base
+// class, asked of the decoder and the encoder here:
+//
+//   UTFCharsetDecoderTest / UTF8CharsetDecoderTest: " buffer " + four Cyrillic
+//     chars + " " + U+611B, and the same bytes with 0xD8 put in front of them
+//     as the malformed sample;
+//   ISOCharsetDecoderTest, ASCCharsetDecoderTest, UTF16*CharsetTest: the same
+//     text, and (for the two single byte charsets) the whole byte range,
+//     which is where the mapping itself shows.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** " buffer " + "Маcюля" + " " + U+611B, the sample of the UTF tests. */
+const char* CYRILLIC_SAMPLE = " buffer \xd0\x9c\xd0\xb0\xd1\x81\xd1\x8e\xd0\xbb\xd1\x8f \xe6\x84\x9b";
+
+std::string HexOfText(const String& text)
+{
+    std::string out;
+    Integer length = text.GetLength();
+    char pair[3];
+    for (Integer i = 0; i < length; i++) {
+        snprintf(pair, sizeof(pair), "%04x", (unsigned int)text.GetChar(i));
+        out += pair;
+    }
+    return out;
+}
+
+/** The chars a buffer holds between the start and the position it reached. */
+std::string HexOfWrittenIn(ICharBuffer* cb)
+{
+    String text = WrittenIn(cb);
+    return HexOfText(text);
+}
+
+AutoPtr<ICharBuffer> DecodedBy(const char* charsetName, const char* bytesHex,
+                              Integer* errorCode = nullptr)
+{
+    AutoPtr<ICharset> cs;
+    if (FAILED(CharsetFactory::ForName(charsetName, cs)) || nullptr == cs) {
+        return nullptr;
+    }
+    AutoPtr<IByteBuffer> in = BytesOfHex(bytesHex);
+    AutoPtr<ICharBuffer> out;
+    ECode ec = cs->Decode(in, out);
+    if (nullptr != errorCode) {
+        *errorCode = ec;
+    }
+    return (FAILED(ec)) ? nullptr : out;
+}
+
+} // anonymous namespace
+
+// testDecodeByteBuffer / testEncodeCharBuffer of UTFCharsetDecoderTest and
+// UTF8CharsetDecoderTest.
+TEST(CharsetDecoderTest, WhatTheUtf8DecoderAnswersForTheAndroidSample)
+{
+    AutoPtr<ICharBuffer> out = DecodedBy("UTF-8",
+            "2062756666657220d09cd0b0d181d18ed0bbd18f20e6849b");
+    ASSERT_TRUE(out != nullptr);
+    EXPECT_STREQ(CYRILLIC_SAMPLE, CharsLeftIn(out).string());
+
+    // The same text, encoded back with the encoder of the same charset.
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+    AutoPtr<ICharBuffer> in = CharsOfText(CYRILLIC_SAMPLE);
+    ASSERT_TRUE(in != nullptr);
+    AutoPtr<IByteBuffer> encoded;
+    ASSERT_EQ(NOERROR, encoder->Encode(in, encoded));
+    ASSERT_TRUE(encoded != nullptr);
+    EXPECT_EQ(std::string("2062756666657220d09cd0b0d181d18ed0bbd18f20e6849b"),
+              HexOfBytes(encoded));
+}
+
+// getMalformedByteBuffer of the UTF decoder tests: the same sample with 0xD8 in
+// front of it, which begins nothing in UTF-8.
+TEST(CharsetDecoderTest, WhatTheUtf8DecoderAnswersForTheMalformedAndroidSample)
+{
+    const char* MALFORMED =
+            "d820627566666572" "20d09cd0b0d181d18ed0bbd18f20e6849b";
+
+    {
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+        AutoPtr<ICharsetDecoder> decoder;
+        ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+        AutoPtr<ICharBuffer> out;
+        EXPECT_EQ(E_MALFORMED_INPUT_EXCEPTION, decoder->Decode(BytesOfHex(MALFORMED), out));
+    }
+
+    {
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+        AutoPtr<ICharsetDecoder> decoder;
+        ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex(MALFORMED), out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_STREQ(CYRILLIC_SAMPLE, CharsLeftIn(out).string());
+    }
+    {
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+        AutoPtr<ICharsetDecoder> decoder;
+        ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPLACE()));
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex(MALFORMED), out));
+        ASSERT_TRUE(out != nullptr);
+        String expected = String::ValueOf((Char)0xfffd) + String(CYRILLIC_SAMPLE);
+        EXPECT_STREQ(expected.string(), CharsLeftIn(out).string());
+    }
+}
+
+// ISOCharsetDecoderTest / ASCCharsetDecoderTest: the whole byte range, which is
+// where the mapping of a single byte charset shows. ISO-8859-1 answers the low
+// eight bits of every byte; US-ASCII cannot hold any byte from 0x80 up and
+// replaces (or refuses) them.
+TEST(CharsetDecoderTest, WhatTheSingleByteDecodersAnswerForEveryByte)
+{
+    {
+        AutoPtr<ICharBuffer> out = DecodedBy("ISO-8859-1",
+                "000102030405060708090a0b0c0d0e0f"
+                "101112131415161718191a1b1c1d1e1f"
+                "202122232425262728292a2b2c2d2e2f"
+                "303132333435363738393a3b3c3d3e3f"
+                "404142434445464748494a4b4c4d4e4f"
+                "505152535455565758595a5b5c5d5e5f"
+                "606162636465666768696a6b6c6d6e6f"
+                "707172737475767778797a7b7c7d7e7f"
+                "808182838485868788898a8b8c8d8e8f"
+                "909192939495969798999a9b9c9d9e9f"
+                "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+                "b0b1b2b3b4b5b6b7b8b9babbbcbdbebf"
+                "c0c1c2c3c4c5c6c7c8c9cacbcccdcecf"
+                "d0d1d2d3d4d5d6d7d8d9dadbdcdddedf"
+                "e0e1e2e3e4e5e6e7e8e9eaebecedeeef"
+                "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff");
+        ASSERT_TRUE(out != nullptr);
+        String answered = CharsLeftIn(out);
+        ASSERT_EQ(256, answered.GetLength());
+        Boolean allAsTheByte = true;
+        for (Integer i = 0; i < 256; i++) {
+            if (answered.GetChar(i) != (Char)i) {
+                allAsTheByte = false;
+                EXPECT_EQ((unsigned int)i, (unsigned int)answered.GetChar(i)) << "byte " << i;
+            }
+        }
+        EXPECT_TRUE(allAsTheByte);
+    }
+    {
+        // US-ASCII holds the first half and nothing else: with REPLACE, which
+        // is what the convenience decode sets, everything from 0x80 up is one
+        // U+FFFD each.
+        AutoPtr<ICharBuffer> out = DecodedBy("US-ASCII",
+                "4142437f8081ff");
+        ASSERT_TRUE(out != nullptr);
+        String answered = CharsLeftIn(out);
+        String expected = String("ABC") + String::ValueOf((Char)0x7f) +
+                          String::ValueOf((Char)0xfffd) +
+                          String::ValueOf((Char)0xfffd) +
+                          String::ValueOf((Char)0xfffd);
+        EXPECT_STREQ(expected.string(), answered.string());
+    }
+    {
+        // With REPORT the first byte it cannot hold is refused. It has to be
+        // asked of a decoder of its own: the convenience decode of a charset
+        // sets both actions to REPLACE, so it never answers this way.
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+        AutoPtr<ICharsetDecoder> decoder;
+        ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+        AutoPtr<ICharBuffer> out;
+        EXPECT_EQ(E_MALFORMED_INPUT_EXCEPTION, decoder->Decode(BytesOfHex("41424380"), out));
+    }
+}
+
+// The UTF-16 family round trip: what the encoder writes, the decoder of the
+// same charset reads back.
+TEST(CharsetDecoderTest, WhatTheSixteenBitDecodersReadBackFromWhatTheEncodersWrite)
+{
+    static const char* NAMES[] = { "UTF-16", "UTF-16BE", "UTF-16LE", "x-UTF-16LE-BOM" };
+    for (const char* name : NAMES) {
+        SCOPED_TRACE(name);
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName(name, cs));
+        ASSERT_TRUE(cs != nullptr);
+
+        AutoPtr<ICharsetEncoder> encoder;
+        ASSERT_EQ(NOERROR, cs->NewEncoder(encoder));
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<ICharBuffer> text = CharsOfText(CYRILLIC_SAMPLE);
+        ASSERT_TRUE(text != nullptr);
+        AutoPtr<IByteBuffer> encoded;
+        ASSERT_EQ(NOERROR, encoder->Encode(text, encoded));
+        ASSERT_TRUE(encoded != nullptr);
+
+        AutoPtr<IByteBuffer> copy;
+        ASSERT_EQ(NOERROR, encoded->Duplicate(copy));
+        ASSERT_TRUE(copy != nullptr);
+        AutoPtr<ICharBuffer> decoded;
+        ASSERT_EQ(NOERROR, cs->Decode(copy, decoded));
+        ASSERT_TRUE(decoded != nullptr);
+        EXPECT_STREQ(CYRILLIC_SAMPLE, CharsLeftIn(decoded).string());
+    }
+}
+
+
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

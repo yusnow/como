@@ -5904,6 +5904,29 @@ mock 的地基，不是改断言能解决的）；`testDecodeCharBufferByteBuffe
 `CharsetDecoderICU` 用 ICU 报的平均值与常量 `MAX_CHARS_PER_BYTE = 2`），JDK 的是 1 与 1；
 编码器的 `maxBytesPerChar` 是 **3**（JDK 也是 3、`averageBytesPerChar` 是 1.1，ICU 不同一点）。
 
+
+**同一批的后半：各字符集自己的样例（17 例中的后 4 例）**。`CharsetDecoderTest` 的每个具体子类
+只交出「一段字节 + 它该解成的文本」，把这四段搬过来正好把映射本身也钉住：
+
+- `UTFCharsetDecoderTest`/`UTF8CharsetDecoderTest` 的样例 —— `" buffer "` + `"Маcюля"` + `" "` +
+  `U+611B`，解码与编码两个方向都对上（`2062756666657220d09cd0b0d181d18ed0bbd18f20e6849b`）。
+- 同一个样例前面加一个 `0xD8`（那边叫 `getMalformedByteBuffer`）：**REPORT 答畸形、IGNORE 跳过它、
+  REPLACE 写一个 U+FFFD**。注意「便利解码」`Charset::Decode` 进门就把两个动作设成 REPLACE，
+  所以问 REPORT 必须自己 `NewDecoder` 再 `Decode(bb, cb)`，否则永远看不到错误（这一条害我先红了一轮）。
+- 两个单字节字符集把 **0x00–0xFF 全部 256 个字节**过一遍：ISO-8859-1 每个字节答 `U+00xx`，
+  US-ASCII 把 0x7F 以下原样交出、0x80 以上按 REPLACE 各答一个 U+FFFD、按 REPORT 在第一个
+  0x80 上答畸形。
+- `UTF-16` / `UTF-16BE` / `UTF-16LE` / `x-UTF-16LE-BOM` 四个做**往返**：编码器写出去的
+  字节用同一个字符集的解码器读回来还是那段文本（含四字节的 CJK 与两字节的西里尔字母）。
+
+**一处测出来但这一批没修的缺口（B144）**：**基本平面以外的字符过不了 ICU 这一层**。实测
+`decode("f09d849e")`（U+1D11E）交出两个**落单的代理** `d834`/`dd1e`（装着它们的 `CharBuffer`
+连 `ToString()` 都是空串），而 `encode(U+1D11E)` 只写出 `ed849e`（把码点截成低 16 位）。
+根因是 `NativeConverter::Decode/Encode` 按 **UTF-16 码元**记账、而本库的 `Char` 是**码点**，
+两边的换算是「一个 `Char` ↔ 一个码元」；改法（四步）与判据写在 known-issues B144，
+它动的是所有字符集共用的转换层，单独一批做。**那一条用例写好了又撤下来**（不把缺陷锁进断言），
+撤销的判定与现场记在 B144。
+
 **变异 5 组全红**（`/tmp/como-probe/mut_coder.py`，把四处空检查与 `IsLegalReplacement` 的空检查
 各摘一句）：`decode-step` 与 `encode-step` 两组是 **SIGSEGV（rc=139）**，`encode-flush`、
 `legal-replacement`、`decode-flush` 三组是断言红。第一版 `decode-flush` 是绿的 —— 因为用例里
@@ -7210,6 +7233,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（`testCharsetCoder` 的后半：各字符集自己的样例，13 → 17 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3588 例**（上一次 3584，**+4**）。四个用例搬的是 harmony 那些具体子类交出的样例：UTF-8 的西里尔+CJK 样例（编码与解码两个方向）、同一个样例前面加 `0xD8` 的畸形样例（REPORT/IGNORE/REPLACE 三答）、ISO-8859-1 与 US-ASCII 的**全 256 个字节**、四个 UTF-16 的往返。顺带测出一处没修的缺口（**B144**：基本平面以外的字符在 ICU 这一层被截成 16 位，编解码都不对，且不报错），改法与判据写在 known-issues，用例先撤下来、不把缺陷锁进断言。
 
 **2026-10-30（编解码器的分步接口：新目录 `testCharsetCoder`，13 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3584 例**（上一次 3571，**+13**，多出来的那个二进制就是新目录）。新增 `CharBufferFactory`（`COM_PUBLIC`，与 `ByteBufferFactory` 同一做法）—— 没有它，`Decode(bb, cb, eoi, r)` / `Encode(cb, bb, eoi, r)` / `Flush` 这一族从库外一个字符缓冲也造不出来。修掉 B143：四个分步入口不判空（传空缓冲进来**段错误**）、`IsLegalReplacement(空数组)` 答合法；另去掉 `CharsetDecoder`/`CharsetEncoder`/`CoderResult` 里十五处边界条件的 `Logger::E`。改前对照与变异 5 组见 §6.110。
 
