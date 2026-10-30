@@ -7245,6 +7245,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（`StringBuilder` 的容量：问的没人理，`testStringBuilder` 27 → 28 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3591 例**（上一次 3590，**+1**）。修掉 **B147**：两个 coclass 的带容量构造器一律按 16 开、把调用方给的数丢掉（`new StringBuilder(1000).capacity()` 答 16），负数也不拒。判据 `WhatIsAskedForAsRoomIsWhatIsAnswered`（0/5/1000 三档都要答回原数、文本仍空且还能长、负数答 `E_NEGATIVE_ARRAY_SIZE_EXCEPTION`），改前三档都答 16。
+
 **2026-10-30（`AbstractStringBuilder::SubSequence`：越界被当成空，`testStringBuilder` 27 → 27 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3590 例**（上一次 3589，**+1**）。修掉 **B146**：`SubSequence` 丢掉 `Substring` 的回答，`start > end`、负起点、终点越过文本都答「空序列」而不是 `StringIndexOutOfBoundsException`（`CString` 那一份本来就是对的，是「自己人不一致」）。判据 `ASubSequenceIsTheTailThatWasAskedForOrIsRefused`（三段正常 + 三种空区间 + 四种越界），改前同一条四行红。
 
 **2026-10-30（`CharsetEncoder::CanEncode` 那一处，`testCharsetCoder` 17 → 18 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3589 例**（上一次 3588，**+1**）。修掉 **B145**：私有 `CanEncode` 把「编码进行中」的错误码当布尔用，`canEncode` 因此答「能」；空指针序列也不判空。真值取 Android 的 ojluni（JDK 17 的 `canEncode` 在任何状态都答 true，与 Android 不同）。判据与变异见 §6.110。

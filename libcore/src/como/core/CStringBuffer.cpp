@@ -34,7 +34,13 @@ ECode CStringBuffer::Constructor()
 ECode CStringBuffer::Constructor(
     /* [in] */ Integer capacity)
 {
-    return AbstractStringBuilder::Constructor(16);
+    // The room that was asked for is the room that is answered: java's
+    // capacity() gives back the number that was handed to the constructor,
+    // and a negative one is refused the way an array of that many chars is.
+    if (capacity < 0) {
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
+    }
+    return AbstractStringBuilder::Constructor(capacity);
 }
 
 ECode CStringBuffer::Constructor(

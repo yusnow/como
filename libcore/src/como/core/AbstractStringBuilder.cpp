@@ -35,7 +35,11 @@ AbstractStringBuilder::~AbstractStringBuilder()
 ECode AbstractStringBuilder::Constructor(
     /* [in] */ Integer capacity)
 {
-    mValue = (char*)malloc(capacity);
+    // A capacity of no characters is a capacity java answers for
+    // (new StringBuilder(0).capacity() is 0), and there is no buffer that
+    // holds nothing to be had: one byte is taken for it, and the capacity
+    // that is answered stays the one that was asked for.
+    mValue = (char*)malloc(capacity > 0 ? capacity : 1);
     if (nullptr == mValue) {
         Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
         return E_OUT_OF_MEMORY_ERROR;
@@ -113,7 +117,10 @@ ECode AbstractStringBuilder::TrimToSize()
 {
     if (mByteCount < mCapacity) {
         char* oldValue = mValue;
-        mValue = (char*)malloc(mByteCount);
+        // Trimming a builder that holds nothing leaves a builder that holds
+        // nothing: there is no buffer that holds nothing to be had, so one
+        // byte is taken for it rather than asking for a block of no bytes.
+        mValue = (char*)malloc(mByteCount > 0 ? mByteCount : 1);
         if (nullptr == mValue) {
             Logger::E("AbstractStringBuilder", "Malloc mValue failed.");
             return E_OUT_OF_MEMORY_ERROR;

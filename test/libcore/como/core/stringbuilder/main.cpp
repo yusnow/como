@@ -1326,3 +1326,49 @@ TEST(StringBuilderTest, ASubSequenceIsTheTailThatWasAskedForOrIsRefused)
     EXPECT_STREQ("abcd", whole.string());
 }
 
+/**
+ * java.lang.AbstractStringBuilder(int capacity): the room that is asked for is
+ * the room `capacity()` answers (new StringBuilder(0).capacity() is 0,
+ * new StringBuilder(1000).capacity() is 1000), and a negative one is refused
+ * the way an array of that many chars is, with NegativeArraySizeException.
+ *
+ * Source: harmony-tests .../java/lang/StringBuilderTest.java (test_ConstructorI,
+ * test_capacity) and StringBufferTest.java.
+ */
+TEST(StringBuilderTest, WhatIsAskedForAsRoomIsWhatIsAnswered)
+{
+    struct Room {
+        Integer mAsked;
+        Integer mExpected;
+    };
+    static const Room ROOMS[] = {
+        { 0, 0 },
+        { 5, 5 },
+        { 1000, 1000 },
+    };
+    for (const Room& room : ROOMS) {
+        SCOPED_TRACE(std::to_string(room.mAsked));
+        AutoPtr<IStringBuilder> sb;
+        ASSERT_EQ(NOERROR, CStringBuilder::New(room.mAsked, IID_IStringBuilder,
+                                               (IInterface**)&sb));
+        ASSERT_TRUE(sb != nullptr);
+        Integer capacity = -1;
+        ASSERT_EQ(NOERROR, sb->GetCapacity(capacity));
+        EXPECT_EQ(room.mExpected, capacity);
+        // The room is only room: the text is empty and can still grow.
+        Integer length = -1;
+        ASSERT_EQ(NOERROR, sb->GetLength(length));
+        EXPECT_EQ(0, length);
+        EXPECT_EQ(NOERROR, sb->Append(String("como")));
+        String text;
+        ASSERT_EQ(NOERROR, sb->ToString(text));
+        EXPECT_STREQ("como", text.string());
+    }
+
+    // A negative room is refused, the way an array of that many chars is.
+    AutoPtr<IStringBuilder> refused;
+    EXPECT_EQ(E_NEGATIVE_ARRAY_SIZE_EXCEPTION,
+              CStringBuilder::New(-1, IID_IStringBuilder, (IInterface**)&refused));
+    EXPECT_TRUE(refused == nullptr);
+}
+
