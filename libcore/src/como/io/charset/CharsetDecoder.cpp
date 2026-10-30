@@ -18,7 +18,6 @@
 #include "como/io/charset/CharsetDecoder.h"
 #include "como/io/charset/CoderResult.h"
 #include "como.io.IBuffer.h"
-#include <comolog.h>
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
@@ -37,12 +36,10 @@ ECode CharsetDecoder::Constructor(
 {
     mCharset = cs;
     if (averageCharsPerByte <= 0.0f) {
-        Logger::E("CharsetDecoder", "Non-positive averageCharsPerByte");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (maxCharsPerByte <= 0.0f) {
-        Logger::E("CharsetDecoder", "Non-positive maxCharsPerByte");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mReplacement = replacement;
@@ -78,16 +75,13 @@ ECode CharsetDecoder::ReplaceWith(
     /* [in] */ const String& newReplacement)
 {
     if (newReplacement.IsNull()) {
-        Logger::E("CharsetDecoder", "Null replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Integer len = newReplacement.GetLength();
     if (len == 0) {
-        Logger::E("CharsetDecoder", "Empty replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (len > mMaxCharsPerByte) {
-        Logger::E("CharsetDecoder", "Replacement too long");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
@@ -108,7 +102,6 @@ ECode CharsetDecoder::OnMalformedInput(
     /* [in] */ ICodingErrorAction* newAction)
 {
     if (nullptr == newAction) {
-        Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mMalformedInputAction = newAction;
@@ -127,7 +120,6 @@ ECode CharsetDecoder::OnUnmappableCharacter(
     /* [in] */ ICodingErrorAction* newAction)
 {
     if (nullptr == newAction) {
-        Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mUnmappableCharacterAction = newAction;
@@ -155,6 +147,11 @@ ECode CharsetDecoder::Decode(
     /* [in] */ Boolean endOfInput,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
+    // A step is over both buffers; either one not being there is refused
+    // rather than read through, which is what java answers here as well.
+    if (nullptr == bb || nullptr == cb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer newState = endOfInput ? ST_END : ST_CODING;
     if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
@@ -225,6 +222,9 @@ ECode CharsetDecoder::Flush(
     /* [out] */ ICharBuffer* cb,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
+    if (nullptr == cb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     if (mState == ST_END) {
         FAIL_RETURN(ImplFlush(cb, result));
         Boolean underflow;

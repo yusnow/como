@@ -1,0 +1,893 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/**
+ * What a charset decoder answers, taken from the Android suite:
+ *
+ *   harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/
+ *   CharsetDecoderTest.java
+ *
+ * (Apache Harmony, Apache License 2.0.) The class there is abstract and every
+ * one of its concrete subclasses (UTFCharsetDecoderTest and the ones built on
+ * it) only supplies the charset and a sample of bytes; the questions
+ * themselves are the same. This file asks them of "UTF-8", which is the
+ * subclass the Android suite runs most often.
+ *
+ * What is asked is the container contract rather than the mapping of any one
+ * charset: the defaults a decoder starts with, what it refuses when the
+ * actions and the replacement are set, what a whole decode answers, what a
+ * step of a decode answers (underflow, overflow, and the chars written so
+ * far), and which calls are in an illegal state at each point of a run.
+ */
+#include "como/core/CoreUtils.h"
+#include "como/io/ByteBufferFactory.h"
+#include "como/io/CharBufferFactory.h"
+#include "como/io/charset/CharsetFactory.h"
+#include "como/io/charset/CodingErrorAction.h"
+#include "como.io.IBuffer.h"
+#include "como.io.IByteBuffer.h"
+#include "como.io.ICharBuffer.h"
+#include "como.io.charset.ICoderResult.h"
+#include "como.io.charset.ICodingErrorAction.h"
+#include "como.io.charset.ICharset.h"
+#include "como.io.charset.ICharsetDecoder.h"
+#include "como.io.charset.ICharsetEncoder.h"
+#include <comosp.h>
+#include <gtest/gtest.h>
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+
+using namespace como;
+using como::core::CoreUtils;
+using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::io::ByteBufferFactory;
+using como::io::CharBufferFactory;
+using como::io::charset::CharsetFactory;
+using como::io::charset::CodingErrorAction;
+using como::io::charset::ICharset;
+using como::io::charset::ICharsetDecoder;
+using como::io::charset::ICharsetEncoder;
+using como::io::charset::ICoderResult;
+using como::io::charset::ICodingErrorAction;
+using como::io::E_MALFORMED_INPUT_EXCEPTION;
+using como::io::IByteBuffer;
+using como::io::IBuffer;
+using como::io::ICharBuffer;
+
+namespace {
+
+Integer NibbleOf(Char c)
+{
+    if (c >= U'0' && c <= U'9') {
+        return c - U'0';
+    }
+    if (c >= U'a' && c <= U'f') {
+        return c - U'a' + 10;
+    }
+    return c - U'A' + 10;
+}
+
+/** A byte buffer over the bytes written as lowercase hex. */
+AutoPtr<IByteBuffer> BytesOfHex(const char* hex)
+{
+    Integer n = (Integer)strlen(hex) / 2;
+    Array<Byte> bytes(n);
+    for (Integer i = 0; i < n; i++) {
+        bytes[i] = (Byte)((NibbleOf(hex[2 * i]) << 4) | NibbleOf(hex[2 * i + 1]));
+    }
+    AutoPtr<IByteBuffer> bb;
+    ByteBufferFactory::Wrap(bytes, &bb);
+    return bb;
+}
+
+AutoPtr<ICharBuffer> CharsOf(Integer capacity)
+{
+    ICharBuffer* buffer = nullptr;
+    if (FAILED(CharBufferFactory::Allocate(capacity, &buffer))) {
+        return nullptr;
+    }
+    return buffer;
+}
+
+/** The chars between the position and the limit. */
+String CharsLeftIn(ICharBuffer* cb)
+{
+    String text;
+    if (nullptr != cb) {
+        cb->ToString(text);
+    }
+    return text;
+}
+
+ECode RewindOf(IBuffer* buffer)
+{
+    if (nullptr == buffer) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    return buffer->Rewind();
+}
+
+ECode ClearOf(IBuffer* buffer)
+{
+    if (nullptr == buffer) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    return buffer->Clear();
+}
+
+Integer RemainingOf(IBuffer* buffer)
+{
+    Integer remaining = -1;
+    buffer->Remaining(remaining);
+    return remaining;
+}
+
+Integer PositionOf(IBuffer* buffer)
+{
+    Integer position = -1;
+    buffer->GetPosition(position);
+    return position;
+}
+
+/** The chars that were written into a buffer, from its start to its position.
+ *
+ * A step of a decode does not flip the buffer the way the whole buffer decode
+ * does, so what it wrote stands before the position and ToString (which reads
+ * from the position to the limit) would answer nothing.
+ */
+String WrittenIn(ICharBuffer* cb)
+{
+    String text;
+    if (nullptr != cb) {
+        cb->ToString(0, PositionOf(IBuffer::Probe(cb)), text);
+    }
+    return text;
+}
+
+
+Integer LimitOf(IBuffer* buffer)
+{
+    Integer limit = -1;
+    buffer->GetLimit(limit);
+    return limit;
+}
+
+Integer CapacityOf(IBuffer* buffer)
+{
+    Integer capacity = -1;
+    buffer->GetCapacity(capacity);
+    return capacity;
+}
+
+AutoPtr<ICharsetDecoder> DecoderOf(const char* charsetName)
+{
+    AutoPtr<ICharset> cs;
+    if (FAILED(CharsetFactory::ForName(charsetName, cs)) || nullptr == cs) {
+        return nullptr;
+    }
+    AutoPtr<ICharsetDecoder> decoder;
+    if (FAILED(cs->NewDecoder(decoder))) {
+        return nullptr;
+    }
+    return decoder;
+}
+
+/** "abc" followed by U+4E2D, which is three bytes in UTF-8. */
+String SampleText()
+{
+    return String("abc") + String::ValueOf((Char)0x4e2d) + String("de");
+}
+
+/** The bytes of the sample text: three ASCII chars, one three byte char, two. */
+const char* SAMPLE_BYTES = "616263" "e4b8ad" "6465";
+
+} // anonymous namespace
+
+// testDefaultValues.
+TEST(CharsetDecoderTest, TheDefaultsOfADecoder)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetDecoder> decoder;
+    ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+    ASSERT_TRUE(decoder != nullptr);
+
+    AutoPtr<ICharset> answered;
+    ASSERT_EQ(NOERROR, decoder->GetCharset(answered));
+    EXPECT_EQ(cs.Get(), answered.Get());
+
+    // A decoder that does not detect its charset says so rather than
+    // answering nothing.
+    AutoPtr<ICharset> detected;
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION, decoder->GetDetectedCharset(detected));
+    Boolean detected2 = true;
+    EXPECT_EQ(como::E_UNSUPPORTED_OPERATION_EXCEPTION, decoder->IsCharsetDetected(detected2));
+    Boolean autoDetecting = true;
+    ASSERT_EQ(NOERROR, decoder->IsAutoDetecting(autoDetecting));
+    EXPECT_FALSE(autoDetecting);
+
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, decoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPORT().Get(), action.Get());
+    ASSERT_EQ(NOERROR, decoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPORT().Get(), action.Get());
+
+    String replacement;
+    ASSERT_EQ(NOERROR, decoder->GetReplacement(replacement));
+    EXPECT_STREQ("\xef\xbf\xbd", replacement.string());
+
+    // The two numbers are the ones Android's CharsetDecoderICU hands its base
+    // class: the average ICU reports for the converter (a third of a char per
+    // byte for UTF-8, whose sequences are one to three bytes) and the constant
+    // 2 for the most, which is MAX_CHARS_PER_BYTE there. The desktop JDK
+    // answers 1 and 1 for its own UTF-8 decoder, which does not go through
+    // ICU - so what is asserted here is Android's answer, not the JDK's.
+    Float average = -1.0f, most = -1.0f;
+    ASSERT_EQ(NOERROR, decoder->GetAverageCharsPerByte(average));
+    ASSERT_EQ(NOERROR, decoder->GetMaxCharsPerByte(most));
+    EXPECT_LT(0.0f, average);
+    EXPECT_GE(1.0f, average);
+    EXPECT_FLOAT_EQ(2.0f, most);
+    EXPECT_LE(average, most);
+}
+
+// testOnMalformedInput, testOnUnmappableCharacter.
+TEST(CharsetDecoderTest, WhatIsRefusedWhenTheActionsAreSet)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->OnMalformedInput(nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->OnUnmappableCharacter(nullptr));
+
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+    ASSERT_EQ(NOERROR, decoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetIGNORE().Get(), action.Get());
+
+    ASSERT_EQ(NOERROR, decoder->OnUnmappableCharacter(CodingErrorAction::GetREPLACE()));
+    ASSERT_EQ(NOERROR, decoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPLACE().Get(), action.Get());
+
+    // The other one is left as it was.
+    ASSERT_EQ(NOERROR, decoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetIGNORE().Get(), action.Get());
+}
+
+// testReplaceWith: a replacement is one char (no more than maxCharsPerByte)
+// and it is not nothing.
+TEST(CharsetDecoderTest, WhatIsRefusedWhenTheReplacementIsSet)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->ReplaceWith(String()));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->ReplaceWith(String("")));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->ReplaceWith(String("testReplaceWith")));
+
+    ASSERT_EQ(NOERROR, decoder->ReplaceWith(String("a")));
+    String replacement;
+    ASSERT_EQ(NOERROR, decoder->GetReplacement(replacement));
+    EXPECT_STREQ("a", replacement.string());
+}
+
+// CharBuffer decode(ByteBuffer): the whole buffer at once.
+TEST(CharsetDecoderTest, DecodingAWholeBuffer)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    // Nothing is not an empty buffer.
+    AutoPtr<ICharBuffer> out;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, decoder->Decode(nullptr, out));
+    EXPECT_TRUE(out == nullptr);
+
+    // An empty buffer answers an empty buffer, not nothing.
+    AutoPtr<IByteBuffer> empty = BytesOfHex("");
+    ASSERT_TRUE(empty != nullptr);
+    ASSERT_EQ(NOERROR, decoder->Decode(empty, out));
+    ASSERT_TRUE(out != nullptr);
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(out)));
+    EXPECT_STREQ("", CharsLeftIn(out).string());
+
+    // The whole sample, and the position and limit of what is answered: the
+    // whole of it is left to read.
+    AutoPtr<IByteBuffer> in = BytesOfHex(SAMPLE_BYTES);
+    ASSERT_TRUE(in != nullptr);
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out));
+    ASSERT_TRUE(out != nullptr);
+    EXPECT_EQ(0, PositionOf(IBuffer::Probe(out)));
+    EXPECT_EQ(SampleText().GetLength(), LimitOf(IBuffer::Probe(out)));
+    EXPECT_EQ(SampleText().GetLength(), RemainingOf(IBuffer::Probe(out)));
+    EXPECT_STREQ(SampleText().string(), CharsLeftIn(out).string());
+    // The bytes were all read.
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(in)));
+
+    // The same over a read only buffer.
+    AutoPtr<IByteBuffer> plain = BytesOfHex(SAMPLE_BYTES);
+    AutoPtr<IByteBuffer> readOnly;
+    ASSERT_EQ(NOERROR, plain->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+    AutoPtr<ICharBuffer> out2;
+    ASSERT_EQ(NOERROR, decoder->Decode(readOnly, out2));
+    ASSERT_TRUE(out2 != nullptr);
+    EXPECT_STREQ(SampleText().string(), CharsLeftIn(out2).string());
+}
+
+// testDecodeByteBufferException, the malformed half: the same bad byte is
+// refused, skipped or replaced according to the action.
+TEST(CharsetDecoderTest, MalformedInputIsRefusedSkippedOrReplaced)
+{
+    // "a" then a byte that begins nothing in UTF-8, then "b".
+    const char* MALFORMED = "61" "c0" "62";
+
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+        AutoPtr<IByteBuffer> in = BytesOfHex(MALFORMED);
+        AutoPtr<ICharBuffer> out;
+        EXPECT_EQ(E_MALFORMED_INPUT_EXCEPTION, decoder->Decode(in, out));
+    }
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+        AutoPtr<IByteBuffer> in = BytesOfHex(MALFORMED);
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_STREQ("ab", CharsLeftIn(out).string());
+    }
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPLACE()));
+        AutoPtr<IByteBuffer> in = BytesOfHex(MALFORMED);
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out));
+        ASSERT_TRUE(out != nullptr);
+        String expected = String("a") + String::ValueOf((Char)0xfffd) + String("b");
+        EXPECT_STREQ(expected.string(), CharsLeftIn(out).string());
+    }
+    {
+        // The replacement is the one that was asked for.
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPLACE()));
+        ASSERT_EQ(NOERROR, decoder->ReplaceWith(String("?")));
+        AutoPtr<IByteBuffer> in = BytesOfHex(MALFORMED);
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_STREQ("a?b", CharsLeftIn(out).string());
+    }
+}
+
+// CoderResult decode(ByteBuffer, CharBuffer, boolean): one step at a time,
+// into a buffer the caller brings.
+TEST(CharsetDecoderTest, SteppingThroughADecodeAnswersUnderflowAndOverflow)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    // Nothing is not an empty buffer, either way round.
+    AutoPtr<ICharBuffer> out = CharsOf(100);
+    ASSERT_TRUE(out != nullptr);
+    AutoPtr<ICoderResult> result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              decoder->Decode(nullptr, out, true, result));
+    AutoPtr<IByteBuffer> in = BytesOfHex(SAMPLE_BYTES);
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              decoder->Decode(in, nullptr, true, result));
+
+    // One complete step: the whole sample read, underflow answered, and the
+    // position of the output where the chars were written end.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ASSERT_EQ(NOERROR, RewindOf(IBuffer::Probe(out)));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+    ASSERT_TRUE(result != nullptr);
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_EQ(100, LimitOf(IBuffer::Probe(out)));
+    EXPECT_EQ(SampleText().GetLength(), PositionOf(IBuffer::Probe(out)));
+    EXPECT_EQ(100 - SampleText().GetLength(), RemainingOf(IBuffer::Probe(out)));
+    EXPECT_EQ(100, CapacityOf(IBuffer::Probe(out)));
+    EXPECT_STREQ(SampleText().string(), WrittenIn(out).string());
+
+    // A step that does not end the input answers underflow as well, and the
+    // input is all read.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, false, result));
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_STREQ(SampleText().string(), WrittenIn(out).string());
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(in)));
+
+    // A buffer too small for the next char: overflow, and no more read than
+    // fits. The sample is six chars, and three of them are ASCII, so a
+    // buffer of three is filled exactly and then the three byte char does
+    // not fit.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    AutoPtr<IByteBuffer> again = BytesOfHex(SAMPLE_BYTES);
+    AutoPtr<ICharBuffer> small = CharsOf(3);
+    ASSERT_TRUE(small != nullptr);
+    AutoPtr<ICoderResult> overflowResult;
+    ASSERT_EQ(NOERROR, decoder->Decode(again, small, false, overflowResult));
+    Boolean overflow = false;
+    ASSERT_EQ(NOERROR, overflowResult->IsOverflow(overflow));
+    EXPECT_TRUE(overflow);
+    EXPECT_STREQ("abc", WrittenIn(small).string());
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(small)));
+    // What does not fit is left in the input, which is what a caller that
+    // drives the decoder itself relies on.
+    EXPECT_GT(RemainingOf(IBuffer::Probe(again)), 0);
+
+    // The rest of it, into a buffer big enough.
+    AutoPtr<ICharBuffer> rest = CharsOf(100);
+    ASSERT_TRUE(rest != nullptr);
+    ASSERT_EQ(NOERROR, decoder->Decode(again, rest, false, overflowResult));
+    ASSERT_EQ(NOERROR, overflowResult->IsUnderflow(overflow));
+    EXPECT_TRUE(overflow);
+    String expected = String::ValueOf((Char)0x4e2d) + String("de");
+    EXPECT_STREQ(expected.string(), WrittenIn(rest).string());
+}
+
+// testFlush, testFlushIllegalState, testResetIllegalState: flush answers
+// underflow, is only allowed once the end of the input was handed over, and
+// reset puts the decoder back to where a decode may be started again.
+TEST(CharsetDecoderTest, FlushIsOnlyAllowedAfterTheEndOfTheInput)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    AutoPtr<ICharBuffer> out = CharsOf(10);
+    AutoPtr<IByteBuffer> in = BytesOfHex("6262");   // "bb"
+    ASSERT_TRUE(out != nullptr && in != nullptr);
+    AutoPtr<ICoderResult> result;
+
+    // Illegal state: nothing was decoded at all.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, decoder->Flush(out, result));
+    // And flushing into nothing is refused whatever the state is.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, decoder->Flush(nullptr, result));
+
+    // Normal case: after a decode that was told the input ended.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+    ASSERT_EQ(NOERROR, RewindOf(IBuffer::Probe(out)));
+    ASSERT_EQ(NOERROR, decoder->Flush(out, result));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+
+    // Good state: flushing twice is not an error either.
+    EXPECT_EQ(NOERROR, decoder->Flush(out, result));
+
+    // Illegal state: flush after a decode that was not told the input ended.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, false, result));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, decoder->Flush(out, result));
+
+    // Reset is allowed from every one of those states.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    ASSERT_EQ(NOERROR, decoder->Reset());
+}
+
+// testDecodeTrueIllegalState, testDecodeFalseIllegalState,
+// testDecodeFacadeIllegalState: which step may follow which.
+TEST(CharsetDecoderTest, WhichStepMayFollowWhich)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    AutoPtr<IByteBuffer> in = BytesOfHex("6262");
+    AutoPtr<ICharBuffer> out = CharsOf(5);
+    ASSERT_TRUE(in != nullptr && out != nullptr);
+    AutoPtr<ICoderResult> result;
+
+    // Just made: both kinds of step are allowed.
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, false, result));
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+
+    // A step that ends the input may follow one that did not.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, false, result));
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+
+    // After the end of the input was handed over a streaming step is in an
+    // illegal state, and so is the whole buffer decode after a flush.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+              decoder->Decode(in, out, false, result));
+
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+    AutoPtr<ICharBuffer> flushed = CharsOf(10);
+    ASSERT_EQ(NOERROR, decoder->Flush(flushed, result));
+    RewindOf(IBuffer::Probe(in));
+    RewindOf(IBuffer::Probe(out));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+              decoder->Decode(in, out, true, result));
+
+    // The whole buffer decode is allowed from every state: it resets first.
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    AutoPtr<ICharBuffer> whole;
+    ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6262"), whole));
+    ASSERT_TRUE(whole != nullptr);
+    EXPECT_STREQ("bb", CharsLeftIn(whole).string());
+    ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6262"), whole));
+    ASSERT_TRUE(whole != nullptr);
+    EXPECT_STREQ("bb", CharsLeftIn(whole).string());
+}
+
+//-------------------------------------------------------------------------
+// The same questions of an encoder, from
+//   harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/
+//   CharsetEncoderTest.java
+// asked of "UTF-8" again: what it starts with, what it refuses, what a whole
+// encode answers, what a step of one answers, and which step may follow which.
+//-------------------------------------------------------------------------
+
+namespace {
+
+AutoPtr<IByteBuffer> ByteSpaceOf(Integer capacity)
+{
+    IByteBuffer* buffer = nullptr;
+    if (FAILED(ByteBufferFactory::Allocate(capacity, &buffer))) {
+        return nullptr;
+    }
+    return buffer;
+}
+
+/** The bytes that were written into a buffer, from its start to its position. */
+std::string BytesWrittenIn(IByteBuffer* bb)
+{
+    std::string out;
+    if (nullptr == bb) {
+        return out;
+    }
+    Integer written = PositionOf(IBuffer::Probe(bb));
+    char pair[3];
+    for (Integer i = 0; i < written; i++) {
+        Byte b = 0;
+        if (FAILED(bb->Get(i, b))) {
+            break;
+        }
+        snprintf(pair, sizeof(pair), "%02x", (unsigned char)b);
+        out += pair;
+    }
+    return out;
+}
+
+std::string HexOfBytes(IByteBuffer* bb)
+{
+    std::string out;
+    if (nullptr == bb) {
+        return out;
+    }
+    Integer remaining = 0;
+    IBuffer::Probe(bb)->Remaining(remaining);
+    char pair[3];
+    for (Integer i = 0; i < remaining; i++) {
+        Byte b = 0;
+        if (FAILED(bb->Get(i, b))) {
+            break;
+        }
+        snprintf(pair, sizeof(pair), "%02x", (unsigned char)b);
+        out += pair;
+    }
+    return out;
+}
+
+std::string HexOf(const Array<Byte>& bytes)
+{
+    std::string out;
+    char pair[3];
+    for (Integer i = 0; i < bytes.GetLength(); i++) {
+        snprintf(pair, sizeof(pair), "%02x", (unsigned char)bytes[i]);
+        out += pair;
+    }
+    return out;
+}
+
+AutoPtr<ICharsetEncoder> EncoderOf(const char* charsetName)
+{
+    AutoPtr<ICharset> cs;
+    if (FAILED(CharsetFactory::ForName(charsetName, cs)) || nullptr == cs) {
+        return nullptr;
+    }
+    AutoPtr<ICharsetEncoder> encoder;
+    if (FAILED(cs->NewEncoder(encoder))) {
+        return nullptr;
+    }
+    return encoder;
+}
+
+AutoPtr<ICharBuffer> CharsOfText(const char* text)
+{
+    ICharBuffer* buffer = nullptr;
+    if (FAILED(CharBufferFactory::Wrap(
+            ICharSequence::Probe(CoreUtils::Box(String(text))), &buffer))) {
+        return nullptr;
+    }
+    return buffer;
+}
+
+} // anonymous namespace
+
+// testSpecificDefaultValue, testDefaultValue, testCharset.
+TEST(CharsetEncoderTest, TheDefaultsOfAnEncoder)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetEncoder> encoder;
+    ASSERT_EQ(NOERROR, cs->NewEncoder(encoder));
+    ASSERT_TRUE(encoder != nullptr);
+
+    AutoPtr<ICharset> answered;
+    ASSERT_EQ(NOERROR, encoder->GetCharset(answered));
+    EXPECT_EQ(cs.Get(), answered.Get());
+
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, encoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPORT().Get(), action.Get());
+    ASSERT_EQ(NOERROR, encoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPORT().Get(), action.Get());
+
+    // What is written for a char the charset cannot hold is "?" here, which
+    // is the one byte Android's makeReplacement gives the ICU encoders.
+    Array<Byte>* replacement = nullptr;
+    ASSERT_EQ(NOERROR, encoder->GetReplacement(&replacement));
+    ASSERT_TRUE(replacement != nullptr);
+    Array<Byte> held = *replacement;
+    delete replacement;
+    EXPECT_EQ(std::string("3f"), HexOf(held));
+
+    Float average = -1.0f, most = -1.0f;
+    ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+    ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+    EXPECT_LT(0.0f, average);
+    EXPECT_LE(average, most);
+    // Three bytes for one char is what both the JDK and ICU answer for UTF-8
+    // (its sequences are one to three bytes; a four byte sequence is a single
+    // code point that this library counts as one char).
+    EXPECT_FLOAT_EQ(3.0f, most);
+}
+
+// testOnMalformedInput, testOnUnmappableCharacter, testReplacement,
+// test_isLegalReplacement_*.
+TEST(CharsetEncoderTest, WhatIsRefusedWhenTheEncoderIsSetUp)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->OnMalformedInput(nullptr));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->OnUnmappableCharacter(nullptr));
+
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, encoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+    ASSERT_EQ(NOERROR, encoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetIGNORE().Get(), action.Get());
+    ASSERT_EQ(NOERROR, encoder->OnUnmappableCharacter(CodingErrorAction::GetREPLACE()));
+    ASSERT_EQ(NOERROR, encoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPLACE().Get(), action.Get());
+
+    // The replacement is a sequence of this charset, one char at most.
+    Array<Byte> nothing(0);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->ReplaceWith(nothing));
+    Array<Byte> tooMany(26);
+    for (Integer i = 0; i < tooMany.GetLength(); i++) {
+        tooMany[i] = (Byte)'a';
+    }
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->ReplaceWith(tooMany));
+    // 0xFF never stands in UTF-8, so it is not a replacement a reader would
+    // read back as the same char.
+    Array<Byte> notASequence(1);
+    notASequence[0] = (Byte)0xff;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->ReplaceWith(notASequence));
+
+    Array<Byte> one(1);
+    one[0] = (Byte)'a';
+    ASSERT_EQ(NOERROR, encoder->ReplaceWith(one));
+    Array<Byte>* replacement = nullptr;
+    ASSERT_EQ(NOERROR, encoder->GetReplacement(&replacement));
+    ASSERT_TRUE(replacement != nullptr);
+    Array<Byte> held = *replacement;
+    delete replacement;
+    EXPECT_EQ(std::string("61"), HexOf(held));
+
+    // The same questions asked without setting anything. What is not there is
+    // refused; the empty sequence and a longer one are legal as long as every
+    // byte of them is a sequence of this charset (that is what the JDK 17
+    // answers, and what this library answers).
+    Boolean legal = false;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              encoder->IsLegalReplacement(Array<Byte>(), legal));
+    ASSERT_EQ(NOERROR, encoder->IsLegalReplacement(nothing, legal));
+    EXPECT_TRUE(legal);
+    Array<Byte> question(1);
+    question[0] = (Byte)'?';
+    ASSERT_EQ(NOERROR, encoder->IsLegalReplacement(question, legal));
+    EXPECT_TRUE(legal);
+    ASSERT_EQ(NOERROR, encoder->IsLegalReplacement(notASequence, legal));
+    EXPECT_FALSE(legal);
+}
+
+// testEncodeCharBuffer: the whole buffer at once.
+TEST(CharsetEncoderTest, EncodingAWholeBuffer)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+
+    // Nothing is not an empty buffer.
+    AutoPtr<IByteBuffer> out;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Encode(nullptr, out));
+    EXPECT_TRUE(out == nullptr);
+
+    AutoPtr<ICharBuffer> empty = CharsOfText("");
+    ASSERT_TRUE(empty != nullptr);
+    ASSERT_EQ(NOERROR, encoder->Encode(empty, out));
+    ASSERT_TRUE(out != nullptr);
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(out)));
+
+    AutoPtr<ICharBuffer> text = CharsOfText("abc\xe4\xb8\xad" "de");
+    ASSERT_TRUE(text != nullptr);
+    AutoPtr<IByteBuffer> encoded;
+    ASSERT_EQ(NOERROR, encoder->Encode(text, encoded));
+    ASSERT_TRUE(encoded != nullptr);
+    EXPECT_EQ(std::string("616263e4b8ad6465"), HexOfBytes(encoded));
+}
+
+// testEncodeCharBufferByteBufferboolean: one step at a time, into a buffer the
+// caller brings.
+TEST(CharsetEncoderTest, SteppingThroughAnEncodeAnswersUnderflowAndOverflow)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+
+    AutoPtr<ICharBuffer> in = CharsOfText("abc\xe4\xb8\xad" "de");
+    ASSERT_TRUE(in != nullptr);
+    AutoPtr<IByteBuffer> out = ByteSpaceOf(16);
+    ASSERT_TRUE(out != nullptr);
+    AutoPtr<ICoderResult> result;
+
+    // Nothing is not an empty buffer, either way round.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Encode(nullptr, out, true, result));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Encode(in, nullptr, true, result));
+
+    // One complete step.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+    ASSERT_TRUE(result != nullptr);
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_EQ(std::string("616263e4b8ad6465"), BytesWrittenIn(out));
+    EXPECT_EQ(0, RemainingOf(IBuffer::Probe(in)));
+
+    // A buffer too small for the next char: overflow, and what fits is
+    // written while the rest stays in the input.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    AutoPtr<ICharBuffer> again = CharsOfText("abc\xe4\xb8\xad");
+    AutoPtr<IByteBuffer> small = ByteSpaceOf(3);
+    AutoPtr<ICoderResult> overflowResult;
+    ASSERT_EQ(NOERROR, encoder->Encode(again, small, false, overflowResult));
+    Boolean overflow = false;
+    ASSERT_EQ(NOERROR, overflowResult->IsOverflow(overflow));
+    EXPECT_TRUE(overflow);
+    EXPECT_EQ(std::string("616263"), BytesWrittenIn(small));
+    EXPECT_GT(RemainingOf(IBuffer::Probe(again)), 0);
+
+    AutoPtr<IByteBuffer> rest = ByteSpaceOf(16);
+    ASSERT_EQ(NOERROR, encoder->Encode(again, rest, true, overflowResult));
+    ASSERT_EQ(NOERROR, overflowResult->IsUnderflow(overflow));
+    EXPECT_TRUE(overflow);
+    EXPECT_EQ(std::string("e4b8ad"), BytesWrittenIn(rest));
+}
+
+// testFlushAfterConstructing, testFlush, testFlushIllegalState,
+// testResetIllegalState, testEncodeFacadeIllegalState, testEncodeTrueIllegalState,
+// testEncodeFalseIllegalState: which call is in an illegal state at each point.
+TEST(CharsetEncoderTest, WhichEncodeStepMayFollowWhich)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+
+    AutoPtr<IByteBuffer> out = ByteSpaceOf(16);
+    AutoPtr<ICharBuffer> in = CharsOfText("bb");
+    ASSERT_TRUE(out != nullptr && in != nullptr);
+    AutoPtr<ICoderResult> result;
+
+    // Illegal state: nothing was encoded at all.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, encoder->Flush(out, result));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Flush(nullptr, result));
+
+    // Normal case: after a step that was told the input ended. Flushing twice
+    // is not an error either.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Flush(out, result));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_EQ(NOERROR, encoder->Flush(out, result));
+
+    // Illegal state: flush after a step that was not told the input ended.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, false, result));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, encoder->Flush(out, result));
+
+    // After the end of the input was handed over, a streaming step is in an
+    // illegal state; a step that ends the input may follow one that did not.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, encoder->Encode(in, out, false, result));
+
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, false, result));
+    RewindOf(IBuffer::Probe(in));
+    ClearOf(IBuffer::Probe(out));
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, result));
+
+    // The whole buffer encode is allowed from every state: it resets first.
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    AutoPtr<IByteBuffer> whole;
+    ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("bb"), whole));
+    ASSERT_TRUE(whole != nullptr);
+    EXPECT_EQ(std::string("6262"), HexOfBytes(whole));
+    ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("bb"), whole));
+    ASSERT_TRUE(whole != nullptr);
+    EXPECT_EQ(std::string("6262"), HexOfBytes(whole));
+}
+
+int main(int argc, char **argv)
+{
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}

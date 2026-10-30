@@ -19,7 +19,6 @@
 #include "como/core/SyncObject.h"
 #include "como/io/charset/CoderResult.h"
 #include "como/util/CHashMap.h"
-#include <comolog.h>
 
 using como::core::AutoLock;
 using como::core::CoreUtils;
@@ -189,7 +188,6 @@ AutoPtr<ICoderResult> CoderResult::Cache::Get(
     /* [in] */ Integer len)
 {
     if (len <= 0) {
-        Logger::E("CoderResult", "Non-positive length");
         return nullptr;
     }
     AutoLock lock(this);

@@ -50,12 +50,10 @@ ECode CharsetEncoder::Constructor(
 {
     mCharset = cs;
     if (averageBytesPerChar <= 0.0f) {
-        Logger::E("CharsetDecoder", "Non-positive averageBytesPerChar");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     if (maxBytesPerChar <= 0.0f) {
-        Logger::E("CharsetDecoder", "Non-positive maxBytesPerChar");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mReplacement = replacement;
@@ -95,22 +93,18 @@ ECode CharsetEncoder::ReplaceWith(
     /* [in] */ const Array<Byte>& newReplacement)
 {
     if (newReplacement.IsNull()) {
-        Logger::E("CharsetEncoder", "Null replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Integer len = newReplacement.GetLength();
     if (len == 0) {
-        Logger::E("CharsetEncoder", "Empty replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (len > mMaxBytesPerChar) {
-        Logger::E("CharsetEncoder", "Replacement too long");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
     Boolean legal;
     if (IsLegalReplacement(newReplacement, legal), !legal) {
-        Logger::E("CharsetEncoder", "Illegal replacement");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Array<Byte>* mReplacementHeld = nullptr;
@@ -124,6 +118,11 @@ ECode CharsetEncoder::IsLegalReplacement(
     /* [in] */ const Array<Byte>& repl,
     /* [out] */ Boolean& isLegal)
 {
+    // What is not there is refused rather than asked about, which is what
+    // java answers here as well.
+    if (repl.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     AutoPtr<IWeakReference> wr = mCachedDecoder;
     AutoPtr<ICharsetDecoder> dec;
     if (nullptr != wr) {
@@ -166,7 +165,6 @@ ECode CharsetEncoder::OnMalformedInput(
     /* [in] */ ICodingErrorAction* newAction)
 {
     if (nullptr == newAction) {
-        Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mMalformedInputAction = newAction;
@@ -185,7 +183,6 @@ ECode CharsetEncoder::OnUnmappableCharacter(
     /* [in] */ ICodingErrorAction* newAction)
 {
     if (nullptr == newAction) {
-        Logger::E("CharsetDecoder", "Null action");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mUnmappableCharacterAction = newAction;
@@ -213,6 +210,11 @@ ECode CharsetEncoder::Encode(
     /* [in] */ Boolean endOfInput,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
+    // A step is over both buffers; either one not being there is refused
+    // rather than read through, which is what java answers here as well.
+    if (nullptr == cb || nullptr == bb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer newState = endOfInput ? ST_END : ST_CODING;
     if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
@@ -282,6 +284,9 @@ ECode CharsetEncoder::Flush(
     /* [out] */ IByteBuffer* bb,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
+    if (nullptr == bb) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     if (mState == ST_END) {
         FAIL_RETURN(ImplFlush(bb, result));
         Boolean underflow;

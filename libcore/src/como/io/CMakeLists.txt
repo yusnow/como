@@ -45,6 +45,7 @@ set(SOURCES
     ByteBufferFactory.cpp
     ByteOrder.cpp
     CharBuffer.cpp
+    CharBufferFactory.cpp
     CharArrayReader.cpp
     DataInputStream.cpp
     DataOutputStream.cpp
