@@ -1126,3 +1126,156 @@ TEST(ArrayDequeTest, WhatJavaAnswersToEachOfTheseRuns)
                 << "the run: " << JAVA_ANSWERED_OF_A_DEQUE[i].spec;
     }
 }
+
+/**
+ * What java.util.ArrayDeque answers for the questions harmony's ArrayDequeTest
+ * asks of it, with the answers of the desktop JDK 17 for the same rows: the
+ * four that answer nothing when the deque is empty, the five that are refused,
+ * the refusal of a null element in every way of putting one in, and the way the
+ * two iterators walk the two ends.
+ *
+ * Source: harmony-tests .../java/util/ArrayDequeTest.java (test_peekFirst,
+ * test_peekLast, test_pollFirst, test_pollLast, test_getFirst, test_getLast,
+ * test_removeFirst, test_removeLast, test_pop, test_element, test_addFirst,
+ * test_addLast, test_offerFirst, test_offerLast, test_push, test_getIterator,
+ * test_getDescendingIterator, test_clear).
+ */
+TEST(ArrayDequeTest, WhatJavaAnswersForTheseDequeQuestions)
+{
+    AutoPtr<IDeque> d;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(IID_IDeque, (IInterface**)&d));
+    ASSERT_TRUE(d != nullptr);
+
+    // Empty: the four that look answer nothing, the five that hand something
+    // over are refused.
+    {
+        AutoPtr<IInterface> nothing;
+        EXPECT_EQ(NOERROR, d->PeekFirst(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(NOERROR, d->PeekLast(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(NOERROR, d->PollFirst(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(NOERROR, d->PollLast(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->GetFirst(nothing));
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->GetLast(nothing));
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->Element(nothing));
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->Pop(nothing));
+        AutoPtr<IInterface> removed;
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->RemoveFirst((IInterface**)&removed));
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, d->RemoveLast((IInterface**)&removed));
+        Boolean empty = false;
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->IsEmpty(empty));
+        EXPECT_TRUE(empty);
+    }
+
+    // Nothing is not an element, and no way of putting one in takes it.
+    {
+        EXPECT_EQ(E_NULL_POINTER_EXCEPTION, d->AddFirst(nullptr));
+        EXPECT_EQ(E_NULL_POINTER_EXCEPTION, d->AddLast(nullptr));
+        EXPECT_EQ(E_NULL_POINTER_EXCEPTION, d->OfferFirst(nullptr));
+        EXPECT_EQ(E_NULL_POINTER_EXCEPTION, d->OfferLast(nullptr));
+        EXPECT_EQ(E_NULL_POINTER_EXCEPTION, d->Push(nullptr));
+        Boolean contains = true;
+        ASSERT_EQ(NOERROR, d->Contains(nullptr, contains));
+        EXPECT_FALSE(contains);
+    }
+
+    // What goes in at each end comes out at each end, and the two iterators
+    // walk the two ends: the run is "3 1 2" from the first and "2 1 3" from
+    // the last.
+    AutoPtr<IInterface> one = CoreUtils::Box(1);
+    AutoPtr<IInterface> two = CoreUtils::Box(2);
+    AutoPtr<IInterface> three = CoreUtils::Box(3);
+    ASSERT_EQ(NOERROR, d->AddLast(one));
+    ASSERT_EQ(NOERROR, d->AddLast(two));
+    ASSERT_EQ(NOERROR, d->AddFirst(three));
+    {
+        String text;
+        ASSERT_EQ(NOERROR, IObject::Probe(d)->ToString(text));
+        EXPECT_STREQ("[3, 1, 2]", text.string());
+        Integer size = -1;
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->GetSize(size));
+        EXPECT_EQ(3, size);
+
+        std::string walked;
+        AutoPtr<IIterator> it;
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->GetIterator(it));
+        ASSERT_TRUE(it != nullptr);
+        Boolean hasNext = false;
+        while (it->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> thing;
+            ASSERT_EQ(NOERROR, it->Next(thing));
+            Integer v = -1;
+            IInteger::Probe(thing)->GetValue(v);
+            walked += std::to_string(v);
+        }
+        EXPECT_EQ(std::string("312"), walked);
+
+        walked.clear();
+        AutoPtr<IIterator> down;
+        ASSERT_EQ(NOERROR, d->GetDescendingIterator(down));
+        ASSERT_TRUE(down != nullptr);
+        while (down->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> thing;
+            ASSERT_EQ(NOERROR, down->Next(thing));
+            Integer v = -1;
+            IInteger::Probe(thing)->GetValue(v);
+            walked += std::to_string(v);
+        }
+        EXPECT_EQ(std::string("213"), walked);
+    }
+
+    // contains, removeFirstOccurrence and removeLastOccurrence by value.
+    {
+        Boolean contains = false;
+        ASSERT_EQ(NOERROR, d->Contains(one, contains));
+        EXPECT_TRUE(contains);
+        Boolean changed = false;
+        ASSERT_EQ(NOERROR, d->RemoveFirstOccurrence(one, &changed));
+        EXPECT_TRUE(changed);
+        Integer size = -1;
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->GetSize(size));
+        EXPECT_EQ(2, size);
+        ASSERT_EQ(NOERROR, d->RemoveLastOccurrence(CoreUtils::Box(9), &changed));
+        EXPECT_FALSE(changed);
+    }
+
+    // pollFirst, push, pop, pollLast.
+    {
+        AutoPtr<IInterface> got;
+        // What is left is "3 2": the front is 3.
+        ASSERT_EQ(NOERROR, d->PollFirst(got));
+        ASSERT_TRUE(got != nullptr);
+        Integer v = -1;
+        IInteger::Probe(got)->GetValue(v);
+        EXPECT_EQ(3, v);
+        ASSERT_EQ(NOERROR, d->Push(CoreUtils::Box(7)));
+        ASSERT_EQ(NOERROR, d->Pop(got));
+        ASSERT_TRUE(got != nullptr);
+        IInteger::Probe(got)->GetValue(v);
+        EXPECT_EQ(7, v);
+        ASSERT_EQ(NOERROR, d->PollLast(got));
+        ASSERT_TRUE(got != nullptr);
+        IInteger::Probe(got)->GetValue(v);
+        EXPECT_EQ(2, v);
+    }
+
+    // clear leaves an empty deque that still works.
+    {
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->Add(CoreUtils::Box(5), nullptr));
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->Clear());
+        Boolean empty = false;
+        ASSERT_EQ(NOERROR, ICollection::Probe(d)->IsEmpty(empty));
+        EXPECT_TRUE(empty);
+        ASSERT_EQ(NOERROR, d->AddLast(CoreUtils::Box(6)));
+        AutoPtr<IInterface> got;
+        ASSERT_EQ(NOERROR, d->PollFirst(got));
+        ASSERT_TRUE(got != nullptr);
+        Integer v = -1;
+        IInteger::Probe(got)->GetValue(v);
+        EXPECT_EQ(6, v);
+    }
+}
+
