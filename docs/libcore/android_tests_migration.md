@@ -5854,6 +5854,61 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.110 编解码器的分步接口：先把「造一个字符缓冲」补出来，再问状态机（2026-10-30）
+
+来源：`harmony-tests/.../java/nio/charset/CharsetDecoderTest.java`（28 个方法）与
+`CharsetEncoderTest.java`（29 个方法）。这两个类在 Android 那边是**抽象基类**，
+每个具体子类（`UTFCharsetDecoderTest`、`ISOCharsetDecoderTest` 等）只交出「哪个字符集」
+与「一段样例字节」，问题本身一样；这里按 `UTF-8` 那一个子类问。新建目录
+`test/libcore/como/io/charset/coder`，目标 `testCharsetCoder`，**13 例**。
+
+**先补的一层：`CharBufferFactory`（`libcore/inc/como/io/CharBufferFactory.h`）**。
+分步的 `Decode(bb, cb, endOfInput, result)` / `Encode(cb, bb, endOfInput, result)` /
+`Flush` 都要**调用方自己带来**输出缓冲，而 `CharBuffer` 这个类虽然 `COM_PUBLIC`，它的头
+并没有部署到 `inc/`，测试侧一个字符缓冲也造不出来 —— 也就是说这一整族方法从库外
+**问不到**（`CharsetDecoderTest` 那 28 个方法此前一个都迁不了，原因就在这里）。补法与
+`ByteBufferFactory` 一致：一个只做转发的工厂（`Allocate` 与四个 `Wrap`），头文件进 `COPY`。
+
+**迁过来的（14 条 java 方法名）**：`testDefaultValues`、`testOnMalformedInput`、
+`testOnUnmappableCharacter`、`testReplaceWith`、`testDecodeByteBuffer`、
+`testDecodeByteBufferException`（畸形输入那一半）、`testDecodeByteBufferCharBuffer`（含
+`testDecodeByteBufferCharBufferReadOnly` 的那一问）、`testFlush`、`testFlushIllegalState`、
+`testResetIllegalState`、`testDecodeFacadeIllegalState`、`testDecodeTrueIllegalState`、
+`testDecodeFalseIllegalState`、`testEncodeCharBuffer`、`testEncodeCharBufferByteBufferboolean`、
+`testEncodeFacadeIllegalState`、`testEncodeTrueIllegalState`、`testEncodeFalseIllegalState`、
+`testFlushAfterConstructing`、`testSimpleDefaultValue`/`testDefaultValue`、`testReplacement`、
+`test_isLegalReplacement_*` 四个。
+
+**没迁的**：`testCharsetDecoder`/`testCharsetEncoderCharsetfloatfloat*` 与所有 `testImpl*`
+（要自己派生 `CharsetDecoder`/`CharsetEncoder` 并实现 `DecodeLoop`/`EncodeLoop`，那是
+mock 的地基，不是改断言能解决的）；`testDecodeCharBufferByteBuffer*Exception` 那八个
+（要造只读输出缓冲与「半个字符」的输入，属于字符集映射本身，留给各字符集自己那一批）。
+
+**修掉的两处（都有改前对照）**：
+
+1. **分步入口不判空 —— 直接段错误**（并入 known-issues **B139**）。`Decode(bb, cb, eoi, r)`、
+   `Flush(cb, r)`、`Encode(cb, bb, eoi, r)`、`Encode` 的 `Flush(bb, r)` 一进门就把缓冲交给
+   ICU，`nullptr` 照读；java 在这四处都是 `NullPointerException`。**改前对照：新用例第一条
+   `Decode(nullptr, ...)` 就把进程带走（rc=139，没有汇总行）**；补上四句之后 13/13。
+2. **`CharsetEncoder::IsLegalReplacement(null)` 答「合法」**：空数组与不缺字节的序列都是合法的
+   （JDK 17 实测 `isLegalReplacement(new byte[0])` 与 `{'a','b'}` 都答 true，与 harmony 那条
+   注释里说的「UTF-8 在 RI 上抛异常」不同，真值按 JDK 取），但**「不是数组」在 java 是 NPE**，
+   这一边 `ByteBuffer::Wrap` 把它当成一个空序列、答 true。改成先判 `IsNull()`。
+
+**顺带清掉的一族日志**：`CharsetDecoder`/`CharsetEncoder`/`CoderResult` 里十五处「参数不合法」
+的 `Logger::E`（空 action、空 replacement、替换串过长、非正的 average/max、非正的长度）——
+这些都已经用错误码答了，是边界条件而不是错误，按项目里那条规矩不该再报 ERROR。
+
+**两处「与桌面 JDK 不同、但与 Android 相同」的数**（写进用例注释，免得后来人当缺陷改）：
+`UTF-8` 解码器的 `averageCharsPerByte`/`maxCharsPerByte` 是 **1/3 与 2**（Android 的
+`CharsetDecoderICU` 用 ICU 报的平均值与常量 `MAX_CHARS_PER_BYTE = 2`），JDK 的是 1 与 1；
+编码器的 `maxBytesPerChar` 是 **3**（JDK 也是 3、`averageBytesPerChar` 是 1.1，ICU 不同一点）。
+
+**变异 5 组全红**（`/tmp/como-probe/mut_coder.py`，把四处空检查与 `IsLegalReplacement` 的空检查
+各摘一句）：`decode-step` 与 `encode-step` 两组是 **SIGSEGV（rc=139）**，`encode-flush`、
+`legal-replacement`、`decode-flush` 三组是断言红。第一版 `decode-flush` 是绿的 —— 因为用例里
+从没拿 `nullptr` 去 flush 过解码器，补了一句才转红（**变异不转红先看那一问写过没有**）。
+
 ### 6.109 `java.util.Observable`：剩下的三个问题与一处「问字段而不问问题」（2026-10-30）
 
 来源：`harmony-tests/.../java/util/ObservableTest.java`（`public void test*` 共 **10** 个）。
@@ -6847,6 +6902,13 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     另：UTF-32 那一族与 java 的字节序/BOM 规则不同（五处），两个 `X-UTF-32*` 名字不存在，
     记在 known-issues **B141**。
 
+17. **`java.nio.charset` 的编解码器类（2026-10-30，见 §6.110）。**
+    `CharsetDecoderTest`（28 个方法）与 `CharsetEncoderTest`（29 个）里，能问容器契约的都迁了；
+    剩下的三类：`testCharsetDecoder`/`testCharsetEncoderCharsetfloatfloat*` 与 `testImpl*`（要自己派生
+    `CharsetDecoder`/`CharsetEncoder` 实现 `DecodeLoop`/`EncodeLoop`，是 mock 地基）；
+    `testDecodeCharBufferByteBuffer*Exception` 那八个（要造只读输出缓冲与「半个字符」的输入，
+    属于字符集映射本身）；以及各字符集自己的子类（`UTF8CharsetDecoderTest` 之类）里
+    「这段字节应该解出这些字符」的映射表 —— 后者是下一步最值得做的一块。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -7148,6 +7210,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（编解码器的分步接口：新目录 `testCharsetCoder`，13 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3584 例**（上一次 3571，**+13**，多出来的那个二进制就是新目录）。新增 `CharBufferFactory`（`COM_PUBLIC`，与 `ByteBufferFactory` 同一做法）—— 没有它，`Decode(bb, cb, eoi, r)` / `Encode(cb, bb, eoi, r)` / `Flush` 这一族从库外一个字符缓冲也造不出来。修掉 B143：四个分步入口不判空（传空缓冲进来**段错误**）、`IsLegalReplacement(空数组)` 答合法；另去掉 `CharsetDecoder`/`CharsetEncoder`/`CoderResult` 里十五处边界条件的 `Logger::E`。改前对照与变异 5 组见 §6.110。
 
 **2026-10-30（`java.util.Observable`：剩下的三个问题与 B142）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3571 例**（上一次 3569，**+2**：`testObservable` 3 → **5 例**）；`testObservable` 单跑 **5/5**。修掉一处真偏离 —— `NotifyObservers` 读字段而不是问 `HasChanged()`，重写了 `hasChanged()` 的子类一次通知也收不到（Android 的 `// Android-changed` 就是为这个）；顺带把 `AddObserver(nullptr)` 上那条 `Logger::E` 去掉（边界条件已经用错误码答了）。改前对照：换回 `mChanged`，新用例当场红三处。见 §6.109 与 known-issues B142。
 

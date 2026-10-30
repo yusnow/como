@@ -23,12 +23,12 @@
 
 | 项 | 数 |
 |---|---:|
-| 测试目录 | 154 |
-| 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 182 |
-| 用例（`TEST(…)` 计数） | 2635 |
-| 与 Android 测试类对得上号的 | 132 |
+| 测试目录 | 155 |
+| 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 184 |
+| 用例（`TEST(…)` 计数） | 2648 |
+| 与 Android 测试类对得上号的 | 134 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3571 例**。
+最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3584 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -93,11 +93,13 @@
 | harmony | ClassTest | 35 | `test/libcore/como/core/class` | 43 |
 | jsr166 | PriorityQueueTest | 35 | `test/libcore/como/util/priorityqueue` | 17 |
 | harmony | BigIntegerTest | 34 | `test/libcore/como/math/biginteger` | 51 |
+| harmony | CharsetDecoderTest | 33 | `test/libcore/como/io/charset/coder` | 8 |
 | harmony | LinkedHashMapTest | 33 | `test/libcore/como/util/linkedhashmap` | 26 |
 | harmony | BitSetTest | 32 | `test/libcore/como/util/bitset` | 30 |
 | harmony | DateTest | 32 | `test/libcore/como/util/date` | 16 |
 | harmony | FieldTest | 31 | `test/libcore/como/core/field` | 5 |
 | harmony | HashMapTest | 31 | `test/libcore/como/util/hashmap` | 32 |
+| harmony | CharsetEncoderTest | 29 | `test/libcore/como/io/charset/coder` | 5 |
 | harmony | StringTest | 29 | `test/libcore/como/core/stringutils`, `test/libcore/como/core/string` | 35 |
 | harmony | ShortTest | 28 | `test/libcore/como/core/short` | 20 |
 | harmony | LocaleTest | 27 | `test/libcore/como/util/locale` | 21 |
@@ -286,8 +288,6 @@
 
 - harmony `BigIntegerCompareTest`（33 个方法）
 
-- harmony `CharsetDecoderTest`（33 个方法）
-
 - harmony `ObjectOutputStreamTest`（33 个方法）
 
 - harmony `BigIntegerDivideTest`（32 个方法）
@@ -299,8 +299,6 @@
 - harmony `SerializationStressTest`（30 个方法）
 
 - harmony `URLTest`（30 个方法）
-
-- harmony `CharsetEncoderTest`（29 个方法）
 
 - harmony `BreakIteratorTest`（28 个方法）
 
