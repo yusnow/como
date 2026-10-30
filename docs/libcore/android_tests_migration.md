@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（`Arrays` 的哈希/fill/copyOf 那一族，`testArrays` 44 → 45 例，修掉 B151）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3597 例**（上一次 3596，**+1**）。十行哈希（含 31*h+元素按 32 位回绕、Long 的高半折进低半、NaN 与 -0.0、布尔 1231/1237）、`fill` 的窗口与两种拒绝、`copyOf` 的长/短/零/负数逐条对照 JDK 17；**负数那一行抓到一个真缺陷**：`CopyOf` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`而 java 是 `NegativeArraySizeException`（`copyOfRange` 才是 IAE），六处一起改；另有一条既有用例锁着旧行为，已按 java 改掉并写明。
+
 **2026-10-30（`StringBuilder` 的插入/替换/删除/查找/容量 43 行真值，`testStringBuilder` 28 → 29 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3596 例**（上一次 3595，**+1**）。把 harmony `StringBuilderTest`/`StringBufferTest` 里那几族（`insert` 十一种重载、`replace`、`setCharAt`、`delete`/`deleteCharAt`、`indexOf`/`lastIndexOf` 带与不带起点、`reverse`（含增补平面）、`ensureCapacity`、`trimToSize`、`capacity`）逐行对照本机 JDK 17 的答案，**一处也没差** —— 这一族本来就对，这一例把它们钉住。
 
 **2026-10-30（B150：结尾半截字符被读者悄悄丢掉，`testInputStreamReader` 7 → 8 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3595 例**（上一次 3594，**+1**：`testInputStreamReader` 7 → 8）。`DecodeLoop` 的早退只在「不是输入末尾」时生效，`endOfInput` 时照样问 ICU，让它把上一次收下的半截交成畸形、由 REPLACE 写成 U+FFFD。判据 `AHalfCharAtTheEndIsReplaced`（`abc` + `e4 b8` 必须读出 `abc\uFFFD`），改前只读出 3 个字符。`testCharsetCoder` 也从 19 加到 20，那一条算在 B149 那一行。

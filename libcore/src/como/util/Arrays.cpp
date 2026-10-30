@@ -458,8 +458,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<Byte> copy(newLength);
     if (copy.IsNull())
@@ -480,8 +483,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<Integer> copy(newLength);
     if (copy.IsNull())
@@ -502,8 +508,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<Double> copy(newLength);
     if (copy.IsNull())
@@ -524,8 +533,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<String> copy(newLength);
     if (copy.IsNull())
@@ -546,8 +558,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<IInterface*> copy(newLength);
     if (copy.IsNull())
@@ -568,8 +583,11 @@ ECode Arrays::CopyOf(
 {
     VALIDATE_NOT_NULL(newArray);
 
+    // A length that is negative is the length of an array that cannot exist:
+    // java answers NegativeArraySizeException here, not
+    // IllegalArgumentException (copyOfRange answers the latter for a range).
     if (newLength < 0) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        return como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION;
     }
     Array<Long> copy(newLength);
     if (copy.IsNull())

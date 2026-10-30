@@ -21,6 +21,8 @@
 #include <comoobj.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
+
+#include <limits>
 #include <climits>
 #include <cmath>
 
@@ -457,7 +459,11 @@ TEST(ArraysTest, CopyOfRefusesANegativeLength)
     Array<Integer> copy;
     Array<Integer>* copyHeld = nullptr;
 
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::CopyOf(original, -1, &copyHeld));
+    // java answers NegativeArraySizeException for a length of less than none,
+    // and IllegalArgumentException is what copyOfRange answers for a range -
+    // two different refusals, which this used to give as one.
+    EXPECT_EQ(como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION,
+              Arrays::CopyOf(original, -1, &copyHeld));
     if (nullptr != copyHeld) { copy = *copyHeld; delete copyHeld; }
 }
 
@@ -661,6 +667,115 @@ TEST(ArraysTest, GetHashCodeBootstrapsEachElement)
     // one element answers 31 + that element's own hash.
     Array<Integer> one = { 7 };
     EXPECT_EQ(31 + 7, Arrays::GetHashCode(one));
+}
+
+/**
+ * What java.util.Arrays answers for the questions the Android suite asks of it,
+ * with the answers of the desktop JDK 17 for the same rows.
+ *
+ * Source: harmony-tests .../java/util/ArraysTest.java (test_hashCode, test_fill,
+ * test_copyOf) and the rows for the element types it does not reach.
+ *
+ * The hash of an array is 31*h + element over its elements, starting at 1, and
+ * the whole thing wraps as a 32 bit signed number: that wrap is what the rows
+ * with a negative answer are here for.
+ */
+TEST(ArraysTest, WhatJavaAnswersForHashFillAndCopy)
+{
+    struct HashRow {
+        const char* mName;
+        Integer mExpected;
+    };
+
+    {
+        Array<Integer> empty(0);
+        EXPECT_EQ(1, Arrays::GetHashCode(empty));
+        Array<Integer> three(3);
+        three[0] = 1; three[1] = 2; three[2] = 3;
+        EXPECT_EQ(30817, Arrays::GetHashCode(three));
+        Array<Integer> neg(2);
+        neg[0] = -1; neg[1] = 0x80000000;
+        EXPECT_EQ(-2147482718, Arrays::GetHashCode(neg));
+    }
+    {
+        Array<Long> longs(3);
+        longs[0] = 1; longs[1] = 2; longs[2] = 3;
+        EXPECT_EQ(30817, Arrays::GetHashCode(longs));
+        // A long's own hash folds its high half into the low one.
+        Array<Long> big(2);
+        big[0] = (Long)1 << 32; big[1] = -1;
+        EXPECT_EQ(992, Arrays::GetHashCode(big));
+    }
+    {
+        Array<Boolean> booleans(2);
+        booleans[0] = true; booleans[1] = false;
+        EXPECT_EQ(40359, Arrays::GetHashCode(booleans));
+        Array<Char> chars(2);
+        chars[0] = (Char)'a'; chars[1] = (Char)'b';
+        EXPECT_EQ(4066, Arrays::GetHashCode(chars));
+        Array<Byte> bytes(2);
+        bytes[0] = 1; bytes[1] = 2;
+        EXPECT_EQ(994, Arrays::GetHashCode(bytes));
+        Array<Short> shorts(2);
+        shorts[0] = 1; shorts[1] = 2;
+        EXPECT_EQ(994, Arrays::GetHashCode(shorts));
+        Array<Float> floats(3);
+        floats[0] = 1.0f; floats[1] = -0.0f; floats[2] = std::numeric_limits<Float>::quiet_NaN();
+        EXPECT_EQ(1598059615, Arrays::GetHashCode(floats));
+        Array<Double> doubles(3);
+        doubles[0] = 1.0; doubles[1] = -0.0; doubles[2] = std::numeric_limits<Double>::quiet_NaN();
+        EXPECT_EQ(65565791, Arrays::GetHashCode(doubles));
+        Array<String> strings(2);
+        strings[0] = String("a"); strings[1] = String("b");
+        EXPECT_EQ(4066, Arrays::GetHashCode(strings));
+    }
+
+    // fill over a window of the array, and the two ways a window is refused.
+    {
+        Array<Integer> a(4);
+        a[0] = 1; a[1] = 2; a[2] = 3; a[3] = 4;
+        ASSERT_EQ(NOERROR, Arrays::Fill(a, 1, 3, 9));
+        EXPECT_EQ(1, a[0]);
+        EXPECT_EQ(9, a[1]);
+        EXPECT_EQ(9, a[2]);
+        EXPECT_EQ(4, a[3]);
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::Fill(a, 2, 1, 9));
+        EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::Fill(a, -1, 2, 9));
+        EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::Fill(a, 0, 5, 9));
+    }
+
+    // copyOf: longer pads with the zero of the type, shorter cuts, and a
+    // negative length is refused.
+    {
+        Array<Integer> a(3);
+        a[0] = 1; a[1] = 2; a[2] = 3;
+        Array<Integer>* longer = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOf(a, 5, &longer));
+        ASSERT_TRUE(longer != nullptr);
+        EXPECT_EQ(5, longer->GetLength());
+        EXPECT_EQ(1, (*longer)[0]);
+        EXPECT_EQ(3, (*longer)[2]);
+        EXPECT_EQ(0, (*longer)[3]);
+        EXPECT_EQ(0, (*longer)[4]);
+        delete longer;
+
+        Array<Integer>* shorter = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOf(a, 2, &shorter));
+        ASSERT_TRUE(shorter != nullptr);
+        EXPECT_EQ(2, shorter->GetLength());
+        EXPECT_EQ(2, (*shorter)[1]);
+        delete shorter;
+
+        Array<Integer>* none = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOf(a, 0, &none));
+        ASSERT_TRUE(none != nullptr);
+        EXPECT_EQ(0, none->GetLength());
+        delete none;
+
+        Array<Integer>* refused = nullptr;
+        EXPECT_EQ(como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION, Arrays::CopyOf(a, -1, &refused));
+        EXPECT_TRUE(refused == nullptr);
+    }
 }
 
 int main(int argc, char **argv)
