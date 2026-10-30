@@ -215,6 +215,13 @@ ECode CharsetEncoder::Encode(
     if (nullptr == cb || nullptr == bb) {
         return E_NULL_POINTER_EXCEPTION;
     }
+    // And the bytes have to go somewhere: a buffer that refuses every write is
+    // refused here, the way java refuses it, instead of taking them and
+    // dropping them.
+    Boolean readOnly = false;
+    if (FAILED(IBuffer::Probe(bb)->IsReadOnly(readOnly)) || readOnly) {
+        return E_READ_ONLY_BUFFER_EXCEPTION;
+    }
     Integer newState = endOfInput ? ST_END : ST_CODING;
     if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
@@ -286,6 +293,10 @@ ECode CharsetEncoder::Flush(
 {
     if (nullptr == bb) {
         return E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean readOnly = false;
+    if (FAILED(IBuffer::Probe(bb)->IsReadOnly(readOnly)) || readOnly) {
+        return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     if (mState == ST_END) {
         FAIL_RETURN(ImplFlush(bb, result));

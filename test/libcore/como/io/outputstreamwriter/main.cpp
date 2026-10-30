@@ -504,6 +504,82 @@ TEST(OutputStreamWriterTest, WritesTheFileThroughAFileOutputStream)
     DeleteTestFile();
 }
 
+/*
+ * A code point above the basic plane written through the writer: a String holds
+ * it as one Char here (java spells it as two chars), and it leaves the writer as
+ * the four bytes of its UTF-8 sequence.
+ */
+TEST(OutputStreamWriterTest, WritesACodePointAboveThePlane)
+{
+    static const Byte kExpected[] = {
+        (Byte)'a', (Byte)0xF0, (Byte)0x9D, (Byte)0x84, (Byte)0x9E, (Byte)'b',
+    };
+    static const Integer kExpectedLength =
+            (Integer)(sizeof(kExpected) / sizeof(kExpected[0]));
+
+    {
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        ASSERT_TRUE(sink != nullptr);
+        UnderTest under = MakeWriter(IOutputStream::Probe(sink), String("UTF-8"));
+        ASSERT_FALSE(under.IsNull());
+
+        // "a", U+1D11E, "b" as a String.
+        String text = String("a") + String("\xf0\x9d\x84\x9e") + String("b");
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Write(text)));
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
+        ExpectBytes(sink, kExpected, kExpectedLength);
+    }
+
+    {
+        // The same three, one at a time: the writer hands the code point to the
+        // encoder as one char, and the encoder splits it into the pair that
+        // UTF-8 spells as four bytes.
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        ASSERT_TRUE(sink != nullptr);
+        UnderTest under = MakeWriter(IOutputStream::Probe(sink), String("UTF-8"));
+        ASSERT_FALSE(under.IsNull());
+
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Write((Integer)'a')));
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Write((Integer)0x1D11E)));
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Write((Integer)'b')));
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
+        ExpectBytes(sink, kExpected, kExpectedLength);
+    }
+
+    {
+        // And the same text written into a writer whose encoder is asked again
+        // and again: the bytes of the plane char are not lost between the
+        // writes.
+        AutoPtr<IByteArrayOutputStream> sink = MakeSink();
+        ASSERT_TRUE(sink != nullptr);
+        UnderTest under = MakeWriter(IOutputStream::Probe(sink), String("UTF-8"));
+        ASSERT_FALSE(under.IsNull());
+
+        for (Integer i = 0;  i < 8;  i++) {
+            ASSERT_TRUE(SUCCEEDED(under.mWriter->Write((Integer)0x1D11E)));
+        }
+        ASSERT_TRUE(SUCCEEDED(under.mWriter->Flush()));
+
+        String text;
+        ASSERT_TRUE(SUCCEEDED(sink->ToString(text)));
+        // Eight of them, four bytes each, in UTF-8: what was written is what
+        // comes back when it is read as UTF-8.
+        Array<Byte>* held = nullptr;
+        ASSERT_TRUE(SUCCEEDED(sink->ToByteArray(&held)));
+        Array<Byte> bytes;
+        if (nullptr != held) {
+            bytes = *held;
+            delete held;
+        }
+        EXPECT_EQ(32, bytes.GetLength());
+        EXPECT_EQ((Byte)0xF0, bytes[0]);
+        EXPECT_EQ((Byte)0x9D, bytes[1]);
+        EXPECT_EQ((Byte)0x84, bytes[2]);
+        EXPECT_EQ((Byte)0x9E, bytes[3]);
+        EXPECT_EQ((Byte)0x9E, bytes[31]);
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

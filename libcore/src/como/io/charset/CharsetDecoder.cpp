@@ -152,6 +152,13 @@ ECode CharsetDecoder::Decode(
     if (nullptr == bb || nullptr == cb) {
         return E_NULL_POINTER_EXCEPTION;
     }
+    // And the answer has to be written somewhere: a buffer that refuses every
+    // write is refused here, the way java refuses it, instead of taking the
+    // text and dropping it.
+    Boolean readOnly = false;
+    if (FAILED(IBuffer::Probe(cb)->IsReadOnly(readOnly)) || readOnly) {
+        return E_READ_ONLY_BUFFER_EXCEPTION;
+    }
     Integer newState = endOfInput ? ST_END : ST_CODING;
     if ((mState != ST_RESET) && (mState != ST_CODING) && !(endOfInput && (mState == ST_END))) {
         return E_ILLEGAL_STATE_EXCEPTION;
@@ -224,6 +231,10 @@ ECode CharsetDecoder::Flush(
 {
     if (nullptr == cb) {
         return E_NULL_POINTER_EXCEPTION;
+    }
+    Boolean readOnly = false;
+    if (FAILED(IBuffer::Probe(cb)->IsReadOnly(readOnly)) || readOnly) {
+        return E_READ_ONLY_BUFFER_EXCEPTION;
     }
     if (mState == ST_END) {
         FAIL_RETURN(ImplFlush(cb, result));

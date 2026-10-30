@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（B154：只读结果缓冲被当成写进去了；另加 Writer 的增补平面端到端，`testCharsetCoder` 21 → 23、`testOutputStreamWriter` 14 → 15）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3603 例**（上一次 3600，**+3**）；aubsan 树 `testCharsetCoder` **23/23**、零报告。修掉 **B154**：`AsReadOnlyBuffer()` 交出来的缓冲当结果交进 `Decode`/`Encode`/两个 `Flush` 时，本库答 `NOERROR` 而一个字节也没落地（java 是 `ReadOnlyBufferException`），四处入口先问 `IsReadOnly` 并答 `E_READ_ONLY_BUFFER_EXCEPTION`。另补 `OutputStreamWriter` 的增补平面端到端（String 里一个码点、逐字符 `Write(Integer)`、连写八次）。
+
 **2026-10-30（`ArrayDeque` 的空、拒绝与两端走法，`testArrayDeque` 15 → 16 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3600 例**（上一次 3599，**+1**）。把 harmony`ArrayDequeTest` 里那些**脚本表问不到**的（空队列上四个「看一眼」答没有、五个「拿一个」答`NoSuchElementException`；五种放进去的方式都拒 null；`contains(null)` 答假；两个走法各从一端走；`removeFirstOccurrence`/`removeLastOccurrence` 的按值删与答「没删掉」）逐条对照 JDK 17，**一处也没差**。
 
 **2026-10-30（`Thread` 的十七问与 B153，`testThreadCli` 12 → 13 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3599 例**（上一次 3598，**+1**）；aubsan 树 testThreadCli**13/13**、零报告。把 harmony `ThreadTest` 里那些能问的逐条对照 JDK 17（优先级范围与两种拒绝、daemon 起前起后、`join(-1)`/`sleep(-1)`、未启动时的 `isAlive`/`getState`/`interrupt`+`isInterrupted`、线程组与编号、`toString` 含名字、跑起来之后的 alive/TERMINATED）。**抓到 B153**：还没开始的线程被 `interrupt()` 之后标志不见了（java 把标志设在 Thread 对象上），`mInterruptedPending` + 启动时交给 native 线程修掉。

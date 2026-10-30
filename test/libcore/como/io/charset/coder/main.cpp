@@ -1394,6 +1394,57 @@ TEST(CharsetEncoderTest, ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers
     EXPECT_EQ(std::string("f09d849e"), tailHex);
 }
 
+// testDecodeByteBufferCharBufferReadOnly of CharsetDecoderTest: a result may
+// not be written through a buffer that refuses writing. Java answers a
+// ReadOnlyBufferException; here the buffer refuses the write and the answer is
+// the refusal, not a crash and not a silent success.
+TEST(CharsetDecoderTest, AReadOnlyResultIsRefusedRatherThanWrittenThrough)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("UTF-8", cs));
+    AutoPtr<ICharsetDecoder> decoder;
+    ASSERT_EQ(NOERROR, cs->NewDecoder(decoder));
+
+    AutoPtr<ICharBuffer> plain = CharsOf(8);
+    ASSERT_TRUE(plain != nullptr);
+    AutoPtr<ICharBuffer> readOnly;
+    ASSERT_EQ(NOERROR, plain->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+    Boolean readOnly2 = false;
+    ASSERT_EQ(NOERROR, IBuffer::Probe(readOnly)->IsReadOnly(readOnly2));
+    EXPECT_TRUE(readOnly2);
+
+    AutoPtr<IByteBuffer> in = BytesOfHex("616263");
+    AutoPtr<ICoderResult> result;
+    ECode ec = decoder->Decode(in, readOnly.Get(), false, result);
+    EXPECT_TRUE(FAILED(ec)) << "a read only buffer took a write";
+}
+
+
+
+// The encoding side of the same question: a byte buffer that refuses writing
+// takes no bytes, and says so.
+TEST(CharsetEncoderTest, AReadOnlyResultIsRefusedRatherThanWrittenThrough)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+    AutoPtr<IByteBuffer> plain = ByteSpaceOf(16);
+    ASSERT_TRUE(plain != nullptr);
+    AutoPtr<IByteBuffer> readOnly;
+    ASSERT_EQ(NOERROR, plain->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+
+    AutoPtr<ICharBuffer> in = CharsOfText("abc");
+    AutoPtr<ICoderResult> result;
+    EXPECT_EQ(como::io::E_READ_ONLY_BUFFER_EXCEPTION,
+              encoder->Encode(in, readOnly.Get(), false, result));
+
+    AutoPtr<IByteBuffer> readOnlyForFlush;
+    ASSERT_EQ(NOERROR, plain->AsReadOnlyBuffer(readOnlyForFlush));
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    EXPECT_EQ(como::io::E_READ_ONLY_BUFFER_EXCEPTION, encoder->Flush(readOnlyForFlush.Get(), result));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
