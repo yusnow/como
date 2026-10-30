@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 154 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 182 |
-| 用例（`TEST(…)` 计数） | 2633 |
+| 用例（`TEST(…)` 计数） | 2635 |
 | 与 Android 测试类对得上号的 | 132 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3569 例**。
+最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3571 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -149,7 +149,7 @@
 | harmony | BufferedWriterTest | 11 | `test/libcore/como/io/bufferedwriter` | 14 |
 | jsr166 | DoubleAdderTest | 11 | `test/libcore/como/util/concurrent/atomic/doubleadder` | 6 |
 | harmony | ByteArrayInputStreamTest | 10 | `test/libcore/como/io/bytearrayinputstream` | 15 |
-| harmony | ObservableTest | 10 | `test/libcore/como/util/observable` | 3 |
+| harmony | ObservableTest | 10 | `test/libcore/como/util/observable` | 5 |
 | harmony | SimpleEntryTest | 10 | `test/libcore/como/util/simpleentry` | 9 |
 | harmony | SimpleImmutableEntryTest | 10 | `test/libcore/como/util/simpleimmutableentry` | 10 |
 | jsr166 | AtomicBooleanTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 12 |

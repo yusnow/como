@@ -5854,6 +5854,35 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.109 `java.util.Observable`：剩下的三个问题与一处「问字段而不问问题」（2026-10-30）
+
+来源：`harmony-tests/.../java/util/ObservableTest.java`（`public void test*` 共 **10** 个）。
+`testObservable` 3 → **5 例**。
+
+原有的三例（`TestAddAndDeleteObserver`、`TestNotifyObservers` 与那张 15 行的
+`WhatJavaAnswersToEachOfTheseTellings`）已经覆盖了构造、增删、计数、通知的次序
+（**倒序**，与 java 相同）、通知后清标志、自身删除与中途加入。这一批补的是它没问到的三处：
+
+1. **`test_observableWithOverridenHasChanged`（http://b/28797950）** —— 这一条不是补充，
+   是一条**真缺陷**：Android 的 `Observable.notifyObservers` 写的是 `if (!hasChanged()) return;`
+   （源码里带 `// Android-changed` 注），为的是「重写了 `hasChanged()` 的子类也照它的答案走」；
+   本库读的是字段 `mChanged`，于是这样一个子类一次通知也收不到。改法就是把那一句换成
+   `HasChanged(changed)`（那把锁可重入），清标志那一步同样走 `ClearChanged()`。
+   **改前对照**：换回 `mChanged`，新用例 `AnObservableThatAnswersItChangedIsNotified` 当场红三处
+   （`mCount` 0、`mObservable` NULL、第二次仍是 0）。
+2. **`test_addObserverLjava_util_Observer` 的空针那一半** —— java 答 `NullPointerException`，
+   本库答 `E_NULL_POINTER_EXCEPTION` 并把观察者集合一个不动；顺带把那条 `Logger::E`
+   去掉（调用方递了个空针是边界条件，已经用错误码答了，不该再报一条 ERROR 日志）。
+3. **`test_deleteObserverLjava_util_Observer` 的空针那一半** —— `deleteObserver(null)`
+   是「删一个不在那里的」，答 `NOERROR` 且计数不变。
+
+**没有迁移的两条**（`test_Constructor`、`test_countObservers`、`test_deleteObservers`、
+`test_hasChanged`、`test_clearChanged`、`test_notifyObserversLjava_lang_Object` 这几条其实都在
+上面那三例里问过了，只是没有一条一个用例地对齐）：`Observable` 的
+`setChanged()`/`clearChanged()` 在 java 里是 **protected**，本库在 C++ 侧也是 protected，
+用例靠派生 `TestObservable`/`ToldObservable` 调它们 —— 与 java 的 `TestObservable` 同一做法，
+所以这一族没有留下缺口。
+
 ### 6.108 `java.nio.charset.Charset`：71 个方法的测试类，与三处「答了却没有东西」（2026-10-30）
 
 来源：`harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/CharsetTest.java`
@@ -7119,6 +7148,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（`java.util.Observable`：剩下的三个问题与 B142）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3571 例**（上一次 3569，**+2**：`testObservable` 3 → **5 例**）；`testObservable` 单跑 **5/5**。修掉一处真偏离 —— `NotifyObservers` 读字段而不是问 `HasChanged()`，重写了 `hasChanged()` 的子类一次通知也收不到（Android 的 `// Android-changed` 就是为这个）；顺带把 `AddObserver(nullptr)` 上那条 `Logger::E` 去掉（边界条件已经用错误码答了）。改前对照：换回 `mChanged`，新用例当场红三处。见 §6.109 与 known-issues B142。
 
 **2026-10-30（`java.nio.charset.Charset` 那一批：`testCharset` 2 → 18 例）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3569 例**（上一次 3553，**+16**）；`testCharset` 单跑 **18/18**，aubsan 树重编后 **17/17**（最后加的那一例 `canEncode`/`contains` 是在那一次 aubsan 之后补的，aubsan 树没重跑）、零 sanitizer 报告。修掉三处（B139 便利编解码是死的、B140 一个名字两个对象与注册表自相矛盾、B141 的 UTF-16 那一半），UTF-32 那一族与 java 的五处不同记档未改；三处改动的改前对照与 7 组变异见 §6.108。这一批改了两个**会被别处包含的头**（`CharsetFactory.h` 多了三个静态方法、`ThreadLocalCoders.h` 换成声明），没有动 `.cdl`，所以是不清理生成物的一次整树构建；`CharsetFactory.h` 的 `COPY` 在 `bin/target/<配置>/inc` 里，测试包含的是那一份（老坑），改完头文件**必须整树编**才作数。
 
