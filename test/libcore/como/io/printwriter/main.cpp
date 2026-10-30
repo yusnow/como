@@ -1346,3 +1346,37 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * A format that does not fit its arguments is refused as a format error and is
+ * not also counted as trouble, which is what java does: PrintWriter.format
+ * lets the IllegalFormatException out and only counts an IOException.
+ */
+TEST(PrintWriterTest, ABadFormatIsRefusedAndIsNotTrouble)
+{
+    AutoPtr<IInterface> obj;
+    ASSERT_EQ(NOERROR, CStringWriter::New(IID_IStringWriter, (IInterface**)&obj));
+    ASSERT_TRUE(obj != nullptr);
+    AutoPtr<IStringWriter> sw = IStringWriter::Probe(obj);
+    AutoPtr<IPrintWriter> out;
+    ASSERT_EQ(NOERROR, CPrintWriter::New(IWriter::Probe(obj), true, IID_IPrintWriter,
+                                         (IInterface**)&out));
+    ASSERT_TRUE(out != nullptr);
+
+    AutoPtr<IInterface> argument = CoreUtils::Box(String("x"));
+    Array<IInterface*> args(1);
+    args.Set(0, argument.Get());
+    EXPECT_EQ(como::util::E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION,
+              out->Format(String("%d"), &args));
+
+    Boolean trouble = true;
+    ASSERT_EQ(NOERROR, out->CheckError(trouble));
+    EXPECT_FALSE(trouble);
+
+    // And the writer still works afterwards.
+    ASSERT_EQ(NOERROR, out->Print(String("ok")));
+    ASSERT_EQ(NOERROR, IWriter::Probe(out)->Flush());
+    String text;
+    ASSERT_EQ(NOERROR, sw->ToString(text));
+    EXPECT_STREQ("ok", text.string());
+}

@@ -1251,10 +1251,22 @@ TEST(PrintStreamTest, WhatJavaAnswersForThesePrintStreamQuestions)
     EXPECT_EQ((Integer)0x80010102, out->Print(Array<Char>()));
     EXPECT_EQ((Integer)0x80010102, IOutputStream::Probe(out)->Write(Array<Byte>()));
 
-    // A format that does not fit its argument is not asked here: java throws it
-    // out of format() while this formatter keeps it for a later question and
-    // answers NOERROR (known-issues B156), and a case that asks would have to
-    // settle which of the two is wanted first.
+    // A format that does not fit its argument is refused as a format error -
+    // java lets the format exception out of format() - and it is not also
+    // counted as trouble: the two are different answers (B156).
+    {
+        // The box has to be held while the format asks about it: an element
+        // put in an Array by operator[] is not counted, and a temporary would
+        // be released at the end of the statement.
+        AutoPtr<IInterface> argument = CoreUtils::Box(String("x"));
+        Array<IInterface*> args(1);
+        args.Set(0, argument.Get());
+        EXPECT_EQ(como::util::E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION,
+                  out->Format(String("%d"), &args));
+        Boolean trouble = true;
+        ASSERT_EQ(NOERROR, out->CheckError(trouble));
+        EXPECT_FALSE(trouble);
+    }
 
     // Writing after close is not thrown: it is counted as trouble.
     {

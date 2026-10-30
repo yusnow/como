@@ -379,6 +379,23 @@ ECode Formatter::GetIoException(
     return NOERROR;
 }
 
+namespace {
+
+/*
+ * Whether what went wrong is a failure of the thing being written to rather
+ * than of the format. java keeps the two apart: an IOException is remembered
+ * (and answered by ioException()) while an IllegalFormatException is thrown
+ * out of format(). The io errors of this library are the 0x800103xx family,
+ * the format errors the 0x800109xx family.
+ */
+Boolean IsIoFailure(
+    /* [in] */ ECode ec)
+{
+    return (((Integer)ec & 0xFFFFFF00) == (Integer)0x80010300);
+}
+
+} // anonymous namespace
+
 ECode Formatter::Format(
     /* [in] */ const String& format,
     /* [in] */ const Array<IInterface*>* args)
@@ -410,7 +427,13 @@ ECode Formatter::Format(
             case -2: {  // fixed string, "%n", or "%%"
                 ECode ec = fs->Print(nullptr, l);
                 if (FAILED(ec)) {
-                    mLastException = ec;
+                    if (IsIoFailure(ec)) {
+                        mLastException = ec;
+                    } else {
+                        // An error of the format is the caller's, and java
+                        // throws it out of format() rather than remembering it.
+                        return ec;
+                    }
                 }
                 break;
             }
@@ -426,7 +449,11 @@ ECode Formatter::Format(
                 }
                 ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[last]), l);
                 if (FAILED(ec)) {
-                    mLastException = ec;
+                    if (IsIoFailure(ec)) {
+                        mLastException = ec;
+                    } else {
+                        return ec;
+                    }
                 }
                 break;
             }
@@ -438,7 +465,11 @@ ECode Formatter::Format(
                 }
                 ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[lasto]), l);
                 if (FAILED(ec)) {
-                    mLastException = ec;
+                    if (IsIoFailure(ec)) {
+                        mLastException = ec;
+                    } else {
+                        return ec;
+                    }
                 }
                 break;
             }
@@ -449,7 +480,11 @@ ECode Formatter::Format(
                 }
                 ECode ec = fs->Print((nullptr == args ? nullptr : (*args)[last]), l);
                 if (FAILED(ec)) {
-                    mLastException = ec;
+                    if (IsIoFailure(ec)) {
+                        mLastException = ec;
+                    } else {
+                        return ec;
+                    }
                 }
                 break;
             }

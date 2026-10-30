@@ -543,6 +543,22 @@ ECode PrintWriter::Printf(
     return Format(l, format, args);
 }
 
+namespace {
+
+/*
+ * Whether what went wrong is a failure of the thing being written to rather
+ * than of the format. java keeps the two apart in format(): an IOException is
+ * counted as trouble, an IllegalFormatException is thrown out. The io errors of
+ * this library are the 0x800103xx family, the format errors 0x800109xx.
+ */
+Boolean IsIoFailureOfAFormat(
+    /* [in] */ ECode ec)
+{
+    return (((Integer)ec & 0xFFFFFF00) == (Integer)0x80010300);
+}
+
+} // anonymous namespace
+
 ECode PrintWriter::Format(
     /* [in] */ const String& format,
     /* [in] */ const Array<IInterface*>* args)
@@ -561,8 +577,15 @@ ECode PrintWriter::Format(
             FAIL_RETURN(CFormatter::New(this, IID_IFormatter, (IInterface**)&mFormatter));
         }
         ec = mFormatter->Format(Locale::GetDefault(), format, args);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
+            // A format that does not fit its arguments is the caller's error
+            // and is answered as one; what the writing itself fails at is
+            // counted as trouble, which is what java does in both cases.
+            if (!IsIoFailureOfAFormat(ec)) {
+                return ec;
+            }
             goto ERROR;
+        }
 
         if (mAutoFlush) {
             ec = mOut->Flush();
@@ -602,8 +625,12 @@ ECode PrintWriter::Format(
             FAIL_RETURN(CFormatter::New(this, l, IID_IFormatter, (IInterface**)&mFormatter));
         }
         ec = mFormatter->Format(l, format, args);
-        if (FAILED(ec))
+        if (FAILED(ec)) {
+            if (!IsIoFailureOfAFormat(ec)) {
+                return ec;
+            }
             goto ERROR;
+        }
 
         if (mAutoFlush) {
             ec = mOut->Flush();
