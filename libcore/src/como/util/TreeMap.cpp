@@ -1622,7 +1622,7 @@ ECode TreeMap::KeySet::Remove(
 {
     Integer oldSize, newSize;
     GetSize(oldSize);
-    IMap::Probe(mMap)->Remove(obj);
+    FAIL_RETURN(IMap::Probe(mMap)->Remove(obj));
     GetSize(newSize);
     if (nullptr != contained) {
         *contained = oldSize != newSize;
@@ -1638,7 +1638,7 @@ ECode TreeMap::KeySet::SubSet(
     /* [out] */ AutoPtr<INavigableSet>& subset)
 {
     AutoPtr<INavigableMap> submap;
-    mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, submap);
+    FAIL_RETURN(mMap->SubMap(fromElement, fromInclusive, toElement, toInclusive, submap));
     subset = new KeySet(submap, true);
     if (nullptr == subset)
         return E_OUT_OF_MEMORY_ERROR;
@@ -1652,7 +1652,7 @@ ECode TreeMap::KeySet::HeadSet(
     /* [out] */ AutoPtr<INavigableSet>& headset)
 {
     AutoPtr<INavigableMap> headmap;
-    mMap->HeadMap(toElement, inclusive, headmap);
+    FAIL_RETURN(mMap->HeadMap(toElement, inclusive, headmap));
     headset = new KeySet(headmap, true);
     if (nullptr == headset)
         return E_OUT_OF_MEMORY_ERROR;
@@ -1666,7 +1666,7 @@ ECode TreeMap::KeySet::TailSet(
     /* [out] */ AutoPtr<INavigableSet>& tailset)
 {
     AutoPtr<INavigableMap> tailmap;
-    mMap->TailMap(fromElement, inclusive, tailmap);
+    FAIL_RETURN(mMap->TailMap(fromElement, inclusive, tailmap));
     tailset = new KeySet(tailmap, true);
     if (nullptr == tailset)
         return E_OUT_OF_MEMORY_ERROR;
@@ -1680,7 +1680,7 @@ ECode TreeMap::KeySet::SubSet(
     /* [out] */ AutoPtr<ISortedSet>& subset)
 {
     AutoPtr<INavigableSet> navSet;
-    SubSet(fromElement, true, toElement, false, navSet);
+    FAIL_RETURN(SubSet(fromElement, true, toElement, false, navSet));
     subset = std::move(navSet);
     return NOERROR;
 }
@@ -1690,7 +1690,7 @@ ECode TreeMap::KeySet::HeadSet(
     /* [out] */ AutoPtr<ISortedSet>& headset)
 {
     AutoPtr<INavigableSet> navSet;
-    HeadSet(toElement, false, navSet);
+    FAIL_RETURN(HeadSet(toElement, false, navSet));
     headset = std::move(navSet);
     return NOERROR;
 }
@@ -1700,7 +1700,7 @@ ECode TreeMap::KeySet::TailSet(
     /* [out] */ AutoPtr<ISortedSet>& tailset)
 {
     AutoPtr<INavigableSet> navSet;
-    TailSet(fromElement, true, navSet);
+    FAIL_RETURN(TailSet(fromElement, true, navSet));
     tailset = std::move(navSet);
     return NOERROR;
 }

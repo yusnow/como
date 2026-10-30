@@ -5854,7 +5854,102 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
-### 6.106 `StringStatic::Class`：`String2Test` 最后一批「有实现、只缺入口」（2026-10-29）
+### 6.107 窗口的窗口：`TreeMapExtendTest` 里最厚的那一块（2026-10-30，1583 行）
+
+`testTreeMap` 43 → 44 例。这一批对着的是 harmony 的 `TreeMapExtendTest`（**154 个方法**，
+是 §4 里「没有同名测试类」这一档中**实现齐备、又能拿 Android 源码当真值**的最大一块），
+以及 jsr166 的 `TreeSubMapTest`(63) / `TreeSubSetTest`(64)。
+
+**先把那一百五十四个方法按它问的东西归类**（名字前缀数出来的）：
+
+| 前缀 | 方法数 | 问的是什么 |
+|---|---:|---|
+| `AscendingSubMapKeySet*` | 23 | 升序窗口的键集合：走、找、切、取走 |
+| `DescendingSubMapEntrySet*` | 22 | 降序窗口的键值集合：contains / remove / 走 |
+| `SubMap*` | 20 | 窗口本身 |
+| `DescendingSubMapKeySet*` | 20 | 降序窗口的键集合 |
+| `AscendingSubMapEntrySet*` | 18 | 升序窗口的键值集合 |
+| `DescendingSubMap*` | 13 | 降序窗口 |
+| `AscendingSubMap*` | 7 | 升序窗口 |
+| `TreeMap*` | 6 | 整张表（构造、clear、clone） |
+| `SubMapKeySet*` / `SubMapEntrySet*` | 6 + 6 | 窗口的两套视图 |
+| 其余 | 13 | 三个迭代器、`lower`/`contains`/`headMap`、clone 与 readObject |
+
+**已有的 43 例覆盖到哪里**：整张表的那一面（`TestThePairsNextToAKeyAreAskedFor`、
+`TestTheMapIsWalkedDownAsWellAsUp`、`TestASubMapIsThePairsOfTheRangeItIsGiven`…）与
+§6.35 那张 9542 行的表都在；**「窗口的窗口」只有两句断言**
+（`TestBounds*SubrangeOf*Range`，只问「切得进去吗」），而上面七十来个方法是**在窗口上再切
+一刀之后**逐问一遍的。这不是「少几个边角」，是那一整档的空白。
+
+**真值机**：Android 的 `java/util/TreeMap.java` 连同 `AbstractMap` / `AbstractSet` /
+`AbstractCollection` 换 package 名（`and15.java.util`）编在一起 —— **必须用 Android 那份
+而不是桌面 JDK**，因为 `AscendingSubMap.headMap/tailMap` 里那段 `BEGIN Android-changed:
+Fix for edge cases` 正是这一批要钉的东西。探针已收进仓库：
+`test/libcore/probes/util/treemap/TN147.java`（文件头写着怎么把它搭起来）→ **1583 行**。
+
+**给那个脚本解释器补的三样**（都在 `test/libcore/como/util/treemap/main.cpp` 里）：
+
+| 新增 | 意思 |
+|---|---|
+| 步骤 `mkv:hm/tm/sm/dm` | 从**当前窗口**再切一刀（`mk:` 仍旧从整张表切） |
+| 步骤 `do:…` | 在一行里先做一次改动，再问改完的样子（原来只能把改动放在问里） |
+| 步骤/问 `vrm:` | `values().remove(v)`，用来问「从窗口里按值拿掉」会不会动到窗口之外 |
+
+问的一面新增二十来条：`allhas`/`allrm`（values）、`kshas`/`ksrm`（keySet）、
+`eshas`/`esrm`（entrySet，键值一对比）、`nks`（navigableKeySet）、`nkshead`/`nkstail`/`nkssub`
+（键集合再切一刀，带不含端点的写法）、`nksfirst`/`nkslast`/`nkslower`/`nksfloor`/`nksceiling`/
+`nkshigher`/`nkspfirst`/`nksplast`（键集合的六个邻居与取走）、`nksdit`（降序走）、
+`nksdesc`（降序集合）、`nkstoa`（交出数组）、`nkscmp`（比较器）、`kshash`/`eshar`（两个视图的哈希）。
+
+**1583 行逐条相同**（改完两处缺陷之后）。顺便钉住的几条 java 事实：
+
+- **窗口之外切一刀，不是「夹住」而是被拒**：`subMap(3,8).headMap(2)` 与 `headMap(9)` 都是
+  `IllegalArgumentException`；**只有「端点本身 + 两边都不含」这一个组合是允许的**
+  （`subMap(3,false,8,false).headMap(8,false)` 答 `[3..7]`，而 `headMap(8,true)` 被拒）——
+  Android 那段 `Android-changed` 就是为这个组合加的，桌面 JDK 也一样；
+- **降序窗口的方向是反的**：`subMap(3,8).descendingMap().headMap(6)` 是 `{7}`（降序里 6 之前
+  只有 7），`tailMap(6)` 是 `{5,4,3}`；降序再降序回到升序；
+- 键集合上的 `first/last/lower/floor/ceiling/higher` 算的是**窗口的端点**，不是整张表的；
+- `values().remove(v)` 通过窗口只动窗口里的那一对（`subMap(3,8).values().remove(101)`
+  答 false 且整张表一个不少）；
+- `navigableKeySet().comparator()` 在自然序上是 **null**；降序窗口上它是一个
+  `ReverseComparator` **对象**，`toString` 带身份哈希 —— 这一问不能进表（两次跑不一样）；
+- 同一张表的哈希：`{3,4,5}` 的键集合是 `12`、键值集合是 `316`（`3^103 + 4^104 + 5^105`）；
+  **而且它按 32 位回绕**：`{2000000000, 1000000000}` 的键集合是 **`-1294967296`**
+  （`AbstractSet::GetHashCode` 本来就是按 `unsigned int` 累加再展宽，这一条现在有判据了）。
+
+**两处真缺陷（都修了，判据就在这张表里）**：
+
+1. **B136：窗口的键集合再切一刀 → 整个进程段错误**。`TreeMap::KeySet` 的
+   `SubSet`/`HeadSet`/`TailSet`（4 参数三个与 2 参数三个，共六处）把
+   `mMap->SubMap/HeadMap/TailMap(...)` 的回答**丢掉了**，紧接着 `new KeySet(submap, true)`；
+   被拒时 `submap` 是 nullptr，键集合此后一问就解引用空指针。**改前对照**：这一张表的第一行
+   （`subMap(3,false,8,false)` 上问 `navigableKeySet().headSet(8,true)`）当场 `Segmentation
+   fault`（rc=139、没有 gtest 汇总行），改后 1583/1583。六处全改 `FAIL_RETURN`
+   —— 同一件事在 `TreeSet::SubSet/HeadSet/TailSet` 与 `Collections::UnmodifiableSortedMap`
+   那三处**本来就是对**的，又是「自己人不一致」找到的。
+2. **B137：`keySet().remove(null)` 答 `false` 而不是拒绝**。`KeySet::Remove` 丢掉
+   `IMap::Remove` 的回答、按删除前后的大小差算「删掉了没有」，于是自然序上问不了的空键
+   被答成「没有这个键」。改成 `FAIL_RETURN`。**改前对照**：`vksrm:~` 与 `ksrm:~` 两行
+   报 `expected=!NullPointerException got=false`，其余 1575 行照旧。
+
+**变异五组**（`/home/xilong/tmp/mut_tn147.py`）：`mkv` 改成从整张表切 → **629 行**红；
+`HeadMap` 的边界例外去掉 `&& !inclusive` → 5 行红；`TailMap` 同一处 → 2 行红；
+`KeySet::HeadSet` 把 `FAIL_RETURN` 摘掉 → **段错误**（rc=139）；
+`KeySet::PollFirst` 改成取最后一个 → 5 行红。**没有等价变异。**
+
+**这一档里仍然没迁的，以及为什么**（不是漏）：
+
+- `test_SubMap_readObject` / `test_TreeMap_readObject`：序列化，COMO 不走 `Serializable`；
+- `toArray(T[])`（往调用方给的数组里填）：`ICollection::ToArray` 恒新建一支，没有那个重载；
+- `EntrySet` 上的 `containsAll`/`removeAll`/`retainAll`：那是 `AbstractCollection` 的实现，
+  已由 `testCollections` / `testAbstractQueue` 那几张表守着，窗口这一层只是「走 entrySet」；
+- 带比较器的表（`TreeMapTest.MockComparator`）：`CTreeMap` 的比较器构造器与
+  `IComparator` 是有的，但**这一批没问**（自然序与比较器序在窗口边界上的差别要另起一档）——
+  记在这里作为下一批的入口；
+- `clone`：`TestClone` / `TestTheCloneIsAMapOfItsOwn` 已覆盖，且 clone 不产生新问法。
+
+### 6.106 `StringStatic::Class`### 6.106 `StringStatic::Class`：`String2Test` 最后一批「有实现、只缺入口」（2026-10-29）
 
 `String2Test` 里还有十一个方法挂不上，原因是**没有静态入口**：`valueOf` 的九个重载与
 `copyValueOf` 的两个，在 java 里都是 `String` 的静态成员，而这一边的 `IString` 只有实例方法
@@ -6888,6 +6983,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（B136/B137：窗口的键集合再切一刀，以及 `keySet().remove(null)`）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3552 例**（上一轮 3551，**+1**：`testTreeMap` 43 → **44 例**，新增的那一例是 §6.107 的 1583 行）；`testTreeMap` 单跑 **44/44**，`testTreeSet` 20/20、`testHashMap` 63/63、`testLinkedHashMap` 26/26、`testCollections` 35/35（这几处都走 `TreeMap` 的视图）。这两处修的是 `TreeMap.cpp` 里的 `KeySet`，改的只是 ECode 的传递，`testTreeMap` 之外的判据就是「`KeySet` 被别处用着」那几条。这一批没动 `.cdl`，所以是不清理生成物的一次整树构建。
 
 **2026-10-29 第六轮（`StringStatic::Class`：`valueOf` 九个与 `copyValueOf` 两个）**：release 全套
 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3551 例**；`testCString` **20/20**

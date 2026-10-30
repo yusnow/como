@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 154 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 182 |
-| 用例（`TEST(…)` 计数） | 2615 |
+| 用例（`TEST(…)` 计数） | 2616 |
 | 与 Android 测试类对得上号的 | 142 |
 
-最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3551 例**。
+最近一次全套：**237 二进制 / 235 passed / 0 failed / 2 skipped / 3552 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -64,7 +64,7 @@
 | harmony | FormatterTest | 58 | `test/libcore/como/util/formatter` | 18 |
 | harmony | StringBuilderTest | 57 | `test/libcore/como/core/stringbuilder` | 26 |
 | jsr166 | LinkedTransferQueueTest | 56 | `test/libcore/como/util/concurrent/linkedtransferqueue` | 17 |
-| harmony | TreeMapTest | 55 | `test/libcore/como/util/treemap` | 43 |
+| harmony | TreeMapTest | 55 | `test/libcore/como/util/treemap` | 44 |
 | jsr166 | ConcurrentHashMapTest | 54 | `test/libcore/como/util/concurrent/concurrenthashmap` | 48 |
 | harmony | CollectionsTest | 53 | `test/libcore/como/util/collections` | 35 |
 | harmony | ArrayListTest | 51 | `test/libcore/como/util/arraylist` | 34 |
@@ -80,7 +80,7 @@
 | jsr166 | DelayQueueTest | 45 | `test/libcore/como/util/concurrent/delayqueue` | 19 |
 | jsr166 | PriorityBlockingQueueTest | 45 | `test/libcore/como/util/concurrent/priorityblockingqueue` | 14 |
 | harmony | LongTest | 44 | `test/libcore/como/core/long` | 26 |
-| jsr166 | TreeMapTest | 44 | `test/libcore/como/util/treemap` | 43 |
+| jsr166 | TreeMapTest | 44 | `test/libcore/como/util/treemap` | 44 |
 | harmony | PrintWriterTest | 43 | `test/libcore/como/io/printwriter` | 19 |
 | harmony | MatcherTest | 42 | `test/libcore/como/util/regex` | 27 |
 | harmony | PropertiesTest | 42 | `test/libcore/como/util/properties` | 45 |

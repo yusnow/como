@@ -2348,6 +2348,31 @@ static AutoPtr<IInterface> BoxFromToken(
     return CoreUtils::Box((Integer) atoi(tok));
 }
 
+/**
+ * An end written as "K" or "K,true"/"K,false": the key of it, and whether
+ * the end itself is inside.  A tail with no flag says "true" for both.
+ */
+static AutoPtr<IInterface> TheEndOf(
+    /* [in] */ const String& tail)
+{
+    Integer c = tail.LastIndexOf(',');
+    if (c < 0) {
+        return BoxFromToken(tail.string());
+    }
+    return BoxFromToken(tail.Substring(0, c).string());
+}
+
+static Boolean InclusiveEndOf(
+    /* [in] */ const String& tail,
+    /* [in] */ Boolean whenThereIsNoFlag)
+{
+    Integer c = tail.LastIndexOf(',');
+    if (c < 0) {
+        return whenThereIsNoFlag;
+    }
+    return tail.Substring(c + 1).Equals(String("true"));
+}
+
 /** A boxed integer written out; "~" when it is not there. */
 static String SayBoxed(
     /* [in] */ IInterface* o)
@@ -2515,6 +2540,19 @@ static String DoOp(
         }
         return String("done");
     }
+    if (tag.Equals(String("vrm"))) {
+        AutoPtr<ICollection> vs;
+        ECode ec = m->GetValues(vs);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        Boolean r = false;
+        ec = vs->Remove(BoxFromToken(tail.string()), &r);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return String(r ? "true" : "false");
+    }
     if (tag.Equals(String("pfe"))) {
         AutoPtr<IMapEntry> e;
         ECode ec = n->PollFirstEntry(e);
@@ -2579,11 +2617,16 @@ static String Walk(
                     return NameOf(ec);
                 }
                 st.map = ts;
-            } else if (tag.Equals(String("mk"))) {
+            } else if (tag.Equals(String("mk")) || tag.Equals(String("mkv"))) {
                 if (st.map.Get() == nullptr) {
                     return String("!IllegalStateException");
                 }
-                AutoPtr<INavigableMap> ns = INavigableMap::Probe(st.map.Get());
+                // A window of a window is cut from the window the spec stands
+                // on ("mkv"); "mk" always starts again from the whole map.
+                IInterface* base = (tag.Equals(String("mkv")) &&
+                        st.view.Get() != nullptr) ?
+                        (IInterface*) st.view.Get() : (IInterface*) st.map.Get();
+                AutoPtr<INavigableMap> ns = INavigableMap::Probe(base);
                 ECode ec = NOERROR;
                 if (tail.StartsWith(String("hm:"))) {
                     String p = tail.Substring(3);
@@ -2591,7 +2634,7 @@ static String Walk(
                     if (c < 0) {
                         AutoPtr<IInterface> v = BoxFromToken(p.string());
                         AutoPtr<ISortedMap> sm;
-                        ec = ISortedMap::Probe(st.map.Get())->HeadMap(v, sm);
+                        ec = ISortedMap::Probe(base)->HeadMap(v, sm);
                         st.view = INavigableMap::Probe(sm);
                     } else {
                         AutoPtr<IInterface> v =
@@ -2606,7 +2649,7 @@ static String Walk(
                     if (c < 0) {
                         AutoPtr<IInterface> v = BoxFromToken(p.string());
                         AutoPtr<ISortedMap> sm;
-                        ec = ISortedMap::Probe(st.map.Get())->TailMap(v, sm);
+                        ec = ISortedMap::Probe(base)->TailMap(v, sm);
                         st.view = INavigableMap::Probe(sm);
                     } else {
                         AutoPtr<IInterface> v =
@@ -2625,7 +2668,7 @@ static String Walk(
                         AutoPtr<IInterface> v1 =
                                 BoxFromToken(p.Substring(q + 1).string());
                         AutoPtr<ISortedMap> sm;
-                        ec = ISortedMap::Probe(st.map.Get())->SubMap(v0, v1, sm);
+                        ec = ISortedMap::Probe(base)->SubMap(v0, v1, sm);
                         st.view = INavigableMap::Probe(sm);
                     } else {
                         AutoPtr<IInterface> v0 =
@@ -2647,6 +2690,14 @@ static String Walk(
                     return NameOf(ec);
                 }
             } else if (tag.Equals(String("vo"))) {
+                IInterface* which = st.view.Get() != nullptr ?
+                        (IInterface*) st.view.Get() :
+                        (IInterface*) st.map.Get();
+                String r = DoOp(which, tail.string());
+                if (r.StartsWith(String("!"))) {
+                    return r;
+                }
+            } else if (tag.Equals(String("do"))) {
                 IInterface* which = st.view.Get() != nullptr ?
                         (IInterface*) st.view.Get() :
                         (IInterface*) st.map.Get();
@@ -2892,6 +2943,283 @@ static String OneAnswer(
             return NameOf(ec);
         }
         return SayBoxed(out);
+    }
+    if (bare.Equals(String("allhas")) || bare.Equals(String("allrm"))) {
+        AutoPtr<ICollection> vs;
+        if (FAILED(m->GetValues(vs))) {
+            return String("!ValuesFailure");
+        }
+        Boolean r = false;
+        ECode ec;
+        if (bare.Equals(String("allhas"))) {
+            ec = vs->Contains(BoxFromToken(tail.string()), r);
+        } else {
+            ec = vs->Remove(BoxFromToken(tail.string()), &r);
+        }
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return String(r ? "true" : "false");
+    }
+    if (bare.Equals(String("kshas")) || bare.Equals(String("ksrm"))) {
+        AutoPtr<ISet> ks;
+        if (FAILED(m->GetKeySet(ks))) {
+            return String("!KeySetFailure");
+        }
+        Boolean r = false;
+        ECode ec;
+        if (bare.Equals(String("kshas"))) {
+            ec = ks->Contains(BoxFromToken(tail.string()), r);
+        } else {
+            ec = ks->Remove(BoxFromToken(tail.string()), &r);
+        }
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return String(r ? "true" : "false");
+    }
+    if (bare.Equals(String("eshas")) || bare.Equals(String("esrm"))) {
+        AutoPtr<ISet> es;
+        if (FAILED(m->GetEntrySet(es))) {
+            return String("!EntrySetFailure");
+        }
+        Integer eq = tail.LastIndexOf('=');
+        AutoPtr<IMapEntry> pair = NewEntry(
+                BoxFromToken(tail.Substring(0, eq).string()),
+                BoxFromToken(tail.Substring(eq + 1).string()));
+        Boolean r = false;
+        ECode ec;
+        if (bare.Equals(String("eshas"))) {
+            ec = es->Contains(pair, r);
+        } else {
+            ec = es->Remove(pair, &r);
+        }
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return String(r ? "true" : "false");
+    }
+    if (bare.Equals(String("nks")) || bare.Equals(String("nkshead")) ||
+            bare.Equals(String("nkstail")) || bare.Equals(String("nkssub")) ||
+            bare.Equals(String("nksfirst")) || bare.Equals(String("nkslast")) ||
+            bare.Equals(String("nkslower")) || bare.Equals(String("nksfloor")) ||
+            bare.Equals(String("nksceiling")) || bare.Equals(String("nkshigher")) ||
+            bare.Equals(String("nkspfirst")) || bare.Equals(String("nksplast")) ||
+            bare.Equals(String("nksdit")) || bare.Equals(String("nksdesc")) ||
+            bare.Equals(String("nkstoa")) || bare.Equals(String("nkscmp"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        if (bare.Equals(String("nks"))) {
+            return SayCollection(nks);
+        }
+        if (bare.Equals(String("nkshead"))) {
+            AutoPtr<INavigableSet> hs;
+            ec = nks->HeadSet(TheEndOf(tail), InclusiveEndOf(tail, true), hs);
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            return SayCollection(hs);
+        }
+        if (bare.Equals(String("nkstail"))) {
+            AutoPtr<INavigableSet> ts;
+            ec = nks->TailSet(TheEndOf(tail), InclusiveEndOf(tail, true), ts);
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            return SayCollection(ts);
+        }
+        if (bare.Equals(String("nkssub"))) {
+            // nkssub:from,to is the same as subSet(from, true, to, false);
+            // nkssub:from,fi,to,ti says both ends itself.
+            Integer c1 = tail.IndexOf(',');
+            String rest = tail.Substring(c1 + 1);
+            Integer c2 = rest.IndexOf(',');
+            AutoPtr<IInterface> from = BoxFromToken(tail.Substring(0, c1).string());
+            AutoPtr<IInterface> to;
+            Boolean fi = true;
+            Boolean ti = false;
+            if (c2 < 0) {
+                to = BoxFromToken(rest.string());
+            } else {
+                fi = rest.Substring(0, c2).Equals(String("true"));
+                String last = rest.Substring(c2 + 1);
+                Integer c3 = last.IndexOf(',');
+                to = BoxFromToken(last.Substring(0, c3).string());
+                ti = last.Substring(c3 + 1).Equals(String("true"));
+            }
+            AutoPtr<INavigableSet> ss;
+            ec = nks->SubSet(from, fi, to, ti, ss);
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            return SayCollection(ss);
+        }
+    }
+    if (bare.Equals(String("nksfirst")) || bare.Equals(String("nkslast"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        AutoPtr<IInterface> e;
+        ec = bare.Equals(String("nksfirst")) ?
+                ISortedSet::Probe(nks)->First(e) : ISortedSet::Probe(nks)->Last(e);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return SayBoxed(e);
+    }
+    if (bare.Equals(String("nkslower")) || bare.Equals(String("nksfloor")) ||
+            bare.Equals(String("nksceiling")) || bare.Equals(String("nkshigher")) ||
+            bare.Equals(String("nkspfirst")) || bare.Equals(String("nksplast"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        AutoPtr<IInterface> e;
+        if (bare.Equals(String("nkspfirst"))) {
+            ec = nks->PollFirst(e);
+        } else if (bare.Equals(String("nksplast"))) {
+            ec = nks->PollLast(e);
+        } else {
+            AutoPtr<IInterface> k = BoxFromToken(tail.string());
+            if (bare.Equals(String("nkslower"))) {
+                ec = nks->Lower(k, e);
+            } else if (bare.Equals(String("nksfloor"))) {
+                ec = nks->Floor(k, e);
+            } else if (bare.Equals(String("nksceiling"))) {
+                ec = nks->Ceiling(k, e);
+            } else {
+                ec = nks->Higher(k, e);
+            }
+        }
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return SayBoxed(e);
+    }
+    if (bare.Equals(String("nksdit"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        AutoPtr<IIterator> it;
+        ec = nks->GetDescendingIterator(it);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        String out = String("");
+        Boolean has;
+        while (it->HasNext(has), has) {
+            AutoPtr<IInterface> e;
+            if (FAILED(it->Next(e))) {
+                return String("!IteratorFailure");
+            }
+            if (out.GetLength() > 0) {
+                out = out + String(",");
+            }
+            out = out + SayBoxed(e);
+        }
+        return out;
+    }
+    if (bare.Equals(String("nksdesc"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        AutoPtr<INavigableSet> set;
+        ec = nks->DescendingSet(set);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return SayCollection(set);
+    }
+    if (bare.Equals(String("nkstoa"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        Array<IInterface*>* held = nullptr;
+        ec = ICollection::Probe(nks)->ToArray(&held);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        String out = String("[");
+        if (nullptr != held) {
+            Array<IInterface*> all = *held;
+            delete held;
+            for (Integer i = 0;  i < all.GetLength();  i++) {
+                if (i > 0) {
+                    out = out + String(", ");
+                }
+                out = out + SayBoxed(all[i]);
+            }
+        }
+        return out + String("]");
+    }
+    if (bare.Equals(String("nkscmp"))) {
+        if (n == nullptr) {
+            return String("!NotNavigable");
+        }
+        AutoPtr<INavigableSet> nks;
+        ECode ec = n->NavigableKeySet(nks);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        AutoPtr<IComparator> cmp;
+        ec = ISortedSet::Probe(nks)->Comparator(cmp);
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return (nullptr == cmp.Get()) ? String("~") : Object::ToString(cmp);
+    }
+    if (bare.Equals(String("kshash")) || bare.Equals(String("eshar"))) {
+        Long h = 0;
+        ECode ec = NOERROR;
+        if (bare.Equals(String("kshash"))) {
+            AutoPtr<ISet> ks;
+            ec = m->GetKeySet(ks);
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            ec = ks->GetHashCode(h);
+        } else {
+            AutoPtr<ISet> es;
+            ec = m->GetEntrySet(es);
+            if (FAILED(ec)) {
+                return NameOf(ec);
+            }
+            ec = es->GetHashCode(h);
+        }
+        if (FAILED(ec)) {
+            return NameOf(ec);
+        }
+        return SayLong(h);
     }
     return String("!UnknownAsk");
 }
@@ -11523,6 +11851,1624 @@ TEST(TreeMapTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
         EXPECT_TRUE(got.Equals(expected)) << "spec=" << TM_ROWS[i].spec
                 << " ask=" << TM_ROWS[i].ask
                 << " expected=" << TM_ROWS[i].answer
+                << " got=" << got.string();
+    }
+}
+
+/* Batch 147: a window of a window, and the views of it read as
+   collections.  The oracle is Android's java.util.TreeMap (the probe is
+   test/libcore/probes/util/treemap/TN147.java, compiled against the four
+   java.util classes the older batches carried, package renamed); it
+   printed these 1583 rows.  Generated by that probe - do not edit the rows
+   by hand. */
+static const struct { const char* spec; const char* ask; const char* answer; } TN_ROWS[] = {
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vkshas:~", "!NullPointerException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vksrm:~", "!NullPointerException" },
+    { "col:1,2,3", "kshas:~", "!NullPointerException" },
+    { "col:1,2,3", "ksrm:~", "!NullPointerException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:101", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:101", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:101", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:101", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:109", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:109", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:109", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:109", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:104", "str", "{1=101, 2=102, 3=103, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:104", "vstr", "{3=103, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:104", "size", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:104", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:999", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:999", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:999", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;do:vrm:999", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:106", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:106", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:106", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:106", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:101", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:101", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:101", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:101", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:104", "str", "{1=101, 2=102, 3=103, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:104", "vstr", "{3=103, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:104", "size", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:vrm:104", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshead:8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshead:8,false", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshead:8,true", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkstail:3,false", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkstail:3,true", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkssub:3,false,8,false", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkssub:3,true,8,false", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vstr", "{4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshead:8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vstr", "{4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true", "vnkshead:9", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true", "vnks", "[4, 5, 6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true", "vstr", "{4=104, 5=105, 6=106, 7=107, 8=108}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,false", "vnkshead:8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,false", "vnkstail:8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,false", "vnks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkstail:3", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkstail:2", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,true", "vnkshead:8", "[3, 4, 5, 6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,true", "vnkstail:3", "[3, 4, 5, 6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,true,8,true", "vnks", "[3, 4, 5, 6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true;mkv:dm", "vnkssub:8,4", "[8, 7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true;mkv:dm", "vnkssub:4,8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,true;mkv:dm", "vnkshead:8", "[8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false;mkv:hm:6", "vnkshead:6", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false;mkv:hm:6", "vnkssub:4,6", "[4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false;mkv:hm:6", "vnks", "[4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vallv", "[103, 104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "ves", "[3=103, 4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vesit", "3=103,4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vdks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:3", "103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vce:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vfl:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:6", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlo:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vck:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vck:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vck:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vflk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vflk:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhk:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhk:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlok:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vlok:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhash", "316" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vallv", "[103, 104, 105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "ves", "[3=103, 4=104, 5=105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesit", "3=103,4=104,5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vdks", "[5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vle", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:3", "103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vce:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:7", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:8", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vfl:9", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:7", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:8", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlo:9", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vck:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vck:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vck:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vflk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vflk:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhk:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhk:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlok:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vlok:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vstr", "{5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhash", "324" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vks", "[5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vallv", "[105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "ves", "[5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vesit", "5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vdks", "[7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfe", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:4", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhas:3", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhasv:104", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:2", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:3", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vce:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vfl:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:2", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:3", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:6", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlo:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vck:2", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vck:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vck:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vflk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vflk:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhk:2", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhk:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlok:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:5", "vlok:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vstr", "{4=104, 5=105, 6=106}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhash", "324" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vks", "[4, 5, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vallv", "[104, 105, 106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "ves", "[4=104, 5=105, 6=106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vesit", "4=104,5=105,6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vdks", "[6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vle", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhas:3", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:2", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vce:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:8", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vfl:9", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:2", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:8", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlo:9", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vck:2", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vck:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vck:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vflk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vflk:9", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhk:2", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhk:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlok:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,7", "vlok:9", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vstr", "{4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhash", "216" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vks", "[4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vallv", "[104, 105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "ves", "[4=104, 5=105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vesit", "4=104,5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vdks", "[5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vle", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhas:3", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:2", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vce:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:7", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:8", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vfl:9", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:2", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:6", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:7", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:8", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlo:9", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vck:2", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vck:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vck:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vflk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vflk:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhk:2", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhk:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlok:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;mkv:tm:4", "vlok:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vstr", "{3=103, 4=104, 5=105, 6=106}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vhash", "424" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vks", "[3, 4, 5, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vallv", "[103, 104, 105, 106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "ves", "[3=103, 4=104, 5=105, 6=106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vesit", "3=103,4=104,5=105,6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vdks", "[6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vle", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "vlk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vhash", "316" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vallv", "[103, 104, 105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "ves", "[3=103, 4=104, 5=105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vesit", "3=103,4=104,5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vdks", "[5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vle", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "vlk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6,false", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vstr", "{4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vhash", "432" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vallv", "[104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "ves", "[4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vesit", "4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vdks", "[7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vstr", "{5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vhash", "324" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vks", "[5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vallv", "[105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "ves", "[5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vesit", "5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vdks", "[7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vfe", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vfk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:4,false", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vstr", "{4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vhash", "432" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vallv", "[104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "ves", "[4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vesit", "4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vdks", "[7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,true,7,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vstr", "{5=105, 6=106}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vhash", "216" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vks", "[5, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vallv", "[105, 106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "ves", "[5=105, 6=106]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vesit", "5=105,6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vdks", "[6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vfe", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vle", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vfk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "vlk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:4,false,7,false", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vstr", "{4=104, 5=105, 6=106, 7=107, 8=108}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vks", "[4, 5, 6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vallv", "[104, 105, 106, 107, 108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "ves", "[4=104, 5=105, 6=106, 7=107, 8=108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vesit", "4=104,5=105,6=106,7=107,8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vdks", "[8, 7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vle", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "vlk", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vstr", "{4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vhash", "432" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vallv", "[104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "ves", "[4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vesit", "4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vdks", "[7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vfe", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vfk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mk:sm:3,false,8,true;mkv:hm:8,false", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:2", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:9", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:2", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:9", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vstr", "{}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vsize", "0" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vempty", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vhash", "0" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vks", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vallv", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "ves", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vesit", "" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vdks", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vfe", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vle", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vfk", "!NoSuchElementException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "vlk", "!NoSuchElementException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:3", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:8", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:1,5", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,9", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:8,3", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:2,4", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:7,9", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vallv", "[103, 104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "ves", "[3=103, 4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vesit", "3=103,4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vdks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,8", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vallv", "[103, 104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "ves", "[3=103, 4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vesit", "3=103,4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vdks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,true,8,false", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:sm:3,false,8,true", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vstr", "{9=109, 8=108, 7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vsize", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhash", "932" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vks", "[9, 8, 7, 6, 5, 4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vallv", "[109, 108, 107, 106, 105, 104, 103, 102, 101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "ves", "[9=109, 8=108, 7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vesit", "9=109,8=108,7=107,6=106,5=105,4=104,3=103,2=102,1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vdks", "[1, 2, 3, 4, 5, 6, 7, 8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfe", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vle", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfk", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:1", "101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:3", "103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:8", "108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:9", "109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhas:8", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhas:9", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhasv:101", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhasv:108", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhasv:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:2", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:8", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vce:9", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:2", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:8", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vfl:9", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:2", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:3", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhe:9", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:6", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:7", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:8", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlo:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vck:2", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vck:8", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vck:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vflk:2", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vflk:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhk:2", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhk:8", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vhk:9", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlok:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vlok:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vstr", "{9=109, 8=108}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vhash", "200" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vks", "[9, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vallv", "[109, 108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "ves", "[9=109, 8=108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vesit", "9=109,8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vdks", "[8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vfe", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vle", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vfk", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "vlk", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vstr", "{7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vsize", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vhash", "732" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vks", "[7, 6, 5, 4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vallv", "[107, 106, 105, 104, 103, 102, 101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "ves", "[7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vesit", "7=107,6=106,5=105,4=104,3=103,2=102,1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vdks", "[1, 2, 3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vfe", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vle", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vfk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "vlk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vstr", "{9=109, 8=108, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vhash", "308" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vks", "[9, 8, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vallv", "[109, 108, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "ves", "[9=109, 8=108, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vesit", "9=109,8=108,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vdks", "[7, 8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vfe", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vfk", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:hm:7,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vstr", "{7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vsize", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vhash", "732" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vks", "[7, 6, 5, 4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vallv", "[107, 106, 105, 104, 103, 102, 101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "ves", "[7=107, 6=106, 5=105, 4=104, 3=103, 2=102, 1=101]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vesit", "7=107,6=106,5=105,4=104,3=103,2=102,1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vdks", "[1, 2, 3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vfe", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vle", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vfk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "vlk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:tm:7,true", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vstr", "{7=107, 6=106, 5=105, 4=104}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vhash", "432" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vks", "[7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vallv", "[107, 106, 105, 104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "ves", "[7=107, 6=106, 5=105, 4=104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vesit", "7=107,6=106,5=105,4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vdks", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vfe", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vle", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vfk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "vlk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:7,3", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:sm:3,7", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vstr", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vsize", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhash", "932" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vks", "[1, 2, 3, 4, 5, 6, 7, 8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vallv", "[101, 102, 103, 104, 105, 106, 107, 108, 109]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "ves", "[1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vesit", "1=101,2=102,3=103,4=104,5=105,6=106,7=107,8=108,9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vdks", "[9, 8, 7, 6, 5, 4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfe", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vle", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlk", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:1", "101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:3", "103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:8", "108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:9", "109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhas:8", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhas:9", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhasv:101", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhasv:108", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhasv:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:2", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:8", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vce:9", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:2", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:8", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vfl:9", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:6", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:7", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:8", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhe:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:2", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:3", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlo:9", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vck:2", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vck:8", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vck:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vflk:2", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vflk:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhk:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhk:8", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vhk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlok:2", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm", "vlok:9", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vstr", "{1=101, 2=102, 3=103, 4=104}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vhash", "408" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vks", "[1, 2, 3, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vallv", "[101, 102, 103, 104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "ves", "[1=101, 2=102, 3=103, 4=104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vesit", "1=101,2=102,3=103,4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vdks", "[4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vfe", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vle", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vfk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "vlk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm;mkv:dm;mkv:hm:5", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vstr", "{7=107, 6=106, 5=105, 4=104, 3=103}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vallv", "[107, 106, 105, 104, 103]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "ves", "[7=107, 6=106, 5=105, 4=104, 3=103]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vesit", "7=107,6=106,5=105,4=104,3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vdks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfe", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vle", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:1", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:3", "103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:6", "106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vget:0", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhas:8", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhasv:101", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhasv:104", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhasv:108", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhasv:109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vce:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:3", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:6", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:7", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vfl:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:6", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:7", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:8", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhe:9", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:2", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:3", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:6", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:7", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:8", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlo:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vck:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vck:8", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vck:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vflk:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vflk:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhk:2", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhk:8", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vhk:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlok:2", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vlok:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vstr", "{7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vsize", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vhash", "108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vks", "[7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vallv", "[107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "ves", "[7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vesit", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vdks", "[7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vfe", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vfk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:hm:6", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vstr", "{6=106, 5=105, 4=104, 3=103}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vhash", "424" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vks", "[6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vallv", "[106, 105, 104, 103]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "ves", "[6=106, 5=105, 4=104, 3=103]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vesit", "6=106,5=105,4=104,3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vdks", "[3, 4, 5, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vfe", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vle", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vfk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "vlk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:tm:6", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vstr", "{6=106, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vhash", "216" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vks", "[6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vallv", "[106, 105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "ves", "[6=106, 5=105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vesit", "6=106,5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vdks", "[5, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vfe", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vle", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vfk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "vlk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:sm:6,4", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vstr", "{3=103, 4=104, 5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vhash", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vks", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vallv", "[103, 104, 105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "ves", "[3=103, 4=104, 5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vesit", "3=103,4=104,5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vdks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vhash", "316" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vallv", "[103, 104, 105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "ves", "[3=103, 4=104, 5=105]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vesit", "3=103,4=104,5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vdks", "[5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vfe", "3=103" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vle", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vfk", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "vlk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm;mkv:dm;mkv:hm:6", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vstr", "{5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vsize", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vhash", "524" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vks", "[5, 6, 7, 8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vallv", "[105, 106, 107, 108, 109]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "ves", "[5=105, 6=106, 7=107, 8=108, 9=109]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vesit", "5=105,6=106,7=107,8=108,9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vdks", "[9, 8, 7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vfe", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vle", "9=109" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vfk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "vlk", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vstr", "{5=105, 6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vhash", "324" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vks", "[5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vallv", "[105, 106, 107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "ves", "[5=105, 6=106, 7=107]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vesit", "5=105,6=106,7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vdks", "[7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vfe", "5=105" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vle", "7=107" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vfk", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "vlk", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:8", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vstr", "{}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vsize", "0" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vempty", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vhash", "0" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vks", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vallv", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "ves", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vesit", "" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vdks", "[]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vfe", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vle", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vfk", "!NoSuchElementException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "vlk", "!NoSuchElementException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:hm:5", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vstr", "{6=106, 7=107, 8=108}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vhash", "316" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vks", "[6, 7, 8]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vallv", "[106, 107, 108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "ves", "[6=106, 7=107, 8=108]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vesit", "6=106,7=107,8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vdks", "[8, 7, 6]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vfe", "6=106" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vle", "8=108" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vfk", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "vlk", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:tm:5;mkv:sm:6,9", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vstr", "{1=101, 2=102, 3=103, 4=104}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vsize", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vhash", "408" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vks", "[1, 2, 3, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vallv", "[101, 102, 103, 104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "ves", "[1=101, 2=102, 3=103, 4=104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vesit", "1=101,2=102,3=103,4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vdks", "[4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vfe", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vle", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vfk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "vlk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vstr", "{2=102, 3=103, 4=104}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vhash", "308" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vks", "[2, 3, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vallv", "[102, 103, 104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "ves", "[2=102, 3=103, 4=104]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vesit", "2=102,3=103,4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vdks", "[4, 3, 2]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vfe", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vle", "4=104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vfk", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "vlk", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:2", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vempty", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vhash", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vallv", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "ves", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vesit", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vdks", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vfe", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vle", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vfk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "vlk", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:tm:5", "veqself", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vstr", "{1=101, 2=102}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vempty", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vhash", "200" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vks", "[1, 2]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vallv", "[101, 102]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "ves", "[1=101, 2=102]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vesit", "1=101,2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vdks", "[2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vfe", "1=101" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vle", "2=102" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vfk", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "vlk", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:hm:5;mkv:sm:1,3", "veqself", "true" },
+    { "col:5;mk:sm:3,8", "vstr", "{5=105}" },
+    { "col:5;mk:sm:3,8", "vsize", "1" },
+    { "col:5;mk:sm:3,8", "vempty", "false" },
+    { "col:5;mk:sm:3,8", "vhash", "108" },
+    { "col:5;mk:sm:3,8", "vks", "[5]" },
+    { "col:5;mk:sm:3,8", "vallv", "[105]" },
+    { "col:5;mk:sm:3,8", "ves", "[5=105]" },
+    { "col:5;mk:sm:3,8", "vesit", "5=105" },
+    { "col:5;mk:sm:3,8", "vdks", "[5]" },
+    { "col:5;mk:sm:3,8", "vfe", "5=105" },
+    { "col:5;mk:sm:3,8", "vle", "5=105" },
+    { "col:5;mk:sm:3,8", "vfk", "5" },
+    { "col:5;mk:sm:3,8", "vlk", "5" },
+    { "col:5;mk:sm:3,8", "veqself", "true" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vstr", "{}" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vsize", "0" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vempty", "true" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vhash", "0" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vks", "[]" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vallv", "[]" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "ves", "[]" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vesit", "" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vdks", "[]" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vfe", "~" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vle", "~" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vfk", "!NoSuchElementException" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "vlk", "!NoSuchElementException" },
+    { "col:5;mk:sm:3,8;mkv:hm:4", "veqself", "true" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vstr", "{5=105}" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vsize", "1" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vempty", "false" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vhash", "108" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vks", "[5]" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vallv", "[105]" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "ves", "[5=105]" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vesit", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vdks", "[5]" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vfe", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vle", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vfk", "5" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "vlk", "5" },
+    { "col:5;mk:sm:3,8;mkv:hm:6", "veqself", "true" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vstr", "{}" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vsize", "0" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vempty", "true" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vhash", "0" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vks", "[]" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vallv", "[]" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "ves", "[]" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vesit", "" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vdks", "[]" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vfe", "~" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vle", "~" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vfk", "!NoSuchElementException" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "vlk", "!NoSuchElementException" },
+    { "col:5;mk:sm:3,8;mkv:tm:6", "veqself", "true" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vstr", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vsize", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vempty", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vhash", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vks", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vallv", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "ves", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vesit", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vdks", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vfe", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vle", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vfk", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "vlk", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:1,5", "veqself", "!IllegalArgumentException" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vstr", "{5=105}" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vsize", "1" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vempty", "false" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vhash", "108" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vks", "[5]" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vallv", "[105]" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "ves", "[5=105]" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vesit", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vdks", "[5]" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vfe", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vle", "5=105" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vfk", "5" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "vlk", "5" },
+    { "col:5;mk:sm:3,8;mkv:sm:3,8", "veqself", "true" },
+    { "new;mk:sm:3,8", "vstr", "{}" },
+    { "new;mk:sm:3,8", "vsize", "0" },
+    { "new;mk:sm:3,8", "vempty", "true" },
+    { "new;mk:sm:3,8", "vhash", "0" },
+    { "new;mk:sm:3,8", "vks", "[]" },
+    { "new;mk:sm:3,8", "vallv", "[]" },
+    { "new;mk:sm:3,8", "ves", "[]" },
+    { "new;mk:sm:3,8", "vesit", "" },
+    { "new;mk:sm:3,8", "vdks", "[]" },
+    { "new;mk:sm:3,8", "vfe", "~" },
+    { "new;mk:sm:3,8", "vle", "~" },
+    { "new;mk:sm:3,8", "vfk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8", "vlk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8", "veqself", "true" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vstr", "{}" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vsize", "0" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vempty", "true" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vhash", "0" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vks", "[]" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vallv", "[]" },
+    { "new;mk:sm:3,8;mkv:hm:6", "ves", "[]" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vesit", "" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vdks", "[]" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vfe", "~" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vle", "~" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vfk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:hm:6", "vlk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:hm:6", "veqself", "true" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vstr", "{}" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vsize", "0" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vempty", "true" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vhash", "0" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vks", "[]" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vallv", "[]" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "ves", "[]" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vesit", "" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vdks", "[]" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vfe", "~" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vle", "~" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vfk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "vlk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:sm:4,7", "veqself", "true" },
+    { "new;mk:sm:3,8;mkv:dm", "vstr", "{}" },
+    { "new;mk:sm:3,8;mkv:dm", "vsize", "0" },
+    { "new;mk:sm:3,8;mkv:dm", "vempty", "true" },
+    { "new;mk:sm:3,8;mkv:dm", "vhash", "0" },
+    { "new;mk:sm:3,8;mkv:dm", "vks", "[]" },
+    { "new;mk:sm:3,8;mkv:dm", "vallv", "[]" },
+    { "new;mk:sm:3,8;mkv:dm", "ves", "[]" },
+    { "new;mk:sm:3,8;mkv:dm", "vesit", "" },
+    { "new;mk:sm:3,8;mkv:dm", "vdks", "[]" },
+    { "new;mk:sm:3,8;mkv:dm", "vfe", "~" },
+    { "new;mk:sm:3,8;mkv:dm", "vle", "~" },
+    { "new;mk:sm:3,8;mkv:dm", "vfk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:dm", "vlk", "!NoSuchElementException" },
+    { "new;mk:sm:3,8;mkv:dm", "veqself", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:4", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:4", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:4", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:4", "get:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:4", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:7", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:7", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:7", "str", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:7", "get:7", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:7", "size", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pv:4=404", "vstr", "{3=103, 4=404, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pv:4=404", "get:4", "404" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:4", "vstr", "{3=103, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:4", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:4", "str", "{1=101, 2=102, 3=103, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:4", "has:4", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:4", "size", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:7", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:7", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:7", "str", "{1=101, 2=102, 3=103, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:7", "has:7", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:7", "size", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pfe", "vstr", "{4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pfe", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pfe", "str", "{1=101, 2=102, 4=104, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pfe", "size", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:ple", "vstr", "{3=103, 4=104}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:ple", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:ple", "str", "{1=101, 2=102, 3=103, 4=104, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:ple", "size", "8" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pal:2,4,5", "vstr", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pal:2,4,5", "vsize", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pal:2,4,5", "str", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:pal:2,4,5", "size", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:cl", "vstr", "{}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:cl", "vsize", "0" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:cl", "str", "{1=101, 2=102, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:cl", "size", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksfirst", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkslast", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkspfirst", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksplast", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksdit", "7,6,5,4,3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksdesc", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkstoa", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vkshash", "25" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "veshar", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkslower:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkslower:5", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkslower:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksfloor:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksfloor:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksfloor:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksceiling:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksceiling:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnksceiling:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkshigher:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkshigher:5", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkshigher:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8", "vnkscmp", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksfirst", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkslast", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkspfirst", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksplast", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksdit", "5,4,3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksdesc", "[5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkstoa", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshash", "12" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshar", "316" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkslower:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkslower:5", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkslower:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksfloor:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksfloor:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksfloor:9", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksceiling:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksceiling:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnksceiling:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshigher:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshigher:5", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshigher:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkscmp", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksfirst", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkslast", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkspfirst", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksplast", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksdit", "3,4,5,6,7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksdesc", "[3, 4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkstoa", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vkshash", "25" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veshar", "532" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkslower:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkslower:5", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkslower:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksfloor:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksfloor:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksfloor:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksceiling:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksceiling:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnksceiling:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkshigher:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkshigher:5", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkshigher:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksfirst", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkslast", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkspfirst", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksplast", "1" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksdit", "1,2,3,4,5,6,7,8,9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksdesc", "[1, 2, 3, 4, 5, 6, 7, 8, 9]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkstoa", "[9, 8, 7, 6, 5, 4, 3, 2, 1]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vkshash", "45" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "veshar", "932" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkslower:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkslower:5", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkslower:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksfloor:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksfloor:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksfloor:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksceiling:3", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksceiling:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnksceiling:9", "9" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkshigher:3", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkshigher:5", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:dm", "vnkshigher:9", "8" },
+    { "new;mk:sm:3,8", "vnksfirst", "!NoSuchElementException" },
+    { "new;mk:sm:3,8", "vnkslast", "!NoSuchElementException" },
+    { "new;mk:sm:3,8", "vnkspfirst", "~" },
+    { "new;mk:sm:3,8", "vnksplast", "~" },
+    { "new;mk:sm:3,8", "vnksdit", "" },
+    { "new;mk:sm:3,8", "vnksdesc", "[]" },
+    { "new;mk:sm:3,8", "vnkstoa", "[]" },
+    { "new;mk:sm:3,8", "vkshash", "0" },
+    { "new;mk:sm:3,8", "veshar", "0" },
+    { "new;mk:sm:3,8", "vnkslower:3", "~" },
+    { "new;mk:sm:3,8", "vnkslower:5", "~" },
+    { "new;mk:sm:3,8", "vnkslower:9", "~" },
+    { "new;mk:sm:3,8", "vnksfloor:3", "~" },
+    { "new;mk:sm:3,8", "vnksfloor:5", "~" },
+    { "new;mk:sm:3,8", "vnksfloor:9", "~" },
+    { "new;mk:sm:3,8", "vnksceiling:3", "~" },
+    { "new;mk:sm:3,8", "vnksceiling:5", "~" },
+    { "new;mk:sm:3,8", "vnksceiling:9", "~" },
+    { "new;mk:sm:3,8", "vnkshigher:3", "~" },
+    { "new;mk:sm:3,8", "vnkshigher:5", "~" },
+    { "new;mk:sm:3,8", "vnkshigher:9", "~" },
+    { "new;mk:sm:3,8", "vnkscmp", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksfirst", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkslast", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkspfirst", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksplast", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksdit", "7,6,5,4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksdesc", "[7, 6, 5, 4]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkstoa", "[4, 5, 6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vkshash", "22" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "veshar", "432" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkslower:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkslower:5", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkslower:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksfloor:3", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksfloor:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksfloor:9", "7" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksceiling:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksceiling:5", "5" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnksceiling:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshigher:3", "4" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshigher:5", "6" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkshigher:9", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,false,8,false", "vnkscmp", "~" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshead:5", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshead:9", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkssub:4,8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkssub:2,3", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vkshas:3", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vkshas:5", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vkshas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vksrm:3", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vksrm:5", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vksrm:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allhas:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allhas:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allhas:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allrm:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allrm:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "allrm:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "veshas:3=103", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "veshas:5=105", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "veshas:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "veshas:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vesrm:3=103", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vesrm:5=105", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vesrm:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vesrm:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vnks", "[6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vnkshead:5", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vnkshead:9", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vnkssub:4,8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6", "vnkssub:2,3", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vkshas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vkshas:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vkshas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vksrm:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vksrm:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vksrm:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allhas:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allhas:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allhas:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allrm:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allrm:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "allrm:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veshas:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veshas:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veshas:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "veshas:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vesrm:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vesrm:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vesrm:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vesrm:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnks", "[7, 6, 5, 4, 3]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkshead:5", "[7, 6, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkshead:9", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkssub:4,8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:dm", "vnkssub:2,3", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vkshas:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:3", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:5", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vksrm:9", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allhas:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "allrm:109", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "veshas:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:3=103", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:5=105", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:5=999", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vesrm:9=109", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshead:5", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkshead:9", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkssub:4,8", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6", "vnkssub:2,3", "!IllegalArgumentException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "veshas:4=~", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "vesrm:4=~", "true" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "allhas:104", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "allrm:104", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "vstr", "{3=103, 4=null, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6", "str", "{1=101, 2=102, 3=103, 4=null, 5=105, 6=106, 7=107, 8=108, 9=109}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6;do:pv:4=104", "veshas:4=~", "false" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6;do:pv:4=104", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;pv:4=~;mkv:hm:6;do:pv:4=104", "get:4", "104" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:p:~", "vstr", "!NullPointerException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;do:rm:~", "vstr", "!NullPointerException" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;p:4;p:7;p:12", "vstr", "{3=103, 4=104, 5=105}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;p:4;p:7;p:12", "vks", "[3, 4, 5]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:hm:6;p:4;p:7;p:12", "vsize", "3" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;p:5;p:9", "vstr", "{6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;p:5;p:9", "vks", "[6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;p:5;p:9", "vsize", "2" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;rm:5;rm:9", "vstr", "{6=106, 7=107}" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;rm:5;rm:9", "vks", "[6, 7]" },
+    { "col:1,2,3,4,5,6,7,8,9;mk:sm:3,8;mkv:tm:6;rm:5;rm:9", "vsize", "2" },
+    { "col:2000000000=1,1000000000=2", "kshash", "-1294967296" },
+    { "col:2000000000=1,1000000000=2", "eshar", "-1294967293" },
+    { "col:2000000000=1,1000000000=2", "size", "2" },
+    { "col:2000000000=1,1000000000=2;mk:sm:0,2000000000", "kshash", "-1294967296" },
+    { "col:2000000000=1,1000000000=2;mk:sm:0,2000000000", "eshar", "-1294967293" },
+    { "col:2000000000=1,1000000000=2;mk:sm:0,2000000000", "vsize", "1" },
+};
+
+static const Integer TN_ROWS_LEN = sizeof(TN_ROWS)/sizeof(TN_ROWS[0]);
+
+TEST(TreeMapTest, WhatAWindowOfAWindowSaysAndDoes)
+{
+    for (Integer i = 0;  i < TN_ROWS_LEN;  i++) {
+        State st;
+        String trouble = Walk(TN_ROWS[i].spec, st);
+        String got;
+        if (trouble.GetLength() > 0) {
+            got = trouble;
+        } else if (strncmp(TN_ROWS[i].ask, "do:", 3) == 0) {
+            IInterface* which = st.view.Get() != nullptr ?
+                    (IInterface*) st.view.Get() :
+                    (IInterface*) st.map.Get();
+            got = DoOp(which, TN_ROWS[i].ask + 3);
+        } else {
+            got = OneAnswer(st, TN_ROWS[i].ask);
+        }
+        String expected(TN_ROWS[i].answer);
+        EXPECT_TRUE(got.Equals(expected)) << "spec=" << TN_ROWS[i].spec
+                << " ask=" << TN_ROWS[i].ask
+                << " expected=" << TN_ROWS[i].answer
                 << " got=" << got.string();
     }
 }
