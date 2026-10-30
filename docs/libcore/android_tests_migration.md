@@ -5856,7 +5856,7 @@ char 表顺手写就会写错**的那些字符。
 
 ### 6.107 窗口的窗口：`TreeMapExtendTest` 里最厚的那一块（2026-10-30，1583 行）
 
-`testTreeMap` 43 → 44 例。这一批对着的是 harmony 的 `TreeMapExtendTest`（**154 个方法**，
+`testTreeMap` 43 → **45 例**（44 是这张表，45 是随后查出的 B138）。这一批对着的是 harmony 的 `TreeMapExtendTest`（**154 个方法**，
 是 §4 里「没有同名测试类」这一档中**实现齐备、又能拿 Android 源码当真值**的最大一块），
 以及 jsr166 的 `TreeSubMapTest`(63) / `TreeSubSetTest`(64)。
 
@@ -5937,6 +5937,34 @@ Fix for edge cases` 正是这一批要钉的东西。探针已收进仓库：
 `HeadMap` 的边界例外去掉 `&& !inclusive` → 5 行红；`TailMap` 同一处 → 2 行红；
 `KeySet::HeadSet` 把 `FAIL_RETURN` 摘掉 → **段错误**（rc=139）；
 `KeySet::PollFirst` 改成取最后一个 → 5 行红。**没有等价变异。**
+
+**第三处缺陷（B138，默认参数就能走到的段错误）**：`TreeMap::EntrySet::Remove` 在
+「这一对不在表里」那一支里把 `*contained = false;` 与 `return NOERROR;` 都写进了
+`if (nullptr != contained)` 里面 —— 而 `contained` 是 `[out] Boolean* contained = nullptr`，
+**不问答案正是默认用法**。于是执行流掉到块外继续 `p->GetValue(pv)`，`p` 正是刚判过的空针：
+`entrySet().remove(new SimpleEntry<>(表里没有的键, 值))` 且不要那个布尔答案，整个进程当场死。
+判据 `TakingOutPairsNobodyAsksAboutLeavesTheMapAsItWas`（44 → **45 例**）：键不在表里、值不对、
+根本不是一对、以及 `nullptr` 四种，每次都不问答案。**改前对照**：那一例在「键不在表里」那一步
+`Segmentation fault`（rc=139）；改后 45/45。同一个文件的
+`NavigableSubMap::EntrySetView::Remove` 是**对的**（返回在那一层括号里）—— 又是「自己人不一致」。
+
+这一轮**没有**把三件事一律加空检查，理由分开记，免得后来人照着加：
+
+| 问题 | 结论 |
+|---|---|
+| `obj`（键）要不要先判空 | **不要**。java 的 `KeySet.remove` 就是 `int oldSize = size(); m.remove(o); return size() != oldSize;`，空键该不该拒是**表的比较器**说的：自然序答 `NullPointerException`，带比较器的表允许空键。在这一层写一句 `if (nullptr == obj)` 会把后者也拒掉，与 Android 的行为相反（真值表里 `ksrm:~` / `vksrm:~` 两行钉的就是自然序那一半）。 |
+| `contained` 要不要判空 | **已经判了**，而且必须判：`[out] Boolean* contained = nullptr` 就是「调用方可以不要这个答案」。真正要修的不是判空，而是**判空之后不许把 `return` 也省进去**（B138 就是这样）。 |
+| `IMap::Probe(mMap)` 要不要判空 | **判不出来也不需要**：`mMap` 是 `INavigableMap*`，两个构造点分别是 `TreeMap::NavigableKeySet` 的 `new KeySet(this, false)` 与窗口的 `new KeySet(submap, true)`，都不为空（后者的 `submap` 这两个生成点已经改成 `FAIL_RETURN`，见 B136）；而 `AbstractMap` 就实现了 `IMap`，`TreeMap` 与 `NavigableSubMap` 都从它下来，`Probe` 恒成功。真要防御，正确的位置是**构造时**（两处已经在 `FAIL_RETURN` 之后），不是每次调用。 |
+
+**同一形状的全库排查**（这一问值得记下来，做法比结论有用）：把「`if (nullptr == X) {` 里面
+**只有**一个嵌在 `if (nullptr != Y)` 里的 `return`，而块外还解引用 `X`」当成一个模式扫了一遍
+`libcore/src`：同族里另有 23 处「可选出参 + 早退」（`TreeMap::Remove`、`AbstractMap::PutIfAbsent`、
+`Hashtable::Put`、`ArrayDeque::RemoveFirst/Last`、`LinkedList::Remove*Occurrence`、
+`ConcurrentHashMap::EntrySetView::Remove/Add`、`ConcurrentLinkedQueue::AddAll`、
+`TreeMap::NavigableSubMap::EntrySetView::Remove` 等），**返回都在那一层的括号里**，没有第二处
+会掉到空针上。同一轮顺带把 `KeySet::Remove` 里两个**未初始化**的 `Integer` 与两个被丢掉的
+`GetSize` 收了口（`Integer oldSize = 0; FAIL_RETURN(GetSize(oldSize));`）—— 今天的 `GetSize`
+不会失败，但「从一个没人写过的变量算答案」正是 B138 的同一个毛病。
 
 **这一档里仍然没迁的，以及为什么**（不是漏）：
 
@@ -6983,6 +7011,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-30（接着查 B138：`entrySet().remove` 不问答案时读到空针）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3553 例**（上一次 3552，**+1**：`testTreeMap` 44 → **45 例**）。三处改动都在 `TreeMap.cpp` 的视图类里，判据是那一例与既有 45 例；同一轮把「可选出参 + 早退」这个形状在 `libcore/src` 里扫了一遍（23 处同族，只有这一处会掉到空针上），做法与结论见 §6.107 的「第三处缺陷」那一节。
 
 **2026-10-30（B136/B137：窗口的键集合再切一刀，以及 `keySet().remove(null)`）**：release 全套 **237 二进制 / 235 passed / 0 failed / 2 skipped / 3552 例**（上一轮 3551，**+1**：`testTreeMap` 43 → **44 例**，新增的那一例是 §6.107 的 1583 行）；`testTreeMap` 单跑 **44/44**，`testTreeSet` 20/20、`testHashMap` 63/63、`testLinkedHashMap` 26/26、`testCollections` 35/35（这几处都走 `TreeMap` 的视图）。这两处修的是 `TreeMap.cpp` 里的 `KeySet`，改的只是 ECode 的传递，`testTreeMap` 之外的判据就是「`KeySet` 被别处用着」那几条。这一批没动 `.cdl`，所以是不清理生成物的一次整树构建。
 

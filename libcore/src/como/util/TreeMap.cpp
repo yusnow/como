@@ -1374,7 +1374,7 @@ ECode TreeMap::Values::Remove(
 {
     for (AutoPtr<TreeMapEntry> e = mOwner->GetFirstEntry(); nullptr != e; e = Successor(e)) {
         AutoPtr<IInterface> v;
-        e->GetValue(v);
+        FAIL_RETURN(e->GetValue(v));
         if (ValEquals(v, obj)) {
             mOwner->DeleteEntry(e);
             if (nullptr != contained) {
@@ -1416,8 +1416,8 @@ ECode TreeMap::EntrySet::Contains(
         return NOERROR;
     }
     AutoPtr<IInterface> key, value;
-    entry->GetKey(key);
-    entry->GetValue(value);
+    FAIL_RETURN(entry->GetKey(key));
+    FAIL_RETURN(entry->GetValue(value));
     AutoPtr<TreeMapEntry> p;
     FAIL_RETURN(mOwner->GetEntry(key, &p));
     if (nullptr == p) {
@@ -1442,15 +1442,18 @@ ECode TreeMap::EntrySet::Remove(
         return NOERROR;
     }
     AutoPtr<IInterface> key, value;
-    entry->GetKey(key);
-    entry->GetValue(value);
+    FAIL_RETURN(entry->GetKey(key));
+    FAIL_RETURN(entry->GetValue(value));
     AutoPtr<TreeMapEntry> p;
     FAIL_RETURN(mOwner->GetEntry(key, &p));
     if (nullptr == p) {
+        // The map answers no pair for a key it does not hold.  Answering that
+        // is all there is to do - a caller that did not ask for the answer
+        // must not be left to read through that empty pair.
         if (nullptr != contained) {
             *contained = false;
-            return NOERROR;
         }
+        return NOERROR;
     }
     AutoPtr<IInterface> pv;
     p->GetValue(pv);
@@ -1620,10 +1623,11 @@ ECode TreeMap::KeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    Integer oldSize, newSize;
-    GetSize(oldSize);
+    Integer oldSize = 0;
+    Integer newSize = 0;
+    FAIL_RETURN(GetSize(oldSize));
     FAIL_RETURN(IMap::Probe(mMap)->Remove(obj));
-    GetSize(newSize);
+    FAIL_RETURN(GetSize(newSize));
     if (nullptr != contained) {
         *contained = oldSize != newSize;
     }

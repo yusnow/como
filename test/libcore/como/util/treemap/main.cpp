@@ -2241,6 +2241,50 @@ TEST(TreeMapTest, WhetherThePairsOfAMapHoldOneOfThem)
     EXPECT_FALSE(holds);
 }
 
+/**
+ * Taking pairs out of the set of them without asking whether they were there.
+ * java's `Set.remove(pair)` answers a boolean; a caller that does not want it
+ * passes nothing, and the answer being dropped must not change what happens:
+ * a pair that is not there leaves the map alone, a pair that is there is
+ * dropped.  The empty entry the map answers for a pair it does not hold used
+ * to be read through by that very caller.
+ */
+TEST(TreeMapTest, TakingOutPairsNobodyAsksAboutLeavesTheMapAsItWas)
+{
+    AutoPtr<IMap> map = NewMapOfFiveLetters();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, map->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    // The key is there, the value is another one: nothing is taken out.
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(CoreUtils::Box(String("A")),
+            CoreUtils::Box(String("x")))));
+    // The key is not there at all: the map answers no pair, and that is not a
+    // pair to read through.
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(CoreUtils::Box(String("Z")),
+            CoreUtils::Box(String("z")))));
+    // Not a pair at all: nothing is taken out either.
+    EXPECT_EQ(NOERROR, entries->Remove(CoreUtils::Box(String("A"))));
+    // Nothing at all: the set answers null for it, as java does.
+    EXPECT_EQ(NOERROR, entries->Remove(nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(5, size);
+
+    // The pair itself is taken out, and nobody has to ask to get that.
+    EXPECT_EQ(NOERROR, entries->Remove(NewEntry(CoreUtils::Box(String("A")),
+            CoreUtils::Box(String("a")))));
+    EXPECT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(4, size);
+
+    Boolean holds = true;
+    EXPECT_EQ(NOERROR, map->ContainsKey(CoreUtils::Box(String("A")), holds));
+    EXPECT_FALSE(holds);
+}
+
 /** A walk asked for a part past the last one (test_iterator_next_). */
 TEST(TreeMapTest, AWalkAskedForAPartPastTheLastOne)
 {
