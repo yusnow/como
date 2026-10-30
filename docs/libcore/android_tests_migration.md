@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（B152：编码器把分次交出的字符剩下的那半截丢了，`testCharsetCoder` 20 → 21 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3598 例**（上一次 3597，**+1**）。`EncodeLoop` 也补上`endOfInput`（与 B149 的解码侧同一个形状），早退只在「不是输入末尾」时生效、`flush` 按 `endOfInput` 传；判据用「1/3/2 字节缓冲轮流用，接起来必须正好是整个编码」加「1 字节缓冲把 U+1D11E 写完」，改前后半条只交出 `f0`。
+
 **2026-10-30（`Arrays` 的哈希/fill/copyOf 那一族，`testArrays` 44 → 45 例，修掉 B151）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3597 例**（上一次 3596，**+1**）。十行哈希（含 31*h+元素按 32 位回绕、Long 的高半折进低半、NaN 与 -0.0、布尔 1231/1237）、`fill` 的窗口与两种拒绝、`copyOf` 的长/短/零/负数逐条对照 JDK 17；**负数那一行抓到一个真缺陷**：`CopyOf` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`而 java 是 `NegativeArraySizeException`（`copyOfRange` 才是 IAE），六处一起改；另有一条既有用例锁着旧行为，已按 java 改掉并写明。
 
 **2026-10-30（`StringBuilder` 的插入/替换/删除/查找/容量 43 行真值，`testStringBuilder` 28 → 29 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3596 例**（上一次 3595，**+1**）。把 harmony `StringBuilderTest`/`StringBufferTest` 里那几族（`insert` 十一种重载、`replace`、`setCharAt`、`delete`/`deleteCharAt`、`indexOf`/`lastIndexOf` 带与不带起点、`reverse`（含增补平面）、`ensureCapacity`、`trimToSize`、`capacity`）逐行对照本机 JDK 17 的答案，**一处也没差** —— 这一族本来就对，这一例把它们钉住。

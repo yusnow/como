@@ -60,6 +60,7 @@ protected:
     ECode EncodeLoop(
         /* [in] */ ICharBuffer* cb,
         /* [out] */ IByteBuffer* bb,
+        /* [in] */ Boolean endOfInput,
         /* [out] */ AutoPtr<ICoderResult>& result) override;
 
 private:

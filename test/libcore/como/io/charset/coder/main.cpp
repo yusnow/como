@@ -1331,6 +1331,69 @@ TEST(CharsetDecoderTest, WhatAResultSaysAboutItself)
 
 
 
+// Encoding a text that holds a code point above the basic plane through
+// buffers too small for it: a four byte char may be handed out in pieces (ICU
+// keeps the rest of it between calls), so what is asked here is that the pieces
+// put together are the whole encoding, with nothing lost and nothing written
+// twice. It is the encoding side of what ACodePointAboveThePlaneIsOneChar asks
+// of the decoder.
+TEST(CharsetEncoderTest, ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+    ASSERT_TRUE(encoder != nullptr);
+
+    // "a", U+1D11E (four bytes), "b", written through buffers of 1, 3 and 2
+    // bytes in turn.
+    AutoPtr<ICharBuffer> in = CharsOfText("a" "\xf0\x9d\x84\x9e" "b");
+    ASSERT_TRUE(in != nullptr);
+    static const Integer ROOMS[] = { 1, 3, 2 };
+    std::string allHex;
+    Integer rounds = 0;
+    Boolean lastWasUnderflow = false;
+
+    for (;;) {
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(ROOMS[rounds % 3]);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, encoder->Encode(in, out, false, result));
+        ASSERT_TRUE(result != nullptr);
+        Boolean overflow = false, underflow = false;
+        ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+        ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+        ASSERT_EQ(NOERROR, IBuffer::Probe(out)->Flip());
+        allHex += HexOfBytes(out);
+        rounds++;
+        ASSERT_LT(rounds, 40) << "no progress: " << allHex;
+        if (underflow) {
+            lastWasUnderflow = true;
+            break;
+        }
+        ASSERT_TRUE(overflow) << "round " << rounds;
+    }
+
+    EXPECT_TRUE(lastWasUnderflow);
+    EXPECT_EQ(std::string("61" "f09d849e" "62"), allHex);
+    EXPECT_EQ(3, PositionOf(IBuffer::Probe(in)));
+
+    // The last of the input declared, with one byte of room: what is left of
+    // the char comes out and the result is the underflow of a finished run.
+    AutoPtr<ICharBuffer> tail = CharsOfText("\xf0\x9d\x84\x9e");
+    ASSERT_TRUE(tail != nullptr);
+    std::string tailHex;
+    for (Integer i = 0;  i < 10;  i++) {
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(1);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, encoder->Encode(tail, out, true, result));
+        ASSERT_EQ(NOERROR, IBuffer::Probe(out)->Flip());
+        tailHex += HexOfBytes(out);
+        Boolean underflow = false;
+        ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+        if (underflow) {
+            break;
+        }
+    }
+    EXPECT_EQ(std::string("f09d849e"), tailHex);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

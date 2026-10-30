@@ -214,12 +214,20 @@ ECode CharsetEncoderICU::ImplFlush(
 ECode CharsetEncoderICU::EncodeLoop(
     /* [in] */ ICharBuffer* cb,
     /* [out] */ IByteBuffer* bb,
+    /* [in] */ Boolean endOfInput,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
     Boolean hasRemaining;
     if (IBuffer::Probe(cb)->HasRemaining(hasRemaining), !hasRemaining) {
-        result = CoderResult::GetUNDERFLOW();
-        return NOERROR;
+        // Nothing left to read and no end of input declared: there is nothing
+        // to ask. At the end of the input the converter may still be holding
+        // the rest of a char it handed out in pieces, and that rest has to be
+        // flushed out of it here - otherwise the last bytes of a char that did
+        // not fit in one buffer would be dropped.
+        if (!endOfInput) {
+            result = CoderResult::GetUNDERFLOW();
+            return NOERROR;
+        }
     }
 
     mData[INPUT_OFFSET] = GetArray(cb);
@@ -228,7 +236,7 @@ ECode CharsetEncoderICU::EncodeLoop(
 
     Integer error;
     ECode ec = NativeConverter::Encode(mConverterHandle, mInput, mInEnd, mOutput, mOutEnd, mData,
-                                       false, &error);
+                                       endOfInput, &error);
     if (FAILED(ec)) {
         SetPosition(cb);
         SetPosition(bb);

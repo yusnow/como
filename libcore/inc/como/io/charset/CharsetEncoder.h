@@ -127,9 +127,16 @@ protected:
 
     virtual void ImplReset() {}
 
+    /**
+     * One step of the encoding. endOfInput says that no more chars are coming,
+     * which is what a converter that is holding the rest of a sequence it
+     * could not finish needs to know: at the end of the input the rest is
+     * handed over, and in the middle of it the answer is to wait.
+     */
     virtual ECode EncodeLoop(
         /* [in] */ ICharBuffer* cb,
         /* [out] */ IByteBuffer* bb,
+        /* [in] */ Boolean endOfInput,
         /* [out] */ AutoPtr<ICoderResult>& result) = 0;
 
 private:

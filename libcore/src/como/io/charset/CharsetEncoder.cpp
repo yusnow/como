@@ -222,7 +222,7 @@ ECode CharsetEncoder::Encode(
     mState = newState;
 
     for (;;) {
-        ECode ec = EncodeLoop(cb, bb, result);
+        ECode ec = EncodeLoop(cb, bb, endOfInput, result);
         if (FAILED(ec)) {
             return E_CODER_MALFUNCTION_ERROR;
         }
