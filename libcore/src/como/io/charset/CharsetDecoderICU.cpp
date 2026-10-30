@@ -197,8 +197,15 @@ ECode CharsetDecoderICU::DecodeLoop(
 
     Boolean hasRemaining;
     if (IBuffer::Probe(bb)->HasRemaining(hasRemaining), !hasRemaining) {
-        result = CoderResult::GetUNDERFLOW();
-        return NOERROR;
+        // Nothing left to read and no end of input declared: there is nothing
+        // to ask. At the end of the input there may still be a sequence the
+        // converter kept from an earlier call, and that one has to be flushed
+        // out of it here - otherwise a half char at the end of a stream would
+        // be dropped instead of reported (and replaced, in replace mode).
+        if (!endOfInput) {
+            result = CoderResult::GetUNDERFLOW();
+            return NOERROR;
+        }
     }
 
     mData[INPUT_OFFSET] = GetArray(bb);

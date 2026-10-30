@@ -276,6 +276,72 @@ TEST(InputStreamReaderTest, ReadAfterClose)
     RemoveTestFile();
 }
 
+/*
+ * A file whose last bytes stop in the middle of a char: what was read before it
+ * is the text, and the half char at the end is replaced with U+FFFD rather than
+ * silently dropped or read as if the two bytes were the char.
+ *
+ * java's InputStreamReader answers "abc\uFFFD" for the bytes below
+ * (well-formed prefix, then the first two bytes of a three byte sequence).
+ */
+TEST(InputStreamReaderTest, AHalfCharAtTheEndIsReplaced)
+{
+    static const Byte kHalf[] = {
+        (Byte)'a', (Byte)'b', (Byte)'c',
+        (Byte)0xE4, (Byte)0xB8,             // the first two bytes of U+4E2D
+    };
+    static const char* kFile = "test_isr_half.txt";
+
+    {
+        AutoPtr<IOutputStream> out;
+        ASSERT_TRUE(SUCCEEDED(CFileOutputStream::New(
+                String(kFile), IID_IOutputStream, (IInterface**)&out)));
+        Array<Byte> bytes((Integer)(sizeof(kHalf) / sizeof(kHalf[0])));
+        for (Integer i = 0;  i < bytes.GetLength();  i++) {
+            bytes[i] = kHalf[i];
+        }
+        ASSERT_TRUE(SUCCEEDED(out->Write(bytes, 0, bytes.GetLength())));
+        ASSERT_TRUE(SUCCEEDED(out->Close()));
+    }
+
+    AutoPtr<IInputStream> in;
+    ASSERT_TRUE(SUCCEEDED(CFileInputStream::New(
+            String(kFile), IID_IInputStream, (IInterface**)&in)));
+    AutoPtr<IReader> reader;
+    ASSERT_TRUE(SUCCEEDED(CInputStreamReader::New(
+            (IInputStream*)in.Get(), IID_IReader, (IInterface**)&reader)));
+
+    // A reader answers what it has, so the chars are collected until the end
+    // of the file instead of being expected in one call.
+    Array<Char> buffer(8);
+    Array<Char> collected(16);
+    Integer total = 0;
+    for (;;) {
+        Integer n = 0;
+        ASSERT_TRUE(SUCCEEDED(reader->Read(buffer, n)));
+        if (n <= 0) {
+            break;
+        }
+        for (Integer i = 0;  i < n && total < collected.GetLength();  i++) {
+            collected[total++] = buffer[i];
+        }
+    }
+
+    ASSERT_EQ(4, total);
+    EXPECT_EQ((Integer)'a', (Integer)collected[0]);
+    EXPECT_EQ((Integer)'b', (Integer)collected[1]);
+    EXPECT_EQ((Integer)'c', (Integer)collected[2]);
+    EXPECT_EQ((Integer)0xFFFD, (Integer)collected[3]);
+
+    AutoPtr<IFile> f;
+    if (SUCCEEDED(CFile::New(String(kFile), IID_IFile, (IInterface**)&f))) {
+        Boolean deleted = false;
+        f->Delete(&deleted);
+    }
+}
+
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

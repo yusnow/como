@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 155 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 184 |
-| 用例（`TEST(…)` 计数） | 2658 |
+| 用例（`TEST(…)` 计数） | 2659 |
 | 与 Android 测试类对得上号的 | 134 |
 
-最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3594 例**。
+最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3595 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -146,7 +146,7 @@
 | jsr166 | LongAdderTest | 13 | `test/libcore/como/util/concurrent/atomic/longadder` | 7 |
 | harmony | BooleanTest | 12 | `test/libcore/como/core/boolean` | 11 |
 | harmony | FieldPositionTest | 12 | `test/libcore/como/text/fieldposition` | 12 |
-| harmony | InputStreamReaderTest | 12 | `test/libcore/como/io/inputstreamreader` | 7 |
+| harmony | InputStreamReaderTest | 12 | `test/libcore/como/io/inputstreamreader` | 8 |
 | jsr166 | AbstractQueueTest | 12 | `test/libcore/como/util/abstractqueue` | 8 |
 | harmony | BufferedWriterTest | 11 | `test/libcore/como/io/bufferedwriter` | 14 |
 | jsr166 | DoubleAdderTest | 11 | `test/libcore/como/util/concurrent/atomic/doubleadder` | 6 |
