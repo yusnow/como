@@ -1202,6 +1202,45 @@ TEST(FormatterTest, ProbeOtherConversions)
     EXPECT_EQ(0, bad);
 }
 
+
+/**
+ * What a format error leaves behind: the error is the answer of the call, and
+ * it is not remembered as an io failure - java keeps the two apart (only an
+ * IOException is what ioException() answers). What had been appended before
+ * the refusal is still there; java writes up to the specifier that failed too.
+ */
+TEST(FormatterTest, AFormatErrorIsAnsweredAndIsNotAnIoFailure)
+{
+    AutoPtr<ILocale> us;
+    ASSERT_EQ(NOERROR, CLocale::New(String("en"), String("US"), IID_ILocale,
+                                    (IInterface**)&us));
+    AutoPtr<IFormatter> fmt;
+    ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+
+    // "%d" with a text is a conversion that does not fit.
+    AutoPtr<IInterface> argument = CoreUtils::Box(String("x"));
+    Array<IInterface*> args(1);
+    args.Set(0, argument.Get());
+    EXPECT_EQ(como::util::E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION,
+              fmt->Format(String("%d"), &args));
+
+    // It was a format error, so nothing was remembered as an io failure.
+    ECode remembered = como::io::E_IO_EXCEPTION;
+    ASSERT_EQ(NOERROR, fmt->GetIoException(remembered));
+    EXPECT_EQ(NOERROR, remembered);
+
+    // The formatter still works, and what it writes is what was asked for.
+    Array<IInterface*> numbers(2);
+    AutoPtr<IInterface> one = CoreUtils::Box(Integer(1));
+    AutoPtr<IInterface> two = CoreUtils::Box(Integer(2));
+    numbers.Set(0, one.Get());
+    numbers.Set(1, two.Get());
+    ASSERT_EQ(NOERROR, fmt->Format(String("%d-%d"), &numbers));
+    String text;
+    ASSERT_EQ(NOERROR, fmt->ToString(text));
+    EXPECT_NE(std::string::npos, std::string(text.string()).find("1-2"));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

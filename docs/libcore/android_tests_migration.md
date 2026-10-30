@@ -7238,6 +7238,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-30（格式化错误之后各处的回答 + 列表的 addIfAbsent 原子性，`testFormatter` 18 → 19、`testCopyOnWrite` 12 → 13）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3608 例**（上一次 3606，**+2**）；aubsan 树 `testFormatter` 19/19、`testCopyOnWrite` 13/13，零报告。两批都**没有抓到缺陷**，是把契约钉住：①`AFormatErrorIsAnsweredAndIsNotAnIoFailure` —— 格式错之后 `GetIoException` 仍为 0（B156 分家的另一半语义），且 formatter 之后照常工作；②`OnlyOneOfManyThreadsAskingForTheSameThingIsToldItWentIn` —— 8 条线程各 100 次 `AddIfAbsent` 同一个数，**恰有一次**被告知放进去、列表恰有 1 个元素（这是列表被当集合用时存在的理由，此前只有 `CCopyOnWriteArraySet` 那一层有这条判据）。
+
 **2026-10-30（解码器的小缓冲端到端，`testCharsetCoder` 23 → 24 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3606 例**（上一次 3605，**+1**）。三个 U+1D11E 用「一次只装一个字符」的缓冲逐段解出来，每段都要吗交出一个码点、吗报 OVERFLOW，接起来必须是三个码点、输入读空 —— 这条把 B144 的「装不下的码点交给解码器留到下一次」从外面看了一遍（实测每一步正好交出一个码点，pending 那一路没有触发，如实写在用例注释里）。
 
 **2026-10-30（B156 结案：格式错该抛不该留，`testPrintWriter` 19 → 20 例）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3605 例**（上一次 3604，**+1**）；aubsan 树 `testPrintWriter` 20/20、`testPrintStream` 22/22，零 sanitizer 报告。`Formatter::Format` 现在按错误码分家：io 族（`0x800103xx`）照旧记进 `mLastException`，格式族（`0x800109xx`）原样交回；`PrintStream::Format` 与 `PrintWriter::Format` 的各两个重载据此「io 记 trouble、格式交回」。判据在 `testPrintStream` 与 `testPrintWriter` 各一条（`format("%d", "x")` 答`E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION` 且 `checkError()` 为 false，之后流还能用）。**写用例时踩到的坑**：`args[0] = CoreUtils::Box(...)` 会双重释放（`operator[]` 不 AddRef 而 `~Array` 会 Release），ASan 报在`AutoPtr::~AutoPtr`；改成 `args.Set(0, ...)` 或自己握住那个 `AutoPtr`。

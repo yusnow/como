@@ -1732,3 +1732,87 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+
+namespace {
+
+/**
+ * Asks a list to hold a thing only if it does not already, as many times as it
+ * is told to, and counts how often it was told it went in.
+ */
+class ListAbsentPutter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        for (Integer i = 0;  i < mTimes;  i++) {
+            Boolean changed = false;
+            if (FAILED(sList->AddIfAbsent(NewNumber(mWhat), &changed))) {
+                sRefused++;
+                continue;
+            }
+            if (changed) {
+                sToldItWentIn++;
+            }
+        }
+        return NOERROR;
+    }
+
+    Integer mWhat = 0;
+    Integer mTimes = 0;
+
+    static AutoPtr<ICopyOnWriteArrayList> sList;
+    static std::atomic<Integer> sToldItWentIn;
+    static std::atomic<Integer> sRefused;
+};
+
+COMO_INTERFACE_IMPL_1(ListAbsentPutter, Thread, IThread);
+
+AutoPtr<ICopyOnWriteArrayList> ListAbsentPutter::sList;
+std::atomic<Integer> ListAbsentPutter::sToldItWentIn(0);
+std::atomic<Integer> ListAbsentPutter::sRefused(0);
+
+} // anonymous namespace
+
+/**
+ * addIfAbsent of the list is the whole reason the list exists for callers that
+ * use it as a set: of many threads asking that the same thing be held, exactly
+ * one is told it went in, and what each of them asks for on its own is kept.
+ */
+TEST(CopyOnWriteTest, OnlyOneOfManyThreadsAskingForTheSameThingIsToldItWentIn)
+{
+    AutoPtr<ICopyOnWriteArrayList> list;
+    ASSERT_EQ(NOERROR, CCopyOnWriteArrayList::New(
+            IID_ICopyOnWriteArrayList, (IInterface**)&list));
+
+    const Integer THREADS = 8;
+    const Integer TIMES = 100;
+    ListAbsentPutter::sList = list;
+    ListAbsentPutter::sToldItWentIn = 0;
+    ListAbsentPutter::sRefused = 0;
+
+    AutoPtr<ListAbsentPutter> putters[THREADS];
+    for (Integer i = 0;  i < THREADS;  i++) {
+        putters[i] = new ListAbsentPutter();
+        putters[i]->Constructor();
+        putters[i]->mWhat = 1;
+        putters[i]->mTimes = TIMES;
+    }
+    for (Integer i = 0;  i < THREADS;  i++) {
+        ASSERT_EQ(NOERROR, putters[i]->Start());
+    }
+    for (Integer i = 0;  i < THREADS;  i++) {
+        putters[i]->Join(30000);
+    }
+
+    EXPECT_EQ(0, ListAbsentPutter::sRefused.load());
+    EXPECT_EQ(1, ListAbsentPutter::sToldItWentIn.load())
+            << "only the first one of them put something in";
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
