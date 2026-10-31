@@ -242,6 +242,16 @@ ECode Matcher::Group(
     /* [out] */ String& subseq)
 {
     FAIL_RETURN(EnsureMatch());
+
+    // A number that names no group is refused: java answers
+    // IndexOutOfBoundsException, and reading past the offsets of the match
+    // would be answering a group that was never asked about.
+    Integer count;
+    FAIL_RETURN(GroupCount(count));
+    if ((group < 0) || (group > count)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
     Integer from = mMatchOffsets[group * 2];
     Integer to = mMatchOffsets[(group * 2) + 1];
     if (from == -1 || to == -1) {
@@ -369,52 +379,70 @@ ECode Matcher::AppendEvaluated(
     /* [in] */ IStringBuffer* buffer,
     /* [in] */ const String& s)
 {
-    Boolean escape = false;
-    Boolean dollar = false;
-    Boolean escapeNamedGroup = false;
-    Integer escapeNamedGroupStart = -1;
-
-    for (Integer i = 0; i < s.GetLength(); i++) {
-        Char c = s.GetChar(i);
-        if (c == U'\\' && !escape) {
-            escape = true;
-        } else if (c == U'$' && !escape) {
-            dollar = true;
-        } else if (c >= U'0' && c <= U'9' && dollar) {
-            String subseq;
-            FAIL_RETURN(Group(c - U'0', subseq));
-            FAIL_RETURN(buffer->Append(subseq));
-            dollar = false;
-        } else if (c == U'{' && dollar) {
-            escapeNamedGroup = true;
-            escapeNamedGroupStart = i;
-        } else if (c == U'}' && dollar && escapeNamedGroup) {
-            String namedGroupName = s.Substring(escapeNamedGroupStart + 1, i);
-            String subseq;
-            FAIL_RETURN(Group(namedGroupName, subseq));
-            FAIL_RETURN(buffer->Append(subseq));
-            dollar = false;
-            escapeNamedGroup = false;
-        } else if (c != U'}' && dollar && escapeNamedGroup) {
-            continue;
-        } else {
+    Integer length = s.GetLength();
+    Integer at = 0;
+    while (at < length) {
+        Char c = s.GetChar(at++);
+        if (c == U'\\') {
+            // A backslash escapes the character that comes after it, which has
+            // to be there: java answers IllegalArgumentException when it is
+            // not.
+            if (at >= length) {
+                return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
+            FAIL_RETURN(buffer->Append(s.GetChar(at++)));
+        }
+        else if (c == U'$') {
+            if (at >= length) {
+                // A dollar at the end names nothing to put there.
+                return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
+            if (s.GetChar(at) == U'{') {
+                // ${name}
+                Integer close = s.IndexOf(U'}', at);
+                if (close < 0) {
+                    return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+                }
+                String subseq;
+                FAIL_RETURN(Group(s.Substring(at + 1, close), subseq));
+                FAIL_RETURN(buffer->Append(subseq));
+                at = close + 1;
+            }
+            else {
+                Char first = s.GetChar(at);
+                if (first < U'0' || first > U'9') {
+                    // A dollar that is not followed by a digit names nothing
+                    // either.
+                    return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+                }
+                // As many digits as still name a group: $12 is the twelfth
+                // group when there is one, and the first group followed by a
+                // two when there is not, which is how java reads it.
+                Integer count;
+                FAIL_RETURN(GroupCount(count));
+                Integer number = first - U'0';
+                at++;
+                while (at < length) {
+                    Char digit = s.GetChar(at);
+                    if (digit < U'0' || digit > U'9') {
+                        break;
+                    }
+                    Integer wider = (number * 10) + (digit - U'0');
+                    if (wider > count) {
+                        break;
+                    }
+                    number = wider;
+                    at++;
+                }
+                String subseq;
+                FAIL_RETURN(Group(number, subseq));
+                FAIL_RETURN(buffer->Append(subseq));
+            }
+        }
+        else {
             FAIL_RETURN(buffer->Append(c));
-            dollar = false;
-            escape = false;
-            escapeNamedGroup = false;
         }
     }
-
-    if (escapeNamedGroup) {
-        Logger::E("Matcher", "Missing ending brace '}' from replacement string");
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
-    }
-
-    if (escape) {
-        Logger::E("Matcher", "s.length == %d", s.GetLength());
-        return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
-    }
-
     return NOERROR;
 }
 
@@ -522,7 +550,7 @@ ECode Matcher::ToString(
     AutoPtr<IStringBuilder> sb;
     FAIL_RETURN(CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
     FAIL_RETURN(sb->Append(String("como::util::regex::Matcher")));
-    FAIL_RETURN(sb->Append("[pattern="));
+    FAIL_RETURN(sb->Append(String("[pattern=")));
     AutoPtr<IPattern> p;
     Pattern(p);
     FAIL_RETURN(sb->Append(Object::ToString(p)));

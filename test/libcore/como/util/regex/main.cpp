@@ -35,6 +35,7 @@
 #include <como/core/CoreUtils.h>
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <como/util/regex/Matcher.h>
 #include <como/util/regex/PatternFactory.h>
 
 using namespace como;
@@ -47,6 +48,7 @@ using como::core::IID_IStringBuffer;
 using como::core::IStringBuffer;
 using como::util::regex::E_PATTERN_SYNTAX_EXCEPTION;
 using como::util::regex::IMatcher;
+using como::util::regex::Matcher;
 using como::util::regex::IMatchResult;
 using como::util::regex::IPattern;
 using como::util::regex::PatternFactory;
@@ -868,8 +870,285 @@ TEST(MatcherTest, AppendTailHandedNoBuffer)
     EXPECT_EQ(NOERROR, matcher->AppendTail(sb));
 }
 
+
+
+
+// testGroupint, testAppendReplacementRef: a reference to a group is read the
+// way java reads it - as many digits as still name a group - and a reference
+// that names nothing is refused rather than left as text.
+TEST(MatcherTest, WhatAReferenceToOneGroupAndToAnotherComesTo)
+{
+    struct Row {
+        const char* mPattern;
+        const char* mInput;
+        const char* mReplacement;
+        const char* mExpected;
+    };
+    static const Row ROWS[] = {
+        // Twelve groups: $12 is the twelfth.
+        { "((((((((((((a))))))))))))", "a", "$12", "a" },
+        // One group: $12 is the first group and the digit 2 after it.
+        { "(a)", "a", "$12", "a2" },
+        { "(a)", "a", "$1x", "ax" },
+        { "(a)(b)", "ab", "$2$1", "ba" },
+        // ${name} with a number is not a name.
+        { "(a)", "a", "${1}", nullptr },
+    };
+    for (const Row& row : ROWS) {
+        AutoPtr<IPattern> pattern = Compile(row.mPattern);
+        ASSERT_TRUE(pattern != nullptr) << row.mPattern;
+        AutoPtr<IMatcher> matcher = MatcherOf(pattern, row.mInput);
+        ASSERT_TRUE(matcher != nullptr);
+        ASSERT_TRUE(Found(matcher));
+        String replaced;
+        ECode ec = matcher->ReplaceAll(String(row.mReplacement), replaced);
+        SCOPED_TRACE(std::string(row.mPattern) + " / " + row.mReplacement);
+        if (nullptr == row.mExpected) {
+            EXPECT_TRUE(FAILED(ec)) << "a reference that names nothing was taken";
+        }
+        else {
+            ASSERT_EQ(NOERROR, ec);
+            EXPECT_STREQ(row.mExpected, replaced.string());
+        }
+    }
+
+    // A dollar or a backslash with nothing to refer to is refused, not dropped.
+    static const char* REFUSED[] = { "a$", "a\\" };
+    for (const char* replacement : REFUSED) {
+        AutoPtr<IMatcher> matcher = MatcherOf(Compile("a"), "a");
+        ASSERT_TRUE(matcher != nullptr);
+        ASSERT_TRUE(Found(matcher));
+        String replaced;
+        SCOPED_TRACE(replacement);
+        EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+                  matcher->ReplaceAll(String(replacement), replaced));
+    }
+}
+
+// testGroupint: a number that names no group is refused, on either side of the
+// groups the pattern has.
+TEST(MatcherTest, AGroupNumberThatNamesNoGroupIsRefused)
+{
+    AutoPtr<IMatcher> matcher = MatcherOf(Compile("a"), "a");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+
+    String group;
+    ASSERT_EQ(NOERROR, matcher->Group(0, group));
+    EXPECT_STREQ("a", group.string());
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->Group(1, group));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->Group(-1, group));
+
+    // The same of a pattern that has groups: 1 and 2 are there, 3 is not.
+    AutoPtr<IMatcher> two = MatcherOf(Compile("(a)(b)"), "ab");
+    ASSERT_TRUE(two != nullptr);
+    ASSERT_TRUE(Found(two));
+    ASSERT_EQ(NOERROR, two->Group(2, group));
+    EXPECT_STREQ("b", group.string());
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, two->Group(3, group));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//--------------------------------------------------------------------------
+// A table of patterns and what java's Matcher answers for them: where each
+// match starts and ends, the whole match, and the first few captures. That is
+// what harmony's MatcherTest asks of quantifiers (testMatchesQuantifiers,
+// testRelactantQuantifiers, testGroupPossessive, testQuantVsGroup), of the
+// groups (testGroupCount, testGroupint), of the look-arounds
+// (testPosCompositeGroup, testPosAltGroup, testRelCompGroup, testRelAltGroup)
+// and of the Unicode classes (testUnicode, testUnicodeCategory).
+//
+// The answers are those of the desktop JDK 17 (/tmp/como-probe/RE.java).
+//--------------------------------------------------------------------------
+
+struct RegexRow {
+    const char* mPattern;
+    const char* mInput;
+    Integer mGroups;
+    const char* mMatches;   // [start,end:whole/group1/group2]...  "" for none
+};
+
+/** The matches of a pattern, written the way the table writes them. */
+static std::string MatchesOf(
+    /* [in] */ const char* pattern,
+    /* [in] */ const char* input)
+{
+    AutoPtr<IPattern> compiled = Compile(pattern);
+    if (nullptr == compiled) {
+        return "<no pattern>";
+    }
+    AutoPtr<IMatcher> matcher = MatcherOf(compiled, input);
+    if (nullptr == matcher) {
+        return "<no matcher>";
+    }
+    std::string out;
+    for (Integer i = 0;  i < 5;  i++) {
+        if (!Found(matcher)) {
+            break;
+        }
+        Integer start = -1, end = -1;
+        if (FAILED(matcher->Start(start)) || FAILED(matcher->End(end))) {
+            out += "<no bounds>";
+            break;
+        }
+        String whole;
+        matcher->Group(whole);
+        out += "[" + std::to_string(start) + "," + std::to_string(end) + ":"
+                + (whole.string() == nullptr ? "" : whole.string()) ;
+        for (Integer g = 1;  g <= 3;  g++) {
+            Integer count = 0;
+            matcher->GroupCount(count);
+            if (g > count) {
+                break;
+            }
+            String capture;
+            if (SUCCEEDED(matcher->Group(g, capture)) && capture.string() != nullptr) {
+                out += "/" + std::string(capture.string());
+            }
+            else {
+                out += "/null";
+            }
+        }
+        out += "]";
+    }
+    return out.empty() ? "<none>" : out;
+}
+
+TEST(MatcherTest, WhatJavaAnswersForEachOfThesePatterns)
+{
+    static const RegexRow ROWS[] = {
+        // Quantifiers, reluctant and possessive, and a quantifier over a group.
+        { "a+?b", "aaab", 0, "[0,4:aaab]" },
+        { "a++b", "aaab", 0, "[0,4:aaab]" },
+        { "a{2,}", "aaaa", 0, "[0,4:aaaa]" },
+        { "a{0,2}", "aaa", 0, "[0,2:aa][2,3:a][3,3:]" },
+        // Groups: the count, the whole, and what each capture holds after a
+        // quantifier walked over it (the last one it took).
+        { "(a|b)+", "abab", 1, "[0,4:abab/b]" },
+        { "((a)(b))", "ab", 3, "[0,2:ab/ab/a/b]" },
+        { "(?:a)(b)", "ab", 1, "[0,2:ab/b]" },
+        // Look-arounds: ahead and behind, positive and negative, with an
+        // alternation inside the look-ahead.
+        { "(?=(a|b)c)", "ac bc", 1, "[0,0:/a][3,3:/b]" },
+        { "(?<=a)b", "ab cb", 0, "[1,2:b]" },
+        { "a(?!b)", "ab ac", 0, "[3,4:a]" },
+        { "(?<!a)b", "ab cb", 0, "[4,5:b]" },
+        // Flags written into the pattern, character classes, and the Unicode
+        // classes of a script and of a block.
+        { "(?i)ABC", "abc", 0, "[0,3:abc]" },
+        { "\\p{Lu}+", "aBCd", 0, "[1,3:BC]" },
+        { "\\p{IsGreek}+", "a\xce\xb1\xce\xb2" "b", 0, "[1,3:\xce\xb1\xce\xb2]" },
+        { "\\p{InBasic_Latin}+", "a\xce\xb1" "b", 0, "[0,1:a][2,3:b]" },
+        { "[a-z&&[^bc]]+", "abcd", 0, "[0,1:a][3,4:d]" },
+        { "\\d+", "12 34", 0, "[0,2:12][3,5:34]" },
+    };
+
+    for (const RegexRow& row : ROWS) {
+        SCOPED_TRACE(std::string(row.mPattern) + " on " + row.mInput);
+        EXPECT_EQ(std::string(row.mMatches), MatchesOf(row.mPattern, row.mInput));
+
+        AutoPtr<IMatcher> matcher = MatcherOf(Compile(row.mPattern), row.mInput);
+        ASSERT_TRUE(matcher != nullptr);
+        Integer count = -1;
+        ASSERT_EQ(NOERROR, matcher->GroupCount(count));
+        EXPECT_EQ(row.mGroups, count);
+    }
+}
+
+// testSEOLsymbols, testFindDollar: what $ and ^ mean with and without
+// MULTILINE, which is java's own table of answers.
+TEST(MatcherTest, WhatDollarAndCaretMeanWithAndWithoutMultiline)
+{
+    // MULTILINE is 8 in java's Pattern.
+    const Integer MULTILINE = 8;
+
+    // ^ is the beginning of a line with the flag, and of the input without it.
+    AutoPtr<IPattern> anchor = nullptr;
+    ASSERT_EQ(NOERROR, PatternFactory::Compile(String("^b"), MULTILINE, anchor));
+    ASSERT_TRUE(anchor != nullptr);
+    AutoPtr<IMatcher> lineStart = MatcherOf(anchor, "a\nb");
+    ASSERT_TRUE(lineStart != nullptr);
+    ASSERT_TRUE(Found(lineStart));
+    Integer at = -1, until = -1;
+    ASSERT_EQ(NOERROR, lineStart->Start(at));
+    ASSERT_EQ(NOERROR, lineStart->End(until));
+    EXPECT_EQ(2, at);
+    EXPECT_EQ(3, until);
+    EXPECT_EQ(std::string("<none>"), MatchesOf("^b", "a\nb"));
+
+    AutoPtr<IPattern> lineEnd = nullptr;
+    ASSERT_EQ(NOERROR, PatternFactory::Compile(String("a$"), MULTILINE, lineEnd));
+    ASSERT_TRUE(lineEnd != nullptr);
+    AutoPtr<IMatcher> matcher = MatcherOf(lineEnd, "a\nb");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+    Integer start = -1, end = -1;
+    ASSERT_EQ(NOERROR, matcher->Start(start));
+    ASSERT_EQ(NOERROR, matcher->End(end));
+    EXPECT_EQ(0, start);
+    EXPECT_EQ(1, end);
+
+    // Without the flag, the end of the line is not the end of the input.
+    EXPECT_EQ(std::string("<none>"), MatchesOf("a$", "a\nb"));
+}
+
+// testQuoteReplacement, testAppendSlashes: a replacement carries two special
+// characters, and quoteReplacement is what makes text out of a text that has
+// them.
+TEST(MatcherTest, WhatQuoteReplacementEscapes)
+{
+    String quoted;
+    ASSERT_EQ(NOERROR, Matcher::QuoteReplacement(String("a\\b$c"), quoted));
+    EXPECT_STREQ("a\\\\b\\$c", quoted.string());
+
+    // A text with neither of the two is answered as it is.
+    String plain;
+    ASSERT_EQ(NOERROR, Matcher::QuoteReplacement(String("abc"), plain));
+    EXPECT_STREQ("abc", plain.string());
+
+    // And what it makes is text in a replacement: the backslash and the dollar
+    // are written, not read as references. What comes out is the text that was
+    // quoted, without the quoting.
+    AutoPtr<IPattern> pattern = Compile("a");
+    ASSERT_TRUE(pattern != nullptr);
+    AutoPtr<IMatcher> matcher = MatcherOf(pattern, "a");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+    String replaced;
+    ASSERT_EQ(NOERROR, matcher->ReplaceAll(quoted, replaced));
+    EXPECT_STREQ("a\\b$c", replaced.string());
+
+    // Without the quoting, the same replacement reads the dollar as a
+    // reference to a group, which is why the quoting is there at all.
+    AutoPtr<IMatcher> again = MatcherOf(pattern, "a");
+    ASSERT_TRUE(again != nullptr);
+    ASSERT_TRUE(Found(again));
+    String unquoted;
+    EXPECT_TRUE(FAILED(again->ReplaceAll(String("a$1"), unquoted)))
+            << "a reference to a group that is not there was taken";
+}
+
+// testToString: what is written of a pattern and of a matcher.
+TEST(MatcherTest, WhatIsWrittenOfAPatternAndOfAMatcher)
+{
+    AutoPtr<IPattern> pattern = Compile("a+b");
+    ASSERT_TRUE(pattern != nullptr);
+    String text;
+    ASSERT_EQ(NOERROR, IObject::Probe(pattern)->ToString(text));
+    EXPECT_STREQ("a+b", text.string());
+
+    AutoPtr<IMatcher> matcher = MatcherOf(pattern, "xaabz");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+    ASSERT_EQ(NOERROR, IObject::Probe(matcher)->ToString(text));
+    std::string written(text.string());
+    // java writes "…Matcher[pattern=a+b region=0,5 lastmatch=aab]"; the class
+    // name in front is this library's own, the parts after it are the same.
+    EXPECT_NE(std::string::npos, written.find("[pattern=a+b region=0,5 lastmatch=aab]"))
+            << written;
 }

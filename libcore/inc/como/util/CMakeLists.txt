@@ -43,6 +43,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/UUIDFactory.h ${IN
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarSystemFactory.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarUtils.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/regex/PatternFactory.h ${INC_DIR}/como/util/regex)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/regex/Matcher.h ${INC_DIR}/como/util/regex)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/typescript/COMODataView.h ${INC_DIR}/como/util/typescript)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/typescript/Float16.h ${INC_DIR}/como/util/typescript)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/typescript/Unsigned.h ${INC_DIR}/como/util/typescript)

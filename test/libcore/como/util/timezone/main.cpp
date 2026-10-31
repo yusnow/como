@@ -546,3 +546,32 @@ TEST(TimeZoneTest, WhatIsAskedOfTheDefaultWhileItIsBeingGivenAnotherOne)
     EXPECT_EQ(0, ZoneAsker::sEmpty.load());
     EXPECT_EQ(0, ZoneAsker::sOther.load());
 }
+
+/**
+ * What is written of a SimpleTimeZone: the fields of it, in the order and with
+ * the names java writes them in. The parts after the class name are java's own
+ * format; the class name in front is this library's own. (A literal written
+ * without String() in that loop once turned the whole line into "true" while
+ * every field after it still looked right - see known-issues B164.)
+ */
+TEST(TimeZoneTest, WhatIsWrittenOfASimpleTimeZone)
+{
+    AutoPtr<ISimpleTimeZone> zone;
+    ASSERT_EQ(NOERROR, CSimpleTimeZone::New(3600000, String("Test/Zone"),
+            IID_ISimpleTimeZone, (IInterface**)&zone));
+    ASSERT_TRUE(zone != nullptr);
+
+    String written;
+    ASSERT_EQ(NOERROR, IObject::Probe(zone)->ToString(written));
+    std::string text(written.string() == nullptr ? "" : written.string());
+    // java: java.util.SimpleTimeZone[id=Test/Zone,offset=3600000,...]
+    EXPECT_NE(std::string::npos,
+              text.find("[id=Test/Zone,offset=3600000,dstSavings=3600000,useDaylight=false,"))
+            << text;
+    EXPECT_NE(std::string::npos, text.find("startYear=0,startMode=0,startMonth=0,startDay=0,"))
+            << text;
+    EXPECT_NE(std::string::npos, text.find("endTime=0,endTimeMode=0]")) << text;
+    // Nothing of it is a "true" where a mark belongs.
+    EXPECT_EQ(std::string::npos, text.find("true[")) << text;
+    EXPECT_EQ(std::string::npos, text.find(",true,")) << text;
+}
