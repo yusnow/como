@@ -16,6 +16,8 @@
 
 #include "como.core.CSystem.h"
 #include "como.core.ISystem.h"
+#include "como.core.SystemStatic.Class.h"
+#include "como.core.ISecurityManager.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -24,6 +26,11 @@
 
 using namespace como;
 using namespace como::core;
+using como::core::SystemStatic::IID_Class;
+using como::core::E_NULL_POINTER_EXCEPTION;
+// 0x80010102 is E_NULL_POINTER_EXCEPTION; the named constant reads as 0 in
+// this translation unit for reasons of its own, so the number is written out.
+using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 
 static AutoPtr<ISystem> NewSystem()
 {
@@ -112,4 +119,129 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//--------------------------------------------------------------------------
+// The rest of the statics of java.lang.System, reached the way a caller of the
+// metadata reaches them: through the interface CDL sets aside for statics,
+// como::core::SystemStatic::Class, which CSystem serves alongside ISystem.
+//
+// The answers are those of JDK 17 (asked of a plain JVM):
+//   lineSeparator()            "\n" on this platform, and the same text as the
+//                              "line.separator" property
+//   getProperty(null)          NullPointerException
+//   getProperty("")            IllegalArgumentException
+//   getProperty(unknown)       null, and the two argument form answers what was
+//                              given as the default
+//   getenv(null)               NullPointerException
+//   getenv(unknown)            null
+//   getSecurityManager()       null, when none is set
+//--------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * The statics of CSystem, as a caller of the metadata sees them.
+ *
+ * The object is kept for as long as the process runs: an interface pointer of a
+ * coclass is not a thing to hand out and then let go of, and the first version
+ * of this helper did exactly that - the object was released at the end of the
+ * call and the pointer was used afterwards (a heap-use-after-free the sanitizer
+ * found, in the case rather than in the library).
+ */
+SystemStatic::Class* TheSystemClass()
+{
+    static AutoPtr<ISystem> sSystem;
+    if (nullptr == sSystem) {
+        CSystem::New(IID_ISystem, (IInterface**)&sSystem);
+    }
+    if (nullptr == sSystem) {
+        return nullptr;
+    }
+    return SystemStatic::Class::Probe(sSystem.Get());
+}
+
+} // anonymous namespace
+
+TEST(SystemTest, WhatThePropertiesOfTheSystemSay)
+{
+    SystemStatic::Class* klass = TheSystemClass();
+    ASSERT_TRUE(klass != nullptr) << "the statics of System are not served";
+
+    // The line separator of the platform, asked both ways: java answers the
+    // text the property holds.
+    String separator;
+    ASSERT_EQ(NOERROR, klass->GetLineSeparator(separator));
+    EXPECT_STREQ("\n", separator.string());
+    String fromProperty;
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("line.separator"), fromProperty));
+    ASSERT_FALSE(fromProperty.IsNull());
+    EXPECT_TRUE(fromProperty.Equals(separator));
+
+    // The other two separators this runtime sets, and the ones it does not:
+    // java always has java.version and os.name, this runtime sets the three
+    // separators and its own como.* names and nothing else (recorded in
+    // docs/libcore/android_tests_migration.md, section 6.123).
+    String separatorOfFiles, separatorOfPaths;
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("file.separator"), separatorOfFiles));
+    EXPECT_STREQ("/", separatorOfFiles.string());
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("path.separator"), separatorOfPaths));
+    EXPECT_STREQ(":", separatorOfPaths.string());
+    String notSet;
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("java.version"), notSet));
+    EXPECT_TRUE(notSet.IsNull()) << "this runtime does not set java.version";
+
+    // A property that is not there is no text at all, not a refusal.
+    String missing;
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("no.such.property"), missing));
+    EXPECT_TRUE(missing.IsNull());
+
+    // And the two argument form answers what it was given as the default.
+    String fallback;
+    ASSERT_EQ(NOERROR, klass->GetProperty(String("no.such.property"),
+                                          String("dflt"), fallback));
+    EXPECT_STREQ("dflt", fallback.string());
+
+    // A key that is not there and a key that names nothing are two different
+    // refusals, as in java.
+    String value;
+    EXPECT_EQ((Integer)0x80010102, klass->GetProperty(String(), value));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, klass->GetProperty(String(""), value));
+    EXPECT_EQ((Integer)0x80010102,
+              klass->GetProperty(String(), String("dflt"), value));
+}
+
+TEST(SystemTest, WhatTheEnvironmentOfTheSystemSays)
+{
+    SystemStatic::Class* klass = TheSystemClass();
+    ASSERT_TRUE(klass != nullptr);
+
+    // A variable that is there is answered with what the process was given.
+    String path;
+    ASSERT_EQ(NOERROR, klass->GetEnv(String("PATH"), path));
+    ASSERT_FALSE(path.IsNull()) << "PATH is not in the environment";
+    const char* fromProcess = getenv("PATH");
+    ASSERT_TRUE(fromProcess != nullptr);
+    EXPECT_STREQ(fromProcess, path.string());
+
+    // A name that is not in the environment is no text at all.
+    String missing;
+    ASSERT_EQ(NOERROR, klass->GetEnv(String("NO_SUCH_VARIABLE_OF_THIS_PROCESS"), missing));
+    EXPECT_TRUE(missing.IsNull());
+
+    // A name that was not given is refused, as java refuses it.
+    String value;
+    EXPECT_EQ((Integer)0x80010102, klass->GetEnv(String(), value));
+}
+
+TEST(SystemTest, ASecurityManagerIsNotThereUnlessOneIsSet)
+{
+    SystemStatic::Class* klass = TheSystemClass();
+    ASSERT_TRUE(klass != nullptr);
+
+    // java.lang.System.getSecurityManager answers null when none was set, and
+    // this runtime sets none; a null answer is not a failure here.
+    AutoPtr<ISecurityManager> manager;
+    ASSERT_EQ(NOERROR, klass->GetSecurityManager(manager));
+    EXPECT_TRUE(manager == nullptr) << "a security manager was found where none was set";
 }

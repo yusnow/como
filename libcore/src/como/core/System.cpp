@@ -311,8 +311,14 @@ ECode System::GetProperty(
 ECode System::CheckKey(
     /* [in] */ const String& key)
 {
+    // java asks about the key before it asks about the property: nothing is a
+    // key that was not given (NullPointerException) and an empty text is a key
+    // that names nothing (IllegalArgumentException). Neither is a failure of
+    // this library, so neither is written out as one.
+    if (key.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     if (key.IsEmpty()) {
-        Logger::E("System", "key can't be null or empty.");
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     return NOERROR;
@@ -325,7 +331,9 @@ ECode System::GetEnv(
     VALIDATE_NOT_NULL(value);
 
     if (name.IsNull()) {
-        Logger::E("System", "name == null");
+        // A name that was not given is not a variable that is not there: java
+        // answers NullPointerException, and so does this, without writing it
+        // out as a failure.
         return E_NULL_POINTER_EXCEPTION;
     }
 

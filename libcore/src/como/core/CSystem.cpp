@@ -20,7 +20,9 @@
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(CSystem, Object, ISystem);
+using como::core::SystemStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(CSystem, Object, ISystem, Class);
 COMO_OBJECT_IMPL(CSystem);
 
 ECode CSystem::GetCurrentTimeMillis(
@@ -34,6 +36,48 @@ ECode CSystem::GetNanoTime(
     /* [out] */ Long& time)
 {
     time = System::GetNanoTime();
+    return NOERROR;
+}
+
+
+ECode CSystem::GetSecurityManager(
+    /* [out] */ AutoPtr<ISecurityManager>& manager)
+{
+    manager = System::GetSecurityManager();
+    return NOERROR;
+}
+
+ECode CSystem::GetProperty(
+    /* [in] */ const String& key,
+    /* [out] */ String& value)
+{
+    return System::GetProperty(key, value);
+}
+
+ECode CSystem::GetProperty(
+    /* [in] */ const String& key,
+    /* [in] */ const String& def,
+    /* [out] */ String& value)
+{
+    return System::GetProperty(key, def, value);
+}
+
+ECode CSystem::GetEnv(
+    /* [in] */ const String& name,
+    /* [out] */ String& value)
+{
+    // The runtime writes into a text the caller holds; what a caller of the
+    // interface asks for is the text itself.
+    String held;
+    ECode ec = System::GetEnv(name, &held);
+    value = held;
+    return ec;
+}
+
+ECode CSystem::GetLineSeparator(
+    /* [out] */ String& value)
+{
+    value = System::GetLineSeparator();
     return NOERROR;
 }
 

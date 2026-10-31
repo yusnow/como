@@ -1,0 +1,92 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::io::IPrintStream;
+namespace como {
+namespace core {
+
+/**
+ * The rest of the statics of java.lang.System - the streams, the properties,
+ * the environment and the line separator - declared on the interface COMO sets
+ * aside for statics: Class, served by coclass CSystem alongside ISystem.
+ *
+ * The two clocks are on ISystem, the older of the two conventions in this
+ * component; this is the newer one, the same shape CharacterClass.cdl and
+ * MathClass.cdl have. Between them a caller of the metadata can reach
+ * everything java.lang.System answers.
+ *
+ * arraycopy is not here: this library has no untyped array for it to take, and
+ * the place it would go is Array<T>, which every array of the library carries.
+ */
+/*
+ * @Involve interface como::core::ISystem
+ */
+
+namespace SystemStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers the security manager, which java.lang.System.getSecurityManager
+     * does: nothing is not an error here, it is the answer of a runtime with no
+     * manager set.
+     */
+    GetSecurityManager(
+        [out] ISecurityManager&& manager);
+
+    /**
+     * Answers the value of the system property named, the way
+     * java.lang.System.getProperty does: a property that is not there is
+     * answered with a null text rather than refused.
+     */
+    GetProperty(
+        [in] String key,
+        [out] String& value);
+
+    /**
+     * Answers the value of the system property named, or def when there is no
+     * such property - java.lang.System.getProperty(String, String).
+     */
+    GetProperty(
+        [in] String key,
+        [in] String def,
+        [out] String& value);
+
+    /**
+     * Answers the value of the environment variable named, the way
+     * java.lang.System.getenv(String) does: a name that is not in the
+     * environment is answered with a null text rather than refused.
+     */
+    GetEnv(
+        [in] String name,
+        [out] String& value);
+
+    /**
+     * Answers the line separator of the platform, the way
+     * java.lang.System.lineSeparator does: what the "line.separator" property
+     * holds, and "\n" when that property is not there.
+     */
+    GetLineSeparator(
+        [out] String& value);
+}
+
+}
+
+}
+}

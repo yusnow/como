@@ -18,13 +18,14 @@
 #define COMO_CORE_CSYSTEM_H_
 
 #include "como.core.ISystem.h"
+#include "como.core.SystemStatic.Class.h"
 #include "_como_core_CSystem.h"
 #include <comoobj.h>
 
 namespace como {
 namespace core {
 
-Coclass(CSystem), public Object, public ISystem {
+Coclass(CSystem), public Object, public ISystem, public SystemStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -35,6 +36,25 @@ public:
 
     ECode GetNanoTime(
         /* [out] */ Long& time) override;
+
+    ECode GetSecurityManager(
+        /* [out] */ AutoPtr<ISecurityManager>& manager) override;
+
+    ECode GetProperty(
+        /* [in] */ const String& key,
+        /* [out] */ String& value) override;
+
+    ECode GetProperty(
+        /* [in] */ const String& key,
+        /* [in] */ const String& def,
+        /* [out] */ String& value) override;
+
+    ECode GetEnv(
+        /* [in] */ const String& name,
+        /* [out] */ String& value) override;
+
+    ECode GetLineSeparator(
+        /* [out] */ String& value) override;
 };
 
 }  // namespace core
