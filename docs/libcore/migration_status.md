@@ -23,12 +23,12 @@
 
 | 项 | 数 |
 |---|---:|
-| 测试目录 | 155 |
-| 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 184 |
-| 用例（`TEST(…)` 计数） | 2672 |
-| 与 Android 测试类对得上号的 | 134 |
+| 测试目录 | 156 |
+| 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
+| 用例（`TEST(…)` 计数） | 2677 |
+| 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**238 二进制 / 236 passed / 0 failed / 2 skipped / 3608 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3613 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -159,6 +159,7 @@
 | jsr166 | CountDownLatchTest | 9 | `test/libcore/como/util/concurrent/countdownlatch` | 11 |
 | harmony | ParsePositionTest | 8 | `test/libcore/como/text/parseposition` | 9 |
 | harmony | ReaderTest | 8 | `test/libcore/como/io/reader` | 14 |
+| harmony | CurrencyTest | 7 | `test/libcore/como/util/currency` | 5 |
 | harmony | StackTest | 7 | `test/libcore/como/util/stack` | 12 |
 | jsr166 | AtomicMarkableReferenceTest | 7 | `test/libcore/como/util/concurrent/atomic/markablereference` | 7 |
 | jsr166 | AtomicStampedReferenceTest | 7 | `test/libcore/como/util/concurrent/atomic/stampedreference` | 8 |
@@ -581,8 +582,6 @@
 - harmony `CRC32Test`（7 个方法）
 
 - harmony `ConsoleTest`（7 个方法）
-
-- harmony `CurrencyTest`（7 个方法）
 
 - harmony `HostnameVerifierTest`（7 个方法）
 

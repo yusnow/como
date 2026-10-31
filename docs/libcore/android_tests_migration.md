@@ -5854,6 +5854,51 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.111 `java.util.Currency`：14 个方法的测试类，与三处「该拒的没拒、该判的没判」（2026-10-31）
+
+来源：`harmony-tests/src/test/java/org/apache/harmony/tests/java/util/CurrencyTest.java`
+（`public void test*` 共 **14** 个）。新建目录 `test/libcore/como/util/currency`，
+目标 `testCurrency`，**5 例**。真值取自本机 JDK 17（`/tmp/como-probe/CUR.java`、`CUR2.java`）。
+
+**迁过来的（按 java 方法名）**：`test_getInstanceLjava_lang_String`、
+`test_getInstanceLjava_util_Locale`、`test_getInstance_illegal_currency_code`、`test_getSymbol`、
+`test_getSymbolLjava_util_Locale`、`test_getSymbol_38622`、`test_getDisplayName_locale_us`、
+`test_getDisplayName_locale_de`、`test_getDisplayName_null`、`test_getDefaultFractionDigits`、
+`test_getNumericCode`、`testGetAvailableCurrencies`、`test_nullLocales`。
+
+**没有迁的两条**：`test_getSymbol_fallback`、`test_getDisplayName_noLocaleArgument`/
+`test_getSymbol_noLocaleArgument` 这三条依赖 `Locale.setDefault(Locale.US)` 这类**改全局默认**
+（用例之间会互相影响），本库有 `Locale::SetDefault` 但测试进程里改默认值会让同批其它用例
+（`DecimalFormatSymbols`、`Calendar`）的结果跟着变；`testSerialization` 要 Java 的序列化，
+本库的 `ISerializable` 是另一个契约，不适用。
+
+**符号与名称的「多解」写法**：CLDR 数据各版本不同（harmony 自己就写着「java 是 `\uffe5`、
+Android 是 `\u00a5`」），所以符号那一例按 harmony 的老办法写成「允许几种形状」的表
+（`{ "$" }`、`{ "€", "EUR" }`、`{ "¥", "￥", "JPY" }` 等），而**名称**只断言「含 `US` 与
+`Dollar`」以及「两个 locale 的名称不同」—— 不断言 CLDR 的具体措辞。
+
+**修掉的三处（都有改前对照）**：
+
+1. **`GetInstance(String)` 什么码都收**（并入 known-issues **B158**）。java 只认「三个大写字母
+   且在 ISO 4217 表里」（`XXX` 这个「无货币」的码也算），`""`、`"bogus"`、`"usd"`、`"US"`、
+   `"AAA"`、`"XYZ"` 全部答 `IllegalArgumentException`；本库原来的 `GetInstance` 直接
+   `new Currency(code)`，于是 `getInstance("bogus")` 交回一个「名叫 bogus 的货币」，后面每一问
+   再去 ICU 问 bogus 拿默认值。改：先判形状（3 个 `A`–`Z`）再判表（`ICU::IsKnownCurrency`，
+   表由 `ucurr_openISOCurrencies` 读一次缓存下来，`XXX` 单独放行），不合格答 nullptr。
+   **改前对照**：把检查摘掉，`ACodeThatIsNotOneIsNoCurrency` **11 行红**。
+2. **`GetInstance(ILocale*)` 不判空 → 段错误**。`locale->GetCountry(...)` 第一句就解引用；
+   java 是 NPE。**改前对照：用例一跑到这一句进程就没了（rc=139）**。
+3. **`GetDisplayName(ILocale*)` 不判空 → 段错误**。它把空针交给 `ICU::GetCurrencyDisplayName`，
+   那边取语言标签时解引用。java 是 NPE。**改前对照：同样 rc=139**。
+
+另外清掉两处 `Logger::E`（`GetSymbol(空针)` 与 `GetInstance` 里 ICU 查不到货币那一条）——
+都是边界条件，已经用返回值答了，不该再报 ERROR。
+
+**一处仍然与 java 不同、记档的**：国家码本身不合法时（`Locale("", "ZR")` 这类退役码），
+java 抛 `IllegalArgumentException` 而本库答 nullptr；「这个国家没有货币」（`Locale("", "AQ")`）
+java 答 null —— 两种回答在本库的 `GetInstance(ILocale*)`（返回 `AutoPtr`、没有错误码通道）里
+是同一个 nullptr。要分开得给它加错误码通道，属于接口改动，记在 B158 里没有动。
+
 ### 6.110 编解码器的分步接口：先把「造一个字符缓冲」补出来，再问状态机（2026-10-30）
 
 来源：`harmony-tests/.../java/nio/charset/CharsetDecoderTest.java`（28 个方法）与
