@@ -17,10 +17,7 @@
 #include <gtest/gtest.h>
 
 #include "como.core.INumber.h"
-#include "como.text.CDecimalFormat.h"
-#include "como.text.CDecimalFormatSymbols.h"
-#include "como.text.IDecimalFormat.h"
-#include "como.text.IDecimalFormatSymbols.h"
+#include "como/text/NumberFormatFactory.h"
 #include "como.text.INumberFormat.h"
 #include "como.text.IParsePosition.h"
 #include "como.util.CLocale.h"
@@ -57,26 +54,13 @@ static AutoPtr<ILocale> Us()
     return locale;
 }
 
-static AutoPtr<IDecimalFormatSymbols> UsSymbols()
-{
-    AutoPtr<ILocale> us = Us();
-    AutoPtr<IDecimalFormatSymbols> symbols;
-    CDecimalFormatSymbols::New(us, IID_IDecimalFormatSymbols, (IInterface**)&symbols);
-    return symbols;
-}
-
-static AutoPtr<IDecimalFormat> NewFormat(const String& pattern)
-{
-    AutoPtr<IDecimalFormatSymbols> symbols = UsSymbols();
-    AutoPtr<IDecimalFormat> format;
-    EXPECT_EQ(NOERROR, CDecimalFormat::New(pattern, symbols, IID_IDecimalFormat,
-                                           (IInterface**)&format));
-    return format;
-}
-
 TEST(NumberFormatTest, WhatTheFourShapesOfANumberAreWrittenAs)
 {
-    AutoPtr<INumberFormat> number = INumberFormat::Probe(NewFormat(String("#,##0.###")));
+    AutoPtr<ILocale> us = Us();
+    ASSERT_TRUE(us != nullptr);
+
+    AutoPtr<INumberFormat> number;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetNumberInstance(us, number));
     ASSERT_TRUE(number != nullptr);
     String text;
     ASSERT_EQ(NOERROR, number->Format((Double)1234.5, text));
@@ -101,7 +85,8 @@ TEST(NumberFormatTest, WhatTheFourShapesOfANumberAreWrittenAs)
     EXPECT_STREQ("1234.5", text.string());
 
     // The integer shape rounds to the nearest whole, ties to the even one.
-    AutoPtr<INumberFormat> integer = INumberFormat::Probe(NewFormat(String("#,##0")));
+    AutoPtr<INumberFormat> integer;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetIntegerInstance(us, integer));
     ASSERT_TRUE(integer != nullptr);
     ASSERT_EQ(NOERROR, integer->Format((Double)1234.5, text));
     EXPECT_STREQ("1,234", text.string());
@@ -111,7 +96,8 @@ TEST(NumberFormatTest, WhatTheFourShapesOfANumberAreWrittenAs)
     EXPECT_STREQ("-1,234", text.string());
 
     // The percent shape writes a hundred times the number with a mark after it.
-    AutoPtr<INumberFormat> percent = INumberFormat::Probe(NewFormat(String("0%")));
+    AutoPtr<INumberFormat> percent;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetPercentInstance(us, percent));
     ASSERT_TRUE(percent != nullptr);
     ASSERT_EQ(NOERROR, percent->Format((Double)0.5, text));
     EXPECT_STREQ("50%", text.string());
@@ -120,7 +106,8 @@ TEST(NumberFormatTest, WhatTheFourShapesOfANumberAreWrittenAs)
 
     // And the currency shape writes the money of the place, with the sign in
     // front of the mark when the number is below zero.
-    AutoPtr<INumberFormat> currency = INumberFormat::Probe(NewFormat(String("¤#,##0.00")));
+    AutoPtr<INumberFormat> currency;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetCurrencyInstance(us, currency));
     ASSERT_TRUE(currency != nullptr);
     ASSERT_EQ(NOERROR, currency->Format((Double)1234.5, text));
     EXPECT_STREQ("$1,234.50", text.string());
@@ -130,7 +117,9 @@ TEST(NumberFormatTest, WhatTheFourShapesOfANumberAreWrittenAs)
 
 TEST(NumberFormatTest, WhatTheNumberOfFractionDigitsComesTo)
 {
-    AutoPtr<INumberFormat> format = INumberFormat::Probe(NewFormat(String("#,##0.###")));
+    AutoPtr<ILocale> us = Us();
+    AutoPtr<INumberFormat> format;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetNumberInstance(us, format));
     ASSERT_TRUE(format != nullptr);
     ASSERT_EQ(NOERROR, format->SetMinimumFractionDigits(3));
     ASSERT_EQ(NOERROR, format->SetMaximumFractionDigits(5));
@@ -142,9 +131,25 @@ TEST(NumberFormatTest, WhatTheNumberOfFractionDigitsComesTo)
     EXPECT_STREQ("1.23457", text.string());
 }
 
+TEST(NumberFormatTest, WhatTheCatalogueOfShapesHolds)
+{
+    Array<ILocale*>* locales = nullptr;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetAvailableLocales(&locales));
+    ASSERT_TRUE(locales != nullptr);
+    EXPECT_GT(locales->GetLength(), 0);
+    delete locales;
+
+    // And a shape made without a place is made for the default one.
+    AutoPtr<INumberFormat> made;
+    EXPECT_EQ(NOERROR, NumberFormatFactory::GetNumberInstance(made));
+    EXPECT_TRUE(made != nullptr);
+}
+
 TEST(NumberFormatTest, WhatReadingANumberBackComesTo)
 {
-    AutoPtr<INumberFormat> format = INumberFormat::Probe(NewFormat(String("#,##0.###")));
+    AutoPtr<ILocale> us = Us();
+    AutoPtr<INumberFormat> format;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetNumberInstance(us, format));
     ASSERT_TRUE(format != nullptr);
 
     // A number written the way this shape writes it is read back as it was.
