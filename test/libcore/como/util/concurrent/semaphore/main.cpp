@@ -29,6 +29,7 @@
 #include <string>
 
 using namespace como;
+using como::IObject;
 using como::core::IInteger;
 using como::core::IID_IThread;
 using como::core::IThread;
@@ -1441,4 +1442,37 @@ TEST(SemaphoreTest, AFairOneKeepsTheTurnOfAWaiterThroughAnAskThatFails)
     ASSERT_EQ(NOERROR, semaphore->Release(2));
     ASSERT_EQ(NOERROR, three->Join(20000));
     EXPECT_TRUE(three->mGot.load()) << "the waiter lost its turn to an ask that failed";
+}
+
+// jsr166's testToString: what is written of a semaphore carries how many
+// permits are going, and a semaphore that owes permits says so with a negative
+// count.
+TEST(SemaphoreTest, WhatIsWrittenOfOneIsHowManyPermitsAreGoing)
+{
+    for (Integer fair = 0;  fair < 2;  fair++) {
+        AutoPtr<ISemaphore> semaphore = (0 == fair)
+                ? NewSemaphore(0) : NewFairSemaphore(0);
+        ASSERT_TRUE(semaphore != nullptr);
+
+        String written;
+        ASSERT_EQ(NOERROR, IObject::Probe(semaphore)->ToString(written));
+        EXPECT_NE(std::string::npos, std::string(written.string()).find("Permits = 0"))
+                << "fair " << fair << ": " << written.string();
+
+        ASSERT_EQ(NOERROR, semaphore->Release());
+        ASSERT_EQ(NOERROR, IObject::Probe(semaphore)->ToString(written));
+        EXPECT_NE(std::string::npos, std::string(written.string()).find("Permits = 1"))
+                << "fair " << fair << ": " << written.string();
+
+        ASSERT_EQ(NOERROR, semaphore->Release(2));
+        ASSERT_EQ(NOERROR, IObject::Probe(semaphore)->ToString(written));
+        EXPECT_NE(std::string::npos, std::string(written.string()).find("Permits = 3"))
+                << "fair " << fair << ": " << written.string();
+
+        // A semaphore that owes permits writes a negative count.
+        ASSERT_EQ(NOERROR, semaphore->ReducePermits(5));
+        ASSERT_EQ(NOERROR, IObject::Probe(semaphore)->ToString(written));
+        EXPECT_NE(std::string::npos, std::string(written.string()).find("Permits = -2"))
+                << "fair " << fair << ": " << written.string();
+    }
 }

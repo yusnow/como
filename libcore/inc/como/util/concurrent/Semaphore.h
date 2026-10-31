@@ -114,6 +114,15 @@ public:
     ECode GetQueueLength(
         /* [out] */ Integer& length) override;
 
+    /**
+     * Answers what is written of this semaphore, the way java writes one: what
+     * Object says of it, followed by how many permits are going, as
+     * "[Permits = n]" - jsr166's testToString asks for that text, negative
+     * counts included.
+     */
+    ECode ToString(
+        /* [out] */ String& desc) override;
+
 private:
     /**
      * Takes permits of them for the calling thread, waiting no longer than

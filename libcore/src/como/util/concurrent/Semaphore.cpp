@@ -17,11 +17,13 @@
 #include "como/util/concurrent/Semaphore.h"
 
 #include "como.core.IInteger.h"
+#include "como/core/StringUtils.h"
 #include "como/core/Thread.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
 #include <chrono>
 
+using como::core::StringUtils;
 using como::core::Thread;
 
 namespace como {
@@ -326,6 +328,21 @@ ECode Semaphore::TryAcquire(
         *taken = got;
     }
     return ec;
+}
+
+ECode Semaphore::ToString(
+    /* [out] */ String& desc)
+{
+    // What Object answers, and not what this method answers: asking Object's
+    // static helper would come back here and go round for ever.
+    String base;
+    FAIL_RETURN(Object::ToString(base));
+
+    Integer permits = 0;
+    FAIL_RETURN(AvailablePermits(permits));
+
+    desc = base + String("[Permits = ") + StringUtils::ToString(permits) + String("]");
+    return NOERROR;
 }
 
 ECode Semaphore::Release()
