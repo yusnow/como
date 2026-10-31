@@ -5854,6 +5854,28 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.128 `DateFormatSymbols` 的十三个月与"给什么收什么"（B170，2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/DateFormatSymbolsTest.java` 与 harmony 的同类
+`getMonths`/`getWeekdays`/`getAmPmStrings`/`getEras`/`setZoneStrings` 那一族。`testDateFormatSymbols` 6 → **8 例**。
+
+**这一批补的两条**：
+
+1. `TheShapeOfTheWordsAndWhatMayBeStatedInTheirPlace`：把 java 的形状钉住 —— 月份 **13** 个（第十三个是空字，
+   给有闰月的历法用），短月名 13 个，星期 **8** 个且第 0 个是空字（星期从第 1 个位置起排）、短星期 8 个、
+   上午下午 **2** 个、纪元 2 个。
+2. `TheNamesOfTheTimesOfTheWorldMayBeStated`：`setZoneStrings` 给一行（`GMT+05:00` / `Five` / `Five` /
+   `Fv` / `Fv`）之后，`getZoneStrings` 原样答回那一行。
+
+**B170：月份只有十二个。** 本库的 `mMonths`/`mShortMonths` 直接拿 ICU/`LocaleData` 的十二个月名，`GetMonths`
+于是答 **12**；java 答 **13**（第十三个是空字）。改法：`Initialize` 里取到月名之后补一个空位（
+`WithPlaces(13, ...)`），只在**初始数据**这一侧补 —— 两个 setter 保持「给什么收什么」。
+
+**一处走了弯路、如实记下**：第一版给六个 setter 加了「长度不对就拒」（13/13/8/8/2/2），结果既有用例全红
+（它们就是拿 2 个、3 个、1 个来试的）。于是回去问 JDK：`setMonths(new String[]{ "a", "b" })` 之后
+`getMonths().length` 是 **2**，`setEras(new String[]{"e"})` 之后是 **1** —— java 的 setter **不补位**，
+只有**初始数据**是固定长度。所以那六个 setter 的守卫与补位全部撤回，只留初始化那一处。
+
 ### 6.127 `SimpleDateFormat` 的地名与周年的字母，与 `ZZZZZ`（B169，2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/SimpleDateFormatTest.java` 里 `Z`/`X`/`z`/`Y` 那一族；
@@ -7759,6 +7781,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`DateFormatSymbols` 的十三个月 B170，`testDateFormatSymbols` 6 → 8 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3663 例**（上一次 3661，**+2**）。把 java 的六个形状钉住（月份 13、短月名 13、星期 8 且第 0 个空、短星期 8、上下午 2、纪元 2），并补 `setZoneStrings` 一行的原样答回。修掉 **B170**：`GetMonths()` 原来答 12 个（直接拿 LocaleData 的十二个月名），java 答 13 个（第十三个空）；只在初始化那一侧补位 —— 回头问过 JDK，六个 setter **不补位**（`setMonths` 给两个就答两个），第一版加的守卫全部撤回。见 §6.128。
 
 **2026-10-31（`SimpleDateFormat` 的地名/周年字母与本地化模式，`testSimpleDateFormat` 24 → 26 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3661 例**（上一次 3659，**+2**）。补上原表里缺的地名字母：`z`/`zzzz`/`Z`/`ZZ`/`X`/`XX`/`XXX`/`Y` 逐条对照 JDK 17（2020-01-15 10:30 UTC），另有 `applyLocalizedPattern` ↔ `toPattern` 互读。**记档 B169**：`ZZZZZ` 本库写 `GMT+00:00`、java 写 `+0000`；未修，用例只问一个和两个 `Z`。见 §6.127。
 

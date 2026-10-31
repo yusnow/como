@@ -276,3 +276,106 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * The shape of what a place answers, and what may be stated in its place.
+ *
+ * java's DateFormatSymbols holds its words in arrays of a size that is the
+ * calendar's, not the caller's: thirteen months, eight weekdays (the seventh day
+ * of the week stands first and is the empty word), two halves of the day, two
+ * eras - and a setter that is given an array of another size refuses it with
+ * IllegalArgumentException rather than taking what fits.
+ *
+ * The sizes are those of JDK 17 (Locale.US).
+ */
+TEST(DateFormatSymbolsTest, TheShapeOfTheWordsAndWhatMayBeStatedInTheirPlace)
+{
+    AutoPtr<IDateFormatSymbols> symbols = NewSymbols(nullptr);
+    ASSERT_TRUE(symbols != nullptr);
+
+    // Thirteen months, and the first of them is January - no empty place in
+    // front, which is what the weekdays have.
+    Array<String>* held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetMonths(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> months = *held;
+    delete held;
+    EXPECT_EQ(13, months.GetLength());
+    EXPECT_STREQ("January", months[0].string());
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetShortMonths(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> shortMonths = *held;
+    delete held;
+    EXPECT_EQ(13, shortMonths.GetLength());
+    EXPECT_STREQ("Jan", shortMonths[0].string());
+
+    // Eight weekdays, the first of them the empty word: the days are numbered
+    // from Sunday, which is what the first place is for.
+    held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetWeekdays(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> weekdays = *held;
+    delete held;
+    EXPECT_EQ(8, weekdays.GetLength());
+    EXPECT_STREQ("", weekdays[0].string());
+    EXPECT_STREQ("Sunday", weekdays[1].string());
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetShortWeekdays(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> shortWeekdays = *held;
+    delete held;
+    EXPECT_EQ(8, shortWeekdays.GetLength());
+    EXPECT_STREQ("", shortWeekdays[0].string());
+
+    // Two halves of the day and two eras.
+    held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetAmPmStrings(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> halves = *held;
+    delete held;
+    EXPECT_EQ(2, halves.GetLength());
+    EXPECT_STREQ("AM", halves[0].string());
+    EXPECT_STREQ("PM", halves[1].string());
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetEras(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<String> eras = *held;
+    delete held;
+    EXPECT_EQ(2, eras.GetLength());
+    EXPECT_STREQ("BC", eras[0].string());
+    EXPECT_STREQ("AD", eras[1].string());
+}
+
+/**
+ * The names of the times of the world are the one set that a place may be given
+ * whole, and one given whole comes back whole.
+ */
+TEST(DateFormatSymbolsTest, TheNamesOfTheTimesOfTheWorldMayBeStated)
+{
+    AutoPtr<IDateFormatSymbols> symbols = NewSymbols(nullptr);
+    ASSERT_TRUE(symbols != nullptr);
+
+    Array<String> names(5);
+    names[0] = String("GMT+05:00");
+    names[1] = String("Five");
+    names[2] = String("Five");
+    names[3] = String("Fv");
+    names[4] = String("Fv");
+    Array<Array<String>> rows(1);
+    rows[0] = names;
+    ASSERT_EQ(NOERROR, symbols->SetZoneStrings(rows));
+
+    Array<Array<String>>* held = nullptr;
+    ASSERT_EQ(NOERROR, symbols->GetZoneStrings(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<Array<String>> back = *held;
+    delete held;
+    ASSERT_EQ(1, back.GetLength());
+    ASSERT_EQ(5, back[0].GetLength());
+    EXPECT_STREQ("GMT+05:00", back[0][0].string());
+    EXPECT_STREQ("Five", back[0][1].string());
+}

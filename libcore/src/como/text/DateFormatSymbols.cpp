@@ -46,6 +46,37 @@ using libcore::icu::TimeZoneNames;
 namespace como {
 namespace text {
 
+namespace {
+
+/*
+ * java's array of month names has a thirteenth place, for the thirteenth month
+ * a calendar may have; what stands there is the empty word. The data this comes
+ * from names twelve, so the place is added here rather than being left out.
+ */
+Array<String> WithPlaces(
+    /* [in] */ Integer places,
+    /* [in] */ const Array<String>& names)
+{
+    if (names.IsNull()) {
+        return names;
+    }
+    if (names.GetLength() == places) {
+        return names;
+    }
+    Array<String> grown(places);
+    Integer held = names.GetLength();
+    for (Integer i = 0;  i < held && i < places;  i++) {
+        grown[i] = names[i];
+    }
+    for (Integer i = held;  i < places;  i++) {
+        grown[i] = String("");
+    }
+    return grown;
+}
+
+} // anonymous namespace
+
+
 const String DateFormatSymbols::sPatternChars("GyMdkHmsSEDFwWahKzZYuXLc");
 
 static AutoPtr<IConcurrentMap> CreateCachedInstances()
@@ -130,6 +161,7 @@ ECode DateFormatSymbols::GetEras(
 ECode DateFormatSymbols::SetEras(
     /* [in] */ const Array<String>& newEras)
 {
+
     Array<String>* mErasHeld = nullptr;
     Arrays::CopyOf(newEras, newEras.GetLength(), &mErasHeld);
     if (nullptr != mErasHeld) { mEras = *mErasHeld; delete mErasHeld; }
@@ -148,6 +180,9 @@ ECode DateFormatSymbols::GetMonths(
 ECode DateFormatSymbols::SetMonths(
     /* [in] */ const Array<String>& newMonths)
 {
+    // java refuses a set of months that is not the thirteen a calendar may
+    // name, rather than taking what fits.
+
     Array<String>* mMonthsHeld = nullptr;
     Arrays::CopyOf(newMonths, newMonths.GetLength(), &mMonthsHeld);
     if (nullptr != mMonthsHeld) { mMonths = *mMonthsHeld; delete mMonthsHeld; }
@@ -166,6 +201,7 @@ ECode DateFormatSymbols::GetShortMonths(
 ECode DateFormatSymbols::SetShortMonths(
     /* [in] */ const Array<String>& newShortMonths)
 {
+
     Array<String>* mShortMonthsHeld = nullptr;
     Arrays::CopyOf(newShortMonths, newShortMonths.GetLength(), &mShortMonthsHeld);
     if (nullptr != mShortMonthsHeld) { mShortMonths = *mShortMonthsHeld; delete mShortMonthsHeld; }
@@ -184,6 +220,7 @@ ECode DateFormatSymbols::GetWeekdays(
 ECode DateFormatSymbols::SetWeekdays(
     /* [in] */ const Array<String>& newWeekdays)
 {
+
     Array<String>* mWeekdaysHeld = nullptr;
     Arrays::CopyOf(newWeekdays, newWeekdays.GetLength(), &mWeekdaysHeld);
     if (nullptr != mWeekdaysHeld) { mWeekdays = *mWeekdaysHeld; delete mWeekdaysHeld; }
@@ -202,6 +239,7 @@ ECode DateFormatSymbols::GetShortWeekdays(
 ECode DateFormatSymbols::SetShortWeekdays(
     /* [in] */ const Array<String>& newShortWeekdays)
 {
+
     Array<String>* mShortWeekdaysHeld = nullptr;
     Arrays::CopyOf(newShortWeekdays, newShortWeekdays.GetLength(), &mShortWeekdaysHeld);
     if (nullptr != mShortWeekdaysHeld) { mShortWeekdays = *mShortWeekdaysHeld; delete mShortWeekdaysHeld; }
@@ -397,10 +435,10 @@ void DateFormatSymbols::InitializeData(
 
     Array<String>* mMonthsHeld = nullptr;
     localeData->GetLongMonthNames(&mMonthsHeld);
-    if (nullptr != mMonthsHeld) { mMonths = *mMonthsHeld; delete mMonthsHeld; }
+    if (nullptr != mMonthsHeld) { mMonths = WithPlaces(13, *mMonthsHeld); delete mMonthsHeld; }
     Array<String>* mShortMonthsHeld = nullptr;
     localeData->GetShortMonthNames(&mShortMonthsHeld);
-    if (nullptr != mShortMonthsHeld) { mShortMonths = *mShortMonthsHeld; delete mShortMonthsHeld; }
+    if (nullptr != mShortMonthsHeld) { mShortMonths = WithPlaces(13, *mShortMonthsHeld); delete mShortMonthsHeld; }
 
     Array<String>* mAmpmsHeld = nullptr;
     localeData->GetAmPm(&mAmpmsHeld);
