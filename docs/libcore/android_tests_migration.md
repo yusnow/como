@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.116 锁上的同一个毛病（B162）：带超时的问不该占走等待者的号（2026-10-31）
+
+来源：`jsr166-tests/.../jsr166/ReentrantLockTest.java` 与 `ReentrantReadWriteLockTest.java` 的
+`testFairness` 一族。`testReentrantLock` 20 → **21 例**，`testReadWriteLock` 19 → **20 例**。
+
+B159（`Semaphore`）与 B160（`BlockingQueue`）修完之后，把同一段代码在树里搜了一遍
+（`serving <= ticket` / `serving = ticket + 1`），又找到两处：`ReentrantLock::Take` 的收尾与
+`ReentrantReadWriteLock::Take` 的收尾。两处都是
+
+    if (mFair && mServing <= ticket) { mServing = ticket + 1; }
+
+于是公平锁上**任何**一次取用 —— 包括带超时运行完的那次、被中断的那次 —— 退出时都把 `mServing`
+推到自己号之后，排在前面的等待者永远轮不到：持锁线程放开之后，等的线程不会被唤到。
+
+**注意 `tryLock()`（不带时间）不在其中**：它自己走 `mMutex.try_lock()` 与 owner 判断，不领号，
+按 java 的 javadoc 本就该插队 —— 用例里两半都问，只有带超时的那一半抓到缺陷。
+
+**第一版改错了一处**：把 `LeaveQueue(ticket)` 连同上那两行一起替换掉了，`testReadWriteLock`
+立刻三条红（`WhatIsCountedForTheThreadThatAsks`、`AReaderDoesNotGoAheadOfAWriterThatIsWaiting`、
+`WhatJavaAnswersToEachOfTheseQuestions`）—— **出队与推进位次是两件事**，前者删不得。改回来之后
+20/20。这条记下来：替换一段收尾代码时，先看清它前后各自在做什么。
+
+**判据**：`ARefusedAskDoesNotTakeTheTurnOfAThreadThatWaits`（`ReentrantLock`，两半：不带等待的
+`tryLock` 与带 50ms 超时的 `tryLock`）、`ATimedAskThatRunsOutDoesNotTakeTheTurnOfAWriterThatWaits`
+（`ReentrantReadWriteLock` 的写锁）。**改前对照**：`ReentrantLock` 那一半改前红（等待者 `Join` 超时）；
+`ReentrantReadWriteLock` 用变异验过 —— 换回旧写法后用例**挂住**（300 秒超时），不只是红。
+
 ### 6.115 有界队列的公平位次，与 `addAllAbsent` 交出副本的那一步（2026-10-31）
 
 来源：`jsr166-tests/.../jsr166/ArrayBlockingQueueTest.java`（49 个方法）与
