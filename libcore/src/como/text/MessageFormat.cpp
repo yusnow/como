@@ -427,6 +427,20 @@ ECode MessageFormat::Format(
 }
 
 ECode MessageFormat::FormatToCharacterIterator(
+    /* [in] */ const Array<IInterface*>& arguments,
+    /* [out] */ AutoPtr<IAttributedCharacterIterator>& cit)
+{
+    // The array is the shape java takes; what the working below goes through is
+    // the one object that holds it.
+    AutoPtr<IArrayHolder> held;
+    ECode ec = CArrayHolder::New(arguments, IID_IArrayHolder, (IInterface**)&held);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    return FormatToCharacterIterator(held.Get(), cit);
+}
+
+ECode MessageFormat::FormatToCharacterIterator(
     /* [in] */ IInterface* arguments,
     /* [out] */ AutoPtr<IAttributedCharacterIterator>& cit)
 {
@@ -737,7 +751,6 @@ ECode MessageFormat::Subformat(
             if (nullptr != subFormatter) {
                 AutoPtr<IAttributedCharacterIterator> subIterator;
                 subFormatter->FormatToCharacterIterator(obj, subIterator);
-
                 Append(result, ICharacterIterator::Probe(subIterator));
                 result->GetLength(length);
                 if (last != length) {

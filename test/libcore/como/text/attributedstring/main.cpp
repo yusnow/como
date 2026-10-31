@@ -33,13 +33,13 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::ICharSequence;
 using como::core::CStringBuffer;
 using como::core::IID_ICloneable;
 using como::core::IID_IStringBuffer;
 using como::core::ICloneable;
 using como::core::IID_ICharSequence;
 using como::core::E_NULL_POINTER_EXCEPTION;
-using como::core::ICharSequence;
 using como::core::IStringBuffer;
 using como::core::SyncObject;
 using como::text::AttributedCharacterIteratorAttributeFactory;
@@ -1007,4 +1007,65 @@ TEST(AttributedStringTest, NeighboursWithTheSameValueAreOneRun)
     ASSERT_EQ(NOERROR, it->GetRunLimit(limit));
     EXPECT_EQ(0, start);
     EXPECT_EQ(1, limit);
+}
+
+/**
+ * A copy of a text is made from an iterator by reading it through, so where the
+ * iterator stands when it is handed over makes no difference: a text of three
+ * chars copied from an iterator that has been walked to its end comes back whole
+ * with its marks.
+ *
+ * (The reading used to never say where to stand next, so this answered nothing
+ * at all for any text that was not empty - known-issues B173.)
+ */
+TEST(AttributedStringTest, ACopyIsMadeWhateverPlaceTheIteratorStandsAt)
+{
+    AutoPtr<IAttributedString> source;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abc"), IID_IAttributedString,
+                                              (IInterface**)&source));
+    ASSERT_TRUE(source != nullptr);
+    AutoPtr<IAttributedCharacterIterator::IAttribute> mark = AttributeOf(0);
+    AutoPtr<IInterface> value = BoxValue(1);
+    ASSERT_TRUE(value != nullptr);
+    ASSERT_EQ(NOERROR, source->AddAttribute(mark, value, 0, 3));
+
+    for (Integer place = 0;  place < 2;  place++) {
+        AutoPtr<IAttributedCharacterIterator> it;
+        ASSERT_EQ(NOERROR, source->GetIterator(it));
+        ASSERT_TRUE(it != nullptr);
+        AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+        ASSERT_TRUE(cit != nullptr);
+        if (place == 1) {
+            // Walked to the end before the copy is asked for.
+            Char c = 0;
+            ASSERT_EQ(NOERROR, cit->First(c));
+            while (c != ICharacterIterator::DONE) {
+                ASSERT_EQ(NOERROR, cit->Next(c));
+            }
+        }
+
+        AutoPtr<IAttributedString> copy;
+        ASSERT_EQ(NOERROR, CAttributedString::New(it, IID_IAttributedString,
+                                                  (IInterface**)&copy))
+                << "a copy was not made (place " << place << ")";
+        ASSERT_TRUE(copy != nullptr);
+
+        // What came over is the whole text, read through its own iterator.
+        AutoPtr<IAttributedCharacterIterator> copied;
+        ASSERT_EQ(NOERROR, copy->GetIterator(copied));
+        ASSERT_TRUE(copied != nullptr);
+        AutoPtr<ICharacterIterator> walker = ICharacterIterator::Probe(copied);
+        ASSERT_TRUE(walker != nullptr);
+        Integer begin = -1, end = -1;
+        ASSERT_EQ(NOERROR, walker->GetBeginIndex(begin));
+        ASSERT_EQ(NOERROR, walker->GetEndIndex(end));
+        EXPECT_EQ(0, begin);
+        EXPECT_EQ(3, end) << "place " << place;
+
+        // And the mark came over with it.
+        ASSERT_EQ(NOERROR, walker->SetIndex(1));
+        AutoPtr<IInterface> held;
+        ASSERT_EQ(NOERROR, copied->GetAttribute(mark, held));
+        EXPECT_EQ(value.Get(), held.Get()) << "the mark did not come over (place " << place << ")";
+    }
 }

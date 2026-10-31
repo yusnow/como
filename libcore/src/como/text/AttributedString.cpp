@@ -314,12 +314,20 @@ ECode AttributedString::Constructor(
 
     AutoPtr<IStringBuffer> textBuffer;
     CStringBuffer::New(IID_IStringBuffer, (IInterface**)&textBuffer);
+    // Telling the iterator where to stand and then reading on: the reading
+    // itself does not move it, so every turn says where to stand next - the one
+    // thing this loop did not do, which made it read the same character for ever
+    // (a text of three chars never came back).
     textAlias->SetIndex(beginIndex);
-    Integer textIndex;
-    while (textAlias->GetIndex(textIndex), textIndex < endIndex) {
+    Integer textIndex = beginIndex;
+    while (textIndex < endIndex) {
         Char c;
         textAlias->Current(c);
         textBuffer->Append(c);
+        textIndex++;
+        if (textIndex < endIndex) {
+            textAlias->SetIndex(textIndex);
+        }
     }
     textBuffer->ToString(mText);
 
@@ -380,12 +388,17 @@ ECode AttributedString::Constructor(
                     if (start >= endIndex) {
                         break;
                     }
-                    if (limit < beginIndex) {
+                    // A run that reaches into the range is taken, and what
+                    // reaches past it is cut at the end of it: the two
+                    // comparisons were the other way round, so a run that
+                    // covered the whole text was neither taken nor cut, and the
+                    // marks of what was copied never came over.
+                    if (limit > beginIndex) {
                         // attribute is applied to any subrange
                         if (start < beginIndex) {
                             start = beginIndex;
                         }
-                        if (limit < endIndex) {
+                        if (limit > endIndex) {
                             limit = endIndex;
                         }
                         if (start != limit) {

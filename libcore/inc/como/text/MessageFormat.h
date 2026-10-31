@@ -120,6 +120,10 @@ public:
         /* [in] */ IFieldPosition* pos) override final;
 
     ECode FormatToCharacterIterator(
+        /* [in] */ const Array<IInterface*>& arguments,
+        /* [out] */ AutoPtr<IAttributedCharacterIterator>& cit) override;
+
+    ECode FormatToCharacterIterator(
         /* [in] */ IInterface* arguments,
         /* [out] */ AutoPtr<IAttributedCharacterIterator>& cit) override;
 

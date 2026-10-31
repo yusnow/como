@@ -88,6 +88,17 @@ interface IMessageFormat
 
     /**
      * Answers the text the pattern holds with the given values written in,
+     * as a text that also tells where each of them was written - the values
+     * given as the array java's formatToCharacterIterator is handed.
+     *
+     * Always answers NOERROR.
+     */
+    FormatToCharacterIterator(
+        [in] Array<IInterface*> arguments,
+        [out] IAttributedCharacterIterator&& cit);
+
+    /**
+     * Answers the text the pattern holds with the given values written in,
      * as a text that also tells where each of them was written.
      *
      * Always answers NOERROR.

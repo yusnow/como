@@ -31,6 +31,7 @@
 #include "como.text.IFormat.h"
 #include "como.text.IMessageFormat.h"
 #include "como.util.IMap.h"
+#include "como.util.ISet.h"
 #include "como.text.ICharacterIterator.h"
 #include "como.text.IAttributedCharacterIterator.h"
 #include "como.text.IParsePosition.h"
@@ -76,6 +77,7 @@ using como::text::IID_IMessageFormat;
 using como::text::IID_IParsePosition;
 using como::text::IMessageFormat;
 using como::util::IMap;
+using como::util::ISet;
 using como::text::ICharacterIterator;
 using como::text::IAttributedCharacterIterator;
 using como::text::NumberFormatFactory;
@@ -1418,11 +1420,60 @@ TEST(MessageFormatTest, WhatEachPlaceIsGivenToWriteWith)
 }
 
 /**
- * A message is given its values as one thing, which java takes to be an array of
- * them: a single value is not one, and is refused (java casts it to an array and
- * fails; this library answers E_NULL_POINTER_EXCEPTION). The marks of a working
- * of its own are asked of that working below, where a single value is what a
- * working of numbers takes.
+ * What a written text is marked up with, part by part: every character the
+ * working wrote carries the marks of that working (the parts of a number), and
+ * inside a message each of them also carries the place of the pattern it went
+ * into - java puts the order of the value there as the value of the mark.
+ *
+ * The answers are those of JDK 17 (Locale.US) for "{0} {1}" over (1234, "x"):
+ * the text is "1,234 x", the five chars of the number carry two marks each (one
+ * of them the place, whose value is the order 0), and neither the space nor the
+ * string passed in carries anything.
+ */
+TEST(MessageFormatTest, WhatIsWrittenIsMarkedUpPartByPart)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("{0} {1}"));
+    ASSERT_TRUE(format != nullptr);
+
+    Array<IInterface*> arguments = {
+        CoreUtils::Box(Integer(1234)),
+        CoreUtils::Box(String("x"))
+    };
+    AutoPtr<IAttributedCharacterIterator> it;
+    ASSERT_EQ(NOERROR, format->FormatToCharacterIterator(arguments, it));
+    ASSERT_TRUE(it != nullptr) << "nothing was marked up";
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    ASSERT_TRUE(cit != nullptr);
+
+    // The text is what the pattern writes, char by char.
+    Char c = 0;
+    const Char kText[] = { U'1', U',', U'2', U'3', U'4', U' ', U'x' };
+    for (Integer i = 0;  i < 7;  i++) {
+        ASSERT_EQ(NOERROR, cit->SetIndex(i));
+        ASSERT_EQ(NOERROR, cit->Current(c));
+        EXPECT_EQ(kText[i], c) << "at place " << i;
+    }
+
+    // The marks each char carries, as java has them: the digits carry the part
+    // of the number and the place of the pattern (two), the grouping separator
+    // carries three, the space carries nothing, and the string passed in carries
+    // only the place it went into.
+    const Integer kMarks[] = { 2, 3, 2, 2, 2, 0, 1 };
+    for (Integer i = 0;  i < 7;  i++) {
+        ASSERT_EQ(NOERROR, cit->SetIndex(i));
+        AutoPtr<IMap> marks;
+        ASSERT_EQ(NOERROR, it->GetAttributes(marks));
+        ASSERT_TRUE(marks != nullptr);
+        Integer size = -1;
+        ASSERT_EQ(NOERROR, marks->GetSize(size));
+        EXPECT_EQ(kMarks[i], size) << "at place " << i;
+    }
+}
+
+/**
+ * A single value is not the array java's formatToCharacterIterator takes: java
+ * casts it and fails, and this library refuses it with E_NULL_POINTER_EXCEPTION.
+ * Both refuse it, so what is asked here is only that it is refused.
  */
 TEST(MessageFormatTest, AValueThatIsNotAnArrayIsRefused)
 {

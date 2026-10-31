@@ -5854,6 +5854,52 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.135 `formatToCharacterIterator` 从来答不出来：两处死循环与一处比反了的区间（B173，2026-10-31）
+
+上一批把 `formatToCharacterIterator` 的判据写出来时，用例**挂住**（`timeout` 到点）。顺着挂住的地方往回追，
+在这个 API 的必经之路上抓到两个真缺陷 —— 都是 **`AttributedString` 的拷贝构造**里的，而且都在**从迭代器拷贝**那一段。
+
+**B173 第一处：读文本的循环从不前进。**
+
+```cpp
+    textAlias->SetIndex(beginIndex);
+    Integer textIndex;
+    while (textAlias->GetIndex(textIndex), textIndex < endIndex) {
+        Char c;
+        textAlias->Current(c);       // 读一个字，但不移动位置
+        textBuffer->Append(c);
+    }
+```
+
+`Current` 不移动位置、循环体也从不 `SetIndex` —— 于是**同一个字符被读一辈子**。空文本不走这个循环，
+所以既有用例（用的是测试替身 `TestAttributedCharacterIterator`）一直是绿的；真的从一个有内容的迭代器
+拷贝就永远不返回。改成每个回合都 `SetIndex` 到下一个位置。
+
+**B173 第二处：区间比较反了，标记全都丢掉。**
+
+```cpp
+                    if (limit < beginIndex) {      // 应为 >
+                        if (start < beginIndex) start = beginIndex;
+                        if (limit < endIndex) limit = endIndex;   // 应为 >
+```
+
+取「落进这段区间的 run」时两个比较写反了，结果是**覆盖全段的 run 既不被取、也不被截**，一个标记都拷不过去。
+改成 `limit > beginIndex` 与 `limit > endIndex`。
+
+**这一批顺带把多值那一侧补上**：`IMessageFormat` 添一个 `FormatToCharacterIterator(Array<IInterface*> arguments, …)`
+重载（java 那边收的就是一个 `Object[]`），内部包成 `IArrayHolder` 再走原来的路 —— 上一批记档的「多值够不到」
+因此结掉。
+
+**判据**（`testMessageFormat` 34 → **35 例**、`testAttributedString` 13 → **14 例**）：
+
+- `WhatIsWrittenIsMarkedUpPartByPart`：`{0} {1}` 写 (1234, "x")，逐字对照 JDK 17 的标记**个数** ——
+  `1,234 x` 的七位是 `2, 3, 2, 2, 2, 0, 1`（分组符那一位比数字多一个）；改前**挂住不返回**，修好第一处后
+  这七位是 `1, 1, 1, 1, 1, 0, 1`（数位自己的标记全丢了），修好第二处才与 java 一致；
+- `WhatAWorkingOfNumbersMarksUp`：`IFormat` 那一面写 1234.5，`1,234.5` 每位至少一个标记；
+- `AValueThatIsNotAnArrayIsRefused`：单个值（不是数组）被拒（java 抛 CCE、本库答 NPE）；
+- `ACopyIsMadeWhateverPlaceTheIteratorStandsAt`（`testAttributedString`）：从「已走到末尾」的迭代器拷贝
+  文本，答案要整段（0..3）且标记跟着过来 —— 改前**挂住**。
+
 ### 6.134 `formatToCharacterIterator`：第一个判据，与两处够不到（2026-10-31）
 
 来源：`harmony-tests/.../java/text/MessageFormatTest.java` 的
@@ -7927,6 +7973,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`formatToCharacterIterator` 的死循环与丢标记 B173；`testMessageFormat` 34 → 35、`testAttributedString` 13 → 14 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3672 例**（上一次 3670，**+2**）；aubsan 树两个二进制全绿，零 sanitizer 报告。上一批的用例把这条路走挂住了，追下去抓到两处：`AttributedString` 从迭代器拷贝时**读文本的循环从不前进**（同一字符读一辈子），以及取 run 时**两个区间比较写反**（覆盖全段的 run 一个标记都拷不过来）。两处都在 `MessageFormat.formatToCharacterIterator` 的必经之路上 —— 那个 API 因此**从来不返回**。修好后 `1,234 x` 的标记个数逐字与 JDK 17 一致（`2,3,2,2,2,0,1`）。顺带添了 `FormatToCharacterIterator(Array<IInterface*>)` 重载，上一批记档的「多值够不到」结掉。见 §6.135。
 
 **2026-10-31（`formatToCharacterIterator` 的第一个判据，`testMessageFormat` 32 → 34 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3670 例**（上一次 3668，**+2**）。这一族此前全库零用例：一个数字经 `IFormat::FormatToCharacterIterator` 写出来，`1,234.5` 每个字符至少带一个标记（与 java 一致）；`IMessageFormat` 的同一调用对**单个值**拒绝（java 抛 CCE、本库答 NPE）。**两处够不到并记档**：`IMessageFormatField` 是空接口，问不到「第几个位次」；多值要 `IArrayHolder` 而测试只拿得到 `Triple` 形参的存根。见 §6.134。
 
