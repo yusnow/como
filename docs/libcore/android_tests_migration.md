@@ -5854,6 +5854,50 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.121 `Thread` 的五个静态成员：把接口补上，并让失败有人接着（2026-10-31）
+
+来源：`harmony-tests/.../java/lang/ThreadTest.java` 的 `test_holdsLock`、`test_activeCount`、
+`test_enumerate`、`test_dumpStack`、`test_setUncaughtExceptionHandler`、
+`test_getUncaughtExceptionHandler`、`test_setDefaultUncaughtExceptionHandler`、
+`test_getDefaultUncaughtExceptionHandler`。`testThreadCli` 15 → **20 例**。
+
+**为什么以前够不到**：`HoldsLock`/`ActiveCount`/`Enumerate`/`DumpStack` 四个在 C++ 的 `Thread` 上
+**早就有了**，但一条 `.cdl` 声明都没有 —— 库外的调用者（与测试）够不到，也从来没被问过。
+`UncaughtExceptionHandler` 则整个不存在。
+
+**这一批加的**：
+
+- `libcore/cdl/como/core/ThreadClass.cdl`（新）：`ThreadStatic::Class`，六个成员 ——
+  `HoldsLock`、`Enumerate`、`ActiveCount`、`DumpStack`、`SetDefaultUncaughtExceptionHandler`、
+  `GetDefaultUncaughtExceptionHandler`。照项目既定的规矩（一个 coclass 一个 `Class` 接口，
+  `@Involve interface como::core::IThread` 把它挂到 `CThread` 上）。
+- `libcore/cdl/como/core/IUncaughtExceptionHandler.cdl`（新）：`UncaughtException([in] IThread* t,
+  [in] ECode error)` —— java 交的是 `Throwable`，本库用 `ECode` 答失败，所以第二个参数是那个码。
+- `IThread.cdl`：实例的 `SetUncaughtExceptionHandler`/`GetUncaughtExceptionHandler`。
+- `Thread.h/.cpp`：`mUncaughtHandler`（每线程一个）+ `sDefaultUncaughtHandler`（静态、加锁）、
+  `DispatchUncaughtException(ECode)`；`NativeThread.cpp` 里 `Run()` 的失败不再被丢掉，改成交给
+  `DispatchUncaughtException` —— 有本线程的 handler 用本线程的，否则用默认的，都没有就按 java 的做法
+  把栈写出来。原来那四个静态改成了 `ThreadStatic::Class` 的实例实现（同名静态删掉，避免与接口方法
+  同名同参），`HoldsLock` 的运行时部分收成私有 `HoldsLockOf`。
+
+**顺带修的**：`Thread::NativeHoldsLock` 里 `Logger::E("Thread", "%p is not an object.")` —— **格式串
+有一个 `%p` 而没有参数**（打出来是垃圾），而且这是边界条件、不该按 ERROR 输出。改成判空与「不是对象」
+都答 false（java 对空答 NPE，接口那一层已按 NPE 答）。
+
+**判据**（五条，都在 `testThreadCli`）：`WhetherTheThreadThatAsksHoldsTheMonitorOfAnObject`
+（没拿是假、拿了是真、放开又假、空针答 NPE）、`HowManyThreadsAreGoingAndWhichOnesTheyAre`
+（≥1、起一个后台线程后 ≥2、`Enumerate` 找得到它、0 长的数组不写）、
+`TheStackOfTheThreadThatAsksCanBeWrittenOut`、`WhatAThreadDoesWithAFailureOfItsWork`
+（设/取、别的线程没有、**跑起来的线程失败时 handler 真被调用**，带着那个线程与那个码、置空后没有）、
+`WhatEveryThreadDoesWithAFailureOfItsWork`（默认 handler 对没有自己 handler 的线程生效、
+有自己 handler 的线程不会走默认、置空后回到没有）。
+
+**代价（与 B157 同一条规矩）**：动了 `.cdl`，所以 `make libcore` 之后删掉每个测试目录的
+`libcore.cpp` 与 `_cdlc_generated_all.*`，两棵树各整编一遍（约 25 分钟）。另外踩到一个老坑的变体：
+`bin/target/<配置>/inc/como/core/Thread.h` 是 COPY 的副本，`make libcore` 失败时它不会刷新，
+于是 `_como_core_CThread.cpp` 一直按旧头文件说「CThread 是抽象类」；`make deploy_libcore_core_headers`
+跑一次就好了。
+
 ### 6.120 `Thread` 的栈与上下文类加载器：问错了线程（B165，2026-10-31）
 
 来源：`harmony-tests/.../java/lang/ThreadTest.java`（38 个方法）里 `test_getStackTrace`、
