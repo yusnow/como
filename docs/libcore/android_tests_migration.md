@@ -5854,6 +5854,64 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.113 `CharsetTest` 的 mock 族：测试侧派生一个 `Charset`，十二条问得出来了（2026-10-31）
+
+来源：`harmony-tests/.../java/nio/charset/CharsetTest.java` 里那 12 个「自己造 Charset 子类」的方法
+（`testConstructor_*` 七个、`testAliases_*` 两个、`testCanEncode`、`testIsRegistered`、
+`testDisplayName_Locale_Null`、`testEncode_String_NullEncoder`、`testDecode_NullDecoder`、
+`testEquals_Null`、`testEquals_NonCharsetObject`、`testCompareTo_Null`）。`testCharset` 19 → **24 例**。
+
+**为什么以前没有**：本库的六个必备字符集顶不了这几条 —— 它们的名字与别名来自 ICU、编解码器总能
+建出来，而这几条问的是「名字与别名由自己说了算、编解码器可能没有」的那种字符集。java 的测试
+派生 `MockCharset`；这一批在测试侧做同一件事：`class MockCharset : public Charset`，实现
+`Charset` 留给人填的三件（`NewDecoder`、`NewEncoder`、`Contains`），构造器转发到
+`Charset::Constructor(name, aliases)`。为此把 `Charset.h` 与它包含的 `StandardCharsets.h`
+补进部署清单（`Charset.h` 是 `COM_PUBLIC`，此前只在源码树里，测试进程拿不到）。
+
+**这一族把什么钉住了**（都是 java 的契约，逐条对过 JDK 17 / harmony）：
+
+- 名字与显示名就是构造时给的那个；`displayName(null)` 不改答案（java 也不抛）；
+- 别名是**集合**：七个里给重了的去重成四个，且**不含规范名**（除非调用方自己把它写进别名表）；
+- 拿到的别名集合**不能被改**（java `UnsupportedOperationException`，这里 `Clear` 答失败且大小不变）；
+- 名字不是字符集名字（空串、`-123`、`1%%23`、`a b`、非 ASCII）就拒；别名里任何一个不合法也拒；
+- 没有编解码器时 `encode(String)` / `decode(ByteBuffer)` 答 `E_NULL_POINTER_EXCEPTION`
+  （java 在这两处是 NPE）；
+- `equals(null)` 与 `equals(非字符集)` 答假，`compareTo(null)` 答 NPE、两个同名的是同一个。
+
+**两处「拒绝的种类」与 java 不同、如实记着**：`Charset::Constructor(null)` 在 java 是
+`NullPointerException`、这里是 `E_ILLEGAL_CHARSET_NAME_EXCEPTION`（本库对「名字不是名字」只有一种
+拒绝码）；别名数组里出现 null 元素同样。要用例区分两者就得给构造器加错误码通道。
+
+**顺带修的一处**：`Charset::CompareTo(nullptr)` 原来答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，而 java 是
+NPE、本库别处（`CInteger::CompareTo`）也是 NPE —— 改成空针答 `E_NULL_POINTER_EXCEPTION`。
+
+### 6.112 `java.nio.CharBuffer.read(CharBuffer)`：把够不到的方法补进接口，四问四答（2026-10-31）
+
+来源：`harmony-tests/.../java/nio/CharBufferTest.java` 的 `testReadLCharBuffer` 一族
+（java 里 `read` 只有 `CharBuffer` 有，别的 typed buffer 没有）。`testTypedBuffers` 20 → **21 例**。
+
+**这一批动的是 `.cdl`**：`Read` 原本只有 C++ 类上有（`ECode Read(ICharBuffer*, Integer&)`），
+`ICharBuffer.cdl` 里没有它，于是**库外一个调用者也够不到**（与 B124 那类空壳一样）。
+把它补进接口要付的代价是固定的那一套：`make libcore`（重生成元数据与头）→
+`find $OUT_PATH/test -name libcore.cpp -delete`（连带 `_cdlc_generated_all.{h,cpp}`）→
+整树重编；release 与 aubsan 两棵树各做一遍（共约 25 分钟）。契约写在 cdl 的注释里：
+
+- 装得下多少交多少，源前移交出去的那些；源空了答 −1；
+- 目标是只读缓冲答 `E_READ_ONLY_BUFFER_EXCEPTION`（java `ReadOnlyBufferException`），**源不动**；
+- 目标是自己答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（java IAE）；
+- 目标不在答 `E_NULL_POINTER_EXCEPTION`（java NPE）。
+
+**改前的样子**：`Read` 把 `target->Put(this)` 的回答丢掉，只读目标那一问照答「读了 n 个」而一个也
+没到；空针那一问**段错误**（`IBuffer::Probe(target)->Remaining(...)` 直接读空针）。
+
+**改前对照**：把 `Put` 的回答丢掉 → 只读那一行红（答 0 而不是 `E_READ_ONLY_BUFFER_EXCEPTION`，
+即 `0x8001030a`）；摘掉空判 → **rc=139**。**读到自己那一条变异是绿的** —— `CharBuffer::Put`
+自己也拒 `src == this`，所以那句早退是「先拒、别动 limit」，不是唯一防线，用例照旧把它钉住
+（行为正确，只是不是靠它才正确）。
+
+**一处行为没有变、也写进用例**：源已经空了再问，答 −1 且不读（java 的 `read` 在
+`remaining() == 0` 时答 −1）。
+
 ### 6.111 `java.util.Currency`：14 个方法的测试类，与三处「该拒的没拒、该判的没判」（2026-10-31）
 
 来源：`harmony-tests/src/test/java/org/apache/harmony/tests/java/util/CurrencyTest.java`
