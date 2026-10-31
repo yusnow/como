@@ -18,7 +18,10 @@
 #define COMO_IO_CHARBUFFERFACTORY_H_
 
 #include "como.io.ICharBuffer.h"
+#include "como.io.ICharBufferFactory.h"
+#include "como/core/SyncObject.h"
 #include "como.core.ICharSequence.h"
+#include <comosp.h>
 
 using como::core::ICharSequence;
 
@@ -32,8 +35,13 @@ namespace io {
  * drive a decoder or an encoder step by step: those take the buffer they write
  * into from the caller.
  */
-class COM_PUBLIC CharBufferFactory {
+class COM_PUBLIC CharBufferFactory
+    : public Object
+    , public ICharBufferFactory
+{
 public:
+    COMO_INTERFACE_DECL();
+
     static ECode Allocate(
         /* [in] */ Integer capacity,
         /* [out] */ ICharBuffer** buffer);
@@ -58,8 +66,36 @@ public:
         /* [in] */ ICharSequence* csq,
         /* [out] */ ICharBuffer** buffer);
 
-private:
-    CharBufferFactory();
+    /*
+     * The same two factories of java.nio.CharBuffer, as the interface a caller
+     * with nothing but the metadata holds: what the statics above answer with a
+     * raw handle, these answer into a held one.
+     */
+    ECode Allocate(
+        /* [in] */ Integer capacity,
+        /* [out] */ AutoPtr<ICharBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ const Array<Char>& array,
+        /* [out] */ AutoPtr<ICharBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ const Array<Char>& array,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer length,
+        /* [out] */ AutoPtr<ICharBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ ICharSequence* text,
+        /* [out] */ AutoPtr<ICharBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ ICharSequence* text,
+        /* [in] */ Integer start,
+        /* [in] */ Integer end,
+        /* [out] */ AutoPtr<ICharBuffer>& buffer) override;
+
+    CharBufferFactory() = default;
 };
 
 }  // namespace io

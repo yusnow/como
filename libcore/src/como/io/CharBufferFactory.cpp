@@ -20,6 +20,9 @@
 namespace como {
 namespace io {
 
+COMO_INTERFACE_IMPL_1(CharBufferFactory, Object, ICharBufferFactory);
+
+
 ECode CharBufferFactory::Allocate(
     /* [in] */ Integer capacity,
     /* [out] */ ICharBuffer** buffer)
@@ -57,6 +60,46 @@ ECode CharBufferFactory::Wrap(
     /* [out] */ ICharBuffer** buffer)
 {
     return CharBuffer::Wrap(csq, buffer);
+}
+
+
+ECode CharBufferFactory::Allocate(
+    /* [in] */ Integer capacity,
+    /* [out] */ AutoPtr<ICharBuffer>& buffer)
+{
+    return Allocate(capacity, (ICharBuffer**)&buffer);
+}
+
+ECode CharBufferFactory::Wrap(
+    /* [in] */ const Array<Char>& array,
+    /* [out] */ AutoPtr<ICharBuffer>& buffer)
+{
+    return Wrap(array, (ICharBuffer**)&buffer);
+}
+
+ECode CharBufferFactory::Wrap(
+    /* [in] */ const Array<Char>& array,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer length,
+    /* [out] */ AutoPtr<ICharBuffer>& buffer)
+{
+    return Wrap(array, offset, length, (ICharBuffer**)&buffer);
+}
+
+ECode CharBufferFactory::Wrap(
+    /* [in] */ ICharSequence* text,
+    /* [out] */ AutoPtr<ICharBuffer>& buffer)
+{
+    return Wrap(text, (ICharBuffer**)&buffer);
+}
+
+ECode CharBufferFactory::Wrap(
+    /* [in] */ ICharSequence* text,
+    /* [in] */ Integer start,
+    /* [in] */ Integer end,
+    /* [out] */ AutoPtr<ICharBuffer>& buffer)
+{
+    return Wrap(text, start, end, (ICharBuffer**)&buffer);
 }
 
 }  // namespace io

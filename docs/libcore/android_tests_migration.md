@@ -5854,6 +5854,40 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.136 `CharBuffer` 的工厂有了元数据那一侧（`CCharBufferFactory`，2026-10-31）
+
+`java.nio.CharBuffer` 的两个静态工厂（`allocate` 与四个 `wrap`）在 C++ 上有（`CharBufferFactory` 门面），
+但**一条 cdl 都没有** —— 只有元数据的调用者造不出 `CharBuffer`，也就无法一步步驱动解码器/编码器。
+`testTypedBuffers` 21 → **22 例**。
+
+**这一批加的**（照 `File.h` 的两段式，上一批按 `CSystem` 那种写法撞在 `Object`/生成头上，已撤回重来）：
+
+1. `libcore/cdl/como/io/ICharBufferFactory.cdl`：五个方法（`Allocate`、`Wrap`×4），
+   `io.cdl` 里加 `coclass CCharBufferFactory`；
+2. `CharBufferFactory`（手写类）改为 `public Object, public ICharBufferFactory`，加五个实例方法，
+   `CharBufferFactory.cpp` 里 `COMO_INTERFACE_IMPL_1(CharBufferFactory, Object, ICharBufferFactory)`；
+3. `libcore/inc/como/io/CCharBufferFactory.h`：`#include "como/io/CharBufferFactory.h"`
+   + `#include "_como_io_CCharBufferFactory.h"` + `Coclass(CCharBufferFactory), public CharBufferFactory { COMO_OBJECT_DECL(); };`
+   （与 `CFile.h` 同形）；`io.cpp` 里 `COMO_OBJECT_IMPL(CCharBufferFactory);`；
+4. `libcore/src/CMakeLists.txt` 的**生成源清单**里补 `_como_io_CCharBufferFactory.cpp`
+   （这份清单是逐条列的，不加就链接不上 `GetCCharBufferFactoryClassObject`）。
+
+**顺带修掉三处（都是新入口一暴露就被 `bug_hunting/libcoreargs` 抓到的）**：
+
+- `CharBuffer::Wrap(Array<Char>, …)` 拿到**空数组**时一路走到 `buf.GetLength()` —— **段错误**；改成答
+  `E_NULL_POINTER_EXCEPTION`（java 也是 NPE）；
+- `CharBuffer::Wrap(ICharSequence*, …)` 两个重载拿到**空文本**同样段错误；同样改成 NPE；
+- `CharBuffer::Allocate(Integer.MAX_VALUE)` 交出一个 8 GB 的缓冲、进程随后撑不住（fuzz 用例「不答」）；
+  改成**一次分配超过 2 GB−1 字节就答 `E_OUT_OF_MEMORY_ERROR`**（java 对同一请求抛 `OutOfMemoryError`）。
+
+**判据**：`WhatTheMetadataMakesOfACharBuffer` —— 从 `CCharBufferFactory` 造缓冲：`Allocate(4)` 的容量/位置/上限是
+`4/0/4`；`Wrap("abc")` 跨三个位置、读到 `a`/`c`；`Wrap("abc",1,3)` 容量仍是 3、位置 1、上限 3（java 的窗口语义，
+绝对读仍可读第 0 个）；`Wrap(char[]{x,y,z},1,2)` 容量 3、位置 1、上限 3，且 `Put(2,'Z')` **写回原数组**。
+三处修复后 `test/bug_hunting/libcoreargs` 由红转绿。
+
+**字节缓冲的那一份（`CByteBufferFactory`）留给下一批**：结构完全一样，只差 `IByteBufferFactory.cdl`
++ 一个 `CByteBufferFactory.h` + 生成源清单一行。
+
 ### 6.135 `formatToCharacterIterator` 从来答不出来：两处死循环与一处比反了的区间（B173，2026-10-31）
 
 上一批把 `formatToCharacterIterator` 的判据写出来时，用例**挂住**（`timeout` 到点）。顺着挂住的地方往回追，
@@ -7979,6 +8013,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`CharBuffer` 的工厂进接口：`CCharBufferFactory`，`testTypedBuffers` 21 → 22 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3674 例**（上一次 3673，**+1**）；aubsan 树 `testTypedBuffers` **22/22**、零 sanitizer 报告。照 `File.h` 的两段式加了 `ICharBufferFactory` + `CCharBufferFactory`（生成源清单也要补一行）；新入口一暴露，`bug_hunting/libcoreargs` 就抓到三处：`Wrap` 拿到空数组/空文本**段错误**（改成 NPE）、`Allocate(INT_MAX)` 交出 8 GB 缓冲后进程撑不住（改成超过 2 GB−1 字节答 `E_OUT_OF_MEMORY_ERROR`）。三处修完后 fuzz 用例由红转绿。见 §6.136。
 
 **2026-10-31（B173 补一条：截取一段的拷贝，`testAttributedString` 14 → 15 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3673 例**（上一次 3672，**+1**）。`abcdef` 上 `cd` 带标记、从 1 到 5 拷贝，答案 `bcde` 且标记落在 1..3 —— 把修好的两个截断分支真正走了一遍；另把「按 run 往前走」的循环补成一定前进的写法。见 §6.135 末尾。
 

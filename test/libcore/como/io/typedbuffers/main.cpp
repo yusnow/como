@@ -31,6 +31,10 @@
 #include <como/io/ShortBuffer.h>
 #include "como.io.IBuffer.h"
 #include "como.io.ICharBuffer.h"
+#include "como.io.ICharBufferFactory.h"
+#include "como/core/CoreUtils.h"
+#include "como.io.CCharBufferFactory.h"
+#include "como/io/CharBufferFactory.h"
 #include "como.io.IDoubleBuffer.h"
 #include "como.io.IFloatBuffer.h"
 #include "como.io.IIntegerBuffer.h"
@@ -46,8 +50,13 @@
 using namespace como;
 using como::IObject;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+using como::core::CoreUtils;
 using como::core::IComparable;
 using como::core::Math;
+using como::io::CCharBufferFactory;
+using como::io::CharBufferFactory;
+using como::io::ICharBufferFactory;
+using como::io::IID_ICharBufferFactory;
 using como::io::CharBuffer;
 using como::io::DoubleBuffer;
 using como::io::E_BUFFER_OVERFLOW_EXCEPTION;
@@ -1632,4 +1641,82 @@ TEST(TypedBuffers, WhatJavaAnswersToEachOfTheseRunsOverATypedBuffer)
         EXPECT_STREQ(JAVA_ANSWERED_OF_A_TYPED_BUFFER[i].answers, got.string())
                 << "the run: " << JAVA_ANSWERED_OF_A_TYPED_BUFFER[i].spec;
     }
+}
+
+/**
+ * A caller that has nothing but the metadata makes a char buffer of its own:
+ * the same two factories of java.nio.CharBuffer, reached through the coclass
+ * rather than through the C++ facade.
+ *
+ * The answers are those of JDK 17: allocate(4) gives a buffer of four places
+ * with nothing in it; wrap("abc") spans three places; wrap("abc", 1, 3) spans
+ * the same three but is read from the second; and wrap(char[]{x,y,z}, 1, 2)
+ * spans the whole array, read from its second place to the third (the limit is
+ * the offset and the length together, which is java's answer as well).
+ */
+TEST(TypedBuffers, WhatTheMetadataMakesOfACharBuffer)
+{
+    AutoPtr<ICharBufferFactory> maker;
+    ASSERT_EQ(NOERROR, CCharBufferFactory::New(IID_ICharBufferFactory,
+                                               (IInterface**)&maker));
+    ASSERT_TRUE(maker != nullptr) << "a caller cannot make a char buffer";
+
+    // A buffer of four places.
+    AutoPtr<ICharBuffer> buffer;
+    ASSERT_EQ(NOERROR, maker->Allocate(4, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(4, CapacityOf(asBuffer));
+    EXPECT_EQ(4, LimitOf(asBuffer));
+    EXPECT_EQ(0, PositionOf(asBuffer));
+
+    // A buffer over the whole of a text.
+    AutoPtr<ICharSequence> text = ICharSequence::Probe(CoreUtils::Box(String("abc")));
+    ASSERT_TRUE(text != nullptr);
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->Wrap(text, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(3, CapacityOf(asBuffer));
+    EXPECT_EQ(3, LimitOf(asBuffer));
+    Char c = 0;
+    ASSERT_EQ(NOERROR, buffer->Get(0, c));
+    EXPECT_EQ(U'a', c);
+    ASSERT_EQ(NOERROR, buffer->Get(2, c));
+    EXPECT_EQ(U'c', c);
+
+    // A buffer over a part of it: the buffer still spans the whole text, and
+    // only the window it is read through is the part - java's answer as well.
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->Wrap(text, 1, 3, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(3, CapacityOf(asBuffer));
+    EXPECT_EQ(1, PositionOf(asBuffer));
+    EXPECT_EQ(3, LimitOf(asBuffer));
+    ASSERT_EQ(NOERROR, buffer->Get(1, c));
+    EXPECT_EQ(U'b', c);
+    ASSERT_EQ(NOERROR, buffer->Get(2, c));
+    EXPECT_EQ(U'c', c);
+
+    // A buffer over a part of an array, which is the array itself.
+    Array<Char> array(3);
+    array[0] = U'x';
+    array[1] = U'y';
+    array[2] = U'z';
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->Wrap(array, 1, 2, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(3, CapacityOf(asBuffer));
+    EXPECT_EQ(1, PositionOf(asBuffer));
+    EXPECT_EQ(3, LimitOf(asBuffer));
+    ASSERT_EQ(NOERROR, buffer->Get(1, c));
+    EXPECT_EQ(U'y', c);
+    ASSERT_EQ(NOERROR, buffer->Put(2, U'Z'));
+    EXPECT_EQ(U'Z', array[2]) << "the buffer is not over the array it was given";
 }

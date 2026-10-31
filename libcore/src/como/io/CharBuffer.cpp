@@ -71,6 +71,14 @@ ECode CharBuffer::Allocate(
     if (capacity < 0) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    // What one buffer may hold is bounded by what a text of it would weigh: the
+    // memory giver hands out the room and only then finds there is none, so a
+    // size past that bound is refused here instead - java answers
+    // OutOfMemoryError for the same request, and this answers the code that
+    // stands for it.
+    if ((Long)capacity * (Long)sizeof(Char) > (Long)0x7FFFFFFF) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
     if (nullptr == hcb)
         return E_OUT_OF_MEMORY_ERROR;
@@ -89,6 +97,12 @@ ECode CharBuffer::Wrap(
     /* [out] */ ICharBuffer** buffer)
 {
     VALIDATE_NOT_NULL(buffer);
+
+    // An array that is not there is refused, the way java refuses it; an array
+    // of no chars is a different thing and wraps to an empty buffer.
+    if (array.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     AutoPtr<HeapCharBuffer> hcb = new HeapCharBuffer();
     if (nullptr == hcb)
@@ -164,6 +178,11 @@ ECode CharBuffer::Wrap(
 {
     VALIDATE_NOT_NULL(buffer);
 
+    // A text that is not there is refused rather than read through.
+    if (nullptr == csq) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<StringCharBuffer> scb = new StringCharBuffer();
     if (nullptr == scb)
         return E_OUT_OF_MEMORY_ERROR;
@@ -180,6 +199,10 @@ ECode CharBuffer::Wrap(
     /* [out] */ ICharBuffer** buffer)
 {
     VALIDATE_NOT_NULL(buffer);
+
+    if (nullptr == csq) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
 
     Integer number;
     csq->GetLength(number);

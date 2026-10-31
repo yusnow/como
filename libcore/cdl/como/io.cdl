@@ -26,6 +26,7 @@ include "como/io/IByteArrayOutputStream.cdl"
 include "como/io/IByteBuffer.cdl"
 include "como/io/IByteOrder.cdl"
 include "como/io/ICharBuffer.cdl"
+include "como/io/ICharBufferFactory.cdl"
 include "como/io/ICloseable.cdl"
 include "como/io/IDataInput.cdl"
 include "como/io/IDataInputStream.cdl"
@@ -1260,6 +1261,11 @@ coclass CStringWriter
     interface ICloseable;
     interface IFlushable;
     interface IAutoCloseable;
+}
+
+coclass CCharBufferFactory
+{
+    interface ICharBufferFactory;
 }
 
 }

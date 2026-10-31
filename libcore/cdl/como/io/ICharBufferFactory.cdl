@@ -1,0 +1,80 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::core::ICharSequence;
+
+namespace como {
+namespace io {
+
+/**
+ * What a caller outside this library makes a char buffer with: the static
+ * factories of java.nio.CharBuffer - allocate, and the four ways of wrapping a
+ * text or an array it already has.
+ *
+ * A caller needs these before it can drive a decoder or an encoder step by
+ * step: those take the buffer they write into from the caller, and a buffer is
+ * not something a caller could make for itself.
+ */
+interface ICharBufferFactory
+{
+    /**
+     * A buffer of the size given - java's CharBuffer.allocate.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the size is less than zero.
+     */
+    Allocate(
+        [in] Integer capacity,
+        [out] ICharBuffer&& buffer);
+
+    /**
+     * A buffer over the whole of the array given - java's
+     * CharBuffer.wrap(char[]).
+     */
+    Wrap(
+        [in] Array<Char> array,
+        [out] ICharBuffer&& buffer);
+
+    /**
+     * A buffer over the part of the array given - java's
+     * CharBuffer.wrap(char[], offset, length).
+     */
+    Wrap(
+        [in] Array<Char> array,
+        [in] Integer offset,
+        [in] Integer length,
+        [out] ICharBuffer&& buffer);
+
+    /**
+     * A buffer over the whole of the text given - java's
+     * CharBuffer.wrap(CharSequence).
+     */
+    Wrap(
+        [in] ICharSequence* text,
+        [out] ICharBuffer&& buffer);
+
+    /**
+     * A buffer over the part of the text given - java's
+     * CharBuffer.wrap(CharSequence, start, end).
+     */
+    Wrap(
+        [in] ICharSequence* text,
+        [in] Integer start,
+        [in] Integer end,
+        [out] ICharBuffer&& buffer);
+}
+
+}
+}
