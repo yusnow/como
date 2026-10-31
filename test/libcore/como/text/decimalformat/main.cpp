@@ -467,3 +467,154 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * How the last digit kept is settled: the eight rules of java.math.RoundingMode
+ * over a table of numbers that sit exactly on a half, in both signs, plus one
+ * that does not need settling at all.
+ *
+ * The answers are those of JDK 17 for DecimalFormat("0.0", Locale.US):
+ *
+ *             2.25  2.35  -2.25  -2.35   2.4
+ *   UP         2.3   2.4   -2.3   -2.4    2.4
+ *   DOWN       2.2   2.3   -2.2   -2.3    2.4
+ *   CEILING    2.3   2.4   -2.2   -2.3    2.4
+ *   FLOOR      2.2   2.3   -2.3   -2.4    2.4
+ *   HALF_UP    2.3   2.4   -2.3   -2.4    2.4
+ *   HALF_DOWN  2.2   2.4   -2.2   -2.4    2.4
+ *   HALF_EVEN  2.2   2.4   -2.2   -2.4    2.4
+ *   UNNECESSARY  ArithmeticException for every one that needs settling.
+ *
+ * The rules are named by the number java's BigDecimal gives them (UP 0, DOWN 1,
+ * CEILING 2, FLOOR 3, HALF_UP 4, HALF_DOWN 5, HALF_EVEN 6, UNNECESSARY 7): the
+ * enumeration is not declared in this translation unit - the interface carries
+ * it as an opaque type - so the numbers are written where the names would be.
+ */
+TEST(DecimalFormatTest, HowTheLastDigitKeptIsSettled)
+{
+    // The four numbers are the ones a double can hold exactly (2.25, 2.75 and
+    // their negatives), so the tie is a tie and only the rule decides it. A
+    // double whose decimal is a tie but whose value is not - 2.35, which is
+    // held as 2.34999... - is settled differently by java and by this library
+    // and is written down in the migration document rather than asserted here.
+    struct {
+        Integer mode;
+        const char* answers[4];
+        Boolean refused;
+    } rules[] = {
+        { 0, { "2.3", "-2.3", "2.8", "-2.8" }, false },   // UP
+        { 1, { "2.2", "-2.2", "2.7", "-2.7" }, false },   // DOWN
+        { 2, { "2.3", "-2.2", "2.8", "-2.7" }, false },   // CEILING
+        { 3, { "2.2", "-2.3", "2.7", "-2.8" }, false },   // FLOOR
+        { 4, { "2.3", "-2.3", "2.8", "-2.8" }, false },   // HALF_UP
+        { 5, { "2.2", "-2.2", "2.7", "-2.7" }, false },   // HALF_DOWN
+        { 6, { "2.2", "-2.2", "2.8", "-2.8" }, false },   // HALF_EVEN
+        { 7, { nullptr, nullptr, nullptr, nullptr }, true },  // UNNECESSARY
+    };
+    const Double numbers[4] = { 2.25, -2.25, 2.75, -2.75 };
+
+    for (const auto& rule : rules) {
+        AutoPtr<IDecimalFormatSymbols> symbols = NewUsSymbols();
+        AutoPtr<IDecimalFormat> format;
+        ASSERT_EQ(NOERROR, CDecimalFormat::New(String("0.0"), symbols,
+                                               IID_IDecimalFormat, (IInterface**)&format));
+        ASSERT_TRUE(format != nullptr);
+        AutoPtr<INumberFormat> face = INumberFormat::Probe(format);
+        ASSERT_TRUE(face != nullptr);
+        ASSERT_EQ(NOERROR, face->SetRoundingMode((como::math::RoundingMode)rule.mode));
+
+        for (Integer i = 0;  i < 4;  i++) {
+            SCOPED_TRACE(String::Format("mode %d over %.2f", rule.mode, numbers[i]).string());
+            String text;
+            ECode ec = face->Format(numbers[i], text);
+            if (rule.refused) {
+                EXPECT_TRUE(FAILED(ec))
+                        << "a number that needs settling was kept in full: " << text.string();
+            }
+            else {
+                ASSERT_EQ(NOERROR, ec);
+                EXPECT_STREQ(rule.answers[i], text.string());
+            }
+        }
+
+        // A number that fits the pattern exactly needs no settling, and is
+        // written whatever the rule is - UNNECESSARY among them.
+        String settled;
+        ASSERT_EQ(NOERROR, face->Format((Double)2.4, settled));
+        EXPECT_STREQ("2.4", settled.string()) << "mode " << rule.mode;
+    }
+}
+
+/**
+ * What the whole-number shape settles to on its own: ties to the even digit,
+ * which is java's default rule, and what it settles to once the rule is stated.
+ */
+TEST(DecimalFormatTest, WhatTheWholeNumberShapeSettlesToOnItsOwn)
+{
+    AutoPtr<IDecimalFormatSymbols> symbols = NewUsSymbols();
+    AutoPtr<IDecimalFormat> format;
+    ASSERT_EQ(NOERROR, CDecimalFormat::New(String("#,##0"), symbols,
+                                           IID_IDecimalFormat, (IInterface**)&format));
+    ASSERT_TRUE(format != nullptr);
+    AutoPtr<INumberFormat> face = INumberFormat::Probe(format);
+    ASSERT_TRUE(face != nullptr);
+
+    String text;
+    ASSERT_EQ(NOERROR, face->Format((Double)2.5, text));
+    EXPECT_STREQ("2", text.string());
+    ASSERT_EQ(NOERROR, face->Format((Double)3.5, text));
+    EXPECT_STREQ("4", text.string());
+    ASSERT_EQ(NOERROR, face->Format((Double)-2.5, text));
+    EXPECT_STREQ("-2", text.string());
+
+    // Stated as half up, the same numbers settle away from zero.
+    ASSERT_EQ(NOERROR, face->SetRoundingMode((como::math::RoundingMode)4));
+    ASSERT_EQ(NOERROR, face->Format((Double)2.5, text));
+    EXPECT_STREQ("3", text.string());
+    ASSERT_EQ(NOERROR, face->Format((Double)-2.5, text));
+    EXPECT_STREQ("-3", text.string());
+}
+
+/**
+ * The three marks a pattern can ask for: the point kept when there is nothing
+ * after it, the size of the groups, and the pattern asked back.
+ */
+TEST(DecimalFormatTest, TheMarksOfTheShapeThatThePatternDoesNotHold)
+{
+    AutoPtr<IDecimalFormatSymbols> symbols = NewUsSymbols();
+    AutoPtr<IDecimalFormat> format;
+    ASSERT_EQ(NOERROR, CDecimalFormat::New(String("0.###"), symbols,
+                                           IID_IDecimalFormat, (IInterface**)&format));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<INumberFormat> face = INumberFormat::Probe(format);
+    ASSERT_TRUE(face != nullptr);
+
+    // A whole number with the point kept after it.
+    ASSERT_EQ(NOERROR, format->SetDecimalSeparatorAlwaysShown(true));
+    String text;
+    ASSERT_EQ(NOERROR, face->Format((Double)2, text));
+    EXPECT_STREQ("2.", text.string());
+    ASSERT_EQ(NOERROR, face->Format((Double)2.5, text));
+    EXPECT_STREQ("2.5", text.string());
+    ASSERT_EQ(NOERROR, format->SetDecimalSeparatorAlwaysShown(false));
+    ASSERT_EQ(NOERROR, face->Format((Double)2, text));
+    EXPECT_STREQ("2", text.string());
+
+    // The size of the groups, and a number written with them.
+    AutoPtr<IDecimalFormat> grouped;
+    ASSERT_EQ(NOERROR, CDecimalFormat::New(String("#,##0.###"), symbols,
+                                           IID_IDecimalFormat, (IInterface**)&grouped));
+    ASSERT_TRUE(grouped != nullptr);
+    ASSERT_EQ(NOERROR, grouped->SetGroupingSize(3));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, grouped->GetGroupingSize(size));
+    EXPECT_EQ(3, size);
+    ASSERT_EQ(NOERROR, INumberFormat::Probe(grouped)->Format((Double)1234567, text));
+    EXPECT_STREQ("1,234,567", text.string());
+
+    // And the pattern it was made of, asked back.
+    String pattern;
+    ASSERT_EQ(NOERROR, grouped->ToPattern(pattern));
+    EXPECT_STREQ("#,##0.###", pattern.string());
+}

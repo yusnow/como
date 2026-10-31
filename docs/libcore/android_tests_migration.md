@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.126 `DecimalFormat` 的八个取舍规则，与一个「不是平局的平局」（B168，2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/DecimalFormatTest.java` 与 harmony 的 `DecimalFormatTest` 里
+`setRoundingMode`/`getRoundingMode`、`setDecimalSeparatorAlwaysShown`、`setGroupingSize`、`toPattern` 那一族。
+`testDecimalFormat` 13 → **16 例**。
+
+**补的三条**：
+
+1. `HowTheLastDigitKeptIsSettled`：`java.math.RoundingMode` 的八条规则 × 四个**双精度能精确表示**的数
+   （2.25、-2.25、2.75、-2.75），逐格对照 JDK 17；`UNNECESSARY` 在四个数上都应当被拒（java 是
+   `ArithmeticException`），而 `2.4` 这种正好落在模式里的数在八条规则下都照写。
+2. `WhatTheWholeNumberShapeSettlesToOnItsOwn`：`#,##0` 的默认规则是**平局取偶**（2.5→2、3.5→4、-2.5→-2），
+   改成 `HALF_UP` 之后变成 2.5→3、-2.5→-3。
+3. `TheMarksOfTheShapeThatThePatternDoesNotHold`：`setDecimalSeparatorAlwaysShown`（2 → `"2."`）、
+   `setGroupingSize(3)` 与一个七位数（`1,234,567`）、`toPattern` 回读。
+
+**枚举名不能用、用数字顶上**：`como::math::RoundingMode` 在测试的 TU 里只有前向声明（接口头把它当不透明类型带着），
+所以规则用 java `BigDecimal` 的编号写（UP 0、DOWN 1、CEILING 2、FLOOR 3、HALF_UP 4、HALF_DOWN 5、HALF_EVEN 6、
+UNNECESSARY 7）再 cast，用例注释里写明这是哪一条。
+
+**B168（记档未修）：不是平局的平局。** 2.35 在 double 里是 2.3499999999999996，**不是**一个平局。java 拿它的
+最短十进制表示（"2.35"）当平局处理，于是 `HALF_DOWN`/`HALF_EVEN` 都答 `2.4`；本库按双精度的**精确值**处理，
+答 `2.3`（`HALF_UP` 也答 2.3，java 答 2.4）。这不是用例写错，而是「把 double 转成十进制数字」那一步两侧不同：
+java 用最短表示、本库用精确值。要统一得改格式化路径里 double→digits 的那一段（牵动 `Formatter` 的 `%f` 与
+`String::Format`），风险不小，且本库的答案在数学上更贴近原值 —— 因此记为**已知差别**，用例只用能精确表示的
+四个数，避免把差别锁进断言。
+
 ### 6.125 `java.text.NumberFormat` 的四个工厂补进接口（2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/NumberFormatTest.java` 与 harmony 的 `NumberFormatTest` 里
@@ -7712,6 +7739,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`DecimalFormat` 的八个取舍规则，`testDecimalFormat` 13 → 16 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3659 例**（上一次 3656，**+3**）。八条 `RoundingMode` × 四个能精确表示的数逐格对照 JDK 17、`UNNECESSARY` 该拒的都拒、整数形状默认平局取偶、`setDecimalSeparatorAlwaysShown`/`setGroupingSize`/`toPattern` 三条都一致。**记档 B168**：2.35 这类「十进制是平局而二进制不是」的数，java 按最短表示当平局、本库按精确值，`HALF_DOWN` 因此一边 2.4 一边 2.3；未修，用例只用能精确表示的数，避免把差别锁进断言。见 §6.126。
 
 **2026-10-31（`NumberFormat` 的四个工厂补进接口，`testNumberFormat` 4 → 5 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3656 例**（上一次 3655，**+1**）；aubsan 树 `testNumberFormat` **5/5**、`testMessageFormat` **31/31**，零 sanitizer 报告。新增 `NumberFormatClass.cdl`（`NumberFormatStatic::Class`：`GetInstance`/`GetNumberInstance`/`GetIntegerInstance`/`GetCurrencyInstance`/`GetPercentInstance` 各两个重载 + `GetAvailableLocales`），由 `CDecimalFormat` 服务、转发到库里的 `NumberFormatFactory`；`NumberFormat` 的 C++ 静态改成 `New*` 名字（`GetInstance` 是私有工厂，保留）。**没有放在 `CChoiceFormat` 上**：它自己已经有一个 `ChoiceFormatStatic::Class`，同一个 TU 里两个 `Class` 名字分不开（先是试过放在 `NumberFormat` 基类上，`ChoiceFormat.cpp` 立刻报 `reference to 'Class' is ambiguous`）。新用例从元数据那一侧要四个形状与可用 locale 表，答案与 `NumberFormatFactory` 那条一致。
 
