@@ -5854,6 +5854,30 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.124 `java.lang.Character` 的九问与两个新方法（B167，2026-10-31）
+
+来源：`harmony-tests/.../java/lang/CharacterTest.java`（76 个方法）里分类那一族：`test_getType`、`test_isDefined`、
+`test_isMirrored`、`test_isIdentifierIgnorable`、`test_isJavaIdentifierStart`、`test_isJavaIdentifierPart`、
+`test_isUnicodeIdentifierStart`、`test_isUnicodeIdentifierPart`、`test_isSpaceChar`。`testCharacter` 18 → **19 例**。
+
+**做法**：取 39 个码点，覆盖控制字符、三个分隔符、标记、其它文字的数码、数字类（`Nl`：罗马数字 U+2160、表意数字 U+3007、
+上标 U+00B2）、标题大小写的二合字母（U+01C4/01C5/01C6）、组合标记、代理项 U+D800、私用区、`U+FFFD`、非字符 `U+FFFF`
+与 `U+10FFFF`、以及增补平面的 U+1D7D8 与 U+1F600；每一行的答案由本机 JDK 17 直接生成（`/tmp/como-probe/CH2.java` 打印成
+C++ 表的形状），**不是抄输出、也不是手算**。九问逐行比对的结果：**除了下面那两个方法，全部一致**。
+
+**B167：两个方法整个没有。** `isJavaIdentifierStart`/`isJavaIdentifierPart` 在 C++ 头文件、cdl、coclass 三处都不存在 ——
+于是「这个名字能不能当标识符」问不出来。补的时候还发现一处坑：ICU 的 `u_isJavaIDStart` **把 Nl 排除在外**
+（java 的 `isLetter` 把 `Nl` 算作字母），照搬 ICU 会让罗马数字 U+2160、表意数字 U+3007 答「不能开始」。所以两个方法
+按 **java 的规则手写**（Start = 字母含 Nl | 连接标点 | 货币符号；Part = 前者 | 数字 | 组合标记与不占位标记 | 可忽略字符），
+没有走 ICU 的那两个函数。
+
+**判据与两轮改前对照**：`testCharacter` 18 → **19 例**；照搬 ICU 的版本在 U+2160/U+3007 上红；只补 Nl 而忘了货币符号时
+`U+00A2`/`U+20AC` 红 —— 两轮都实际跑过。
+
+**同一批里的另一件事**：`testFile` 17 → **18 例**（`WhatAPlaceSaysOfItselfWithoutTheDisk`：七种路径形状 × `toString`/
+`getPath`/`hashCode`/`isAbsolute`/`getAbsolutePath`，`hashCode` 按 java 的 `path.hashCode() ^ 1234321` 逐值对照），
+**没有抓到缺陷**。
+
 ### 6.123 `java.lang.System` 的静态成员：属性、环境与安全管理者（2026-10-31）
 
 来源：`harmony-tests/.../java/lang/SystemTest.java`（`test_getProperty`、`test_getPropertyLjava_lang_StringLjava_lang_String`、
