@@ -2440,7 +2440,7 @@ AutoPtr<IStringBuilder> Formatter::FormatSpecifier::LocalizedMagnitude(
             AutoPtr<IDecimalFormatSymbols> dfs = DecimalFormatSymbols::GetInstance(l);
             dfs->GetGroupingSeparator(grpSep);
             AutoPtr<INumberFormat> nf;
-            NumberFormat::GetIntegerInstance(l, nf);
+            NumberFormat::NewIntegerInstance(l, nf);
             AutoPtr<IDecimalFormat> df = IDecimalFormat::Probe(nf);
             df->GetGroupingSize(grpSize);
 

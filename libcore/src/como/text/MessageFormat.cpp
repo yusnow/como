@@ -232,22 +232,22 @@ ECode MessageFormat::ToPattern(
             // do nothing, string format
         } else if (nullptr != INumberFormat::Probe(fmt)) {
             AutoPtr<INumberFormat> format;
-            FAIL_RETURN(NumberFormat::GetInstance(mLocale, format));
+            FAIL_RETURN(NumberFormat::NewInstance(mLocale, format));
             if (Object::Equals(fmt, format)) {
                 result->Append(String(",number"));
             } else {
                 format = nullptr;
-                FAIL_RETURN(NumberFormat::GetCurrencyInstance(mLocale, format));
+                FAIL_RETURN(NumberFormat::NewCurrencyInstance(mLocale, format));
                 if (Object::Equals(fmt, format)) {
                     result->Append(String(",number,currency"));
                 } else {
                     format = nullptr;
-                    FAIL_RETURN(NumberFormat::GetPercentInstance(mLocale, format));
+                    FAIL_RETURN(NumberFormat::NewPercentInstance(mLocale, format));
                     if (Object::Equals(fmt, format)) {
                         result->Append(String(",number,percent"));
                     } else {
                         format = nullptr;
-                        FAIL_RETURN(NumberFormat::GetIntegerInstance(mLocale, format));
+                        FAIL_RETURN(NumberFormat::NewIntegerInstance(mLocale, format));
                         if (Object::Equals(fmt, format)) {
                             result->Append(String(",number,integer"));
                         } else {
@@ -702,7 +702,7 @@ ECode MessageFormat::Subformat(
             }
         } else if (nullptr != INumber::Probe(obj)) {
             AutoPtr<INumberFormat> nf;
-            NumberFormat::GetInstance(mLocale, nf);
+            NumberFormat::NewInstance(mLocale, nf);
             subFormatter = std::move(nf);
         } else if (nullptr != IDate::Probe(obj)) {
             AutoPtr<IDateFormat> df;
@@ -866,25 +866,25 @@ ECode MessageFormat::MakeFormat(
                 switch (FindKeyword(segments[SEG_MODIFIER], NUMBER_MODIFIER_KEYWORDS)) {
                     case MODIFIER_DEFAULT: {
                         AutoPtr<INumberFormat> nf;
-                        FAIL_RETURN(NumberFormat::GetInstance(mLocale, nf));
+                        FAIL_RETURN(NumberFormat::NewInstance(mLocale, nf));
                         newFormat = std::move(nf);
                         break;
                     }
                     case MODIFIER_CURRENCY: {
                         AutoPtr<INumberFormat> nf;
-                        FAIL_RETURN(NumberFormat::GetCurrencyInstance(mLocale, nf));
+                        FAIL_RETURN(NumberFormat::NewCurrencyInstance(mLocale, nf));
                         newFormat = std::move(nf);
                         break;
                     }
                     case MODIFIER_PERCENT: {
                         AutoPtr<INumberFormat> nf;
-                        FAIL_RETURN(NumberFormat::GetPercentInstance(mLocale, nf));
+                        FAIL_RETURN(NumberFormat::NewPercentInstance(mLocale, nf));
                         newFormat = std::move(nf);
                         break;
                     }
                     case MODIFIER_INTEGER: {
                         AutoPtr<INumberFormat> nf;
-                        FAIL_RETURN(NumberFormat::GetIntegerInstance(mLocale, nf));
+                        FAIL_RETURN(NumberFormat::NewIntegerInstance(mLocale, nf));
                         newFormat = std::move(nf);
                         break;
                     }

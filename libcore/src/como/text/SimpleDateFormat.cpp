@@ -245,7 +245,7 @@ ECode SimpleDateFormat::Initialize(
     IMap::Probe(GetCachedNumberFormatData())->Get(locale, v);
     mNumberFormat = std::move(v);
     if (nullptr == mNumberFormat) {
-        NumberFormat::GetIntegerInstance(locale, mNumberFormat);
+        NumberFormat::NewIntegerInstance(locale, mNumberFormat);
         mNumberFormat->SetGroupingUsed(false);
 
         GetCachedNumberFormatData()->PutIfAbsent(locale, mNumberFormat);

@@ -461,16 +461,16 @@ static String WrittenAsANumber(
     AutoPtr<INumberFormat> format;
     switch (kind) {
         case 0:
-            EXPECT_EQ(NOERROR, NumberFormat::GetInstance(locale, format));
+            EXPECT_EQ(NOERROR, NumberFormat::NewInstance(locale, format));
             break;
         case 1:
-            EXPECT_EQ(NOERROR, NumberFormat::GetIntegerInstance(locale, format));
+            EXPECT_EQ(NOERROR, NumberFormat::NewIntegerInstance(locale, format));
             break;
         case 2:
-            EXPECT_EQ(NOERROR, NumberFormat::GetPercentInstance(locale, format));
+            EXPECT_EQ(NOERROR, NumberFormat::NewPercentInstance(locale, format));
             break;
         default:
-            EXPECT_EQ(NOERROR, NumberFormat::GetCurrencyInstance(locale, format));
+            EXPECT_EQ(NOERROR, NumberFormat::NewCurrencyInstance(locale, format));
             break;
     }
     if (nullptr == format) {

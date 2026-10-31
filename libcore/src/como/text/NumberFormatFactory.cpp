@@ -25,73 +25,73 @@ ECode NumberFormatFactory::GetAvailableLocales(
 {
     VALIDATE_NOT_NULL(locales);
 
-    *locales = new Array<ILocale*>(NumberFormat::GetAvailableLocales());
+    *locales = new Array<ILocale*>(NumberFormat::AvailableLocales());
     return NOERROR;
 }
 
 ECode NumberFormatFactory::GetCurrencyInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetCurrencyInstance(instance);
+    return NumberFormat::NewCurrencyInstance(instance);
 }
 
 ECode NumberFormatFactory::GetCurrencyInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetCurrencyInstance(locale, instance);
+    return NumberFormat::NewCurrencyInstance(locale, instance);
 }
 
 ECode NumberFormatFactory::GetInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetInstance(instance);
+    return NumberFormat::NewInstance(instance);
 }
 
 ECode NumberFormatFactory::GetInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetInstance(locale, instance);
+    return NumberFormat::NewInstance(locale, instance);
 }
 
 ECode NumberFormatFactory::GetIntegerInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetIntegerInstance(instance);
+    return NumberFormat::NewIntegerInstance(instance);
 }
 
 ECode NumberFormatFactory::GetIntegerInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetIntegerInstance(locale, instance);
+    return NumberFormat::NewIntegerInstance(locale, instance);
 }
 
 ECode NumberFormatFactory::GetNumberInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetNumberInstance(instance);
+    return NumberFormat::NewNumberInstance(instance);
 }
 
 ECode NumberFormatFactory::GetNumberInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetNumberInstance(locale, instance);
+    return NumberFormat::NewNumberInstance(locale, instance);
 }
 
 ECode NumberFormatFactory::GetPercentInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetPercentInstance(instance);
+    return NumberFormat::NewPercentInstance(instance);
 }
 
 ECode NumberFormatFactory::GetPercentInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
-    return NumberFormat::GetPercentInstance(locale, instance);
+    return NumberFormat::NewPercentInstance(locale, instance);
 }
 
 }  // namespace text

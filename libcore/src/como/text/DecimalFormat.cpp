@@ -21,6 +21,7 @@
 #include "como/math/CBigDecimal.h"
 #include "como/text/CDecimalFormatSymbols.h"
 #include "como/text/DecimalFormat.h"
+#include "como/text/NumberFormatFactory.h"
 #include "como/util/CLocale.h"
 #include "como/util/Currency.h"
 #include "como/util/concurrent/CConcurrentHashMap.h"
@@ -93,7 +94,13 @@ AutoPtr<IConcurrentMap> DecimalFormat::GetCachedLocaleData()
     return sCachedLocaleData;
 }
 
-COMO_INTERFACE_IMPL_1(DecimalFormat, NumberFormat, IDecimalFormat);
+/* The macro takes an interface by plain name, and "Class" alone is the one of
+ * java.lang.Class in this translation unit as well: the name is given to the
+ * Class of NumberFormatStatic here, for the macro's sake. */
+typedef NumberFormatStatic::Class NumberFormatStaticClass;
+static const InterfaceID IID_NumberFormatStaticClass = NumberFormatStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(DecimalFormat, NumberFormat, IDecimalFormat, NumberFormatStaticClass);
 
 DecimalFormat::~DecimalFormat()
 {
@@ -806,6 +813,78 @@ void DecimalFormat::AdjustForCurrencyDefaultFractionDigits()
             }
         }
     }
+}
+
+
+ECode DecimalFormat::GetInstance(
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetInstance(instance);
+}
+
+ECode DecimalFormat::GetInstance(
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetInstance(locale, instance);
+}
+
+ECode DecimalFormat::GetNumberInstance(
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetNumberInstance(instance);
+}
+
+ECode DecimalFormat::GetNumberInstance(
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetNumberInstance(locale, instance);
+}
+
+ECode DecimalFormat::GetIntegerInstance(
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetIntegerInstance(instance);
+}
+
+ECode DecimalFormat::GetIntegerInstance(
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetIntegerInstance(locale, instance);
+}
+
+ECode DecimalFormat::GetCurrencyInstance(
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetCurrencyInstance(instance);
+}
+
+ECode DecimalFormat::GetCurrencyInstance(
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetCurrencyInstance(locale, instance);
+}
+
+ECode DecimalFormat::GetPercentInstance(
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetPercentInstance(instance);
+}
+
+ECode DecimalFormat::GetPercentInstance(
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<INumberFormat>& instance)
+{
+    return NumberFormatFactory::GetPercentInstance(locale, instance);
+}
+
+ECode DecimalFormat::GetAvailableLocales(
+    /* [out, callee] */ Array<ILocale*>** locales)
+{
+    return NumberFormatFactory::GetAvailableLocales(locales);
 }
 
 }  // namespace text

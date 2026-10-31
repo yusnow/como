@@ -18,6 +18,11 @@
 
 #include "como.core.INumber.h"
 #include "como/text/NumberFormatFactory.h"
+#include "como.text.NumberFormatStatic.Class.h"
+#include "como.text.CDecimalFormat.h"
+#include "como.text.CDecimalFormatSymbols.h"
+#include "como.text.IDecimalFormat.h"
+#include "como.text.IDecimalFormatSymbols.h"
 #include "como.text.INumberFormat.h"
 #include "como.text.IParsePosition.h"
 #include "como.util.CLocale.h"
@@ -172,4 +177,70 @@ TEST(NumberFormatTest, WhatReadingANumberBackComesTo)
     AutoPtr<INumber> none;
     EXPECT_TRUE(FAILED(format->Parse(String("xyz"), none)))
             << "a text that is not a number was read as one";
+}
+
+
+/**
+ * The same four shapes, asked through the metadata rather than through the C++
+ * facade: a caller that has nothing but the interfaces makes a shape of its own
+ * and asks the Class of NumberFormat for the ones java's factories make.
+ *
+ * (Before this batch that caller could not: the factories were C++ statics that
+ * no cdl declared. The facade NumberFormatFactory still answers for C++
+ * callers, and both routes answer the same thing - which is what is asked
+ * here.)
+ */
+TEST(NumberFormatTest, WhatTheMetadataAnswersAboutTheFourShapes)
+{
+    AutoPtr<ILocale> us = Us();
+    AutoPtr<IDecimalFormatSymbols> symbols;
+    CDecimalFormatSymbols::New(us, IID_IDecimalFormatSymbols, (IInterface**)&symbols);
+    AutoPtr<IDecimalFormat> made;
+    ASSERT_EQ(NOERROR, CDecimalFormat::New(String("#,##0.###"), symbols,
+                                           IID_IDecimalFormat, (IInterface**)&made));
+    ASSERT_TRUE(made != nullptr);
+
+    como::text::NumberFormatStatic::Class* klass =
+            como::text::NumberFormatStatic::Class::Probe(made.Get());
+    ASSERT_TRUE(klass != nullptr) << "the statics of NumberFormat are not served";
+
+    // The plain number shape, made through the metadata.
+    AutoPtr<INumberFormat> number;
+    ASSERT_EQ(NOERROR, klass->GetNumberInstance(us, number));
+    ASSERT_TRUE(number != nullptr);
+    String text;
+    ASSERT_EQ(NOERROR, number->Format((Double)1234.5, text));
+    EXPECT_STREQ("1,234.5", text.string());
+
+    // The integer shape rounds ties to the even one, the money shape writes
+    // two fraction digits, and the percent shape writes a hundred times the
+    // number.
+    AutoPtr<INumberFormat> integer;
+    ASSERT_EQ(NOERROR, klass->GetIntegerInstance(us, integer));
+    ASSERT_TRUE(integer != nullptr);
+    ASSERT_EQ(NOERROR, integer->Format((Double)1234.5, text));
+    EXPECT_STREQ("1,234", text.string());
+
+    AutoPtr<INumberFormat> money;
+    ASSERT_EQ(NOERROR, klass->GetCurrencyInstance(us, money));
+    ASSERT_TRUE(money != nullptr);
+    ASSERT_EQ(NOERROR, money->Format((Double)1234.5, text));
+    EXPECT_STREQ("$1,234.50", text.string());
+
+    AutoPtr<INumberFormat> percent;
+    ASSERT_EQ(NOERROR, klass->GetPercentInstance(us, percent));
+    ASSERT_TRUE(percent != nullptr);
+    ASSERT_EQ(NOERROR, percent->Format((Double)0.5, text));
+    EXPECT_STREQ("50%", text.string());
+
+    // And the catalogue of places, and the default shape.
+    Array<ILocale*>* locales = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetAvailableLocales(&locales));
+    ASSERT_TRUE(locales != nullptr);
+    EXPECT_GT(locales->GetLength(), 0);
+    delete locales;
+
+    AutoPtr<INumberFormat> byDefault;
+    EXPECT_EQ(NOERROR, klass->GetInstance(byDefault));
+    EXPECT_TRUE(byDefault != nullptr);
 }

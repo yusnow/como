@@ -22,6 +22,7 @@
 #include "como.math.IBigDecimal.h"
 #include "como.math.IBigInteger.h"
 #include "como.text.IDecimalFormat.h"
+#include "como.text.NumberFormatStatic.Class.h"
 #include "como.text.IDecimalFormatSymbols.h"
 #include "como.text.IParsePosition.h"
 #include "como.util.concurrent.IConcurrentMap.h"
@@ -38,6 +39,7 @@ namespace text {
 class COM_PUBLIC DecimalFormat
     : public NumberFormat
     , public IDecimalFormat
+    , public NumberFormatStatic::Class
 {
 public:
     ~DecimalFormat();
@@ -204,6 +206,50 @@ public:
         /* [in] */ IDecimalFormat* obj);
 
 protected:
+
+    /*
+     * The four shapes java's own factories make, and the catalogue of places
+     * they can be made for - the statics of java.text.NumberFormat, declared on
+     * NumberFormatStatic::Class in NumberFormatClass.cdl.
+     */
+    ECode GetInstance(
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetInstance(
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetNumberInstance(
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetNumberInstance(
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetIntegerInstance(
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetIntegerInstance(
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetCurrencyInstance(
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetCurrencyInstance(
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetPercentInstance(
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetPercentInstance(
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<INumberFormat>& instance) override;
+
+    ECode GetAvailableLocales(
+        /* [out, callee] */ Array<ILocale*>** locales) override;
+
     ECode CloneImpl(
         /* [in] */ IDecimalFormat* newObj);
 

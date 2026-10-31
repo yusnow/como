@@ -148,73 +148,73 @@ ECode NumberFormat::SetParseIntegerOnly(
     return NOERROR;
 }
 
-ECode NumberFormat::GetInstance(
+ECode NumberFormat::NewInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), NUMBERSTYLE, instance);
 }
 
-ECode NumberFormat::GetInstance(
+ECode NumberFormat::NewInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(locale, NUMBERSTYLE, instance);
 }
 
-ECode NumberFormat::GetNumberInstance(
+ECode NumberFormat::NewNumberInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), NUMBERSTYLE, instance);
 }
 
-ECode NumberFormat::GetNumberInstance(
+ECode NumberFormat::NewNumberInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(locale, NUMBERSTYLE, instance);
 }
 
-ECode NumberFormat::GetIntegerInstance(
+ECode NumberFormat::NewIntegerInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), INTEGERSTYLE, instance);
 }
 
-ECode NumberFormat::GetIntegerInstance(
+ECode NumberFormat::NewIntegerInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(locale, INTEGERSTYLE, instance);
 }
 
-ECode NumberFormat::GetCurrencyInstance(
+ECode NumberFormat::NewCurrencyInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), CURRENCYSTYLE,
                        instance);
 }
 
-ECode NumberFormat::GetCurrencyInstance(
+ECode NumberFormat::NewCurrencyInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(locale, CURRENCYSTYLE, instance);
 }
 
-ECode NumberFormat::GetPercentInstance(
+ECode NumberFormat::NewPercentInstance(
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(CLocale::GetDefault(CLocale::Category::GetFORMAT()), PERCENTSTYLE, instance);
 }
 
-ECode NumberFormat::GetPercentInstance(
+ECode NumberFormat::NewPercentInstance(
     /* [in] */ ILocale* locale,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
     return GetInstance(locale, PERCENTSTYLE, instance);
 }
 
-Array<ILocale*> NumberFormat::GetAvailableLocales()
+Array<ILocale*> NumberFormat::AvailableLocales()
 {
     return ICU::GetAvailableLocales();
 }
@@ -517,6 +517,7 @@ AutoPtr<INumberFormatField> NumberFormat::Field::Create(
     field->Constructor(name);
     return (INumberFormatField*)field.Get();
 }
+
 
 }  // namespace text
 }  // namespace como

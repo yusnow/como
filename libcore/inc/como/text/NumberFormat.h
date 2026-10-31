@@ -112,42 +112,42 @@ public:
     ECode SetParseIntegerOnly(
         /* [in] */ Boolean value) override;
 
-    static ECode GetInstance(
+    static ECode NewInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetInstance(
+    static ECode NewInstance(
         /* [in] */ ILocale* locale,
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetNumberInstance(
+    static ECode NewNumberInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetNumberInstance(
+    static ECode NewNumberInstance(
         /* [in] */ ILocale* locale,
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetIntegerInstance(
+    static ECode NewIntegerInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetIntegerInstance(
+    static ECode NewIntegerInstance(
         /* [in] */ ILocale* locale,
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetCurrencyInstance(
+    static ECode NewCurrencyInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetCurrencyInstance(
+    static ECode NewCurrencyInstance(
         /* [in] */ ILocale* locale,
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetPercentInstance(
+    static ECode NewPercentInstance(
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static ECode GetPercentInstance(
+    static ECode NewPercentInstance(
         /* [in] */ ILocale* locale,
         /* [out] */ AutoPtr<INumberFormat>& instance);
 
-    static Array<ILocale*> GetAvailableLocales();
+    static Array<ILocale*> AvailableLocales();
 
     ECode GetHashCode(
         /* [out] */ Long& hash) override;

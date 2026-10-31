@@ -1,0 +1,114 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::util::ILocale;
+
+namespace como {
+namespace text {
+
+/**
+ * The statics of java.text.NumberFormat: the four shapes a number is written in
+ * and the catalogue of places they can be made for, declared on the interface
+ * COMO sets aside for statics, Class, served by CDecimalFormat - the shape
+ * java's own factories answer with. It is not on CChoiceFormat, which has a
+ * Class of its own for its own statics, and two interfaces of that name on one
+ * class cannot be told apart by name.
+ *
+ * The instance side of the same interface answers a shape once it is made; this
+ * is the making of one, which java does with getNumberInstance and the three
+ * that go with it.
+ */
+/*
+ * @Involve interface como::text::IDecimalFormat
+ */
+
+namespace NumberFormatStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * The shape of the place this runtime answers with by default - java's
+     * NumberFormat.getInstance().
+     */
+    GetInstance(
+        [out] INumberFormat&& instance);
+
+    /**
+     * The shape of the place named - java's NumberFormat.getInstance(Locale).
+     */
+    GetInstance(
+        [in] ILocale* locale,
+        [out] INumberFormat&& instance);
+
+    /**
+     * The shape of a plain number: up to three fraction digits, grouped -
+     * java's NumberFormat.getNumberInstance().
+     */
+    GetNumberInstance(
+        [out] INumberFormat&& instance);
+
+    GetNumberInstance(
+        [in] ILocale* locale,
+        [out] INumberFormat&& instance);
+
+    /**
+     * The shape of a whole number: no fraction digits, rounded to the nearest
+     * whole with ties to the even one - java's getIntegerInstance().
+     */
+    GetIntegerInstance(
+        [out] INumberFormat&& instance);
+
+    GetIntegerInstance(
+        [in] ILocale* locale,
+        [out] INumberFormat&& instance);
+
+    /**
+     * The shape of money: the currency of the place, two fraction digits -
+     * java's getCurrencyInstance().
+     */
+    GetCurrencyInstance(
+        [out] INumberFormat&& instance);
+
+    GetCurrencyInstance(
+        [in] ILocale* locale,
+        [out] INumberFormat&& instance);
+
+    /**
+     * The shape of a percentage: a hundred times the number with the mark after
+     * it - java's getPercentInstance().
+     */
+    GetPercentInstance(
+        [out] INumberFormat&& instance);
+
+    GetPercentInstance(
+        [in] ILocale* locale,
+        [out] INumberFormat&& instance);
+
+    /**
+     * The places this runtime can write a number for - java's
+     * NumberFormat.getAvailableLocales().
+     */
+    GetAvailableLocales(
+        [out, callee] Array<ILocale*>* locales);
+}
+
+}
+
+}
+}
