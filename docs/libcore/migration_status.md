@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2695 |
+| 用例（`TEST(…)` 计数） | 2702 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3631 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3638 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -75,7 +75,7 @@
 | harmony | LongTest | 44 | `test/libcore/como/core/long` | 26 |
 | jsr166 | TreeMapTest | 44 | `test/libcore/como/util/treemap` | 45 |
 | harmony | PrintWriterTest | 43 | `test/libcore/como/io/printwriter` | 20 |
-| harmony | MatcherTest | 42 | `test/libcore/como/util/regex` | 27 |
+| harmony | MatcherTest | 42 | `test/libcore/como/util/regex` | 33 |
 | harmony | PropertiesTest | 42 | `test/libcore/como/util/properties` | 45 |
 | jsr166 | StampedLockTest | 42 | `test/libcore/como/util/concurrent/stampedlock` | 16 |
 | harmony | ArrayDequeTest | 41 | `test/libcore/como/util/arraydeque` | 16 |
@@ -141,7 +141,7 @@
 | harmony | StringTokenizerTest | 14 | `test/libcore/como/util/stringtokenizer` | 13 |
 | harmony | ByteArrayOutputStreamTest | 13 | `test/libcore/como/io/bytearrayoutputstream` | 15 |
 | harmony | PushbackInputStreamTest | 13 | `test/libcore/como/io/pushbackinputstream` | 23 |
-| harmony | TimeZoneTest | 13 | `test/libcore/como/util/timezone` | 13 |
+| harmony | TimeZoneTest | 13 | `test/libcore/como/util/timezone` | 14 |
 | jsr166 | AtomicReferenceArrayTest | 13 | `test/libcore/como/util/concurrent/atomic/referencearray` | 8 |
 | jsr166 | LongAdderTest | 13 | `test/libcore/como/util/concurrent/atomic/longadder` | 7 |
 | harmony | BooleanTest | 12 | `test/libcore/como/core/boolean` | 11 |

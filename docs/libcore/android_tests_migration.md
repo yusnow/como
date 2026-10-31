@@ -5854,6 +5854,39 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.119 `java.util.regex` 的一族：`toString`、组号、替换串（B164，2026-10-31）
+
+来源：`harmony-tests/.../java/util/regex/MatcherTest.java`（42 个方法）与 `PatternTest`；
+真值取本机 JDK 17（`/tmp/como-probe/RE.java`、`RE2..4.java`）。`testRegex` 48 → **54 例**，
+`testTimeZone` 13 → **14 例**。
+
+**补上的三类判据**（此前一条都没有）：
+
+1. **18 行模式对照表**：量词（`a+?`、`a++`、`a{2,}`、`a{0,2}`）、组（`(a|b)+` 的最后一个捕获、
+   `((a)(b))` 的三层、`(?:a)(b)`）、环视（`(?=(a|b)c)`、`(?<=a)b`、`a(?!b)`、`(?<!a)b`）、
+   行内旗标 `(?i)`、字符类 `[a-z&&[^bc]]`、`\p{Lu}`/`\p{IsGreek}`/`\p{InBasic_Latin}`。
+   **全部与 JDK 17 相同。**
+2. **`$` 与 `^` 在多行开与不开时的意思**（`testSEOLsymbols`/`testFindDollar`）。
+3. **`quoteReplacement` 与替换串里的 `$`/`\`**（`testQuoteReplacement`、`testAppendSlashes`）、
+   **`toString`**（`testToString`）、**组号越界**（`testGroupint`）。
+
+**修掉的（B164，四处）**：
+
+- `Matcher::ToString` 与 `SimpleTimeZone::ToString` 里 `sb->Append("[pattern=")` 传的是**字面量**，
+  `IStringBuilder` 的 `Append(Boolean)` 重载赢了 —— 输出成了 `…Matchertruea+b …`、
+  `CSimpleTimeZonetrueTest/Zone,…`。18 处全部包成 `String(...)`。
+- `Matcher::Group(Integer)` 不检查组号，`group(1)` 在没有组的匹配上**越界读** `mMatchOffsets`。
+- `AppendEvaluated` 三处：`$` 停在末尾被当成没写（java IAE）、结尾的 `\` 答越界码并打 ERROR
+  日志（java IAE）、`$12` 只读一位（java 读「还成组号的最长数字」，`$12` 在只有一个组时是
+  组 1 加一个字面 `2`）。整体按 java 的读法重写，去掉两处 `Logger::E`。
+
+**改前对照**：`SimpleTimeZone` 那条把 `String("[id=")` 换回字面量 → 红（输出 `CSimpleTimeZonetrueTest/Zone,…`）；
+`$` 停在末尾那条改前绿（现在红）。**一处如实记下**：组号越界的变异是**绿的** —— 越界读出来的字节碰巧让
+`Substring` 自己拒了，答案相同但那是巧合；守卫的意义是「读都不读越界的位置」。
+
+**一处工具坑（写用例时踩到两次）**：C++ 的 `\x` 转义是贪心的，`"a\xce\xb1b"` 里的 `\xb1b` 是**一个**
+码点（0xB1B），不是 `\xb1` 加 `b` —— 要写成 `"a\xce\xb1" "b"`。
+
 ### 6.118 `Locale.Builder` 的拒绝：31 行逐条（没有抓到缺陷）与 17 处边界错误日志（2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/util/LocaleTest.java` 里 `Locale.Builder` 那一族（Android 自己的
