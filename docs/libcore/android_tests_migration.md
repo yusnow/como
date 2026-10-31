@@ -5854,6 +5854,29 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.120 `Thread` 的栈与上下文类加载器：问错了线程（B165，2026-10-31）
+
+来源：`harmony-tests/.../java/lang/ThreadTest.java`（38 个方法）里 `test_getStackTrace`、
+`test_getContextClassLoader`、`test_setContextClassLoader`、`test_countStackFrames` 四条。
+`testThreadCli` 13 → **15 例**。
+
+**B165：`getStackTrace()` 问哪个线程都答调用者的栈。** 实现里 `this` 从头到尾没用过：直接
+`CStackTrace::New()` 抓当前线程的帧。于是没启动过的线程交回调用者的帧（java 是**空数组**）、
+结束了的线程同样、问另一个正在跑的线程交回的也是**调用者**的帧 —— 一个关于别的线程的问题被答成了
+关于自己的。改法分两层：未存活答空数组；不是调用者答空数组（本运行时的栈走不了别的线程）。
+
+**仍与 java 不同、如实记着**：另一个**存活**线程的栈，java 答它自己的帧，本库答空数组。要真答出来
+得给运行时加「暂停别的线程并走它的栈」的本地能力（java 靠 `Thread.suspend`/信号），不在这一批。
+
+**上下文类加载器**：这一族此前一条都没问过。按 java 的语义补上 —— **新线程继承创建者的**
+（`new Thread()` 继承），**设置只影响自己**，可以置空，置空不影响别人。写第一版用例时把「各线程
+互不影响」写成了「刚创建的线程不该有同一个 loader」，被 java 的继承语义否掉，改成「创建者在改之前
+创建的子线程持有它继承的那一个」——这是这一批唯一一条「用例先写错」的记录。
+
+**`CountStackFrames`**：java 与 Android 都抛 `UnsupportedOperationException`（已废弃），本库按
+`IThread.cdl` 的契约答「`GetStackTrace` 的长度」；harmony 的 `test_countStackFrames` 也只要求
+「不抛」。用例钉的是「两者相等」，并把 java/Android 的差别写在注释里。
+
 ### 6.119 `java.util.regex` 的一族：`toString`、组号、替换串（B164，2026-10-31）
 
 来源：`harmony-tests/.../java/util/regex/MatcherTest.java`（42 个方法）与 `PatternTest`；
