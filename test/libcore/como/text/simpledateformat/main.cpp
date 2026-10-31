@@ -30,6 +30,9 @@
 #include "como.text.IFormat.h"
 #include "como.text.IParsePosition.h"
 #include "como.text.ISimpleDateFormat.h"
+#include "como.text.IFormatField.h"
+#include "como.text.IDateFormatField.h"
+#include "como.text.IFieldPosition.h"
 #include "como.text.SimpleDateFormatStatic.Class.h"
 #include "como.util.CDate.h"
 #include "como.util.CGregorianCalendar.h"
@@ -60,6 +63,8 @@ using como::text::CFieldPosition;
 using como::text::CParsePosition;
 using como::text::CSimpleDateFormat;
 using como::text::IDateFormat;
+using como::text::IFormatField;
+using como::text::IDateFormatField;
 using como::text::IDateFormatSymbols;
 using como::text::IFormat;
 using como::text::IFieldPosition;
@@ -968,4 +973,71 @@ TEST(SimpleDateFormatTest, WhatTheShapesOfADateAreThroughTheMetadata)
     ASSERT_TRUE(locales != nullptr);
     EXPECT_GT(locales->GetLength(), 0);
     delete locales;
+}
+
+/**
+ * A working of dates tells, part by part, which part of a date each piece of
+ * the text was: the place it asked about comes back with the part it stands for
+ * and with where in the text that part was written.
+ *
+ * The moment is the fifteenth of January 2020, ten thirty, at UTC, written as
+ * java writes it with the pattern "MMMM d, yyyy": the month is "January" (the
+ * first seven chars, 0 to 7) and the year is "2020" (12 to 16, after "15, ").
+ */
+TEST(DateFormatFieldTest, WhatIsWrittenForAPartIsToldWhichPartItIs)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("MMMM d, yyyy"));
+    ASSERT_TRUE(format != nullptr);
+    AutoPtr<IDateFormat> face = IDateFormat::Probe(format);
+    ASSERT_TRUE(face != nullptr);
+    ASSERT_EQ(NOERROR, face->SetTimeZone(NewUtcTimeZone()));
+    AutoPtr<IDate> moment = NewDate(1579084200000LL);   // 2020-01-15T10:30:00Z
+    ASSERT_TRUE(moment != nullptr);
+
+    // The month: the working says which part it is, and where it was written.
+    AutoPtr<IFieldPosition> monthPosition;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(ICalendar::MONTH, IID_IFieldPosition,
+                                           (IInterface**)&monthPosition));
+    AutoPtr<IStringBuffer> buffer;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer, (IInterface**)&buffer));
+    ASSERT_EQ(NOERROR, IFormat::Probe(format)->Format(moment, buffer, monthPosition));
+
+    Integer begin = -1, end = -1;
+    ASSERT_EQ(NOERROR, monthPosition->GetBeginIndex(begin));
+    ASSERT_EQ(NOERROR, monthPosition->GetEndIndex(end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(7, end);
+
+    // The part asked about is named by the working's own number for it, so no
+    // mark of dates comes back with it - java answers null here as well, and
+    // answers a mark only when the place was made from one.
+    AutoPtr<IFormatField> attribute;
+    ASSERT_EQ(NOERROR, monthPosition->GetFieldAttribute(attribute));
+    EXPECT_TRUE(attribute == nullptr) << "a place made from a number named a mark of dates";
+    Integer field = -1;
+    ASSERT_EQ(NOERROR, monthPosition->GetField(field));
+    EXPECT_EQ(ICalendar::MONTH, field);
+
+    // The year, in the same text.
+    AutoPtr<IFieldPosition> yearPosition;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(ICalendar::YEAR, IID_IFieldPosition,
+                                           (IInterface**)&yearPosition));
+    AutoPtr<IStringBuffer> other;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer, (IInterface**)&other));
+    ASSERT_EQ(NOERROR, IFormat::Probe(format)->Format(moment, other, yearPosition));
+    ASSERT_EQ(NOERROR, yearPosition->GetBeginIndex(begin));
+    ASSERT_EQ(NOERROR, yearPosition->GetEndIndex(end));
+    EXPECT_EQ(12, begin);
+    EXPECT_EQ(16, end);
+
+    attribute = nullptr;
+    ASSERT_EQ(NOERROR, yearPosition->GetFieldAttribute(attribute));
+    EXPECT_TRUE(attribute == nullptr);
+    ASSERT_EQ(NOERROR, yearPosition->GetField(field));
+    EXPECT_EQ(ICalendar::YEAR, field);
+
+    // And what was written is what the pattern says.
+    String text;
+    ASSERT_EQ(NOERROR, other->ToString(text));
+    EXPECT_STREQ("January 15, 2020", text.string());
 }

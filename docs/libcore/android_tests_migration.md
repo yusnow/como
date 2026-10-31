@@ -5854,6 +5854,30 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.131 「这一段文字是哪一部分」：`FieldPosition` 与 `DateFormat.Field`（B171，2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/DateFormatTest.java` 里 `format(Date, StringBuffer, FieldPosition)`
+那一族。`testSimpleDateFormat` 27 → **28 例**（`testDateFormatField` 仍是 2 例，见下）。
+
+**问到的**：用 `MMMM d, yyyy` 在 UTC 写 2020-01-15T10:30Z，交给它一个按**日历字段号**造的
+`FieldPosition(ICalendar::MONTH)`，回来三件事都对（与 JDK 17 一致）：
+
+- 文字是 `January 15, 2020`；
+- 月份那一段是 0..7，年那一段是 **12..16**（`15, ` 之后的四个字符）；
+- **`GetFieldAttribute()` 答空** —— 这一点第一版用例写错了：java 对「按数字造的 `FieldPosition`」也答
+  null（只有按 `DateFormat.Field` 造的才答出一个标记），`GetField()` 才是那个数字。用例已按 java 改。
+
+**B171（记档未改）：`DateFormat.Field` 的常量与 `OfCalendarField` 够不到元数据。**
+`DateFormat::Field` 在 C++ 上有 `OfCalendarField(int)` 与十八个常量（`ERA`/`YEAR`/`MONTH`/…），
+但 `IDateFormatField.cdl` 只声明了 `GetCalendarField`，常量与 `OfCalendarField` 一条 cdl 都没有 ——
+于是一个只有元数据的调用者造不出「按标记造的 `FieldPosition`」，也就问不到另一半语义
+（`FieldPosition(DateFormat.Field.MONTH)` 回来带标记、`begin/end` 同样正确）。
+补它要动 cdl（`DateFormatClass.cdl` 那种），并且把 `DateFormat.h` 及其依赖头加进部署清单
+（它拉进 `AttributedCharacterIteratorAttribute.h` 等一串），是单独一批的体量；本批只记档。
+**另外两条对照**（JDK 17，用来记形状）：`DateFormat.Field.HOUR_OF_DAY1`/`HOUR1` 的 `getCalendarField()`
+都是 **-1**（只有从零数的那两个答 `HOUR_OF_DAY`/`HOUR`），`TIME_ZONE` 也是 **-1**，
+`ofCalendarField(-1)` 抛 `IllegalArgumentException`。
+
 ### 6.130 `MessageFormat` 的「每个位次用什么写」（2026-10-31）
 
 来源：`harmony-tests/.../java/text/MessageFormatTest.java` 的 `test_getFormats`、
@@ -7826,6 +7850,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`FieldPosition` 与 `DateFormat.Field`：`testSimpleDateFormat` 27 → 28 例，记档 B171）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3666 例**（上一次 3665，**+1**）。`MMMM d, yyyy` 在 UTC 写 2020-01-15T10:30Z、交给它按日历字段号造的 `FieldPosition(MONTH)`：文字 `January 15, 2020`、月份 0..7、年份 12..16、`GetField` 是那个字段号、`GetFieldAttribute` 答空（java 对按数字造的位置也答空 —— 第一版用例写错，已改）。**记档 B171**：`DateFormat.Field` 的十八个常量与 `OfCalendarField` 没有 cdl 暴露，按标记造的位置与`OfCalendarField(-1)` 该被拒这两件事问不到；补它要动 cdl 与部署清单，单独一批。见 §6.131。
 
 **2026-10-31（`MessageFormat` 的每个位次用什么写，`testMessageFormat` 31 → 32 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3665 例**（上一次 3664，**+1**）。迁 harmony 的 `getFormats`/`getFormatsByArgumentIndex`/`setFormatByArgumentIndex`/`setFormats` 四族（此前零覆盖）：位次数与模式一致、没给过的是空、逐位给与整段给的结果一致、超范围的位次不拒（java 收下就忘）、「给空」不等于「没给」。**全部一致，没有抓到缺陷**。见 §6.130。
 
