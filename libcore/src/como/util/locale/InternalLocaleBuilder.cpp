@@ -59,7 +59,6 @@ ECode InternalLocaleBuilder::SetLanguage(
         mLanguage = "";
     } else {
         if (!LanguageTag::IsLanguage(language)) {
-            Logger::E("InternalLocaleBuilder", "Ill-formed language: %s", language.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
         }
         mLanguage = language;
@@ -74,7 +73,6 @@ ECode InternalLocaleBuilder::SetScript(
         mScript = "";
     } else {
         if (!LanguageTag::IsScript(script)) {
-            Logger::E("InternalLocaleBuilder", "Ill-formed script: %s", script.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
         }
         mScript = script;
@@ -89,7 +87,6 @@ ECode InternalLocaleBuilder::SetRegion(
         mRegion = "";
     } else {
         if (!LanguageTag::IsRegion(region)) {
-            Logger::E("InternalLocaleBuilder", "Ill-formed region: %s", region.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
         }
         mRegion = region;
@@ -106,7 +103,6 @@ ECode InternalLocaleBuilder::SetVariant(
         String var = variant.Replace(ILanguageTag::SEP, BaseLocale::SEP);
         Integer errIdx = CheckVariants(var, BaseLocale::SEP);
         if (errIdx != -1) {
-            Logger::E("InternalLocaleBuilder", "Ill-formed variant: %s", variant.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
         }
         mVariant = var;
@@ -118,8 +114,6 @@ ECode InternalLocaleBuilder::AddUnicodeLocaleAttribute(
     /* [in] */ const String& attribute)
 {
     if (!UnicodeLocaleExtension::IsAttribute(attribute)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s",
-                  attribute.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
     if (nullptr == mUattributes) {
@@ -134,8 +128,6 @@ ECode InternalLocaleBuilder::RemoveUnicodeLocaleAttribute(
     /* [in] */ const String& attribute)
 {
     if (attribute.IsNull() || !UnicodeLocaleExtension::IsAttribute(attribute)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale attribute: %s",
-                  attribute.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
     if (nullptr != mUattributes) {
@@ -150,8 +142,6 @@ ECode InternalLocaleBuilder::SetUnicodeLocaleKeyword(
     /* [in] */ const String& type)
 {
     if (!UnicodeLocaleExtension::IsKey(key)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword key: %s",
-                  key.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -170,8 +160,6 @@ ECode InternalLocaleBuilder::SetUnicodeLocaleKeyword(
             while (!itr->IsDone()) {
                 String s = itr->Current();
                 if (!UnicodeLocaleExtension::IsTypeSubtag(s)) {
-                    Logger::E("InternalLocaleBuilder", "Ill-formed Unicode locale keyword type: %s",
-                              type.string());
                     return E_LOCALE_SYNTAX_EXCEPTION;
                 }
                 itr->Next();
@@ -192,7 +180,6 @@ ECode InternalLocaleBuilder::SetExtension(
     // validate key
     Boolean isBcpPrivateuse = LanguageTag::IsPrivateusePrefixChar(singleton);
     if (!isBcpPrivateuse && !LanguageTag::IsExtensionSingletonChar(singleton)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed extension key: %c", singleton);
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -228,7 +215,6 @@ ECode InternalLocaleBuilder::SetExtension(
                 validSubtag = LanguageTag::IsExtensionSubtag(s);
             }
             if (!validSubtag) {
-                Logger::E("InternalLocaleBuilder", "Ill-formed extension value: %s", s.string());
                 return E_LOCALE_SYNTAX_EXCEPTION;
             }
             itr->Next();
@@ -286,8 +272,6 @@ ECode InternalLocaleBuilder::SetExtensions(
             }
 
             if (parsed < start) {
-                Logger::E("InternalLocaleBuilder", "Incomplete extension \"%s\"",
-                          singleton.string());
                 return E_LOCALE_SYNTAX_EXCEPTION;
             }
 
@@ -321,8 +305,6 @@ ECode InternalLocaleBuilder::SetExtensions(
                 itr->Next();
             }
             if (parsed <= start) {
-                Logger::E("InternalLocaleBuilder",
-                          "Incomplete privateuse:", subtags.Substring(start).string());
                 return E_LOCALE_SYNTAX_EXCEPTION;
             } else {
                 sb->ToString(privateuse);
@@ -331,8 +313,6 @@ ECode InternalLocaleBuilder::SetExtensions(
     }
 
     if (!itr->IsDone()) {
-        Logger::E("InternalLocaleBuilder",
-                  "Ill-formed extension subtags:", subtags.Substring(itr->CurrentStart()).string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -467,17 +447,14 @@ ECode InternalLocaleBuilder::SetLocale(
     // LocaleExtensions always store validated/canonicalized values,
     // so no checks are necessary.
     if (language.GetLength() > 0 && !LanguageTag::IsLanguage(language)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed language:", language.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
     if (script.GetLength() > 0 && !LanguageTag::IsScript(script)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed script:", script.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
     if (region.GetLength() > 0 && !LanguageTag::IsRegion(region)) {
-        Logger::E("InternalLocaleBuilder", "Ill-formed region:", region.string());
         return E_LOCALE_SYNTAX_EXCEPTION;
     }
 
@@ -485,7 +462,6 @@ ECode InternalLocaleBuilder::SetLocale(
         variant = variant.Replace(ILanguageTag::SEP, BaseLocale::SEP);
         Integer errIdx = CheckVariants(variant, BaseLocale::SEP);
         if (errIdx != -1) {
-            Logger::E("InternalLocaleBuilder", "Ill-formed variant:", variant.string());
             return E_LOCALE_SYNTAX_EXCEPTION;
         }
     }

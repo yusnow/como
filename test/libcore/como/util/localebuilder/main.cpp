@@ -22,7 +22,11 @@
 #include <comosp.h>
 #include <gtest/gtest.h>
 
+#include <cstring>
+#include <string>
+
 using namespace como;
+using como::util::E_ILLFORMED_LOCALE_EXCEPTION;
 using como::util::CLocale;
 using como::util::CLocaleBuilder;
 using como::util::IID_ILocale;
@@ -220,4 +224,127 @@ TEST(LocaleBuilderTest, TestLargeScaleBuilds)
         EXPECT_EQ(NOERROR, locale->GetLanguage(language));
         ExpectSameString(String::Format("%c%c", 'm' + i % 13, 'n' + (i / 13) % 13), language);
     }
+}
+
+/**
+ * What a builder refuses. java's Locale.Builder answers IllformedLocaleException
+ * for a subtag that is not one, and the shapes it accepts are the ones the
+ * language tag grammar of BCP 47 has: a language is two or three letters, or
+ * four to eight; a script is four letters; a region is two letters or three
+ * digits; a variant is five to eight characters, or four that begin with a
+ * digit; and a tag has to be one.
+ *
+ * The answers here are those of JDK 17, asked of `new Locale.Builder()`.
+ */
+TEST(LocaleBuilderTest, SubtagsThatAreNotSubtagsAreRefused)
+{
+    struct Row {
+        const char* mWhat;
+        const char* mValue;
+        Boolean mAccepted;
+    };
+    static const Row ROWS[] = {
+        // Language: two or three letters, or four to eight.
+        { "language", "", true },
+        { "language", "en", true },
+        { "language", "EN", true },
+        { "language", "abc", true },
+        { "language", "abcd", true },
+        { "language", "a", false },
+        { "language", "e1", false },
+        // Script: four letters.
+        { "script", "", true },
+        { "script", "Latn", true },
+        { "script", "Lat", false },
+        { "script", "Latin1", false },
+        { "script", "1234", false },
+        // Region: two letters or three digits.
+        { "region", "", true },
+        { "region", "US", true },
+        { "region", "U", false },
+        { "region", "USA", false },
+        { "region", "12", false },
+        { "region", "1", false },
+        { "region", "ZZZ", false },
+        // Variant: five to eight characters, or four beginning with a digit.
+        { "variant", "", true },
+        { "variant", "POSIX", true },
+        { "variant", "1234", true },
+        { "variant", "POSIX!", false },
+        { "variant", "A", false },
+        { "variant", "vari", false },
+        // A whole tag.
+        { "tag", "en-US", true },
+        { "tag", "zh-Hant-TW", true },
+        { "tag", "en-US-x-foo", true },
+        { "tag", "", false },
+        { "tag", "en_US", false },
+        { "tag", "en-", false },
+    };
+
+    for (const Row& row : ROWS) {
+        AutoPtr<ILocaleBuilder> builder = NewLocaleBuilder();
+        ASSERT_TRUE(builder != nullptr);
+        SCOPED_TRACE(std::string(row.mWhat) + " \"" + row.mValue + "\"");
+
+        ECode ec = NOERROR;
+        if (0 == strcmp(row.mWhat, "language")) {
+            ec = builder->SetLanguage(String(row.mValue));
+        }
+        else if (0 == strcmp(row.mWhat, "script")) {
+            ec = builder->SetScript(String(row.mValue));
+        }
+        else if (0 == strcmp(row.mWhat, "region")) {
+            ec = builder->SetRegion(String(row.mValue));
+        }
+        else if (0 == strcmp(row.mWhat, "variant")) {
+            ec = builder->SetVariant(String(row.mValue));
+        }
+        else {
+            ec = builder->SetLanguageTag(String(row.mValue));
+        }
+
+        if (row.mAccepted) {
+            EXPECT_EQ(NOERROR, ec) << "a well formed subtag was refused";
+        }
+        else {
+            EXPECT_EQ(E_ILLFORMED_LOCALE_EXCEPTION, ec) << "an ill formed subtag was taken";
+        }
+    }
+}
+
+/**
+ * What is built out of the parts that were given, and what is left after the
+ * builder is cleared.
+ */
+TEST(LocaleBuilderTest, WhatIsBuiltOutOfThePartsAndWhatIsLeftAfterClearing)
+{
+    AutoPtr<ILocaleBuilder> builder = NewLocaleBuilder();
+    ASSERT_TRUE(builder != nullptr);
+
+    ASSERT_EQ(NOERROR, builder->SetLanguage(String("zh")));
+    ASSERT_EQ(NOERROR, builder->SetScript(String("Hans")));
+    ASSERT_EQ(NOERROR, builder->SetRegion(String("CN")));
+
+    AutoPtr<ILocale> locale;
+    ASSERT_EQ(NOERROR, builder->Build(locale));
+    ASSERT_TRUE(locale != nullptr);
+    String language, script, country;
+    ASSERT_EQ(NOERROR, locale->GetLanguage(language));
+    ASSERT_EQ(NOERROR, locale->GetScript(script));
+    ASSERT_EQ(NOERROR, locale->GetCountry(country));
+    EXPECT_STREQ("zh", language.string());
+    EXPECT_STREQ("Hans", script.string());
+    EXPECT_STREQ("CN", country.string());
+
+    // Cleared, it builds the locale with nothing in it, which is what java
+    // builds after a clear.
+    ASSERT_EQ(NOERROR, builder->Clear());
+    AutoPtr<ILocale> cleared;
+    ASSERT_EQ(NOERROR, builder->Build(cleared));
+    ASSERT_TRUE(cleared != nullptr);
+    ASSERT_EQ(NOERROR, cleared->GetLanguage(language));
+    EXPECT_STREQ("", language.string());
+    ASSERT_EQ(NOERROR, cleared->GetCountry(country));
+    EXPECT_STREQ("", country.string());
 }
