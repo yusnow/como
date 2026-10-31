@@ -106,6 +106,74 @@ interface Class
      */
     GetAvailableLocales(
         [out, callee] Array<ILocale*>* locales);
+
+    /**
+     * The part of a calendar that a mark names, and the marks java keeps for
+     * the parts of a written date - java.text.DateFormat.Field.
+     *
+     * Two of the marks for the hour of the day and the one for the time zone
+     * name no calendar field at all: what they answer is -1, as java does, and
+     * a calendar field of -1 is refused by OfCalendarField rather than answered
+     * with something that stands for nothing.
+     */
+    OfCalendarField(
+        [in] Integer calendarField,
+        [out] IDateFormatField&& field);
+
+    GetERA(
+        [out] IDateFormatField&& field);
+
+    GetYEAR(
+        [out] IDateFormatField&& field);
+
+    GetMONTH(
+        [out] IDateFormatField&& field);
+
+    GetDAY_OF_MONTH(
+        [out] IDateFormatField&& field);
+
+    GetHOUR_OF_DAY1(
+        [out] IDateFormatField&& field);
+
+    GetHOUR_OF_DAY0(
+        [out] IDateFormatField&& field);
+
+    GetMINUTE(
+        [out] IDateFormatField&& field);
+
+    GetSECOND(
+        [out] IDateFormatField&& field);
+
+    GetMILLISECOND(
+        [out] IDateFormatField&& field);
+
+    GetDAY_OF_WEEK(
+        [out] IDateFormatField&& field);
+
+    GetDAY_OF_YEAR(
+        [out] IDateFormatField&& field);
+
+    GetDAY_OF_WEEK_IN_MONTH(
+        [out] IDateFormatField&& field);
+
+    GetWEEK_OF_YEAR(
+        [out] IDateFormatField&& field);
+
+    GetWEEK_OF_MONTH(
+        [out] IDateFormatField&& field);
+
+    GetAM_PM(
+        [out] IDateFormatField&& field);
+
+    GetHOUR1(
+        [out] IDateFormatField&& field);
+
+    GetHOUR0(
+        [out] IDateFormatField&& field);
+
+    GetTIME_ZONE(
+        [out] IDateFormatField&& field);
+
 }
 
 }

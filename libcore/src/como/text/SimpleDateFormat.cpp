@@ -2165,5 +2165,139 @@ ECode SimpleDateFormat::GetAvailableLocales(
     return DateFormat::GetAvailableLocales(locales);
 }
 
+
+ECode SimpleDateFormat::OfCalendarField(
+    /* [in] */ Integer calendarField,
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    return DateFormat::Field::OfCalendarField(calendarField, field);
+}
+
+ECode SimpleDateFormat::GetERA(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetERA();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetYEAR(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetYEAR();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetMONTH(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetMONTH();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetDAY_OF_MONTH(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetDAY_OF_MONTH();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetHOUR_OF_DAY1(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetHOUR_OF_DAY1();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetHOUR_OF_DAY0(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetHOUR_OF_DAY0();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetMINUTE(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetMINUTE();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetSECOND(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetSECOND();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetMILLISECOND(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetMILLISECOND();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetDAY_OF_WEEK(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetDAY_OF_WEEK();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetDAY_OF_YEAR(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetDAY_OF_YEAR();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetDAY_OF_WEEK_IN_MONTH(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetDAY_OF_WEEK_IN_MONTH();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetWEEK_OF_YEAR(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetWEEK_OF_YEAR();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetWEEK_OF_MONTH(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetWEEK_OF_MONTH();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetAM_PM(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetAM_PM();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetHOUR1(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetHOUR1();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetHOUR0(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetHOUR0();
+    return NOERROR;
+}
+
+ECode SimpleDateFormat::GetTIME_ZONE(
+    /* [out] */ AutoPtr<IDateFormatField>& field)
+{
+    field = DateFormat::Field::GetTIME_ZONE();
+    return NOERROR;
+}
+
 }  // namespace text
 }  // namespace como

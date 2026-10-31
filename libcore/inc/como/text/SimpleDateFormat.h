@@ -167,6 +167,64 @@ protected:
     ECode GetAvailableLocales(
         /* [out, callee] */ Array<ILocale*>** locales) override;
 
+    ECode OfCalendarField(
+        /* [in] */ Integer calendarField,
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetERA(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetYEAR(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetMONTH(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetDAY_OF_MONTH(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetHOUR_OF_DAY1(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetHOUR_OF_DAY0(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetMINUTE(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetSECOND(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetMILLISECOND(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetDAY_OF_WEEK(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetDAY_OF_YEAR(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetDAY_OF_WEEK_IN_MONTH(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetWEEK_OF_YEAR(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetWEEK_OF_MONTH(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetAM_PM(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetHOUR1(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetHOUR0(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
+    ECode GetTIME_ZONE(
+        /* [out] */ AutoPtr<IDateFormatField>& field) override;
+
     ECode CloneImpl(
         /* [in] */ SimpleDateFormat* newObj);
 

@@ -1041,3 +1041,127 @@ TEST(DateFormatFieldTest, WhatIsWrittenForAPartIsToldWhichPartItIs)
     ASSERT_EQ(NOERROR, other->ToString(text));
     EXPECT_STREQ("January 15, 2020", text.string());
 }
+
+/**
+ * The marks a written date is read part by part with - java.text.DateFormat.Field
+ * - and the parts of a calendar they stand for.
+ *
+ * The answers are those of JDK 17: every mark but three names its calendar
+ * field, and the three that name none (the two hours numbered from one, and the
+ * time zone) answer -1. A calendar field names back the mark java keeps for it,
+ * and a field that names no mark is refused rather than answered with one.
+ */
+TEST(SimpleDateFormatTest, WhatEachMarkOfADateStandsFor)
+{
+    AutoPtr<ISimpleDateFormat> made = NewSimpleDateFormat(String("yyyy"));
+    ASSERT_TRUE(made != nullptr);
+    como::text::SimpleDateFormatStatic::Class* klass =
+            como::text::SimpleDateFormatStatic::Class::Probe(made.Get());
+    ASSERT_TRUE(klass != nullptr) << "the marks of a date are not served";
+
+    struct Case {
+        const char* name;
+        Integer calendar;
+    };
+    Case cases[] = {
+        { "ERA",                  ICalendar::ERA                  },
+        { "YEAR",                 ICalendar::YEAR                 },
+        { "MONTH",                ICalendar::MONTH                },
+        { "DAY_OF_MONTH",         ICalendar::DAY_OF_MONTH         },
+        { "HOUR_OF_DAY1",         -1                              },
+        { "HOUR_OF_DAY0",         ICalendar::HOUR_OF_DAY          },
+        { "MINUTE",               ICalendar::MINUTE               },
+        { "SECOND",               ICalendar::SECOND               },
+        { "MILLISECOND",          ICalendar::MILLISECOND          },
+        { "DAY_OF_WEEK",          ICalendar::DAY_OF_WEEK          },
+        { "DAY_OF_YEAR",          ICalendar::DAY_OF_YEAR          },
+        { "DAY_OF_WEEK_IN_MONTH", ICalendar::DAY_OF_WEEK_IN_MONTH },
+        { "WEEK_OF_YEAR",         ICalendar::WEEK_OF_YEAR         },
+        { "WEEK_OF_MONTH",        ICalendar::WEEK_OF_MONTH        },
+        { "AM_PM",                ICalendar::AM_PM                },
+        { "HOUR1",                -1                              },
+        { "HOUR0",                ICalendar::HOUR                 },
+        { "TIME_ZONE",            -1                              },
+    };
+
+    AutoPtr<IDateFormatField> marks[18];
+    ASSERT_EQ(NOERROR, klass->GetERA(marks[0]));
+    ASSERT_EQ(NOERROR, klass->GetYEAR(marks[1]));
+    ASSERT_EQ(NOERROR, klass->GetMONTH(marks[2]));
+    ASSERT_EQ(NOERROR, klass->GetDAY_OF_MONTH(marks[3]));
+    ASSERT_EQ(NOERROR, klass->GetHOUR_OF_DAY1(marks[4]));
+    ASSERT_EQ(NOERROR, klass->GetHOUR_OF_DAY0(marks[5]));
+    ASSERT_EQ(NOERROR, klass->GetMINUTE(marks[6]));
+    ASSERT_EQ(NOERROR, klass->GetSECOND(marks[7]));
+    ASSERT_EQ(NOERROR, klass->GetMILLISECOND(marks[8]));
+    ASSERT_EQ(NOERROR, klass->GetDAY_OF_WEEK(marks[9]));
+    ASSERT_EQ(NOERROR, klass->GetDAY_OF_YEAR(marks[10]));
+    ASSERT_EQ(NOERROR, klass->GetDAY_OF_WEEK_IN_MONTH(marks[11]));
+    ASSERT_EQ(NOERROR, klass->GetWEEK_OF_YEAR(marks[12]));
+    ASSERT_EQ(NOERROR, klass->GetWEEK_OF_MONTH(marks[13]));
+    ASSERT_EQ(NOERROR, klass->GetAM_PM(marks[14]));
+    ASSERT_EQ(NOERROR, klass->GetHOUR1(marks[15]));
+    ASSERT_EQ(NOERROR, klass->GetHOUR0(marks[16]));
+    ASSERT_EQ(NOERROR, klass->GetTIME_ZONE(marks[17]));
+
+    for (Integer i = 0;  i < 18;  i++) {
+        SCOPED_TRACE(cases[i].name);
+        ASSERT_TRUE(marks[i] != nullptr);
+        Integer calendar = 1 - 2;
+        ASSERT_EQ(NOERROR, marks[i]->GetCalendarField(calendar));
+        EXPECT_EQ(cases[i].calendar, calendar);
+    }
+
+    // The part of a calendar names back the mark java keeps for it.
+    AutoPtr<IDateFormatField> byMonth;
+    ASSERT_EQ(NOERROR, klass->OfCalendarField(ICalendar::MONTH, byMonth));
+    ASSERT_TRUE(byMonth != nullptr);
+    Integer byMonthField = 1 - 2;
+    ASSERT_EQ(NOERROR, byMonth->GetCalendarField(byMonthField));
+    EXPECT_EQ(ICalendar::MONTH, byMonthField);
+
+    AutoPtr<IDateFormatField> byHour;
+    ASSERT_EQ(NOERROR, klass->OfCalendarField(ICalendar::HOUR_OF_DAY, byHour));
+    ASSERT_TRUE(byHour != nullptr);
+    Integer byHourField = 1 - 2;
+    ASSERT_EQ(NOERROR, byHour->GetCalendarField(byHourField));
+    EXPECT_EQ(ICalendar::HOUR_OF_DAY, byHourField);
+
+    // What no mark stands for is refused, as java refuses it.
+    AutoPtr<IDateFormatField> none;
+    EXPECT_TRUE(FAILED(klass->OfCalendarField(-1, none)))
+            << "a calendar field of -1 was answered with a mark";
+    EXPECT_TRUE(FAILED(klass->OfCalendarField(ICalendar::ZONE_OFFSET, none)))
+            << "a zone offset was answered with a mark";
+
+    // And a place made from a mark comes back with the mark on it, which is the
+    // other half of what a place made from a number answers.
+    AutoPtr<IFieldPosition> position;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(IFormatField::Probe(marks[2]),
+            IID_IFieldPosition, (IInterface**)&position));
+    ASSERT_TRUE(position != nullptr);
+
+    AutoPtr<ISimpleDateFormat> written = NewSimpleDateFormat(String("MMMM d, yyyy"));
+    ASSERT_TRUE(written != nullptr);
+    AutoPtr<IDateFormat> face = IDateFormat::Probe(written);
+    ASSERT_TRUE(face != nullptr);
+    ASSERT_EQ(NOERROR, face->SetTimeZone(NewUtcTimeZone()));
+    AutoPtr<IStringBuffer> buffer;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer, (IInterface**)&buffer));
+    ASSERT_EQ(NOERROR, IFormat::Probe(written)->Format(NewDate(1579084200000LL), buffer, position));
+
+    Integer begin = -1, end = -1;
+    ASSERT_EQ(NOERROR, position->GetBeginIndex(begin));
+    ASSERT_EQ(NOERROR, position->GetEndIndex(end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(7, end);
+
+    AutoPtr<IFormatField> attribute;
+    ASSERT_EQ(NOERROR, position->GetFieldAttribute(attribute));
+    ASSERT_TRUE(attribute != nullptr) << "a place made from a mark came back without one";
+    AutoPtr<IDateFormatField> monthMark = IDateFormatField::Probe(attribute);
+    ASSERT_TRUE(monthMark != nullptr);
+    Integer calendar = 1 - 2;
+    ASSERT_EQ(NOERROR, monthMark->GetCalendarField(calendar));
+    EXPECT_EQ(ICalendar::MONTH, calendar);
+}

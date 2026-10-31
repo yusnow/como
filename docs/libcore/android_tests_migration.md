@@ -5854,6 +5854,30 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.132 `DateFormat.Field` 的十八个标记补进接口，`OfCalendarField` 的拒绝（B171 结案、B172，2026-10-31）
+
+上一批记档的 B171（标记够不到）这一批结掉，并且顺带抓到一个**该拒没拒**（B172）。
+`testSimpleDateFormat` 28 → **29 例**。
+
+**加的**：`SimpleDateFormatClass.cdl` 里那个 `Class` 接口再添十九个方法 —— `OfCalendarField(Integer, …)`
+与十八个常量（`GetERA`/`GetYEAR`/…/`GetTIME_ZONE`，各答一个 `IDateFormatField`）。**没有新开一个
+`DateFormatStatic::Class`**：一个类上两个 `Class` 名字分不开（`ChoiceFormat` 那一批已经踩过），所以
+`DateFormat` 的静态与 `SimpleDateFormat` 的静态放在同一个 `Class` 里，由 `CSimpleDateFormat` 服务。
+
+**B172（已修）：`OfCalendarField` 答出一个空标记。** 映射表按 `ICalendar::FIELD_COUNT` 开，只有「有标记的
+那几格」被填上；`OfCalendarField(ZONE_OFFSET)` 落在空格上，本库**答 NOERROR + 空标记**，而 java 抛
+`IllegalArgumentException`（「Unknown Calendar constant 15」）。改成空格也拒（`calendarField` 越界或该格为空
+都答 `E_ILLEGAL_ARGUMENT_EXCEPTION`），并去掉那一行 `Logger::E`（调用者的错由返回值答，不该按 ERROR 记）。
+
+**判据**（`WhatEachMarkOfADateStandsFor`，二十九条断言）：
+
+- 十八个标记逐条对照 JDK 17 的 `getCalendarField()`：`HOUR_OF_DAY1`/`HOUR1`/`TIME_ZONE` 答 **-1**，其余答各自的
+  日历字段；
+- `OfCalendarField(HOUR_OF_DAY)` 的标记其 `GetCalendarField` 也是 `HOUR_OF_DAY`（即从零数的那一个）；
+- `OfCalendarField(-1)` 与 `OfCalendarField(ZONE_OFFSET)` **都被拒**（改前 `-1` 已拒、`ZONE_OFFSET` 答空标记）；
+- 按**标记**造的 `FieldPosition` 走一遍 `MMMM d, yyyy`：`begin/end` 是 0..7、`GetFieldAttribute` **非空**、
+  它的 `GetCalendarField` 是 `MONTH` —— 这是上一批只能记档的那一半。
+
 ### 6.131 「这一段文字是哪一部分」：`FieldPosition` 与 `DateFormat.Field`（B171，2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/DateFormatTest.java` 里 `format(Date, StringBuffer, FieldPosition)`
@@ -7850,6 +7874,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`DateFormat.Field` 的十八个标记进接口（B171 结案）、`OfCalendarField` 的空标记（B172）；`testSimpleDateFormat` 28 → 29 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3667 例**（上一次 3666，**+1**）；aubsan 树 `testSimpleDateFormat` **29/29**、`testDateFormatField` 2/2，零 sanitizer 报告。标记与 `OfCalendarField` 添进 `SimpleDateFormatClass` 的那个 `Class`（不开第二个 `Class`，避开同名的坑）；顺带修 **B172**：`OfCalendarField(ZONE_OFFSET)` 原来答 NOERROR + 空标记，java 抛 IAE —— 改成越界与空格都拒，并去掉那一行 `Logger::E`。按标记造的 `FieldPosition` 现在也能问到了（回来带标记、0..7、`MONTH`）。见 §6.132。
 
 **2026-10-31（`FieldPosition` 与 `DateFormat.Field`：`testSimpleDateFormat` 27 → 28 例，记档 B171）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3666 例**（上一次 3665，**+1**）。`MMMM d, yyyy` 在 UTC 写 2020-01-15T10:30Z、交给它按日历字段号造的 `FieldPosition(MONTH)`：文字 `January 15, 2020`、月份 0..7、年份 12..16、`GetField` 是那个字段号、`GetFieldAttribute` 答空（java 对按数字造的位置也答空 —— 第一版用例写错，已改）。**记档 B171**：`DateFormat.Field` 的十八个常量与 `OfCalendarField` 没有 cdl 暴露，按标记造的位置与`OfCalendarField(-1)` 该被拒这两件事问不到；补它要动 cdl 与部署清单，单独一批。见 §6.131。
 

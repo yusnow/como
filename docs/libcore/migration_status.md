@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 157 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 186 |
-| 用例（`TEST(…)` 计数） | 2730 |
+| 用例（`TEST(…)` 计数） | 2731 |
 | 与 Android 测试类对得上号的 | 136 |
 
-最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3666 例**。
+最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3667 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -65,7 +65,7 @@
 | harmony | IntegerTest | 51 | `test/libcore/como/core/integer` | 31 |
 | harmony | LinkedListTest | 49 | `test/libcore/como/util/linkedlist` | 65 |
 | jsr166 | ArrayBlockingQueueTest | 49 | `test/libcore/como/util/concurrent/arrayblockingqueue` | 12 |
-| harmony | SimpleDateFormatTest | 48 | `test/libcore/como/text/simpledateformat` | 27 |
+| harmony | SimpleDateFormatTest | 48 | `test/libcore/como/text/simpledateformat` | 28 |
 | harmony | PriorityQueueTest | 46 | `test/libcore/como/util/priorityqueue` | 17 |
 | jsr166 | LinkedListTest | 46 | `test/libcore/como/util/linkedlist` | 65 |
 | harmony | BigIntegerConstructorsTest | 45 | `test/libcore/como/math/biginteger` | 13 |

@@ -386,8 +386,12 @@ ECode DateFormat::Field::OfCalendarField(
     /* [in] */ Integer calendarField,
     /* [out] */ AutoPtr<IDateFormatField>& field)
 {
-    if (calendarField < 0 || calendarField >= sCalendarToFieldMapping.GetLength()) {
-        Logger::E("DateFormat::Field", "Unknown Calendar constant %d", calendarField);
+    // A part of a calendar that no mark stands for is refused, the way java
+    // refuses it, rather than answered with nothing: the array has a place for
+    // every part a calendar has, and only some of them are filled.
+    if ((calendarField < 0) ||
+            (calendarField >= sCalendarToFieldMapping.GetLength()) ||
+            (sCalendarToFieldMapping[calendarField] == nullptr)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     field = sCalendarToFieldMapping[calendarField];
