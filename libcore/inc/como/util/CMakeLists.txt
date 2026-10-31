@@ -38,6 +38,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/TimeZoneFactory.h 
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/BoxedDataTypeUtils.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Observable.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Objects.h ${INC_DIR}/como/util)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Currency.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/UUIDFactory.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarSystemFactory.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarUtils.h ${INC_DIR}/como/util/calendar)

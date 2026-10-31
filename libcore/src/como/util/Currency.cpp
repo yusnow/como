@@ -59,6 +59,29 @@ AutoPtr<IConcurrentMap> Currency::GetInstances()
 
 COMO_INTERFACE_IMPL_2(Currency, SyncObject, ICurrency, ISerializable);
 
+namespace {
+
+/*
+ * A currency code is three upper case letters and nothing else - java refuses
+ * anything that is not that shape before it even looks the code up.
+ */
+Boolean IsCurrencyCode(
+    /* [in] */ const String& code)
+{
+    if (code.IsNull() || code.GetLength() != 3) {
+        return false;
+    }
+    for (Integer i = 0;  i < 3;  i++) {
+        Char c = code.GetChar(i);
+        if (c < U'A' || c > U'Z') {
+            return false;
+        }
+    }
+    return ICU::IsKnownCurrency(code);
+}
+
+} // anonymous namespace
+
 ECode Currency::Constructor(
     /* [in] */ const String& currencyCode)
 {
@@ -69,6 +92,16 @@ ECode Currency::Constructor(
 AutoPtr<ICurrency> Currency::GetInstance(
     /* [in] */ const String& currencyCode)
 {
+    // java answers a currency only for a code that is one: three upper case
+    // letters naming a currency of the ISO 4217 table, with "XXX" - the code
+    // for "no currency" - among them. Anything else is answered with no
+    // currency rather than with a currency named after the caller's mistake,
+    // which is what the old code did (and ICU then answered nothing for it,
+    // one call later).
+    if (!IsCurrencyCode(currencyCode)) {
+        return nullptr;
+    }
+
     IMap* instances = IMap::Probe(GetInstances());
 
     AutoPtr<IInterface> v;
@@ -87,6 +120,10 @@ AutoPtr<ICurrency> Currency::GetInstance(
 AutoPtr<ICurrency> Currency::GetInstance(
     /* [in] */ ILocale* locale)
 {
+    if (nullptr == locale) {
+        return nullptr;
+    }
+
     String variant;
     String country;
     locale->GetCountry(country);
@@ -98,14 +135,14 @@ AutoPtr<ICurrency> Currency::GetInstance(
 
     String currencyCode = ICU::GetCurrencyCode(country);
     if (currencyCode.IsNull()) {
-        // The ICU resource data (icudt*.dat) may be unavailable in some embedded
-        // environments (e.g. ark_js_vm on a plain Linux host). Callers such as
-        // DecimalFormatSymbols::Initialize already handle a null currency by
-        // falling back to the generic defaults (XXX / the currency placeholder),
-        // so degrade gracefully instead of aborting the process.
-        Logger::E("Currency",
-                  "Cannot resolve currency for country: %s (ICU currency data unavailable?)",
-                  country.IsNull() ? "(null)" : country.string());
+        // A country with no currency of its own (Antarctica, for one) is
+        // answered with no currency, which is what java answers for it as
+        // well; a country whose code is not one at all is answered the same
+        // way here rather than with IllegalArgumentException, because this
+        // call has no way of saying which of the two it was. The ICU resource
+        // data (icudt*.dat) may also be missing in an embedded environment, and
+        // callers handle a null currency already - degrading here is the same
+        // answer as above rather than a reason to abort.
         return nullptr;
     }
     if (currencyCode.Equals("XXX")) {
@@ -149,7 +186,6 @@ ECode Currency::GetSymbol(
     /* [out] */ String& symbol)
 {
     if (nullptr == locale) {
-        Logger::E("Currency", "locale == null");
         return E_NULL_POINTER_EXCEPTION;
     }
 
@@ -207,6 +243,11 @@ ECode Currency::GetDisplayName(
     /* [in] */ ILocale* locale,
     /* [out] */ String& displayName)
 {
+    // java answers NullPointerException for a locale that is not there, and
+    // ICU would read it as "no locale at all" and answer the default one.
+    if (nullptr == locale) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     displayName = ICU::GetCurrencyDisplayName(locale, mCurrencyCode);
     return NOERROR;
 }

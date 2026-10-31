@@ -35,6 +35,7 @@
 #include "libcore/icu/UStringEnumeration.h"
 #include <coredef.h>
 #include <memory>
+#include <mutex>
 #include <unicode/brkiter.h>
 #include <unicode/calendar.h>
 #include <unicode/decimfmt.h>
@@ -908,6 +909,47 @@ Integer ICU::GetCurrencyFractionDigits(
     ::icu::UnicodeString icuCurrencyCode(currencyCode.string(), currencyCode.GetByteLength());
     UErrorCode status = U_ZERO_ERROR;
     return ucurr_getDefaultFractionDigits(icuCurrencyCode.getTerminatedBuffer(), &status);
+}
+
+namespace {
+
+/**
+ * The codes of the ISO 4217 table, read once. What the table holds is what a
+ * code has to be to name a currency; asking ICU about one code at a time
+ * answers a default for anything of the right shape.
+ */
+std::mutex sCurrencyCodesLock;
+Array<String> sCurrencyCodes;
+
+Array<String> CurrencyCodes()
+{
+    std::lock_guard<std::mutex> held(sCurrencyCodesLock);
+    if (sCurrencyCodes.IsNull()) {
+        sCurrencyCodes = ICU::GetAvailableCurrencyCodes();
+    }
+    return sCurrencyCodes;
+}
+
+} // anonymous namespace
+
+Boolean ICU::IsKnownCurrency(
+    /* [in] */ const String& currencyCode)
+{
+    if (currencyCode.IsNull() || currencyCode.GetLength() != 3) {
+        return false;
+    }
+    if (currencyCode.Equals("XXX")) {
+        // The code for "no currency": java answers it, ICU's table does not
+        // have it.
+        return true;
+    }
+    Array<String> codes = CurrencyCodes();
+    for (Integer i = 0;  i < codes.GetLength();  i++) {
+        if (codes[i].Equals(currencyCode)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 Integer ICU::GetCurrencyNumericCode(

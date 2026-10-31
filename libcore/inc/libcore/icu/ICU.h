@@ -69,6 +69,14 @@ public:
     static Integer GetCurrencyFractionDigits(
         /* [in] */ const String& currencyCode);
 
+    /**
+     * Whether the code names a currency of the ISO 4217 table. "XXX", the code
+     * for "no currency", is one of them for java even though ICU's table does
+     * not list it, and is answered as one here.
+     */
+    static Boolean IsKnownCurrency(
+        /* [in] */ const String& currencyCode);
+
     static Integer GetCurrencyNumericCode(
         /* [in] */ const String& currencyCode);
 
