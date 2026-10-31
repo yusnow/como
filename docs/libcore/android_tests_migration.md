@@ -5854,6 +5854,40 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.122 `ToLowerCase` 的 130 秒：一个字符造一个 String（B166 结案，2026-10-31）
+
+来源：aubsan 树的全套里 `test/bug_hunting/libcoreargs` 的三处 `did not answer at all` ——
+`IClass::ForName`、`IClass::GetPrimitiveClass`、`ILocaleBuilder::SetLanguageTag`，输入都是 720000 个字符的文本。
+
+**根因不在那三个方法里。** `String::ToLowerCase`/`ToUpperCase` 用 `AppendOneChar` 逐字符攒结果，
+而 `AppendOneChar` 每次 `String::FromBytes`（新分配一个 1 字符的 String）再 `+=`；release 里这只是一份常数
+（720000 字符 27 ms），aubsan 里同样一条路径要 **130484 ms** —— 于是那三个方法看起来「不答」。
+`Class::FindPrimitiveKind` 又对**整个名字**做一次 `ToLowerCase()`，`ForName`/`GetPrimitiveClass` 就继承了这份代价。
+
+**改法**：两个转换函数改成「一个 buffer 攒完再建一次 `String`」（`std::vector<Char>` + `String(Array<Char>)`），
+特殊大小写（`ß` → `ss` 那类）往同一个 buffer 里追加，`changed` 的判断与「没变就返回自己」的语义不变，删掉 `AppendOneChar`。
+`FindPrimitiveKind` 另加长度短路：内建类型名最长是 `boolean` 七个字符，长于八个的名字不可能是其中之一，
+不必先造一份小写副本。
+
+**判据（改前 → 改后，aubsan 树）**：
+
+| 调用（720000 字符） | 改前 | 改后 |
+|---|---|---|
+| `String::ToLowerCase` | 130484 ms | **58 ms** |
+| `IClass::ForName` | 130484 ms | **76 ms** |
+| `IClass::GetPrimitiveClass` | 127647 ms | **0 ms** |
+| `ILocaleBuilder::SetLanguageTag` | （被拖住） | 102 ms |
+
+`test/bug_hunting/libcoreargs` 在 aubsan 树下**由红转绿**（1 test passed，无 FAULT 行）。
+
+**语义没有动**：`testCString` 的 `WhatJavaAnswersOfEachCaseThatIsNotOneCharToOneChar`（特殊大小写表）、
+`WhatJavaAnswersOfASigmaAtTheEndOfAWord`（词尾 sigma）、含 NUL 的文本那一族照旧全绿；另加
+`ATextOfAHundredThousandCharactersIsMadeLowerAndUpperWhole`（100000 字符：不变的一个字都不改、两端与逐位都对），
+`testCString` 20 → **21 例**。
+
+**这一条留下的教训**：`String` 的逐字符 `+=` 在 release 里便宜到看不出来，只有 sanitizer 的常数把它放大成「不答」；
+写核心字符串操作时按「一个 buffer 攒完再建一次」的方式写，别让每一次追加都造一个 String。
+
 ### 6.121 `Thread` 的五个静态成员：把接口补上，并让失败有人接着（2026-10-31）
 
 来源：`harmony-tests/.../java/lang/ThreadTest.java` 的 `test_holdsLock`、`test_activeCount`、

@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2709 |
+| 用例（`TEST(…)` 计数） | 2710 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3645 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3646 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -100,7 +100,7 @@
 | harmony | FieldTest | 31 | `test/libcore/como/core/field` | 5 |
 | harmony | HashMapTest | 31 | `test/libcore/como/util/hashmap` | 32 |
 | harmony | CharsetEncoderTest | 29 | `test/libcore/como/io/charset/coder` | 8 |
-| harmony | StringTest | 29 | `test/libcore/como/core/stringutils`, `test/libcore/como/core/string` | 35 |
+| harmony | StringTest | 29 | `test/libcore/como/core/stringutils`, `test/libcore/como/core/string` | 36 |
 | harmony | ShortTest | 28 | `test/libcore/como/core/short` | 20 |
 | harmony | LocaleTest | 27 | `test/libcore/como/util/locale` | 21 |
 | harmony | MessageFormatTest | 27 | `test/libcore/como/text/messageformat` | 31 |
