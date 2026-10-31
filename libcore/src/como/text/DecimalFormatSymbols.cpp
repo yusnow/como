@@ -269,7 +269,15 @@ ECode DecimalFormatSymbols::GetInternationalCurrencySymbol(
 ECode DecimalFormatSymbols::SetInternationalCurrencySymbol(
     /* [in] */ const String& currency)
 {
+    // java's setInternationalCurrencySymbol names the currency a code stands
+    // for, and leaves none behind when the code stands for none: what the code
+    // says and which currency it is are two things, and both are asked of this
+    // object afterwards.
     mIntlCurrencySymbol = currency;
+    mCurrency = Currency::GetInstance(currency);
+    if (nullptr != mCurrency) {
+        mCurrency->GetSymbol(mLocale, mCurrencySymbol);
+    }
     return NOERROR;
 }
 

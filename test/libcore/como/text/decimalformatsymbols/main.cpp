@@ -22,6 +22,7 @@
 #include "como.core.ICloneable.h"
 #include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.IDecimalFormatSymbols.h"
+#include "como.util.ICurrency.h"
 #include "como.util.CLocale.h"
 #include "como.util.ILocale.h"
 #include <comosp.h>
@@ -35,6 +36,7 @@ using como::text::IDecimalFormatSymbols;
 using como::text::IID_IDecimalFormatSymbols;
 using como::util::CLocale;
 using como::util::IID_ILocale;
+using como::util::ICurrency;
 using como::util::ILocale;
 
 static AutoPtr<ILocale> NewLocale(
@@ -256,4 +258,59 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * The international currency symbol of java's DecimalFormatSymbols names a
+ * currency: setting it to a code that stands for one sets that currency and its
+ * symbol, and setting it to a code that stands for none leaves no currency
+ * behind. jsr166/harmony ask this of setInternationalCurrencySymbol.
+ */
+TEST(DecimalFormatSymbolsTest, TheInternationalCurrencySymbolNamesTheCurrency)
+{
+    AutoPtr<IDecimalFormatSymbols> symbols = NewSymbols(NewLocale("en", "US"));
+    ASSERT_TRUE(symbols != nullptr);
+
+    // The place's own currency to begin with.
+    String iso;
+    ASSERT_EQ(NOERROR, symbols->GetInternationalCurrencySymbol(iso));
+    EXPECT_STREQ("USD", iso.string());
+    AutoPtr<ICurrency> currency;
+    ASSERT_EQ(NOERROR, symbols->GetCurrency(currency));
+    ASSERT_TRUE(currency != nullptr);
+    String code;
+    ASSERT_EQ(NOERROR, currency->GetCurrencyCode(code));
+    EXPECT_STREQ("USD", code.string());
+
+    // Another code that stands for a currency: that currency, and its symbol.
+    ASSERT_EQ(NOERROR, symbols->SetInternationalCurrencySymbol(String("EUR")));
+    ASSERT_EQ(NOERROR, symbols->GetInternationalCurrencySymbol(iso));
+    EXPECT_STREQ("EUR", iso.string());
+    ASSERT_EQ(NOERROR, symbols->GetCurrency(currency));
+    ASSERT_TRUE(currency != nullptr) << "a code that names a currency left none";
+    ASSERT_EQ(NOERROR, currency->GetCurrencyCode(code));
+    EXPECT_STREQ("EUR", code.string());
+    String symbol;
+    ASSERT_EQ(NOERROR, symbols->GetCurrencySymbol(symbol));
+    EXPECT_TRUE(std::string("\xe2\x82\xac") == symbol.string()
+                || std::string("EUR") == symbol.string()) << symbol.string();
+
+    // A code that stands for no currency leaves none behind, and the code it
+    // was given is still what it answers as its international symbol.
+    ASSERT_EQ(NOERROR, symbols->SetInternationalCurrencySymbol(String("XYZ")));
+    ASSERT_EQ(NOERROR, symbols->GetInternationalCurrencySymbol(iso));
+    EXPECT_STREQ("XYZ", iso.string());
+    ASSERT_EQ(NOERROR, symbols->GetCurrency(currency));
+    EXPECT_TRUE(currency == nullptr) << "a code that names no currency kept one";
+
+    // A text that is not even a code is answered the same way.
+    ASSERT_EQ(NOERROR, symbols->SetInternationalCurrencySymbol(String("bogus")));
+    ASSERT_EQ(NOERROR, symbols->GetInternationalCurrencySymbol(iso));
+    EXPECT_STREQ("bogus", iso.string());
+    ASSERT_EQ(NOERROR, symbols->GetCurrency(currency));
+    EXPECT_TRUE(currency == nullptr);
+
+    // And a currency that is not there is refused, the way java refuses it.
+    AutoPtr<ICurrency> none;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, symbols->SetCurrency(nullptr));
 }
