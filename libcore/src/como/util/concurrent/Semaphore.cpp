@@ -59,21 +59,30 @@ ECode Semaphore::Constructor(
 
 Boolean Semaphore::CanTake(
     /* [in] */ Integer permits,
-    /* [in] */ Long ticket)
+    /* [in] */ Long ticket,
+    /* [in] */ Boolean barging)
 {
     if (mPermits < permits) {
         return false;
     }
-    if (mFair) {
+    if (mFair && !barging) {
         return mServing == ticket;
     }
     return true;
+}
+
+void Semaphore::SkipDepartedTickets()
+{
+    while (mDeparted.erase(mServing) > 0) {
+        mServing++;
+    }
 }
 
 ECode Semaphore::Take(
     /* [in] */ Integer permits,
     /* [in] */ Boolean interruptible,
     /* [in] */ Long nanos,
+    /* [in] */ Boolean barging,
     /* [out] */ Long& remaining,
     /* [out] */ Boolean& taken)
 {
@@ -124,11 +133,15 @@ ECode Semaphore::Take(
         guard.lock();
     }
 
-    Long ticket = mFair ? mNextTicket++ : 0;
+    // A call that goes round the queue of a fair semaphore takes no turn in
+    // it, and must not move the turn on either: the thread that waits keeps
+    // the turn it was given.
+    Boolean reserving = mFair && !barging;
+    Long ticket = reserving ? mNextTicket++ : 0;
     mQueued++;
 
     Boolean interrupted = false;
-    while (!CanTake(permits, ticket)) {
+    while (!CanTake(permits, ticket, barging)) {
         if (once) {
             break;
         }
@@ -157,7 +170,7 @@ ECode Semaphore::Take(
                 if (!timed || until < deadline) {
                     continue;
                 }
-                if (!CanTake(permits, ticket)) {
+                if (!CanTake(permits, ticket, barging)) {
                     break;
                 }
             }
@@ -167,13 +180,19 @@ ECode Semaphore::Take(
         }
     }
 
-    Boolean got = CanTake(permits, ticket);
+    Boolean got = CanTake(permits, ticket, barging);
 
-    // Whose turn it is moves on past this thread whether it took a permit or
-    // not: a thread that gives up must not leave a fair semaphore waiting for
-    // a turn that will never come.
-    if (mFair && mServing <= ticket) {
-        mServing = ticket + 1;
+    // Leaving the queue moves the turn on when it was this thread's turn, and
+    // otherwise only marks this thread's ticket as one to be skipped: a thread
+    // that gives up must neither keep a turn for itself nor take the turn of
+    // the thread in front of it.
+    if (reserving) {
+        if (mServing == ticket) {
+            mServing = ticket + 1;
+            SkipDepartedTickets();
+        } else if (mServing < ticket) {
+            mDeparted.insert(ticket);
+        }
     }
     mQueued--;
 
@@ -206,7 +225,7 @@ ECode Semaphore::Acquire()
 {
     Boolean taken = false;
     Long remaining = 0;
-    return Take(1, false, -1, remaining, taken);
+    return Take(1, false, -1, false, remaining, taken);
 }
 
 ECode Semaphore::Acquire(
@@ -214,14 +233,14 @@ ECode Semaphore::Acquire(
 {
     Boolean taken = false;
     Long remaining = 0;
-    return Take(permits, false, -1, remaining, taken);
+    return Take(permits, false, -1, false, remaining, taken);
 }
 
 ECode Semaphore::AcquireInterruptibly()
 {
     Boolean taken = false;
     Long remaining = 0;
-    return Take(1, true, -1, remaining, taken);
+    return Take(1, true, -1, false, remaining, taken);
 }
 
 ECode Semaphore::AcquireInterruptibly(
@@ -229,7 +248,7 @@ ECode Semaphore::AcquireInterruptibly(
 {
     Boolean taken = false;
     Long remaining = 0;
-    return Take(permits, true, -1, remaining, taken);
+    return Take(permits, true, -1, false, remaining, taken);
 }
 
 ECode Semaphore::TryAcquire(
@@ -237,7 +256,7 @@ ECode Semaphore::TryAcquire(
 {
     Boolean got = false;
     Long remaining = 0;
-    ECode ec = Take(1, false, 0, remaining, got);
+    ECode ec = Take(1, false, 0, true, remaining, got);
     if (nullptr != taken) {
         *taken = got;
     }
@@ -253,7 +272,7 @@ ECode Semaphore::TryAcquire(
     }
     Boolean got = false;
     Long remaining = 0;
-    ECode ec = Take(permits, false, 0, remaining, got);
+    ECode ec = Take(permits, false, 0, true, remaining, got);
     if (nullptr != taken) {
         *taken = got;
     }
@@ -276,7 +295,7 @@ ECode Semaphore::TryAcquire(
     // there and then, which is what java.util.concurrent.Semaphore does.
     Boolean got = false;
     Long remaining = 0;
-    ECode ec = Take(1, true, nanos > 0 ? nanos : 0, remaining, got);
+    ECode ec = Take(1, true, nanos > 0 ? nanos : 0, false, remaining, got);
     if (nullptr != taken) {
         *taken = got;
     }
@@ -302,7 +321,7 @@ ECode Semaphore::TryAcquire(
     // As above: a time that is not positive is asked once, there and then.
     Boolean got = false;
     Long remaining = 0;
-    ECode ec = Take(permits, true, nanos > 0 ? nanos : 0, remaining, got);
+    ECode ec = Take(permits, true, nanos > 0 ? nanos : 0, false, remaining, got);
     if (nullptr != taken) {
         *taken = got;
     }

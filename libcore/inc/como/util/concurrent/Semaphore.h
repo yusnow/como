@@ -22,6 +22,7 @@
 #include "como.util.concurrent.ITimeUnit.h"
 
 #include <condition_variable>
+#include <set>
 #include <mutex>
 
 using como::core::SyncObject;
@@ -119,22 +120,35 @@ private:
      * nanos nanoseconds (a negative nanos waits for ever), and letting an
      * interrupt end the wait when interruptible. Answers through taken whether
      * they were taken and through remaining how much of the time was left.
+     *
+     * barging says that the call does not take a place in the queue of a fair
+     * semaphore: java's untimed tryAcquire is documented not to honour
+     * fairness, and it is the only thing that goes round the queue here.
      */
     ECode Take(
         /* [in] */ Integer permits,
         /* [in] */ Boolean interruptible,
         /* [in] */ Long nanos,
+        /* [in] */ Boolean barging,
         /* [out] */ Long& remaining,
         /* [out] */ Boolean& taken);
 
     /**
      * Answers whether the thread that waits on ticket may take permits of them
-     * now: that many are going, and, when this semaphore is fair, that
-     * thread's turn has come.
+     * now: that many are going, and, when this semaphore is fair and the call
+     * took a place in its queue, that thread's turn has come.
      */
     Boolean CanTake(
         /* [in] */ Integer permits,
-        /* [in] */ Long ticket);
+        /* [in] */ Long ticket,
+        /* [in] */ Boolean barging);
+
+    /**
+     * Moves the turn on past the tickets of the threads that have left the
+     * queue without being served, so that a turn is never kept for a thread
+     * that is not there. Called with mMutex held.
+     */
+    void SkipDepartedTickets();
 
     /** A mutex that can be waited for with a deadline, which asking for
      * a permit for no longer than a stretch of time needs. */
@@ -153,6 +167,15 @@ private:
 
     /** Whose turn it is to take from a fair semaphore. */
     Long mServing;
+
+    /**
+     * The tickets of the threads that left the queue before their turn came.
+     * A fair semaphore hands its turns out in the order the tickets were
+     * taken, and a theorem that leaves has to be skipped when the turn comes
+     * to where it would have been served - otherwise the turn is kept for a
+     * thread that has gone and every thread behind it waits for ever.
+     */
+    std::set<Long> mDeparted;
 
     /** How many threads are waiting for a permit. */
     Integer mQueued;

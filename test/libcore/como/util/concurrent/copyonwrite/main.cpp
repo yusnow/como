@@ -1816,3 +1816,163 @@ TEST(CopyOnWriteTest, OnlyOneOfManyThreadsAskingForTheSameThingIsToldItWentIn)
     EXPECT_EQ(1, size);
 }
 
+namespace {
+
+/** Puts a batch of the numbers in a list, as a collection to be added. */
+AutoPtr<IList> Batch(const std::initializer_list<Integer>& numbers)
+{
+    AutoPtr<IList> batch;
+    CArrayList::New(IID_IList, (IInterface**)&batch);
+    for (Integer number : numbers) {
+        batch->Add(NewNumber(number));
+    }
+    return batch;
+}
+
+/** What a list holds, as numbers in the order they stand in it. */
+std::string NumbersIn(ICopyOnWriteArrayList* list)
+{
+    Integer size = -1;
+    if (FAILED(list->GetSize(size))) {
+        return "<none>";
+    }
+    std::string out;
+    for (Integer i = 0;  i < size;  i++) {
+        AutoPtr<IInterface> element;
+        if (FAILED(list->Get(i, element)) || nullptr == element) {
+            out += "?";
+            continue;
+        }
+        Integer value = -1;
+        if (FAILED(IInteger::Probe(element)->GetValue(value))) {
+            out += "?";
+            continue;
+        }
+        out += std::to_string(value);
+    }
+    return out;
+}
+
+/**
+ * Asks a list to hold a whole batch only for what is not there, as often as it
+ * is told to, and counts how many of the batch were taken each time.
+ */
+class BatchPutter
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        AutoPtr<IList> batch = Batch({ 1 });
+        for (Integer i = 0;  i < mTimes;  i++) {
+            Integer added = -1;
+            if (FAILED(sList->AddAllAbsent(ICollection::Probe(batch.Get()), &added))) {
+                sRefused++;
+                continue;
+            }
+            sAdded += added;
+        }
+        return NOERROR;
+    }
+
+    Integer mTimes = 0;
+
+    static AutoPtr<ICopyOnWriteArrayList> sList;
+    static std::atomic<Integer> sAdded;
+    static std::atomic<Integer> sRefused;
+};
+
+COMO_INTERFACE_IMPL_1(BatchPutter, Thread, IThread);
+
+AutoPtr<ICopyOnWriteArrayList> BatchPutter::sList;
+std::atomic<Integer> BatchPutter::sAdded(0);
+std::atomic<Integer> BatchPutter::sRefused(0);
+
+} // anonymous namespace
+
+/**
+ * addAllAbsent puts in the whole batch or none of it: what is already there is
+ * skipped, what is given twice in the batch is put in once, and the answer is
+ * how many of the batch went in. java's javadoc: "Appends all of the elements
+ * in the specified collection that are not already contained in this list, to
+ * the end of this list, in the order that they are returned by the specified
+ * collection's iterator."
+ */
+TEST(CopyOnWriteTest, TheWholeOfABatchIsPutInOnlyForWhatIsNotThere)
+{
+    AutoPtr<ICopyOnWriteArrayList> list;
+    ASSERT_EQ(NOERROR, CCopyOnWriteArrayList::New(
+            IID_ICopyOnWriteArrayList, (IInterface**)&list));
+
+    // Nothing of it is there, and one of them is in the batch twice.
+    Integer added = -1;
+    AutoPtr<IList> first = Batch({ 1, 1, 2 });
+    ASSERT_EQ(NOERROR, list->AddAllAbsent(ICollection::Probe(first.Get()), &added));
+    EXPECT_EQ(2, added) << "a number given twice went in twice";
+    EXPECT_EQ(std::string("12"), NumbersIn(list));
+
+    // Half of them are there.
+    AutoPtr<IList> second = Batch({ 2, 3 });
+    ASSERT_EQ(NOERROR, list->AddAllAbsent(ICollection::Probe(second.Get()), &added));
+    EXPECT_EQ(1, added);
+    EXPECT_EQ(std::string("123"), NumbersIn(list));
+
+    // All of them are there, and an empty batch adds nothing.
+    AutoPtr<IList> third = Batch({ 1, 3 });
+    ASSERT_EQ(NOERROR, list->AddAllAbsent(ICollection::Probe(third.Get()), &added));
+    EXPECT_EQ(0, added);
+    AutoPtr<IList> empty = Batch({});
+    ASSERT_EQ(NOERROR, list->AddAllAbsent(ICollection::Probe(empty.Get()), &added));
+    EXPECT_EQ(0, added);
+    EXPECT_EQ(std::string("123"), NumbersIn(list));
+
+    // A batch that is not there is refused, and changes nothing.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, list->AddAllAbsent(nullptr, &added));
+    EXPECT_EQ(std::string("123"), NumbersIn(list));
+}
+
+/**
+ * Of many threads asking at once that the same batch be held, the batch goes in
+ * once: what addAllAbsent promises is that the whole batch is taken or none of
+ * it, so the answers of all the callers have to add up to one batch and no
+ * more.
+ */
+TEST(CopyOnWriteTest, OnlyOneOfManyThreadsAskingForTheSameBatchIsToldItWentIn)
+{
+    AutoPtr<ICopyOnWriteArrayList> list;
+    ASSERT_EQ(NOERROR, CCopyOnWriteArrayList::New(
+            IID_ICopyOnWriteArrayList, (IInterface**)&list));
+
+    const Integer THREADS = 8;
+    const Integer TIMES = 50;
+    BatchPutter::sList = list;
+    BatchPutter::sAdded = 0;
+    BatchPutter::sRefused = 0;
+
+    AutoPtr<BatchPutter> putters[THREADS];
+    for (Integer i = 0;  i < THREADS;  i++) {
+        putters[i] = new BatchPutter();
+        ASSERT_EQ(NOERROR, putters[i]->Constructor());
+        putters[i]->mTimes = TIMES;
+    }
+    for (Integer i = 0;  i < THREADS;  i++) {
+        ASSERT_EQ(NOERROR, putters[i]->Start());
+    }
+    for (Integer i = 0;  i < THREADS;  i++) {
+        ASSERT_EQ(NOERROR, putters[i]->Join(60000));
+    }
+
+    EXPECT_EQ(0, BatchPutter::sRefused.load());
+    EXPECT_EQ(1, BatchPutter::sAdded.load()) << "the batch went in more than once";
+    EXPECT_EQ(std::string("1"), NumbersIn(list));
+
+    // And a batch of numbers of its own from each of them is all kept.
+    AutoPtr<IList> mixed = Batch({ 1, 7, 8, 9, 10, 11, 12, 13, 14 });
+    Integer added = -1;
+    ASSERT_EQ(NOERROR, list->AddAllAbsent(ICollection::Probe(mixed.Get()), &added));
+    EXPECT_EQ(8, added);
+    EXPECT_EQ(std::string("17891011121314"), NumbersIn(list));
+}
+

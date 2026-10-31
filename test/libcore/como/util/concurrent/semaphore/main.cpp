@@ -30,6 +30,8 @@
 
 using namespace como;
 using como::core::IInteger;
+using como::core::IID_IThread;
+using como::core::IThread;
 using como::core::Thread;
 using como::util::concurrent::CSemaphore;
 using como::util::concurrent::CTimeUnit;
@@ -1326,4 +1328,117 @@ TEST(SemaphoreTest, AnInterruptThatIsStandingEndsItBeforeItBegins)
     Integer left = -1;
     EXPECT_EQ(NOERROR, semaphore->AvailablePermits(left));
     EXPECT_EQ(2, left);
+}
+
+//--------------------------------------------------------------------------
+// The two places where java's fairness rules are more than "first come first
+// served", carried over from jsr166's SemaphoreTest.testFairLocksFifo:
+//
+//   * an untimed tryAcquire does not honour fairness - the javadoc of Semaphore
+//     says so in as many words ("Note that untimed tryAcquire() invocations do
+//     not honor fairness settings"), and jsr166 asks for it;
+//   * a timed ask of no time at all *does* honour it, and an ask that fails
+//     must not take the turn of a thread that is waiting.
+//
+// Every wait here is given a stretch of time it may not go past, so that a
+// semaphore that has lost its bookkeeping answers instead of hanging.
+//--------------------------------------------------------------------------
+
+namespace {
+
+/** Asks for permits and remembers that it got them. */
+class Taker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        mGot = false;
+        mOutcome = mSemaphore->Acquire(mPermits);
+        mGot = (NOERROR == mOutcome);
+        return NOERROR;
+    }
+
+    AutoPtr<ISemaphore> mSemaphore;
+    Integer mPermits = 0;
+    ECode mOutcome = NOERROR;
+    std::atomic<Boolean> mGot{false};
+};
+
+COMO_INTERFACE_IMPL_1(Taker, Thread, IThread);
+
+/** Waits until the given thread is counted as waiting, or gives up. */
+Boolean WaitUntilQueued(ISemaphore* semaphore, Integer wanted)
+{
+    for (Integer i = 0;  i < 500;  i++) {
+        Integer length = -1;
+        if (FAILED(semaphore->GetQueueLength(length))) {
+            return false;
+        }
+        if (length == wanted) {
+            return true;
+        }
+        Thread::Sleep(10, 0);
+    }
+    return false;
+}
+
+} // anonymous namespace
+
+TEST(SemaphoreTest, AFairOneLetsAnUntimedAskInAheadOfAWaiter)
+{
+    AutoPtr<ISemaphore> semaphore = NewFairSemaphore(1);
+    ASSERT_TRUE(semaphore != nullptr);
+
+    // A thread that needs three: one is going, so it waits.
+    AutoPtr<Taker> three = new Taker();
+    ASSERT_EQ(NOERROR, three->Constructor());
+    three->mSemaphore = semaphore;
+    three->mPermits = 3;
+    ASSERT_EQ(NOERROR, three->Start());
+    ASSERT_TRUE(WaitUntilQueued(semaphore, 1)) << "the one that needs three never queued";
+
+    // An ask that does not wait takes what is going, waiter or no waiter:
+    // java's own words are that untimed tryAcquire does not honour fairness.
+    Boolean taken = false;
+    ASSERT_EQ(NOERROR, semaphore->TryAcquire(&taken));
+    EXPECT_TRUE(taken) << "the untimed ask did not take the permit that was going";
+    Integer permits = -1;
+    ASSERT_EQ(NOERROR, semaphore->AvailablePermits(permits));
+    EXPECT_EQ(0, permits);
+
+    // The waiter is still waiting, and three handed back let it in.
+    ASSERT_EQ(NOERROR, semaphore->Release(3));
+    ASSERT_EQ(NOERROR, three->Join(20000));
+    EXPECT_TRUE(three->mGot.load()) << "the waiter never got its three";
+}
+
+TEST(SemaphoreTest, AFairOneKeepsTheTurnOfAWaiterThroughAnAskThatFails)
+{
+    AutoPtr<ISemaphore> semaphore = NewFairSemaphore(1);
+    ASSERT_TRUE(semaphore != nullptr);
+
+    AutoPtr<Taker> three = new Taker();
+    ASSERT_EQ(NOERROR, three->Constructor());
+    three->mSemaphore = semaphore;
+    three->mPermits = 3;
+    ASSERT_EQ(NOERROR, three->Start());
+    ASSERT_TRUE(WaitUntilQueued(semaphore, 1)) << "the one that needs three never queued";
+
+    // An ask of no time that cannot be met: two are not going. It is refused,
+    // and it must not take the turn of the thread that waits - the turn is
+    // what the fair ones keep for each other.
+    AutoPtr<ITimeUnit> millis;
+    ASSERT_EQ(NOERROR, CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+                                      (IInterface**)&millis));
+    Boolean taken = true;
+    ASSERT_EQ(NOERROR, semaphore->TryAcquire(2, 0, millis, &taken));
+    EXPECT_FALSE(taken);
+
+    // Three handed back have to reach the waiter that was there first.
+    ASSERT_EQ(NOERROR, semaphore->Release(2));
+    ASSERT_EQ(NOERROR, three->Join(20000));
+    EXPECT_TRUE(three->mGot.load()) << "the waiter lost its turn to an ask that failed";
 }
