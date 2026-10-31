@@ -5854,6 +5854,53 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.123 `java.lang.System` 的静态成员：属性、环境与安全管理者（2026-10-31）
+
+来源：`harmony-tests/.../java/lang/SystemTest.java`（`test_getProperty`、`test_getPropertyLjava_lang_StringLjava_lang_String`、
+`testEnvUnmodifiable`、`test_getSecurityManager` 等）。`testSystem` 4 → **7 例**。真值取本机 JDK 17（`/tmp/como-probe/SYS.java`）。
+
+**为什么以前够不到**：`ISystem` 上只有两个时钟（`GetCurrentTimeMillis`/`GetNanoTime`），而 C++ 的 `System` 上
+早就有 `GetProperty`（两个重载）、`GetEnv`、`GetLineSeparator`、`GetOut`、`GetErr`、`GetSecurityManager` ——
+一条 `.cdl` 声明都没有，库外的调用者与测试都够不到（与 `Thread` 那五个静态是同一类缺口）。
+`ISystem.cdl` 的注释里其实写着「the rest of System (streams, properties, arraycopy, environment) lives in
+its own contracts」，只是那些契约一直没写。
+
+**这一批加的**：`libcore/cdl/como/core/SystemClass.cdl`（新）→ `SystemStatic::Class`，四个成员：
+`GetProperty`（两个重载）、`GetEnv`、`GetLineSeparator`、`GetSecurityManager`；`CSystem` 增
+`public SystemStatic::Class` 并用 `COMO_INTERFACE_IMPL_2(CSystem, Object, ISystem, Class)`，四个方法转发到
+`System` 的同名静态。
+
+**`GetOut`/`GetErr` 没有进来，记原因**：`IPrintStream` 在 `como::io` 模块里，而 `core.cdl` 先于 `io.cdl` 解析，
+只能用文件级前置声明 `interface como::io::IPrintStream;`；可 `[out] IPrintStream&& out`（`&&` 出参）要求
+类型**已完整声明**，前置声明只够 `[in] IPrintStream*`（`IStackTrace.cdl` 就是这么用的）。两条路都不通，
+于是这两个方法留给「把 System 的 io 面单独放一个文件」那一批；`System.out`/`err` 目前仍可由 C++ 取到，
+`PrintStream` 那一族用例也覆盖了它们的行为。
+
+**顺带修的两处日志**：`System::CheckKey` 原来对空 key 打 `Logger::E`，`System::GetEnv` 对空名字也打 ——
+都是预期中的边界条件，按项目规矩不该按 ERROR 输出。
+
+**`CheckKey` 的一处语义修正**：原来是「空或空针都答 `E_ILLEGAL_ARGUMENT_EXCEPTION`」，而 java 分得很清：
+`getProperty(null)` 是 `NullPointerException`、`getProperty("")` 是 `IllegalArgumentException`。改成两问两答。
+
+**判据**（三条，都在 `testSystem`）：
+
+- `WhatThePropertiesOfTheSystemSay`：`lineSeparator()` 是 `"\n"` 且等于 `getProperty("line.separator")`；
+  `file.separator` 是 `/`、`path.separator` 是 `:`；不存在的属性答 null；带默认值的重载答默认值；
+  `getProperty(null)` 与 `getProperty(null, def)` 答 `E_NULL_POINTER_EXCEPTION`（`0x80010102`）、
+  空 key 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
+- `WhatTheEnvironmentOfTheSystemSays`：`getenv("PATH")` 等于进程的 `getenv("PATH")`；不存在的名字答 null；
+  `getenv(null)` 答 NPE。
+- `ASecurityManagerIsNotThereUnlessOneIsSet`：`getSecurityManager()` 答 null 且 `NOERROR`（java 也是 null）。
+
+**一处如实记下的差别**：本运行时的属性表只有三个分隔符、`como.class.path`、`como.io.tmpdir`、`user.home`
+（`HardcodedSystemProperties` 与 `SetDefaultChangeableProperties`），**没有** `java.version`、`os.name`、
+`user.dir` 这些 java 一定有的名字 —— 用例没有把它们写成「应当存在」，而是把「`java.version` 答 null」钉住并
+写在这里：要补就得真给出一份版本与平台信息，不能编。
+
+**写用例时踩到的坑（记下来）**：`TheSystemClass()` 第一版在函数里建一个局部 `AutoPtr<ISystem>` 再返回
+`SystemStatic::Class::Probe(...)` 的裸指针 —— 对象在函数返回时就被释放了，aubsan 立刻报
+`heap-use-after-free`（在**用例**里，不在库里）。改成用函数级 `static AutoPtr` 持有。
+
 ### 6.122 `ToLowerCase` 的 130 秒：一个字符造一个 String（B166 结案，2026-10-31）
 
 来源：aubsan 树的全套里 `test/bug_hunting/libcoreargs` 的三处 `did not answer at all` ——

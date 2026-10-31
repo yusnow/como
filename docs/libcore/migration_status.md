@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2710 |
+| 用例（`TEST(…)` 计数） | 2713 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3646 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3649 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -128,7 +128,7 @@
 | jsr166 | ThreadLocalRandomTest | 18 | `test/libcore/como/util/concurrent/random` | 4 |
 | harmony | ChoiceFormatTest | 17 | `test/libcore/como/text/choiceformat` | 19 |
 | harmony | ModifierTest | 17 | `test/libcore/como/core/modifier` | 5 |
-| harmony | SystemTest | 17 | `test/libcore/como/core/system` | 4 |
+| harmony | SystemTest | 17 | `test/libcore/como/core/system` | 7 |
 | jsr166 | TimeUnitTest | 17 | `test/libcore/como/util/concurrent/timeunit` | 11 |
 | harmony | AbstractQueueTest | 16 | `test/libcore/como/util/abstractqueue` | 8 |
 | harmony | BufferedOutputStreamTest | 16 | `test/libcore/como/io/bufferedoutputstream` | 16 |
@@ -173,7 +173,7 @@
 | jsr166 | ThreadLocalTest | 3 | `test/libcore/como/core/threadlocal` | 5 |
 | harmony | CodingErrorActionTest | 2 | `test/libcore/como/io/charset/codingerroraction` | 3 |
 | harmony | FileDescriptorTest | 2 | `test/libcore/como/io/filedescriptor` | 10 |
-| jsr166 | SystemTest | 2 | `test/libcore/como/core/system` | 4 |
+| jsr166 | SystemTest | 2 | `test/libcore/como/core/system` | 7 |
 | jsr166 | ThreadTest | 2 | `test/libcore/como/core/thread/client` | 20 |
 | harmony | MathContextTest | 1 | `test/libcore/como/math/mathcontext` | 17 |
 
