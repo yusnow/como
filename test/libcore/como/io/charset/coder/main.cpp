@@ -652,6 +652,17 @@ AutoPtr<ICharBuffer> CharsOfText(const char* text)
     return buffer;
 }
 
+/** A char buffer over the text it was given, code point 0 included. */
+AutoPtr<ICharBuffer> CharsOfString(const String& text)
+{
+    ICharBuffer* buffer = nullptr;
+    if (FAILED(CharBufferFactory::Wrap(
+            ICharSequence::Probe(CoreUtils::Box(text)), &buffer))) {
+        return nullptr;
+    }
+    return buffer;
+}
+
 } // anonymous namespace
 
 // testSpecificDefaultValue, testDefaultValue, testCharset.
@@ -1098,6 +1109,185 @@ TEST(CharsetDecoderTest, WhatTheSixteenBitDecodersReadBackFromWhatTheEncodersWri
         ASSERT_EQ(NOERROR, cs->Decode(copy, decoded));
         ASSERT_TRUE(decoded != nullptr);
         EXPECT_STREQ(CYRILLIC_SAMPLE, CharsLeftIn(decoded).string());
+    }
+}
+
+// GBCharsetDecoderTest: the fixture of the GB18030 decoder. The bytes of
+// " buffer" are the same as in a single byte charset, a lone 0xd8 in front
+// of them begins nothing in GB18030, and a two byte and a four byte
+// sequence each come back as one whole char.
+TEST(CharsetDecoderTest, WhatTheGb18030DecoderAnswersForTheAndroidFixture)
+{
+    {
+        AutoPtr<ICharBuffer> out = DecodedBy("GB18030", "20627566666572");
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_STREQ(" buffer", CharsLeftIn(out).string());
+    }
+    // getMalformedByteBuffer: the sample with 0xd8 in front of it.
+    const char* MALFORMED = "d8" "20627566666572";
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("GB18030");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+        AutoPtr<ICharBuffer> out;
+        EXPECT_EQ(E_MALFORMED_INPUT_EXCEPTION, decoder->Decode(BytesOfHex(MALFORMED), out));
+    }
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("GB18030");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex(MALFORMED), out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_STREQ(" buffer", CharsLeftIn(out).string());
+    }
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("GB18030");
+        ASSERT_TRUE(decoder != nullptr);
+        ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPLACE()));
+        AutoPtr<ICharBuffer> out;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex(MALFORMED), out));
+        ASSERT_TRUE(out != nullptr);
+        String expected = String::ValueOf((Char)0xfffd) + String(" buffer");
+        EXPECT_STREQ(expected.string(), CharsLeftIn(out).string());
+    }
+    // U+611B is two bytes (90 db) and U+9FA6 is four (82 35 8f 33) in
+    // GB18030; both are one char here, which is what the length of the
+    // answer says as well.
+    {
+        AutoPtr<ICharBuffer> out = DecodedBy("GB18030", "90db");
+        ASSERT_TRUE(out != nullptr);
+        String expected = String::ValueOf((Char)0x611b);
+        EXPECT_STREQ(expected.string(), CharsLeftIn(out).string());
+    }
+    {
+        AutoPtr<ICharBuffer> out = DecodedBy("GB18030", "82358f33");
+        ASSERT_TRUE(out != nullptr);
+        String expected = String::ValueOf((Char)0x9fa6);
+        EXPECT_STREQ(expected.string(), CharsLeftIn(out).string());
+    }
+}
+
+// GBCharsetEncoderTest: what the encoder of GB18030 writes for the sample,
+// for the two byte char of the decoder test above and for the four byte one.
+TEST(CharsetEncoderTest, WhatTheGb18030EncoderWrites)
+{
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("GB18030");
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<IByteBuffer> out;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText(" buffer"), out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_EQ(std::string("20627566666572"), HexOfBytes(out));
+    }
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("GB18030");
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<IByteBuffer> out;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfString(String::ValueOf((Char)0x611b)), out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_EQ(std::string("90db"), HexOfBytes(out));
+    }
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("GB18030");
+        ASSERT_TRUE(encoder != nullptr);
+        AutoPtr<IByteBuffer> out;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfString(String::ValueOf((Char)0x9fa6)), out));
+        ASSERT_TRUE(out != nullptr);
+        EXPECT_EQ(std::string("82358f33"), HexOfBytes(out));
+    }
+}
+
+// testEncodeMapping of ASCIICharsetEncoderTest: every code point a single
+// byte charset holds is written as its own byte, and the first one it does
+// not hold is refused as unmappable by an encoder set to report (the
+// convenience encode of the charset replaces it, which the test of the
+// charset itself already holds).
+TEST(CharsetEncoderTest, WhatTheSingleByteEncodersWriteForEveryChar)
+{
+    struct Range { const char* mCharset; Integer mLastHeld; Integer mFirstNotHeld; };
+    static const Range RANGES[] = {
+        { "US-ASCII", 0x7f, 0x80 },
+        { "ISO-8859-1", 0xff, 0x100 },
+    };
+    for (const Range& range : RANGES) {
+        SCOPED_TRACE(range.mCharset);
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf(range.mCharset);
+        ASSERT_TRUE(encoder != nullptr);
+        Boolean allAsTheCodePoint = true;
+        for (Integer i = 0; i <= range.mLastHeld; i++) {
+            AutoPtr<ICharBuffer> in = CharsOfString(String::ValueOf((Char)i));
+            ASSERT_TRUE(in != nullptr);
+            AutoPtr<IByteBuffer> out;
+            ECode ec = encoder->Encode(in, out);
+            char expected[3];
+            snprintf(expected, sizeof(expected), "%02x", (unsigned int)i);
+            if (NOERROR != ec || nullptr == out || HexOfBytes(out) != std::string(expected)) {
+                allAsTheCodePoint = false;
+                EXPECT_EQ(NOERROR, ec) << "code point " << i;
+                if (nullptr != out) {
+                    EXPECT_EQ(std::string(expected), HexOfBytes(out)) << "code point " << i;
+                }
+            }
+        }
+        EXPECT_TRUE(allAsTheCodePoint);
+        // The first char the charset does not hold is unmappable, not
+        // malformed: what it says about the input is "I know this one and
+        // it is not mine".
+        AutoPtr<ICharBuffer> in = CharsOfString(String::ValueOf((Char)range.mFirstNotHeld));
+        ASSERT_TRUE(in != nullptr);
+        AutoPtr<IByteBuffer> out;
+        EXPECT_EQ(como::io::E_UNMAPPABLE_CHARACTER_EXCEPTION,
+                  encoder->Encode(in, out));
+    }
+}
+
+// testSpecificDefaultValue of the charset encoder tests: how many bytes one
+// char takes in each charset. A single byte charset is one byte a char, a
+// sixteen bit one two, and a char of this library is a whole code point,
+// which is what UTF-16 being two bytes says.
+TEST(CharsetEncoderTest, TheSizesOneCharTakesInEachCharset)
+{
+    struct SizeRow { const char* mCharset; Float mAverage; Float mMost; };
+    static const SizeRow ROWS[] = {
+        { "US-ASCII", 1.0f, 1.0f },
+        { "ISO-8859-1", 1.0f, 1.0f },
+        { "UTF-16", 2.0f, 2.0f },
+        { "UTF-16BE", 2.0f, 2.0f },
+        { "UTF-16LE", 2.0f, 2.0f },
+    };
+    for (const SizeRow& row : ROWS) {
+        SCOPED_TRACE(row.mCharset);
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf(row.mCharset);
+        ASSERT_TRUE(encoder != nullptr);
+        Float average = -1.0f, most = -1.0f;
+        ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+        ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+        EXPECT_FLOAT_EQ(row.mAverage, average);
+        EXPECT_FLOAT_EQ(row.mMost, most);
+    }
+    // What UTF-8 and GB18030 answer here comes from the ICU converter
+    // rather than from a rule the charset names: the three bytes of UTF-8
+    // and the four of GB18030 are already held by the tests above, so this
+    // only writes the averages down where they can be told apart.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("UTF-8");
+        ASSERT_TRUE(encoder != nullptr);
+        Float average = -1.0f, most = -1.0f;
+        ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+        ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+        EXPECT_FLOAT_EQ(3.0f, most);
+        EXPECT_LE(1.0f, average);
+        EXPECT_LE(average, most);
+    }
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("GB18030");
+        ASSERT_TRUE(encoder != nullptr);
+        Float average = -1.0f, most = -1.0f;
+        ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+        ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+        EXPECT_LE(1.0f, average);
+        EXPECT_LE(average, most);
     }
 }
 

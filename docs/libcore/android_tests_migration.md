@@ -5854,6 +5854,44 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.138 GB18030 与编码方向的两块缺口：映射表的收尾（2026-11-01）
+
+§6.110 后半迁了各字符集自己的样例，这一批把剩下的三块补齐（`testCharsetCoder` 24 → **28 例**）：
+
+- **GB18030**（harmony 的 `GBCharsetDecoderTest`/`GBCharsetEncoderTest`，此前一处都没问过）：
+  `" buffer"` 的字节与单字节族相同；同一样例前面加 `0xD8` 的三档（REPORT 答
+  `E_MALFORMED_INPUT_EXCEPTION` / IGNORE 跳过它 / REPLACE 写一个 U+FFFD）；
+  `U+611B` 是两字节 `90 db`、`U+9FA6` 是四字节 `82 35 8f 33`，编码与解码两个方向都对上。
+  真值取桌面 JDK 17（探针 `/home/xilong/hd8t/tmp/gb140/CS140.java`），GB18030 的映射两边
+  都是 ICU 语义，逐字节相同。
+- **单字节族的编码方向全表**（`ASCIICharsetEncoderTest.testEncodeMapping`）：解码方向
+  0x00–0xFF 在 §6.110 已问过，编码方向没有。现在 US-ASCII 的 0..0x7F、ISO-8859-1 的
+  0..0xFF 每个码点都编码成它自己的那一个字节；「第一个装不下的码点」（0x80 / 0x100）按
+  REPORT 答 `E_UNMAPPABLE_CHARACTER_EXCEPTION` —— 是 unmappable 不是 malformed，便利编码
+  替换成 `?` 的那一半 charset 目录的用例早有。造输入用了新助手 `CharsOfString(String)`：
+  `CharsOfText` 只收 `const char*`，码点 0 过不去（C 串在 NUL 处结束）。
+- **每个字符集一字符几个字节**（`testSpecificDefaultValue` 一族）：US-ASCII 与 ISO-8859-1
+  是 1/1、UTF-16 三家是 2/2 —— 本库一个 `Char` 是整个码点，所以 UTF-16 是 2 而不是 java
+  按码元算的 4。UTF-8 的 max=3 §6.110 已钉；GB18030 的 avg/max 来自 ICU 转换器、是实现值
+  不是语义值（桌面 JDK 的 GB18030 答 4/4，来自它自己的转换器），只断言 1 ≤ avg ≤ max。
+
+**没有抓到缺陷**：四例一次全绿。变异四组（`/home/xilong/hd8t/tmp/gb140/mut140.py`）全部转红：
+一次性 `Encode` 吞掉被拒字符（`return cr->ThrowException()` 改答 NOERROR）由编码全表抓到；
+最后那次 `Flip` 摘掉由映射一族抓到；avg 加一由字节数那例精确抓到；
+`TranslateCodingErrorAction` 把 IGNORE 翻成 REPLACE 由 GB18030 与 UTF-8 的坏样例同时抓到。
+还原基线全绿（28/28）。
+
+**变异脚本自己白跑的两次（照例记下）**：第一版判定用了 `--gtest_brief=1`，它会吞掉 gtest
+的汇总行，四组「RED」其实是判定失灵（连还原基线都报 NOT GREEN，靠它暴露）；第二版环境
+没设 `LIB_PATH`，运行时按 cwd 找 libcore.so，从脚本目录跑一律 rc=139 —— 与早年间「第一条
+como 线程 SEGV 在 Thread::Init」是同一个坑。两处都修正后第三次才拿到可信结果。
+
+**顺带盘点（不新开用例）**：harmony `java/nio/charset` 目录里剩下没提过的六个异常类测试
+（`CharacterCodingExceptionTest` 等，各 3–4 个方法）测的是 java 异常类的形状与序列化
+（`instanceof`、`getCause`、`testSerialization*`），这一侧对应的是 ECode 值不是类，
+`getInputLength` 的那一半已由 §6.110 的 `CoderResult` 用例盖住 —— 记档为不适用，
+不迁。
+
 ### 6.137 `ByteBuffer` 的工厂有了元数据那一侧（`CByteBufferFactory`，2026-10-31）
 
 §6.136 的字节那一份，照同一套结构补齐（`testTypedBuffers` 22 → **23 例**）：
@@ -7738,7 +7776,9 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     `CharsetDecoder`/`CharsetEncoder` 实现 `DecodeLoop`/`EncodeLoop`，是 mock 地基）；
     `testDecodeCharBufferByteBuffer*Exception` 那八个（要造只读输出缓冲与「半个字符」的输入，
     属于字符集映射本身）；以及各字符集自己的子类（`UTF8CharsetDecoderTest` 之类）里
-    「这段字节应该解出这些字符」的映射表 —— 后者是下一步最值得做的一块。
+    「这段字节应该解出这些字符」的映射表。**映射表那一块已于 2026-11-01 补齐**（§6.110
+    后半的 UTF-8 样例、单字节解码全表、UTF-16 四家往返，加上 §6.138 的 GB18030、编码方向
+    全表与每字符字节数）；只读输出缓冲那八个与 mock 地基那两类仍留待测试侧地基。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -8314,3 +8354,5 @@ testHashSet 19/19（上一轮 18）。**没有抓到缺陷**：2686 行真值逐
 testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐条相同，
 见 §6.18；15 组变异 12 转红、3 锚点没写对（已说明）。
 另：第三十四 / 三十五 / 三十六批的三处单行 if 一并加上大括号（213e3cbb、156e1e25）。
+**2026-11-01（GB18030 与编码方向的映射表收尾，`testCharsetCoder` 24 → 28 例，见 §6.138）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3679 例**（本批之前的同日基线 3675 例，+4 正是这四例；那次跑也核实了 HEAD 全绿）。没有抓到缺陷；变异四组全部转红、还原基线全绿。单项目标：testCharsetCoder 28/28、testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
+
