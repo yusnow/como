@@ -5854,6 +5854,37 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.114 `Semaphore` 的公平：谁先来、谁能插队、谁走了不占位（2026-10-31）
+
+来源：`jsr166-tests/.../jsr166/SemaphoreTest.java` 的 `testFairLocksFifo` 与它那一族
+（整个类 88 个方法，其中一半是 `_fair` 变体）。`testSemaphore` 15 → **17 例**。
+
+`Semaphore` 这一族此前已经迁得很全（构造、`tryAcquire` 与它的超时、六种可中断/不可中断的等待、
+队列计数、`drainPermits`、`release(n)`、同线程与跨线程的取还、公平的先来后到），这一批补的是
+jsr166 那一族里**两条比「先来后到」更细的规矩**，两条都是先写出失败的用例再改代码：
+
+1. **「不等待的 `tryAcquire()` 不认公平」**（java 的 `Semaphore` javadoc 原话：*untimed
+   `tryAcquire()` invocations do not honor fairness settings*）。公平的信号量上，一个线程正等着
+   三个、只有一个在手上时，另一个线程的 `tryAcquire()` **应当把它拿走**（插队），
+   而 `tryAcquire(permits, 0, 单位)` 与 `tryAcquire(permits, 超时, 单位)` **不应当**。
+   改前：这一边把两种都按「排队」处理，插队的那个被拒 —— 手上明明有一个却答「没有」。
+2. **「一个没成的问，不能把等着的线程的位次占走」**。公平的那一套是用号子（票）实现的：
+   进来先领号、`mServing` 指着当前该谁。改前**任何**一次取用（包括注定失败的那次）都会领号并在
+   退出时把 `mServing` 推到自己的号之后 —— 于是排在它前面的等待者永远等不到自己的号，
+   **释放许可也唤不醒它**。这是这一批抓到的真缺陷（改前新用例在这里挂住，20 秒超时后红）。
+
+**改法**（`Semaphore::Take` 与 `CanTake`）：取用分两种 —— 排队的那种领号、按号服务；插队的那种
+（两个 untimed `tryAcquire`）**不领号、也不动 `mServing`**，只在「手上有这么多许可」时取走。
+离队时按位置处理：轮到自己就把号推进一格，排在后头就把自己的号记进 `mDeparted`，
+`SkipDepartedTickets()` 在推进时把已经走了的号跳过 —— 这样既不会替一个已经走了的线程保留位次，
+也不会占走前面那位的位置。
+
+**判据**：`testSemaphore` 15 → **17 例**
+（`AFairOneLetsAnUntimedAskInAheadOfAWaiter`、`AFairOneKeepsTheTurnOfAWaiterThroughAnAskThatFails`，
+都带 20 秒的 `Join` 上限，所以实现退化成挂住时用例是红而不是把测试进程挂死）。
+**改前对照**：两条用例都在改前跑过并红了（第一条 `TryAcquire` 答 false 且许可仍是 1；
+第二条释放两个之后等待者始终拿不到，`Join` 超时）。
+
 ### 6.113 `CharsetTest` 的 mock 族：测试侧派生一个 `Charset`，十二条问得出来了（2026-10-31）
 
 来源：`harmony-tests/.../java/nio/charset/CharsetTest.java` 里那 12 个「自己造 Charset 子类」的方法
