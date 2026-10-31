@@ -23,6 +23,7 @@
 #include "como.core.ICharSequence.h"
 #include "como.core.IStringBuffer.h"
 #include "como.text.CChoiceFormat.h"
+#include "como/text/NumberFormatFactory.h"
 #include "como.text.CMessageFormat.h"
 #include "como.text.CParsePosition.h"
 #include "como.text.IChoiceFormat.h"
@@ -71,6 +72,7 @@ using como::util::IID_IDate;
 using como::text::IID_IMessageFormat;
 using como::text::IID_IParsePosition;
 using como::text::IMessageFormat;
+using como::text::NumberFormatFactory;
 using como::text::IParsePosition;
 using como::util::CLocale;
 using como::util::IID_ILocale;
@@ -1321,4 +1323,90 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * What each place of the pattern is given to write with, when the pattern itself
+ * does not say.
+ *
+ * java keeps one working per place and answers them in the order the places
+ * appear, with nothing (null) where the pattern said nothing. A place may be
+ * given one by its position, or all of them at once by the order the values come
+ * in, and a position that the pattern does not have is taken and forgotten
+ * rather than refused.
+ *
+ * The answers are those of JDK 17 (Locale.US).
+ */
+TEST(MessageFormatTest, WhatEachPlaceIsGivenToWriteWith)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("{0} {1} {2}"));
+    ASSERT_TRUE(format != nullptr);
+
+    // Three places, and none of them given anything of its own yet.
+    Array<IFormat*>* held = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<IFormat*> formats = *held;
+    delete held;
+    ASSERT_EQ(3, formats.GetLength());
+    EXPECT_EQ(nullptr, formats[0]);
+
+    // The second place is given the percent shape: half of something is written
+    // as fifty percent, and the two other places are written as they were.
+    AutoPtr<ILocale> us;
+    ASSERT_EQ(NOERROR, CLocale::New(String("en"), String("US"), IID_ILocale,
+                                    (IInterface**)&us));
+    AutoPtr<INumberFormat> percent;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetPercentInstance(us, percent));
+    ASSERT_TRUE(percent != nullptr);
+    ASSERT_EQ(NOERROR, format->SetFormatByArgumentIndex(1, IFormat::Probe(percent)));
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, format->GetFormats(&held));
+    ASSERT_TRUE(held != nullptr);
+    formats = *held;
+    delete held;
+    ASSERT_EQ(3, formats.GetLength());
+    EXPECT_TRUE(formats[1] != nullptr) << "the place was not given its shape";
+
+    Array<IInterface*> arguments = {
+        CoreUtils::Box(Integer(1)),
+        CoreUtils::Box(Double(0.5)),
+        CoreUtils::Box(Integer(3))
+    };
+    AutoPtr<IStringBuffer> buffer = NewStringBuffer();
+    ASSERT_EQ(NOERROR, format->Format(arguments, buffer, nullptr));
+    String message;
+    ASSERT_EQ(NOERROR, buffer->ToString(message));
+    EXPECT_STREQ("1 50% 3", message.string());
+
+    // A position the pattern does not have is taken and forgotten, which is what
+    // java does - not refused.
+    EXPECT_EQ(NOERROR, format->SetFormatByArgumentIndex(9, IFormat::Probe(percent)));
+
+    // All of them at once, by the order the values come in.
+    AutoPtr<IMessageFormat> both = NewMessageFormat(String("{0} {1}"));
+    ASSERT_TRUE(both != nullptr);
+    Array<IFormat*> two(2);
+    two.Set(0, IFormat::Probe(percent));
+    two[1] = nullptr;
+    ASSERT_EQ(NOERROR, both->SetFormats(two));
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, both->GetFormats(&held));
+    ASSERT_TRUE(held != nullptr);
+    Array<IFormat*> given = *held;
+    delete held;
+    ASSERT_EQ(2, given.GetLength());
+    EXPECT_TRUE(given[0] != nullptr);
+    EXPECT_EQ(nullptr, given[1]) << "a place given nothing is not the same as a place written plainly";
+
+    Array<IInterface*> pair = {
+        CoreUtils::Box(Double(0.25)),
+        CoreUtils::Box(String("x"))
+    };
+    AutoPtr<IStringBuffer> pairBuffer = NewStringBuffer();
+    ASSERT_EQ(NOERROR, both->Format(pair, pairBuffer, nullptr));
+    ASSERT_EQ(NOERROR, pairBuffer->ToString(message));
+    EXPECT_STREQ("25% x", message.string());
 }

@@ -5854,6 +5854,24 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.130 `MessageFormat` 的「每个位次用什么写」（2026-10-31）
+
+来源：`harmony-tests/.../java/text/MessageFormatTest.java` 的 `test_getFormats`、
+`test_getFormatsByArgumentIndex`、`test_setFormatByArgumentIndex`、`test_setFormats$` 四族（此前一条都没迁）。
+`testMessageFormat` 31 → **32 例**。
+
+**问的六件事**（答案都取自 JDK 17，`Locale.US`）：
+
+1. `GetFormats()` 的**长度就是模式里的位次数**，没给过的位次是空（`null`）；
+2. `SetFormatByArgumentIndex(1, percent)` 之后 `GetFormats()[1]` 非空、长度不变；
+   同一个模式格式化 `1 / 0.5 / 3` 得到 `1 50% 3`；
+3. 位次超出模式的 `SetFormatByArgumentIndex(9, …)` **不拒**（java 是收下就忘掉，不抛）；
+4. `SetFormats` 一次给两个：长度 2、第一个非空、第二个空；
+5. **给空与「没给」不是一回事**：给空的那个位次仍按原样写（`"x"`），给百分数的写 `25%` —— 合起来 `25% x`；
+6. 整段用 `SetFormats` 之后 `Format` 的结果与逐位给的结果一致。
+
+**结果：全部与 java 一致，没有抓到缺陷。** 这一族此前的空白属于「测试没做过」，不是实现有问题。
+
 ### 6.129 `DateFormat` 的工厂补进接口（走 `CDecimalFormat` 的对应物，2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/DateFormatTest.java` 与 harmony 的同类里
@@ -7808,6 +7826,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`MessageFormat` 的每个位次用什么写，`testMessageFormat` 31 → 32 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3665 例**（上一次 3664，**+1**）。迁 harmony 的 `getFormats`/`getFormatsByArgumentIndex`/`setFormatByArgumentIndex`/`setFormats` 四族（此前零覆盖）：位次数与模式一致、没给过的是空、逐位给与整段给的结果一致、超范围的位次不拒（java 收下就忘）、「给空」不等于「没给」。**全部一致，没有抓到缺陷**。见 §6.130。
 
 **2026-10-31（`DateFormat` 的工厂补进接口，`testSimpleDateFormat` 26 → 27 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3664 例**（上一次 3663，**+1**）；aubsan 树 `testSimpleDateFormat` **27/27**、零 sanitizer 报告。新增 `SimpleDateFormatClass.cdl`（`SimpleDateFormatStatic::Class` 十个方法），挂在 `CSimpleDateFormat` 上而不是 `IDateFormat` 上（后者被四个 coclass 服务）；`DateFormat` 的静态保持原名，靠 C++ 的 name hiding + 显式 `DateFormat::` 调用，库内调用者一行未改。见 §6.129。
 
