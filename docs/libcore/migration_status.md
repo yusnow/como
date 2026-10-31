@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2689 |
+| 用例（`TEST(…)` 计数） | 2690 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3625 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3626 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -64,7 +64,7 @@
 | harmony | ArrayListTest | 51 | `test/libcore/como/util/arraylist` | 34 |
 | harmony | IntegerTest | 51 | `test/libcore/como/core/integer` | 31 |
 | harmony | LinkedListTest | 49 | `test/libcore/como/util/linkedlist` | 65 |
-| jsr166 | ArrayBlockingQueueTest | 49 | `test/libcore/como/util/concurrent/arrayblockingqueue` | 11 |
+| jsr166 | ArrayBlockingQueueTest | 49 | `test/libcore/como/util/concurrent/arrayblockingqueue` | 12 |
 | harmony | SimpleDateFormatTest | 48 | `test/libcore/como/text/simpledateformat` | 24 |
 | harmony | PriorityQueueTest | 46 | `test/libcore/como/util/priorityqueue` | 17 |
 | jsr166 | LinkedListTest | 46 | `test/libcore/como/util/linkedlist` | 65 |

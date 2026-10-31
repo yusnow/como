@@ -5854,6 +5854,36 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.115 有界队列的公平位次，与 `addAllAbsent` 交出副本的那一步（2026-10-31）
+
+来源：`jsr166-tests/.../jsr166/ArrayBlockingQueueTest.java`（49 个方法）与
+`CopyOnWriteArrayListTest.java`。`testArrayBlockingQueue` 11 → **12 例**（`testCopyOnWrite` 的批量那一例是
+上一批加的，这一批里它抓到了一个真竞争）。
+
+**B160：公平队列的位次被「一次没成的问」占走。** `CArrayBlockingQueue` 与 `CLinkedBlockingQueue`
+共用 `BlockingQueue`（`.h` 的注释就是这么写的），它用两套号子：放入一套、取出各一套，
+`CanPutIn`/`CanTakeOut` 在公平时要 `serving == ticket`。问题是**每一次**取用/放入都领号，
+包括 `nanos == 0` 的 `offer`/`poll`（立刻 `break` 出来）、超时的那次、被中断的那次 ——
+而 `Advance` 是 `if (serving <= ticket) serving = ticket + 1;`，于是这些「来了就走」的调用
+把 `serving` 推到自己号之后，**排在前面的等待者的号永远轮不到**，之后 `take`/`put` 让出的
+房间或元素也唤不醒它。和 `Semaphore` 那一处（B159）是同一个毛病的两个实现。
+改法也同形：`Leave(serving, ticket, departed)` —— 轮到自己才推进并跳过已走的号，
+排在后头的把自己的号记进 `mPutDeparted`/`mTakeDeparted`。
+
+判据：`ARefusedAskDoesNotTakeTheTurnOfAThreadThatWaits`，两半（放入侧与取出侧）都带 5 秒的
+`Join` 上限；改前两半都红（等待者 `Join` 超时、队列里剩下的不是它的元素）。
+
+**B161：`addAllAbsent` 交出副本的那一步在锁外。** `TakeTheCopy` 的注释已经写明「锁由调用方持有：
+复制与交出必须是同一步」，而 `AddAllAbsent` 是**唯一**一个把它放在锁块外面的调用者（其余十二处都在
+锁内）。两个线程同时对同一个元素 `addAllAbsent` 时两边都答「放进 1 个」，其中一份改动被覆盖；
+元素不同时就是真丢数据。
+
+这个缺陷是**满负载的全套跑出来的**：用例单独跑是绿的（窗口太窄），在 24 路并行的整套里红了一次
+（答数之和 = 2）。改法：把交出副本移进锁块。改后连跑 15 遍全绿、全套 0 failed。
+
+这一批也把「先用例、后改代码」的顺序走了一遍：B160 是先红后改；B161 是先有用例、后由整套的并行
+把它逼红，再改。
+
 ### 6.114 `Semaphore` 的公平：谁先来、谁能插队、谁走了不占位（2026-10-31）
 
 来源：`jsr166-tests/.../jsr166/SemaphoreTest.java` 的 `testFairLocksFifo` 与它那一族
