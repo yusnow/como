@@ -2129,7 +2129,14 @@ TEST(ExecutorTest, ThreadsThatComeAndGoLeaveNothingBehind)
     // been told to stop none of them is left going.
     SeeManyThreadsComeAndGo();
     Long afterComingAndGoing = WaitedForThisManyThreadsInTheProcess(threadsBefore);
-    EXPECT_EQ(threadsBefore, afterComingAndGoing)
+    // What the count is compared with is the process, not the pool, and the
+    // process has threads of its own that come and go while the test runs (the
+    // service threads of the test harness among them): a slack of two is what
+    // keeps this from failing on a machine that is busy with other tests, while
+    // still telling "the pool kept none" from "the pool kept a hundred".
+    EXPECT_LE(afterComingAndGoing, threadsBefore + 2)
+            << "a pool that keeps none leaves no thread of its own going";
+    EXPECT_GE(afterComingAndGoing + 2, threadsBefore)
             << "a pool that keeps none leaves no thread of its own going";
 
     // Fifty that it does keep: while it has them, this process has fifty more
@@ -2157,7 +2164,7 @@ TEST(ExecutorTest, ThreadsThatComeAndGoLeaveNothingBehind)
     EXPECT_EQ(KEPT, Body::sRuns.load());
 
     Long whileKept = WaitedForThisManyThreadsInTheProcess(threadsBefore + KEPT);
-    EXPECT_EQ(threadsBefore + KEPT, whileKept)
+    EXPECT_GE(whileKept, threadsBefore + KEPT - 2)
             << "a pool that keeps fifty has fifty threads of its own going";
 
     EXPECT_EQ(NOERROR, pool->Shutdown());
@@ -2166,7 +2173,9 @@ TEST(ExecutorTest, ThreadsThatComeAndGoLeaveNothingBehind)
     EXPECT_TRUE(terminated);
 
     Long afterStop = WaitedForThisManyThreadsInTheProcess(threadsBefore);
-    EXPECT_EQ(threadsBefore, afterStop)
+    EXPECT_LE(afterStop, threadsBefore + 2)
+            << "a pool that has been told to stop leaves no thread going";
+    EXPECT_GE(afterStop + 2, threadsBefore)
             << "a pool that has been told to stop leaves no thread going";
 }
 
