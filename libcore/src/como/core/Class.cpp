@@ -2080,6 +2080,13 @@ Boolean Class::FindPrimitiveKind(
     if (name.IsEmpty()) {
         return false;
     }
+    // The longest name of a built-in type is "boolean". A name longer than
+    // that is not one of them, and is answered without making a lower case copy
+    // of it first - which on a name of a few hundred thousand chars is the
+    // whole cost of the call.
+    if (name.GetLength() > 8) {
+        return false;
+    }
 
     String lower = name.ToLowerCase();
     for (Integer i = 0; i < sPrimitiveTypeNumber; i++) {

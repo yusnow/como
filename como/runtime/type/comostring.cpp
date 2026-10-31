@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <cstring>
 #include <cstdio>
+#include <vector>
 
 namespace como {
 
@@ -1293,16 +1294,6 @@ static Boolean IsFinalSigma(
  * byte of nothing is no bytes at all - which is how a text holding a NUL
  * lost it.
  */
-static void AppendOneChar(
-    /* [in] */ String& text,
-    /* [in] */ Char c)
-{
-    char buf[5];
-    Integer size = String::GetByteSize(c);
-    String::WriteUTF8Bytes(buf, c, size);
-    text += String::FromBytes(buf, size);
-}
-
 String String::ToLowerCase() const
 {
     // Nothing to make lower in a string that is not there.
@@ -1310,8 +1301,13 @@ String String::ToLowerCase() const
         return *this;
     }
 
+    // The answer is put together in one buffer and made into a String once:
+    // appending one char at a time makes a String per char, which on a long
+    // text costs more than everything else in this function put together (a
+    // 720000 char text took two minutes under a sanitizer).
     Array<Char> chars = GetChars();
-    String lowerStr(nullptr);
+    std::vector<Char> out;
+    out.reserve((size_t)chars.GetLength());
     Boolean changed = false;
     for (Integer i = 0;  i < chars.GetLength();  i++) {
         Char c = chars[i];
@@ -1321,7 +1317,11 @@ String String::ToLowerCase() const
         if ((nullptr != special) && (nullptr != special->mLower)) {
             // A case that is not one char to one char: the answer is the text
             // the table holds, not a mapped char.
-            lowerStr += String(special->mLower);
+            String text(special->mLower);
+            Array<Char> held = text.GetChars();
+            for (Integer k = 0;  k < held.GetLength();  k++) {
+                out.push_back(held[k]);
+            }
             changed = true;
             continue;
         }
@@ -1334,27 +1334,40 @@ String String::ToLowerCase() const
         if (mapped != c) {
             changed = true;
         }
-        AppendOneChar(lowerStr, mapped);
+        out.push_back(mapped);
     }
-    return changed ? lowerStr : *this;
+    if (!changed) {
+        return *this;
+    }
+    Array<Char> result((Integer)out.size());
+    for (size_t i = 0;  i < out.size();  i++) {
+        result[(Integer)i] = out[i];
+    }
+    return String(result);
 }
 
 String String::ToUpperCase() const
 {
-    // The same for making it upper: nothing in nothing.
+    // The same for making it upper: nothing in nothing, and the answer put
+    // together in one buffer rather than one String per char.
     if (IsEmpty()) {
         return *this;
     }
 
     Array<Char> chars = GetChars();
-    String upperStr(nullptr);
+    std::vector<Char> out;
+    out.reserve((size_t)chars.GetLength());
     Boolean changed = false;
     for (Integer i = 0;  i < chars.GetLength();  i++) {
         Char c = chars[i];
 
         const ASpecialCasing* special = FindSpecialCasing(c);
         if ((nullptr != special) && (nullptr != special->mUpper)) {
-            upperStr += String(special->mUpper);
+            String text(special->mUpper);
+            Array<Char> held = text.GetChars();
+            for (Integer k = 0;  k < held.GetLength();  k++) {
+                out.push_back(held[k]);
+            }
             changed = true;
             continue;
         }
@@ -1363,9 +1376,16 @@ String String::ToUpperCase() const
         if (mapped != c) {
             changed = true;
         }
-        AppendOneChar(upperStr, mapped);
+        out.push_back(mapped);
     }
-    return changed ? upperStr : *this;
+    if (!changed) {
+        return *this;
+    }
+    Array<Char> result((Integer)out.size());
+    for (size_t i = 0;  i < out.size();  i++) {
+        result[(Integer)i] = out[i];
+    }
+    return String(result);
 }
 
 String String::Replace(

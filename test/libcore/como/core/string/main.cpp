@@ -13451,3 +13451,56 @@ TEST(StringTest, ATextMadeOutOfAnArrayAndAskedForItsCharsBack)
     EXPECT_EQ((Char)0x4E2D, chars[1]);
     EXPECT_EQ((Char)'b', chars[2]);
 }
+
+/**
+ * A long text is made lower and upper whole, and in one go: the two used to be
+ * built one character at a time, which on a text of a few hundred thousand
+ * characters costs more than everything else the call does (a 720000 character
+ * text took two minutes under a sanitizer, which is what made a name of that
+ * length look like a call that never answers - known-issues B166).
+ *
+ * What is asked here is the answer, not the time: the length is kept, the ends
+ * are right, and a text that does not change comes back the same.
+ */
+TEST(StringTest, ATextOfAHundredThousandCharactersIsMadeLowerAndUpperWhole)
+{
+    const Integer LENGTH = 100000;
+
+    // 'a' throughout: making it lower changes nothing.
+    Array<Char> same(LENGTH);
+    for (Integer i = 0;  i < LENGTH;  i++) {
+        same[i] = U'a';
+    }
+    String text(same, 0, LENGTH);
+    String lowered = text.ToLowerCase();
+    EXPECT_EQ(LENGTH, lowered.GetLength());
+    EXPECT_EQ(U'a', lowered.GetChar(0));
+    EXPECT_EQ(U'a', lowered.GetChar(LENGTH - 1));
+    EXPECT_TRUE(lowered.Equals(text)) << "a text that is already lower came back changed";
+
+    String uppered = text.ToUpperCase();
+    EXPECT_EQ(LENGTH, uppered.GetLength());
+    EXPECT_EQ(U'A', uppered.GetChar(0));
+    EXPECT_EQ(U'A', uppered.GetChar(LENGTH - 1));
+    EXPECT_FALSE(uppered.Equals(text));
+
+    // Every other character a capital: what comes back is the whole text with
+    // each of them mapped, ends and all.
+    Array<Char> mixed(LENGTH);
+    for (Integer i = 0;  i < LENGTH;  i++) {
+        mixed[i] = ((i & 1) == 0) ? U'a' : U'B';
+    }
+    String both(mixed, 0, LENGTH);
+    String madeLower = both.ToLowerCase();
+    ASSERT_EQ(LENGTH, madeLower.GetLength());
+    EXPECT_EQ(U'a', madeLower.GetChar(0));
+    EXPECT_EQ(U'b', madeLower.GetChar(1));
+    EXPECT_EQ(U'b', madeLower.GetChar(LENGTH - 1));
+
+    String madeUpper = both.ToUpperCase();
+    ASSERT_EQ(LENGTH, madeUpper.GetLength());
+    EXPECT_EQ(U'A', madeUpper.GetChar(0));
+    EXPECT_EQ(U'B', madeUpper.GetChar(1));
+    EXPECT_EQ(U'A', madeUpper.GetChar(LENGTH - 2));
+}
+
