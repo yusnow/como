@@ -23,6 +23,7 @@
 #include "como.core.IThread.h"
 #include <condition_variable>
 #include <deque>
+#include <set>
 #include <mutex>
 #include <vector>
 
@@ -179,12 +180,16 @@ private:
         /* [in] */ Long ticket);
 
     /**
-     * Hands the turn on to whoever is behind ticket, so that a fair queue
-     * does not stop at a ticket nobody is waiting for any more.
+     * Marks the thread that held ticket as gone, and moves the turn on when it
+     * was that thread's turn - so that a fair queue neither keeps a turn for a
+     * thread that has gone nor takes the turn of the thread in front of it.
+     * departed is where the tickets of the threads that left before their turn
+     * are kept until the turn comes to where they would have been served.
      */
-    void Advance(
+    void Leave(
         /* [in] */ Long& serving,
-        /* [in] */ Long ticket);
+        /* [in] */ Long ticket,
+        /* [in] */ std::set<Long>& departed);
 
     /**
      * Waits on the condition for one slice, and answers whether the time it
@@ -254,6 +259,11 @@ private:
     Long mPutServing;
     Long mTakeNextTicket;
     Long mTakeServing;
+
+    /** The tickets of the threads that left the queue of putters (or of
+     * takers) before their turn came, to be skipped when it does. */
+    std::set<Long> mPutDeparted;
+    std::set<Long> mTakeDeparted;
 };
 
 }

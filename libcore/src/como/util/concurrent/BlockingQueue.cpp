@@ -339,7 +339,7 @@ ECode BlockingQueue::PutIn(
             break;
         }
         if (interruptible && Thread::Interrupted()) {
-            Advance(mPutServing, ticket);
+            Leave(mPutServing, ticket, mPutDeparted);
             return E_INTERRUPTED_EXCEPTION;
         }
         if (WaitASlice(mNotFull, guard, interruptible, timed, deadline)) {
@@ -348,7 +348,7 @@ ECode BlockingQueue::PutIn(
     }
 
     put = CanPutIn(ticket);
-    Advance(mPutServing, ticket);
+    Leave(mPutServing, ticket, mPutDeparted);
     if (put) {
         mElements.push_back(e);
         mNotEmpty.notify_all();
@@ -404,7 +404,7 @@ ECode BlockingQueue::TakeOut(
             break;
         }
         if (interruptible && Thread::Interrupted()) {
-            Advance(mTakeServing, ticket);
+            Leave(mTakeServing, ticket, mTakeDeparted);
             return E_INTERRUPTED_EXCEPTION;
         }
         if (WaitASlice(mNotEmpty, guard, interruptible, timed, deadline)) {
@@ -413,7 +413,7 @@ ECode BlockingQueue::TakeOut(
     }
 
     taken = CanTakeOut(ticket);
-    Advance(mTakeServing, ticket);
+    Leave(mTakeServing, ticket, mTakeDeparted);
     if (taken) {
         head = mElements.front();
         mElements.pop_front();
@@ -440,12 +440,27 @@ Boolean BlockingQueue::CanTakeOut(
     return !mFair || mTakeServing == ticket;
 }
 
-void BlockingQueue::Advance(
+void BlockingQueue::Leave(
     /* [in] */ Long& serving,
-    /* [in] */ Long ticket)
+    /* [in] */ Long ticket,
+    /* [in] */ std::set<Long>& departed)
 {
-    if (mFair && serving <= ticket) {
+    if (!mFair) {
+        return;
+    }
+    if (serving == ticket) {
+        // It was this thread's turn: hand it on, and on past every thread that
+        // left before its own turn came, so that the turn is never kept for a
+        // thread that has gone.
         serving = ticket + 1;
+        while (departed.erase(serving) > 0) {
+            serving++;
+        }
+    }
+    else if (serving < ticket) {
+        // This thread is behind the one whose turn it is: going away leaves a
+        // ticket that the turn has to step over when it gets there.
+        departed.insert(ticket);
     }
 }
 

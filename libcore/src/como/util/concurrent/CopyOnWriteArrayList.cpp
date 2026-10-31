@@ -381,12 +381,17 @@ ECode CopyOnWriteArrayList::AddAllAbsent(
                 put++;
             }
         }
-    }
-    if (0 == put) {
-        delete copy;
-    }
-    else {
-        gone = TakeTheCopy(copy);
+        // Handing the copy over is part of the same step as making it: two
+        // threads that each read the list and each hand over a copy would
+        // count the same element as put in twice, and one of the two batches
+        // would be lost.
+        if (0 == put) {
+            delete copy;
+            copy = nullptr;
+        }
+        else {
+            gone = TakeTheCopy(copy);
+        }
     }
     delete gone;
     if (nullptr != added) {

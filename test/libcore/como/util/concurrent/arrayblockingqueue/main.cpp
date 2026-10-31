@@ -1387,6 +1387,128 @@ TEST(ArrayBlockingQueueTest, WhatTakingOutByWayOfTheWalkDoesToAThreadThatWaitsFo
     EXPECT_EQ(2, size) << "what the walk took out made room, and it was used";
 }
 
+namespace {
+
+/** A fair queue of the size asked for: only the array one can be fair. */
+AutoPtr<IBlockingQueue> NewFairQueue(
+    /* [in] */ Integer capacity)
+{
+    AutoPtr<IBlockingQueue> queue;
+    CArrayBlockingQueue::New(capacity, true, IID_IBlockingQueue, (IInterface**)&queue);
+    return queue;
+}
+
+/** Puts one element in and remembers that it came back. */
+class FairPutter
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        sBack = false;
+        sOutcome = mQueue->Put(mItem);
+        sBack = true;
+        return NOERROR;
+    }
+
+    AutoPtr<IBlockingQueue> mQueue;
+    AutoPtr<IInterface> mItem;
+};
+
+/** Takes one element out and remembers what it was. */
+class FairTaker
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        sBack = false;
+        sGot = nullptr;
+        sOutcome = mQueue->Take(sGot);
+        sBack = true;
+        return NOERROR;
+    }
+
+    AutoPtr<IBlockingQueue> mQueue;
+};
+
+}  // namespace
+
+/**
+ * A caller that asks for room and is refused, and a caller that asks for an
+ * element and is refused, must not take the turn of a thread that is waiting
+ * for the same thing. Java's fair queues keep the turns among the waiters; an
+ * ask that comes and goes without waiting is not one of them.
+ *
+ * Both halves are the same shape: a thread is left waiting, an ask that cannot
+ * be met is answered "no", and then the one thing the waiter needs is given -
+ * and it has to be the waiter that gets it, not a turn kept for a thread that
+ * has already gone.
+ */
+TEST(ArrayBlockingQueueTest, ARefusedAskDoesNotTakeTheTurnOfAThreadThatWaits)
+{
+    // Putting in: the queue is full, and a thread waits for room.
+    {
+        AutoPtr<IBlockingQueue> queue = NewFairQueue(1);
+        ASSERT_TRUE(queue != nullptr);
+        EXPECT_EQ(NOERROR, queue->Put(Box("first")));
+
+        ResetWhatAThreadAsked();
+        AutoPtr<FairPutter> putter = new FairPutter();
+        ASSERT_EQ(NOERROR, putter->Constructor());
+        putter->mQueue = queue;
+        putter->mItem = Box("second");
+        ASSERT_EQ(NOERROR, putter->Start());
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        // An ask for room that does not wait: there is none, and it is refused.
+        Boolean changed = true;
+        ASSERT_EQ(NOERROR, IQueue::Probe(queue.Get())->Offer(Box("third"), &changed));
+        EXPECT_FALSE(changed) << "the queue took an element with no room for it";
+
+        // Now the room is made, and the thread that waited for it goes in.
+        AutoPtr<IInterface> taken;
+        ASSERT_EQ(NOERROR, queue->Take(taken));
+        EXPECT_EQ(NOERROR, putter->Join(5000));
+        EXPECT_TRUE(sBack) << "the thread that waited for room lost its turn to a refused ask";
+        EXPECT_EQ(NOERROR, sOutcome);
+
+        // What is in it is the waiter's element, and only that one: the ask
+        // that was refused did not go in behind its back.
+        Integer size = -1;
+        ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+        EXPECT_EQ(1, size) << "what was refused went in after all, or the waiter did not";
+        AutoPtr<IInterface> head;
+        ASSERT_EQ(NOERROR, IQueue::Probe(queue.Get())->Peek(head));
+        ASSERT_TRUE(head != nullptr);
+        EXPECT_STREQ("second", TextOf(head).string());
+    }
+
+    // Taking out: the queue is empty, and a thread waits for an element.
+    {
+        AutoPtr<IBlockingQueue> queue = NewFairQueue(1);
+        ASSERT_TRUE(queue != nullptr);
+
+        ResetWhatAThreadAsked();
+        AutoPtr<FairTaker> taker = new FairTaker();
+        ASSERT_EQ(NOERROR, taker->Constructor());
+        taker->mQueue = queue;
+        ASSERT_EQ(NOERROR, taker->Start());
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        AutoPtr<IInterface> nothing;
+        ASSERT_EQ(NOERROR, IQueue::Probe(queue.Get())->Poll(nothing));
+        EXPECT_TRUE(nothing == nullptr) << "an empty queue answered an element";
+
+        ASSERT_EQ(NOERROR, queue->Put(Box("late")));
+        EXPECT_EQ(NOERROR, taker->Join(5000));
+        EXPECT_TRUE(sBack) << "the thread that waited for an element lost its turn to a refused ask";
+        EXPECT_EQ(NOERROR, sOutcome);
+        ASSERT_TRUE(sGot != nullptr);
+        EXPECT_STREQ("late", TextOf(sGot).string());
+    }
+}
+
 ECode Main(Array<String>& args)
 {
     testing::InitGoogleTest(args);
