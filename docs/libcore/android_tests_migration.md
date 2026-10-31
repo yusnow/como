@@ -5854,6 +5854,28 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.118 `Locale.Builder` 的拒绝：31 行逐条（没有抓到缺陷）与 17 处边界错误日志（2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/util/LocaleTest.java` 里 `Locale.Builder` 那一族（Android 自己的
+测试，不是 harmony）；真值另取本机 JDK 17（`/tmp/como-probe/LB.java`）。`testLocaleBuilder` 8 → **10 例**。
+
+**这一族此前只有「顺利构建」的用例，一条拒绝都没有**：`SetLanguage`/`SetScript`/`SetRegion`/
+`SetVariant`/`SetLanguageTag` 的拒绝路径完全没问过。这一批按 BCP 47 的形状写了 31 行：
+
+- 语言：两个或三个字母，或四到八个（`""`/`en`/`EN`/`abc`/`abcd` 收；`a`/`e1` 拒）；
+- 文字（script）：四个字母（`""`/`Latn` 收；`Lat`/`Latin1`/`1234` 拒）；
+- 地区：两个字母或三个数字（`""`/`US` 收；`U`/`USA`/`12`/`1`/`ZZZ` 拒）；
+- 变体：五到八个字符，或四个以数字开头（`""`/`POSIX`/`1234` 收；`POSIX!`/`A`/`vari` 拒）；
+- 整个标签：`en-US`/`zh-Hant-TW`/`en-US-x-foo` 收；`""`/`en_US`/`en-` 拒。
+
+**结果：31 行全部与 JDK 17 相同，没有抓到缺陷。** 另加一条「给了三个部分建出来的 locale，以及
+`Clear()` 之后建出来的是空的」—— 那是 java 的 `clear()` 语义。
+
+**顺带清掉 17 处边界错误日志**：`InternalLocaleBuilder` 的每条拒绝路径上都有一句
+`Logger::E("InternalLocaleBuilder", "Ill-formed …")`。这些是**预期中的边界条件**，按本项目的规矩不该
+按 ERROR 输出（用户要求里也明写「预期中的边界条件不应作为错误日志输出」）。把这 17 句去掉之后，
+新用例跑完的日志里 `InternalLocaleBuilder` **0 行**（改前 13 行）。行为不变：10/10 照旧。
+
 ### 6.117 `DecimalFormatSymbols`：国际货币代码不只是个字符串（B163，2026-10-31）
 
 来源：`harmony-tests/.../java/text/DecimalFormatSymbolsTest.java`（37 个方法）里
