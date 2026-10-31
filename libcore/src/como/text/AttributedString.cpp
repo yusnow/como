@@ -408,7 +408,11 @@ ECode AttributedString::Constructor(
                     }
                 }
             }
-            textAlias->SetIndex(limit);
+            // On to the next run: a run that answers no further place than the
+            // one the reading stands on is stepped over rather than asked again,
+            // so a run limit of no use cannot make this read the same place for
+            // ever.
+            textAlias->SetIndex(limit > textIndex ? limit : textIndex + 1);
         }
     }
     return NOERROR;

@@ -1069,3 +1069,54 @@ TEST(AttributedStringTest, ACopyIsMadeWhateverPlaceTheIteratorStandsAt)
         EXPECT_EQ(value.Get(), held.Get()) << "the mark did not come over (place " << place << ")";
     }
 }
+
+/**
+ * A copy of a part of a text: the text between the two places, with the runs
+ * that reach into it, cut at its ends - what java's
+ * AttributedString(iterator, begin, end) answers.
+ *
+ * The moment is a mark over "cd" of "abcdef", copied from 1 to 5: the copied
+ * text is "bcde" and the mark stands over "cd" in it, which is places 1 to 3.
+ */
+TEST(AttributedStringTest, ACopyOfAPartKeepsTheRunsThatReachIntoIt)
+{
+    AutoPtr<IAttributedString> source;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcdef"), IID_IAttributedString,
+                                              (IInterface**)&source));
+    ASSERT_TRUE(source != nullptr);
+    AutoPtr<IAttributedCharacterIterator::IAttribute> mark = AttributeOf(0);
+    AutoPtr<IInterface> value = BoxValue(1);
+    ASSERT_TRUE(value != nullptr);
+    ASSERT_EQ(NOERROR, source->AddAttribute(mark, value, 2, 4));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    ASSERT_EQ(NOERROR, source->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+
+    AutoPtr<IAttributedString> copy;
+    ASSERT_EQ(NOERROR, CAttributedString::New(it, 1, 5, IID_IAttributedString,
+                                              (IInterface**)&copy));
+    ASSERT_TRUE(copy != nullptr);
+
+    AutoPtr<IAttributedCharacterIterator> copied;
+    ASSERT_EQ(NOERROR, copy->GetIterator(copied));
+    ASSERT_TRUE(copied != nullptr);
+    AutoPtr<ICharacterIterator> walker = ICharacterIterator::Probe(copied);
+    ASSERT_TRUE(walker != nullptr);
+
+    Integer begin = -1, end = -1;
+    ASSERT_EQ(NOERROR, walker->GetBeginIndex(begin));
+    ASSERT_EQ(NOERROR, walker->GetEndIndex(end));
+    EXPECT_EQ(0, begin);
+    EXPECT_EQ(4, end) << "the copy is not the four chars of the part";
+
+    // The four chars are the four of the part, and the mark stands over the
+    // middle two of them.
+    const Boolean kHolds[] = { false, true, true, false };
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_EQ(NOERROR, walker->SetIndex(i));
+        AutoPtr<IInterface> held;
+        ASSERT_EQ(NOERROR, copied->GetAttribute(mark, held));
+        EXPECT_EQ(kHolds[i], held != nullptr) << "at place " << i;
+    }
+}

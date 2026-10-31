@@ -5900,6 +5900,12 @@ char 表顺手写就会写错**的那些字符。
 - `ACopyIsMadeWhateverPlaceTheIteratorStandsAt`（`testAttributedString`）：从「已走到末尾」的迭代器拷贝
   文本，答案要整段（0..3）且标记跟着过来 —— 改前**挂住**。
 
+
+**补一条：截取一段的拷贝。** `ACopyOfAPartKeepsTheRunsThatReachIntoIt`（`testAttributedString` 14 → **15 例**）：
+`abcdef` 上 `cd` 一段带标记，从 1 到 5 拷贝，答案要 `bcde`（0..4）且标记落在拷贝里的 1..3 —— 这条把修好的
+`start < beginIndex` / `limit > endIndex` 两个截断分支真正走了一遍（改前这条也会挂住，因为同一个构造函数）。
+顺带把那段「按 run 往前走」的循环补成**一定前进**的写法（`SetIndex(limit > textIndex ? limit : textIndex + 1)`）：
+一个答不出更远位置的 run 只会被跨过去，不会让同一个位置被问一辈子。
 ### 6.134 `formatToCharacterIterator`：第一个判据，与两处够不到（2026-10-31）
 
 来源：`harmony-tests/.../java/text/MessageFormatTest.java` 的
@@ -7973,6 +7979,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（B173 补一条：截取一段的拷贝，`testAttributedString` 14 → 15 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3673 例**（上一次 3672，**+1**）。`abcdef` 上 `cd` 带标记、从 1 到 5 拷贝，答案 `bcde` 且标记落在 1..3 —— 把修好的两个截断分支真正走了一遍；另把「按 run 往前走」的循环补成一定前进的写法。见 §6.135 末尾。
 
 **2026-10-31（`formatToCharacterIterator` 的死循环与丢标记 B173；`testMessageFormat` 34 → 35、`testAttributedString` 13 → 14 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3672 例**（上一次 3670，**+2**）；aubsan 树两个二进制全绿，零 sanitizer 报告。上一批的用例把这条路走挂住了，追下去抓到两处：`AttributedString` 从迭代器拷贝时**读文本的循环从不前进**（同一字符读一辈子），以及取 run 时**两个区间比较写反**（覆盖全段的 run 一个标记都拷不过来）。两处都在 `MessageFormat.formatToCharacterIterator` 的必经之路上 —— 那个 API 因此**从来不返回**。修好后 `1,234 x` 的标记个数逐字与 JDK 17 一致（`2,3,2,2,2,0,1`）。顺带添了 `FormatToCharacterIterator(Array<IInterface*>)` 重载，上一批记档的「多值够不到」结掉。见 §6.135。
 
