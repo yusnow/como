@@ -16,6 +16,7 @@
 
 #include "como/core/CoreUtils.h"
 #include "como/io/ByteBufferFactory.h"
+#include "como/io/charset/Charset.h"
 #include "como/io/charset/CharsetFactory.h"
 #include "como.io.charset.ICharset.h"
 #include "como.io.charset.ICharsetDecoder.h"
@@ -50,7 +51,9 @@ using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::IComparable;
 using como::IObject;
+using como::io::charset::Charset;
 using como::io::charset::CharsetFactory;
+using como::io::charset::IID_ICharset;
 using como::io::E_ILLEGAL_CHARSET_NAME_EXCEPTION;
 using como::io::E_UNSUPPORTED_CHARSET_EXCEPTION;
 using como::io::charset::ICharset;
@@ -824,6 +827,285 @@ TEST(CharsetTest, WhatAnEncoderAndACharsetAreAskedAboutEachOther)
         ASSERT_EQ(NOERROR, cs->Contains(other, contains));
         EXPECT_EQ(row.mContains, contains);
     }
+}
+
+//-------------------------------------------------------------------------
+// The mock charset family of the Android suite's CharsetTest: the tests that
+// build a Charset of their own, which the real charsets of this process cannot
+// stand in for (their names and aliases come from ICU, and their coders can
+// always be built). The Java test derives MockCharset from Charset; this does
+// the same, holding the two things a caller of the base class has to answer
+// itself: the coders, and what it contains.
+//
+//   harmony-tests/src/test/java/org/apache/harmony/tests/java/nio/charset/
+//   CharsetTest.java (Apache Harmony, Apache License 2.0)
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * A charset whose name and aliases are its own, whose coders are whatever it is
+ * told to answer (nothing, by default), and which contains itself and nothing
+ * else.
+ */
+class MockCharset
+    : public Charset
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ const String& canonicalName,
+        /* [in] */ const Array<String>& aliases)
+    {
+        return Charset::Constructor(canonicalName, aliases);
+    }
+
+    ECode NewDecoder(
+        /* [out] */ AutoPtr<ICharsetDecoder>& decoder) override
+    {
+        decoder = mDecoder;
+        return NOERROR;
+    }
+
+    ECode NewEncoder(
+        /* [out] */ AutoPtr<ICharsetEncoder>& encoder) override
+    {
+        encoder = mEncoder;
+        return NOERROR;
+    }
+
+    ECode Contains(
+        /* [in] */ ICharset* cs,
+        /* [out] */ Boolean& contains) override
+    {
+        contains = (cs == (ICharset*)this);
+        return NOERROR;
+    }
+
+    AutoPtr<ICharsetDecoder> mDecoder;
+    AutoPtr<ICharsetEncoder> mEncoder;
+};
+
+COMO_INTERFACE_IMPL_1(MockCharset, Charset, ICharset);
+
+AutoPtr<MockCharset> Mock(const char* name, const Array<String>& aliases = Array<String>())
+{
+    AutoPtr<MockCharset> mock = new MockCharset();
+    if (FAILED(mock->Constructor(String(name), aliases))) {
+        return nullptr;
+    }
+    return mock;
+}
+
+/** The aliases of a charset, as the strings they are. */
+std::string AliasesOf(ICharset* cs)
+{
+    AutoPtr<ISet> aliases;
+    if (nullptr == cs || FAILED(cs->GetAliases(aliases)) || nullptr == aliases) {
+        return "<none>";
+    }
+    AutoPtr<IIterator> it;
+    if (FAILED(aliases->GetIterator(it)) || nullptr == it) {
+        return "<none>";
+    }
+    std::string out;
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> element;
+        it->Next(element);
+        String alias = CoreUtils::Unbox(ICharSequence::Probe(element));
+        out += std::string(alias.string()) + ";";
+    }
+    return out;
+}
+
+Integer AliasCountOf(ICharset* cs)
+{
+    AutoPtr<ISet> aliases;
+    if (nullptr == cs || FAILED(cs->GetAliases(aliases)) || nullptr == aliases) {
+        return -1;
+    }
+    Integer size = -1;
+    aliases->GetSize(size);
+    return size;
+}
+
+} // anonymous namespace
+
+// testConstructor_Normal, testConstructor_NullAliases, testConstructor_NoAliases:
+// a charset of one's own answers the name it was given, and the aliases it was
+// given and no others - the canonical name is not one of them.
+TEST(CharsetTest, ACharsetOfOnesOwnAnswersItsNameAndItsAliases)
+{
+    Array<String> oneAlias(1);
+    oneAlias[0] = String("mock");
+    AutoPtr<MockCharset> mock = Mock("mockChar", oneAlias);
+    ASSERT_TRUE(mock != nullptr);
+
+    String name;
+    ASSERT_EQ(NOERROR, mock->GetName(name));
+    EXPECT_STREQ("mockChar", name.string());
+
+    String displayName;
+    ASSERT_EQ(NOERROR, mock->GetDisplayName(displayName));
+    EXPECT_STREQ("mockChar", displayName.string());
+    // A locale that is not there does not change the answer.
+    ASSERT_EQ(NOERROR, mock->GetDisplayName((ILocale*)nullptr, displayName));
+    EXPECT_STREQ("mockChar", displayName.string());
+
+    EXPECT_EQ(std::string("mock;"), AliasesOf(mock));
+    EXPECT_EQ(1, AliasCountOf(mock));
+
+    // No aliases given and no aliases at all are the same answer.
+    AutoPtr<MockCharset> none = Mock("mockChar");
+    ASSERT_TRUE(none != nullptr);
+    EXPECT_EQ(0, AliasCountOf(none));
+    AutoPtr<MockCharset> empty = Mock("mockChar", Array<String>(0));
+    ASSERT_TRUE(empty != nullptr);
+    EXPECT_EQ(0, AliasCountOf(empty));
+}
+
+// testConstructor_EmptyCanonicalName, testConstructor_IllegalCanonicalName_Initial,
+// testConstructor_IllegalCanonicalName_Middle, testConstructor_EmptyAliases,
+// testConstructor_IllegalAliases_*: a name that is not a charset name is
+// refused. java answers IllegalCharsetNameException for each of these.
+TEST(CharsetTest, ANameThatIsNotACharsetNameIsRefused)
+{
+    static const char* ILLEGAL_NAMES[] = {
+        "", "-123", "+123", ":123", ".123", "_123", "1%%23", "1//23", "a b", "\u4e2d",
+    };
+    for (const char* name : ILLEGAL_NAMES) {
+        SCOPED_TRACE(name);
+        AutoPtr<MockCharset> mock = new MockCharset();
+        EXPECT_EQ(E_ILLEGAL_CHARSET_NAME_EXCEPTION,
+                  mock->Constructor(String(name), Array<String>()));
+    }
+
+    // The same question for an alias, wherever it stands in the array.
+    static const char* ILLEGAL_ALIASES[] = { "", "-a", "a b", "1//23" };
+    for (const char* alias : ILLEGAL_ALIASES) {
+        SCOPED_TRACE(alias);
+        Array<String> aliases(2);
+        aliases[0] = String("good");
+        aliases[1] = String(alias);
+        AutoPtr<MockCharset> mock = new MockCharset();
+        EXPECT_EQ(E_ILLEGAL_CHARSET_NAME_EXCEPTION,
+                  mock->Constructor(String("mockChar"), aliases));
+    }
+
+    // Nothing is not a name either: java answers NullPointerException, and this
+    // one answers the refusal it has for a name that names nothing (there is
+    // one exception for both here, which is the one difference this group
+    // keeps; see the migration document).
+    AutoPtr<MockCharset> mock = new MockCharset();
+    EXPECT_EQ(E_ILLEGAL_CHARSET_NAME_EXCEPTION,
+              mock->Constructor(String(), Array<String>()));
+}
+
+// testAliases_Multiple, testAliases_Duplicate: the aliases are a set, so a name
+// given twice is there once, and the order they were given in is not kept.
+TEST(CharsetTest, TheAliasesAreASetOfTheNamesGiven)
+{
+    Array<String> aliases(7);
+    aliases[0] = String("mockChar");
+    aliases[1] = String("mock");
+    aliases[2] = String("mockCharLong");
+    aliases[3] = String("mock");
+    aliases[4] = String("mockChar");
+    aliases[5] = String("mock");
+    aliases[6] = String("mock2");
+    AutoPtr<MockCharset> mock = Mock("mockChar", aliases);
+    ASSERT_TRUE(mock != nullptr);
+
+    // Four of the seven are new names; the canonical name may be among them,
+    // as it is among the ones given here.
+    EXPECT_EQ(4, AliasCountOf(mock));
+    AutoPtr<ISet> set;
+    ASSERT_EQ(NOERROR, mock->GetAliases(set));
+    ASSERT_TRUE(set != nullptr);
+    static const char* EXPECTED[] = { "mockChar", "mock", "mockCharLong", "mock2" };
+    for (const char* alias : EXPECTED) {
+        Boolean contains = false;
+        SCOPED_TRACE(alias);
+        ASSERT_EQ(NOERROR, set->Contains(CoreUtils::Box(String(alias)), contains));
+        EXPECT_TRUE(contains);
+    }
+
+    // The set is not one a caller may change: java answers
+    // UnsupportedOperationException for clear, and this the refusal it has for
+    // an operation a collection does not take.
+    AutoPtr<ISet> again;
+    ASSERT_EQ(NOERROR, mock->GetAliases(again));
+    ASSERT_TRUE(again != nullptr);
+    EXPECT_TRUE(FAILED(again->Clear())) << "the set of aliases let itself be emptied";
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, again->GetSize(size));
+    EXPECT_EQ(4, size);
+}
+
+// testCanEncode, testIsRegistered of the mock: what the base class answers
+// without the coders being asked.
+TEST(CharsetTest, WhatTheBaseClassAnswersOnItsOwn)
+{
+    AutoPtr<MockCharset> mock = Mock("mock");
+    ASSERT_TRUE(mock != nullptr);
+
+    Boolean registered = false;
+    ASSERT_EQ(NOERROR, mock->IsRegistered(registered));
+    EXPECT_TRUE(registered);
+
+    Boolean canEncode = false;
+    ASSERT_EQ(NOERROR, mock->CanEncode(canEncode));
+    EXPECT_TRUE(canEncode);
+}
+
+// testEncode_String_NullEncoder, testDecode_NullDecoder: a charset whose coders
+// are not there is refused at the two convenience calls rather than read
+// through - java raises NullPointerException, and this answers the refusal it
+// has for a coder that is not there.
+TEST(CharsetTest, ACharsetWithoutCodersIsRefusedAtTheConvenienceCalls)
+{
+    AutoPtr<MockCharset> mock = Mock("mock");
+    ASSERT_TRUE(mock != nullptr);
+
+    AutoPtr<ICharBuffer> chars;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, mock->Decode(BytesOfHex("616263"), chars));
+    EXPECT_TRUE(chars == nullptr);
+
+    AutoPtr<IByteBuffer> encoded;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, mock->Encode(String("abc"), encoded));
+    EXPECT_TRUE(encoded == nullptr);
+}
+
+// testEquals_Null, testEquals_NonCharsetObject, testCompareTo_Null: what a
+// charset answers when what it is compared with is not a charset.
+TEST(CharsetTest, WhatACharsetSaysWhenItIsComparedWithSomethingElse)
+{
+    AutoPtr<MockCharset> mock = Mock("mock");
+    ASSERT_TRUE(mock != nullptr);
+
+    IObject* asObject = IObject::Probe((ICharset*)mock.Get());
+    Boolean same = true;
+    ASSERT_EQ(NOERROR, asObject->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+
+    AutoPtr<IInterface> notACharset = CoreUtils::Box(String("mock"));
+    ASSERT_EQ(NOERROR, asObject->Equals(notACharset, same));
+    EXPECT_FALSE(same);
+
+    Integer order = 0;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, mock->CompareTo(nullptr, order));
+
+    // Two charsets of the same name are the same, whichever object they are.
+    Array<String> aliases;
+    AutoPtr<MockCharset> other = Mock("mock", aliases);
+    ASSERT_TRUE(other != nullptr);
+    ICharset* otherCharset = other;
+    ASSERT_EQ(NOERROR, asObject->Equals((IInterface*)otherCharset, same));
+    EXPECT_TRUE(same);
+    ASSERT_EQ(NOERROR, mock->CompareTo((IInterface*)otherCharset, order));
+    EXPECT_EQ(0, order);
 }
 
 int main(int argc, char **argv)

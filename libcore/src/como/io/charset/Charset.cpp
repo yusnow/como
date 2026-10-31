@@ -725,6 +725,13 @@ ECode Charset::CompareTo(
     /* [in] */ IInterface* other,
     /* [out] */ Integer& result)
 {
+    // Nothing is not something to compare with: java's compareTo answers
+    // NullPointerException there, and so does this library everywhere else.
+    // What is there and is not a charset is the caller's mistake of another
+    // kind, and is answered as an argument that cannot be used.
+    if (nullptr == other) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     ICharset* othercs = ICharset::Probe(other);
     if (nullptr == othercs) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
