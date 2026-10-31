@@ -5854,6 +5854,40 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.125 `java.text.NumberFormat` 的四个工厂补进接口（2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/NumberFormatTest.java` 与 harmony 的 `NumberFormatTest` 里
+`getInstance`/`getNumberInstance`/`getIntegerInstance`/`getCurrencyInstance`/`getPercentInstance` 那一族。
+`testNumberFormat` 4 → **5 例**。
+
+**为什么以前够不到**：这四个工厂是 C++ 的静态（库里有 `NumberFormatFactory` 这个门面，C++ 调用者拿得到），
+但**一条 cdl 声明都没有**，所以走元数据的调用者拿不到「java 的四个形状」——与 `System`/`Thread` 那几批同类。
+
+**这一批加的**：`libcore/cdl/como/text/NumberFormatClass.cdl` → `NumberFormatStatic::Class`，十一个方法
+（`GetInstance`/`GetNumberInstance`/`GetIntegerInstance`/`GetCurrencyInstance`/`GetPercentInstance` 各两个重载，
+外加 `GetAvailableLocales`），由 `CDecimalFormat` 服务，十一个方法转发到 `NumberFormatFactory`。
+
+**两处踩到的坑，记下来**：
+
+1. **不能放在 `NumberFormat` 基类上**。第一版这么写，`ChoiceFormat.cpp` 立刻报
+   `reference to 'Class' is ambiguous` —— `ChoiceFormat` 自己已经 `using como::text::ChoiceFormatStatic::Class`，
+   而 `como/core/Class.h` 里还有一个 `class Class`（java.lang.Class 的 coclass）；把 `Class` 加到基类上以后，
+   子类的 TU 里就有三个同名类型分不开。
+2. **也不能同时在 `CChoiceFormat` 上**：`@Involve` 一开始写的是 `INumberFormat`，那会要求两个 coclass 都服务它；
+   改成 `IDecimalFormat`，只挂在 `CDecimalFormat` 上。理由写进 cdl 的注释：同一个类上两个 `Class` 名字分不开。
+3. **宏要的是简单名**：`COMO_INTERFACE_IMPL_2` 用 `Interface2` 既当类型又拼 `IID_##Interface2`，所以
+   `DecimalFormat.cpp` 里先写 `typedef NumberFormatStatic::Class NumberFormatStaticClass;` 和一个同名的
+   `IID_NumberFormatStaticClass`，宏用别名 —— 这样既不与 `como::core::Class` 撞名，也不用改宏。
+
+**一处顺带的改名**：`NumberFormat` 的公开静态 `GetInstance`/`GetNumberInstance`/… 改成 `NewInstance`/`NewNumberInstance`/…，
+免得与接口方法（同名同参）冲突；私有的 `GetInstance(locale, choice, out)` 是真正的工厂，名字保留。
+调用方（`NumberFormatFactory`、`SimpleDateFormat`、`MessageFormat`、`Formatter` 与 `testMessageFormat`）一并改。
+
+**判据**：`testNumberFormat` 4 → **5 例**（`WhatTheMetadataAnswersAboutTheFourShapes`：从一个 `CDecimalFormat`
+实例上 `Probe` 到 `NumberFormatStatic::Class`，经它建出 number/integer/currency/percent 四个形状并各问一次
+（`1,234.5`、`1,234`（HALF_EVEN）、`$1,234.50`、`50%`），再问可用 locale 表与默认形状）；答案与 C++ 门面那条用例
+逐条相同。aubsan 树 `testNumberFormat` 5/5、`testMessageFormat` 31/31，零 sanitizer 报告。
+
 ### 6.124 `java.lang.Character` 的九问与两个新方法（B167，2026-10-31）
 
 来源：`harmony-tests/.../java/lang/CharacterTest.java`（76 个方法）里分类那一族：`test_getType`、`test_isDefined`、
@@ -7679,6 +7713,16 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 
 ## 9. 回归基线
 
+**2026-10-31（`NumberFormat` 的四个工厂补进接口，`testNumberFormat` 4 → 5 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3656 例**（上一次 3655，**+1**）；aubsan 树 `testNumberFormat` **5/5**、`testMessageFormat` **31/31**，零 sanitizer 报告。新增 `NumberFormatClass.cdl`（`NumberFormatStatic::Class`：`GetInstance`/`GetNumberInstance`/`GetIntegerInstance`/`GetCurrencyInstance`/`GetPercentInstance` 各两个重载 + `GetAvailableLocales`），由 `CDecimalFormat` 服务、转发到库里的 `NumberFormatFactory`；`NumberFormat` 的 C++ 静态改成 `New*` 名字（`GetInstance` 是私有工厂，保留）。**没有放在 `CChoiceFormat` 上**：它自己已经有一个 `ChoiceFormatStatic::Class`，同一个 TU 里两个 `Class` 名字分不开（先是试过放在 `NumberFormat` 基类上，`ChoiceFormat.cpp` 立刻报 `reference to 'Class' is ambiguous`）。新用例从元数据那一侧要四个形状与可用 locale 表，答案与 `NumberFormatFactory` 那条一致。
+
+**2026-10-31（`NumberFormat` 的四个形状改走 `NumberFormatFactory`，`testNumberFormat` 3 → 4 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3655 例**（上一次 3654，**+1**）。上一批用等价格式拼出来的四个形状，这一批发现库里本来就有 `NumberFormatFactory`（C++ 门面，头文件在部署清单里），于是改成走它 —— 问的是**工厂的默认值**而不是我自己拼的 pattern：number/integer/percent/currency 的格式化、分组、HALF_EVEN 取整、最小/最大小数位、读回都与 JDK 17 一致；另加「可用 locale 表非空、不带地方的工厂也能建」。
+
+**2026-10-31（`Character` 的九问与两个新方法 B167；`testCharacter` 18 → 19、`testFile` 17 → 18 例）**：release 全套 **239 二进制 / 237 passed / 0 failed / 2 skipped / 3651 例**（上一次 3649，**+2**）；aubsan 树 `testCharacter` **19/19**、`testFile` **18/18**，零 sanitizer 报告。39 个码点 × 9 问逐行取自 JDK 17：除了新补的两个方法全部一致；`isJavaIdentifierStart`/`isJavaIdentifierPart` 此前**整个没有**，补时还发现 ICU 的 `u_isJavaIDStart` 把 Nl 排除在外（java 算作字母），所以按 java 的规则手写而不是照搬。另加 `File` 的自述四问（七种路径形状 × toString/getPath/hashCode/isAbsolute/getAbsolutePath），没有抓到缺陷。
+
+**2026-10-31（`System` 的属性/环境/安全管理者补进接口，`testSystem` 4 → 7 例）**：release 全套 **239 二进制 / 237 passed / 0 failed / 2 skipped / 3649 例**（上一次 3646，**+3**）；aubsan 树 `testSystem` **7/7**、零 sanitizer 报告。新增 `SystemClass.cdl`（`SystemStatic::Class`：`GetProperty` 两个重载、`GetEnv`、`GetLineSeparator`、`GetSecurityManager`），`CSystem` 增这个基接口并转发到 `System` 的静态；顺带把 `CheckKey` 的「空针/空串」拆成 NPE/IAE 两答，并去掉两处边界条件的 `Logger::E`。`GetOut`/`GetErr` 没有进来（`IPrintStream` 在另一个 cdl 模块、`&&` 出参要求完整声明），原因与退路写在 §6.123。本运行时的属性表没有 `java.version` 等 java 一定有的名字，用例把这一点钉住并记档。
+
+**2026-10-31（B166 结案：`ToLowerCase`/`ToUpperCase` 一个字符造一个 String；`testCString` 20 → 21 例）**：release 全套 **239 二进制 / 237 passed / 0 failed / 2 skipped / 3646 例**（上一次 3645，**+1**）；aubsan 树 `testCString` **21/21**、**`test/bug_hunting/libcoreargs` 由红转绿**，零 sanitizer 报告。上一轮记档的「720k 字符的名字不答」根因不在那三个方法里，而在 `String::ToLowerCase`/`ToUpperCase` 的逐字符 `+=`：aubsan 下 720000 字符要 130 秒（release 27 ms，所以只有 aubsan 暴露）。改成「一个 buffer 攒完再建一次 `String`」，并给 `FindPrimitiveKind` 加长度短路；同一输入 **130484 ms → 58 ms**（`ForName` 76 ms、`GetPrimitiveClass` 0 ms）。语义不变（特殊大小写、词尾 sigma、含 NUL 的文本全绿）。见 §6.122。
+
 **2026-10-30（`CharBuffer.read` 的静默丢字：记档 B157，未改代码）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3608 例**（与上一轮相同 —— 这一轮只加了一条记录）。`CharBuffer::Read(ICharBuffer*, Integer&)` 把 `target->Put(this)` 的回答丢掉，读到只读缓冲里时照答「读了 n 个」，而 java 是 `ReadOnlyBufferException`；它也不拒「读到自己身上」。**但 `Read` 不在 `ICharBuffer.cdl` 上**，库外一个调用者也够不到（与 B124 的空壳同类），所以修了既没有判据也没有使用者 —— 把 `Read` 补进 cdl 的那一版写好了又撤下来（加一个接口方法要重生成元数据与每个测试目录的生成物，整树重编，是单独一批的体量，而且要先定这个 java 方法要不要对外）。改好后按原样撤回了代码，树与上一轮一致。
 
 **2026-10-30（格式化错误之后各处的回答 + 列表的 addIfAbsent 原子性，`testFormatter` 18 → 19、`testCopyOnWrite` 12 → 13）**：release 全套 **238 二进制 / 236 passed / 0 failed / 2 skipped / 3608 例**（上一次 3606，**+2**）；aubsan 树 `testFormatter` 19/19、`testCopyOnWrite` 13/13，零报告。两批都**没有抓到缺陷**，是把契约钉住：①`AFormatErrorIsAnsweredAndIsNotAnIoFailure` —— 格式错之后 `GetIoException` 仍为 0（B156 分家的另一半语义），且 formatter 之后照常工作；②`OnlyOneOfManyThreadsAskingForTheSameThingIsToldItWentIn` —— 8 条线程各 100 次 `AddIfAbsent` 同一个数，**恰有一次**被告知放进去、列表恰有 1 个元素（这是列表被当集合用时存在的理由，此前只有 `CCopyOnWriteArraySet` 那一层有这条判据）。
@@ -7829,7 +7873,6 @@ threads 6→6、fd 27→27、socket 2→2；server RSS 11252→11416 KB、thread
 `NativeThreadList: No such thread id for suspend: 10`，之后照常跑完（既存的孤儿检查日志，
 不是这一批引入的）。
 
-
 **2026-10-13（本轮，jsr166 按目录推进那批）**：194 二进制 / 192 passed /
 0 failed / 2 skipped / **2701** 例（本轮 +19：random 7→13、stringtokenizer 7→12、treemap 34→42。上一轮是 2682，再上一轮 2600）
 
@@ -7892,8 +7935,6 @@ testURI 21/21。
 testGregorianCalendar 20/20（上一轮 19）。本轮没抓到缺陷。
 2 skipped / **3055** 例（本轮 +2：simpletimezone 6→8。上一轮是 3053）。
 testSimpleTimeZone 8/8（上一轮 6）
-
-
 
 **2026-10-16（第三十三批，CArrayList）**：223 二进制 / 221 passed /
 0 failed / 2 skipped / **3057** 例（本轮 +1：arraylist 33→34。上一轮是 3056）。

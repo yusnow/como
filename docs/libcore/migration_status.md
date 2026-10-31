@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 157 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 186 |
-| 用例（`TEST(…)` 计数） | 2719 |
+| 用例（`TEST(…)` 计数） | 2720 |
 | 与 Android 测试类对得上号的 | 136 |
 
-最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3655 例**。
+最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3656 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -156,7 +156,7 @@
 | harmony | SimpleImmutableEntryTest | 10 | `test/libcore/como/util/simpleimmutableentry` | 10 |
 | jsr166 | AtomicBooleanTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicboolean` | 12 |
 | jsr166 | AtomicReferenceTest | 10 | `test/libcore/como/util/concurrent/atomic/atomicreference` | 9 |
-| harmony | NumberFormatTest | 9 | `test/libcore/como/text/numberformat` | 4 |
+| harmony | NumberFormatTest | 9 | `test/libcore/como/text/numberformat` | 5 |
 | jsr166 | CountDownLatchTest | 9 | `test/libcore/como/util/concurrent/countdownlatch` | 11 |
 | harmony | ParsePositionTest | 8 | `test/libcore/como/text/parseposition` | 9 |
 | harmony | ReaderTest | 8 | `test/libcore/como/io/reader` | 14 |
