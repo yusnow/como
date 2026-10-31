@@ -91,6 +91,37 @@ Boolean Character::IsUnicodeIdentifierPartImpl(
     return u_isIDPart(c);
 }
 
+Boolean Character::IsJavaIdentifierStartImpl(
+    /* [in] */ Char c)
+{
+    // java's own rule, written out: a letter - and java's letters take the
+    // letter numbers (Nl) in - or one of the two characters a name of its own
+    // may begin with. ICU's u_isJavaIDStart leaves Nl out, so it answers a
+    // roman numeral as no beginning where java answers it as one.
+    Integer type = GetType(c);
+    if ((type == 1) || (type == 2) || (type == 3) || (type == 4) || (type == 5) ||
+            (type == 10) || (type == 23) || (type == 26)) {
+        // letters (with the letter numbers), connector punctuations and
+        // currency signs - which is what java lets a name begin with.
+        return true;
+    }
+    return false;
+}
+
+Boolean Character::IsJavaIdentifierPartImpl(
+    /* [in] */ Char c)
+{
+    // java: a letter, a digit, a mark that joins, a letter number, a connector
+    // punctuation, a currency sign, or one of the ignorable characters.
+    Integer type = GetType(c);
+    if ((type == 1) || (type == 2) || (type == 3) || (type == 4) || (type == 5) ||
+            (type == 9) || (type == 6) || (type == 8) || (type == 10) ||
+            (type == 23) || (type == 26)) {
+        return true;
+    }
+    return IsIdentifierIgnorableImpl(c);
+}
+
 Boolean Character::IsIdentifierIgnorableImpl(
     /* [in] */ Char c)
 {

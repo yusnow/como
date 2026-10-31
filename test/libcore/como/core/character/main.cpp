@@ -433,6 +433,7 @@ TEST(CharacterTest, TestMetadata)
         "IsIdentifierIgnorable", "IsISOControl", "IsLetter",
         "IsLetterOrDigit", "IsLowerCase", "IsMirrored", "IsSpaceChar",
         "IsSupplementaryCodePoint", "IsTitleCase",
+        "IsJavaIdentifierStart", "IsJavaIdentifierPart",
         "IsUnicodeIdentifierStart", "IsUnicodeIdentifierPart",
         "IsUpperCase", "IsValidCodePoint", "IsWhitespace", "ToLowerCase",
         "ToUpperCase", "ToTitleCase", "ToString",
@@ -1227,3 +1228,117 @@ TEST(CharacterTest, WhatJavaAnswersOfTheClassOfEachSample)
     }
 }
 
+/**
+ * What java answers of the class of a character and of the seven questions that
+ * go with it, for a sample that walks the whole table: control characters, the
+ * separators, the marks, the digits of other scripts, the numerals, the title
+ * case digraph, a combining mark, a surrogate, a private use character, a
+ * noncharacter and the ends of the code space.
+ *
+ * The answers are those of JDK 17 (asked of a plain JVM, one row per character).
+ * isJavaIdentifierStart and isJavaIdentifierPart were added with this case:
+ * this library had neither, which is what made a name of java's own
+ * checkable nowhere.
+ */
+TEST(CharacterTest, WhatJavaAnswersOfTheClassOfEachSampleAndOfItsProperties)
+{
+    struct Sample {
+        Integer codePoint;
+        Integer type;
+        Boolean defined;
+        Boolean mirrored;
+        Boolean identifierIgnorable;
+        Boolean javaIdentifierStart;
+        Boolean javaIdentifierPart;
+        Boolean unicodeIdentifierStart;
+        Boolean unicodeIdentifierPart;
+        Boolean spaceChar;
+    };
+    static const Sample SAMPLES[] = {
+        // code point, type, defined, mirrored, idIgnorable, javaStart, javaPart,
+        //             unicodeStart, unicodePart, spaceChar
+        { 0x00000, 15, true, false, true, false, true, false, true, false },
+        { 0x00007, 15, true, false, true, false, true, false, true, false },
+        { 0x00009, 15, true, false, false, false, false, false, false, false },
+        { 0x0001F, 15, true, false, false, false, false, false, false, false },
+        { 0x00020, 12, true, false, false, false, false, false, false, true },
+        { 0x00024, 26, true, false, false, true, true, false, false, false },
+        { 0x00030,  9, true, false, false, false, true, false, true, false },
+        { 0x0003A, 24, true, false, false, false, false, false, false, false },
+        { 0x00041,  1, true, false, false, true, true, true, true, false },
+        { 0x0005F, 23, true, false, false, true, true, false, true, false },
+        { 0x00061,  2, true, false, false, true, true, true, true, false },
+        { 0x0007F, 15, true, false, true, false, true, false, true, false },
+        { 0x000A0, 12, true, false, false, false, false, false, false, true },
+        { 0x000A2, 26, true, false, false, true, true, false, false, false },
+        { 0x000A9, 28, true, false, false, false, false, false, false, false },
+        { 0x000AD, 16, true, false, true, false, true, false, true, false },
+        { 0x000B2, 11, true, false, false, false, false, false, false, false },
+        { 0x000C0,  1, true, false, false, true, true, true, true, false },
+        { 0x00300,  6, true, false, false, false, true, false, true, false },
+        { 0x00301,  6, true, false, false, false, true, false, true, false },
+        { 0x001C4,  1, true, false, false, true, true, true, true, false },
+        { 0x001C5,  3, true, false, false, true, true, true, true, false },
+        { 0x001C6,  2, true, false, false, true, true, true, true, false },
+        { 0x00660,  9, true, false, false, false, true, false, true, false },
+        { 0x0066A, 24, true, false, false, false, false, false, false, false },
+        { 0x020AC, 26, true, false, false, true, true, false, false, false },
+        { 0x02028, 13, true, false, false, false, false, false, false, true },
+        { 0x02029, 14, true, false, false, false, false, false, false, true },
+        { 0x02160, 10, true, false, false, true, true, true, true, false },
+        { 0x03000, 12, true, false, false, false, false, false, false, true },
+        { 0x03007, 10, true, false, false, true, true, true, true, false },
+        { 0x0D800, 19, true, false, false, false, false, false, false, false },
+        { 0x0E000, 18, true, false, false, false, false, false, false, false },
+        { 0x0FF10,  9, true, false, false, false, true, false, true, false },
+        { 0x0FFFD, 28, true, false, false, false, false, false, false, false },
+        { 0x0FFFF,  0, false, false, false, false, false, false, false, false },
+        { 0x1D7D8,  9, true, false, false, false, true, false, true, false },
+        { 0x1F600, 28, true, false, false, false, false, false, false, false },
+        { 0x10FFFF,  0, false, false, false, false, false, false, false, false },
+    };
+
+    AutoPtr<CharacterStatic::Class> cls = NewCharacter();
+    ASSERT_TRUE(cls != nullptr);
+
+    for (const Sample& sample : SAMPLES) {
+        Char one = (Char)sample.codePoint;
+        SCOPED_TRACE(String::Format("U+%05X", sample.codePoint).string());
+
+        Integer type = -1;
+        ASSERT_EQ(NOERROR, cls->GetType(one, type));
+        EXPECT_EQ(sample.type, type);
+
+        Boolean answer = !sample.defined;
+        ASSERT_EQ(NOERROR, cls->IsDefined(one, answer));
+        EXPECT_EQ(sample.defined, answer);
+
+        answer = !sample.mirrored;
+        ASSERT_EQ(NOERROR, cls->IsMirrored(one, answer));
+        EXPECT_EQ(sample.mirrored, answer);
+
+        answer = !sample.identifierIgnorable;
+        ASSERT_EQ(NOERROR, cls->IsIdentifierIgnorable(one, answer));
+        EXPECT_EQ(sample.identifierIgnorable, answer);
+
+        answer = !sample.javaIdentifierStart;
+        ASSERT_EQ(NOERROR, cls->IsJavaIdentifierStart(one, answer));
+        EXPECT_EQ(sample.javaIdentifierStart, answer);
+
+        answer = !sample.javaIdentifierPart;
+        ASSERT_EQ(NOERROR, cls->IsJavaIdentifierPart(one, answer));
+        EXPECT_EQ(sample.javaIdentifierPart, answer);
+
+        answer = !sample.unicodeIdentifierStart;
+        ASSERT_EQ(NOERROR, cls->IsUnicodeIdentifierStart(one, answer));
+        EXPECT_EQ(sample.unicodeIdentifierStart, answer);
+
+        answer = !sample.unicodeIdentifierPart;
+        ASSERT_EQ(NOERROR, cls->IsUnicodeIdentifierPart(one, answer));
+        EXPECT_EQ(sample.unicodeIdentifierPart, answer);
+
+        answer = !sample.spaceChar;
+        ASSERT_EQ(NOERROR, cls->IsSpaceChar(one, answer));
+        EXPECT_EQ(sample.spaceChar, answer);
+    }
+}

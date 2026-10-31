@@ -229,6 +229,26 @@ interface Class
         [out] Boolean& result);
 
     /**
+     * Whether the character may begin a name of java's own, the way
+     * java.lang.Character.isJavaIdentifierStart answers: a letter, a currency
+     * sign or a connecting punctuation, and nothing else.
+     */
+    IsJavaIdentifierStart(
+        [in] Char c,
+        [out] Boolean& result);
+
+    /**
+     * Whether the character may stand anywhere in a name of java's own, the
+     * way java.lang.Character.isJavaIdentifierPart answers: everything a
+     * start may be, and the digits, the marks and the ignorable ones with
+     * them.
+     */
+    IsJavaIdentifierPart(
+        [in] Char c,
+        [out] Boolean& result);
+
+
+    /**
      * Determines whether the character is an uppercase character.
      */
     IsUpperCase(

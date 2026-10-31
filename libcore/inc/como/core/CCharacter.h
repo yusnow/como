@@ -133,6 +133,14 @@ public:
         /* [in] */ Char ch,
         /* [out] */ Boolean& result) override;
 
+    ECode IsJavaIdentifierStart(
+        /* [in] */ Char ch,
+        /* [out] */ Boolean& result) override;
+
+    ECode IsJavaIdentifierPart(
+        /* [in] */ Char ch,
+        /* [out] */ Boolean& result) override;
+
     ECode IsUpperCase(
         /* [in] */ Char ch,
         /* [out] */ Boolean& result) override;

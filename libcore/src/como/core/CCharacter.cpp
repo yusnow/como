@@ -224,6 +224,22 @@ ECode CCharacter::IsUnicodeIdentifierPart(
     return NOERROR;
 }
 
+ECode CCharacter::IsJavaIdentifierStart(
+    /* [in] */ Char ch,
+    /* [out] */ Boolean& result)
+{
+    result = Character::IsJavaIdentifierStart(ch);
+    return NOERROR;
+}
+
+ECode CCharacter::IsJavaIdentifierPart(
+    /* [in] */ Char ch,
+    /* [out] */ Boolean& result)
+{
+    result = Character::IsJavaIdentifierPart(ch);
+    return NOERROR;
+}
+
 ECode CCharacter::IsUpperCase(
     /* [in] */ Char ch,
     /* [out] */ Boolean& result)

@@ -823,6 +823,22 @@ public:
     static Boolean IsUnicodeIdentifierPart(
         /* [in] */ Char c);
 
+    /**
+     * Whether the character may begin a name of java's own: a letter, a
+     * currency sign or a connecting punctuation, which is what
+     * java.lang.Character.isJavaIdentifierStart answers.
+     */
+    static Boolean IsJavaIdentifierStart(
+        /* [in] */ Char c);
+
+    /**
+     * Whether the character may stand anywhere in a name of java's own -
+     * everything a start may be, and digits, marks and the ignorable ones with
+     * them; java.lang.Character.isJavaIdentifierPart.
+     */
+    static Boolean IsJavaIdentifierPart(
+        /* [in] */ Char c);
+
     static Boolean IsIdentifierIgnorable(
         /* [in] */ Char c);
 
@@ -907,6 +923,12 @@ private:
         /* [in] */ Char c);
 
     static Boolean IsUnicodeIdentifierPartImpl(
+        /* [in] */ Char c);
+
+    static Boolean IsJavaIdentifierStartImpl(
+        /* [in] */ Char c);
+
+    static Boolean IsJavaIdentifierPartImpl(
         /* [in] */ Char c);
 
     static Boolean IsIdentifierIgnorableImpl(
@@ -1377,6 +1399,16 @@ inline Boolean Character::IsUnicodeIdentifierStart(
 inline Boolean Character::IsUnicodeIdentifierPart(
     /* [in] */ Char c) {
     return IsUnicodeIdentifierPartImpl(c);
+}
+
+inline Boolean Character::IsJavaIdentifierStart(
+    /* [in] */ Char c) {
+    return IsJavaIdentifierStartImpl(c);
+}
+
+inline Boolean Character::IsJavaIdentifierPart(
+    /* [in] */ Char c) {
+    return IsJavaIdentifierPartImpl(c);
 }
 
 inline Boolean Character::IsIdentifierIgnorable(
