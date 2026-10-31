@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2692 |
+| 用例（`TEST(…)` 计数） | 2693 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3628 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3629 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -87,7 +87,7 @@
 | jsr166 | ConcurrentLinkedQueueTest | 38 | `test/libcore/como/util/concurrent/concurrentlinkedqueue` | 36 |
 | jsr166 | PhaserTest | 38 | `test/libcore/como/util/concurrent/phaser` | 17 |
 | harmony | ByteTest | 37 | `test/libcore/como/core/byte` | 21 |
-| harmony | DecimalFormatSymbolsTest | 37 | `test/libcore/como/text/decimalformatsymbols` | 7 |
+| harmony | DecimalFormatSymbolsTest | 37 | `test/libcore/como/text/decimalformatsymbols` | 8 |
 | harmony | HashtableTest | 37 | `test/libcore/como/util/hashtable` | 22 |
 | harmony | PrintStreamTest | 37 | `test/libcore/como/io/printstream` | 22 |
 | harmony | ClassTest | 35 | `test/libcore/como/core/class` | 43 |

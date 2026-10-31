@@ -5854,6 +5854,25 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.117 `DecimalFormatSymbols`：国际货币代码不只是个字符串（B163，2026-10-31）
+
+来源：`harmony-tests/.../java/text/DecimalFormatSymbolsTest.java`（37 个方法）里
+`test_setInternationalCurrencySymbol`、`test_getCurrency`、`test_setCurrency` 三族。
+`testDecimalFormatSymbols` 7 → **8 例**。
+
+java 的 `setInternationalCurrencySymbol(code)` 做三件事：记下代码、按代码解析出 `Currency`
+（解析不出就**答 null**，不抛）、解析出来时把货币符号换成那个货币在本地化下的符号。本库只做了第一件，
+于是 `setInternationalCurrencySymbol("EUR")` 之后 `getCurrency()` 仍答 USD，
+`setInternationalCurrencySymbol("XYZ")`（不存在的代码）之后仍答着 USD —— 问出来的货币与代码互相矛盾。
+
+改法：按代码走 `Currency::GetInstance`（B158 之后它已经只认真的货币代码），解析到就更新
+`mCurrency` 并更新货币符号。判据见 §6.111 那一族之外的这一条：US 的初始代码与货币、`"EUR"` 之后
+货币与符号都变、`"XYZ"` 与 `"bogus"` 之后没有货币、`SetCurrency(nullptr)` 被拒（java NPE）。
+改前对照：把实现换回只存文本，四行红。
+
+**顺带说明**：`setZeroDigit('a')`、`setCurrencySymbol(null)`、`setInternationalCurrencySymbol(null)`
+在 **JDK 17** 里都不抛（harmony 的老期望是 `IllegalArgumentException`），所以这三条没有写成「应当被拒」。
+
 ### 6.116 锁上的同一个毛病（B162）：带超时的问不该占走等待者的号（2026-10-31）
 
 来源：`jsr166-tests/.../jsr166/ReentrantLockTest.java` 与 `ReentrantReadWriteLockTest.java` 的
