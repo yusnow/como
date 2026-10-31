@@ -47,6 +47,7 @@ include "como/core/IStringBuffer.cdl"
 include "como/core/IStringBuilder.cdl"
 include "como/core/ISynchronize.cdl"
 include "como/core/ISystem.cdl"
+include "como/core/IUncaughtExceptionHandler.cdl"
 include "como/core/IThread.cdl"
 include "como/core/IThreadGroup.cdl"
 include "como/core/IThreadLocal.cdl"
@@ -59,6 +60,7 @@ include "como/core/FloatClass.cdl"
 include "como/core/CharacterClass.cdl"
 include "como/core/MathClass.cdl"
 include "como/core/StringClass.cdl"
+include "como/core/ThreadClass.cdl"
 
 /*
  * The reflection contract: the type object of java.lang.Class and the

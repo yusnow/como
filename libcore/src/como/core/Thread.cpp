@@ -14,6 +14,7 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/core/CThread.h"
 #include "como/core/AutoLock.h"
 #include "como/core/CStackTrace.h"
 #include "como/core/NativeMonitor.h"
@@ -35,7 +36,9 @@
 namespace como {
 namespace core {
 
-COMO_INTERFACE_IMPL_1(Thread, Runnable, IThread);
+using como::core::ThreadStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(Thread, Runnable, IThread, Class);
 
 Integer Thread::GetNextThreadNum()
 {
@@ -584,6 +587,65 @@ ECode Thread::GetThreadGroup(
     return NOERROR;
 }
 
+ECode Thread::SetUncaughtExceptionHandler(
+    /* [in] */ IUncaughtExceptionHandler* handler)
+{
+    // Nothing is not a handler: it puts the thread back to having none of its
+    // own, so that the one stated for every thread is the one called.
+    mUncaughtHandler = handler;
+    return NOERROR;
+}
+
+ECode Thread::GetUncaughtExceptionHandler(
+    /* [out] */ AutoPtr<IUncaughtExceptionHandler>& handler)
+{
+    handler = mUncaughtHandler;
+    return NOERROR;
+}
+
+ECode Thread::SetDefaultUncaughtExceptionHandler(
+    /* [in] */ IUncaughtExceptionHandler* handler)
+{
+    AutoLock lock(GetStaticLock());
+    sDefaultUncaughtHandler = handler;
+    return NOERROR;
+}
+
+ECode Thread::GetDefaultUncaughtExceptionHandler(
+    /* [out] */ AutoPtr<IUncaughtExceptionHandler>& handler)
+{
+    handler = GetDefaultHandler();
+    return NOERROR;
+}
+
+AutoPtr<IUncaughtExceptionHandler> Thread::GetDefaultHandler()
+{
+    AutoLock lock(GetStaticLock());
+    return sDefaultUncaughtHandler;
+}
+
+void Thread::DispatchUncaughtException(
+    /* [in] */ ECode error)
+{
+    AutoPtr<IUncaughtExceptionHandler> handler = mUncaughtHandler;
+    if (nullptr == handler) {
+        handler = GetDefaultHandler();
+    }
+    if (nullptr != handler) {
+        if (FAILED(handler->UncaughtException((IThread*)this, error))) {
+            // A handler that fails is not asked again; what it was told is its
+            // own business, as in java.
+        }
+        return;
+    }
+
+    // With nobody to tell, java writes the stack of the thread out, and so does
+    // this: a thread that ended because its work failed says so somewhere.
+    Logger::E("Thread", "Uncaught error 0x%x on thread %s",
+              (unsigned int)error, Object::ToString((IThread*)this).string());
+    DumpStack();
+}
+
 ECode Thread::ActiveCount(
     /* [out] */ Integer& count)
 {
@@ -591,18 +653,27 @@ ECode Thread::ActiveCount(
     GetCurrentThread(&t);
     AutoPtr<IThreadGroup> g;
     t->GetThreadGroup(g);
+    if (nullptr == g) {
+        count = 0;
+        return NOERROR;
+    }
     return g->ActiveCount(count);
 }
 
 ECode Thread::Enumerate(
-    /* [out] */ Array<IThread*>& tarray,
+    /* [in] */ const Array<IThread*>& tarray,
     /* [out] */ Integer& count)
 {
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
     AutoPtr<IThreadGroup> g;
     t->GetThreadGroup(g);
-    return g->Enumerate(tarray, count);
+    if (nullptr == g) {
+        count = 0;
+        return NOERROR;
+    }
+    Array<IThread*> fill = tarray;
+    return g->Enumerate(fill, count);
 }
 
 ECode Thread::CountStackFrames(
@@ -673,7 +744,7 @@ ECode Thread::Join()
     return Join(0);
 }
 
-void Thread::DumpStack()
+ECode Thread::DumpStack()
 {
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
@@ -684,6 +755,7 @@ void Thread::DumpStack()
     for (Integer i = 0; i < frames.GetLength(); i++) {
         Logger::D("Thread", "Frame[%d] %s", i, Object::ToString(frames[i]).string());
     }
+    return NOERROR;
 }
 
 ECode Thread::SetDaemon(
@@ -748,7 +820,7 @@ ECode Thread::SetContextClassLoader(
     return NOERROR;
 }
 
-Boolean Thread::HoldsLock(
+Boolean Thread::HoldsLockOf(
     /* [in] */ IInterface* obj)
 {
     AutoPtr<IThread> t;
@@ -759,9 +831,15 @@ Boolean Thread::HoldsLock(
 Boolean Thread::NativeHoldsLock(
     /* [in] */ IInterface* obj)
 {
+    // An object that is not there is not one whose monitor could be held, and
+    // neither is one that is not an object of this runtime: java answers
+    // NullPointerException for the first and this answers false for both, a
+    // question about a monitor that cannot be held rather than a failure.
+    if (nullptr == obj) {
+        return false;
+    }
     SyncObject* so = SyncObject::From(obj);
     if (nullptr == so) {
-        Logger::E("Thread", "%p is not an object.");
         return false;
     }
     NativeThread* self = NativeThread::Current();
@@ -1035,6 +1113,22 @@ SyncObject* Thread::GetStaticLock()
 {
     static SyncObject* sLock = new SyncObject();
     return sLock;
+}
+
+AutoPtr<IUncaughtExceptionHandler> Thread::sDefaultUncaughtHandler;
+
+ECode Thread::HoldsLock(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& held)
+{
+    // java answers NullPointerException for an object that is not there, and
+    // this answers the refusal it has for one; an object of this runtime that
+    // has no monitor to hold is answered false, not refused.
+    if (nullptr == obj) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    held = HoldsLockOf(obj);
+    return NOERROR;
 }
 
 }  // namespace core

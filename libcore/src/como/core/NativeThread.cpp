@@ -163,8 +163,14 @@ void* NativeThread::CreateCallback(
 
         runtime->GetRuntimeCallbacks()->ThreadStart(self);
 
-        // Invoke the 'run' method of our Thread.
-        tPeer->Run();
+        // Invoke the 'run' method of our Thread, and tell somebody when it
+        // fails: a thread that ends because its work failed is what java hands
+        // to the uncaught exception handler of the thread, and a failure that
+        // nobody hears of is one a caller cannot do anything about.
+        ECode runOutcome = tPeer->Run();
+        if (FAILED(runOutcome)) {
+            tPeer->DispatchUncaughtException(runOutcome);
+        }
     }
     // Detach and delete self.
     NativeRuntime::Current()->GetThreadList()->Unregister(self);

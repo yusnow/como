@@ -195,6 +195,24 @@ interface IThread
      * ended answers with a null handle, the way the Java method answers
      * for a thread that is no longer alive.
      */
+
+    /**
+     * States the handler that is called when this thread ends because its
+     * work failed, the way java.lang.Thread.setUncaughtExceptionHandler does.
+     * Nothing is not a handler: it puts the thread back to having none of its
+     * own, so that the one stated for every thread is the one called.
+     */
+    SetUncaughtExceptionHandler(
+        [in] IUncaughtExceptionHandler* handler);
+
+    /**
+     * Answers the handler stated for this thread, or nothing when it has none
+     * of its own - java answers the one stated for it, which may be the one
+     * stated for every thread; here the two are asked apart, and this answers
+     * only what was stated for the thread itself.
+     */
+    GetUncaughtExceptionHandler(
+        [out] IUncaughtExceptionHandler&& handler);
     GetThreadGroup(
         [out] IThreadGroup&& tg);
 

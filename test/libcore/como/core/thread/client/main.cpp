@@ -24,6 +24,8 @@
 #include "como.core.ISystem.h"
 #include "libcore.h"
 #include "como.core.IThread.h"
+#include "como.core.ThreadStatic.Class.h"
+#include "como.core.IUncaughtExceptionHandler.h"
 #include "como.io.IInterruptible.h"
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
@@ -36,6 +38,8 @@
 using como::IClassLoader;
 using como::core::ClassLoader;
 using como::core::IStackTraceElement;
+using como::core::IUncaughtExceptionHandler;
+using como::core::ThreadStatic::Class;
 using como::core::CSystem;
 using como::core::CThread;
 using como::core::ILong;
@@ -49,6 +53,10 @@ using como::IObject;
 using como::core::ThreadState;
 using como::core::ISystem;
 using como::core::IThread;
+using como::core::IUncaughtExceptionHandler;
+using como::core::IID_IUncaughtExceptionHandler;
+using como::core::ThreadStatic::Class;
+using como::core::ThreadStatic::IID_Class;
 using como::core::IID_ISystem;
 using como::core::IID_IThread;
 using como::core::Math;
@@ -839,4 +847,255 @@ TEST(ThreadTest, WhatAThreadCarriesAsItsContextClassLoader)
     ASSERT_EQ(NOERROR, self->GetContextClassLoader(mine));
     EXPECT_TRUE(mine == nullptr) << "a thread given no loader still has one";
     EXPECT_EQ(NOERROR, self->SetContextClassLoader(original));
+}
+
+//--------------------------------------------------------------------------
+// The statics of java.lang.Thread that this runtime has and that no case asked
+// about before: holdsLock, activeCount, enumerate, dumpStack and the two pairs
+// of uncaught exception handlers. They are served by CThread through the
+// interface CDL sets aside for statics (como::core::ThreadStatic::Class), which
+// is what is probed for here.
+//
+//   harmony-tests/.../java/lang/ThreadTest.java
+//   test_holdsLock, test_activeCount, test_enumerate, test_dumpStack,
+//   test_setUncaughtExceptionHandler, test_getUncaughtExceptionHandler,
+//   test_setDefaultUncaughtExceptionHandler,
+//   test_getDefaultUncaughtExceptionHandler
+//--------------------------------------------------------------------------
+
+namespace {
+
+/** What a failing thread hands its handler: the thread, and the code it failed with. */
+class NoteTaker
+    : public Object
+    , public IUncaughtExceptionHandler
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode UncaughtException(
+        /* [in] */ IThread* t,
+        /* [in] */ ECode error) override
+    {
+        mCalled++;
+        mThread = t;
+        mError = error;
+        return NOERROR;
+    }
+
+    Integer mCalled = 0;
+    AutoPtr<IThread> mThread;
+    ECode mError = NOERROR;
+};
+
+COMO_INTERFACE_IMPL_1(NoteTaker, Object, IUncaughtExceptionHandler);
+
+/** A thread whose work fails, which is what a handler is told about. */
+class FailingThread
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(FailingThread, Thread, IThread);
+
+/** A thread that does nothing at all, for the counts. */
+class IdleThread
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        while (!sGoOn) {
+            Thread::Sleep(1, 0);
+        }
+        return NOERROR;
+    }
+
+    static std::atomic<Boolean> sGoOn;
+};
+
+COMO_INTERFACE_IMPL_1(IdleThread, Thread, IThread);
+
+std::atomic<Boolean> IdleThread::sGoOn(false);
+
+/** The statics of the class, as a caller of the metadata sees them. */
+como::core::ThreadStatic::Class* TheClass()
+{
+    AutoPtr<IThread> self;
+    Thread::GetCurrentThread((IThread**)&self);
+    if (nullptr == self) {
+        return nullptr;
+    }
+    return como::core::ThreadStatic::Class::Probe(self.Get());
+}
+
+} // anonymous namespace
+
+/** test_holdsLock: whether the thread that asks holds the monitor of an object. */
+TEST(ThreadTest, WhetherTheThreadThatAsksHoldsTheMonitorOfAnObject)
+{
+    como::core::ThreadStatic::Class* klass = TheClass();
+    ASSERT_TRUE(klass != nullptr) << "the statics of Thread are not served";
+
+    AutoPtr<IThread> other;
+    ASSERT_EQ(NOERROR, CThread::New(IID_IThread, (IInterface**)&other));
+    AutoPtr<ISynchronize> monitor = ISynchronize::Probe(other);
+    ASSERT_TRUE(monitor != nullptr);
+
+    Boolean held = true;
+    ASSERT_EQ(NOERROR, klass->HoldsLock(other.Get(), held));
+    EXPECT_FALSE(held) << "a monitor nobody holds is said to be held";
+
+    // Taken, it is held by the thread that took it, and not after it is let go.
+    ASSERT_EQ(NOERROR, monitor->Lock());
+    ASSERT_EQ(NOERROR, klass->HoldsLock(other.Get(), held));
+    EXPECT_TRUE(held) << "a monitor this thread took is not said to be held";
+    ASSERT_EQ(NOERROR, monitor->Unlock());
+    ASSERT_EQ(NOERROR, klass->HoldsLock(other.Get(), held));
+    EXPECT_FALSE(held) << "a monitor let go is still said to be held";
+
+    // Nothing is not an object whose monitor could be held: java answers
+    // NullPointerException, and this answers the refusal it has for nothing.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, klass->HoldsLock(nullptr, held));
+}
+
+/** test_activeCount, test_enumerate: the threads of the group of the caller. */
+TEST(ThreadTest, HowManyThreadsAreGoingAndWhichOnesTheyAre)
+{
+    como::core::ThreadStatic::Class* klass = TheClass();
+    ASSERT_TRUE(klass != nullptr);
+
+    // This thread is going, so at least one is.
+    Integer count = 0;
+    ASSERT_EQ(NOERROR, klass->ActiveCount(count));
+    EXPECT_GE(count, 1) << "the thread that asks is not counted";
+
+    // Another one that is going is counted, and found.
+    IdleThread::sGoOn = false;
+    AutoPtr<IdleThread> idle = new IdleThread();
+    ASSERT_EQ(NOERROR, idle->Constructor());
+    ASSERT_EQ(NOERROR, idle->Start());
+    for (Integer i = 0;  i < 100;  i++) {
+        ASSERT_EQ(NOERROR, klass->ActiveCount(count));
+        if (count >= 2) {
+            break;
+        }
+        Thread::Sleep(5, 0);
+    }
+    EXPECT_GE(count, 2) << "the thread that was started is not counted";
+
+    Array<IThread*> threads(32);
+    Integer found = 0;
+    ASSERT_EQ(NOERROR, klass->Enumerate(threads, found));
+    EXPECT_GE(found, 2);
+    EXPECT_LE(found, 32);
+    Boolean sawIdle = false;
+    for (Integer i = 0;  i < found;  i++) {
+        ASSERT_TRUE(threads[i] != nullptr) << "a place that was said to hold a thread was empty";
+        if (threads[i] == (IThread*)idle.Get()) {
+            sawIdle = true;
+        }
+    }
+    EXPECT_TRUE(sawIdle) << "the thread that was started was not among the ones found";
+
+    // An array of no room takes nothing, and answers nothing.
+    Array<IThread*> none(0);
+    Integer nothing = -1;
+    ASSERT_EQ(NOERROR, klass->Enumerate(none, nothing));
+    EXPECT_LE(nothing, 0) << "threads were put where there was no room";
+
+    IdleThread::sGoOn = true;
+    ASSERT_EQ(NOERROR, idle->Join(10000));
+}
+
+/** test_dumpStack: writing the stack out is not a failure and does not crash. */
+TEST(ThreadTest, TheStackOfTheThreadThatAsksCanBeWrittenOut)
+{
+    como::core::ThreadStatic::Class* klass = TheClass();
+    ASSERT_TRUE(klass != nullptr);
+    EXPECT_EQ(NOERROR, klass->DumpStack());
+}
+
+/** test_setUncaughtExceptionHandler, test_getUncaughtExceptionHandler. */
+TEST(ThreadTest, WhatAThreadDoesWithAFailureOfItsWork)
+{
+    como::core::ThreadStatic::Class* klass = TheClass();
+    ASSERT_TRUE(klass != nullptr);
+
+    AutoPtr<NoteTaker> taker = new NoteTaker();
+    ASSERT_TRUE(taker != nullptr);
+
+    // A thread of its own: what is stated for it is what it answers.
+    AutoPtr<FailingThread> failing = new FailingThread();
+    ASSERT_EQ(NOERROR, failing->Constructor());
+    ASSERT_EQ(NOERROR, failing->SetUncaughtExceptionHandler(taker.Get()));
+    AutoPtr<IUncaughtExceptionHandler> stated;
+    ASSERT_EQ(NOERROR, failing->GetUncaughtExceptionHandler(stated));
+    EXPECT_EQ((IUncaughtExceptionHandler*)taker.Get(), stated.Get());
+
+    // And what it answers is not what another thread answers.
+    AutoPtr<IThread> other;
+    ASSERT_EQ(NOERROR, CThread::New(IID_IThread, (IInterface**)&other));
+    AutoPtr<IUncaughtExceptionHandler> theirs;
+    ASSERT_EQ(NOERROR, other->GetUncaughtExceptionHandler(theirs));
+    EXPECT_TRUE(theirs == nullptr) << "a handler stated for one thread was found on another";
+
+    // The work of the thread fails, and the handler is told - on the thread
+    // that failed, with the code it failed with.
+    ASSERT_EQ(NOERROR, failing->Start());
+    ASSERT_EQ(NOERROR, failing->Join(10000));
+    EXPECT_EQ(1, taker->mCalled) << "the handler of the thread was not called";
+    EXPECT_EQ((IThread*)failing.Get(), taker->mThread.Get());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, taker->mError);
+
+    // Nothing is not a handler: the thread goes back to having none of its own.
+    ASSERT_EQ(NOERROR, failing->SetUncaughtExceptionHandler(nullptr));
+    ASSERT_EQ(NOERROR, failing->GetUncaughtExceptionHandler(stated));
+    EXPECT_TRUE(stated == nullptr);
+}
+
+/** test_setDefaultUncaughtExceptionHandler, test_getDefaultUncaughtExceptionHandler. */
+TEST(ThreadTest, WhatEveryThreadDoesWithAFailureOfItsWork)
+{
+    como::core::ThreadStatic::Class* klass = TheClass();
+    ASSERT_TRUE(klass != nullptr);
+
+    AutoPtr<IUncaughtExceptionHandler> before;
+    ASSERT_EQ(NOERROR, klass->GetDefaultUncaughtExceptionHandler(before));
+
+    AutoPtr<NoteTaker> taker = new NoteTaker();
+    AutoPtr<NoteTaker> after = new NoteTaker();
+    ASSERT_EQ(NOERROR, klass->SetDefaultUncaughtExceptionHandler(taker.Get()));
+    ASSERT_EQ(NOERROR, klass->GetDefaultUncaughtExceptionHandler(before));
+    EXPECT_EQ((IUncaughtExceptionHandler*)taker.Get(), before.Get());
+
+    // A thread that has no handler of its own is told through this one.
+    AutoPtr<FailingThread> failing = new FailingThread();
+    ASSERT_EQ(NOERROR, failing->Constructor());
+    ASSERT_EQ(NOERROR, failing->Start());
+    ASSERT_EQ(NOERROR, failing->Join(10000));
+    EXPECT_EQ(1, taker->mCalled) << "the handler stated for every thread was not called";
+
+    // A thread that has one of its own is told through that one instead.
+    AutoPtr<FailingThread> second = new FailingThread();
+    ASSERT_EQ(NOERROR, second->Constructor());
+    ASSERT_EQ(NOERROR, second->SetUncaughtExceptionHandler(after.Get()));
+    ASSERT_EQ(NOERROR, second->Start());
+    ASSERT_EQ(NOERROR, second->Join(10000));
+    EXPECT_EQ(1, taker->mCalled) << "the default handler was called for a thread with its own";
+    EXPECT_EQ(1, after->mCalled) << "the handler of the thread was not called";
+
+    // Nothing puts the default back to none, which is where it began.
+    ASSERT_EQ(NOERROR, klass->SetDefaultUncaughtExceptionHandler(nullptr));
+    ASSERT_EQ(NOERROR, klass->GetDefaultUncaughtExceptionHandler(before));
+    EXPECT_TRUE(before == nullptr) << "a default handler was left stated";
 }

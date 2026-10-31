@@ -26,6 +26,7 @@ namespace core {
 Coclass(CThread), public Thread {
 public:
     COMO_OBJECT_DECL();
+
 };
 
 }  // namespace core

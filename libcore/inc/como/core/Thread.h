@@ -23,10 +23,13 @@
 #include "como.core.IStackTraceElement.h"
 #include "como.core.IThread.h"
 #include "como.core.IThreadGroup.h"
+#include "como.core.IUncaughtExceptionHandler.h"
+#include "como.core.ThreadStatic.Class.h"
 #include "como.io.IInterruptible.h"
 #include <comosp.h>
 
 using como::io::IInterruptible;
+using como::core::IUncaughtExceptionHandler;
 
 namespace como {
 namespace core {
@@ -34,6 +37,7 @@ namespace core {
 class COM_PUBLIC Thread
     : public Runnable
     , public IThread
+    , public ThreadStatic::Class
 {
 private:
     /** Park states */
@@ -149,12 +153,60 @@ public:
     ECode GetThreadGroup(
         /* [out] */ AutoPtr<IThreadGroup>& tg) override;
 
-    static ECode ActiveCount(
-        /* [out] */ Integer& count);
+    /**
+     * States the handler called when this thread ends because its work failed,
+     * the way java.lang.Thread.setUncaughtExceptionHandler does. Nothing is
+     * not a handler: it leaves the thread with none of its own.
+     */
+    ECode SetUncaughtExceptionHandler(
+        /* [in] */ IUncaughtExceptionHandler* handler) override;
 
-    static ECode Enumerate(
-        /* [out] */ Array<IThread*>& tarray,
-        /* [out] */ Integer& count);
+    /**
+     * Answers the handler stated for this thread, or nothing when it has none
+     * of its own.
+     */
+    ECode GetUncaughtExceptionHandler(
+        /* [out] */ AutoPtr<IUncaughtExceptionHandler>& handler) override;
+
+    /** Whether the thread that calls holds the monitor of obj. */
+    static Boolean HoldsLockOf(
+        /* [in] */ IInterface* obj);
+
+    /** The six of java.lang.Thread's statics, as declared in ThreadClass.cdl. */
+    ECode HoldsLock(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& held) override;
+
+    ECode Enumerate(
+        /* [in] */ const Array<IThread*>& threads,
+        /* [out] */ Integer& count) override;
+
+    ECode ActiveCount(
+        /* [out] */ Integer& count) override;
+
+    ECode DumpStack() override;
+
+    ECode SetDefaultUncaughtExceptionHandler(
+        /* [in] */ IUncaughtExceptionHandler* handler) override;
+
+    ECode GetDefaultUncaughtExceptionHandler(
+        /* [out] */ AutoPtr<IUncaughtExceptionHandler>& handler) override;
+
+    /**
+     * Answers the handler called for a thread that has none of its own, which
+     * is what DispatchUncaughtException asks for when the thread itself has
+     * none.
+     */
+    static AutoPtr<IUncaughtExceptionHandler> GetDefaultHandler();
+
+    /**
+     * Reports a failure of this thread's work to the handler of the thread, or
+     * to the one stated for every thread, or - when neither is there - the way
+     * java does with no handler at all: the stack of the thread is written out.
+     * Called on the thread itself, as it ends.
+     */
+    void DispatchUncaughtException(
+        /* [in] */ ECode error);
 
     ECode CountStackFrames(
         /* [out] */ Integer& frameNum) override;
@@ -167,8 +219,6 @@ public:
         /* [in] */ Integer nanos) override;
 
     ECode Join() override;
-
-    static void DumpStack();
 
     ECode SetDaemon(
         /* [in] */ Boolean on) override;
@@ -186,9 +236,6 @@ public:
 
     ECode SetContextClassLoader(
         /* [in] */ IClassLoader* cl) override;
-
-    static Boolean HoldsLock(
-        /* [in] */ IInterface* obj);
 
     ECode GetStackTrace(
         /* [out, callee] */ Array<IStackTraceElement*>** trace) override;
@@ -320,6 +367,12 @@ private:
 
     /* The context ClassLoader for this thread */
     AutoPtr<IClassLoader> mContextClassLoader;
+
+    /** The handler stated for this thread, or nothing. */
+    AutoPtr<IUncaughtExceptionHandler> mUncaughtHandler;
+
+    /** The handler called for a thread that has none of its own. */
+    static AutoPtr<IUncaughtExceptionHandler> sDefaultUncaughtHandler;
 
     AutoPtr<ThreadLocal::ThreadLocalMap> mThreadLocals;
 
