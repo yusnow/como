@@ -30,6 +30,9 @@
 #include "como.text.IChoiceFormat.h"
 #include "como.text.IFormat.h"
 #include "como.text.IMessageFormat.h"
+#include "como.util.IMap.h"
+#include "como.text.ICharacterIterator.h"
+#include "como.text.IAttributedCharacterIterator.h"
 #include "como.text.IParsePosition.h"
 #include "como.util.CLocale.h"
 #include "como.util.ILocale.h"
@@ -72,6 +75,9 @@ using como::util::IID_IDate;
 using como::text::IID_IMessageFormat;
 using como::text::IID_IParsePosition;
 using como::text::IMessageFormat;
+using como::util::IMap;
+using como::text::ICharacterIterator;
+using como::text::IAttributedCharacterIterator;
 using como::text::NumberFormatFactory;
 using como::text::IParsePosition;
 using como::util::CLocale;
@@ -1409,4 +1415,54 @@ TEST(MessageFormatTest, WhatEachPlaceIsGivenToWriteWith)
     ASSERT_EQ(NOERROR, both->Format(pair, pairBuffer, nullptr));
     ASSERT_EQ(NOERROR, pairBuffer->ToString(message));
     EXPECT_STREQ("25% x", message.string());
+}
+
+/**
+ * A message is given its values as one thing, which java takes to be an array of
+ * them: a single value is not one, and is refused (java casts it to an array and
+ * fails; this library answers E_NULL_POINTER_EXCEPTION). The marks of a working
+ * of its own are asked of that working below, where a single value is what a
+ * working of numbers takes.
+ */
+TEST(MessageFormatTest, AValueThatIsNotAnArrayIsRefused)
+{
+    AutoPtr<IMessageFormat> format = NewMessageFormat(String("{0}"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    EXPECT_TRUE(FAILED(format->FormatToCharacterIterator(
+            CoreUtils::Box(Integer(1234)), it)))
+            << "a single value was taken where java takes an array of them";
+    EXPECT_TRUE(it == nullptr);
+}
+
+/**
+ * A working of numbers marks up what it writes with the parts of a number: every
+ * char of "1,234.5" carries at least one mark, which is java's answer as well.
+ */
+TEST(MessageFormatTest, WhatAWorkingOfNumbersMarksUp)
+{
+    AutoPtr<ILocale> us;
+    ASSERT_EQ(NOERROR, CLocale::New(String("en"), String("US"), IID_ILocale,
+                                    (IInterface**)&us));
+    AutoPtr<INumberFormat> number;
+    ASSERT_EQ(NOERROR, NumberFormatFactory::GetNumberInstance(us, number));
+    ASSERT_TRUE(number != nullptr);
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    ASSERT_EQ(NOERROR, IFormat::Probe(number)->FormatToCharacterIterator(
+            CoreUtils::Box(Double(1234.5)), it));
+    ASSERT_TRUE(it != nullptr) << "a number was written without any marks";
+
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    ASSERT_TRUE(cit != nullptr);
+    for (Integer i = 0;  i < 7;  i++) {
+        ASSERT_EQ(NOERROR, cit->SetIndex(i));
+        AutoPtr<IMap> marks;
+        ASSERT_EQ(NOERROR, it->GetAttributes(marks));
+        ASSERT_TRUE(marks != nullptr);
+        Integer size = -1;
+        ASSERT_EQ(NOERROR, marks->GetSize(size));
+        EXPECT_LT(0, size) << "at place " << i << " of 1,234.5";
+    }
 }

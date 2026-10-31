@@ -5854,6 +5854,36 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.134 `formatToCharacterIterator`：第一个判据，与两处够不到（2026-10-31）
+
+来源：`harmony-tests/.../java/text/MessageFormatTest.java` 的
+`test_formatToCharacterIteratorLjava_lang_Object`。**全库此前一条用例都没有**（`grep` 归零）。
+`testMessageFormat` 32 → **34 例**。
+
+**问到并钉住的**：
+
+- `IFormat::FormatToCharacterIterator(值, …)` 对一个数字（`NumberFormatFactory` 的 number 形状写 1234.5）
+  答出的文本 `1,234.5` **每个字符至少带一个标记**（java 也一样：数字的每一位、分隔符各是一个
+  `NumberFormat.Field`）；
+- `IMessageFormat::FormatToCharacterIterator` 拿到**单个值**（不是数组）时**拒绝**：java 把它强转成
+  `Object[]` 抛 `ClassCastException`，本库答 `E_NULL_POINTER_EXCEPTION`（实现里先 `IArrayHolder::Probe`）。
+  两条路都拒，只是错误码不同，用例只断言「被拒」，不把哪个码锁进断言。
+
+**两处够不到、如实记下**：
+
+1. **`MessageFormat` 的「第几个位次」标记问不到**。java 里 `{0} {1}` 写出来的每个字符除了
+   `NumberFormat.Field`，还带一个 `MessageFormat$Field(message argument field)=0`；本库的
+   `IMessageFormatField` **是个空接口**（cdl 里 `interface IMessageFormatField {}`），没有任何可取的值，
+   所以「哪个字符属于第几个位次」这件事现在无从判据。
+2. **一次给多个值也够不到**。`FormatToCharacterIterator` 要一个 `IArrayHolder`，而测试能拿到的
+   `CArrayHolder::New` 是**客户端存根**，形参是 `Triple`（线上形状），不是 `Array<IInterface*>`；
+   要么把 `CArrayHolder.h`/`ArrayHolder.h` 加进部署清单，要么给 `FormatToCharacterIterator` 加一个
+   `Array<IInterface*>` 的 cdl 重载 —— 前者会拉进生成头，后者是接口改动，都留给单独一批。
+
+**记一条实现里的小事**：`MessageFormat::FormatToCharacterIterator` 对「不是数组」的入参先打
+`Logger::E("MessageFormat", "formatToCharacterIterator must be passed non-null object")` 再答 NPE ——
+这是调用者的错、已经用返回值答了，按项目规矩不该按 ERROR 记（本批没动，留在 B 清单里）。
+
 ### 6.133 `AttributedString` 的 run 在哪里断开（2026-10-31）
 
 来源：`harmony-tests/.../java/text/AttributedStringTest.java` 的
@@ -7897,6 +7927,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`formatToCharacterIterator` 的第一个判据，`testMessageFormat` 32 → 34 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3670 例**（上一次 3668，**+2**）。这一族此前全库零用例：一个数字经 `IFormat::FormatToCharacterIterator` 写出来，`1,234.5` 每个字符至少带一个标记（与 java 一致）；`IMessageFormat` 的同一调用对**单个值**拒绝（java 抛 CCE、本库答 NPE）。**两处够不到并记档**：`IMessageFormatField` 是空接口，问不到「第几个位次」；多值要 `IArrayHolder` 而测试只拿得到 `Triple` 形参的存根。见 §6.134。
 
 **2026-10-31（`AttributedString` 的 run 断在哪里，`testAttributedString` 12 → 13 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3668 例**（上一次 3667，**+1**）。迁 harmony 的两条 `addAttribute`（带区间/不带区间）：同一个值在同一段再放一次，java **照样断开** run（`[0,1)`+`[1,4)`），换值才变成三段、两端不变。第一版用例按「相邻同值该合并」写，红了之后问 JDK 才纠正过来；**与 java 一致，没有抓到缺陷**。见 §6.133。
 
