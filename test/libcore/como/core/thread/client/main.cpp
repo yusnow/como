@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/Math.h"
+#include "como/core/ClassLoader.h"
 #include "como/core/Thread.h"
 #include "como.core.CSystem.h"
 #include "como.core.CThread.h"
@@ -32,6 +33,9 @@
 #include <string.h>
 #include <gtest/gtest.h>
 
+using como::IClassLoader;
+using como::core::ClassLoader;
+using como::core::IStackTraceElement;
 using como::core::CSystem;
 using como::core::CThread;
 using como::core::ILong;
@@ -673,4 +677,166 @@ TEST(ThreadTest, WhatJavaAnswersForTheseThreadQuestions)
     EXPECT_FALSE(alive);
     ASSERT_EQ(NOERROR, started->GetState(state));
     EXPECT_EQ(ThreadState::TERMINATED, state);
+}
+
+/**
+ * What a thread tells of its own stack, and what it carries as its context
+ * class loader.
+ *
+ * java's answers (JDK 17): a thread that has not been started has an empty
+ * stack trace, a running one tells of the call it is in, and one that has
+ * finished has an empty stack trace again; every thread has a context class
+ * loader, one may be given to it (null among them), and what one thread is
+ * given does not touch another.
+ */
+class StackWalker
+    : public Thread
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        sEntered = true;
+        while (!sGoOn) {
+            Thread::Sleep(1, 0);
+        }
+        return NOERROR;
+    }
+
+    static std::atomic<Boolean> sEntered;
+    static std::atomic<Boolean> sGoOn;
+};
+
+COMO_INTERFACE_IMPL_1(StackWalker, Thread, IThread);
+
+std::atomic<Boolean> StackWalker::sEntered(false);
+std::atomic<Boolean> StackWalker::sGoOn(false);
+
+/** Whether the written form of the stack holds the method named. */
+static Boolean StackHolds(
+    /* [in] */ Array<IStackTraceElement*> elements,
+    /* [in] */ const char* method)
+{
+    for (Integer i = 0;  i < elements.GetLength();  i++) {
+        if (nullptr == elements[i]) {
+            continue;
+        }
+        String text;
+        IObject::Probe(elements[i])->ToString(text);
+        if (text.string() != nullptr
+                && std::string(text.string()).find(method) != std::string::npos) {
+            return true;
+        }
+    }
+    return false;
+}
+
+TEST(ThreadTest, WhatAThreadTellsOfItsStack)
+{
+    // A thread that has not been started has nothing to tell.
+    AutoPtr<IThread> fresh;
+    ASSERT_EQ(NOERROR, CThread::New(IID_IThread, (IInterface**)&fresh));
+    Array<IStackTraceElement*>* held = nullptr;
+    ASSERT_EQ(NOERROR, fresh->GetStackTrace(&held));
+    ASSERT_TRUE(held != nullptr);
+    EXPECT_EQ(0, held->GetLength()) << "a thread that has not started told of a stack";
+    delete held;
+
+    // The thread that asks is in the stack it is told about.
+    AutoPtr<IThread> self;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread((IThread**)&self));
+    ASSERT_TRUE(self != nullptr);
+    held = nullptr;
+    ASSERT_EQ(NOERROR, self->GetStackTrace(&held));
+    ASSERT_TRUE(held != nullptr);
+    EXPECT_GT(held->GetLength(), 0) << "the thread that asks told of an empty stack";
+    // What an element writes of itself is a frame of this process, which is
+    // what java writes of one too, in this runtime's own shape.
+    String one;
+    ASSERT_EQ(NOERROR, IObject::Probe((*held)[0])->ToString(one));
+    EXPECT_NE(std::string::npos, std::string(one.string()).find("pc")) << one.string();
+    delete held;
+
+    // A thread that has finished has nothing to tell either.
+    StackWalker::sEntered = false;
+    StackWalker::sGoOn = false;
+    AutoPtr<StackWalker> walker = new StackWalker();
+    ASSERT_EQ(NOERROR, walker->Constructor());
+    ASSERT_EQ(NOERROR, walker->Start());
+    for (Integer i = 0;  i < 500 && !StackWalker::sEntered;  i++) {
+        Thread::Sleep(5, 0);
+    }
+    ASSERT_TRUE(StackWalker::sEntered) << "the thread never came into its call";
+
+    // The stack of another thread that is running cannot be walked by this
+    // runtime: java tells of that thread's frames here, and this answers an
+    // empty trace rather than the asking thread's own frames - a trace of a
+    // thread that was not asked about is worse than none. Recorded in
+    // docs/libcore/android_tests_migration.md, section 6.120.
+    held = nullptr;
+    ASSERT_EQ(NOERROR, ((IThread*)(Thread*)walker.Get())->GetStackTrace(&held));
+    ASSERT_TRUE(held != nullptr);
+    EXPECT_EQ(0, held->GetLength()) << "another thread's stack was answered as the caller's";
+    delete held;
+
+    StackWalker::sGoOn = true;
+    ASSERT_EQ(NOERROR, walker->Join(10000));
+
+    held = nullptr;
+    ASSERT_EQ(NOERROR, ((IThread*)(Thread*)walker.Get())->GetStackTrace(&held));
+    ASSERT_TRUE(held != nullptr);
+    EXPECT_EQ(0, held->GetLength()) << "a thread that has finished told of a stack";
+    delete held;
+
+    // The count java refuses and this one answers is the length of the same
+    // stack: java's countStackFrames throws UnsupportedOperationException and
+    // Android's too, which is written down in IThread.cdl; what is asked here
+    // is that the two agree.
+    Integer frames = -1;
+    ASSERT_EQ(NOERROR, ((IThread*)(Thread*)walker.Get())->CountStackFrames(frames));
+    EXPECT_EQ(0, frames);
+}
+
+TEST(ThreadTest, WhatAThreadCarriesAsItsContextClassLoader)
+{
+    AutoPtr<IThread> self;
+    ASSERT_EQ(NOERROR, Thread::GetCurrentThread((IThread**)&self));
+    ASSERT_TRUE(self != nullptr);
+
+    AutoPtr<IClassLoader> original;
+    ASSERT_EQ(NOERROR, self->GetContextClassLoader(original));
+
+    // A thread made now inherits the one of the thread that makes it, which is
+    // what java does.
+    AutoPtr<IThread> other;
+    ASSERT_EQ(NOERROR, CThread::New(IID_IThread, (IInterface**)&other));
+    AutoPtr<IClassLoader> inherited;
+    ASSERT_EQ(NOERROR, other->GetContextClassLoader(inherited));
+    EXPECT_EQ(original.Get(), inherited.Get()) << "a thread did not inherit the loader";
+
+    // What one thread is given is its own: the other one keeps what it had.
+    AutoPtr<IClassLoader> system = ClassLoader::GetSystemClassLoader();
+    ASSERT_TRUE(system != nullptr);
+    ASSERT_EQ(NOERROR, self->SetContextClassLoader(system));
+    AutoPtr<IClassLoader> mine;
+    ASSERT_EQ(NOERROR, self->GetContextClassLoader(mine));
+    EXPECT_EQ(system.Get(), mine.Get());
+    AutoPtr<IClassLoader> theirs;
+    ASSERT_EQ(NOERROR, other->GetContextClassLoader(theirs));
+    EXPECT_EQ(original.Get(), theirs.Get())
+            << "a loader given to one thread was found on another";
+    EXPECT_EQ(NOERROR, other->SetContextClassLoader(nullptr));
+    ASSERT_EQ(NOERROR, other->GetContextClassLoader(theirs));
+    EXPECT_TRUE(theirs == nullptr) << "a thread given no loader still has one";
+    // And the one that was given a loader still has it.
+    ASSERT_EQ(NOERROR, self->GetContextClassLoader(mine));
+    EXPECT_EQ(system.Get(), mine.Get());
+
+    // A thread may be given none, which is what java allows, and then it has
+    // none; put back afterwards for whatever asks next.
+    ASSERT_EQ(NOERROR, self->SetContextClassLoader(nullptr));
+    ASSERT_EQ(NOERROR, self->GetContextClassLoader(mine));
+    EXPECT_TRUE(mine == nullptr) << "a thread given no loader still has one";
+    EXPECT_EQ(NOERROR, self->SetContextClassLoader(original));
 }

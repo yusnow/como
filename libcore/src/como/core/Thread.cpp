@@ -783,6 +783,34 @@ ECode Thread::GetStackTrace(
 {
     VALIDATE_NOT_NULL(trace);
 
+    // A thread that is not running has no stack of its own any more - java
+    // answers an empty trace for a thread that has not been started and for
+    // one that has finished - and this runtime can walk the stack of the
+    // thread that asks and of no other. A thread that is not the caller is
+    // therefore answered an empty trace rather than the caller's own frames,
+    // which is what answering with them was: a trace of a thread that was not
+    // asked about.
+    Boolean alive = false;
+    IsAlive(alive);
+    if (!alive) {
+        *trace = new Array<IStackTraceElement*>(Get_EMPTY_STACK_TRACE());
+        return NOERROR;
+    }
+    AutoPtr<IThread> self;
+    ECode selfEc = Thread::GetCurrentThread((IThread**)&self);
+    if (FAILED(selfEc) || nullptr == self) {
+        *trace = new Array<IStackTraceElement*>(Get_EMPTY_STACK_TRACE());
+        return NOERROR;
+    }
+    Long selfId = 0;
+    Long thisId = 0;
+    self->GetId(selfId);
+    GetId(thisId);
+    if (selfId != thisId) {
+        *trace = new Array<IStackTraceElement*>(Get_EMPTY_STACK_TRACE());
+        return NOERROR;
+    }
+
     AutoPtr<IStackTrace> strace;
     FAIL_RETURN(CStackTrace::New(IID_IStackTrace, (IInterface**)&strace));
 
@@ -792,6 +820,7 @@ ECode Thread::GetStackTrace(
     }
     return NOERROR;
 }
+
 
 ECode Thread::GetId(
     /* [out] */ Long& id)
