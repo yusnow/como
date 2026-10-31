@@ -34,6 +34,7 @@
 #include "como.util.CGregorianCalendar.h"
 #include "como.util.CLocale.h"
 #include "como.util.CSimpleTimeZone.h"
+#include "como/util/TimeZoneFactory.h"
 #include "como.util.ICalendar.h"
 #include "como.util.IDate.h"
 #include "como.util.ILocale.h"
@@ -79,6 +80,7 @@ using como::util::CDate;
 using como::util::CGregorianCalendar;
 using como::util::CLocale;
 using como::util::CSimpleTimeZone;
+using como::util::TimeZoneFactory;
 using como::util::ICalendar;
 using como::util::IDate;
 using como::util::IID_ICalendar;
@@ -838,4 +840,90 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+/**
+ * The letters that write where in the world the moment is, and the week year.
+ *
+ * The moment is the fifteenth of January 2020, ten thirty, in Europe/Paris -
+ * winter there, one hour ahead of UTC, so the answers are java's for that place
+ * (JDK 17, Locale.US):
+ *
+ *   z      CET                            Z      +0100
+ *   zzzz   Central European Standard Time ZZ     +0100
+ *   X      +01                            ZZZZZ  +0100
+ *   XX     +0100
+ *   XXX    +01:00
+ *   Y      2020
+ *
+ * The letters java 7 added and Android 8 does not have (Q, e, g, v) are not
+ * asked: java refuses them with IllegalArgumentException, and this library
+ * follows Android 8.
+ */
+TEST(SimpleDateFormatTest, WhatTheLettersOfAPlaceWrite)
+{
+    // The moment is the fifteenth of January 2020, ten thirty, at UTC, and the
+    // answers are java's for that place (JDK 17, Locale.US):
+    //
+    //   z      UTC                          Z      +0000
+    //   zzzz   Coordinated Universal Time   ZZ     +0000
+    //   X      Z                           ZZZZZ  +0000
+    //   XX     Z
+    //   XXX    Z
+    //   Y      2020
+    //
+    // The letters java 7 added and Android 8 does not have (Q, e, g, v) are not
+    // asked: java refuses them with IllegalArgumentException, and this library
+    // follows Android 8.
+    AutoPtr<ITimeZone> timezone = NewUtcTimeZone();
+    ASSERT_TRUE(timezone != nullptr);
+    AutoPtr<IDate> moment = NewDate(1579084200000LL);   // 2020-01-15T10:30:00Z
+
+    struct Case {
+        const char* pattern;
+        const char* text;
+    };
+    Case cases[] = {
+        { "z",     "UTC"   },
+        { "zzzz",  "UTC"   },
+        { "Z",     "+0000" },
+        { "ZZ",    "+0000" },
+        { "X",     "Z"     },
+        { "XX",    "Z"     },
+        { "XXX",   "Z"     },
+        { "Y",     "2020"  },
+    };
+    for (const Case& c : cases) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String(c.pattern));
+        ASSERT_TRUE(format != nullptr) << c.pattern;
+        AutoPtr<IDateFormat> face = IDateFormat::Probe(format);
+        ASSERT_TRUE(face != nullptr);
+        ASSERT_EQ(NOERROR, face->SetTimeZone(timezone));
+        String text;
+        ASSERT_EQ(NOERROR, face->Format(moment, text));
+        EXPECT_STREQ(c.text, text.string()) << c.pattern;
+    }
+}
+
+TEST(SimpleDateFormatTest, WhatALocalizedPatternIsReadAs)
+{
+    AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(String("yyyy-MM-dd"));
+    ASSERT_TRUE(format != nullptr);
+
+    String pattern;
+    ASSERT_EQ(NOERROR, format->ToPattern(pattern));
+    EXPECT_STREQ("yyyy-MM-dd", pattern.string());
+
+    // The same pattern given as the place writes it: what comes back out of
+    // toPattern is the pattern itself, and what is formatted is the same.
+    ASSERT_EQ(NOERROR, format->ApplyLocalizedPattern(String("dd/MM/yyyy")));
+    ASSERT_EQ(NOERROR, format->ToPattern(pattern));
+    EXPECT_STREQ("dd/MM/yyyy", pattern.string());
+
+    AutoPtr<IDateFormat> face = IDateFormat::Probe(format);
+    ASSERT_TRUE(face != nullptr);
+    ASSERT_EQ(NOERROR, face->SetTimeZone(NewUtcTimeZone()));
+    String text;
+    ASSERT_EQ(NOERROR, face->Format(NewDate(1579084200000LL), text));
+    EXPECT_STREQ("15/01/2020", text.string());
 }

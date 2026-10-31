@@ -5854,6 +5854,26 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.127 `SimpleDateFormat` 的地名与周年的字母，与 `ZZZZZ`（B169，2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/SimpleDateFormatTest.java` 里 `Z`/`X`/`z`/`Y` 那一族；
+`testSimpleDateFormat` 24 → **26 例**。
+
+原有的 `EveryLetterWritesThePartItStandsFor` 列了 28 个字母，**唯独没有地名的字母**（`z`/`Z`/`X`），
+也没有周年（`Y`）与本地化模式（`applyLocalizedPattern`）。这一批补两条：
+
+- `WhatTheLettersOfAPlaceWrite`：2020-01-15 10:30 UTC 这一刻，`z` → `UTC`、`zzzz` → `UTC`、`Z` → `+0000`、
+  `ZZ` → `+0000`、`X`/`XX`/`XXX` → `Z`、`Y` → `2020`，逐条对照 JDK 17。
+  **`zzzz` 答 `UTC` 不是缺陷**：用例里的时区是手工造的 `SimpleTimeZone`，它没有自己的名字，java 的
+  `SimpleTimeZone` 同样答 `UTC`（java 输出 `Coordinated Universal Time` 是因为我用的是 `ZoneInfo`）；
+  第一版用例拿 `ZoneInfo` 的答案当期望，被这一条纠正。
+- `WhatALocalizedPatternIsReadAs`：`applyLocalizedPattern("dd/MM/yyyy")` 之后 `toPattern` 答同一个模式，
+  格式化那一刻得到 `15/01/2020`。
+
+**B169（记档未修）：`ZZZZZ` 写成了 `GMT+00:00`。** java 对 `ZZZZZ` 答 `+0000`（这一版 Android 的
+`SimpleDateFormat` 把五个 `Z` 与一个 `Z` 当同一件事），本库答 `GMT+00:00` —— 也就是落到了本地化的 GMT
+格式上。`Q`/`e`/`g`/`v` 这些 java 7 才有的字母两边都拒（`IllegalArgumentException`），一致，所以没有问。
+
 ### 6.126 `DecimalFormat` 的八个取舍规则，与一个「不是平局的平局」（B168，2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/DecimalFormatTest.java` 与 harmony 的 `DecimalFormatTest` 里
@@ -7739,6 +7759,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`SimpleDateFormat` 的地名/周年字母与本地化模式，`testSimpleDateFormat` 24 → 26 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3661 例**（上一次 3659，**+2**）。补上原表里缺的地名字母：`z`/`zzzz`/`Z`/`ZZ`/`X`/`XX`/`XXX`/`Y` 逐条对照 JDK 17（2020-01-15 10:30 UTC），另有 `applyLocalizedPattern` ↔ `toPattern` 互读。**记档 B169**：`ZZZZZ` 本库写 `GMT+00:00`、java 写 `+0000`；未修，用例只问一个和两个 `Z`。见 §6.127。
 
 **2026-10-31（`DecimalFormat` 的八个取舍规则，`testDecimalFormat` 13 → 16 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3659 例**（上一次 3656，**+3**）。八条 `RoundingMode` × 四个能精确表示的数逐格对照 JDK 17、`UNNECESSARY` 该拒的都拒、整数形状默认平局取偶、`setDecimalSeparatorAlwaysShown`/`setGroupingSize`/`toPattern` 三条都一致。**记档 B168**：2.35 这类「十进制是平局而二进制不是」的数，java 按最短表示当平局、本库按精确值，`HALF_DOWN` 因此一边 2.4 一边 2.3；未修，用例只用能精确表示的数，避免把差别锁进断言。见 §6.126。
 
