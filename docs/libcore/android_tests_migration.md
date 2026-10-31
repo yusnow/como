@@ -5854,6 +5854,38 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.139 `testImpl*` 一族：测试侧派生解码器与编码器，把六个钩子钉住（2026-11-01）
+
+来源：`CharsetDecoderTest` 与 `CharsetEncoderTest` 的 `testImplFlush` / `testImplOnMalformedInput` /
+`testImplOnUnmappableCharacter` / `testImplReplaceWith` / `testImplReset`（两边各五个）。harmony 那十个
+方法本身近乎空转（派一个 mock、把钩子调一遍、断言默认 `implFlush` 答 UNDERFLOW）；这一批取其
+**有内容的核**：基类在公共面被驱动时，**确实在正确的时机把正确的东西交给钩子**。`testCharsetCoder`
+28 → **30 例**。
+
+**测试侧地基**（§6.113 派生 `Charset` 的同一做法）：`RecordingDecoder : CharsetDecoder` 与
+`RecordingEncoder : CharsetEncoder`，各自实现纯虚的 `DecodeLoop`/`EncodeLoop`（一个字节 ↔ 一个字符），
+六个 `Impl*` 钩子全部改成往一份日志里记下「被谁以什么调了」。为此把 `CharsetDecoder.h`、
+`CharsetEncoder.h`、`CoderResult.h` 三个头补进部署清单（`libcore/inc/como/io/CMakeLists.txt` 的
+COPY —— 类本来就是 `COM_PUBLIC`，只是头没到 inc）。
+
+**两个用例各把一整条链走一遍**（设置替换与两个动作 → 问回来的就是新设的 → 一步编码/解码 →
+Flush → Reset），然后断言整份日志逐字相同（如解码器 `R%;Mi;Ur;l1;f;z;`）。
+
+**一处顺手钉住的不对称（与 java 逐字对过）**：**编码器的构造器会拿默认替换 `?` 走一遍
+`ReplaceWith`**（日志多一个开头的 `R3f;`，java 的三参构造器正是转调四参、由 `replaceWith` 落地）；
+**解码器的构造器把默认替换 U+FFFD 直接写进字段、不走钩子**（java 同样如此）。两边都写进了用例注释，
+免得后来人当不一致修。
+
+**变异五组**（`/home/xilong/hd8t/tmp/gb140/mut140b.py`）全部转红：解码器 `ReplaceWith` 里摘掉
+`ImplReplaceWith`、`OnMalformedInput` 里摘掉 `ImplOnMalformedInput`、`Reset` 里摘掉 `ImplReset`、
+编码器构造路径里摘掉 `ImplReplaceWith`、`OnUnmappableCharacter` 里摘掉 `ImplOnUnmappableCharacter`
+—— 前两组同时把 ICU 解码器的真实用例也带红（`CharsetDecoderICU::ImplReplaceWith` 正是往 ICU 回调
+里送新替换的地方），说明钩子不只是通知。还原基线全绿（30/30）。
+
+**§7.17 剩下的**：`testDecodeCharBufferByteBuffer*Exception` 那八个（只读输出缓冲与「半个字符」的
+输入）与 `testCharsetDecoder(Charset,float,float)` 那几个构造器参数检查 —— 后者现在有
+`RecordingDecoder` 这个地基了，下一批可做。
+
 ### 6.138 GB18030 与编码方向的两块缺口：映射表的收尾（2026-11-01）
 
 §6.110 后半迁了各字符集自己的样例，这一批把剩下的三块补齐（`testCharsetCoder` 24 → **28 例**）：
@@ -7778,7 +7810,9 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     属于字符集映射本身）；以及各字符集自己的子类（`UTF8CharsetDecoderTest` 之类）里
     「这段字节应该解出这些字符」的映射表。**映射表那一块已于 2026-11-01 补齐**（§6.110
     后半的 UTF-8 样例、单字节解码全表、UTF-16 四家往返，加上 §6.138 的 GB18030、编码方向
-    全表与每字符字节数）；只读输出缓冲那八个与 mock 地基那两类仍留待测试侧地基。
+    全表与每字符字节数）；**`testImpl*` 那十个也已于同日补齐**（§6.139，测试侧派生
+    `RecordingDecoder`/`RecordingEncoder`）。剩下的：只读输出缓冲那八个、
+    `testCharsetDecoder(Charset,float,float)` 构造器参数那几个（地基已备）。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -8356,3 +8390,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 另：第三十四 / 三十五 / 三十六批的三处单行 if 一并加上大括号（213e3cbb、156e1e25）。
 **2026-11-01（GB18030 与编码方向的映射表收尾，`testCharsetCoder` 24 → 28 例，见 §6.138）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3679 例**（本批之前的同日基线 3675 例，+4 正是这四例；那次跑也核实了 HEAD 全绿）。没有抓到缺陷；变异四组全部转红、还原基线全绿。单项目标：testCharsetCoder 28/28、testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
 
+**2026-11-01（`testImpl*` 一族：钩子钉住，`testCharsetCoder` 28 → 30 例，见 §6.139）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3681 例**（+2 即新例）。变异五组全部转红、还原基线全绿。**中间有一次全套假红要记档**：改了 `libcore/inc/como/io/CMakeLists.txt`（部署三个头）之后，在**没带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell** 里跑了 `make testCharsetCoder`，cmake 重新配置时把 ZeroMQ 从构建里摘掉，comort.so 丢了 `CzmqProxy`，那一轮全套 rpc/zeromq 段 10 个二进制全红（症状：`testRPCZmqSrv did not come up` + `undefined symbol: CzmqProxy`，构建目标数 245 → 231）。带环境重新 `cmake .` + `make comort` 后重跑全绿。**改了任何 CMakeLists 之后的手工 make，一律先 export 那两个环境变量**（老坑第三次踩到）。

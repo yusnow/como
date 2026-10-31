@@ -24,5 +24,8 @@ COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/ByteBufferFactory.h ${
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/CharBufferFactory.h ${INC_DIR}/como/io)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/CharsetFactory.h ${INC_DIR}/como/io/charset)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/Charset.h ${INC_DIR}/como/io/charset)
+COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/CharsetDecoder.h ${INC_DIR}/como/io/charset)
+COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/CharsetEncoder.h ${INC_DIR}/como/io/charset)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/StandardCharsets.h ${INC_DIR}/como/io/charset)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/CodingErrorAction.h ${INC_DIR}/como/io/charset)
+COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/charset/CoderResult.h ${INC_DIR}/como/io/charset)

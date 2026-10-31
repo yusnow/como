@@ -37,6 +37,9 @@
 #include "como/io/CharBufferFactory.h"
 #include "como/io/charset/CharsetFactory.h"
 #include "como/io/charset/CodingErrorAction.h"
+#include "como/io/charset/CoderResult.h"
+#include "como/io/charset/CharsetDecoder.h"
+#include "como/io/charset/CharsetEncoder.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.ICharBuffer.h"
@@ -60,6 +63,11 @@ using como::io::ByteBufferFactory;
 using como::io::CharBufferFactory;
 using como::io::charset::CharsetFactory;
 using como::io::charset::CodingErrorAction;
+using como::io::charset::CharsetDecoder;
+using como::io::charset::CharsetEncoder;
+using como::io::charset::CoderResult;
+using como::io::charset::IID_ICharsetDecoder;
+using como::io::charset::IID_ICharsetEncoder;
 using como::io::charset::ICharset;
 using como::io::charset::ICharsetDecoder;
 using como::io::charset::ICharsetEncoder;
@@ -1289,6 +1297,240 @@ TEST(CharsetEncoderTest, TheSizesOneCharTakesInEachCharset)
         EXPECT_LE(1.0f, average);
         EXPECT_LE(average, most);
     }
+}
+
+//-------------------------------------------------------------------------
+// testImplFlush, testImplOnMalformedInput, testImplOnUnmappableCharacter,
+// testImplReplaceWith, testImplReset of CharsetDecoderTest and
+// CharsetEncoderTest. The harmony test derives a mock and checks the hooks
+// answer at all; the two here record what the base class hands to each hook
+// while it is driven through its public face, which is the part that keeps
+// the machinery honest.
+//-------------------------------------------------------------------------
+
+/** A decoder of the test's own: every byte is one char, and every hook
+ * writes down what it was handed. */
+class RecordingDecoder
+    : public CharsetDecoder
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ ICharset* cs)
+    {
+        return CharsetDecoder::Constructor(cs, 1.0f, 1.0f);
+    }
+
+    std::string mLog;
+
+    void ImplReplaceWith(
+        /* [in] */ const String& newReplacement) override
+    {
+        mLog += "R" + std::string(newReplacement.string()) + ";";
+    }
+
+    void ImplOnMalformedInput(
+        /* [in] */ ICodingErrorAction* newAction) override
+    {
+        mLog += (CodingErrorAction::GetIGNORE().Get() == newAction) ? "Mi;" : "M?;";
+    }
+
+    void ImplOnUnmappableCharacter(
+        /* [in] */ ICodingErrorAction* newAction) override
+    {
+        mLog += (CodingErrorAction::GetREPLACE().Get() == newAction) ? "Ur;" : "U?;";
+    }
+
+    ECode ImplFlush(
+        /* [out] */ ICharBuffer* cb,
+        /* [out] */ AutoPtr<ICoderResult>& result) override
+    {
+        mLog += "f;";
+        result = CoderResult::GetUNDERFLOW();
+        return NOERROR;
+    }
+
+    void ImplReset() override
+    {
+        mLog += "z;";
+    }
+
+    ECode DecodeLoop(
+        /* [in] */ IByteBuffer* bb,
+        /* [out] */ ICharBuffer* cb,
+        /* [in] */ Boolean endOfInput,
+        /* [out] */ AutoPtr<ICoderResult>& result) override
+    {
+        mLog += endOfInput ? "l1;" : "l0;";
+        Boolean has = false;
+        while ((IBuffer::Probe(bb)->HasRemaining(has), has)) {
+            Boolean room = true;
+            if (IBuffer::Probe(cb)->HasRemaining(room), !room) {
+                result = CoderResult::GetOVERFLOW();
+                return NOERROR;
+            }
+            Byte b = 0;
+            FAIL_RETURN(bb->Get(b));
+            FAIL_RETURN(cb->Put((Char)(unsigned char)b));
+        }
+        result = CoderResult::GetUNDERFLOW();
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RecordingDecoder, CharsetDecoder, ICharsetDecoder);
+
+/** The encoder of the same kind: every char is one byte. */
+class RecordingEncoder
+    : public CharsetEncoder
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ ICharset* cs)
+    {
+        return CharsetEncoder::Constructor(cs, 1.0f, 1.0f);
+    }
+
+    std::string mLog;
+
+    void ImplReplaceWith(
+        /* [in] */ const Array<Byte>& newReplacement) override
+    {
+        mLog += "R" + HexOf(newReplacement) + ";";
+    }
+
+    void ImplOnMalformedInput(
+        /* [in] */ ICodingErrorAction* newAction) override
+    {
+        mLog += (CodingErrorAction::GetREPORT().Get() == newAction) ? "Mi;" : "M?;";
+    }
+
+    void ImplOnUnmappableCharacter(
+        /* [in] */ ICodingErrorAction* newAction) override
+    {
+        mLog += (CodingErrorAction::GetIGNORE().Get() == newAction) ? "Ui;" : "U?;";
+    }
+
+    ECode ImplFlush(
+        /* [out] */ IByteBuffer* bb,
+        /* [out] */ AutoPtr<ICoderResult>& cr) override
+    {
+        mLog += "f;";
+        cr = CoderResult::GetUNDERFLOW();
+        return NOERROR;
+    }
+
+    void ImplReset() override
+    {
+        mLog += "z;";
+    }
+
+    ECode EncodeLoop(
+        /* [in] */ ICharBuffer* cb,
+        /* [out] */ IByteBuffer* bb,
+        /* [in] */ Boolean endOfInput,
+        /* [out] */ AutoPtr<ICoderResult>& result) override
+    {
+        mLog += endOfInput ? "l1;" : "l0;";
+        Boolean has = false;
+        while ((IBuffer::Probe(cb)->HasRemaining(has), has)) {
+            Boolean room = true;
+            if (IBuffer::Probe(bb)->HasRemaining(room), !room) {
+                result = CoderResult::GetOVERFLOW();
+                return NOERROR;
+            }
+            Char c = 0;
+            FAIL_RETURN(cb->Get(c));
+            FAIL_RETURN(bb->Put((Byte)(unsigned char)c));
+        }
+        result = CoderResult::GetUNDERFLOW();
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RecordingEncoder, CharsetEncoder, ICharsetEncoder);
+
+TEST(CharsetDecoderTest, TheHooksOfADecoderOfOnesOwnAreCalledAsItIsDriven)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+    AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+    ASSERT_EQ(NOERROR, decoder->Constructor(cs));
+
+    // Setting the replacement and the two actions is what hands them to the
+    // hooks, and what the decoder answers afterwards is the new one of each.
+    ASSERT_EQ(NOERROR, decoder->ReplaceWith("%"));
+    ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetIGNORE()));
+    ASSERT_EQ(NOERROR, decoder->OnUnmappableCharacter(CodingErrorAction::GetREPLACE()));
+    String replacement;
+    ASSERT_EQ(NOERROR, decoder->GetReplacement(replacement));
+    EXPECT_STREQ("%", replacement.string());
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, decoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetIGNORE().Get(), action.Get());
+    ASSERT_EQ(NOERROR, decoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPLACE().Get(), action.Get());
+
+    // One step over two bytes, a flush and a reset, in that order.
+    AutoPtr<IByteBuffer> in = BytesOfHex("6162");
+    AutoPtr<ICharBuffer> out = CharsOf(8);
+    AutoPtr<ICoderResult> cr;
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, cr));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, cr->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_STREQ("ab", WrittenIn(out).string());
+    ASSERT_EQ(NOERROR, decoder->Flush(out, cr));
+    ASSERT_EQ(NOERROR, decoder->Reset());
+    // Unlike the encoder, the constructor of a decoder sets its default
+    // replacement straight into the field without the hook, which is what
+    // java does as well (the decoder default is U+FFFD, the encoder default
+    // goes through replaceWith).
+    EXPECT_EQ(std::string("R%;Mi;Ur;l1;f;z;"), decoder->mLog);
+}
+
+TEST(CharsetEncoderTest, TheHooksOfAnEncoderOfOnesOwnAreCalledAsItIsDriven)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+    AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+    ASSERT_EQ(NOERROR, encoder->Constructor(cs));
+
+    Array<Byte> percent{'%'};
+    ASSERT_EQ(NOERROR, encoder->ReplaceWith(percent));
+    ASSERT_EQ(NOERROR, encoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+    ASSERT_EQ(NOERROR, encoder->OnUnmappableCharacter(CodingErrorAction::GetIGNORE()));
+    Array<Byte>* replacement = nullptr;
+    ASSERT_EQ(NOERROR, encoder->GetReplacement(&replacement));
+    ASSERT_TRUE(replacement != nullptr);
+    Array<Byte> held = *replacement;
+    delete replacement;
+    EXPECT_EQ(std::string("25"), HexOf(held));
+    AutoPtr<ICodingErrorAction> action;
+    ASSERT_EQ(NOERROR, encoder->GetMalformedInputAction(action));
+    EXPECT_EQ(CodingErrorAction::GetREPORT().Get(), action.Get());
+    ASSERT_EQ(NOERROR, encoder->GetUnmappableCharacterAction(action));
+    EXPECT_EQ(CodingErrorAction::GetIGNORE().Get(), action.Get());
+
+    AutoPtr<ICharBuffer> in = CharsOfText("ab");
+    AutoPtr<IByteBuffer> out = ByteSpaceOf(8);
+    AutoPtr<ICoderResult> cr;
+    ASSERT_EQ(NOERROR, encoder->Encode(in, out, true, cr));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, cr->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    // A step does not flip the buffer the way the whole encode does, so what
+    // was written stands before the position.
+    EXPECT_EQ(std::string("6162"), BytesWrittenIn(out));
+    ASSERT_EQ(NOERROR, encoder->Flush(out, cr));
+    ASSERT_EQ(NOERROR, encoder->Reset());
+    // The leading R3f is the hook being handed the default replacement "?"
+    // while the constructor sets it, which is what java's constructor does
+    // through replaceWith as well.
+    EXPECT_EQ(std::string("R3f;R25;Mi;Ui;l1;f;z;"), encoder->mLog);
 }
 
 
