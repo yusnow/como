@@ -18,12 +18,20 @@
 #define COMO_IO_BYTEBUFFERFACTORY_H_
 
 #include "como.io.IByteBuffer.h"
+#include "como.io.IByteBufferFactory.h"
+#include "como/core/SyncObject.h"
+#include <comosp.h>
 
 namespace como {
 namespace io {
 
-class COM_PUBLIC ByteBufferFactory {
+class COM_PUBLIC ByteBufferFactory
+    : public Object
+    , public IByteBufferFactory
+{
 public:
+    COMO_INTERFACE_DECL();
+
     static ECode AllocateDirect(
         /* [in] */ Integer capacity,
         /* [out] */ IByteBuffer** buffer);
@@ -42,8 +50,30 @@ public:
         /* [in] */ const Array<Byte>& array,
         /* [out] */ IByteBuffer** buffer);
 
-private:
-    ByteBufferFactory();
+    /*
+     * The same factories as the interface a caller with nothing but the
+     * metadata holds: what the statics above answer with a raw handle, these
+     * answer into a held one.
+     */
+    ECode Allocate(
+        /* [in] */ Integer capacity,
+        /* [out] */ AutoPtr<IByteBuffer>& buffer) override;
+
+    ECode AllocateDirect(
+        /* [in] */ Integer capacity,
+        /* [out] */ AutoPtr<IByteBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ const Array<Byte>& array,
+        /* [out] */ AutoPtr<IByteBuffer>& buffer) override;
+
+    ECode Wrap(
+        /* [in] */ const Array<Byte>& array,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer length,
+        /* [out] */ AutoPtr<IByteBuffer>& buffer) override;
+
+    ByteBufferFactory() = default;
 };
 
 }  // namespace io

@@ -24,6 +24,7 @@ include "como/io/IBufferedOutputStream.cdl"
 include "como/io/IByteArrayInputStream.cdl"
 include "como/io/IByteArrayOutputStream.cdl"
 include "como/io/IByteBuffer.cdl"
+include "como/io/IByteBufferFactory.cdl"
 include "como/io/IByteOrder.cdl"
 include "como/io/ICharBuffer.cdl"
 include "como/io/ICharBufferFactory.cdl"
@@ -1266,6 +1267,11 @@ coclass CStringWriter
 coclass CCharBufferFactory
 {
     interface ICharBufferFactory;
+}
+
+coclass CByteBufferFactory
+{
+    interface IByteBufferFactory;
 }
 
 }

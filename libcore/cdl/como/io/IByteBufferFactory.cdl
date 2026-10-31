@@ -1,0 +1,70 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+/**
+ * What a caller outside this library makes a byte buffer with: the two static
+ * factories of java.nio.ByteBuffer (allocate and allocateDirect) and the two
+ * ways of wrapping an array it already has.
+ *
+ * A caller needs these before it can drive a decoder or an encoder step by
+ * step: those take the buffer they write into from the caller, and a buffer is
+ * not something a caller could make for itself.
+ */
+interface IByteBufferFactory
+{
+    /**
+     * A buffer of the size given, kept in the memory the memory giver hands
+     * out - java's ByteBuffer.allocate.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the size is less than zero, and
+     * E_OUT_OF_MEMORY_ERROR when one buffer that large cannot be backed.
+     */
+    Allocate(
+        [in] Integer capacity,
+        [out] IByteBuffer&& buffer);
+
+    /**
+     * A buffer of the size given, kept outside the memory giver's own heap -
+     * java's ByteBuffer.allocateDirect.
+     */
+    AllocateDirect(
+        [in] Integer capacity,
+        [out] IByteBuffer&& buffer);
+
+    /**
+     * A buffer over the whole of the array given - java's
+     * ByteBuffer.wrap(byte[]).
+     */
+    Wrap(
+        [in] Array<Byte> array,
+        [out] IByteBuffer&& buffer);
+
+    /**
+     * A buffer over the part of the array given - java's
+     * ByteBuffer.wrap(byte[], offset, length).
+     */
+    Wrap(
+        [in] Array<Byte> array,
+        [in] Integer offset,
+        [in] Integer length,
+        [out] IByteBuffer&& buffer);
+}
+
+}
+}

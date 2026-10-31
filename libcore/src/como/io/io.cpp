@@ -18,6 +18,7 @@
 #include "como/io/CBufferedReader.h"
 #include "como/io/CBufferedOutputStream.h"
 #include "como/io/CBufferedWriter.h"
+#include "como/io/CByteBufferFactory.h"
 #include "como/io/CCharBufferFactory.h"
 #include "como/io/CByteArrayInputStream.h"
 #include "como/io/CDataInputStream.h"
@@ -191,6 +192,7 @@ ECode CDirectByteBuffer::New(
 }
 
 COMO_OBJECT_IMPL(CFile);
+COMO_OBJECT_IMPL(CByteBufferFactory);
 COMO_OBJECT_IMPL(CCharBufferFactory);
 COMO_OBJECT_IMPL(CFileDescriptor);
 COMO_OBJECT_IMPL(CFileInputStream);

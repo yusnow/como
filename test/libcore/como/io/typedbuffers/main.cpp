@@ -34,6 +34,9 @@
 #include "como.io.ICharBufferFactory.h"
 #include "como/core/CoreUtils.h"
 #include "como.io.CCharBufferFactory.h"
+#include "como.io.IByteBufferFactory.h"
+#include "como.io.CByteBufferFactory.h"
+#include "como.io.IByteBuffer.h"
 #include "como/io/CharBufferFactory.h"
 #include "como.io.IDoubleBuffer.h"
 #include "como.io.IFloatBuffer.h"
@@ -53,6 +56,10 @@ using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::CoreUtils;
 using como::core::IComparable;
 using como::core::Math;
+using como::io::CByteBufferFactory;
+using como::io::IByteBuffer;
+using como::io::IByteBufferFactory;
+using como::io::IID_IByteBufferFactory;
 using como::io::CCharBufferFactory;
 using como::io::CharBufferFactory;
 using como::io::ICharBufferFactory;
@@ -1719,4 +1726,87 @@ TEST(TypedBuffers, WhatTheMetadataMakesOfACharBuffer)
     EXPECT_EQ(U'y', c);
     ASSERT_EQ(NOERROR, buffer->Put(2, U'Z'));
     EXPECT_EQ(U'Z', array[2]) << "the buffer is not over the array it was given";
+}
+
+/**
+ * A caller that has nothing but the metadata makes a byte buffer of its own:
+ * the two factories of java.nio.ByteBuffer and the two ways of wrapping an
+ * array, reached through the coclass rather than through the C++ facade.
+ *
+ * The answers are those of JDK 17: allocate(4) is a buffer of four places in
+ * the memory giver's own heap; allocateDirect(4) is the same width outside it;
+ * wrap(byte[]{1,2,3,4,5}, 1, 2) spans the array and is read from its second
+ * place to the third, and what is written in it is written in the array.
+ */
+TEST(TypedBuffers, WhatTheMetadataMakesOfAByteBuffer)
+{
+    AutoPtr<IByteBufferFactory> maker;
+    ASSERT_EQ(NOERROR, CByteBufferFactory::New(IID_IByteBufferFactory,
+                                               (IInterface**)&maker));
+    ASSERT_TRUE(maker != nullptr) << "a caller cannot make a byte buffer";
+
+    // Four places, kept where the memory giver hands out memory.
+    AutoPtr<IByteBuffer> buffer;
+    ASSERT_EQ(NOERROR, maker->Allocate(4, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(4, CapacityOf(asBuffer));
+    EXPECT_EQ(0, PositionOf(asBuffer));
+    EXPECT_EQ(4, LimitOf(asBuffer));
+    Boolean direct = true;
+    ASSERT_EQ(NOERROR, asBuffer->IsDirect(direct));
+    EXPECT_FALSE(direct);
+
+    // Four places kept outside it.
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->AllocateDirect(4, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(4, CapacityOf(asBuffer));
+    EXPECT_EQ(4, LimitOf(asBuffer));
+    direct = false;
+    ASSERT_EQ(NOERROR, asBuffer->IsDirect(direct));
+    EXPECT_TRUE(direct) << "a buffer asked for outside the heap is not there";
+
+    // A buffer over a part of an array: the whole array is spanned, and the
+    // window it is read through is the part.
+    Array<Byte> five(5);
+    five[0] = 1;
+    five[1] = 2;
+    five[2] = 3;
+    five[3] = 4;
+    five[4] = 5;
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->Wrap(five, 1, 2, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(5, CapacityOf(asBuffer));
+    EXPECT_EQ(1, PositionOf(asBuffer));
+    EXPECT_EQ(3, LimitOf(asBuffer));
+    Byte read = 0;
+    ASSERT_EQ(NOERROR, buffer->Get(1, read));
+    EXPECT_EQ(2, read);
+    ASSERT_EQ(NOERROR, buffer->Get(2, read));
+    EXPECT_EQ(3, read);
+    ASSERT_EQ(NOERROR, buffer->Put(2, 9));
+    EXPECT_EQ(9, five[2]) << "the buffer is not over the array it was given";
+
+    // A buffer over the whole of an array.
+    Array<Byte> three(3);
+    three[0] = 7;
+    three[1] = 8;
+    three[2] = 9;
+    buffer = nullptr;
+    ASSERT_EQ(NOERROR, maker->Wrap(three, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(3, CapacityOf(asBuffer));
+    EXPECT_EQ(0, PositionOf(asBuffer));
+    EXPECT_EQ(3, LimitOf(asBuffer));
+    ASSERT_EQ(NOERROR, buffer->Get(2, read));
+    EXPECT_EQ(9, read);
 }

@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.137 `ByteBuffer` 的工厂有了元数据那一侧（`CByteBufferFactory`，2026-10-31）
+
+§6.136 的字节那一份，照同一套结构补齐（`testTypedBuffers` 22 → **23 例**）：
+
+- `libcore/cdl/como/io/IByteBufferFactory.cdl`：`Allocate`、`AllocateDirect`、`Wrap`×2；
+  `io.cdl` 里 `coclass CByteBufferFactory`；
+- `ByteBufferFactory`（手写类）改为 `public Object, public IByteBufferFactory`，加四个实例方法，
+  `ByteBufferFactory.cpp` 里 `COMO_INTERFACE_IMPL_1`；
+- `libcore/inc/como/io/CByteBufferFactory.h`（`CFile.h` 两段式）+ `io.cpp` 的 `COMO_OBJECT_IMPL`；
+- `libcore/src/CMakeLists.txt` 的生成源清单补 `_como_io_CByteBufferFactory.cpp`。
+
+**同一批预防性补上的两处**（与 char 那一份同形，`bug_hunting/libcoreargs` 对着 char 时抓到的）：
+
+- `ByteBuffer::Wrap(Array<Byte>, off, len)` 与 `Wrap(Array<Byte>)` 拿到**空数组**时原先一路走到
+  `GetLength()`（段错误），现在答 `E_NULL_POINTER_EXCEPTION`。
+
+**判据**（`WhatTheMetadataMakesOfAByteBuffer`，全部对照 JDK 17）：
+
+- `Allocate(4)`：容量/位置/上限 `4/0/4`，`IsDirect` 答 false；
+- `AllocateDirect(4)`：`4/0/4`，`IsDirect` 答 **true**（真的分配在堆外）；
+- `Wrap(byte[]{1,2,3,4,5}, 1, 2)`：容量 5（整个数组）、位置 1、上限 3，`Get(1)`=2、`Get(2)`=3，
+  且 `Put(2, 9)` **写回原数组**；
+- `Wrap(byte[]{7,8,9})`：容量 3、位置 0、上限 3，`Get(2)`=9。
+
+`bug_hunting/libcoreargs` 对新入口**零 FAULT**（`Allocate(INT_MAX)`、`AllocateDirect(INT_MAX)` 都能立即作答：
+一个字节元素一次两吉字节，在能背得动的范围内）。
+
 ### 6.136 `CharBuffer` 的工厂有了元数据那一侧（`CCharBufferFactory`，2026-10-31）
 
 `java.nio.CharBuffer` 的两个静态工厂（`allocate` 与四个 `wrap`）在 C++ 上有（`CharBufferFactory` 门面），
@@ -8013,6 +8040,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`ByteBuffer` 的工厂进接口：`CByteBufferFactory`，`testTypedBuffers` 22 → 23 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3675 例**（上一次 3674，**+1**）；aubsan 树 `testTypedBuffers` **23/23**、零 sanitizer 报告。照 char 那一份的结构补齐：`IByteBufferFactory` + `CByteBufferFactory` + 生成源清单一行；并预防性给 `ByteBuffer::Wrap` 的空数组补 NPE（char 那份被 fuzz 抓到过同类段错误）。判据对照 JDK 17：`Allocate(4)` 的 `4/0/4` 且非 direct、`AllocateDirect(4)` 的 `IsDirect` 为真、`Wrap(byte[5],1,2)` 的容量 5/位置 1/上限 3 且 `Put(2,9)` 写回原数组。fuzz 对新入口零 FAULT。见 §6.137。
 
 **2026-10-31（`CharBuffer` 的工厂进接口：`CCharBufferFactory`，`testTypedBuffers` 21 → 22 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3674 例**（上一次 3673，**+1**）；aubsan 树 `testTypedBuffers` **22/22**、零 sanitizer 报告。照 `File.h` 的两段式加了 `ICharBufferFactory` + `CCharBufferFactory`（生成源清单也要补一行）；新入口一暴露，`bug_hunting/libcoreargs` 就抓到三处：`Wrap` 拿到空数组/空文本**段错误**（改成 NPE）、`Allocate(INT_MAX)` 交出 8 GB 缓冲后进程撑不住（改成超过 2 GB−1 字节答 `E_OUT_OF_MEMORY_ERROR`）。三处修完后 fuzz 用例由红转绿。见 §6.136。
 

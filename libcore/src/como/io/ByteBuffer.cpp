@@ -114,6 +114,12 @@ ECode ByteBuffer::Wrap(
 {
     VALIDATE_NOT_NULL(buffer);
 
+    // An array that is not there is refused, the way java refuses it; an array
+    // of no bytes is a different thing and wraps to an empty buffer.
+    if (array.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<HeapByteBuffer> hbb = new HeapByteBuffer();
     if (nullptr == hbb)
         return E_OUT_OF_MEMORY_ERROR;
@@ -128,6 +134,9 @@ ECode ByteBuffer::Wrap(
     /* [in] */ const Array<Byte>& array,
     /* [out] */ IByteBuffer** buffer)
 {
+    if (array.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Wrap(array, 0, array.GetLength(), buffer);
 }
 

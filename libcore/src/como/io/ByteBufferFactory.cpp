@@ -20,6 +20,9 @@
 namespace como {
 namespace io {
 
+COMO_INTERFACE_IMPL_1(ByteBufferFactory, Object, IByteBufferFactory);
+
+
 ECode ByteBufferFactory::AllocateDirect(
     /* [in] */ Integer capacity,
     /* [out] */ IByteBuffer** buffer)
@@ -48,6 +51,37 @@ ECode ByteBufferFactory::Wrap(
     /* [out] */ IByteBuffer** buffer)
 {
     return ByteBuffer::Wrap(array, buffer);
+}
+
+
+ECode ByteBufferFactory::Allocate(
+    /* [in] */ Integer capacity,
+    /* [out] */ AutoPtr<IByteBuffer>& buffer)
+{
+    return Allocate(capacity, (IByteBuffer**)&buffer);
+}
+
+ECode ByteBufferFactory::AllocateDirect(
+    /* [in] */ Integer capacity,
+    /* [out] */ AutoPtr<IByteBuffer>& buffer)
+{
+    return AllocateDirect(capacity, (IByteBuffer**)&buffer);
+}
+
+ECode ByteBufferFactory::Wrap(
+    /* [in] */ const Array<Byte>& array,
+    /* [out] */ AutoPtr<IByteBuffer>& buffer)
+{
+    return Wrap(array, (IByteBuffer**)&buffer);
+}
+
+ECode ByteBufferFactory::Wrap(
+    /* [in] */ const Array<Byte>& array,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer length,
+    /* [out] */ AutoPtr<IByteBuffer>& buffer)
+{
+    return Wrap(array, offset, length, (IByteBuffer**)&buffer);
 }
 
 }  // namespace io
