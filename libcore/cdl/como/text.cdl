@@ -30,6 +30,7 @@ include "como/text/INumberFormat.cdl"
 include "como/text/NumberFormatClass.cdl"
 include "como/text/IParsePosition.cdl"
 include "como/text/ISimpleDateFormat.cdl"
+include "como/text/SimpleDateFormatClass.cdl"
 include "como/text/ChoiceFormatClass.cdl"
 
 interface como::core::ICloneable;

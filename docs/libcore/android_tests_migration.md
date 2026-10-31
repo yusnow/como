@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.129 `DateFormat` 的工厂补进接口（走 `CDecimalFormat` 的对应物，2026-10-31）
+
+来源：`luni/src/test/java/libcore/java/text/DateFormatTest.java` 与 harmony 的同类里
+`getInstance`/`getDateInstance`/`getTimeInstance`/`getDateTimeInstance`/`getAvailableLocales` 那一族。
+`testSimpleDateFormat` 26 → **27 例**。
+
+**为什么挂在 `CSimpleDateFormat` 上而不是 `IDateFormat` 上**：`IDateFormat` 被**四个** coclass 服务，
+`@Involve` 写它就得四个都实现一遍；而 `ISimpleDateFormat` 只对应 `CSimpleDateFormat`（java 的
+`getDateInstance` 本来就答一个 `SimpleDateFormat`）。这与 `NumberFormat` 那一批（挂 `CDecimalFormat`）
+是同一个取舍，理由写进 cdl 的注释。
+
+**加了什么**：`libcore/cdl/como/text/SimpleDateFormatClass.cdl` → `SimpleDateFormatStatic::Class`，
+十个方法（`GetInstance`、`GetDateInstance`/`GetTimeInstance`/`GetDateTimeInstance` 各三个重载、
+`GetAvailableLocales`），实现在 `SimpleDateFormat` 上、逐个转发到 `DateFormat` 的同名静态。
+
+**两处与 `NumberFormat` 那一批不同的地方**：
+
+- **没有改名**：`DateFormat` 的静态保持原名，`SimpleDateFormat` 上的同名实例方法把它们**隐藏**起来
+  （C++ 的 name hiding 合法），实现里显式写 `DateFormat::GetDateInstance(...)` 调基类那一份。这样
+  库内其它调用者（`MessageFormat`、`Formatter`）一行都不用改。
+- **宏仍要简单名**：与 `DecimalFormat.cpp` 一样用 `typedef SimpleDateFormatStatic::Class
+  SimpleDateFormatStaticClass;` 加一个同名 `IID_` 别名，避开与 `como::core::Class` 的撞名。
+
+**判据**：`testSimpleDateFormat` 26 → **27 例**（`WhatTheShapesOfADateAreThroughTheMetadata`：从一个
+`SimpleDateFormat` 实例上 `Probe` 到 `SimpleDateFormatStatic::Class`，经它取 `GetDateInstance(SHORT, en-US)`
+格式化 2020-01-15T10:30Z 得 `1/15/20`，再问默认形状与可用 locale 表）。
+
 ### 6.128 `DateFormatSymbols` 的十三个月与"给什么收什么"（B170，2026-10-31）
 
 来源：`luni/src/test/java/libcore/java/text/DateFormatSymbolsTest.java` 与 harmony 的同类
@@ -7781,6 +7808,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`DateFormat` 的工厂补进接口，`testSimpleDateFormat` 26 → 27 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3664 例**（上一次 3663，**+1**）；aubsan 树 `testSimpleDateFormat` **27/27**、零 sanitizer 报告。新增 `SimpleDateFormatClass.cdl`（`SimpleDateFormatStatic::Class` 十个方法），挂在 `CSimpleDateFormat` 上而不是 `IDateFormat` 上（后者被四个 coclass 服务）；`DateFormat` 的静态保持原名，靠 C++ 的 name hiding + 显式 `DateFormat::` 调用，库内调用者一行未改。见 §6.129。
 
 **2026-10-31（`DateFormatSymbols` 的十三个月 B170，`testDateFormatSymbols` 6 → 8 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3663 例**（上一次 3661，**+2**）。把 java 的六个形状钉住（月份 13、短月名 13、星期 8 且第 0 个空、短星期 8、上下午 2、纪元 2），并补 `setZoneStrings` 一行的原样答回。修掉 **B170**：`GetMonths()` 原来答 12 个（直接拿 LocaleData 的十二个月名），java 答 13 个（第十三个空）；只在初始化那一侧补位 —— 回头问过 JDK，六个 setter **不补位**（`setMonths` 给两个就答两个），第一版加的守卫全部撤回。见 §6.128。
 

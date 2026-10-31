@@ -147,7 +147,13 @@ const IDateFormatField* SimpleDateFormat::PATTERN_INDEX_TO_DATE_FORMAT_FIELD_ID[
 
 const String SimpleDateFormat::UTC("UTC");
 
-COMO_INTERFACE_IMPL_1(SimpleDateFormat, DateFormat, ISimpleDateFormat);
+/* The macro takes an interface by plain name, and "Class" alone is the one of
+ * java.lang.Class in this translation unit as well: the name is given to the
+ * Class of SimpleDateFormatStatic here, for the macro's sake. */
+typedef SimpleDateFormatStatic::Class SimpleDateFormatStaticClass;
+static const InterfaceID IID_SimpleDateFormatStaticClass = SimpleDateFormatStatic::IID_Class;
+
+COMO_INTERFACE_IMPL_2(SimpleDateFormat, DateFormat, ISimpleDateFormat, SimpleDateFormatStaticClass);
 
 ECode SimpleDateFormat::Constructor()
 {
@@ -2079,6 +2085,84 @@ void SimpleDateFormat::CheckNegativeNumberExpression()
         }
         mOriginalNumberFormat = mNumberFormat;
     }
+}
+
+
+ECode SimpleDateFormat::GetInstance(
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetInstance(instance);
+}
+
+ECode SimpleDateFormat::GetDateInstance(
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateInstance(instance);
+}
+
+ECode SimpleDateFormat::GetDateInstance(
+    /* [in] */ Integer style,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateInstance(style, instance);
+}
+
+ECode SimpleDateFormat::GetDateInstance(
+    /* [in] */ Integer style,
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateInstance(style, locale, instance);
+}
+
+ECode SimpleDateFormat::GetTimeInstance(
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetTimeInstance(instance);
+}
+
+ECode SimpleDateFormat::GetTimeInstance(
+    /* [in] */ Integer style,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetTimeInstance(style, instance);
+}
+
+ECode SimpleDateFormat::GetTimeInstance(
+    /* [in] */ Integer style,
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetTimeInstance(style, locale, instance);
+}
+
+ECode SimpleDateFormat::GetDateTimeInstance(
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateTimeInstance(instance);
+}
+
+ECode SimpleDateFormat::GetDateTimeInstance(
+    /* [in] */ Integer dateStyle,
+    /* [in] */ Integer timeStyle,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateTimeInstance(dateStyle, timeStyle, instance);
+}
+
+ECode SimpleDateFormat::GetDateTimeInstance(
+    /* [in] */ Integer dateStyle,
+    /* [in] */ Integer timeStyle,
+    /* [in] */ ILocale* locale,
+    /* [out] */ AutoPtr<IDateFormat>& instance)
+{
+    return DateFormat::GetDateTimeInstance(dateStyle, timeStyle, locale, instance);
+}
+
+ECode SimpleDateFormat::GetAvailableLocales(
+    /* [out, callee] */ Array<ILocale*>** locales)
+{
+    return DateFormat::GetAvailableLocales(locales);
 }
 
 }  // namespace text

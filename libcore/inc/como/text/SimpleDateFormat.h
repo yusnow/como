@@ -19,6 +19,7 @@
 
 #include "como/text/CalendarBuilder.h"
 #include "como/text/DateFormat.h"
+#include "como.text.SimpleDateFormatStatic.Class.h"
 #include "como.core.IStringBuilder.h"
 #include "como.core.IStringBuffer.h"
 #include "como.text.IDateFormatSymbols.h"
@@ -48,6 +49,7 @@ namespace text {
 class COM_PUBLIC SimpleDateFormat
     : public DateFormat
     , public ISimpleDateFormat
+    , public SimpleDateFormatStatic::Class
 {
 public:
     COMO_INTERFACE_DECL();
@@ -112,6 +114,58 @@ protected:
         /* [in] */ Integer timeStyle,
         /* [in] */ Integer dateStyle,
         /* [in] */ ILocale* locale);
+
+
+    /*
+     * The statics of java.text.DateFormat, declared on
+     * SimpleDateFormatStatic::Class in SimpleDateFormatClass.cdl and answered
+     * here by the factories of DateFormat. They are named as java names them,
+     * so they hide the same-named statics of DateFormat in this class; what
+     * calls those calls them by their class.
+     */
+    ECode GetInstance(
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateInstance(
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateInstance(
+        /* [in] */ Integer style,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateInstance(
+        /* [in] */ Integer style,
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetTimeInstance(
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetTimeInstance(
+        /* [in] */ Integer style,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetTimeInstance(
+        /* [in] */ Integer style,
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateTimeInstance(
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateTimeInstance(
+        /* [in] */ Integer dateStyle,
+        /* [in] */ Integer timeStyle,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetDateTimeInstance(
+        /* [in] */ Integer dateStyle,
+        /* [in] */ Integer timeStyle,
+        /* [in] */ ILocale* locale,
+        /* [out] */ AutoPtr<IDateFormat>& instance) override;
+
+    ECode GetAvailableLocales(
+        /* [out, callee] */ Array<ILocale*>** locales) override;
 
     ECode CloneImpl(
         /* [in] */ SimpleDateFormat* newObj);

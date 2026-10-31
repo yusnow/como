@@ -30,6 +30,7 @@
 #include "como.text.IFormat.h"
 #include "como.text.IParsePosition.h"
 #include "como.text.ISimpleDateFormat.h"
+#include "como.text.SimpleDateFormatStatic.Class.h"
 #include "como.util.CDate.h"
 #include "como.util.CGregorianCalendar.h"
 #include "como.util.CLocale.h"
@@ -926,4 +927,45 @@ TEST(SimpleDateFormatTest, WhatALocalizedPatternIsReadAs)
     String text;
     ASSERT_EQ(NOERROR, face->Format(NewDate(1579084200000LL), text));
     EXPECT_STREQ("15/01/2020", text.string());
+}
+
+
+/**
+ * The shapes java's own factories make, asked through the metadata: a caller
+ * that has a shape already asks it for another, and gets the date shape of a
+ * place by its style.
+ *
+ * java's answers (JDK 17, Locale.US, the fifteenth of January 2020 in the
+ * afternoon): the SHORT date shape writes "1/15/20", and the catalogue of
+ * places is not empty.
+ */
+TEST(SimpleDateFormatTest, WhatTheShapesOfADateAreThroughTheMetadata)
+{
+    AutoPtr<ISimpleDateFormat> made = NewSimpleDateFormat(String("yyyy"));
+    ASSERT_TRUE(made != nullptr);
+
+    como::text::SimpleDateFormatStatic::Class* klass =
+            como::text::SimpleDateFormatStatic::Class::Probe(made.Get());
+    ASSERT_TRUE(klass != nullptr) << "the statics of DateFormat are not served";
+
+    // The SHORT date shape of an American place.
+    AutoPtr<ILocale> us = NewUsLocale();
+    AutoPtr<IDateFormat> shortDate;
+    ASSERT_EQ(NOERROR, klass->GetDateInstance(3 /* SHORT */, us, shortDate));
+    ASSERT_TRUE(shortDate != nullptr);
+    ASSERT_EQ(NOERROR, shortDate->SetTimeZone(NewUtcTimeZone()));
+    String text;
+    ASSERT_EQ(NOERROR, shortDate->Format(NewDate(1579084200000LL), text));   // 2020-01-15T10:30:00Z
+    EXPECT_STREQ("1/15/20", text.string());
+
+    // The date and time shape java answers with, and the catalogue of places.
+    AutoPtr<IDateFormat> byDefault;
+    EXPECT_EQ(NOERROR, klass->GetInstance(byDefault));
+    EXPECT_TRUE(byDefault != nullptr);
+
+    Array<ILocale*>* locales = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetAvailableLocales(&locales));
+    ASSERT_TRUE(locales != nullptr);
+    EXPECT_GT(locales->GetLength(), 0);
+    delete locales;
 }

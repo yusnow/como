@@ -1,0 +1,114 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface como::util::ILocale;
+
+namespace como {
+namespace text {
+
+/**
+ * The statics of java.text.DateFormat - the shapes a date is written in, and
+ * the catalogue of places they can be made for - declared on the interface COMO
+ * sets aside for statics, Class, and served by CDecimalFormat's counterpart for
+ * dates, CSimpleDateFormat.
+ *
+ * They are served here rather than on every coclass that serves IDateFormat:
+ * four of them do, and two interfaces named Class on one class cannot be told
+ * apart by name. A caller asks the shape it already has for another.
+ */
+/*
+ * @Involve interface como::text::ISimpleDateFormat
+ */
+
+namespace SimpleDateFormatStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * The date and time shape of the place this runtime answers with by
+     * default - java's DateFormat.getInstance().
+     */
+    GetInstance(
+        [out] IDateFormat&& instance);
+
+    /**
+     * The shape of a date alone, in the style of the place this runtime answers
+     * with by default - java's DateFormat.getDateInstance().
+     */
+    GetDateInstance(
+        [out] IDateFormat&& instance);
+
+    /**
+     * The shape of a date alone, in the style named (FULL, LONG, MEDIUM or
+     * SHORT) - java's DateFormat.getDateInstance(int).
+     */
+    GetDateInstance(
+        [in] Integer style,
+        [out] IDateFormat&& instance);
+
+    GetDateInstance(
+        [in] Integer style,
+        [in] ILocale* locale,
+        [out] IDateFormat&& instance);
+
+    /**
+     * The shape of a time of day alone - java's DateFormat.getTimeInstance().
+     */
+    GetTimeInstance(
+        [out] IDateFormat&& instance);
+
+    GetTimeInstance(
+        [in] Integer style,
+        [out] IDateFormat&& instance);
+
+    GetTimeInstance(
+        [in] Integer style,
+        [in] ILocale* locale,
+        [out] IDateFormat&& instance);
+
+    /**
+     * The shape of a date and a time of day together - java's
+     * DateFormat.getDateTimeInstance().
+     */
+    GetDateTimeInstance(
+        [out] IDateFormat&& instance);
+
+    GetDateTimeInstance(
+        [in] Integer dateStyle,
+        [in] Integer timeStyle,
+        [out] IDateFormat&& instance);
+
+    GetDateTimeInstance(
+        [in] Integer dateStyle,
+        [in] Integer timeStyle,
+        [in] ILocale* locale,
+        [out] IDateFormat&& instance);
+
+    /**
+     * The places this runtime can write a date for - java's
+     * DateFormat.getAvailableLocales().
+     */
+    GetAvailableLocales(
+        [out, callee] Array<ILocale*>* locales);
+}
+
+}
+
+}
+}
