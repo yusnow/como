@@ -5854,6 +5854,29 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.133 `AttributedString` 的 run 在哪里断开（2026-10-31）
+
+来源：`harmony-tests/.../java/text/AttributedStringTest.java` 的
+`test_addAttributeLjava_text_AttributedCharacterIterator$AttributeLjava_lang_ObjectII` 与
+`test_addAttribute(...Ljava_lang_Object)` 两条（其余三条此前已迁）。`testAttributedString` 12 → **13 例**。
+
+**这一批纠正了一个想当然的猜想。** 我本来以为「相邻且取值相同就该并成一个 run」，于是拿
+`addAttributes(同一个键、同一个值, 1, 3)` 之后 `getRunStart()` 该是 0 来断言 —— 用例红了，
+回头问 JDK 17：
+
+```
+初：addAttribute(X, "en", 0, 4)        → runStart=0 runLimit=4
+再：addAttributes({X:"en"}, 1, 3)      → runStart=0 runLimit=1     ← java 也断开了
+换：addAttributes({X:"fr"}, 1, 3)      → 在 1 处 runStart=1 limit=3
+```
+
+**java 的 run 断在「值被放下的地方」，不是「值改变的地方」** —— 同一个值再放一次照样断开，只是每个位置
+读到的值不变。用例按 java 改成三件事：同值再放之后 `[0,1)` 与 `[1,4)` 两段；每处读数不变（都是 `en`）；
+换值之后 1..3 是 `fr`、两端仍是 `en`，`getRunStart/getRunLimit` 逐段对上。
+
+**结果：与 java 一致，没有抓到缺陷。** 记下这条是因为它容易被「显然该合并」带偏 —— 下次写 run 的判据先问
+JDK 的形状，不要按直觉。
+
 ### 6.132 `DateFormat.Field` 的十八个标记补进接口，`OfCalendarField` 的拒绝（B171 结案、B172，2026-10-31）
 
 上一批记档的 B171（标记够不到）这一批结掉，并且顺带抓到一个**该拒没拒**（B172）。
@@ -7874,6 +7897,8 @@ E ERROR ZoneInfoDB: Couldn't find any tzdata file!
 `testDate` 16/16，与 release 一致。
 
 ## 9. 回归基线
+
+**2026-10-31（`AttributedString` 的 run 断在哪里，`testAttributedString` 12 → 13 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3668 例**（上一次 3667，**+1**）。迁 harmony 的两条 `addAttribute`（带区间/不带区间）：同一个值在同一段再放一次，java **照样断开** run（`[0,1)`+`[1,4)`），换值才变成三段、两端不变。第一版用例按「相邻同值该合并」写，红了之后问 JDK 才纠正过来；**与 java 一致，没有抓到缺陷**。见 §6.133。
 
 **2026-10-31（`DateFormat.Field` 的十八个标记进接口（B171 结案）、`OfCalendarField` 的空标记（B172）；`testSimpleDateFormat` 28 → 29 例）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3667 例**（上一次 3666，**+1**）；aubsan 树 `testSimpleDateFormat` **29/29**、`testDateFormatField` 2/2，零 sanitizer 报告。标记与 `OfCalendarField` 添进 `SimpleDateFormatClass` 的那个 `Class`（不开第二个 `Class`，避开同名的坑）；顺带修 **B172**：`OfCalendarField(ZONE_OFFSET)` 原来答 NOERROR + 空标记，java 抛 IAE —— 改成越界与空格都拒，并去掉那一行 `Logger::E`。按标记造的 `FieldPosition` 现在也能问到了（回来带标记、0..7、`MONTH`）。见 §6.132。
 

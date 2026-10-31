@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 157 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 186 |
-| 用例（`TEST(…)` 计数） | 2731 |
+| 用例（`TEST(…)` 计数） | 2732 |
 | 与 Android 测试类对得上号的 | 136 |
 
-最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3667 例**。
+最近一次全套：**240 二进制 / 238 passed / 0 failed / 2 skipped / 3668 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -166,7 +166,7 @@
 | jsr166 | AtomicStampedReferenceTest | 7 | `test/libcore/como/util/concurrent/atomic/stampedreference` | 8 |
 | harmony | DirectByteBufferTest | 6 | `test/libcore/como/io/directbytebuffer` | 17 |
 | jsr166 | ExchangerTest | 6 | `test/libcore/como/util/concurrent/exchanger` | 10 |
-| harmony | AttributedStringTest | 5 | `test/libcore/como/text/attributedstring` | 12 |
+| harmony | AttributedStringTest | 5 | `test/libcore/como/text/attributedstring` | 13 |
 | harmony | InetSocketAddressTest | 5 | `test/libcore/como/net/inetsocketaddress` | 8 |
 | harmony | RuntimeTest | 5 | `test/libcore/como/core/runtime` | 6 |
 | harmony | ThreadLocalTest | 5 | `test/libcore/como/core/threadlocal` | 5 |

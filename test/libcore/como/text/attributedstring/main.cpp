@@ -911,3 +911,100 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * Where a run begins and ends is where a value was put, not only where it
+ * changed: java splits "abcd" at 1 and 3 when the same value is put again over
+ * [1,3), even though every place then holds the same value. What each place
+ * holds, and the ranges the split makes, are what is asked here.
+ */
+TEST(AttributedStringTest, NeighboursWithTheSameValueAreOneRun)
+{
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(String("abcd"), IID_IAttributedString,
+                                              (IInterface**)&as));
+    ASSERT_TRUE(as != nullptr);
+    AutoPtr<IAttributedCharacterIterator::IAttribute> mark = AttributeOf(0);
+
+    // One value over the whole text.
+    AutoPtr<IInterface> english = BoxValue(1);
+    ASSERT_TRUE(english != nullptr);
+    ASSERT_EQ(NOERROR, as->AddAttribute(mark, english, 0, 4));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    ASSERT_EQ(NOERROR, as->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    Integer start = -1, limit = -1;
+    ASSERT_EQ(NOERROR, it->GetRunStart(start));
+    ASSERT_EQ(NOERROR, it->GetRunLimit(limit));
+    EXPECT_EQ(0, start);
+    EXPECT_EQ(4, limit);
+
+    // The same value put again over the middle: still one run.
+    AutoPtr<IMap> adding;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&adding));
+    ASSERT_TRUE(adding != nullptr);
+    ASSERT_EQ(NOERROR, adding->Put(mark, english));
+    ASSERT_EQ(NOERROR, as->AddAttributes(adding, 1, 3));
+
+    // java splits the text where the value was put again even though the value
+    // is the same one: the runs of "abcd" are [0,1) and [1,4) afterwards, and
+    // what each place holds is still the same value everywhere.
+    it = nullptr;
+    ASSERT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    ASSERT_TRUE(cit != nullptr);
+    ASSERT_EQ(NOERROR, cit->SetIndex(0));
+    ASSERT_EQ(NOERROR, it->GetRunStart(start));
+    ASSERT_EQ(NOERROR, it->GetRunLimit(limit));
+    EXPECT_EQ(0, start);
+    EXPECT_EQ(1, limit) << "the run was not split where the value was put again";
+
+    // A value that differs over the middle: three runs, the ends as they were.
+    AutoPtr<IInterface> french = BoxValue(2);
+    ASSERT_TRUE(french != nullptr);
+    AutoPtr<IMap> changing;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&changing));
+    ASSERT_TRUE(changing != nullptr);
+    ASSERT_EQ(NOERROR, changing->Put(mark, french));
+    ASSERT_EQ(NOERROR, as->AddAttributes(changing, 1, 3));
+
+    it = nullptr;
+    ASSERT_EQ(NOERROR, as->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    cit = ICharacterIterator::Probe(it);
+    ASSERT_TRUE(cit != nullptr);
+
+    // Walking the text, each place answers the value that was put over it.
+    Char c = 0;
+    ASSERT_EQ(NOERROR, cit->First(c));
+    for (Integer i = 0;  i < 4;  i++) {
+        AutoPtr<IInterface> value;
+        ASSERT_EQ(NOERROR, it->GetAttribute(mark, value));
+        AutoPtr<IInterface> wanted = (i == 1 || i == 2) ? french : english;
+        EXPECT_EQ(wanted.Get(), value.Get()) << "at place " << i;
+        if (i < 3) {
+            ASSERT_EQ(NOERROR, cit->Next(c));
+        }
+    }
+
+    // And the runs are the three ranges the values make.
+    ASSERT_EQ(NOERROR, cit->SetIndex(1));
+    ASSERT_EQ(NOERROR, it->GetRunStart(mark, start));
+    ASSERT_EQ(NOERROR, it->GetRunLimit(mark, limit));
+    EXPECT_EQ(1, start);
+    EXPECT_EQ(3, limit);
+
+    ASSERT_EQ(NOERROR, cit->SetIndex(3));
+    ASSERT_EQ(NOERROR, it->GetRunStart(mark, start));
+    ASSERT_EQ(NOERROR, it->GetRunLimit(mark, limit));
+    EXPECT_EQ(3, start);
+    EXPECT_EQ(4, limit);
+
+    // The whole run of a place is the range of the value it stands in.
+    ASSERT_EQ(NOERROR, cit->SetIndex(0));
+    ASSERT_EQ(NOERROR, it->GetRunStart(start));
+    ASSERT_EQ(NOERROR, it->GetRunLimit(limit));
+    EXPECT_EQ(0, start);
+    EXPECT_EQ(1, limit);
+}
