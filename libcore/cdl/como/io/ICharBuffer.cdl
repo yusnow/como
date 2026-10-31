@@ -265,6 +265,23 @@ interface ICharBuffer
      * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the range is not entirely
      * inside this buffer.
      */
+
+    /**
+     * Reads the chars that are left of this buffer into target, as many as
+     * target has room for, and answers how many that was - the counterpart
+     * of java's CharBuffer.read(CharBuffer). A buffer with nothing left
+     * answers -1 and reads nothing; what was read moves this buffer on by
+     * that many chars and stays where it was for a target that refuses it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when target is not there,
+     * E_READ_ONLY_BUFFER_EXCEPTION when target refuses writing, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when target is this buffer (java refuses
+     * that with IllegalArgumentException).
+     */
+    Read(
+        [in] ICharBuffer* target,
+        [out] Integer& number);
+
     ToString(
         [in] Integer start,
         [in] Integer end,

@@ -44,6 +44,7 @@
 #include <vector>
 
 using namespace como;
+using como::IObject;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::IComparable;
 using como::core::Math;
@@ -1170,6 +1171,76 @@ TEST(TypedBuffers, WhatJavaAnswersAboutTheOrderTheSamenessAndTheHashOfAPair)
         EXPECT_STREQ(JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[i].answers, got.string())
                 << "the row: " << JAVA_ANSWERED_ABOUT_A_PAIR_OF_BUFFERS[i].row;
     }
+}
+
+/**
+ * CharBuffer.read(CharBuffer) - the counterpart of java's method of that name:
+ * what is left of a buffer is handed to another, as much as the other has room
+ * for, and the answer is how many chars that was.
+ *
+ * Three ways of not reading: a target that refuses writing (java raises
+ * ReadOnlyBufferException), a buffer read into itself (java raises
+ * IllegalArgumentException), and a target that is not there (java raises
+ * NullPointerException). None of them may be answered as "read n chars" - that
+ * is a loss reported as a success.
+ */
+TEST(TypedBuffers, ReadingOneCharBufferIntoAnother)
+{
+    AutoPtr<ICharBuffer> source;
+    ASSERT_EQ(NOERROR, CharBuffer::Allocate(4, (ICharBuffer**)&source));
+    for (Integer i = 0;  i < 4;  i++) {
+        ASSERT_EQ(NOERROR, source->Put((Char)('a' + i)));
+    }
+    ASSERT_EQ(NOERROR, IBuffer::Probe(source)->Flip());
+
+    // Room for two of the four: two are handed over and the source moves on.
+    AutoPtr<ICharBuffer> target;
+    ASSERT_EQ(NOERROR, CharBuffer::Allocate(2, (ICharBuffer**)&target));
+    Integer number = -1;
+    ASSERT_EQ(NOERROR, source->Read(target, number));
+    EXPECT_EQ(2, number);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(target)->Flip());
+    String got;
+    ASSERT_EQ(NOERROR, target->ToString(got));
+    EXPECT_STREQ("ab", got.string());
+    Integer position = -1;
+    ASSERT_EQ(NOERROR, IBuffer::Probe(source)->GetPosition(position));
+    EXPECT_EQ(2, position);
+
+    // A target that refuses every write is refused, and the source stays where
+    // it was rather than being said to have been read.
+    AutoPtr<ICharBuffer> readOnly;
+    ASSERT_EQ(NOERROR, target->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+    Integer refused = -1;
+    EXPECT_EQ(como::io::E_READ_ONLY_BUFFER_EXCEPTION, source->Read(readOnly, refused));
+    ASSERT_EQ(NOERROR, IBuffer::Probe(source)->GetPosition(position));
+    EXPECT_EQ(2, position) << "the source did not move for a refusal";
+
+    // A buffer read into itself takes nothing from itself.
+    Integer self = -1;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, source->Read(source, self));
+    ASSERT_EQ(NOERROR, IBuffer::Probe(source)->GetPosition(position));
+    EXPECT_EQ(2, position);
+
+    // Nothing is not a buffer to read into.
+    Integer none = -1;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, source->Read(nullptr, none));
+
+    // What is left of the source goes into another buffer whole, and a buffer
+    // with nothing left answers -1.
+    AutoPtr<ICharBuffer> rest;
+    ASSERT_EQ(NOERROR, CharBuffer::Allocate(2, (ICharBuffer**)&rest));
+    Integer left = -1;
+    ASSERT_EQ(NOERROR, source->Read(rest, left));
+    EXPECT_EQ(2, left);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(rest)->Flip());
+    ASSERT_EQ(NOERROR, rest->ToString(got));
+    EXPECT_STREQ("cd", got.string());
+
+    Integer empty = 0;
+    ASSERT_EQ(NOERROR, source->Read(rest, empty));
+    EXPECT_EQ(-1, empty);
 }
 
 int main(int argc, char **argv)

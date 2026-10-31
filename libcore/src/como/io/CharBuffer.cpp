@@ -112,6 +112,15 @@ ECode CharBuffer::Read(
     /* [in] */ ICharBuffer* target,
     /* [out] */ Integer& number)
 {
+    if (nullptr == target) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    // Reading a buffer into itself copies nothing anywhere: java refuses it,
+    // and so does this rather than half copying a buffer over itself.
+    if (((ICharBuffer*)this) == target) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     Integer remaining;
     Remaining(remaining);
     if (remaining == 0) {
@@ -131,9 +140,17 @@ ECode CharBuffer::Read(
         SetLimit(pos + n);
     }
     if (n > 0) {
-        target->Put(this);
+        // A target that refuses the write answers the refusal: saying that n
+        // chars were read of a buffer that took none is a loss reported as a
+        // success, and the limit put on this buffer has to go back either way.
+        ECode ec = target->Put(this);
+        SetLimit(limit);
+        if (FAILED(ec)) {
+            return ec;
+        }
+    } else {
+        SetLimit(limit);
     }
-    SetLimit(limit);
     number = n;
 
     return NOERROR;
