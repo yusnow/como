@@ -457,12 +457,11 @@ ECode ReentrantLock::Take(
 
     Boolean got = CanTake(ticket);
 
-    // Whose turn it is moves on past this thread whether it took the lock or
-    // not: a thread that gives up must not leave a fair lock waiting for a
-    // turn that will never come.
-    if (mFair && mServing <= ticket) {
-        mServing = ticket + 1;
-    }
+    // Leaving the queue moves the turn on when it was this thread's turn, and
+    // otherwise only marks this thread's ticket as one to be stepped over: a
+    // thread that gives up must neither keep a turn for itself nor take the
+    // turn of the thread in front of it.
+    LeaveTheQueue(ticket);
     TakeOutOfTheQueueOfThoseWhoWait();
 
     if (got) {
@@ -718,6 +717,23 @@ ECode ReentrantLock::ConditionOfThisLock(
     return NOERROR;
 }
 
+void ReentrantLock::LeaveTheQueue(
+    /* [in] */ Long ticket)
+{
+    if (!mFair) {
+        return;
+    }
+    if (mServing == ticket) {
+        mServing = ticket + 1;
+        while (mDeparted.erase(mServing) > 0) {
+            mServing++;
+        }
+    }
+    else if (mServing < ticket) {
+        mDeparted.insert(ticket);
+    }
+}
+
 void ReentrantLock::TakeOutOfTheQueueOfThoseWhoWait()
 {
     Long self = IdOfCaller();
@@ -752,9 +768,7 @@ void ReentrantLock::Retake(
     while (!CanTake(ticket)) {
         mFree.wait(guard);
     }
-    if (mFair && mServing <= ticket) {
-        mServing = ticket + 1;
-    }
+    LeaveTheQueue(ticket);
     TakeOutOfTheQueueOfThoseWhoWait();
 
     Seize();

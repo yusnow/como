@@ -737,6 +737,27 @@ void ReentrantReadWriteLock::LeaveQueue(
     }
 }
 
+void ReentrantReadWriteLock::LeaveTheTurn(
+    /* [in] */ Long ticket)
+{
+    if (!mFair) {
+        return;
+    }
+    if (mServing == ticket) {
+        // It was this thread's turn: hand it on, and on past every thread that
+        // left before its own turn came.
+        mServing = ticket + 1;
+        while (mDeparted.erase(mServing) > 0) {
+            mServing++;
+        }
+    }
+    else if (mServing < ticket) {
+        // Behind the one whose turn it is: going away leaves a ticket to be
+        // stepped over when the turn gets there.
+        mDeparted.insert(ticket);
+    }
+}
+
 Boolean ReentrantReadWriteLock::CanTakeAheadOfTheQueue(
     /* [in] */ Boolean writing,
     /* [in] */ unsigned long self)
@@ -880,13 +901,10 @@ ECode ReentrantReadWriteLock::Take(
 
     Boolean got = CanTake(writing, self, ticket);
 
-    // Whose turn it is moves on past this thread whether it took the lock or
-    // not: a thread that gives up must not leave a fair pair waiting for a turn
-    // that will never come.
+    // Out of the queue first, then the turn on: the thread that gives up must
+    // neither be counted as waiting nor keep a turn for itself.
     LeaveQueue(ticket);
-    if (mFair && (mServing <= ticket)) {
-        mServing = ticket + 1;
-    }
+    LeaveTheTurn(ticket);
 
     if (got) {
         if (writing) {
@@ -991,9 +1009,7 @@ void ReentrantReadWriteLock::RetakeWrite(
     }
 
     LeaveQueue(ticket);
-    if (mFair && (mServing <= ticket)) {
-        mServing = ticket + 1;
-    }
+    LeaveTheTurn(ticket);
 
     mWriter.store(self, std::memory_order_release);
     mWriteHold = count;

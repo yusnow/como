@@ -26,6 +26,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <set>
 #include <mutex>
 #include <vector>
 
@@ -246,6 +247,16 @@ private:
     void TakeOutOfTheQueueOfThoseWhoWait();
 
     /**
+     * Marks the thread that held ticket as gone from the queue of a fair lock:
+     * the turn moves on when it was that thread's turn, and the ticket is kept
+     * among those to step over when it was not - so that a thread that gives up
+     * neither keeps a turn for itself nor takes the turn of the thread in front
+     * of it. The mutex is held by the caller.
+     */
+    void LeaveTheQueue(
+        /* [in] */ Long ticket);
+
+    /**
      * The number Thread::GetId answers for the thread that asks, remembered so
      * that asking for it again costs nothing: it does not change while the
      * thread lasts.
@@ -294,6 +305,16 @@ private:
 
     /** Whose turn it is to take a fair lock. */
     Long mServing;
+
+    /**
+     * The tickets of the threads that left the queue before their turn came.
+     * A fair lock hands its turns out in the order the numbers were taken, and
+     * a thread that goes away before its turn has to be stepped over when the
+     * turn comes to where it would have been served - otherwise the turn is
+     * kept for a thread that has gone and every thread behind it waits for
+     * ever.
+     */
+    std::set<Long> mDeparted;
 
     /** How many threads are waiting to take the lock. */
     Integer mQueued;

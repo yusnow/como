@@ -41,6 +41,8 @@
 
 #include <como/core/Thread.h>
 #include <comosp.h>
+
+#include <atomic>
 #include <test/gtest.h>
 
 #include <deque>
@@ -2128,4 +2130,86 @@ TEST(ReadWriteLockTest, WhatIsHeldIsLetGoOfWhollyWhileWaitingAndComesBackAsItWas
     EXPECT_EQ(2, waiting->mHeldTwice);
     EXPECT_EQ(2, waiting->mHeldAfterWake) << "it came back as it was";
     EXPECT_EQ(0, waiting->mHeldAtTheEnd);
+}
+
+/**
+ * The same question asked of the fair pair: an ask for the write lock that runs
+ * out of time goes through the queue, and leaving it must not take the turn of
+ * the thread that is still waiting for it.
+ */
+TEST(ReentrantReadWriteLockTest, ATimedAskThatRunsOutDoesNotTakeTheTurnOfAWriterThatWaits)
+{
+    static ILock* sWriteLock;
+    static std::atomic<Boolean> sAsked{false};
+    static std::atomic<Boolean> sGotByAsker{true};
+    static std::atomic<Boolean> sGotByWaiter{false};
+
+    AutoPtr<IReadWriteLock> pair = NewPair(true);
+    ASSERT_TRUE(pair != nullptr);
+    AutoPtr<ILock> write;
+    ASSERT_EQ(NOERROR, pair->WriteLock(write));
+    ASSERT_TRUE(write != nullptr);
+    sWriteLock = write;
+    sAsked = false;
+    sGotByAsker = true;
+    sGotByWaiter = false;
+
+    // Held by this thread, so the next writer has to wait.
+    EXPECT_EQ(NOERROR, write->Lock());
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            if (NOERROR == sWriteLock->Lock()) {
+                sGotByWaiter = true;
+                sWriteLock->Unlock();
+            }
+            return NOERROR;
+        }
+    };
+
+    class AskTimed
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            Boolean got = true;
+            sWriteLock->TryLock(50, Milliseconds(), &got);
+            sGotByAsker = got;
+            sAsked = true;
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    // Given until it is queued: the count is the pair's own.
+    Integer length = -1;
+    for (Integer i = 0;  i < 500;  i++) {
+        ASSERT_EQ(NOERROR, pair->GetQueueLength(length));
+        if (length >= 1) {
+            break;
+        }
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_EQ(1, length) << "the writer that waits is not counted";
+
+    AutoPtr<AskTimed> timed = new AskTimed();
+    ASSERT_EQ(NOERROR, timed->Constructor());
+    ASSERT_EQ(NOERROR, timed->Start());
+    for (Integer i = 0;  i < 500 && !sAsked;  i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sAsked) << "the timed ask never came back";
+    EXPECT_FALSE(sGotByAsker) << "a write lock held by another thread was taken";
+
+    EXPECT_EQ(NOERROR, write->Unlock());
+    ASSERT_EQ(NOERROR, waiter->Join(5000));
+    EXPECT_TRUE(sGotByWaiter) << "the writer that waited lost its turn to an ask that ran out";
 }

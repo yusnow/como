@@ -21,6 +21,8 @@
 #include "como.util.concurrent.locks.ILock.h"
 #include <como/core/Thread.h>
 #include <comosp.h>
+
+#include <atomic>
 #include <test/gtest.h>
 
 #include <chrono>
@@ -1459,4 +1461,143 @@ TEST(ReentrantLockTest, TheLengthOfAWaitQueueIsRefusedTheWayJavaRefusesIt)
     EXPECT_EQ(NOERROR, lock->GetWaitQueueLength(condition, length));
     EXPECT_EQ(0, length);
     ASSERT_EQ(NOERROR, lock->Unlock());
+}
+
+/**
+ * A thread that asks for a fair lock without waiting, and is refused because
+ * somebody else holds it, must not take the turn of a thread that is waiting
+ * for that lock: java's fair lock hands the turn on to the thread that has
+ * waited longest, and an ask that comes and goes without waiting is not one of
+ * them. The same shape as the one asked of Semaphore and of the queues.
+ */
+TEST(ReentrantLockTest, ARefusedAskDoesNotTakeTheTurnOfAThreadThatWaits)
+{
+    static ILock* sLock;
+    static std::atomic<Boolean> sWaiting{false};
+    static std::atomic<Boolean> sAsked{false};
+    static std::atomic<Boolean> sGotByWaiter{false};
+    static std::atomic<Boolean> sGotByAsker{true};
+
+    AutoPtr<ILock> lock = NewFairLock();
+    ASSERT_TRUE(lock != nullptr);
+    sLock = lock;
+    sWaiting = false;
+    sAsked = false;
+    sGotByWaiter = false;
+    sGotByAsker = true;
+
+    // This thread holds it, so the next one that asks has to wait.
+    EXPECT_EQ(NOERROR, lock->Lock());
+
+    class Waiter
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            sWaiting = true;
+            if (NOERROR == sLock->Lock()) {
+                sGotByWaiter = true;
+                sLock->Unlock();
+            }
+            return NOERROR;
+        }
+    };
+
+    class AskOnce
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            Boolean got = true;
+            sLock->TryLock(&got);
+            sGotByAsker = got;
+            sAsked = true;
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<Waiter> waiter = new Waiter();
+    ASSERT_EQ(NOERROR, waiter->Constructor());
+    ASSERT_EQ(NOERROR, waiter->Start());
+
+    Integer length = -1;
+    for (Integer i = 0;  i < 500;  i++) {
+        ASSERT_EQ(NOERROR, lock->GetQueueLength(length));
+        if (length >= 1) {
+            break;
+        }
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_EQ(1, length) << "the thread that waits is not counted";
+
+    // Another thread asks without waiting: it is refused, and its ask must not
+    // take the turn of the one that waits.
+    AutoPtr<AskOnce> asker = new AskOnce();
+    ASSERT_EQ(NOERROR, asker->Constructor());
+    ASSERT_EQ(NOERROR, asker->Start());
+    for (Integer i = 0;  i < 500 && !sAsked;  i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sAsked) << "the ask that does not wait never came back";
+    EXPECT_FALSE(sGotByAsker) << "a lock held by another thread was taken";
+
+    // Letting go of it has to reach the thread that waited.
+    EXPECT_EQ(NOERROR, lock->Unlock());
+    ASSERT_EQ(NOERROR, waiter->Join(5000));
+    EXPECT_TRUE(sGotByWaiter) << "the thread that waited lost its turn to a refused ask";
+
+    // The same question asked with a stretch of time: an ask that waits its
+    // time out goes through the queue of a fair lock, and leaving it must not
+    // take the turn of the thread that is still waiting.
+    sWaiting = false;
+    sAsked = false;
+    sGotByWaiter = false;
+    sGotByAsker = true;
+    EXPECT_EQ(NOERROR, lock->Lock());
+
+    AutoPtr<Waiter> second = new Waiter();
+    ASSERT_EQ(NOERROR, second->Constructor());
+    ASSERT_EQ(NOERROR, second->Start());
+    length = -1;
+    for (Integer i = 0;  i < 500;  i++) {
+        ASSERT_EQ(NOERROR, lock->GetQueueLength(length));
+        if (length >= 1) {
+            break;
+        }
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_EQ(1, length) << "the second thread that waits is not counted";
+
+    // Asked from another thread: asking from the one that holds it is taking
+    // it again, which is a different question.
+    class AskTimed
+        : public Thread
+    {
+    public:
+        ECode Run() override
+        {
+            AutoPtr<ITimeUnit> millis;
+            CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&millis);
+            Boolean got = true;
+            sLock->TryLock(50, millis, &got);
+            sGotByAsker = got;
+            sAsked = true;
+            return NOERROR;
+        }
+    };
+
+    AutoPtr<AskTimed> timed = new AskTimed();
+    ASSERT_EQ(NOERROR, timed->Constructor());
+    ASSERT_EQ(NOERROR, timed->Start());
+    for (Integer i = 0;  i < 500 && !sAsked;  i++) {
+        Thread::Sleep(10, 0);
+    }
+    ASSERT_TRUE(sAsked) << "the timed ask never came back";
+    EXPECT_FALSE(sGotByAsker) << "a lock held by another thread was taken";
+
+    EXPECT_EQ(NOERROR, lock->Unlock());
+    ASSERT_EQ(NOERROR, second->Join(5000));
+    EXPECT_TRUE(sGotByWaiter) << "the thread that waited lost its turn to a timed ask that ran out";
 }

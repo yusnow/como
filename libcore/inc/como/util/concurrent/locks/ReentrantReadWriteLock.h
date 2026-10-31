@@ -26,6 +26,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <deque>
+#include <set>
 #include <mutex>
 #include <vector>
 #include <unordered_map>
@@ -409,6 +410,14 @@ private:
         /* [in] */ Long ticket);
 
     /**
+     * Hands the turn on for the thread that held ticket, or marks the ticket
+     * as one to step over when that thread left before its turn came. The
+     * mutex is held by the caller.
+     */
+    void LeaveTheTurn(
+        /* [in] */ Long ticket);
+
+    /**
      * Lets the write lock go wholly, however many times this thread had taken
      * it, and answers how many times that was, so that another thread may take
      * it while this one waits on a condition. The mutex is held by the caller.
@@ -493,6 +502,11 @@ private:
 
     /** Whose turn it is to take a lock from a fair pair. */
     Long mServing;
+
+    /** The tickets of the threads that left the queue before their turn came,
+     * to be stepped over when the turn gets to where they would have been
+     * served. */
+    std::set<Long> mDeparted;
 
     /** The threads that wait, in the order they came. */
     std::deque<ReadWriteWaiter> mQueue;
