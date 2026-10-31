@@ -36,6 +36,7 @@
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::IObject;
 using como::core::CString;
 using como::core::ICharSequence;
 using como::core::IComparable;
@@ -1029,6 +1030,90 @@ TEST(FileTest, WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava)
         EXPECT_TRUE(gone) << one << " was not removed";
     }
     EXPECT_EQ(0, rmdir(at.c_str()));
+}
+
+/**
+ * What a place says of itself when nothing is asked of the disk: its path, its
+ * size in the order of things, whether it stands at the root, and where it
+ * stands when the path it was given is not one.
+ *
+ * The answers are those of JDK 17 on this platform:
+ *   toString()            the path it holds
+ *   hashCode()            the hash of that path xor 1234321 ("" gives 1234321,
+ *                         "/" gives 1234366, "/a" gives 1233795)
+ *   isAbsolute()          true when the path begins with the separator, for "/"
+ *                         and "//a" as much as for "/a"; false for "" and "a"
+ *   getAbsolutePath()     the path of a place that does not stand at the root,
+ *                         with the working directory in front of it
+ */
+TEST(FileTest, WhatAPlaceSaysOfItselfWithoutTheDisk)
+{
+    struct {
+        const char* path;
+        const char* name;
+        Boolean absolute;
+        Long hash;
+    } places[] = {
+        { "/",     "/",   true,  1234366 },
+        { "/a",    "/a",  true,  1233795 },
+        { "//a",   "/a",  true,  1233795 },
+        { "/tmp/a/", "/tmp/a", true, 1457223435 },
+        { "a",     "a",   false, 1234416 },
+        { "a/b",   "a/b", false, 1288101 },
+        { "",      "",    false, 1234321 },
+    };
+
+    for (const auto& place : places) {
+        SCOPED_TRACE(place.path);
+        AutoPtr<IFile> file;
+        ASSERT_EQ(NOERROR, CFile::New(String(place.path), IID_IFile, (IInterface**)&file));
+        ASSERT_TRUE(file != nullptr);
+
+        // toString is the path it holds, and the path is what the file system
+        // made of what it was given.
+        String written;
+        ASSERT_EQ(NOERROR, IObject::Probe(file)->ToString(written));
+        EXPECT_STREQ(place.name, written.string());
+
+        String path;
+        ASSERT_EQ(NOERROR, file->GetPath(path));
+        EXPECT_STREQ(place.name, path.string());
+
+        // The same size in the order of things as java's, which is the hash of
+        // that path with a constant of its own folded in.
+        Long hash = -1;
+        ASSERT_EQ(NOERROR, IObject::Probe(file)->GetHashCode(hash));
+        EXPECT_EQ(place.hash, hash);
+
+        // And whether it stands at the root.
+        Boolean absolute = !place.absolute;
+        ASSERT_EQ(NOERROR, file->IsAbsolute(absolute));
+        EXPECT_EQ(place.absolute, absolute);
+    }
+
+    // Two places that hold the same path are the same size, and two that do
+    // not usually are not.
+    AutoPtr<IFile> one, another, different;
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/x"), IID_IFile, (IInterface**)&one));
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/x"), IID_IFile, (IInterface**)&another));
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp/y"), IID_IFile, (IInterface**)&different));
+    Long first = 0, second = 0, third = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(one)->GetHashCode(first));
+    ASSERT_EQ(NOERROR, IObject::Probe(another)->GetHashCode(second));
+    ASSERT_EQ(NOERROR, IObject::Probe(different)->GetHashCode(third));
+    EXPECT_EQ(first, second);
+    EXPECT_NE(first, third);
+
+    // A path that is not one is answered with the working directory in front
+    // of it, which is what java answers as well.
+    AutoPtr<IFile> relative;
+    ASSERT_EQ(NOERROR, CFile::New(String("a"), IID_IFile, (IInterface**)&relative));
+    String absolutePath;
+    ASSERT_EQ(NOERROR, relative->GetAbsolutePath(absolutePath));
+    ASSERT_FALSE(absolutePath.IsNull());
+    ASSERT_GT(absolutePath.GetLength(), 0);
+    EXPECT_EQ(U'/', absolutePath.GetChar(0)) << absolutePath.string();
+    EXPECT_TRUE(absolutePath.EndsWith(String("/a"))) << absolutePath.string();
 }
 
 int main(int argc, char **argv)

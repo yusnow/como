@@ -25,10 +25,10 @@
 |---|---:|
 | 测试目录 | 156 |
 | 测试类（`TEST(类名, …)` 的类名，去掉 `C` 与 `Test` 之后） | 185 |
-| 用例（`TEST(…)` 计数） | 2713 |
+| 用例（`TEST(…)` 计数） | 2714 |
 | 与 Android 测试类对得上号的 | 135 |
 
-最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3649 例**。
+最近一次全套：**239 二进制 / 237 passed / 0 failed / 2 skipped / 3650 例**。
 
 第二张表的「用例」只数 `TEST(…)`，全套的例数还包括 `TEST_P` 展开与非 libcore 目录（`test/runtime`、`test/bug_hunting`），两个数不该相等。
 
@@ -54,7 +54,7 @@
 | jsr166 | ConcurrentLinkedDequeTest | 62 | `test/libcore/como/util/concurrent/concurrentlinkeddeque` | 13 |
 | harmony | MathTest | 60 | `test/libcore/como/core/math`, `test/libcore/como/core/cmath` | 34 |
 | jsr166 | ArrayDequeTest | 60 | `test/libcore/como/util/arraydeque` | 16 |
-| harmony | FileTest | 59 | `test/libcore/como/io/file` | 17 |
+| harmony | FileTest | 59 | `test/libcore/como/io/file` | 18 |
 | harmony | FormatterTest | 58 | `test/libcore/como/util/formatter` | 19 |
 | harmony | StringBuilderTest | 57 | `test/libcore/como/core/stringbuilder` | 29 |
 | jsr166 | LinkedTransferQueueTest | 56 | `test/libcore/como/util/concurrent/linkedtransferqueue` | 17 |
