@@ -5857,7 +5857,7 @@ char 表顺手写就会写错**的那些字符。
 ### 6.114 `Semaphore` 的公平：谁先来、谁能插队、谁走了不占位（2026-10-31）
 
 来源：`jsr166-tests/.../jsr166/SemaphoreTest.java` 的 `testFairLocksFifo` 与它那一族
-（整个类 88 个方法，其中一半是 `_fair` 变体）。`testSemaphore` 15 → **17 例**。
+（整个类 88 个方法，其中一半是 `_fair` 变体）。`testSemaphore` 15 → **18 例**。
 
 `Semaphore` 这一族此前已经迁得很全（构造、`tryAcquire` 与它的超时、六种可中断/不可中断的等待、
 队列计数、`drainPermits`、`release(n)`、同线程与跨线程的取还、公平的先来后到），这一批补的是
@@ -5879,7 +5879,11 @@ jsr166 那一族里**两条比「先来后到」更细的规矩**，两条都是
 `SkipDepartedTickets()` 在推进时把已经走了的号跳过 —— 这样既不会替一个已经走了的线程保留位次，
 也不会占走前面那位的位置。
 
-**判据**：`testSemaphore` 15 → **17 例**
+**`toString`（jsr166 的 `testToString`）**：`Semaphore` 原来没有自己的 `ToString`，问出来的是
+`Object[0x…], Class[…CLSemaphore]`；java 是 `super.toString() + "[Permits = n]"`。补上之后
+（`Object::ToString` 取名、再接 `[Permits = n]`，负数照写），这一族也一并钉住。
+
+**判据**：`testSemaphore` 15 → **18 例**
 （`AFairOneLetsAnUntimedAskInAheadOfAWaiter`、`AFairOneKeepsTheTurnOfAWaiterThroughAnAskThatFails`，
 都带 20 秒的 `Join` 上限，所以实现退化成挂住时用例是红而不是把测试进程挂死）。
 **改前对照**：两条用例都在改前跑过并红了（第一条 `TryAcquire` 答 false 且许可仍是 1；
