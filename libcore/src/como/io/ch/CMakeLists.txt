@@ -25,6 +25,7 @@ include_directories(
 
 set(SOURCES
     CFileChannel.cpp
+    CSocketChannel.cpp
     FileChannelImpl.cpp)
 
 add_library(como_io_ch STATIC

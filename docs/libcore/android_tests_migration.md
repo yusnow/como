@@ -5854,6 +5854,34 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.156 阻塞式 `SocketChannel`：socket 族的第一块（2026-11-01，新目录 5 例）
+
+§7.18 把整个 socket/selector 族记成「这一侧没有任何通道实现」。复核发现**地基比记的厚**：
+`libcore::io::IoBridge` 已有 `Socket`/`Bind`/`Connect`/`Read`/`Write`/`Recvfrom`/`Sendto`/
+`Poll`/`GetLocalInetSocketAddress`/`GetSocketOption`/`SetSocketOption`，`CSocketOptions` 是注册过的
+coclass —— 缺的是**通道这一层**。这一批补第一块：**阻塞式 `SocketChannel`**。
+
+- 新接口 `ISocketChannel` + coclass `CSocketChannel`：`Connect`/`IsConnected`/`GetLocalSocketAddress`/
+  `Read`/`Write`/`Close`/`IsOpen`。`Constructor()` 收一个流式 AF_INET 套接字（java 的
+  `SocketChannel.open()`），`Connect` 走 `IoBridge::Connect`（阻塞直到连上或失败），读写走
+  `IoBridge::Read`/`Write`（**桥里已经带好了 java 的那两条约定**：读到对端放手答 `-1`、非阻塞空读
+  答 0），`GetLocalSocketAddress` 走 `IoBridge::GetLocalInetSocketAddress`。
+- **一处顺序按真值纠正**：ojluni 的 `SocketChannelImpl.read/write` 是**先判缓冲为 null**（NPE）
+  再判关闭/未连接；第一版把状态判在前面，用例当场红（`Read(nullptr)` 得到 ISE 而不是 NPE），
+  改成 null 先判后全绿。这一条也写进了 cdl 注释的顺序里。
+- 拒绝：`Connect(nullptr)` → NPE；已连接再 `Connect` → ISE（java 的 AlreadyConnectedException）；
+  未连接读写 → ISE（NotYetConnectedException）；关闭后各问 → ISE；连接无人监听的地方 →
+  `E_CONNECT_EXCEPTION`（java 的 ConnectException，码在 `como::net`）。
+
+**五例**（新目录 `test/libcore/como/io/socketchannel`）：环回上真收发两个方向（测试侧用 POSIX
+监听套接字做对端）；已连接与通道自身的地端；对端放手答 -1；五种拒绝；连接无人监听。
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut145.py`）：状态判在缓冲之前、
+「已连接」恒真、对端放手答 0。还原基线全绿（5/5）。
+
+**如实记下还缺的**：非阻塞（要一个多路复用器）、散射聚集、套接字选项与半关闭、
+`ServerSocketChannel`/`DatagramChannel`/`Selector`/`Pipe`/`Channels` 助手——这一批只落在
+`SocketChannelTest` 的阻塞面上，其余仍是功能缺口，不是测试缺口。
+
 ### 6.155 通道间传递：`TransferTo` / `TransferFrom`（23 个 harmony 方法的核，2026-11-01）
 
 §7.18 把 `test_transfer*`（23 个）记成「无对应接口」。这一批按这一侧的形状补两问
@@ -8327,9 +8355,14 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       **`map`** 10 个——**2026-11-01 已迁**：`IFileChannel.Map`（§6.153）落地后由
       `testFileChannel` 的五例盖住（读写映射、非零位置、只读、私有、五种拒绝），
       不再是「结构性不迁」；其余约 9 个是构造器之外的杂项与内部夹具；
-      **socket 与 selector 族整体不迁**（`DatagramChannelTest` 132、`SocketChannelTest` 108、
+      **socket 与 selector 族**（`DatagramChannelTest` 132、`SocketChannelTest` 108、
       `ServerSocketChannelTest` 34、`SelectorTest` 20、`PipeTest` 3、`ChannelsTest` 19、
-      `SinkChannelTest` 17、`SelectionKeyTest` 16、`SourceChannelTest` 14——这一侧没有实现）；
+      `SinkChannelTest` 17、`SelectionKeyTest` 16、`SourceChannelTest` 14）：
+      **2026-11-01 起不再是零** —— 阻塞式 `SocketChannel` 已实现（§6.156，新目录 5 例盖住
+      连接/收发/地端/关闭/五种拒绝），地基 `IoBridge`（Socket/Bind/Connect/Read/Write/
+      Recvfrom/Sendto/Poll）本来就在；**仍缺**：非阻塞与多路复用（`Selector`）、散射聚集、
+      套接字选项、半关闭、`ServerSocketChannel`（缺 `Accept` 桥接）、`DatagramChannel`、
+      `Pipe`、`Channels` 助手；
       **18 个 `*Exception*Test`**（每个 2–3 个方法）测的是 java 异常类的形状，这一侧是 ECode，不适用；
       另有 3 个 mock 类与 `MapModeTest` 是夹具，不是用例。
 
@@ -8942,3 +8975,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（通道侧 Map：文件的读写映进内存；testFileChannel 9 → 14 例，见 §6.153）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3731 例**（+5）；aubsan testFileChannel 14/14 零报告。`FileChannelTest` 的 `test_map_*` 10 个方法此前被记成「映射走 CDirectByteBuffer」，实际**从通道映射这一步从未实现**（IFileChannel 没有 Map）。新增 `Map(mode, position, size)`（cdl 0.4.0，三模式按 java MapMode 次序），mmap 按页对齐、非零位置交给 CDirectByteBuffer（它自己从地址算页内偏移），五种拒绝照 java 与既有约定。变异三组红。两处如实记：读写字节面在 IByteBuffer；这一侧释放缓冲时不 munmap（无 cleaner）。`FileChannelTest` 能落在已实现面上的部分到此问完，余下锁定 15 / 传递 23 / socket 与 selector 族。
 **2026-11-01（文件锁：IFileLock 与通道四个锁问；testFileChannel 14 → 19 例，见 §6.154）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3736 例**（+5）；aubsan testFileChannel 19/19 零报告。新接口 `IFileLock`（`Unlock` 对应 java 的 release——这一侧 `Release` 已被引用计数占用，注释写明）与 `Lock`/`Lock(pos,size,shared)`/`TryLock` 两式；实现走 fcntl + 进程内锁表（`(st_dev,st_ino)` 键），重叠与独占冲突破答 `E_ILLEGAL_STATE_EXCEPTION`，两把共享锁可并存，TryLock 撞别的进程答空；关闭通道放掉它自己的锁（`IsValid` 改成查表——第一版只看标志，关闭后仍答真，一例红）。变异三组红。§7.18 的锁定一行同步改为已迁（`IFileChannel` 计 16 个方法）。
 **2026-11-01（通道间传递 TransferTo/TransferFrom；testFileChannel 19 → 23 例，见 §6.155）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3740 例**（+4）；aubsan testFileChannel 23/23 零报告。java 的两问收 WritableByteChannel/ReadableByteChannel，这一棵树只有一种通道，参数改收 `IFileChannel`（契约写明这处适配）；语义照 java 的文件对文件：源/目标位置谁走谁不走、尾部部分搬运与 0、五种拒绝。变异三组红（第一组第一轮绿——测试缺「目标位置非 0」的断言，补上才红）。**工具坑记档**：改公共 .cdl 后测试目录的生成头不会自动重生成，手工跑一次 cdlc 即好；跑全套不受影响。`FileChannelTest` 能落在这 18 个方法面上的部分至此全部迁完，余下只有 socket/selector 族与异常形状类。
+**2026-11-01（阻塞式 SocketChannel：socket 族第一块；新目录 testSocketChannel 5 例，见 §6.156）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3745 例**（+1 二进制 +5 例）；aubsan testSocketChannel 5/5 零报告。地基（IoBridge 的 Socket/Bind/Connect/Read/Write/GetLocalInetSocketAddress）本来就在，缺的是通道层；这一批补 `ISocketChannel` + coclass （Connect/IsConnected/GetLocalSocketAddress/Read/Write/Close/IsOpen）。**一处按真值纠正顺序**：ojluni 的 read/write 先判缓冲为 null 再判状态，第一版反了，用例当场红。变异三组红。**老坑第四次（记档）**：某个不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里改了 CMakeLists （登记 `_como_io_CSocketChannel.cpp`），cmake 重配摘掉 ZeroMQ，一轮全套 rpc/zeromq 段 10 个二进制假红；带环境重新 `cmake .` + `make comort` 后重跑全绿。**改任何 CMakeLists 后的第一条 make，必须先在带那两个环境变量的 shell 里跑。**

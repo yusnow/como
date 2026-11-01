@@ -63,6 +63,7 @@ include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
 include "como/io/channels/IFileLock.cdl"
+include "como/io/channels/ISocketChannel.cdl"
 include "como/io/charset/ICharset.cdl"
 include "como/io/charset/ICharsetDecoder.cdl"
 include "como/io/charset/ICharsetEncoder.cdl"
@@ -79,6 +80,7 @@ interface como::io::channels::IDirectBuffer;
 interface como::io::channels::IFileChannel;
 interface como::io::IMappedByteBuffer;
 interface como::io::channels::IFileLock;
+interface como::io::channels::ISocketChannel;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;
@@ -532,6 +534,31 @@ coclass CFileChannel
         [in] Boolean append);
 
     interface IFileChannel;
+}
+
+/**
+ * A channel over a socket of the stream kind, the counterpart of java's
+ * SocketChannel, see libcore/luni java/nio/channels/SocketChannel.java.
+ * The channel is opened over a socket that stands nowhere until it is
+ * connected; what goes over it is read and written through a byte buffer.
+ *
+ * The object is reached through ISocketChannel.
+ */
+[
+    version(0.1.0)
+]
+coclass CSocketChannel
+{
+    /**
+     * Opens a channel over a socket of the stream kind that stands nowhere
+     * yet, and waits when it is asked for what is not there yet - java's
+     * blocking kind.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to make a socket.
+     */
+    Constructor();
+
+    interface ISocketChannel;
 }
 
 /**

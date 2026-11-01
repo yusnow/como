@@ -1,0 +1,119 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/* Declared here: the questions below name it before the file that holds
+ * it is read. */
+interface como::net::IInetSocketAddress;
+interface como::io::IByteBuffer;
+
+namespace como {
+namespace io {
+namespace channels {
+
+/**
+ * The contract of a channel over a socket of the stream kind, the counterpart
+ * of java.nio.channels.SocketChannel, see libcore/luni
+ * java/nio/channels/SocketChannel.java. A channel is opened over a socket
+ * that may be connected to a place, and what goes over it is read and written
+ * through the buffer it is handed, the way the channel over a file does it.
+ *
+ * What is not declared here yet: the non-blocking way (which needs a
+ * multiplexer to wait on), the scattering and gathering questions, and the
+ * socket of the datagram kind - java's other two kinds of channel. What is
+ * here waits when the socket waits, which is java's blocking kind.
+ */
+[
+    version(0.1.0)
+]
+interface ISocketChannel
+{
+    /**
+     * Connects this channel's socket to the place given, waiting until it is
+     * connected, the way java's connect does on a channel that blocks.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the address is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or already
+     * connected, E_CONNECT_EXCEPTION when the place refuses or does not
+     * answer, and E_IO_EXCEPTION when the system refuses.
+     */
+    Connect(
+        [in] como::net::IInetSocketAddress* address);
+
+    /**
+     * Answers whether this channel's socket is connected.
+     *
+     * Always answers NOERROR.
+     */
+    IsConnected(
+        [out] Boolean& connected);
+
+    /**
+     * Answers where this channel's socket stands on its own side, or nothing
+     * when it stands nowhere yet.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetLocalSocketAddress(
+        [out] como::net::IInetSocketAddress&& address);
+
+    /**
+     * Reads a run of bytes into the room left in the buffer, waiting until
+     * something is there when the socket has nothing yet, the way java's
+     * read does on a channel that blocks. Nothing left to read - the other
+     * end has let go - is answered as -1 rather than as 0, and a buffer with
+     * no room is answered as 0 without reading.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when dst is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not connected,
+     * and E_IO_EXCEPTION when the system refuses.
+     */
+    Read(
+        [in] como::io::IByteBuffer* dst,
+        [out] Integer& bytesRead);
+
+    /**
+     * Writes a run of bytes from what is left in the buffer, waiting until
+     * all of it has gone over, the way java's write does on a channel that
+     * blocks. A buffer with nothing left in it is answered as 0.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when src is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not connected,
+     * and E_IO_EXCEPTION when the system refuses.
+     */
+    Write(
+        [in] como::io::IByteBuffer* src,
+        [out] Integer& bytesWritten);
+
+    /**
+     * Closes the channel and the socket it holds. Calling it a second time
+     * has no effect, and every question asked afterwards that needs the
+     * socket answers E_ILLEGAL_STATE_EXCEPTION.
+     */
+    Close();
+
+    /**
+     * Answers whether this channel is open.
+     *
+     * Always answers NOERROR.
+     */
+    IsOpen(
+        [out] Boolean& open);
+}
+
+}
+}
+}

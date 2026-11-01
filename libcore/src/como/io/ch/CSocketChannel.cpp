@@ -1,0 +1,193 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+#include "como/io/CSocketChannel.h"
+#include "como.io.IBuffer.h"
+#include "como.net.IInetAddress.h"
+#include "libcore/io/IoBridge.h"
+
+using libcore::io::IoBridge;
+#include <sys/socket.h>
+#include <unistd.h>
+
+using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
+using como::io::IBuffer;
+using como::io::IByteBuffer;
+using como::net::IInetAddress;
+
+namespace como {
+namespace io {
+
+COMO_INTERFACE_IMPL_1(SocketChannel, SyncObject, ISocketChannel);
+COMO_OBJECT_IMPL(CSocketChannel);
+
+ECode SocketChannel::Constructor()
+{
+    // java's SocketChannel.open() makes a socket of the stream kind over the
+    // internet protocol; the place it stands is the system's business.
+    IFileDescriptor* fd = nullptr;
+    ECode ec = IoBridge::Socket(AF_INET, SOCK_STREAM, 0, &fd);
+    if (FAILED(ec) || nullptr == fd) {
+        return E_IO_EXCEPTION;
+    }
+    mFd = fd;
+    fd->Release();
+    mOpen = true;
+    mConnected = false;
+    return NOERROR;
+}
+
+ECode SocketChannel::CheckOpen()
+{
+    if (!mOpen) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+ECode SocketChannel::CheckConnected()
+{
+    if (!mConnected) {
+        // java's NotYetConnectedException.
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+ECode SocketChannel::Connect(
+    /* [in] */ IInetSocketAddress* address)
+{
+    FAIL_RETURN(CheckOpen());
+    if (nullptr == address) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (mConnected) {
+        // java's AlreadyConnectedException.
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    AutoPtr<IInetAddress> where;
+    FAIL_RETURN(address->GetAddress(where));
+    if (nullptr == where) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Integer port = 0;
+    FAIL_RETURN(address->GetPort(port));
+    FAIL_RETURN(IoBridge::Connect(mFd, where.Get(), port));
+    mConnected = true;
+    return NOERROR;
+}
+
+ECode SocketChannel::IsConnected(
+    /* [out] */ Boolean& connected)
+{
+    connected = mOpen && mConnected;
+    return NOERROR;
+}
+
+ECode SocketChannel::GetLocalSocketAddress(
+    /* [out] */ AutoPtr<IInetSocketAddress>& address)
+{
+    address = nullptr;
+    FAIL_RETURN(CheckOpen());
+    IInetSocketAddress* local = nullptr;
+    FAIL_RETURN(IoBridge::GetLocalInetSocketAddress(mFd, &local));
+    address = local;
+    if (local != nullptr) {
+        local->Release();
+    }
+    return NOERROR;
+}
+
+ECode SocketChannel::Read(
+    /* [in] */ IByteBuffer* dst,
+    /* [out] */ Integer& bytesRead)
+{
+    bytesRead = 0;
+    // What is not there is refused first, then the state: java's read asks
+    // for the buffer before it asks whether the socket may be read from.
+    if (nullptr == dst) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckConnected());
+    Integer room = 0;
+    FAIL_RETURN(IBuffer::Probe(dst)->Remaining(room));
+    if (0 == room) {
+        return NOERROR;
+    }
+    Array<Byte> run(room);
+    Integer got = 0;
+    FAIL_RETURN(IoBridge::Read(mFd, run, 0, room, &got));
+    if (got <= 0) {
+        // What the bridge answers as -1 is the other end having let go, which
+        // is what java's read answers as -1 as well.
+        bytesRead = got;
+        return NOERROR;
+    }
+    FAIL_RETURN(dst->Put(run, 0, got));
+    bytesRead = got;
+    return NOERROR;
+}
+
+ECode SocketChannel::Write(
+    /* [in] */ IByteBuffer* src,
+    /* [out] */ Integer& bytesWritten)
+{
+    bytesWritten = 0;
+    if (nullptr == src) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckConnected());
+    Integer left = 0;
+    FAIL_RETURN(IBuffer::Probe(src)->Remaining(left));
+    if (0 == left) {
+        return NOERROR;
+    }
+    Array<Byte> run(left);
+    FAIL_RETURN(src->Get(run));
+    // The bridge waits until the whole run has gone over, which is what a
+    // channel that blocks answers.
+    FAIL_RETURN(IoBridge::Write(mFd, run, 0, left));
+    bytesWritten = left;
+    return NOERROR;
+}
+
+ECode SocketChannel::Close()
+{
+    if (!mOpen) {
+        return NOERROR;
+    }
+    mOpen = false;
+    mConnected = false;
+    Integer number = -1;
+    if (mFd != nullptr && SUCCEEDED(mFd->GetInt(number)) && number >= 0) {
+        close(number);
+    }
+    mFd = nullptr;
+    return NOERROR;
+}
+
+ECode SocketChannel::IsOpen(
+    /* [out] */ Boolean& open)
+{
+    open = mOpen;
+    return NOERROR;
+}
+
+}  // namespace io
+}  // namespace como
