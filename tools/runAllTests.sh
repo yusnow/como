@@ -321,7 +321,11 @@ while IFS= read -r REL; do
     # binary is not run here, and neither is a client of the rpc stage: both
     # are run there, the service first and then the client that calls it.
     case "${REL}" in
-        */service*) continue ;;
+        # What lives under a service* directory and is a server: the rpc
+        # section starts those itself. The name is checked as well, since a
+        # test whose directory merely begins with "service" (serviceloader)
+        # is an ordinary test and runs here (2026-11-01).
+        */service*/test*Srv*) continue ;;
     esac
     case " ${RPC_PATHS} " in
         *" ${REL} "*) continue ;;

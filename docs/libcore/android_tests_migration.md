@@ -5854,6 +5854,24 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.150 `ServiceLoader` 自己的契约：新目录五例（2026-11-01）
+
+§6.149 把它从 nullptr 桩做成真装载器，但它自己的契约没有人问过。新目录
+`test/libcore/como/util/serviceloader`（**5 例**，`testServiceLoader`），真值是
+`java.util.ServiceLoader.java`：装载器是**活视图** —— 装载之后才被提供的实现也找得到、
+被收回的找不到了、每一次枚举从头开始。
+
+五例：按提供次序找到、找回来的能以服务接口相问且 `Run` 真跑到那一个；
+**装载之前就造好的装载器也看得见后来提供的**（java 如此），收回后看不见，再提供又看得见；
+第一个枚举用完、第二个仍是整的，`Reload` 答 NOERROR 且视图照旧；
+没人提供的服务答空枚举、`ToString` 答非空文本；**不同服务互不串味**（提供在 `IRunnable`
+上的不作为 `IServiceLoader` 的实现答出来）、提供「没有」被拒（NPE）、收回从未提供过的
+不报错；**同一实现提供两次只算一个**。
+
+变异三组全部转红（`/home/xilong/hd8t/tmp/gb140/mut140l.py`）：收回不生效、不按服务区分、
+「已提供过就不再登记」那一句摘掉（第三组第一版是绿的 —— 因为没有用例提供同一个实现两次，
+补一句断言后才转红，记下来）。
+
 ### 6.149 字符集 provider 层：`ServiceLoader` 从 nullptr 桩到一个真装载器（B177，2026-11-01）
 
 §7.16 记着「要注册 `CharsetProvider` 的四个」，并判断「为一个用例在生产代码里加全局可替换的
@@ -8757,3 +8775,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（isRegistered 的手造那一半，testCharset 24 → 25 例，见 §6.148）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3711 例**（+1）；aubsan testCharset 25/25 零报告。**§7.16 的账分成两半**：真正用 SettableCharsetProvider 的四条（`*NormalProvider` 一族）仍要可替换的 provider 查找，如实留着；当时一并算进去的 testIsRegistered 与 testRegisteredCharsets **不要 provider**（ojluni 的 isRegistered 就是 X-/x- 前缀规则，Charset.java:743），注册表那一半早由 WhatBeginsWithAnXIsNotRegistered 盖住，本轮补手造的那一半。没有改实现、没有引 provider 层。
 **2026-11-01（收尾：5 分钟压测 PASS + 一次审计教训）**：release 树 `runStressTest.sh --duration 300`→ **PASS**：iter 285 万、local/rpc/refl/core/rt 全部 fail 0（rpc 743 万 + 后续累计）、对象两两配平、线程 14–22、fd 42–50（不单调）、RSS 34.1→36.0 MB（预热，之后平）、server RSS +72 KB。**审计教训（重要，避免重复劳动）**：本轮把「coclass 从未被测试点名」的审计重跑了一遍，`CFDBigInteger` 被列为「无测试」，于是我按 195 行的更大真值表重做了一遍 —— 落地时发现 **`test/libcore/como/misc/fdbiginteger` 早就存在**（`a9ac949e`，30 例 + 58 行 run 表，`git ls-files` 一眼可见），审计漏判的原因是测试里写的是 `FDBigInteger::` 而不是 `CFDBigInteger`。**教训：点名审计要按「实现的类名」与「测试里的写法」两种形式各扫一遍，并且落地前先 `git ls-files` 看目录是否已存在；不要只信一次 grep。** 那一批没有落地任何改动（文件已还原干净）。
 **2026-11-01（字符集 provider 层与 B177，testCharset 25 → 29 例，见 §6.149）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3715 例**（+4）；aubsan testCharset 29/29 零报告。**两处 nullptr 桩被补上**：`ServiceLoader::Load`（新实现：登记表 + 装载器 + 迭代器，且必须同时实现 `IIterable` —— `Charset` 是按 `IIterable::Probe` 取迭代器的）与 **B177** `ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER`（表因此大小写敏感，已改成委托 `StringUtils` 的既有实现，没有另写一份）。变异五组红（含改前对照）。**一处自有 bug 记档**：第一版比较器用静态裸指针，第一个 map 析构后悬空——单跑绿、两个用例连跑段错误。§7.16 的四个 `*NormalProvider` 用例至此全部落地。
+**2026-11-01（ServiceLoader 自己的契约，新目录 testServiceLoader 5 例，见 §6.150）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3720 例**（+1 二进制 +5 例）；aubsan testServiceLoader 5/5 零报告。变异三组红（第三组第一版绿——没有用例提供同一实现两次，补一句断言后转红）。**套件脚本修了一处过宽的排除**：`*/service*` 会把 `serviceloader` 目录下的普通测试当服务端跳过（第一轮 242 个二进制里没有它），收紧成 `*/service*/test*Srv*`。
