@@ -5854,6 +5854,43 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.143 `MappedByteBuffer` 的三问从未被问过：真映射上的 force / isLoaded / load（2026-11-01）
+
+来源：harmony `java/nio/MappedByteBufferTest`（5 个方法：`test_force` / `test_load` /
+`test_position` / `testEmptyBuffer` / `testasIntBuffer`）。新目录
+`test/libcore/como/io/mappedbytebuffer`（**3 例**，`testMappedByteBuffer`），**没有改实现**
+（三例一次全绿——这一类是 Android ojluni 那份的忠实移植，行为本来是对的，只是从来没人问）。
+
+**为什么以前问不了**：`MappedByteBuffer` 的三个自有方法（`Force` / `IsLoaded` / `Load`）
+没有 coclass、也从未被任何测试点名；通道那一侧是**有意留下的桩**（`IFileChannel` 只声明了
+`Close`），java 靠 `FileChannel.map` 走到的形状这边没有入口。这一批走的是 `CDirectByteBuffer`
+（coclass，构造器收 `cap / address / fd / isReadOnly`，注释明说 **fd 可以为 null**）：测试自己
+`mmap` 一个两页的临时文件，把地址与描述符交给它——三个方法于是对着**真的映射**跑
+（`msync` / `mincore` / `madvise` 全是真的）。
+
+**三例**：
+
+- `ARealMappingIsWalkedForcedAndAskedAbout`：容量就是映射的大小；`Get(0)` 与 `Get(pageSize)`
+  答每一页填的那个字节；`Put(0,'x')` 落进映射（测试自己的指针看得到）；`Force()` 之后
+  **从文件那侧 `pread` 读回来也是 'x'**；`Load()` 之后 `IsLoaded()` 答**真**（Load 会摸每一页）。
+- `TheThreeOwnQuestionsRefuseABufferNoFileStandsBehind`：fd 为 null 的直接缓冲上三问一律
+  `E_UNSUPPORTED_OPERATION_EXCEPTION`（Android 的 `checkMapped`），映射原样没动。
+- `WithoutAnAddressTheThreeOwnQuestionsAreNoOps`：有 fd、地址为 0 的缓冲三问都是早退的
+  成功（`IsLoaded` 答真）——java 对「没有页在后面的映射」同样直答。
+
+**变异四组**（`/home/xilong/hd8t/tmp/gb140/mut140f.py`）：null fd 的拒绝摘掉 → 红；
+`IsLoaded0` 一律答假 → 红；无地址的早退摘掉 → 红（`mincore(0)` 被问到）。**一组等价
+（如实记档）**：`Force` 里那句 `msync` 摘掉**不红** —— `pread` 走页缓存，而 `MAP_SHARED`
+映射的脏页**就是**页缓存那一页，msync 与否在进程内不可见（它影响的是崩溃后磁盘上有没
+有，不是读得到读不到）。断言保留：它仍钉住「Put 落进共享映射」这一半（若映射不是
+共享的、或写没落进去，`pread` 答的还是 'a'）。
+
+**顺带**：`Buffer.h` / `ByteBuffer.h` / `MappedByteBuffer.h` 三个头补进部署清单
+（`libcore/inc/como/io/CMakeLists.txt`），与 charset 那批的 `CharsetDecoder.h` 同一做法。
+第一版试图在测试侧直接派生 `MappedByteBuffer`，撞上 `ByteBuffer` 留给具体侧的
+**二十六个**纯虚钩子（六个类型 × Unchecked 四件 + `_Get`/`_Put`），改用 coclass 之后
+一个钩子都不用写。
+
 ### 6.142 非法状态那一族的另半边：门面从任何状态可调（2026-11-01）
 
 来源：`CharsetDecoderTest` 的 `testDecodeFacadeIllegalState` / `testDecodeTrueIllegalState` /
@@ -7898,9 +7935,10 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     属于字符集映射本身）；以及各字符集自己的子类（`UTF8CharsetDecoderTest` 之类）里
     「这段字节应该解出这些字符」的映射表。**映射表那一块已于 2026-11-01 补齐**（§6.110
     后半的 UTF-8 样例、单字节解码全表、UTF-16 四家往返，加上 §6.138 的 GB18030、编码方向
-    全表与每字符字节数）；**`testImpl*` 那十个也已于同日补齐**（§6.139，测试侧派生
-    `RecordingDecoder`/`RecordingEncoder`）。剩下的：只读输出缓冲那八个、
-    `testCharsetDecoder(Charset,float,float)` 构造器参数那几个（地基已备）。
+    全表与每字符字节数）；**`testImpl*` 那十个（§6.139）、构造器参数那一对（§6.140，顺手修掉
+    B174）、stepwise 的 unmappable 三档 / malfunction / 中途断掉（§6.141）、非法状态那族的另半边
+    （§6.142）也已于同日补齐**。`java.nio.charset` 的编解码器两个测试类到此问完：29+28 个方法里，
+    迁不了的只剩要 `CharsetProvider` 注册的那四个（§7.16）。
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
@@ -8482,3 +8520,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（构造器参数检查与 B174，`testCharsetCoder` 30 → 32 例，见 §6.140）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3683 例**（+2 即新例）。修掉 B174（null charset 的编码器构造段错误 + ReplaceWith 丢回答的逗号写法）；变异四组红、一组等价（编码器上限：ReplaceWith 的 len>max 那层兜住，「底下还有一层」第五次）。同族 testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
 **2026-11-01（stepwise 的 unmappable 三档、malfunction 与中途断掉，`testCharsetCoder` 32 → 35 例，见 §6.141）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3686 例**（+3 即新例）。没有改实现；变异三组全部转红（一组先绿后补 lazy 半段才红，教训记在 §6.141）。测试自己的坑：String 没有 operator==，隐式转 const char* 后是指针比较恒假，一律用 Equals。
 **2026-11-01（非法状态那族的另半边：门面从任何状态可调，`testCharsetCoder` 35 → 37 例，见 §6.142）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3688 例**（+2 即新例）。没有改实现；stepwise 那半边既有用例已盖（如实记档），本批补门面与门面之后。变异三组全部转红、还原基线全绿。
+**2026-11-01（MappedByteBuffer 的三问从未被问过，新目录 `testMappedByteBuffer` 3 例，见 §6.143）**：release 全套 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3691 例**（+1 二进制 +3 例）。没有改实现；变异三组红、一组等价（msync 摘掉在进程内不可见——pread 走的页缓存与MAP_SHARED 的脏页是同一页，如实记档）。Buffer.h / ByteBuffer.h / MappedByteBuffer.h三个头补进部署清单。
