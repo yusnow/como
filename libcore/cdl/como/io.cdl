@@ -65,6 +65,7 @@ include "como/io/channels/IFileChannel.cdl"
 include "como/io/channels/IFileLock.cdl"
 include "como/io/channels/ISocketChannel.cdl"
 include "como/io/channels/IServerSocketChannel.cdl"
+include "como/io/channels/IDatagramChannel.cdl"
 include "como/io/charset/ICharset.cdl"
 include "como/io/charset/ICharsetDecoder.cdl"
 include "como/io/charset/ICharsetEncoder.cdl"
@@ -83,6 +84,7 @@ interface como::io::IMappedByteBuffer;
 interface como::io::channels::IFileLock;
 interface como::io::channels::ISocketChannel;
 interface como::io::channels::IServerSocketChannel;
+interface como::io::channels::IDatagramChannel;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;
@@ -584,6 +586,30 @@ coclass CServerSocketChannel
     Constructor();
 
     interface IServerSocketChannel;
+}
+
+/**
+ * A channel over a socket of the datagram kind, the counterpart of java's
+ * DatagramChannel, see libcore/luni java/nio/channels/DatagramChannel.java.
+ * The socket stands nowhere until it is bound, and what goes over it goes one
+ * datagram at a time, each with the place it is going to or came from.
+ *
+ * The object is reached through IDatagramChannel.
+ */
+[
+    version(0.1.0)
+]
+coclass CDatagramChannel
+{
+    /**
+     * Opens a channel over a socket of the datagram kind that stands nowhere
+     * yet, the way java's DatagramChannel.open() does.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to make a socket.
+     */
+    Constructor();
+
+    interface IDatagramChannel;
 }
 
 /**

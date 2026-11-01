@@ -1,0 +1,135 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/* Declared here: the questions below name them before the files that hold
+ * them are read. */
+interface como::net::IInetSocketAddress;
+interface como::io::IByteBuffer;
+
+namespace como {
+namespace io {
+namespace channels {
+
+/**
+ * The contract of a channel over a socket of the datagram kind, the
+ * counterpart of java.nio.channels.DatagramChannel, see libcore/luni
+ * java/nio/channels/DatagramChannel.java. What goes over it goes one datagram
+ * at a time, each with the place it is going to or came from.
+ *
+ * A channel may stand anywhere (bound to a place) or nowhere; a datagram sent
+ * from a channel that stands nowhere still says where to answer, because the
+ * system gives it a place of its own.
+ *
+ * What is not declared here yet: the non-blocking way and the multiplexer it
+ * needs, the connected form's plain read and write, and the socket options.
+ */
+[
+    version(0.1.0)
+]
+interface IDatagramChannel
+{
+    /**
+     * Binds this channel's socket to the place given, so that datagrams sent
+     * there are taken by Receive.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the address is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or already bound,
+     * E_BIND_EXCEPTION when the place cannot be taken, and E_IO_EXCEPTION
+     * when the system refuses.
+     */
+    Bind(
+        [in] como::net::IInetSocketAddress* address);
+
+    /**
+     * Puts the place this channel sends to when nothing else is said, the way
+     * java's connect does on a channel of this kind. What is sent while the
+     * channel is connected goes to that place unless Send names another.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the address is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Connect(
+        [in] como::net::IInetSocketAddress* address);
+
+    /**
+     * Answers whether this channel's socket has a place to send to by default.
+     *
+     * Always answers NOERROR.
+     */
+    IsConnected(
+        [out] Boolean& connected);
+
+    /**
+     * Sends what is left in the buffer as one datagram to the place given,
+     * the way java's send does. The channel's own place does not move.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the buffer or the place is not
+     * there, E_ILLEGAL_STATE_EXCEPTION when the channel is closed,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the place names no port or no address
+     * that can be reached (java's UnresolvedAddressException), and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Send(
+        [in] como::io::IByteBuffer* src,
+        [in] como::net::IInetSocketAddress* target,
+        [out] Integer& sent);
+
+    /**
+     * Takes one datagram off the socket into the room left in the buffer and
+     * answers who sent it, waiting until one is there - java's receive on a
+     * channel that blocks. A datagram longer than the room is cut down to it
+     * and the rest is let go, which is what java does as well. A buffer with
+     * no room is answered as 0 and no sender without touching the socket, and
+     * so is a datagram of nothing.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the buffer is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and E_IO_EXCEPTION
+     * when the system refuses.
+     */
+    Receive(
+        [in] como::io::IByteBuffer* dst,
+        [out] como::net::IInetSocketAddress&& from,
+        [out] Integer& received);
+
+    /**
+     * Answers where this channel's socket stands on its own side, or nothing
+     * when it stands nowhere yet.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetLocalSocketAddress(
+        [out] como::net::IInetSocketAddress&& address);
+
+    /**
+     * Closes the channel and the socket it holds. Calling it a second time
+     * has no effect.
+     */
+    Close();
+
+    /**
+     * Answers whether this channel is open.
+     *
+     * Always answers NOERROR.
+     */
+    IsOpen(
+        [out] Boolean& open);
+}
+
+}
+}
+}

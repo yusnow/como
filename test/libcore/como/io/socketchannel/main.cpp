@@ -20,12 +20,15 @@
 // java/nio/channels/SocketChannelTest, with a raw listening socket for the
 // other end.
 
+#include "como.io.CDatagramChannel.h"
 #include "como.io.CServerSocketChannel.h"
+#include "como.io.CDatagramChannel.h"
 #include "como.io.CServerSocketChannel.h"
 #include "como.io.CSocketChannel.h"
 #include "como/io/ByteBufferFactory.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
+#include "como.io.channels.IDatagramChannel.h"
 #include "como.io.channels.IServerSocketChannel.h"
 #include "como.io.channels.ISocketChannel.h"
 #include "como.net.CInetAddress.h"
@@ -51,9 +54,15 @@ using como::io::channels::IID_ISocketChannel;
 using como::io::CServerSocketChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
+using como::io::CDatagramChannel;
+using como::io::channels::IDatagramChannel;
+using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
+using como::io::CDatagramChannel;
+using como::io::channels::IDatagramChannel;
+using como::io::channels::IID_IDatagramChannel;
 using como::net::CInetAddress;
 using como::net::CInetSocketAddress;
 using como::net::IInetAddress;
@@ -494,6 +503,245 @@ TEST(ServerSocketChannelTest, TheTakenChannelStandsConnectedAtTheServersSide)
     ASSERT_EQ(NOERROR, taken->Close());
     ASSERT_EQ(NOERROR, client->Close());
     ASSERT_EQ(NOERROR, server->Close());
+}
+
+
+//-------------------------------------------------------------------------
+// The channel over a datagram socket: what goes one datagram at a time, each
+// with the place it is going to or came from. The core of harmony's
+// DatagramChannelTest, over the loopback.
+//-------------------------------------------------------------------------
+
+namespace {
+
+AutoPtr<IDatagramChannel> AnOpenDatagramChannel()
+{
+    AutoPtr<IDatagramChannel> channel;
+    if (FAILED(CDatagramChannel::New(IID_IDatagramChannel, (IInterface**)&channel))) {
+        return nullptr;
+    }
+    return channel;
+}
+
+/** A datagram channel bound to the loopback at a port the system picks. */
+AutoPtr<IDatagramChannel> ABoundDatagramChannel(int& port)
+{
+    AutoPtr<IDatagramChannel> channel = AnOpenDatagramChannel();
+    if (channel == nullptr) {
+        return nullptr;
+    }
+    AutoPtr<IInetSocketAddress> anywhere = ThePlaceAt(0);
+    if (anywhere == nullptr || FAILED(channel->Bind(anywhere.Get()))) {
+        return nullptr;
+    }
+    AutoPtr<IInetSocketAddress> stands;
+    if (FAILED(channel->GetLocalSocketAddress(stands)) || stands == nullptr) {
+        return nullptr;
+    }
+    if (FAILED(stands->GetPort(port))) {
+        return nullptr;
+    }
+    return channel;
+}
+
+/** A byte buffer of the capacity given. */
+AutoPtr<IByteBuffer> RoomFor(Integer capacity)
+{
+    IByteBuffer* made = nullptr;
+    if (FAILED(ByteBufferFactory::Allocate(capacity, &made)) || nullptr == made) {
+        return nullptr;
+    }
+    AutoPtr<IByteBuffer> buffer = made;
+    made->Release();
+    return buffer;
+}
+
+}  // namespace
+
+TEST(DatagramChannelTest, ADatagramIsSentAndTakenWithThePlaceItCameFrom)
+{
+    int port = 0;
+    AutoPtr<IDatagramChannel> server = ABoundDatagramChannel(port);
+    ASSERT_TRUE(server != nullptr);
+    ASSERT_LT(0, port);
+    AutoPtr<IDatagramChannel> client = AnOpenDatagramChannel();
+    ASSERT_TRUE(client != nullptr);
+
+    // What one sends the other takes, together with the place it came from.
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(port);
+    ASSERT_TRUE(place != nullptr);
+    Integer n = -1;
+    AutoPtr<IByteBuffer> toSend = ABufferOf("ping");
+    ASSERT_TRUE(toSend != nullptr);
+    ASSERT_EQ(NOERROR, client->Send(toSend.Get(), place.Get(), n));
+    EXPECT_EQ(4, n);
+    // What went over is what the buffer walked past (java moves the source
+    // buffer's place by what it sent).
+    Integer walked = -1;
+    ASSERT_EQ(NOERROR, IBuffer::Probe(toSend.Get())->GetPosition(walked));
+    EXPECT_EQ(4, walked);
+
+    AutoPtr<IByteBuffer> atServer = RoomFor(16);
+    ASSERT_TRUE(atServer != nullptr);
+    AutoPtr<IInetSocketAddress> from;
+    ASSERT_EQ(NOERROR, server->Receive(atServer.Get(), from, n));
+    EXPECT_EQ(4, n);
+    EXPECT_STREQ("ping", WrittenIn(atServer).c_str());
+    ASSERT_TRUE(from != nullptr);
+    Integer fromPort = 0;
+    ASSERT_EQ(NOERROR, from->GetPort(fromPort));
+    EXPECT_LT(0, fromPort);
+    // A channel that stood nowhere before sending stands somewhere after.
+    EXPECT_NE(port, fromPort);
+
+    // And the answer goes back to the place the datagram came from.
+    AutoPtr<IByteBuffer> atClient = RoomFor(16);
+    ASSERT_TRUE(atClient != nullptr);
+    ASSERT_EQ(NOERROR, server->Send(ABufferOf("pong").Get(), from.Get(), n));
+    EXPECT_EQ(4, n);
+    AutoPtr<IInetSocketAddress> answered;
+    ASSERT_EQ(NOERROR, client->Receive(atClient.Get(), answered, n));
+    EXPECT_EQ(4, n);
+    EXPECT_STREQ("pong", WrittenIn(atClient).c_str());
+
+    ASSERT_EQ(NOERROR, client->Close());
+    ASSERT_EQ(NOERROR, server->Close());
+}
+
+TEST(DatagramChannelTest, AReceiveWithNoRoomAnswersNothingAndNobody)
+{
+    int port = 0;
+    AutoPtr<IDatagramChannel> server = ABoundDatagramChannel(port);
+    ASSERT_TRUE(server != nullptr);
+    AutoPtr<IDatagramChannel> client = AnOpenDatagramChannel();
+    ASSERT_TRUE(client != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(port);
+    ASSERT_TRUE(place != nullptr);
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, client->Send(ABufferOf("ping").Get(), place.Get(), n));
+
+    // A buffer with no room takes nothing and is told nobody, without the
+    // datagram being taken off the socket at all (java says the same).
+    AutoPtr<IByteBuffer> noRoom = RoomFor(4);
+    ASSERT_TRUE(noRoom != nullptr);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(noRoom.Get())->SetLimit(0));
+    AutoPtr<IInetSocketAddress> from;
+    ASSERT_EQ(NOERROR, server->Receive(noRoom.Get(), from, n));
+    EXPECT_EQ(0, n);
+    EXPECT_TRUE(from == nullptr);
+
+    // The datagram is still there for the next question.
+    AutoPtr<IByteBuffer> atServer = RoomFor(16);
+    ASSERT_TRUE(atServer != nullptr);
+    ASSERT_EQ(NOERROR, server->Receive(atServer.Get(), from, n));
+    EXPECT_EQ(4, n);
+    EXPECT_STREQ("ping", WrittenIn(atServer).c_str());
+    EXPECT_TRUE(from != nullptr);
+
+    ASSERT_EQ(NOERROR, client->Close());
+    ASSERT_EQ(NOERROR, server->Close());
+}
+
+TEST(DatagramChannelTest, ADatagramLongerThanTheRoomIsCutDown)
+{
+    int port = 0;
+    AutoPtr<IDatagramChannel> server = ABoundDatagramChannel(port);
+    ASSERT_TRUE(server != nullptr);
+    AutoPtr<IDatagramChannel> client = AnOpenDatagramChannel();
+    ASSERT_TRUE(client != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(port);
+    ASSERT_TRUE(place != nullptr);
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, client->Send(ABufferOf("0123456789").Get(), place.Get(), n));
+    EXPECT_EQ(10, n);
+
+    // What does not fit is cut down to the room there is, and the rest of the
+    // datagram is let go (java does the same).
+    AutoPtr<IByteBuffer> atServer = RoomFor(4);
+    ASSERT_TRUE(atServer != nullptr);
+    AutoPtr<IInetSocketAddress> from;
+    ASSERT_EQ(NOERROR, server->Receive(atServer.Get(), from, n));
+    EXPECT_EQ(4, n);
+    EXPECT_STREQ("0123", WrittenIn(atServer).c_str());
+
+    ASSERT_EQ(NOERROR, client->Close());
+    ASSERT_EQ(NOERROR, server->Close());
+}
+
+TEST(DatagramChannelTest, WhatCannotBeAskedIsRefused)
+{
+    AutoPtr<IDatagramChannel> channel = AnOpenDatagramChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(9);
+    ASSERT_TRUE(place != nullptr);
+    Integer n = -1;
+    AutoPtr<IByteBuffer> some = ABufferOf("x");
+    ASSERT_TRUE(some != nullptr);
+    AutoPtr<IInetSocketAddress> from;
+
+    // What is not there is refused first.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Send(nullptr, place.Get(), n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Send(some.Get(), nullptr, n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Receive(nullptr, from, n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Bind(nullptr));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Connect(nullptr));
+
+    // A place that names no port cannot be sent to (java's
+    // UnresolvedAddressException).
+    AutoPtr<IInetSocketAddress> unresolved = ThePlaceAt(0);
+    ASSERT_TRUE(unresolved != nullptr);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Send(some.Get(), unresolved.Get(), n));
+
+    // A bound channel takes no second binding; a closed one takes nothing.
+    AutoPtr<IInetSocketAddress> anywhere = ThePlaceAt(0);
+    ASSERT_TRUE(anywhere != nullptr);
+    ASSERT_EQ(NOERROR, channel->Bind(anywhere.Get()));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Bind(anywhere.Get()));
+    ASSERT_EQ(NOERROR, channel->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Send(some.Get(), place.Get(), n));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Receive(some.Get(), from, n));
+    AutoPtr<IInetSocketAddress> nowhere;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetLocalSocketAddress(nowhere));
+    // Closing a second time has no effect, and what is open is answered.
+    ASSERT_EQ(NOERROR, channel->Close());
+    Boolean open = true;
+    ASSERT_EQ(NOERROR, channel->IsOpen(open));
+    EXPECT_FALSE(open);
+}
+
+TEST(DatagramChannelTest, WhereItStandsAndWhereItSends)
+{
+    AutoPtr<IDatagramChannel> channel = AnOpenDatagramChannel();
+    ASSERT_TRUE(channel != nullptr);
+    // A socket that stands nowhere answers nowhere, and stands nowhere to
+    // send to either.
+    AutoPtr<IInetSocketAddress> stands;
+    ASSERT_EQ(NOERROR, channel->GetLocalSocketAddress(stands));
+    EXPECT_TRUE(stands == nullptr);
+    Boolean connected = true;
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    EXPECT_FALSE(connected);
+
+    AutoPtr<IInetSocketAddress> anywhere = ThePlaceAt(0);
+    ASSERT_TRUE(anywhere != nullptr);
+    ASSERT_EQ(NOERROR, channel->Bind(anywhere.Get()));
+    ASSERT_EQ(NOERROR, channel->GetLocalSocketAddress(stands));
+    ASSERT_TRUE(stands != nullptr);
+    Integer port = 0;
+    ASSERT_EQ(NOERROR, stands->GetPort(port));
+    EXPECT_LT(0, port);
+
+    // Connecting says where datagrams go by default; it needs no second
+    // socket to be there (a datagram socket connects to a place, not to a
+    // caller).
+    AutoPtr<IInetSocketAddress> peer = ThePlaceAt(port);
+    ASSERT_TRUE(peer != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(peer.Get()));
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    EXPECT_TRUE(connected);
+    ASSERT_EQ(NOERROR, channel->Close());
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    EXPECT_FALSE(connected);
 }
 
 int main(int argc, char** argv)

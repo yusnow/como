@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.158 `DatagramChannel`：一次一个数据报，各带彼此的地址（2026-11-01，同目录 5 例）
+
+socket 族第三块：**`IDatagramChannel` + coclass `CDatagramChannel`**（`Bind`/`Connect`/
+`IsConnected`/`Send`/`Receive`/`GetLocalSocketAddress`/`Close`/`IsOpen`）。真值仍是 ojluni
+的 `DatagramChannelImpl`：一次一个数据报，收的那一方要拿到**是谁发的**，发的那一方要能指定
+发给谁。
+
+**一处必须绕开的实现细节（记下来）**：桥里 `Recvfrom`/`Sendto` 的**缓冲版**只收
+**直接缓冲**（`Linux::Sendto` 走 `GetDirectBufferPointer`，堆缓冲给的指针是坏的，syscall 于是
+`EFAULT`），而这一侧的通道拿到的缓冲不一定是直接缓冲。java 的通道对堆缓冲是**拷贝一份**再发；
+这一批照做——收发都**先经过一段字节数组**，再和缓冲互相搬运（收完 `Put` 进缓冲，它的位置随之
+前进；发完 `Get` 出来，它的位置同样前进，与 java 一致）。第一版直接走缓冲版，`Send` 返回
+`E_SOCKET_EXCEPTION`，用例当场红。
+
+**五例**（`testSocketChannel` 8 → **13 例**）：环回上先发后收，且**收到的发送方地址**是一个
+真端口（不等于接收方端口）；没房间的缓冲答 0 与「没有发送方」，且**数据报还在**（下一次问
+仍拿得到）；超过房间的数据报被**截断**（10 字节进 4 字节缓冲，答 4 字节 "0123"）；五种拒绝
+（空缓冲/空地址 NPE、端口 0 的地址 IAE、已绑再绑 ISE、关闭后各问 ISE）；未绑定答「哪儿也不在」、
+绑定后答真端口、`Connect` 后 `IsConnected` 为真、关闭后为假。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut147.py`）：没房间也照收（**挂死**——
+这正是不加那条早退的后果）、发送不推进源缓冲的位置（改成逐字节绝对读）、已绑再绑不拒。
+还原基线全绿（13/13）。
+
+**顺带**：`IDatagramPacket` 在这一侧没有 coclass，本文件里给了一个只给桥用的内部实现
+（地址/端口/收到的长度），对调用方不可见——java 的 `receive` 答的是地址，不是包。
+
 ### 6.157 `ServerSocketChannel`：等待连接的那一端（2026-11-01，同目录两处，共 3 例）
 
 socket 族的第二块：**`IServerSocketChannel` + coclass `CServerSocketChannel`**。
@@ -9002,3 +9029,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（通道间传递 TransferTo/TransferFrom；testFileChannel 19 → 23 例，见 §6.155）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3740 例**（+4）；aubsan testFileChannel 23/23 零报告。java 的两问收 WritableByteChannel/ReadableByteChannel，这一棵树只有一种通道，参数改收 `IFileChannel`（契约写明这处适配）；语义照 java 的文件对文件：源/目标位置谁走谁不走、尾部部分搬运与 0、五种拒绝。变异三组红（第一组第一轮绿——测试缺「目标位置非 0」的断言，补上才红）。**工具坑记档**：改公共 .cdl 后测试目录的生成头不会自动重生成，手工跑一次 cdlc 即好；跑全套不受影响。`FileChannelTest` 能落在这 18 个方法面上的部分至此全部迁完，余下只有 socket/selector 族与异常形状类。
 **2026-11-01（阻塞式 SocketChannel：socket 族第一块；新目录 testSocketChannel 5 例，见 §6.156）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3745 例**（+1 二进制 +5 例）；aubsan testSocketChannel 5/5 零报告。地基（IoBridge 的 Socket/Bind/Connect/Read/Write/GetLocalInetSocketAddress）本来就在，缺的是通道层；这一批补 `ISocketChannel` + coclass （Connect/IsConnected/GetLocalSocketAddress/Read/Write/Close/IsOpen）。**一处按真值纠正顺序**：ojluni 的 read/write 先判缓冲为 null 再判状态，第一版反了，用例当场红。变异三组红。**老坑第四次（记档）**：某个不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里改了 CMakeLists （登记 `_como_io_CSocketChannel.cpp`），cmake 重配摘掉 ZeroMQ，一轮全套 rpc/zeromq 段 10 个二进制假红；带环境重新 `cmake .` + `make comort` 后重跑全绿。**改任何 CMakeLists 后的第一条 make，必须先在带那两个环境变量的 shell 里跑。**
 **2026-11-01（ServerSocketChannel；testSocketChannel 5 → 8 例，见 §6.157）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3748 例**（+3）；aubsan testSocketChannel 8/8 零报告。`Bind` 走「绑上并 Listen」（java 如此，第一版漏 Listen，两例红）；`Accept` 走 `Os::Accept`，把连接交给 `SocketChannel` 收编（新增内部入口 Adopt）——接回来的就是一条已连接的流式通道，能直接收发；未绑定时 `GetLocalSocketAddress` 答空。未绑就接 → ISE（NotYetBoundException）、已绑再绑 → ISE（AlreadyBoundException）。变异三组红。**工具坑第二次**：给测试目录加新接口后生成头不自动重生成，手工跑 cdlc 后还要把新的接口头显式 include 进测试（coclass 头不代为包含）。
+**2026-11-01（DatagramChannel；testSocketChannel 8 → 13 例，见 §6.158）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3753 例**（+5）；aubsan testSocketChannel 13/13 零报告。socket 族第三块落地：Bind/Connect/IsConnected/Send/Receive/GetLocalSocketAddress/Close/IsOpen。**一处必须绕开的实现细节**：桥里 Recvfrom/Sendto 的缓冲版只收直接缓冲（堆缓冲会让 syscall 拿到坏指针），收发改为先经过字节数组再与缓冲互搬（java 对堆缓冲也是拷贝），第一版直接走缓冲版时 Send 返回 E_SOCKET_EXCEPTION。IDatagramPacket 这一侧没有 coclass，用了一个只给桥用的内部实现。变异三组红（其中一组以挂死的形式被抓到——那正是漏掉「没房间早退」的后果）。

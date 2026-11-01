@@ -26,6 +26,7 @@ include_directories(
 set(SOURCES
     CFileChannel.cpp
     CSocketChannel.cpp
+    CDatagramChannel.cpp
     CServerSocketChannel.cpp
     FileChannelImpl.cpp)
 
