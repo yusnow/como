@@ -5854,6 +5854,38 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.141 stepwise 的 unmappable 三档、malfunction 与「中途断掉」：mock 地基的第三批（2026-11-01）
+
+来源：`CharsetDecoderTest` 的 `testDecodeCharBufferByteBuffer{Unmapped,Malformed,}Exception` 一族
+（12 个方法，四个形状 × `endOfInput` 真假 × 只读输入）。`testCharsetCoder` 32 → **35 例**，
+没有改实现（这批全部一次全绿）。
+
+三个用例（`AnUnmappableStepIsRefusedSkippedOrReplaced` / `ALoopThatAnswersAnErrorIsAMalfunction` /
+`AStepThatRunsOutMidwayWaitsThenAnswersMalformed`）：
+
+- **unmappable 的三档走 stepwise 入口**（既有 `MalformedInputIsRefusedSkippedOrReplaced` 走的是一次性
+  门面，malformed 那边早有、unmappable 这边一直没有——六个必备字符集的解码器把一切合法序列都解得开，
+  真字符集造不出 unmappable 的解码，只有 mock 造得出）。`RecordingDecoder` 的 `DecodeLoop` 加了
+  `mLoopMode`：`"unmap"` 在见 0x01 时**不取它**、答 `UnmappableForLength(1)`（先绝对 `Get(pos)` 看一眼、
+  再决定，驱动跳过时才正好落在它身上）；`"malfunction"` 见 0x03 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`；
+  `"lazy"` 原地答 underflow。REPORT：答 unmappable 且已写下的保住；IGNORE：跳过、只读输入缓冲上照常
+  （输入只读不写，java 也允许）；REPLACE：替换写在那一位上。
+- **`DecodeLoop` 答了错误 → `E_CODER_MALFUNCTION_ERROR`**（java 的 `CoderMalfunctionError`）。
+- **中途断掉**：UTF-8 的 `61 e0` 在 `endOfInput=false` 时答 underflow 等剩下的（`a` 已写出），
+  `endOfInput=true` 时同一个字节答 malformed。**后半段（lazy 的 mock）钉的是驱动自己的兜底**：
+  「答 underflow 但输入还剩着、又到头了 → 剩下的就是 malformed」——ICU 解码器自己会把 e0 记成
+  pending、到头时自己答 malformed，所以只有 lazy 的 mock 才走到驱动那一支（第一版变异没转红暴露了
+  这一点，补了 lazy 半段之后转红）。
+
+**一个测试自己的坑（记下，代价半轮）**：`String` **没有 `operator==`**，却有 `operator const char*` ——
+`mLoopMode == "unmap"` 编得过、实际是**指针比较恒假**，症状是两个模式都不触发（输出里 0x01 被当
+字符写了出去、malfunction 答 NOERROR）。一律用 `Equals("...")`。
+
+**变异三组**（`/home/xilong/hd8t/tmp/gb140/mut140d.py`）全部转红：unmappable 用错动作那一支
+（`action = mUnmappableCharacterAction` 改成拿 malformed 的）、malfunction 被吞（摘掉 `FAILED(ec)`
+那道，**红法是 rc=139**——result 没被写就往下解引用，正好说明那道检查不可少）、以及「到头还剩着
+不算 malformed」（lazy 半段抓到）。还原基线全绿（35/35）。
+
 ### 6.140 两个构造器的参数检查，与一处「问合法性时空指针」的缺陷（B174，2026-11-01）
 
 来源：`CharsetDecoderTest.testCharsetDecoder` 与 `CharsetEncoderTest.testCharsetEncoderCharsetfloatfloat(byteArray)`
@@ -8427,3 +8459,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 
 **2026-11-01（`testImpl*` 一族：钩子钉住，`testCharsetCoder` 28 → 30 例，见 §6.139）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3681 例**（+2 即新例）。变异五组全部转红、还原基线全绿。**中间有一次全套假红要记档**：改了 `libcore/inc/como/io/CMakeLists.txt`（部署三个头）之后，在**没带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell** 里跑了 `make testCharsetCoder`，cmake 重新配置时把 ZeroMQ 从构建里摘掉，comort.so 丢了 `CzmqProxy`，那一轮全套 rpc/zeromq 段 10 个二进制全红（症状：`testRPCZmqSrv did not come up` + `undefined symbol: CzmqProxy`，构建目标数 245 → 231）。带环境重新 `cmake .` + `make comort` 后重跑全绿。**改了任何 CMakeLists 之后的手工 make，一律先 export 那两个环境变量**（老坑第三次踩到）。
 **2026-11-01（构造器参数检查与 B174，`testCharsetCoder` 30 → 32 例，见 §6.140）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3683 例**（+2 即新例）。修掉 B174（null charset 的编码器构造段错误 + ReplaceWith 丢回答的逗号写法）；变异四组红、一组等价（编码器上限：ReplaceWith 的 len>max 那层兜住，「底下还有一层」第五次）。同族 testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
+**2026-11-01（stepwise 的 unmappable 三档、malfunction 与中途断掉，`testCharsetCoder` 32 → 35 例，见 §6.141）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3686 例**（+3 即新例）。没有改实现；变异三组全部转红（一组先绿后补 lazy 半段才红，教训记在 §6.141）。测试自己的坑：String 没有 operator==，隐式转 const char* 后是指针比较恒假，一律用 Equals。

@@ -1332,6 +1332,12 @@ public:
 
     std::string mLog;
 
+    /** How the loop answers: "" is one byte to one char; "unmap" answers
+     * unmappable for the byte 0x01 without taking it; "malfunction" answers
+     * an error for the byte 0x03; "lazy" answers underflow with the input
+     * untouched. */
+    String mLoopMode;
+
     void ImplReplaceWith(
         /* [in] */ const String& newReplacement) override
     {
@@ -1371,6 +1377,10 @@ public:
         /* [out] */ AutoPtr<ICoderResult>& result) override
     {
         mLog += endOfInput ? "l1;" : "l0;";
+        if (mLoopMode.Equals("lazy")) {
+            result = CoderResult::GetUNDERFLOW();
+            return NOERROR;
+        }
         Boolean has = false;
         while ((IBuffer::Probe(bb)->HasRemaining(has), has)) {
             Boolean room = true;
@@ -1378,7 +1388,19 @@ public:
                 result = CoderResult::GetOVERFLOW();
                 return NOERROR;
             }
+            // The next byte is looked at before it is taken, so that an
+            // answer that is about it leaves it for the driver to skip.
+            Integer pos = 0;
+            IBuffer::Probe(bb)->GetPosition(pos);
             Byte b = 0;
+            FAIL_RETURN(bb->Get(pos, b));
+            if (mLoopMode.Equals("unmap") && (Byte)0x01 == b) {
+                result = CoderResult::UnmappableForLength(1);
+                return NOERROR;
+            }
+            if (mLoopMode.Equals("malfunction") && (Byte)0x03 == b) {
+                return E_ILLEGAL_ARGUMENT_EXCEPTION;
+            }
             FAIL_RETURN(bb->Get(b));
             FAIL_RETURN(cb->Put((Char)(unsigned char)b));
         }
@@ -1617,6 +1639,123 @@ TEST(CharsetEncoderTest, WhatAnEncoderRefusesToBeBuiltWith)
     {
         AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
         EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Constructor(nullptr, 1.0f, 3.0f));
+    }
+}
+
+// The testDecodeCharBufferByteBuffer* family of CharsetDecoderTest: an
+// unmappable step, a loop that answers an error, an input that runs out
+// midway, and an input buffer that refuses to be written to.
+TEST(CharsetDecoderTest, AnUnmappableStepIsRefusedSkippedOrReplaced)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+
+    // REPORT: the step answers unmappable and keeps what it had written.
+    {
+        AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, decoder->Constructor(cs));
+        decoder->mLoopMode = "unmap";
+        ASSERT_EQ(NOERROR, decoder->OnUnmappableCharacter(CodingErrorAction::GetREPORT()));
+        AutoPtr<IByteBuffer> in = BytesOfHex("610162");
+        AutoPtr<ICharBuffer> out = CharsOf(8);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, cr));
+        Boolean unmappable = false;
+        ASSERT_EQ(NOERROR, cr->IsUnmappable(unmappable));
+        EXPECT_TRUE(unmappable);
+        EXPECT_STREQ("a", WrittenIn(out).string());
+    }
+    // IGNORE, from an input buffer that is read-only: the byte is skipped,
+    // the rest is written, and nothing ever writes into the input.
+    {
+        AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, decoder->Constructor(cs));
+        decoder->mLoopMode = "unmap";
+        ASSERT_EQ(NOERROR, decoder->OnUnmappableCharacter(CodingErrorAction::GetIGNORE()));
+        AutoPtr<IByteBuffer> writable = BytesOfHex("610162");
+        AutoPtr<IByteBuffer> in;
+        ASSERT_EQ(NOERROR, writable->AsReadOnlyBuffer(in));
+        Boolean readOnly = false;
+        ASSERT_EQ(NOERROR, IBuffer::Probe(in)->IsReadOnly(readOnly));
+        EXPECT_TRUE(readOnly);
+        AutoPtr<ICharBuffer> out = CharsOf(8);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, cr));
+        Boolean underflow = false;
+        ASSERT_EQ(NOERROR, cr->IsUnderflow(underflow));
+        EXPECT_TRUE(underflow);
+        EXPECT_STREQ("ab", WrittenIn(out).string());
+    }
+    // REPLACE: the replacement is written where the byte was.
+    {
+        AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, decoder->Constructor(cs));
+        decoder->mLoopMode = "unmap";
+        ASSERT_EQ(NOERROR, decoder->ReplaceWith("%"));
+        ASSERT_EQ(NOERROR, decoder->OnUnmappableCharacter(CodingErrorAction::GetREPLACE()));
+        AutoPtr<IByteBuffer> in = BytesOfHex("610162");
+        AutoPtr<ICharBuffer> out = CharsOf(8);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, cr));
+        Boolean underflow = false;
+        ASSERT_EQ(NOERROR, cr->IsUnderflow(underflow));
+        EXPECT_TRUE(underflow);
+        EXPECT_STREQ("a%b", WrittenIn(out).string());
+    }
+}
+
+TEST(CharsetDecoderTest, ALoopThatAnswersAnErrorIsAMalfunction)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+    AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+    ASSERT_EQ(NOERROR, decoder->Constructor(cs));
+    decoder->mLoopMode = "malfunction";
+    AutoPtr<IByteBuffer> in = BytesOfHex("610362");
+    AutoPtr<ICharBuffer> out = CharsOf(8);
+    AutoPtr<ICoderResult> cr;
+    EXPECT_EQ(como::io::E_CODER_MALFUNCTION_ERROR, decoder->Decode(in, out, true, cr));
+}
+
+TEST(CharsetDecoderTest, AStepThatRunsOutMidwayWaitsThenAnswersMalformed)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+    ASSERT_EQ(NOERROR, decoder->OnMalformedInput(CodingErrorAction::GetREPORT()));
+    // "a" and then the first byte of a three byte character that never comes.
+    AutoPtr<IByteBuffer> in = BytesOfHex("61e0");
+    AutoPtr<ICharBuffer> out = CharsOf(8);
+    AutoPtr<ICoderResult> cr;
+    // In the middle of the input the answer is to wait for the rest.
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, false, cr));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, cr->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_STREQ("a", WrittenIn(out).string());
+    // At the end of the input the same byte is malformed.
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, cr));
+    Boolean malformed = false;
+    ASSERT_EQ(NOERROR, cr->IsMalformed(malformed));
+    EXPECT_TRUE(malformed);
+    // A loop that answers underflow with bytes still left is told so at the
+    // end: what it left behind is malformed. That judgment is the driver's
+    // own, not the ICU one above.
+    {
+        AutoPtr<ICharset> cs;
+        ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+        AutoPtr<RecordingDecoder> lazy = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, lazy->Constructor(cs));
+        lazy->mLoopMode = "lazy";
+        AutoPtr<IByteBuffer> lazyIn = BytesOfHex("e0");
+        AutoPtr<ICharBuffer> lazyOut = CharsOf(8);
+        AutoPtr<ICoderResult> lazyCr;
+        ASSERT_EQ(NOERROR, lazy->Decode(lazyIn, lazyOut, true, lazyCr));
+        Boolean lazyMalformed = false;
+        ASSERT_EQ(NOERROR, lazyCr->IsMalformed(lazyMalformed));
+        EXPECT_TRUE(lazyMalformed);
+        Integer len = 0;
+        ASSERT_EQ(NOERROR, lazyCr->GetLength(len));
+        EXPECT_EQ(1, len);
     }
 }
 
