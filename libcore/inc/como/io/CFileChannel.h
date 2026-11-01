@@ -82,6 +82,18 @@ public:
         /* [in] */ Boolean shared,
         /* [out] */ AutoPtr<IFileLock>& lock) override;
 
+    ECode TransferTo(
+        /* [in] */ Long position,
+        /* [in] */ Long count,
+        /* [in] */ IFileChannel* target,
+        /* [out] */ Long& transferred) override;
+
+    ECode TransferFrom(
+        /* [in] */ IFileChannel* source,
+        /* [in] */ Long position,
+        /* [in] */ Long count,
+        /* [out] */ Long& transferred) override;
+
     ECode Read(
         /* [in] */ IByteBuffer* dst,
         /* [out] */ Integer& bytesRead) override;

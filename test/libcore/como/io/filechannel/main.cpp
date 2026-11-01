@@ -785,3 +785,132 @@ TEST(FileChannelTest, WhatIsNotALockIsRefusedAndClosingLetsGoOfIt)
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(0, 4, false, none));
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(none));
 }
+
+//-------------------------------------------------------------------------
+// test_transferTo* / test_transferFrom* of harmony's FileChannelTest. This
+// tree has one kind of channel, so what a run is handed to is a channel over
+// another file; the place of the channel a run comes from moves, the place of
+// the one it goes to is the one asked (docs §6.155).
+//-------------------------------------------------------------------------
+
+TEST(FileChannelTest, ARunIsWrittenToAnotherFileAtItsPlace)
+{
+    AFile from, to;
+    ASSERT_TRUE(from.Make());
+    ASSERT_TRUE(to.Make());
+    AutoPtr<IFileChannel> source = AChannelOver(from, true, true, false);
+    AutoPtr<IFileChannel> target = AChannelOver(to, true, true, false);
+    ASSERT_TRUE(source != nullptr);
+    ASSERT_TRUE(target != nullptr);
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, source->Write(ABufferOf("hello").Get(), n));
+
+    Long moved = -1;
+    ASSERT_EQ(NOERROR, source->TransferTo(0, 5, target.Get(), moved));
+    EXPECT_EQ(5, moved);
+    // This channel's place does not move; the target's does, by what went in.
+    Long pos = -1;
+    ASSERT_EQ(NOERROR, source->GetPosition(pos));
+    EXPECT_EQ(5, pos);
+    ASSERT_EQ(NOERROR, target->GetPosition(pos));
+    EXPECT_EQ(5, pos);
+    EXPECT_STREQ("hello", to.WhatTheDiskHolds().c_str());
+
+    // What is written goes in at the target's own place, wherever that
+    // stands: from place 1, two bytes of "he" land over "el".
+    ASSERT_EQ(NOERROR, target->SetPosition(1));
+    ASSERT_EQ(NOERROR, source->TransferTo(0, 2, target.Get(), moved));
+    EXPECT_EQ(2, moved);
+    ASSERT_EQ(NOERROR, target->GetPosition(pos));
+    EXPECT_EQ(3, pos);
+    EXPECT_STREQ("hhelo", to.WhatTheDiskHolds().c_str());
+
+    // Reading past the end moves only what there is, and nothing at all is
+    // answered as 0.
+    ASSERT_EQ(NOERROR, source->TransferTo(3, 10, target.Get(), moved));
+    EXPECT_EQ(2, moved);
+    ASSERT_EQ(NOERROR, source->TransferTo(9, 4, target.Get(), moved));
+    EXPECT_EQ(0, moved);
+}
+
+TEST(FileChannelTest, ARunIsReadFromAnotherFileAtItsPlace)
+{
+    AFile from, to;
+    ASSERT_TRUE(from.Make());
+    ASSERT_TRUE(to.Make());
+    ASSERT_EQ(5, write(from.mFd, "abcde", 5));
+    ASSERT_EQ(0, (long)lseek(from.mFd, 0, SEEK_SET));
+    AutoPtr<IFileChannel> source = AChannelOver(from, true, false, false);
+    AutoPtr<IFileChannel> target = AChannelOver(to, true, true, false);
+    ASSERT_TRUE(source != nullptr);
+    ASSERT_TRUE(target != nullptr);
+
+    // What comes out begins where the source channel's place stands, which is
+    // what java's transferFrom does with a channel over a file.
+    ASSERT_EQ(NOERROR, source->SetPosition(2));
+    Long moved = -1;
+    ASSERT_EQ(NOERROR, target->TransferFrom(source.Get(), 0, 3, moved));
+    EXPECT_EQ(3, moved);
+    EXPECT_STREQ("cde", to.WhatTheDiskHolds().c_str());
+    // The source's place moved by what came out; the target's did not.
+    Long pos = -1;
+    ASSERT_EQ(NOERROR, source->GetPosition(pos));
+    EXPECT_EQ(5, pos);
+    ASSERT_EQ(NOERROR, target->GetPosition(pos));
+    EXPECT_EQ(0, pos);
+}
+
+TEST(FileChannelTest, WhatCannotBeTransferredIsRefused)
+{
+    AFile from, to;
+    ASSERT_TRUE(from.Make());
+    ASSERT_TRUE(to.Make());
+    AutoPtr<IFileChannel> source = AChannelOver(from, true, true, false);
+    AutoPtr<IFileChannel> target = AChannelOver(to, true, true, false);
+    ASSERT_TRUE(source != nullptr);
+    ASSERT_TRUE(target != nullptr);
+    Long moved = -1;
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, source->TransferTo(0, 1, nullptr, moved));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, target->TransferFrom(nullptr, 0, 1, moved));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, source->TransferTo(-1, 1, target.Get(), moved));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, source->TransferTo(0, -1, target.Get(), moved));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, target->TransferFrom(source.Get(), -1, 1, moved));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, target->TransferFrom(source.Get(), 0, -1, moved));
+
+    // A channel that may not read cannot give a run, and one that may not
+    // write cannot take it (java's NonReadable/NonWritableChannel).
+    AutoPtr<IFileChannel> wo = AChannelOver(from, false, true, false);
+    ASSERT_TRUE(wo != nullptr);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, wo->TransferTo(0, 1, target.Get(), moved));
+    AutoPtr<IFileChannel> ro = AChannelOver(to, true, false, false);
+    ASSERT_TRUE(ro != nullptr);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, ro->TransferFrom(source.Get(), 0, 1, moved));
+
+    // A channel that is closed on either side is refused.
+    ASSERT_EQ(NOERROR, target->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, source->TransferTo(0, 1, target.Get(), moved));
+    AutoPtr<IFileChannel> other = AChannelOver(to, true, true, false);
+    ASSERT_TRUE(other != nullptr);
+    ASSERT_EQ(NOERROR, source->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, other->TransferFrom(source.Get(), 0, 1, moved));
+}
+
+TEST(FileChannelTest, ACountOfNothingMovesNothing)
+{
+    AFile from, to;
+    ASSERT_TRUE(from.Make());
+    ASSERT_TRUE(to.Make());
+    ASSERT_EQ(3, write(from.mFd, "abc", 3));
+    ASSERT_EQ(0, (long)lseek(from.mFd, 0, SEEK_SET));
+    AutoPtr<IFileChannel> source = AChannelOver(from, true, true, false);
+    AutoPtr<IFileChannel> target = AChannelOver(to, true, true, false);
+    ASSERT_TRUE(source != nullptr);
+    ASSERT_TRUE(target != nullptr);
+    Long moved = -1;
+    ASSERT_EQ(NOERROR, source->TransferTo(0, 0, target.Get(), moved));
+    EXPECT_EQ(0, moved);
+    ASSERT_EQ(NOERROR, target->TransferFrom(source.Get(), 0, 0, moved));
+    EXPECT_EQ(0, moved);
+    EXPECT_STREQ("", to.WhatTheDiskHolds().c_str());
+}

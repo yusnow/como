@@ -24,6 +24,7 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <cerrno>
+#include <algorithm>
 #include <mutex>
 #include <vector>
 #include <sys/stat.h>
@@ -315,6 +316,114 @@ ECode FileChannel::IsOpen(
     /* [out] */ Boolean& open)
 {
     open = mOpen;
+    return NOERROR;
+}
+
+ECode FileChannel::TransferTo(
+    /* [in] */ Long position,
+    /* [in] */ Long count,
+    /* [in] */ IFileChannel* target,
+    /* [out] */ Long& transferred)
+{
+    transferred = 0;
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckReadable());
+    if (nullptr == target) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (position < 0 || count < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    Integer number = TheNumber();
+    // What a run is handed to is a channel of this same kind - this tree has
+    // one kind of channel, and the contract says so - which is the check
+    // java does with instanceof before casting to FileChannelImpl.
+    FileChannel* other = static_cast<FileChannel*>(target);
+    if (nullptr == other || !other->mOpen) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    if (!other->mWritable) {
+        // java's NonWritableChannelException on the channel handed a run.
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+    Long at = other->mPosition;
+    Integer room = 64 * 1024;
+    Array<Byte> run(room);
+    while (transferred < count) {
+        Integer want = (Integer)std::min((Long)room, count - transferred);
+        ssize_t got = pread(number, &run[0], (size_t)want, (off_t)(position + transferred));
+        if (got < 0) {
+            return E_IO_EXCEPTION;
+        }
+        if (0 == got) {
+            // Nothing left to read: what was moved is what there was.
+            break;
+        }
+        ssize_t put = pwrite(other->TheNumber(), &run[0], (size_t)got, (off_t)(at + transferred));
+        if (put < 0) {
+            return E_IO_EXCEPTION;
+        }
+        transferred += put;
+        if (put < got) {
+            break;
+        }
+    }
+    if (transferred > 0) {
+        other->mPosition = at + transferred;
+    }
+    return NOERROR;
+}
+
+ECode FileChannel::TransferFrom(
+    /* [in] */ IFileChannel* source,
+    /* [in] */ Long position,
+    /* [in] */ Long count,
+    /* [out] */ Long& transferred)
+{
+    transferred = 0;
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckWritable());
+    if (nullptr == source) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (position < 0 || count < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    Integer number = TheNumber();
+    FileChannel* other = static_cast<FileChannel*>(source);
+    if (nullptr == other || !other->mOpen) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    if (!other->mReadable) {
+        // java's NonReadableChannelException on the channel a run comes from.
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+    Long from = other->mPosition;
+    Integer room = 64 * 1024;
+    Array<Byte> run(room);
+    while (transferred < count) {
+        Integer want = (Integer)std::min((Long)room, count - transferred);
+        ssize_t got = pread(other->TheNumber(), &run[0], (size_t)want, (off_t)(from + transferred));
+        if (got < 0) {
+            return E_IO_EXCEPTION;
+        }
+        if (0 == got) {
+            break;
+        }
+        ssize_t put = pwrite(number, &run[0], (size_t)got, (off_t)(position + transferred));
+        if (put < 0) {
+            return E_IO_EXCEPTION;
+        }
+        transferred += put;
+        if (put < got) {
+            break;
+        }
+    }
+    if (transferred > 0) {
+        // What came out of the source moved its place, the way java's
+        // transferFrom moves the place of the channel it reads from.
+        other->mPosition = from + transferred;
+    }
     return NOERROR;
 }
 

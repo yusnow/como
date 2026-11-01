@@ -36,7 +36,7 @@ interface IFileLock;
  * buffer today, the way IByteBuffer answers it.
  */
 [
-    version(0.5.0)
+    version(0.6.0)
 ]
 interface IFileChannel
 {
@@ -262,6 +262,50 @@ interface IFileChannel
         [in] Long size,
         [in] Boolean shared,
         [out] IFileLock&& lock);
+
+    /**
+     * Writes the run of this file that begins at the position given into the
+     * channel given, up to the number of bytes asked for, the counterpart of
+     * java's FileChannel.transferTo with a channel over another file for its
+     * target - this tree has no other kind of channel to hand a run to. What
+     * is written goes in at the target channel's own place, which moves by
+     * what went in; this channel's place does not move. Reading past the end
+     * of this file moves as much as there is, and nothing at all is answered
+     * as 0.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the target is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when either channel is closed,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the position or the count is
+     * negative, E_UNSUPPORTED_OPERATION_EXCEPTION when this channel may not
+     * read or the target may not write, and E_IO_EXCEPTION when the system
+     * refuses.
+     */
+    TransferTo(
+        [in] Long position,
+        [in] Long count,
+        [in] IFileChannel* target,
+        [out] Long& transferred);
+
+    /**
+     * Writes into the run of this file that begins at the position given,
+     * from the channel given, up to the number of bytes asked for, the
+     * counterpart of java's FileChannel.transferFrom with a channel over
+     * another file for its source. What is read comes out of the source
+     * channel's own place, which moves by what came out; this channel's place
+     * does not move.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the source is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when either channel is closed,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the position or the count is
+     * negative, E_UNSUPPORTED_OPERATION_EXCEPTION when this channel may not
+     * write or the source may not read, and E_IO_EXCEPTION when the system
+     * refuses.
+     */
+    TransferFrom(
+        [in] IFileChannel* source,
+        [in] Long position,
+        [in] Long count,
+        [out] Long& transferred);
 }
 
 }
