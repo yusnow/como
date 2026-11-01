@@ -71,6 +71,10 @@ public:
         /* [in] */ IByteBuffer* src,
         /* [out] */ Integer& bytesWritten) override;
 
+    ECode ShutdownInput() override;
+
+    ECode ShutdownOutput() override;
+
     ECode Close() override;
 
     ECode IsOpen(
@@ -84,6 +88,8 @@ private:
     AutoPtr<IFileDescriptor> mFd;
     Boolean mOpen = true;
     Boolean mConnected = false;
+    Boolean mInputShut = false;
+    Boolean mOutputShut = false;
 };
 
 Coclass(CSocketChannel), public SocketChannel {

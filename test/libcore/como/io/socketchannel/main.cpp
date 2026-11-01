@@ -904,6 +904,105 @@ TEST(PipeTest, WhatCannotBeAskedIsRefused)
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, sink->Write(some.Get(), n));
 }
 
+
+//-------------------------------------------------------------------------
+// test_shutdownInput / test_shutdownOutput of harmony's SocketChannelTest:
+// one half of the socket is let go of while the other carries on.
+//-------------------------------------------------------------------------
+
+TEST(SocketChannelTest, WhatIsShutStaysShutWhileTheOtherHalfCarriesOn)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    // The writing half is let go of: the other end is told that nothing more
+    // is coming, once what was written has been taken.
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, channel->Write(ABufferOf("bye").Get(), n));
+    EXPECT_EQ(3, n);
+    ASSERT_EQ(NOERROR, channel->ShutdownOutput());
+    char room[8] = {0};
+    ASSERT_EQ(3, (int)read(peer, room, sizeof(room)));
+    EXPECT_STREQ("bye", room);
+    EXPECT_EQ(0, (int)read(peer, room, sizeof(room)));
+
+    // And a socket whose writing half is gone takes no more writes, while its
+    // reading half still works.
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Write(ABufferOf("more").Get(), n));
+    ASSERT_EQ(3, (int)write(peer, "hey", 3));
+    AutoPtr<IByteBuffer> atChannel = RoomFor(8);
+    ASSERT_TRUE(atChannel != nullptr);
+    ASSERT_EQ(NOERROR, channel->Read(atChannel.Get(), n));
+    EXPECT_EQ(3, n);
+    EXPECT_STREQ("hey", WrittenIn(atChannel).c_str());
+
+    // Shutting the same half twice has no effect.
+    EXPECT_EQ(NOERROR, channel->ShutdownOutput());
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, AChannelThatShutItsReadingHalfReadsNothingMore)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    ASSERT_EQ(NOERROR, channel->ShutdownInput());
+    AutoPtr<IByteBuffer> atChannel = RoomFor(8);
+    ASSERT_TRUE(atChannel != nullptr);
+    Integer n = 0;
+    // Nothing more is coming to us: java answers -1 for a socket whose input
+    // has been shut down.
+    ASSERT_EQ(NOERROR, channel->Read(atChannel.Get(), n));
+    EXPECT_EQ(-1, n);
+
+    // The writing half still carries.
+    ASSERT_EQ(NOERROR, channel->Write(ABufferOf("on").Get(), n));
+    EXPECT_EQ(2, n);
+    char room[8] = {0};
+    ASSERT_EQ(2, (int)read(peer, room, sizeof(room)));
+    EXPECT_STREQ("on", room);
+
+    ASSERT_EQ(NOERROR, channel->ShutdownInput());
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, WhatCannotBeShutIsRefused)
+{
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    // A socket that stands nowhere has no half to let go of.
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->ShutdownInput());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->ShutdownOutput());
+
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+    ASSERT_EQ(NOERROR, channel->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->ShutdownInput());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->ShutdownOutput());
+    close(peer);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -36,7 +36,7 @@ namespace channels {
  * here waits when the socket waits, which is java's blocking kind.
  */
 [
-    version(0.1.0)
+    version(0.2.0)
 ]
 interface ISocketChannel
 {
@@ -97,6 +97,29 @@ interface ISocketChannel
     Write(
         [in] como::io::IByteBuffer* src,
         [out] Integer& bytesWritten);
+
+    /**
+     * Shuts down the reading half of this channel's socket without closing
+     * the channel, the way java's shutdownInput does: nothing more comes out
+     * of it here (a read afterwards answers -1, the other end having nothing
+     * more to say to us), while writing carries on.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not
+     * connected, and E_IO_EXCEPTION when the system refuses.
+     */
+    ShutdownInput();
+
+    /**
+     * Shuts down the writing half of this channel's socket without closing
+     * the channel, the way java's shutdownOutput does: the other end is told
+     * that nothing more is coming (it reads -1 once what was written is
+     * taken), while reading carries on; a write afterwards is refused with
+     * E_ILLEGAL_STATE_EXCEPTION, as java answers a closed channel.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not
+     * connected, and E_IO_EXCEPTION when the system refuses.
+     */
+    ShutdownOutput();
 
     /**
      * Closes the channel and the socket it holds. Calling it a second time

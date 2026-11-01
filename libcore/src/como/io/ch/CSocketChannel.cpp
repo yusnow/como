@@ -18,8 +18,10 @@
 #include "como.io.IBuffer.h"
 #include "como.net.IInetAddress.h"
 #include "libcore/io/IoBridge.h"
+#include "libcore/io/Libcore.h"
 
 using libcore::io::IoBridge;
+using libcore::io::Libcore;
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -125,6 +127,30 @@ ECode SocketChannel::GetLocalSocketAddress(
     return NOERROR;
 }
 
+ECode SocketChannel::ShutdownInput()
+{
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckConnected());
+    if (mInputShut) {
+        return NOERROR;
+    }
+    FAIL_RETURN(Libcore::GetOs()->Shutdown(mFd, SHUT_RD));
+    mInputShut = true;
+    return NOERROR;
+}
+
+ECode SocketChannel::ShutdownOutput()
+{
+    FAIL_RETURN(CheckOpen());
+    FAIL_RETURN(CheckConnected());
+    if (mOutputShut) {
+        return NOERROR;
+    }
+    FAIL_RETURN(Libcore::GetOs()->Shutdown(mFd, SHUT_WR));
+    mOutputShut = true;
+    return NOERROR;
+}
+
 ECode SocketChannel::Read(
     /* [in] */ IByteBuffer* dst,
     /* [out] */ Integer& bytesRead)
@@ -137,6 +163,12 @@ ECode SocketChannel::Read(
     }
     FAIL_RETURN(CheckOpen());
     FAIL_RETURN(CheckConnected());
+    if (mInputShut) {
+        // Nothing more is coming to us: java answers -1 for a socket whose
+        // input has been shut down.
+        bytesRead = -1;
+        return NOERROR;
+    }
     Integer room = 0;
     FAIL_RETURN(IBuffer::Probe(dst)->Remaining(room));
     if (0 == room) {
@@ -166,6 +198,11 @@ ECode SocketChannel::Write(
     }
     FAIL_RETURN(CheckOpen());
     FAIL_RETURN(CheckConnected());
+    if (mOutputShut) {
+        // A socket whose output has been shut down takes no more writes, which
+        // is what java answers a closed channel for.
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
     Integer left = 0;
     FAIL_RETURN(IBuffer::Probe(src)->Remaining(left));
     if (0 == left) {
