@@ -8105,7 +8105,7 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
    Java 该抛 NPE，而 COMO 自己的 `BigInteger::CompareTo`、`File::CompareTo`、
    `URI::CompareTo` 早就答 `E_NULL_POINTER_EXCEPTION` —— 「自己人不一致」这次
    是照着同族已有的答案改的。
-2. **（2026-10-25 重新量过，位置更准）`StringBuilder` 里的 NUL 字符出不来**：
+2. ~~**（2026-10-25 重新量过，位置更准）`StringBuilder` 里的 NUL 字符出不来**~~ —— **2026-11-01 复核：整条链已于 2026-10-25 当晚修完，这一条结案**（下面几段是当时的逐步测量，留作历史）：
    `java/lang/StringBuilder.java` 说得很明白：一个 builder 被要求比已经放进去的文字长，
    多出来的每一个字符都填成 U+0000，并且 `charAt(i)` 要答得出来。COMO 也确实把那些
    字节写了进去（本轮 `GetCharAt` 已经能答 U+0000 了），但更深的一层办不到 ——
@@ -8132,11 +8132,19 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
    `testCString` 的 `ATextThatHoldsANulIsTakenWholeFromAStdString`（8 → 9 例），
    变异两组（截断到第一个 NUL、不记字符数）都红（`/home/xilong/hd8t/tmp/mut81.py`）。
 
-   真要整条链支持内嵌 NUL，得同时改：这个构造器（照 `byteSize` 原样取）、
-   `GetLength()` 里那条不计数时的 `while (('\0' != *p) && ...)`、以及
-   `GetChar`/`Substring`/`IndexOf`/`Equals`/`GetHashCode` 这些同样以 NUL 当结尾的走法，
-   再加上 `AbstractStringBuilder` 那十处 `&& *p`。**只改构造器不行**：会造出一个
-   「`GetLength()` 说 6、`GetChar(5)` 却走不到」的自相矛盾的 String，比现在更糟。
+   **2026-11-01 结案：那一晚后来把整条链改完了，只是这一条没来得及改成「已修」。**
+   实测复核（`testCString` 21/21、`testStringBuilder` 29/29，本轮重跑）：`GetLength`/
+   `GetUTF16Length` 都按 `p < end` 走（`end = mString + GetByteLength()`）、`GetByteLength`
+   就是「缓冲大小 − 1」、`IsEmpty` 是「首字节是 NUL **且** 一个字节也没有」、`GetChar` 两条
+   走法都按 `p < end`、`HashCode`/`Compare`/`Equals`/`IndexOf`/`LastIndexOf` 按两边各自的
+   字节数走、`Substring`/`ToUpper`/`Replace` 走 `FromBytes`；`CStringBuilder::ToString` 也已经是
+   `String::FromBytes(mValue, mByteCount)`。**钉住它的用例**（都在仓库里）：`testCString` 的
+   `ATextThatHoldsANulIsTakenWholeFromAStdString`（构造与长度、**以 NUL 开头**的边界、GetChar）、
+   `ATextWithANulInItIsATextLikeAnyOther`（GetChar/Substring/IndexOf/LastIndexOf/StartsWith/
+   EndsWith/Equals/GetHashCode/Compare/ToUpperCase/Replace 跨 NUL）、
+   `ATextHandedToASearchIsReadByWhatItHolds`（针里带 NUL），以及 `testStringBuilder` 的
+   `SetLength` 那一例（builder 长出来的 NUL 在 ToString 里仍是第 6 个字符）。
+   相关提交：`0b67d2a1`（std::string 构造）、`df5c9793`、`e6f224c4`、`2b7f410d`（2026-10-25）。
 
 2. ~~**`LinkedList` 与 `Vector` 的边界检查往 stderr 写 ERROR**~~ —— **2026-10-25 已改**。
    `LinkedList::CheckElementIndex`/`CheckPositionIndex`（各一条，连带 `OutOfBoundsMsg`
@@ -8636,3 +8644,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3696 例**，零 sanitizer 报告；testCharsetCoder 37/37、testMappedByteBuffer 3/3、testNumberFormat 5、testCurrency 5、testSecureRandom 0 例（设计如此，六条 GTEST_SKIP）。**第一轮 aubsan 只收集到236 个二进制**（漏了五个新目录的）——收集时 cmake 还拿着旧状态，重跑自愈；以后在 aubsan 树上首跑出现「新目录没进套件」，先重跑一遍再查。
 **2026-11-01（通道侧补读写：IFileChannel 从 1 个方法长到 10 个，新目录 testFileChannel 6 例，见 §6.144）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3697 例**（+1 二进制 +6 例）；aubsan testFileChannel 6/6 零报告；新加 coclass 后 testLlmDevice 16/16。变异六组全部转红、还原基线全绿。真值为 JDK 17 探针（FC140/FC140b），十二问逐条对上（EOF 答 -1、无空间答 0、定位读写不动位置、truncate 夹位置、append 写末尾、关闭后 ISE、只读/只写 UOE）。
 **2026-11-01（SecureRandom 的 supplier 层，§8.0-1 结案，testSecureRandom 0 → 9 例，见 §6.145）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3706 例**（六条一直 GTEST_SKIP 的契约转硬断言、加三条，+9）；aubsan testSecureRandom 9/9 零报告。**fuzz 当场抓到 B175**（GenerateSeed(INT_MAX) 分配 2 GB 卡死 → 16 MiB 上限答 E_OUT_OF_MEMORY_ERROR），testBugHuntLibcoreArgs 6120 调用 0 FAULT；**aubsan 又抓到一处新代码自己的栈越界**（构造里 32 字节缓冲写 20 字节摘要，改 40 字节）。变异四组全部转红。
+**2026-11-01（§8.2 结案：String 的内嵌 NUL 已在 2026-10-25 当晚修完，本轮复核）**：纯文档。`testCString` 21/21、`testStringBuilder` 29/29 重跑确认；清单里「仍有的两处边界」（首字节 NUL、GetChar 停在 NUL）实测都已不存在 —— 十处判定按 `p < end`、`IsEmpty` 是「首字节 NUL 且零字节」，`GetChar`/`Substring`/`IndexOf`/`Equals`/`HashCode`/`Replace` 全按字节数走；钉住它的三个 `testCString` 用例与 builder 的 `SetLength` 用例都列进了 §8.2。
