@@ -14,7 +14,11 @@
 // limitations under the License.
 //=========================================================================
 
+#include "como/io/CFileChannel.h"
 #include "como/io/ch/FileChannelImpl.h"
+
+using como::io::CFileChannel;
+using como::io::channels::IID_IFileChannel;
 
 namespace como {
 namespace io {
@@ -27,7 +31,7 @@ AutoPtr<IFileChannel> FileChannelImpl::Open(
     /* [in] */ Boolean writable,
     /* [in] */ IInterface* parent)
 {
-    return nullptr;
+    return Open(fd, path, readable, writable, false, parent);
 }
 
 AutoPtr<IFileChannel> FileChannelImpl::Open(
@@ -38,7 +42,13 @@ AutoPtr<IFileChannel> FileChannelImpl::Open(
     /* [in] */ Boolean append,
     /* [in] */ IInterface* parent)
 {
-    return nullptr;
+    if (nullptr == fd) {
+        return nullptr;
+    }
+    AutoPtr<IFileChannel> channel;
+    CFileChannel::New(fd, readable, writable, append,
+                      IID_IFileChannel, (IInterface**)&channel);
+    return channel;
 }
 
 }  // namespace ch

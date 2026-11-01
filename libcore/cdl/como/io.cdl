@@ -75,6 +75,7 @@ interface como::core::IAppendable;
 interface como::core::IAutoCloseable;
 interface como::core::IComparable;
 interface como::io::channels::IDirectBuffer;
+interface como::io::channels::IFileChannel;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;
@@ -496,6 +497,38 @@ coclass CDirectByteBuffer
     interface IByteBuffer;
     interface IBuffer;
     interface IComparable;
+}
+
+/**
+ * A channel over a file that is already open, the counterpart of the
+ * channel java's streams answer from getChannel, see libcore/luni
+ * java/nio/channels/FileChannel.java and java/io/FileInputStream.java.
+ * The channel holds the descriptor it is given, keeps its own position
+ * over the file and moves it by what goes over, so that two channels
+ * over one descriptor do not walk over each other's place.
+ *
+ * The object is reached through IFileChannel.
+ */
+[
+    version(0.2.0)
+]
+coclass CFileChannel
+{
+    /**
+     * Creates a channel over fd, which is held by the channel. readable
+     * and writable say what may be asked of it, and append puts its
+     * writing at the end of the file every time, whatever its position
+     * says. The position starts where the descriptor itself stands.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when fd is not there.
+     */
+    Constructor(
+        [in] IFileDescriptor* fd,
+        [in] Boolean readable,
+        [in] Boolean writable,
+        [in] Boolean append);
+
+    interface IFileChannel;
 }
 
 /**

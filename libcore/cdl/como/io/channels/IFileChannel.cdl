@@ -23,14 +23,16 @@ namespace channels {
  * java.nio.channels.FileChannel, see libcore/luni
  * java/nio/channels/FileChannel.java.
  *
- * Only the closing of the channel is declared so far: the reading and
- * writing calls of java.nio.channels.FileChannel take and answer an
- * IByteBuffer and are added here once the channel side of the package is
- * filled in. A caller reaches the bytes of a file through the streams of
- * como.io until then.
+ * A channel is a second, independent position over the file: it reads and
+ * writes through the buffer it is handed, from where its own position says,
+ * and that position is moved by what went over. The positional questions do
+ * not move it, which is what java's read(dst, position) and write(src,
+ * position) are for. The locking, the transferring between channels and
+ * the mapping are not declared here yet; a caller maps through a direct
+ * buffer today, the way IByteBuffer answers it.
  */
 [
-    version(0.1.0)
+    version(0.2.0)
 ]
 interface IFileChannel
 {
@@ -44,6 +46,126 @@ interface IFileChannel
      * descriptor.
      */
     Close();
+
+    /**
+     * Reads a run of bytes into the room left in the buffer, starting at
+     * the channel's own position and moving that position by what was
+     * read. At the end of the file, or when the file holds fewer bytes
+     * than there is room for, only what is there is read; nothing left to
+     * read is answered as -1 rather than as 0, the way java answers it.
+     * A buffer with no room in it is answered as 0 without reading.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when dst is not there,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the channel is not readable
+     * (java's NonReadableChannelException), E_ILLEGAL_STATE_EXCEPTION when
+     * the channel is closed, and E_IO_EXCEPTION when the system refuses.
+     */
+    Read(
+        [in] como::io::IByteBuffer* dst,
+        [out] Integer& bytesRead);
+
+    /**
+     * Reads a run of bytes into the room left in the buffer at the
+     * position given, which does not move the channel's own position.
+     * What is answered about the end of the file and about a buffer with
+     * no room is the same as in the positionless question.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when dst is not there,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the position is negative,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the channel is not readable,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Read(
+        [in] como::io::IByteBuffer* dst,
+        [in] Long position,
+        [out] Integer& bytesRead);
+
+    /**
+     * Writes a run of bytes from what is left in the buffer, starting at
+     * the channel's own position and moving that position by what was
+     * written. A channel made for appending writes at the end of the file
+     * every time, whatever its position says, and its position follows
+     * what was written. A buffer with nothing left in it is answered as 0
+     * without writing. Writing past the end of the file grows it, leaving
+     * whatever the system puts in the hole.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when src is not there,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the channel is not writable
+     * (java's NonWritableChannelException), E_ILLEGAL_STATE_EXCEPTION when
+     * the channel is closed, and E_IO_EXCEPTION when the system refuses.
+     */
+    Write(
+        [in] como::io::IByteBuffer* src,
+        [out] Integer& bytesWritten);
+
+    /**
+     * Writes a run of bytes from what is left in the buffer at the
+     * position given, which does not move the channel's own position.
+     * Writing past the end of the file grows it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when src is not there,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the position is negative,
+     * E_UNSUPPORTED_OPERATION_EXCEPTION when the channel is not writable,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Write(
+        [in] como::io::IByteBuffer* src,
+        [in] Long position,
+        [out] Integer& bytesWritten);
+
+    /**
+     * Answers where the channel's own position is.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed.
+     */
+    GetPosition(
+        [out] Long& position);
+
+    /**
+     * Puts the channel's own position where asked. A position beyond the
+     * size of the file is taken as it is: reading there answers the end of
+     * the file, writing there grows the file and leaves whatever the
+     * system puts in the hole.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the position is negative,
+     * and E_ILLEGAL_STATE_EXCEPTION when the channel is closed.
+     */
+    SetPosition(
+        [in] Long position);
+
+    /**
+     * Answers how many bytes the file holds.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses to say.
+     */
+    GetSize(
+        [out] Long& size);
+
+    /**
+     * Cuts the file down to the size asked, when it holds more than that;
+     * a size that is not smaller than what it holds leaves it alone, the
+     * way java leaves it. When the channel's own position stands past the
+     * new end, it is put at that end.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the size is negative,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Truncate(
+        [in] Long size);
+
+    /**
+     * Writes what the system is still holding of the file through to the
+     * device it lives on, the way java's force does, so that what was
+     * written is still there after a crash.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Force();
 }
 
 }

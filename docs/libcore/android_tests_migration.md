@@ -5854,6 +5854,44 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.144 通道侧补读写：`IFileChannel` 从 1 个方法长到 10 个（2026-11-01）
+
+`IFileChannel` 原先只声明了 `Close`（注释写着「读写在通道侧补齐后加入」），
+`FileChannelImpl::Open` 是两个返回 nullptr 的桩 —— 通道这一层从来没被问过。这一批把它补起来：
+**新 coclass `CFileChannel`**（`Constructor(fd, readable, writable, append)`），`IFileChannel` 九个新
+方法：`Read` / `Read`(定位) / `Write` / `Write`(定位) / `GetPosition` / `SetPosition` / `GetSize` /
+`Truncate` / `Force`；`FileChannelImpl::Open` 两式改成真的构造它。锁定、通道间传递与映射仍未声明
+（映射走 `CDirectByteBuffer`，§6.143）。新目录 `test/libcore/como/io/filechannel`（**6 例**）。
+
+**真值（JDK 17 探针 `/home/xilong/hd8t/tmp/gb140/FC140{,b}.java`，逐条对上）**：新通道位置是 fd 当时
+的位置（新建的随机访问文件是 0）；写 5 个字节答 5、位置 5、大小 5；读满再读（**没有空间**）答 **0**
+（不是 -1）；**真 EOF（有空间）答 -1**；定位读/写**不动**通道自己的位置；定位写越界让文件增长；
+`truncate` 变小则文件变短且**位置被夹到新末尾**、变大则一个不动；负的 `position`/`truncate` 答
+`IllegalArgumentException`；关闭之后每一问答 `ClosedChannelException`、**第二次 Close 无效果**；
+只读通道写、只写通道读答 `NonWritable/NonReadableChannelException`（这一侧统一是
+`E_UNSUPPORTED_OPERATION_EXCEPTION`，关闭族统一是 `E_ILLEGAL_STATE_EXCEPTION` —— 与 `Close` 的
+既有注释一致）；**append 通道每次写在末尾**、写完之后位置 = 末尾 + 写的个数。
+
+**两个实现上的选择（写进注释）**：读写走 `pread`/`pwrite` 而不是 fd 的偏移，所以两个通道可以各自
+站在自己的位置；append 不看 `SetPosition` 设的位置，每次先问大小。
+
+**一路踩到的构建坑（都记下来）**：加 coclass 这一步是「CDL → 生成 → 实现类」全链：
+(1) `interface IFileChannel;` 写在 `namespace como::io` 的 coclass 里**解析不到** `como::io::channels`
+的名字，要在 io.cdl 文件作用域加一句 `interface como::io::channels::IFileChannel;`（`IDirectBuffer`
+就是这么做的）；(2) 实现头要 include 生成头 **`como.io.channels.IFileChannel.h`**（按命名空间取名，
+不是 `como.io.IFileChannel.h`）；(3) 生成头里 `_CFileChannel` 要 `SyncObject` 与 `IID_IFileChannel`
+的 `using`，否则 `Coclass(...)` 宏展开报「expected class-name」；(4) 实现头必须包含
+`como.io.IFileDescriptor.h`（生成 cpp 只带我的头，`AutoPtr<IFileDescriptor>` 要完整类型）；
+(5) **生成的 `_como_io_CFileChannel.cpp` 要手动加进 `libcore/src/CMakeLists.txt` 的生成源清单**，
+否则链接报 `_CFileChannel::New` / `GetCFileChannelClassObject` 未定义（§6.136 那批同一坑）；
+(6) **改公共 `.cdl` 之后测试目录的生成物全过期**，跑全套前 `find $OUT_PATH/test -name libcore.cpp
+-delete` 与 `-name '_cdlc_generated_all.*' -delete`。
+
+**变异六组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut140g.py`）：读不推进位置 → 位置断言红；
+定位读改走自己的位置 → 读到整段而不是那一段；append 不看末尾 → 写在 0 处；truncate 不夹位置；
+EOF 答 0 → 红；关闭不查 → 红。还原基线全绿（6/6）。**新加 coclass 之后手跑 testLlmDevice 16/16**
+（随机挑 coclass 调方法的用例，每次加 coclass 必查）。
+
 ### 6.143 `MappedByteBuffer` 的三问从未被问过：真映射上的 force / isLoaded / load（2026-11-01）
 
 来源：harmony `java/nio/MappedByteBufferTest`（5 个方法：`test_force` / `test_load` /
@@ -8544,3 +8582,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（MappedByteBuffer 的三问从未被问过，新目录 `testMappedByteBuffer` 3 例，见 §6.143）**：release 全套 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3691 例**（+1 二进制 +3 例）。没有改实现；变异三组红、一组等价（msync 摘掉在进程内不可见——pread 走的页缓存与MAP_SHARED 的脏页是同一页，如实记档）。Buffer.h / ByteBuffer.h / MappedByteBuffer.h三个头补进部署清单。
 **2026-11-01（缓冲族与通道族按名字登记，主清单 §7.18）**：纯文档。java/nio 根下 60 个缓冲相关文件（9 主类 + 51 变体）与 channels/ 21 个文件逐一给出去向；此前只有覆盖决定散在 §6.34/§6.35/§6.42，没有按名字登记。核对过 testTypedBuffers 的每一例都RUN_EACH_KIND 跨七种类型各问一遍。
 **2026-11-01（aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3696 例**，零 sanitizer 报告；testCharsetCoder 37/37、testMappedByteBuffer 3/3、testNumberFormat 5、testCurrency 5、testSecureRandom 0 例（设计如此，六条 GTEST_SKIP）。**第一轮 aubsan 只收集到236 个二进制**（漏了五个新目录的）——收集时 cmake 还拿着旧状态，重跑自愈；以后在 aubsan 树上首跑出现「新目录没进套件」，先重跑一遍再查。
+**2026-11-01（通道侧补读写：IFileChannel 从 1 个方法长到 10 个，新目录 testFileChannel 6 例，见 §6.144）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3697 例**（+1 二进制 +6 例）；aubsan testFileChannel 6/6 零报告；新加 coclass 后 testLlmDevice 16/16。变异六组全部转红、还原基线全绿。真值为 JDK 17 探针（FC140/FC140b），十二问逐条对上（EOF 答 -1、无空间答 0、定位读写不动位置、truncate 夹位置、append 写末尾、关闭后 ISE、只读/只写 UOE）。

@@ -24,6 +24,7 @@ include_directories(
     ${LIBCORE_OBJ_DIR})
 
 set(SOURCES
+    CFileChannel.cpp
     FileChannelImpl.cpp)
 
 add_library(como_io_ch STATIC
