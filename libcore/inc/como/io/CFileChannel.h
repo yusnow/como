@@ -53,6 +53,9 @@ public:
 
     ECode Close() override;
 
+    ECode IsOpen(
+        /* [out] */ Boolean& open) override;
+
     ECode Read(
         /* [in] */ IByteBuffer* dst,
         /* [out] */ Integer& bytesRead) override;

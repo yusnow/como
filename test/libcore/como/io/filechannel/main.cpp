@@ -325,12 +325,18 @@ TEST(FileChannelTest, ClosingAnswersAndEverythingAfterIsRefused)
     ASSERT_TRUE(f.Make());
     AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
     ASSERT_TRUE(ch != nullptr);
+    Boolean open = false;
+    ASSERT_EQ(NOERROR, ch->IsOpen(open));
+    EXPECT_TRUE(open);
     Integer n = -1;
     ASSERT_EQ(NOERROR, ch->Write(ABufferOf("hi").Get(), n));
 
     ASSERT_EQ(NOERROR, ch->Close());
     // A second time has no effect.
     ASSERT_EQ(NOERROR, ch->Close());
+    // What is open is asked rather than refused: false, not an exception.
+    ASSERT_EQ(NOERROR, ch->IsOpen(open));
+    EXPECT_FALSE(open);
 
     AutoPtr<IByteBuffer> dst;
     ASSERT_EQ(NOERROR, ABufferOfCapacity(2, dst));
@@ -341,4 +347,147 @@ TEST(FileChannelTest, ClosingAnswersAndEverythingAfterIsRefused)
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->SetPosition(0));
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Truncate(0));
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Force());
+}
+
+/**
+ * The place moves on every kind of channel, whether or not that kind may
+ * write, and the size counts the file rather than the channel; a channel
+ * opened on an empty file answers 0 before anything is written. android's
+ * own test_position_ReadOnly / test_position_WriteOnly / test_size_Init.
+ */
+TEST(FileChannelTest, ThePlaceMovesOnEveryKindOfChannelAndSizeCountsTheFile)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(4, write(f.mFd, "abcd", 4));
+    // The channel starts where the descriptor stands, so the seed is
+    // written and the descriptor put back before the channel is made.
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+
+    AutoPtr<IFileChannel> ro = AChannelOver(f, true, false, false);
+    ASSERT_TRUE(ro != nullptr);
+    Long pos = -1, size = -1;
+    ASSERT_EQ(NOERROR, ro->GetPosition(pos));
+    EXPECT_EQ(0, pos);
+    ASSERT_EQ(NOERROR, ro->GetSize(size));
+    EXPECT_EQ(4, size);
+    // A channel made only for reading still has a place that may be set.
+    ASSERT_EQ(NOERROR, ro->SetPosition(2));
+    ASSERT_EQ(NOERROR, ro->GetPosition(pos));
+    EXPECT_EQ(2, pos);
+    AutoPtr<IByteBuffer> dst;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(2, dst));
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, ro->Read(dst.Get(), n));
+    EXPECT_EQ(2, n);
+    EXPECT_STREQ("cd", WrittenIn(dst).c_str());
+    ASSERT_EQ(NOERROR, ro->GetPosition(pos));
+    EXPECT_EQ(4, pos);
+
+    // A channel made only for writing answers the same questions, and its
+    // place is set the same way.
+    AutoPtr<IByteBuffer> nothing;
+    AutoPtr<IFileChannel> wo = AChannelOver(f, false, true, false);
+    ASSERT_TRUE(wo != nullptr);
+    ASSERT_EQ(NOERROR, wo->GetPosition(pos));
+    EXPECT_EQ(0, pos);
+    ASSERT_EQ(NOERROR, wo->GetSize(size));
+    EXPECT_EQ(4, size);
+    ASSERT_EQ(NOERROR, wo->SetPosition(1));
+    ASSERT_EQ(NOERROR, wo->GetPosition(pos));
+    EXPECT_EQ(1, pos);
+
+    // A channel over an empty file answers 0 before anything is written,
+    // and one opened on a file whose descriptor already stands somewhere
+    // starts where the descriptor stands.
+    AFile empty;
+    ASSERT_TRUE(empty.Make());
+    AutoPtr<IFileChannel> fresh = AChannelOver(empty, true, true, false);
+    ASSERT_TRUE(fresh != nullptr);
+    ASSERT_EQ(NOERROR, fresh->GetSize(size));
+    EXPECT_EQ(0, size);
+    ASSERT_EQ(NOERROR, fresh->GetPosition(pos));
+    EXPECT_EQ(0, pos);
+}
+
+/**
+ * Only the room there is is filled, the end of the file answers -1, and a
+ * write past the end grows the file without moving the place when it is the
+ * positional question. android's test_readLByteBuffer_LimitedCapacity,
+ * test_readLByteBufferJ_Position_BeyondFileLimit and the write past the end.
+ */
+TEST(FileChannelTest, OnlyTheRoomThereIsIsFilledAndWhatIsPastTheEndAnswersMinusOne)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(5, write(f.mFd, "abcde", 5));
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+    // Two bytes of room over a file of five: two bytes are read, and the
+    // place moves by what was read rather than by what was asked for.
+    AutoPtr<IByteBuffer> two;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(2, two));
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, ch->Read(two.Get(), n));
+    EXPECT_EQ(2, n);
+    EXPECT_STREQ("ab", WrittenIn(two).c_str());
+    Long pos = -1;
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    EXPECT_EQ(2, pos);
+    // And the rest of the room, nine bytes of it, only finds three.
+    AutoPtr<IByteBuffer> rest;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(9, rest));
+    ASSERT_EQ(NOERROR, ch->Read(rest.Get(), n));
+    EXPECT_EQ(3, n);
+    EXPECT_STREQ("cde", WrittenIn(rest).c_str());
+
+    // The positional read past the end answers -1 and leaves the place.
+    AutoPtr<IByteBuffer> roomy;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(4, roomy));
+    ASSERT_EQ(NOERROR, ch->Read(roomy.Get(), 99, n));
+    EXPECT_EQ(-1, n);
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    EXPECT_EQ(5, pos);
+
+    // A positional write past the end grows the file and leaves the place.
+    ASSERT_EQ(NOERROR, ch->Write(ABufferOf("Z").Get(), 8, n));
+    EXPECT_EQ(1, n);
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    EXPECT_EQ(5, pos);
+    Long size = -1;
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    EXPECT_EQ(9, size);
+
+    // A place set past the end and then written through grows the file to
+    // the place plus what was written.
+    ASSERT_EQ(NOERROR, ch->SetPosition(11));
+    ASSERT_EQ(NOERROR, ch->Write(ABufferOf("Q").Get(), n));
+    EXPECT_EQ(1, n);
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    EXPECT_EQ(12, size);
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    EXPECT_EQ(12, pos);
+}
+
+/**
+ * What the system is holding is written through whatever the channel was
+ * made for: java's force says nothing about writing, and a channel made only
+ * for reading answers it as well (probe FC141.java: roForce=ok).
+ */
+TEST(FileChannelTest, ForceAsksTheSystemOnAChannelMadeOnlyForReading)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(3, write(f.mFd, "abc", 3));
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+
+    AutoPtr<IFileChannel> ro = AChannelOver(f, true, false, false);
+    ASSERT_TRUE(ro != nullptr);
+    EXPECT_EQ(NOERROR, ro->Force());
+
+    AutoPtr<IFileChannel> wo = AChannelOver(f, false, true, false);
+    ASSERT_TRUE(wo != nullptr);
+    EXPECT_EQ(NOERROR, wo->Force());
 }

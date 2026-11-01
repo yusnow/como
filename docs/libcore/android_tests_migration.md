@@ -5854,6 +5854,35 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.151 通道的位置、大小、受限容量与只读上的 force，并补上 `IsOpen`（2026-11-01）
+
+§6.144 把 `IFileChannel` 从 1 个方法补到 10 个、`testFileChannel` 6 例；这一批照
+`FileChannelTest` 里仍能落在那个方法面上的用例再问三组，顺手补上一处真缺口：
+
+- **`IsOpen`**：java 的 `FileChannel.isOpen()` 这一侧**没有**——关闭之后每一问都被拒，调用者
+  无法「问一句而不必接异常」。按 java 的语义补进 `IFileChannel`（`Close` 之后答 false，
+  **不拒绝**），`cdl` 版本 0.2.0 → 0.3.0。
+- **三种通道上的位置与大小**（`test_position_ReadOnly`/`WriteOnly`/`test_size_Init`）：只读与
+  只写通道的位置都可设、读/写后推进；`GetSize` 数的是文件不是通道；空文件的新通道答 0。
+- **受限容量与越界**（`test_readLByteBuffer_LimitedCapacity`、`test_readLByteBufferJ_Position_
+  BeyondFileLimit`）：五字节的文件用两字节的缓冲读，读到的是两个字节、位置推进 2（不是 3 也不是
+  5）；用完再要九字节只拿到三个；**定位读越过末尾答 -1 且不动位置**；定位写在末尾之外让文件
+  从 5 长到 9、位置仍 5；`SetPosition(11)` 后顺序写一个字节，文件长到 12、位置 12。
+- **只读上的 force**（`test_forceJ_ReadOnlyChannel`）：java 的 `force` 不看通道能不能写
+  （探针 `FC141.java`：`roForce=ok`），这一侧同样答 NOERROR。
+
+**真值**：JDK 17 探针 `/home/xilong/hd8t/tmp/gb140/FC141{,b}.java` 逐条对上（`isOpen` 前后、
+关闭后各问、只读上的 `force` 与位置、只写通道的位置、受限容量 2/5 与 3/9、越界 -1、
+定位写增长与位置、顺序写到 12）。**一处语义在测试里写明了**：通道的位置**从描述符当时站的地方
+开始**（java 同规则），所以测试用原始 `write()` 播种之后要先 `lseek` 回 0——第一版没回绕，
+两例红，是我的测试错不是实现错。
+
+**变异四组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut141.py`）：`IsOpen` 恒答真、
+`Force` 加上「必须可写」、`SetPosition` 把位置夹到文件大小、EOF 答 0；还原基线全绿（9/9）。
+
+**改公共 `.cdl` 的流程照老坑**：先删各测试目录的 `libcore.cpp` 与 `_cdlc_generated_all.*`，
+再带 `RPC_OVER_ZeroMQ_SUPPORT_Enable`/`COMO_WITH_STRESS_TEST` 重编 `libcore` 并部署。
+
 ### 6.150 `ServiceLoader` 自己的契约：新目录五例（2026-11-01）
 
 §6.149 把它从 nullptr 桩做成真装载器，但它自己的契约没有人问过。新目录
@@ -8169,8 +8198,20 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       `AsReadOnlyBufferRefusesWriting`（每类型跑一遍）与视图用例盖住；Slice/Duplicate 由
       `SliceIsWhatIsLeftOfIt` / `DuplicateSharesTheContentsButNotThePlace` 盖住；Heap/Direct/Wrapped
       三个族由 `Allocate` / `AllocateDirect` / `Wrap` 三条入口各自的用例盖住。
-    - 通道族（`channels/` 21 个文件）**结构性不迁**：`IFileChannel` 是有意留下的桩
-      （只声明 `Close`，注释写明读写在通道侧补齐后加入），selector/socket 通道无对应物。
+    - 通道族（`channels/` **36 个文件**——§7.18 初稿写的 21 是漏数）按子族给去向：
+      `IFileChannel` 2026-11-01 已从「只有 `Close` 的桩」长到 **11 个方法**
+      （`Close`/`IsOpen`/`Read`×2/`Write`×2/`GetPosition`/`SetPosition`/`GetSize`/`Truncate`/`Force`，
+      §6.144 与 §6.151），`testFileChannel` **9 例**盖住这 11 个方法的面；`FileChannelTest`
+      126 个方法里**能落在这面上的都问了**，仍不迁的按子族列清：
+      **锁定** 15 个（`test_lock*`，这一侧没有 `IFileLock`，`FileLockTest` 8 与
+      `FileChannelLockingTest` 6 随之一并）、**通道间传递** 23 个（`test_transfer*`，无对应接口）、
+      **`map`** 10 个（映射走 `CDirectByteBuffer` 的真映射用例，§6.143）、其余 19 个是
+      构造器/`isOpen` 之外的杂项与内部夹具；
+      **socket 与 selector 族整体不迁**（`DatagramChannelTest` 132、`SocketChannelTest` 108、
+      `ServerSocketChannelTest` 34、`SelectorTest` 20、`PipeTest` 3、`ChannelsTest` 19、
+      `SinkChannelTest` 17、`SelectionKeyTest` 16、`SourceChannelTest` 14——这一侧没有实现）；
+      **18 个 `*Exception*Test`**（每个 2–3 个方法）测的是 java 异常类的形状，这一侧是 ECode，不适用；
+      另有 3 个 mock 类与 `MapModeTest` 是夹具，不是用例。
 
 
 ## 8. 发现但尚未修改的（需项目层面决定）
@@ -8776,3 +8817,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（收尾：5 分钟压测 PASS + 一次审计教训）**：release 树 `runStressTest.sh --duration 300`→ **PASS**：iter 285 万、local/rpc/refl/core/rt 全部 fail 0（rpc 743 万 + 后续累计）、对象两两配平、线程 14–22、fd 42–50（不单调）、RSS 34.1→36.0 MB（预热，之后平）、server RSS +72 KB。**审计教训（重要，避免重复劳动）**：本轮把「coclass 从未被测试点名」的审计重跑了一遍，`CFDBigInteger` 被列为「无测试」，于是我按 195 行的更大真值表重做了一遍 —— 落地时发现 **`test/libcore/como/misc/fdbiginteger` 早就存在**（`a9ac949e`，30 例 + 58 行 run 表，`git ls-files` 一眼可见），审计漏判的原因是测试里写的是 `FDBigInteger::` 而不是 `CFDBigInteger`。**教训：点名审计要按「实现的类名」与「测试里的写法」两种形式各扫一遍，并且落地前先 `git ls-files` 看目录是否已存在；不要只信一次 grep。** 那一批没有落地任何改动（文件已还原干净）。
 **2026-11-01（字符集 provider 层与 B177，testCharset 25 → 29 例，见 §6.149）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3715 例**（+4）；aubsan testCharset 29/29 零报告。**两处 nullptr 桩被补上**：`ServiceLoader::Load`（新实现：登记表 + 装载器 + 迭代器，且必须同时实现 `IIterable` —— `Charset` 是按 `IIterable::Probe` 取迭代器的）与 **B177** `ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER`（表因此大小写敏感，已改成委托 `StringUtils` 的既有实现，没有另写一份）。变异五组红（含改前对照）。**一处自有 bug 记档**：第一版比较器用静态裸指针，第一个 map 析构后悬空——单跑绿、两个用例连跑段错误。§7.16 的四个 `*NormalProvider` 用例至此全部落地。
 **2026-11-01（ServiceLoader 自己的契约，新目录 testServiceLoader 5 例，见 §6.150）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3720 例**（+1 二进制 +5 例）；aubsan testServiceLoader 5/5 零报告。变异三组红（第三组第一版绿——没有用例提供同一实现两次，补一句断言后转红）。**套件脚本修了一处过宽的排除**：`*/service*` 会把 `serviceloader` 目录下的普通测试当服务端跳过（第一轮 242 个二进制里没有它），收紧成 `*/service*/test*Srv*`。
+**2026-11-01（通道的位置/大小/受限容量/只读 force，并补 IsOpen；testFileChannel 6 → 9 例，见 §6.151）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3723 例**（+3）；aubsan testFileChannel 9/9 零报告。**补上 java 的 `isOpen` 契约**（`IFileChannel` 第 11 个方法，关闭后答 false 而不是拒绝；cdl 0.2.0 → 0.3.0）。真值 JDK 17 探针 FC141/FC141b 逐条对上。一处测试语义写进注释：通道位置从描述符当时站的地方开始（原始 write 播种后要先 lseek 回 0）。变异四组红。**§7.18 的通道段一并改准**：通道族实为 36 个文件（原写 21 是漏数），按子族列清锁定/传递/map/socket/selector/异常形状各自不迁的原因。

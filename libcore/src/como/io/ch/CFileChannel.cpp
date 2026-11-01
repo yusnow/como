@@ -106,6 +106,13 @@ ECode FileChannel::Close()
     return NOERROR;
 }
 
+ECode FileChannel::IsOpen(
+    /* [out] */ Boolean& open)
+{
+    open = mOpen;
+    return NOERROR;
+}
+
 ECode FileChannel::ReadAt(
     /* [in] */ Long at,
     /* [in] */ IByteBuffer* dst,
