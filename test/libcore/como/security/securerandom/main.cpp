@@ -32,6 +32,7 @@
 #include "como.security.CSecureRandom.h"
 #include "como.security.IProvider.h"
 #include "como.security.ISecureRandom.h"
+#include "como/security/SecureRandom.h"
 #include "como.util.IRandom.h"
 
 #include <comosp.h>
@@ -39,7 +40,9 @@
 #include <climits>
 
 using namespace como;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::security::CSecureRandom;
+using como::security::SecureRandom;
 using como::security::ISecureRandom;
 using como::security::IID_ISecureRandom;
 using como::security::IProvider;
@@ -319,4 +322,80 @@ TEST(SecureRandomTest, WhatSupplierOffersIt)
     String name;
     ASSERT_EQ(NOERROR, provider->GetName(name));
     EXPECT_STREQ("COMO", name.string());
+}
+
+//-------------------------------------------------------------------------
+// testGetInstance* of harmony's SecureRandomTest: the three ways of asking
+// for a working by name. Before the supplier layer existed (docs §6.145) none
+// of them could answer at all; what they answer now is what
+// SecureRandomClass.cdl writes and what probe SR141.java says java answers.
+//-------------------------------------------------------------------------
+
+TEST(SecureRandomTest, WhatIsAskedForByNameIsMadeByName)
+{
+    AutoPtr<ISecureRandom> random;
+    ASSERT_EQ(NOERROR, SecureRandom::GetInstance(String("SHA1PRNG"), random));
+    ASSERT_TRUE(random != nullptr);
+    String algorithm;
+    ASSERT_EQ(NOERROR, random->GetAlgorithm(algorithm));
+    EXPECT_STREQ("SHA1PRNG", algorithm.string());
+    AutoPtr<IProvider> provider;
+    ASSERT_EQ(NOERROR, random->GetProvider(provider));
+    ASSERT_TRUE(provider != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, provider->GetName(name));
+    EXPECT_STREQ("COMO", name.string());
+
+    // Every asking is a working of its own, seeded afresh, so two of them do
+    // not run alike - java's "independent" answer in probe SR141.
+    AutoPtr<ISecureRandom> other;
+    ASSERT_EQ(NOERROR, SecureRandom::GetInstance(String("SHA1PRNG"), other));
+    ASSERT_TRUE(other != nullptr);
+    EXPECT_FALSE(SameBytes(BytesOf(random.Get(), 16), BytesOf(other.Get(), 16)));
+}
+
+TEST(SecureRandomTest, WhatIsAskedForByItsSupplierIsMadeByIt)
+{
+    // By the supplier's name.
+    AutoPtr<ISecureRandom> byName;
+    ASSERT_EQ(NOERROR,
+            SecureRandom::GetInstance(String("SHA1PRNG"), String("COMO"), byName));
+    ASSERT_TRUE(byName != nullptr);
+    AutoPtr<IProvider> provider;
+    ASSERT_EQ(NOERROR, byName->GetProvider(provider));
+    ASSERT_TRUE(provider != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, provider->GetName(name));
+    EXPECT_STREQ("COMO", name.string());
+
+    // By the supplier itself; what is answered stands by the very one that
+    // was given, which is java's sameProvider answer.
+    AutoPtr<ISecureRandom> byObject;
+    ASSERT_EQ(NOERROR,
+            SecureRandom::GetInstance(String("SHA1PRNG"), provider.Get(), byObject));
+    ASSERT_TRUE(byObject != nullptr);
+    AutoPtr<IProvider> answered;
+    ASSERT_EQ(NOERROR, byObject->GetProvider(answered));
+    EXPECT_EQ(provider.Get(), answered.Get());
+}
+
+TEST(SecureRandomTest, WhatNobodyOffersIsRefusedTheWayThisTreeDocuments)
+{
+    AutoPtr<ISecureRandom> none;
+    // No supplier offers it: SecureRandomClass.cdl writes
+    // E_NULL_POINTER_EXCEPTION as the answer of that question (java raises
+    // NoSuchAlgorithmException, which this tree has no code of its own for).
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            SecureRandom::GetInstance(String("NoSuchThing"), none));
+    EXPECT_TRUE(none == nullptr);
+    // A name of nothing is refused the same way.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, SecureRandom::GetInstance(String(), none));
+    // A supplier that is not there, and a name of nothing for a supplier.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            SecureRandom::GetInstance(String("SHA1PRNG"), String("NoSuchProvider"), none));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            SecureRandom::GetInstance(String("SHA1PRNG"), String(), none));
+    // A supplier that is nothing.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            SecureRandom::GetInstance(String("SHA1PRNG"), (IProvider*)nullptr, none));
 }

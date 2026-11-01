@@ -5854,6 +5854,35 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.152 `SecureRandom` 按名取的三式：provider 层落地之后才问得出来（2026-11-01）
+
+§6.145 把 supplier 层补上之后，`SecureRandom` 的 `GetInstance` 三式才第一次有东西可问 ——
+它们此前不是「答错」，而是**根本答不出来**（provider 表为空）。这一批照 harmony
+`SecureRandomTest` 的 `testGetInstance*` 补三例（`testSecureRandom` 9 → **12 例**）：
+
+- `WhatIsAskedForByNameIsMadeByName`：`GetInstance("SHA1PRNG")` 答出算法与 supplier（`COMO`），
+  且**每一次问都是一个新的工作**、各自重新取熵，两串不同（java 探针 SR141 的 `independent=different`）；
+- `WhatIsAskedForByItsSupplierIsMadeByIt`：按 supplier 名（`"COMO"`）与按 supplier 对象两式都答，
+  按对象那一式**答回来的 provider 就是给进去的那一个**（java 的 `sameProvider=true`）；
+- `WhatNobodyOffersIsRefusedTheWayThisTreeDocuments`：没人提供、空名字、不存在的 supplier 名、
+  空的 supplier 名、空 supplier 对象 —— 一律 `E_NULL_POINTER_EXCEPTION`。**这不是随手挑的码**：
+  `SecureRandomClass.cdl` 的注释早写明「Returns E_NULL_POINTER_EXCEPTION when no supplier offers
+  the algorithm / when the name is nothing, when no supplier of that name is on the roll, or when
+  that supplier does not offer the algorithm」，并注明 java 那边是 `NoSuchAlgorithmException` /
+  `NoSuchProviderException` / `IllegalArgumentException` 三种。**照既有的成文契约断，不按 java 猜**。
+
+**真值**：JDK 17 探针 `/home/xilong/hd8t/tmp/gb140/SR141.java`（三式各答什么、三种拒绝的异常名、
+两个按名造的是否同流）——与这一侧不同的是**拒绝的码**，那一点以上面的 cdl 文字为准，已在用例注释里写明。
+
+**部署一处补齐**：`SecureRandom.h` 的静态工厂是 `COM_PUBLIC` 但头从未部署（`bin/inc/como/security`
+是空的，也没有 `deploy_libcore_security_headers` 这个目标）。新建 `libcore/inc/como/security/CMakeLists.txt`
+（仿 util）把 `SecureRandom.h` 部署出去，并把它依赖的 `como/util/Random.h` 补进 util 的部署清单；
+`deploy_libcore_headers` 的依赖里加上新目标。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut141b.py`）：第一式不看算法名（`NoSuchThing`
+也答得出来）、第二式不看 supplier 名、第三式不把给进去的 supplier 留下（`sameProvider` 断言红）。
+还原基线全绿（12/12）。
+
 ### 6.151 通道的位置、大小、受限容量与只读上的 force，并补上 `IsOpen`（2026-11-01）
 
 §6.144 把 `IFileChannel` 从 1 个方法补到 10 个、`testFileChannel` 6 例；这一批照
@@ -8818,3 +8847,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（字符集 provider 层与 B177，testCharset 25 → 29 例，见 §6.149）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3715 例**（+4）；aubsan testCharset 29/29 零报告。**两处 nullptr 桩被补上**：`ServiceLoader::Load`（新实现：登记表 + 装载器 + 迭代器，且必须同时实现 `IIterable` —— `Charset` 是按 `IIterable::Probe` 取迭代器的）与 **B177** `ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER`（表因此大小写敏感，已改成委托 `StringUtils` 的既有实现，没有另写一份）。变异五组红（含改前对照）。**一处自有 bug 记档**：第一版比较器用静态裸指针，第一个 map 析构后悬空——单跑绿、两个用例连跑段错误。§7.16 的四个 `*NormalProvider` 用例至此全部落地。
 **2026-11-01（ServiceLoader 自己的契约，新目录 testServiceLoader 5 例，见 §6.150）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3720 例**（+1 二进制 +5 例）；aubsan testServiceLoader 5/5 零报告。变异三组红（第三组第一版绿——没有用例提供同一实现两次，补一句断言后转红）。**套件脚本修了一处过宽的排除**：`*/service*` 会把 `serviceloader` 目录下的普通测试当服务端跳过（第一轮 242 个二进制里没有它），收紧成 `*/service*/test*Srv*`。
 **2026-11-01（通道的位置/大小/受限容量/只读 force，并补 IsOpen；testFileChannel 6 → 9 例，见 §6.151）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3723 例**（+3）；aubsan testFileChannel 9/9 零报告。**补上 java 的 `isOpen` 契约**（`IFileChannel` 第 11 个方法，关闭后答 false 而不是拒绝；cdl 0.2.0 → 0.3.0）。真值 JDK 17 探针 FC141/FC141b 逐条对上。一处测试语义写进注释：通道位置从描述符当时站的地方开始（原始 write 播种后要先 lseek 回 0）。变异四组红。**§7.18 的通道段一并改准**：通道族实为 36 个文件（原写 21 是漏数），按子族列清锁定/传递/map/socket/selector/异常形状各自不迁的原因。
+**2026-11-01（SecureRandom 按名取的三式，testSecureRandom 9 → 12 例，见 §6.152）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3726 例**（+3）；aubsan testSecureRandom 12/12 零报告。三式在 provider 层落地前根本答不出来，这一批第一次问：按名造（每次都是新的、两串不同）、按 supplier 名与对象（答回来的 provider 就是给进去的那一个）、五种拒绝一律 `E_NULL_POINTER_EXCEPTION`（**按 `SecureRandomClass.cdl` 既有的成文契约断，不按 java 的异常名猜**）。**部署补齐**：`SecureRandom.h` 从未部署、也没有 security 的部署目标，新建 `libcore/inc/como/security/CMakeLists.txt` 并把它依赖的 `como/util/Random.h` 补进 util 清单。变异三组红。
