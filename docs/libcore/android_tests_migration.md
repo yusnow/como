@@ -5854,6 +5854,27 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.142 非法状态那一族的另半边：门面从任何状态可调（2026-11-01）
+
+来源：`CharsetDecoderTest` 的 `testDecodeFacadeIllegalState` / `testDecodeTrueIllegalState` /
+`testDecodeFalseIllegalState` 与 `CharsetEncoderTest` 的三个同名（六个方法）。
+`testCharsetCoder` 35 → **37 例**，没有改实现（一次全绿）。
+
+**如实区分**：stepwise 那半边的组合（真步可跟真步/假步、假步只可跟假步、flush 之后两步都拒）
+**既有用例 `WhichStepMayFollowWhich` / `WhichEncodeStepMayFollowWhich` 已经盖住**（变异三组里它们
+也红）。这一批补的是缺的那半边：
+
+- **门面（一次性 `Decode(bb)` / `Encode(cb)`）从任何状态都能调**：刚造的、刚走完一步真步的、
+  刚 flush 过的——门面进门先 `Reset()`（Android 的 `decode(ByteBuffer)` 同一形状：空输入时**不**复位
+  就早退，这一边逐字相同，不算偏离）；
+- **门面走完之后的状态是 FLUSHED**：再来一步假步（`endOfInput=false`）答
+  `E_ILLEGAL_STATE_EXCEPTION` —— harmony `testDecodeFalseIllegalState` 里「just after decode facade」
+  那一组正是它。
+
+**变异三组**（`/home/xilong/hd8t/tmp/gb140/mut140e.py`）全部转红：两侧 stepwise 的状态检查各摘一次
+（新用例与既有用例同时红）、解码器门面里那句 `Reset()` 摘掉（连 GB18030 的夹具都红——门面在循环里
+反复调 stepwise，不复位第二轮就 ISE）。还原基线全绿（37/37）。
+
 ### 6.141 stepwise 的 unmappable 三档、malfunction 与「中途断掉」：mock 地基的第三批（2026-11-01）
 
 来源：`CharsetDecoderTest` 的 `testDecodeCharBufferByteBuffer{Unmapped,Malformed,}Exception` 一族
@@ -8460,3 +8481,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（`testImpl*` 一族：钩子钉住，`testCharsetCoder` 28 → 30 例，见 §6.139）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3681 例**（+2 即新例）。变异五组全部转红、还原基线全绿。**中间有一次全套假红要记档**：改了 `libcore/inc/como/io/CMakeLists.txt`（部署三个头）之后，在**没带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell** 里跑了 `make testCharsetCoder`，cmake 重新配置时把 ZeroMQ 从构建里摘掉，comort.so 丢了 `CzmqProxy`，那一轮全套 rpc/zeromq 段 10 个二进制全红（症状：`testRPCZmqSrv did not come up` + `undefined symbol: CzmqProxy`，构建目标数 245 → 231）。带环境重新 `cmake .` + `make comort` 后重跑全绿。**改了任何 CMakeLists 之后的手工 make，一律先 export 那两个环境变量**（老坑第三次踩到）。
 **2026-11-01（构造器参数检查与 B174，`testCharsetCoder` 30 → 32 例，见 §6.140）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3683 例**（+2 即新例）。修掉 B174（null charset 的编码器构造段错误 + ReplaceWith 丢回答的逗号写法）；变异四组红、一组等价（编码器上限：ReplaceWith 的 len>max 那层兜住，「底下还有一层」第五次）。同族 testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
 **2026-11-01（stepwise 的 unmappable 三档、malfunction 与中途断掉，`testCharsetCoder` 32 → 35 例，见 §6.141）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3686 例**（+3 即新例）。没有改实现；变异三组全部转红（一组先绿后补 lazy 半段才红，教训记在 §6.141）。测试自己的坑：String 没有 operator==，隐式转 const char* 后是指针比较恒假，一律用 Equals。
+**2026-11-01（非法状态那族的另半边：门面从任何状态可调，`testCharsetCoder` 35 → 37 例，见 §6.142）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3688 例**（+2 即新例）。没有改实现；stepwise 那半边既有用例已盖（如实记档），本批补门面与门面之后。变异三组全部转红、还原基线全绿。

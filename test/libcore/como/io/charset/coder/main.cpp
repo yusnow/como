@@ -1759,6 +1759,141 @@ TEST(CharsetDecoderTest, AStepThatRunsOutMidwayWaitsThenAnswersMalformed)
     }
 }
 
+// The testDecodeFacadeIllegalState / testDecodeTrueIllegalState /
+// testDecodeFalseIllegalState of CharsetDecoderTest: when a step may be
+// taken after what.
+TEST(CharsetDecoderTest, WhenAStepMayBeTakenAfterWhat)
+{
+    // The facade may be asked from anywhere: it starts by resetting.
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("US-ASCII");
+        AutoPtr<ICharBuffer> out = CharsOf(30);
+        AutoPtr<ICoderResult> cr;
+        // Just after a step that ended the input.
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        AutoPtr<ICharBuffer> facade;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), facade));
+        ASSERT_TRUE(facade != nullptr);
+        // Just after a flush.
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Flush(out, cr));
+        AutoPtr<ICharBuffer> again;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), again));
+    }
+    // A step that ends the input may follow a fresh decoder, a step that
+    // ended it and a step that did not; only a flush is in the way.
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("US-ASCII");
+        AutoPtr<ICharBuffer> out = CharsOf(30);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, false, cr));
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Flush(out, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  decoder->Decode(BytesOfHex("6162"), out, true, cr));
+    }
+    // A step that does not end the input may follow a fresh decoder and
+    // another such step; the facade, a step that ended it and a flush are
+    // all in the way.
+    {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("US-ASCII");
+        AutoPtr<ICharBuffer> out = CharsOf(30);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, false, cr));
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, false, cr));
+
+        AutoPtr<ICharBuffer> facade;
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), facade));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  decoder->Decode(BytesOfHex("6162"), out, false, cr));
+
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  decoder->Decode(BytesOfHex("6162"), out, false, cr));
+
+        ASSERT_EQ(NOERROR, decoder->Reset());
+        ASSERT_EQ(NOERROR, decoder->Decode(BytesOfHex("6162"), out, true, cr));
+        ASSERT_EQ(NOERROR, decoder->Flush(out, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  decoder->Decode(BytesOfHex("6162"), out, false, cr));
+    }
+}
+
+TEST(CharsetEncoderTest, WhenAStepMayBeTakenAfterWhat)
+{
+    // The facade may be asked from anywhere: it starts by resetting.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("US-ASCII");
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(30);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        AutoPtr<IByteBuffer> facade;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), facade));
+        ASSERT_TRUE(facade != nullptr);
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Flush(out, cr));
+        AutoPtr<IByteBuffer> again;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), again));
+    }
+    // A step that ends the input may follow a fresh encoder, a step that
+    // ended it and a step that did not; only a flush is in the way.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("US-ASCII");
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(30);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, false, cr));
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Flush(out, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->Encode(CharsOfText("ab"), out, true, cr));
+    }
+    // A step that does not end the input may follow a fresh encoder and
+    // another such step; the facade, a step that ended it and a flush are
+    // all in the way.
+    {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf("US-ASCII");
+        AutoPtr<IByteBuffer> out = ByteSpaceOf(30);
+        AutoPtr<ICoderResult> cr;
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, false, cr));
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, false, cr));
+
+        AutoPtr<IByteBuffer> facade;
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), facade));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->Encode(CharsOfText("ab"), out, false, cr));
+
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->Encode(CharsOfText("ab"), out, false, cr));
+
+        ASSERT_EQ(NOERROR, encoder->Reset());
+        ASSERT_EQ(NOERROR, encoder->Encode(CharsOfText("ab"), out, true, cr));
+        ASSERT_EQ(NOERROR, encoder->Flush(out, cr));
+        EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+                  encoder->Encode(CharsOfText("ab"), out, false, cr));
+    }
+}
+
 TEST(CharsetEncoderTest, TheHooksOfAnEncoderOfOnesOwnAreCalledAsItIsDriven)
 {
     AutoPtr<ICharset> cs;
