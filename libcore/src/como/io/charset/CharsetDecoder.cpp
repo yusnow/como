@@ -42,6 +42,13 @@ ECode CharsetDecoder::Constructor(
     if (maxCharsPerByte <= 0.0f) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    // java refuses a working whose average is above its maximum, which is
+    // what `new CharsetDecoder(cs, 3, 1)` is answered in java (the check is
+    // the one behind Charset.atBugLevel("1.4"), and the bug level of this
+    // tree is the one java answers by default - checked).
+    if (averageCharsPerByte > maxCharsPerByte) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     mReplacement = replacement;
     mAverageCharsPerByte = averageCharsPerByte;
     mMaxCharsPerByte = maxCharsPerByte;

@@ -56,6 +56,13 @@ ECode CharsetEncoder::Constructor(
     if (maxBytesPerChar <= 0.0f) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    // java refuses a working whose average is above its maximum, which is
+    // what `new CharsetEncoder(cs, 3, 1)` is answered in java (the check is
+    // the one behind Charset.atBugLevel("1.4"), and the bug level of this
+    // tree is the one java answers by default - checked).
+    if (averageBytesPerChar > maxBytesPerChar) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
     mReplacement = replacement;
     mAverageBytesPerChar = averageBytesPerChar;
     mMaxBytesPerChar = maxBytesPerChar;

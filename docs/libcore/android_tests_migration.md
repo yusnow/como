@@ -5854,6 +5854,31 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.146 编解码器构造器的参数：一处缺了的拒绝（B176，2026-11-01）
+
+§7.17 记着「`testCharsetDecoder(Charset,float,float)` 那几个构造器参数检查」还差一步，地基
+（§6.139 的 `RecordingDecoder`/`RecordingEncoder`）已备。这一批把 harmony 的
+`testCharsetDecoder` 与 `testCharsetEncoderCharsetfloatfloat` 迁成两例（`testCharsetCoder`
+37 → **39 例**），顺手抓到一个真缺口。
+
+**B176**：两边构造器本来都有 `average <= 0`、`max <= 0` 的拒绝，**唯独缺 java 的
+「average 大于 max 就拒绝」** —— `new CharsetDecoder(cs, 3, 1)` 在 ojluni 里是
+`IllegalArgumentException`（`!Charset.atBugLevel("1.4")` 那一支；默认 bug level 下检查开着），
+这一边收下并造出一个 working。修法：两侧各加一条 `average > max → IAE`。
+
+**两例各把五组参数问一遍**（真值 ojluni 原文）：正常值（1/3）答的出 charset 与两个数；
+解码器**收下没有 charset 的**（java 如此），编码器**拒绝**（它建的时候要检查替换的合法性，
+没有 charset 就没有解码器可用 → NPE，正是 B174 修出来的那条回答）；`0`/`-1` 在两个位置各一路、
+以及 `3/1` 一律 `E_ILLEGAL_ARGUMENT_EXCEPTION`。解码器的默认替换是 U+FFFD。
+
+**一处重复的顺手清理**：两个记录类的三参构造器 §6.139 时已经写过（`testImpl*` 那批的
+编码器侧用过），第一次插入撞出「cannot be overloaded」，去掉我多写的那一份。
+
+**变异四组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut140i.py`）：两侧各摘一条新检查
+（**这就是改前对照**）、解码器改成拒空 charset、编码器改成收空 charset
+（后两组同时打红 B174 的 `WhatADecoder/EncoderRefusesToBeBuiltWith`，说明那两条既有用例
+也守着同一处语义）。还原基线全绿（39/39）。
+
 ### 6.145 `SecureRandom` 的 supplier 层：平台自己的一个工作（2026-11-01，§8.0-1 结案）
 
 §8.0-1 记过：这个树里 `SecureRandom` **一次也造不出来** —— `GetDefaultPRNG` 先问有没有哪个
@@ -8646,3 +8671,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（SecureRandom 的 supplier 层，§8.0-1 结案，testSecureRandom 0 → 9 例，见 §6.145）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3706 例**（六条一直 GTEST_SKIP 的契约转硬断言、加三条，+9）；aubsan testSecureRandom 9/9 零报告。**fuzz 当场抓到 B175**（GenerateSeed(INT_MAX) 分配 2 GB 卡死 → 16 MiB 上限答 E_OUT_OF_MEMORY_ERROR），testBugHuntLibcoreArgs 6120 调用 0 FAULT；**aubsan 又抓到一处新代码自己的栈越界**（构造里 32 字节缓冲写 20 字节摘要，改 40 字节）。变异四组全部转红。
 **2026-11-01（§8.2 结案：String 的内嵌 NUL 已在 2026-10-25 当晚修完，本轮复核）**：纯文档。`testCString` 21/21、`testStringBuilder` 29/29 重跑确认；清单里「仍有的两处边界」（首字节 NUL、GetChar 停在 NUL）实测都已不存在 —— 十处判定按 `p < end`、`IsEmpty` 是「首字节 NUL 且零字节」，`GetChar`/`Substring`/`IndexOf`/`Equals`/`HashCode`/`Replace` 全按字节数走；钉住它的三个 `testCString` 用例与 builder 的 `SetLength` 用例都列进了 §8.2。
 **2026-11-01（收口：aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3705 例**，零 sanitizer 报告（套件的判据把 Asan 报告算作失败，0 failed 即干净）；testFileChannel 6/6、testSecureRandom 9/9、testBugHuntLibcoreArgs 6120 调用 0 FAULT。两棵树差 1 个二进制是既有的 aubsan 差异（test/compiler 一族在 assay 树里缺 lib/gtest.a）。
+**2026-11-01（编解码器构造器的参数与 B176，testCharsetCoder 37 → 39 例，见 §6.146）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3708 例**（+2）；aubsan testCharsetCoder 39/39 零报告。**B176**：两侧构造器都缺 java 的「average 大于 max 就拒」（`new CharsetDecoder(cs,3,1)` java 答 IAE，这一边收下），各补一条；变异四组红（两组即改前对照）。解码器收空 charset、编码器拒空 charset（B174 那条路）与五组参数都进了用例。

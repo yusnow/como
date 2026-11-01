@@ -66,6 +66,7 @@ using como::io::charset::CodingErrorAction;
 using como::io::charset::CharsetDecoder;
 using como::io::charset::CharsetEncoder;
 using como::io::charset::CoderResult;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::charset::IID_ICharsetDecoder;
 using como::io::charset::IID_ICharsetEncoder;
 using como::io::charset::ICharset;
@@ -2335,4 +2336,83 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//-------------------------------------------------------------------------
+// testCharsetDecoder / testCharsetEncoderCharsetfloatfloat of the harmony
+// tests: what a working is made with, and what it refuses to be made with.
+// The truth is Android's ojluni CharsetDecoder.java and CharsetEncoder.java.
+//-------------------------------------------------------------------------
+
+TEST(CharsetDecoderTest, WhatADecoderIsMadeWith)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+
+    AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+    ASSERT_EQ(NOERROR, decoder->Constructor(cs, 1.0f, 3.0f));
+    AutoPtr<ICharset> asked;
+    ASSERT_EQ(NOERROR, decoder->GetCharset(asked));
+    EXPECT_EQ(cs.Get(), asked.Get());
+    Float average = -1.0f, most = -1.0f;
+    ASSERT_EQ(NOERROR, decoder->GetAverageCharsPerByte(average));
+    EXPECT_EQ(1.0f, average);
+    ASSERT_EQ(NOERROR, decoder->GetMaxCharsPerByte(most));
+    EXPECT_EQ(3.0f, most);
+    // A decoder starts out replacing with one U+FFFD.
+    String replacement;
+    ASSERT_EQ(NOERROR, decoder->GetReplacement(replacement));
+    ASSERT_EQ(1, replacement.GetLength());
+    EXPECT_EQ((Char)0xFFFD, replacement.GetChar(0));
+
+    // java takes a decoder that names no charset at all: nothing a decoder
+    // does at this point needs one (the encoder below does not).
+    AutoPtr<RecordingDecoder> none = new RecordingDecoder();
+    ASSERT_EQ(NOERROR, none->Constructor(nullptr, 1.0f, 3.0f));
+    AutoPtr<ICharset> noCharset;
+    ASSERT_EQ(NOERROR, none->GetCharset(noCharset));
+    EXPECT_TRUE(noCharset == nullptr);
+
+    // Zero and negative values are refused, and so is an average above the
+    // maximum - the last one was missing until it was asked for (B176).
+    struct Refused { Float mAverage; Float mMost; };
+    for (const Refused& one : { Refused{0.0f, 3.0f}, Refused{1.0f, 0.0f},
+            Refused{-1.0f, 3.0f}, Refused{1.0f, -1.0f}, Refused{3.0f, 1.0f} }) {
+        AutoPtr<RecordingDecoder> bad = new RecordingDecoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+                bad->Constructor(cs, one.mAverage, one.mMost))
+                << one.mAverage << " / " << one.mMost;
+    }
+}
+
+TEST(CharsetEncoderTest, WhatAnEncoderIsMadeWith)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+
+    AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+    ASSERT_EQ(NOERROR, encoder->Constructor(cs, 1.0f, 3.0f));
+    AutoPtr<ICharset> asked;
+    ASSERT_EQ(NOERROR, encoder->GetCharset(asked));
+    EXPECT_EQ(cs.Get(), asked.Get());
+    Float average = -1.0f, most = -1.0f;
+    ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+    EXPECT_EQ(1.0f, average);
+    ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+    EXPECT_EQ(3.0f, most);
+
+    // Unlike a decoder, an encoder that names no charset is refused: what it
+    // replaces with is checked as it is made, and a working of no charset
+    // has no decoder to check it with (java answers the same NPE).
+    AutoPtr<RecordingEncoder> none = new RecordingEncoder();
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, none->Constructor(nullptr, 1.0f, 3.0f));
+
+    struct Refused { Float mAverage; Float mMost; };
+    for (const Refused& one : { Refused{0.0f, 3.0f}, Refused{1.0f, 0.0f},
+            Refused{-1.0f, 3.0f}, Refused{1.0f, -1.0f}, Refused{3.0f, 1.0f} }) {
+        AutoPtr<RecordingEncoder> bad = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+                bad->Constructor(cs, one.mAverage, one.mMost))
+                << one.mAverage << " / " << one.mMost;
+    }
 }
