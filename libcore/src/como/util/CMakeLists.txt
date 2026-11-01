@@ -97,6 +97,7 @@ set(SOURCES
     XMLUtils.cpp
     MemUtils.cpp
     BoxedDataTypeUtils.cpp
+    ServiceLoader.cpp
     util.cpp)
 
 add_library(como_util STATIC

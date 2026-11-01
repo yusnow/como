@@ -29,6 +29,9 @@
 #include "como.util.IMap.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
+#include "como.util.IServiceLoader.h"
+#include "como.io.charset.spi.ICharsetProvider.h"
+#include "como/util/ServiceLoader.h"
 #include <como/core/Thread.h>
 #include <comoobj.h>
 #include <comosp.h>
@@ -56,6 +59,12 @@ using como::io::charset::CharsetFactory;
 using como::io::charset::IID_ICharset;
 using como::io::E_ILLEGAL_CHARSET_NAME_EXCEPTION;
 using como::io::E_UNSUPPORTED_CHARSET_EXCEPTION;
+using como::io::charset::spi::ICharsetProvider;
+using como::io::charset::spi::IID_ICharsetProvider;
+using como::util::ServiceLoader;
+using como::util::IServiceLoader;
+using como::util::IID_IIterator;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::io::charset::ICharset;
 using como::io::charset::ICharsetDecoder;
 using como::io::charset::ICharsetEncoder;
@@ -931,6 +940,169 @@ Integer AliasCountOf(ICharset* cs)
     return size;
 }
 
+
+/** An iterator over the one charset a provider of the tests supplies. */
+class OneCharsetIterator
+    : public SyncObject
+    , public IIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ ICharset* cs)
+    {
+        mCharset = cs;
+        mAt = 0;
+        return NOERROR;
+    }
+
+    ECode HasNext(
+        /* [out] */ Boolean& hasNext) override
+    {
+        hasNext = (mAt < 1);
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& item) override
+    {
+        if (mAt >= 1) {
+            item = nullptr;
+            return E_NO_SUCH_ELEMENT_EXCEPTION;
+        }
+        mAt++;
+        item = mCharset;
+        return NOERROR;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    AutoPtr<ICharset> mCharset;
+    Integer mAt = 0;
+};
+
+/**
+ * A provider of the tests, written from java's CharsetProvider contract: it
+ * offers the one charset it was made with, answers by that name or any of its
+ * aliases without regard to case, answers nothing for the names it does not
+ * know, and answers the same instance every time - which is what the lookup
+ * caches and what a caller can compare against.
+ *
+ * asksWhileAsked makes it ask the lookup for its own name from inside its own
+ * answer, which is the recursion java guards with a thread local: the nested
+ * ask must come back without consulting providers again.
+ */
+class MockProvider
+    : public SyncObject
+    , public ICharsetProvider
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ const String& canonicalName,
+        /* [in] */ const Array<String>& aliases,
+        /* [in] */ Boolean asksWhileAsked = false)
+    {
+        mAsksWhileAsked = asksWhileAsked;
+        AutoPtr<MockCharset> cs = new MockCharset();
+        ECode ec = cs->Constructor(canonicalName, aliases);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        mCharset = cs;
+        mName = canonicalName;
+        if (mAsksWhileAsked) {
+            AutoPtr<ICharset> again;
+            mNestedAnswer = CharsetFactory::ForName(canonicalName, again);
+            mNestedFound = (again != nullptr);
+        }
+        return NOERROR;
+    }
+
+    ECode Charsets(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        AutoPtr<OneCharsetIterator> one = new OneCharsetIterator();
+        one->Constructor(mCharset.Get());
+        it = one;
+        return NOERROR;
+    }
+
+    ECode CharsetForName(
+        /* [in] */ const String& charsetName,
+        /* [out] */ AutoPtr<ICharset>& cs) override
+    {
+        if (mAsksWhileAsked) {
+            AutoPtr<ICharset> again;
+            mNestedAnswer = CharsetFactory::ForName(mName, again);
+            mNestedFound = (again != nullptr);
+        }
+        cs = nullptr;
+        String canonicalName;
+        mCharset->GetName(canonicalName);
+        if (charsetName.EqualsIgnoreCase(canonicalName)) {
+            cs = mCharset;
+            return NOERROR;
+        }
+        AutoPtr<ISet> aliases;
+        mCharset->GetAliases(aliases);
+        if (aliases != nullptr) {
+            AutoPtr<IIterator> it;
+            if (SUCCEEDED(aliases->GetIterator(it)) && it != nullptr) {
+                Boolean hasNext = false;
+                while (it->HasNext(hasNext), hasNext) {
+                    AutoPtr<IInterface> element;
+                    it->Next(element);
+                    String alias = CoreUtils::Unbox(ICharSequence::Probe(element));
+                    if (charsetName.EqualsIgnoreCase(alias)) {
+                        cs = mCharset;
+                        return NOERROR;
+                    }
+                }
+            }
+        }
+        return NOERROR;
+    }
+
+    AutoPtr<ICharset> mCharset;
+    ECode mNestedAnswer = NOERROR;
+    Boolean mNestedFound = false;
+
+private:
+    Boolean mAsksWhileAsked = false;
+    String mName;
+};
+
+COMO_INTERFACE_IMPL_1(MockProvider, SyncObject, ICharsetProvider);
+COMO_INTERFACE_IMPL_1(OneCharsetIterator, SyncObject, IIterator);
+
+/** Offers a provider for as long as the holder lives, and takes it back after,
+ * so that one case's provider is not the next one's. */
+class AnOffering
+{
+public:
+    AnOffering(
+        /* [in] */ ICharsetProvider* provider)
+    {
+        mProvider = provider;
+        ServiceLoader::AddService(IID_ICharsetProvider, provider);
+    }
+
+    ~AnOffering()
+    {
+        ServiceLoader::RemoveService(IID_ICharsetProvider, mProvider.Get());
+    }
+
+private:
+    AutoPtr<ICharsetProvider> mProvider;
+};
+
 } // anonymous namespace
 
 // testConstructor_Normal, testConstructor_NullAliases, testConstructor_NoAliases:
@@ -1107,6 +1279,120 @@ TEST(CharsetTest, ASupplierBuiltByHandAnswersTheNameRuleToo)
     ASSERT_EQ(NOERROR, inside->Constructor("moxk", Array<String>()));
     ASSERT_EQ(NOERROR, inside->IsRegistered(registered));
     EXPECT_TRUE(registered);
+}
+
+// The harmony *NormalProvider family: a provider registered with the tree is
+// consulted by the lookup, is listed by the table of all, cannot shadow what
+// the platform itself supplies, and is not asked again from inside its own
+// answer. java finds providers through ServiceLoader; this tree offers them
+// with ServiceLoader::AddService, which is what that discovery stands for.
+TEST(CharsetTest, AProviderOfOnesOwnSuppliesTheLookup)
+{
+    AutoPtr<MockProvider> provider = new MockProvider();
+    ASSERT_EQ(NOERROR, provider->Constructor("mockCharset10",
+            Array<String>{"MockCharset11", "MockCharset12"}));
+    AnOffering offered(provider.Get());
+
+    Boolean supported = false;
+    ASSERT_EQ(NOERROR, CharsetFactory::IsSupported("mockCharset10", supported));
+    EXPECT_TRUE(supported);
+    ASSERT_EQ(NOERROR, CharsetFactory::IsSupported("MOCKCHARSET10", supported));
+    EXPECT_TRUE(supported);
+    ASSERT_EQ(NOERROR, CharsetFactory::IsSupported("MockCharset11", supported));
+    EXPECT_TRUE(supported);
+    ASSERT_EQ(NOERROR, CharsetFactory::IsSupported("mockCharset99", supported));
+    EXPECT_FALSE(supported);
+
+    // Every spelling of a name this provider supplies is answered with the
+    // one instance it holds.
+    AutoPtr<ICharset> byCanonical;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("mockCharset10", byCanonical));
+    ASSERT_TRUE(byCanonical != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, byCanonical->GetName(name));
+    EXPECT_STREQ("mockCharset10", name.string());
+    AutoPtr<ICharset> byUpper;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("MOCKCHARSET10", byUpper));
+    EXPECT_EQ(byCanonical.Get(), byUpper.Get());
+    AutoPtr<ICharset> byAlias;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("MockCharset12", byAlias));
+    EXPECT_EQ(byCanonical.Get(), byAlias.Get());
+
+    // A name it does not know is not a charset of this process.
+    AutoPtr<ICharset> none;
+    EXPECT_EQ(E_UNSUPPORTED_CHARSET_EXCEPTION,
+            CharsetFactory::ForName("mockCharset99", none));
+}
+
+TEST(CharsetTest, AProviderOfOnesOwnIsInTheTableOfAll)
+{
+    AutoPtr<MockProvider> provider = new MockProvider();
+    ASSERT_EQ(NOERROR, provider->Constructor("mockCharset10",
+            Array<String>{"MockCharset11"}));
+    AnOffering offered(provider.Get());
+
+    AutoPtr<ISortedMap> all;
+    ASSERT_EQ(NOERROR, CharsetFactory::AvailableCharsets(all));
+    ASSERT_TRUE(all != nullptr);
+    Boolean contains = false;
+    ASSERT_EQ(NOERROR, IMap::Probe(all)->ContainsKey(
+            CoreUtils::Box(String("mockCharset10")), contains));
+    EXPECT_TRUE(contains);
+    // The table is read without regard to case, as java's is.
+    ASSERT_EQ(NOERROR, IMap::Probe(all)->ContainsKey(
+            CoreUtils::Box(String("MOCKCHARSET10")), contains));
+    EXPECT_TRUE(contains);
+    AutoPtr<IInterface> value;
+    ASSERT_EQ(NOERROR, IMap::Probe(all)->Get(
+            CoreUtils::Box(String("mockCharset10")), value));
+    EXPECT_EQ(provider->mCharset.Get(), value.Get());
+}
+
+TEST(CharsetTest, AProviderCannotShadowWhatThePlatformItselfSupplies)
+{
+    AutoPtr<MockProvider> provider = new MockProvider();
+    ASSERT_EQ(NOERROR, provider->Constructor("us-ascii", Array<String>()));
+    AnOffering offered(provider.Get());
+
+    AutoPtr<ICharset> found;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("us-ascii", found));
+    ASSERT_TRUE(found != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, found->GetName(name));
+    EXPECT_STREQ("US-ASCII", name.string());
+    EXPECT_NE(provider->mCharset.Get(), found.Get());
+
+    AutoPtr<ISortedMap> all;
+    ASSERT_EQ(NOERROR, CharsetFactory::AvailableCharsets(all));
+    AutoPtr<IInterface> value;
+    ASSERT_EQ(NOERROR, IMap::Probe(all)->Get(
+            CoreUtils::Box(String("us-ascii")), value));
+    ASSERT_TRUE(value != nullptr);
+    AutoPtr<ICharset> inTable = ICharset::Probe(value);
+    ASSERT_TRUE(inTable != nullptr);
+    ASSERT_EQ(NOERROR, inTable->GetName(name));
+    EXPECT_STREQ("US-ASCII", name.string());
+}
+
+TEST(CharsetTest, AProviderThatAsksAgainWhileItIsAskedIsNotAskedAgain)
+{
+    AutoPtr<MockProvider> provider = new MockProvider();
+    ASSERT_EQ(NOERROR, provider->Constructor("recursiveMock", Array<String>(), true));
+    AnOffering offered(provider.Get());
+
+    // The nested ask made by the provider itself came back without being
+    // answered by the provider again: java guards that with a thread local,
+    // and the answer there is what the lookup says when providers are not
+    // consulted - no charset under that name from the platform's own list.
+    EXPECT_EQ(E_UNSUPPORTED_CHARSET_EXCEPTION, provider->mNestedAnswer);
+    EXPECT_FALSE(provider->mNestedFound);
+
+    AutoPtr<ICharset> found;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("recursiveMock", found));
+    ASSERT_TRUE(found != nullptr);
+    String name;
+    ASSERT_EQ(NOERROR, found->GetName(name));
+    EXPECT_STREQ("recursiveMock", name.string());
 }
 
 TEST(CharsetTest, WhatACharsetSaysWhenItIsComparedWithSomethingElse)

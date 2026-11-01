@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -24,9 +24,24 @@ using como::util::IComparator;
 namespace como {
 namespace misc {
 
-class ASCIICaseInsensitiveComparator {
+/**
+ * The order in which two texts are read without regard to case, the
+ * counterpart of java.lang.String.CASE_INSENSITIVE_ORDER (whose working java
+ * keeps in sun.misc.ASCIICaseInsensitiveComparator, see libcore/ojluni
+ * java/lang/String.java). The working itself is the one
+ * como::core::StringUtils already carries for the same java constant; this
+ * class names it for the callers of the charset package, and used to answer
+ * nothing at all, which made every map built with it read its keys as they
+ * stand (bug B177).
+ */
+class ASCIICaseInsensitiveComparator
+{
 public:
-    static AutoPtr<IComparator> GetCASE_INSENSITIVE_ORDER() { return nullptr; }
+    /**
+     * Answers the one order of this kind the whole process shares, the way
+     * java answers its static final case insensitive order.
+     */
+    static AutoPtr<IComparator> GetCASE_INSENSITIVE_ORDER();
 };
 
 }  // namespace misc

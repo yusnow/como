@@ -5854,6 +5854,50 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.149 字符集 provider 层：`ServiceLoader` 从 nullptr 桩到一个真装载器（B177，2026-11-01）
+
+§7.16 记着「要注册 `CharsetProvider` 的四个」，并判断「为一个用例在生产代码里加全局可替换的
+查找不是办法」。这一轮的复核发现判断的两半都要改：**那条查找链早就在**（`Charset::Lookup2` 会
+`LookupViaProviders`、`AvailableCharsets` 会合并 provider 给出的字符集、递归用 thread-local 闸门
+挡着），**死的只有一处** —— `ServiceLoader::Load()` 是返回 nullptr 的**头文件桩**，于是 provider
+表永远是空的。补上装载器之后，四个用例里的两个（`testIsRegistered` 与 `testRegisteredCharsets`
+之外的 `*NormalProvider` 一族）都能写，而写的过程中又撞出 **B177**：
+
+- **B177**：`ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER()` 也是返回 nullptr 的桩。
+  `AvailableCharsets` 拿它建那张表，于是表按大小写**敏感**读（`containsKey("us-ascii")` 答 false，
+  java 答 true），并且一个提供 `us-ascii` 的 provider 会作为**新键**插进去而不是被内置的挡住。
+  修法：委托 `StringUtils::GetStringCASE_INSENSITIVE_ORDER()` —— 同一个 java 常量的既有实现，
+  算法与 java 逐字相同（原样 → 升 → 降三步）。**没有另写一份**（第一版自己写了一份，后来发现
+  `StringUtils` 里早有，按「不重复实现」改回委托）。
+
+**`ServiceLoader` 的实现**（`libcore/src/como/util/ServiceLoader.cpp`，新文件）：一份「谁被提供给了
+哪个服务」的登记表（`AddService`/`RemoveService`，进程级、加锁、容器不还），`Load(iid)` 交回一个
+**同时实现 `IServiceLoader` 与 `IIterable`** 的装载器，`GetIterator` 每次现取快照。**`IIterable` 是
+必需的那一半**：`Charset::GetProviders()` 是 `IIterable::Probe(loader)` 后取迭代器的 —— 第一版只实现
+了 `IServiceLoader`，于是 `Probe` 空、provider 永远看不见（症状：注册表里明明有，`ForName` 就是
+找不到；靠一个临时探针把「装载器本身工作 / `Charset` 路径不工作」分开才定位到）。java 用
+`META-INF/services` 发现实现，这棵树没有那个文件约定，`AddService` 就是它的登记方式。
+
+**四个用例**（`testCharset` 25 → **29 例**，测试侧 `MockProvider : ICharsetProvider` + 一个只装一个
+字符集的迭代器 + RAII 的登记守卫）：
+
+- `AProviderOfOnesOwnSuppliesTheLookup`：四种拼写的 `IsSupported`/`ForName` 都答、同一实例、
+  它不认识的 `mockCharset99` 仍答 `E_UNSUPPORTED_CHARSET_EXCEPTION`；
+- `AProviderOfOnesOwnIsInTheTableOfAll`：表中键存在，且**大小写不敏感地**存在（B177 的那一半）；
+- `AProviderCannotShadowWhatThePlatformItselfSupplies`：提供 `us-ascii` 的 provider 挡不住内置的
+  （查找与表两处都是「内置赢」）；
+- `AProviderThatAsksAgainWhileItIsAskedIsNotAskedAgain`：provider 在自己回答里再问一次同名字符集，
+  嵌套那一次**不再问 provider**（java 的 thread-local 闸门），答 `E_UNSUPPORTED_CHARSET_EXCEPTION`。
+
+**变异五组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut140k.py`）：`GetCASE_INSENSITIVE_ORDER` 再答
+nullptr（**这就是改前对照**）、比较器的升/降两步都摘掉（大小写敏感）、`AddService` 收下不记、
+闸门摘掉（递归到栈溢出，rc=139）、表的 `Put` 改成覆盖（内置被 provider 盖掉）。还原基线全绿（29/29）。
+
+**一处自己踩的坑（记下）**：第一版比较器用「静态裸指针 + 每次返回一个 AutoPtr」，第一个用完它的
+map 一析构，引用计数归零、对象被删，静态指针悬空 —— **单跑一个用例绿、连着跑两个就段错误**。
+最终版委托 `StringUtils`（它本来就持有一个函数内静态 AutoPtr）。教训同前：**顺序效应要两个用例
+一起跑才现形**；globals 持有共享对象时用 `static AutoPtr`（函数内）而不是裸指针。
+
 ### 6.148 `isRegistered` 的手造那一半：两条不要 provider 的用例（2026-11-01）
 
 §7.16 记着「要注册 `CharsetProvider` 的四个」。**先把账理清**（这一节的复核当场纠正了我
@@ -8712,3 +8756,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（只读输出缓冲两例，testCharsetCoder 39 → 41 例，见 §6.147）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3710 例**（+2）；aubsan testCharsetCoder 41/41 零报告。§7.17 的两类剩余项至此清完（映射表 §6.138/§6.143、testImpl* §6.139、构造器参数 §6.146、只读输出缓冲 §6.147）；只剩要 CharsetProvider 注册的那四个（§7.16）与「半个字符的输入」（已由 malformed 一族盖住）。变异四组红。
 **2026-11-01（isRegistered 的手造那一半，testCharset 24 → 25 例，见 §6.148）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3711 例**（+1）；aubsan testCharset 25/25 零报告。**§7.16 的账分成两半**：真正用 SettableCharsetProvider 的四条（`*NormalProvider` 一族）仍要可替换的 provider 查找，如实留着；当时一并算进去的 testIsRegistered 与 testRegisteredCharsets **不要 provider**（ojluni 的 isRegistered 就是 X-/x- 前缀规则，Charset.java:743），注册表那一半早由 WhatBeginsWithAnXIsNotRegistered 盖住，本轮补手造的那一半。没有改实现、没有引 provider 层。
 **2026-11-01（收尾：5 分钟压测 PASS + 一次审计教训）**：release 树 `runStressTest.sh --duration 300`→ **PASS**：iter 285 万、local/rpc/refl/core/rt 全部 fail 0（rpc 743 万 + 后续累计）、对象两两配平、线程 14–22、fd 42–50（不单调）、RSS 34.1→36.0 MB（预热，之后平）、server RSS +72 KB。**审计教训（重要，避免重复劳动）**：本轮把「coclass 从未被测试点名」的审计重跑了一遍，`CFDBigInteger` 被列为「无测试」，于是我按 195 行的更大真值表重做了一遍 —— 落地时发现 **`test/libcore/como/misc/fdbiginteger` 早就存在**（`a9ac949e`，30 例 + 58 行 run 表，`git ls-files` 一眼可见），审计漏判的原因是测试里写的是 `FDBigInteger::` 而不是 `CFDBigInteger`。**教训：点名审计要按「实现的类名」与「测试里的写法」两种形式各扫一遍，并且落地前先 `git ls-files` 看目录是否已存在；不要只信一次 grep。** 那一批没有落地任何改动（文件已还原干净）。
+**2026-11-01（字符集 provider 层与 B177，testCharset 25 → 29 例，见 §6.149）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3715 例**（+4）；aubsan testCharset 29/29 零报告。**两处 nullptr 桩被补上**：`ServiceLoader::Load`（新实现：登记表 + 装载器 + 迭代器，且必须同时实现 `IIterable` —— `Charset` 是按 `IIterable::Probe` 取迭代器的）与 **B177** `ASCIICaseInsensitiveComparator::GetCASE_INSENSITIVE_ORDER`（表因此大小写敏感，已改成委托 `StringUtils` 的既有实现，没有另写一份）。变异五组红（含改前对照）。**一处自有 bug 记档**：第一版比较器用静态裸指针，第一个 map 析构后悬空——单跑绿、两个用例连跑段错误。§7.16 的四个 `*NormalProvider` 用例至此全部落地。

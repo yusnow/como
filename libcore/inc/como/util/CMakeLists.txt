@@ -29,6 +29,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/AbstractSet.h ${IN
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/HashMap.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/LinkedHashMap.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Arrays.h ${INC_DIR}/como/util)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/ServiceLoader.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Base64.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/XMLUtils.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/CalendarFactory.h ${INC_DIR}/como/util)

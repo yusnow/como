@@ -24,6 +24,7 @@ include_directories(
     ${LIBCORE_OBJ_DIR})
 
 set(SOURCES
+    ASCIICaseInsensitiveComparator.cpp
     DoubleConsts.cpp
     FDBigInteger.cpp
     FloatConsts.cpp
