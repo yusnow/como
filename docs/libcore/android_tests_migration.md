@@ -5854,6 +5854,30 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.157 `ServerSocketChannel`：等待连接的那一端（2026-11-01，同目录两处，共 3 例）
+
+socket 族的第二块：**`IServerSocketChannel` + coclass `CServerSocketChannel`**。
+
+- `Bind(address)`：`IoBridge::Bind` 之后**紧接 `Listen(fd, 50)`** —— java 的
+  `ServerSocketChannel.bind` 正是「绑上并开始等」，不是只绑不等（第一版漏了 `Listen`，
+  两个用例当场红）；`Accept()` 走 `Os::Accept`，把接到的那条连接**交给 `SocketChannel`
+  收编**（新增内部入口 `SocketChannel::Adopt(fd, connected)`），所以接回来的就是一条
+  **已连接**的流式通道、能直接读写；`GetLocalSocketAddress` 在未绑定时答**空**
+  （java 对一个未绑定的通道也是 null，这里不编造 0.0.0.0:0）。
+- 拒绝：`Bind(nullptr)` → NPE；已绑再绑 → ISE（java 的 AlreadyBoundException）；
+  未绑就 `Accept` → ISE（NotYetBoundException）；关闭后各问 → ISE。
+
+**三例**（`testSocketChannel` 5 → **8 例**）：服务端绑在环回任意端口、客户端连上、
+`Accept` 拿到的通道两端真收发；未绑与关闭后的拒绝；接回来的通道「站在服务端那一侧」
+（它的地端端口等于服务端端口，客户端的是另一个）。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut146.py`）：绑了不等、接回来的标成
+未连接、未绑也接。还原基线全绿（8/8）。
+
+**工具坑第二次（同一处）**：给测试目录加新接口后，生成头不自动重生成，手工跑
+`cdlc -gen -mode-client -split` 后还要**把新的 `como.io.channels.IServerSocketChannel.h`
+显式 include 进测试**（coclass 头不会代为包含接口头）。这一条与 §6.155 记的是同一族。
+
 ### 6.156 阻塞式 `SocketChannel`：socket 族的第一块（2026-11-01，新目录 5 例）
 
 §7.18 把整个 socket/selector 族记成「这一侧没有任何通道实现」。复核发现**地基比记的厚**：
@@ -8361,8 +8385,9 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       **2026-11-01 起不再是零** —— 阻塞式 `SocketChannel` 已实现（§6.156，新目录 5 例盖住
       连接/收发/地端/关闭/五种拒绝），地基 `IoBridge`（Socket/Bind/Connect/Read/Write/
       Recvfrom/Sendto/Poll）本来就在；**仍缺**：非阻塞与多路复用（`Selector`）、散射聚集、
-      套接字选项、半关闭、`ServerSocketChannel`（缺 `Accept` 桥接）、`DatagramChannel`、
-      `Pipe`、`Channels` 助手；
+      套接字选项、半关闭、`DatagramChannel`、`Pipe`、`Channels` 助手——
+      **`ServerSocketChannel` 已于同日补上**（§6.157：`Bind` 绑上即等、`Accept` 把连接
+      交给 `SocketChannel` 收编，同目录三例）；
       **18 个 `*Exception*Test`**（每个 2–3 个方法）测的是 java 异常类的形状，这一侧是 ECode，不适用；
       另有 3 个 mock 类与 `MapModeTest` 是夹具，不是用例。
 
@@ -8976,3 +9001,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（文件锁：IFileLock 与通道四个锁问；testFileChannel 14 → 19 例，见 §6.154）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3736 例**（+5）；aubsan testFileChannel 19/19 零报告。新接口 `IFileLock`（`Unlock` 对应 java 的 release——这一侧 `Release` 已被引用计数占用，注释写明）与 `Lock`/`Lock(pos,size,shared)`/`TryLock` 两式；实现走 fcntl + 进程内锁表（`(st_dev,st_ino)` 键），重叠与独占冲突破答 `E_ILLEGAL_STATE_EXCEPTION`，两把共享锁可并存，TryLock 撞别的进程答空；关闭通道放掉它自己的锁（`IsValid` 改成查表——第一版只看标志，关闭后仍答真，一例红）。变异三组红。§7.18 的锁定一行同步改为已迁（`IFileChannel` 计 16 个方法）。
 **2026-11-01（通道间传递 TransferTo/TransferFrom；testFileChannel 19 → 23 例，见 §6.155）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3740 例**（+4）；aubsan testFileChannel 23/23 零报告。java 的两问收 WritableByteChannel/ReadableByteChannel，这一棵树只有一种通道，参数改收 `IFileChannel`（契约写明这处适配）；语义照 java 的文件对文件：源/目标位置谁走谁不走、尾部部分搬运与 0、五种拒绝。变异三组红（第一组第一轮绿——测试缺「目标位置非 0」的断言，补上才红）。**工具坑记档**：改公共 .cdl 后测试目录的生成头不会自动重生成，手工跑一次 cdlc 即好；跑全套不受影响。`FileChannelTest` 能落在这 18 个方法面上的部分至此全部迁完，余下只有 socket/selector 族与异常形状类。
 **2026-11-01（阻塞式 SocketChannel：socket 族第一块；新目录 testSocketChannel 5 例，见 §6.156）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3745 例**（+1 二进制 +5 例）；aubsan testSocketChannel 5/5 零报告。地基（IoBridge 的 Socket/Bind/Connect/Read/Write/GetLocalInetSocketAddress）本来就在，缺的是通道层；这一批补 `ISocketChannel` + coclass （Connect/IsConnected/GetLocalSocketAddress/Read/Write/Close/IsOpen）。**一处按真值纠正顺序**：ojluni 的 read/write 先判缓冲为 null 再判状态，第一版反了，用例当场红。变异三组红。**老坑第四次（记档）**：某个不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里改了 CMakeLists （登记 `_como_io_CSocketChannel.cpp`），cmake 重配摘掉 ZeroMQ，一轮全套 rpc/zeromq 段 10 个二进制假红；带环境重新 `cmake .` + `make comort` 后重跑全绿。**改任何 CMakeLists 后的第一条 make，必须先在带那两个环境变量的 shell 里跑。**
+**2026-11-01（ServerSocketChannel；testSocketChannel 5 → 8 例，见 §6.157）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3748 例**（+3）；aubsan testSocketChannel 8/8 零报告。`Bind` 走「绑上并 Listen」（java 如此，第一版漏 Listen，两例红）；`Accept` 走 `Os::Accept`，把连接交给 `SocketChannel` 收编（新增内部入口 Adopt）——接回来的就是一条已连接的流式通道，能直接收发；未绑定时 `GetLocalSocketAddress` 答空。未绑就接 → ISE（NotYetBoundException）、已绑再绑 → ISE（AlreadyBoundException）。变异三组红。**工具坑第二次**：给测试目录加新接口后生成头不自动重生成，手工跑 cdlc 后还要把新的接口头显式 include 进测试（coclass 头不代为包含）。

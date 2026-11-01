@@ -48,6 +48,12 @@ public:
 
     ECode Constructor();
 
+    /** Takes over a socket that is already connected, which is what the
+     * channel that waits for connections answers one of its own with. */
+    ECode Adopt(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ Boolean connected);
+
     ECode Connect(
         /* [in] */ IInetSocketAddress* address) override;
 

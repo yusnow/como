@@ -1,0 +1,90 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/* Declared here: the questions below name it before the file that holds it is
+ * read. */
+interface como::net::IInetSocketAddress;
+
+namespace como {
+namespace io {
+namespace channels {
+
+/**
+ * The contract of a channel over a socket that waits for connections, the
+ * counterpart of java.nio.channels.ServerSocketChannel, see libcore/luni
+ * java/nio/channels/ServerSocketChannel.java. The socket stands nowhere until
+ * the channel is bound; once bound it waits, and every connection taken off it
+ * is answered as a channel over a socket of the stream kind.
+ *
+ * What is not declared here yet: the non-blocking way and the multiplexer it
+ * needs, and the socket that may be handed in from another one.
+ */
+[
+    version(0.1.0)
+]
+interface IServerSocketChannel
+{
+    /**
+     * Binds this channel's socket to the place given and lets it wait for
+     * connections, the way java's bind does.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the address is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or already bound,
+     * E_BIND_EXCEPTION when the place cannot be taken (java's
+     * BindException), and E_IO_EXCEPTION when the system refuses.
+     */
+    Bind(
+        [in] como::net::IInetSocketAddress* address);
+
+    /**
+     * Takes the next connection off this channel's socket, waiting until one
+     * is there, and answers it as a channel over a socket that is connected.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not
+     * bound, and E_IO_EXCEPTION when the system refuses.
+     */
+    Accept(
+        [out] como::io::channels::ISocketChannel&& channel);
+
+    /**
+     * Answers where this channel's socket stands on its own side, or nothing
+     * when it stands nowhere yet.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetLocalSocketAddress(
+        [out] como::net::IInetSocketAddress&& address);
+
+    /**
+     * Closes the channel and the socket it holds. Calling it a second time
+     * has no effect, and every question asked afterwards that needs the
+     * socket answers E_ILLEGAL_STATE_EXCEPTION.
+     */
+    Close();
+
+    /**
+     * Answers whether this channel is open.
+     *
+     * Always answers NOERROR.
+     */
+    IsOpen(
+        [out] Boolean& open);
+}
+
+}
+}
+}

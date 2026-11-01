@@ -51,6 +51,19 @@ ECode SocketChannel::Constructor()
     return NOERROR;
 }
 
+ECode SocketChannel::Adopt(
+    /* [in] */ IFileDescriptor* fd,
+    /* [in] */ Boolean connected)
+{
+    if (nullptr == fd) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    mFd = fd;
+    mOpen = true;
+    mConnected = connected;
+    return NOERROR;
+}
+
 ECode SocketChannel::CheckOpen()
 {
     if (!mOpen) {
