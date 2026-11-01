@@ -32,7 +32,7 @@ namespace channels {
  * buffer today, the way IByteBuffer answers it.
  */
 [
-    version(0.3.0)
+    version(0.4.0)
 ]
 interface IFileChannel
 {
@@ -178,6 +178,32 @@ interface IFileChannel
      * E_IO_EXCEPTION when the system refuses.
      */
     Force();
+
+    /**
+     * Answers a buffer over a run of the file laid out in memory, the
+     * counterpart of java's FileChannel.map: reading the buffer reads the
+     * file, and what is written through it is written to the file for the
+     * first two kinds and to a copy of it for the third.
+     *
+     * The mode is one of the three java's MapMode names, in the order it
+     * names them: 0 read only (changes refused), 1 read and write (changes
+     * go to the file), 2 a private copy (changes are seen by this mapping
+     * alone and never reach the file).
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the mode is not one of the three,
+     * when the position or the size is negative, or when the size is more
+     * than a buffer can hold, E_UNSUPPORTED_OPERATION_EXCEPTION when the
+     * kind of mapping needs a channel that may write and this one may not
+     * (java's NonWritableChannelException), or needs one that may read and
+     * this one may not (NonReadableChannelException), and E_IO_EXCEPTION
+     * when the system refuses the mapping.
+     */
+    Map(
+        [in] Integer mode,
+        [in] Long position,
+        [in] Long size,
+        [out] como::io::IMappedByteBuffer&& mapped);
 }
 
 }

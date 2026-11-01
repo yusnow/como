@@ -76,6 +76,7 @@ interface como::core::IAutoCloseable;
 interface como::core::IComparable;
 interface como::io::channels::IDirectBuffer;
 interface como::io::channels::IFileChannel;
+interface como::io::IMappedByteBuffer;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;

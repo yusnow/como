@@ -15,15 +15,19 @@
 //=========================================================================
 
 #include "como/io/CFileChannel.h"
+#include "como/io/CDirectByteBuffer.h"
+#include "como.io.IMappedByteBuffer.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::IBuffer;
+using como::io::CDirectByteBuffer;
 using como::io::IByteBuffer;
 using como::io::IFileDescriptor;
 
@@ -111,6 +115,95 @@ ECode FileChannel::IsOpen(
 {
     open = mOpen;
     return NOERROR;
+}
+
+ECode FileChannel::Map(
+    /* [in] */ Integer mode,
+    /* [in] */ Long position,
+    /* [in] */ Long size,
+    /* [out] */ AutoPtr<IMappedByteBuffer>& mapped)
+{
+    mapped = nullptr;
+    FAIL_RETURN(CheckOpen());
+    if (position < 0 || size < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    // java refuses a run whose position plus size runs past the end of a Long
+    // and a size more than a buffer can hold.
+    if (position > (Long)0x7FFFFFFFFFFFFFFF - size) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if (size > (Long)0x7FFFFFFF) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    Integer protection = 0;
+    Integer flags = 0;
+    Boolean readOnly = false;
+    if (0 == mode) {
+        // java's MapMode.READ_ONLY: the channel has to take reading.
+        FAIL_RETURN(CheckReadable());
+        protection = PROT_READ;
+        flags = MAP_SHARED;
+        readOnly = true;
+    }
+    else if (1 == mode) {
+        // java's MapMode.READ_WRITE: what is written reaches the file.
+        FAIL_RETURN(CheckWritable());
+        protection = PROT_READ | PROT_WRITE;
+        flags = MAP_SHARED;
+    }
+    else if (2 == mode) {
+        // java's MapMode.PRIVATE: what is written is seen here alone.
+        FAIL_RETURN(CheckWritable());
+        protection = PROT_READ | PROT_WRITE;
+        flags = MAP_PRIVATE;
+    }
+    else {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    Integer number = TheNumber();
+    if (number < 0) {
+        return E_IO_EXCEPTION;
+    }
+
+    if (0 == size) {
+        // A run of nothing is a buffer of nothing: java answers one without
+        // asking the system for any memory.
+        AutoPtr<CDirectByteBuffer> nothing = new CDirectByteBuffer();
+        FAIL_RETURN(nothing->Constructor(0, 0, mFd, readOnly));
+        mapped = (IMappedByteBuffer*)(MappedByteBuffer*)nothing.Get();
+        return NOERROR;
+    }
+
+    // The system maps whole pages, so the mapping starts at the page the
+    // position stands in, and the buffer stands offset into it; the buffer
+    // works the offset out from the address itself (MappedByteBuffer::Force).
+    Long pageSize = sysconf(_SC_PAGESIZE);
+    if (pageSize <= 0) {
+        pageSize = 4096;
+    }
+    Long alignment = position - position % pageSize;
+    Integer offset = (Integer)(position - alignment);
+    size_t length = (size_t)(size + offset);
+
+    void* where = mmap(nullptr, length, protection, flags, number, (off_t)alignment);
+    if (MAP_FAILED == where) {
+        return E_IO_EXCEPTION;
+    }
+    AutoPtr<CDirectByteBuffer> made = new CDirectByteBuffer();
+    ECode ec = made->Constructor((Integer)size, (HANDLE)where + offset, mFd, readOnly);
+    if (SUCCEEDED(ec)) {
+        mapped = (IMappedByteBuffer*)(MappedByteBuffer*)made.Get();
+    }
+    if (FAILED(ec)) {
+        // Nothing will hold the mapping when the buffer was not made: giving
+        // it back here is the one place it can be given back, since this tree
+        // lets go of a mapping only when its process ends.
+        munmap(where, length);
+    }
+    return ec;
 }
 
 ECode FileChannel::ReadAt(

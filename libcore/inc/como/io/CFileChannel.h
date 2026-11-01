@@ -27,6 +27,7 @@ namespace io {
 
 using como::core::SyncObject;
 using como::io::channels::IFileChannel;
+using como::io::IMappedByteBuffer;
 using como::io::channels::IID_IFileChannel;
 
 /**
@@ -55,6 +56,12 @@ public:
 
     ECode IsOpen(
         /* [out] */ Boolean& open) override;
+
+    ECode Map(
+        /* [in] */ Integer mode,
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [out] */ AutoPtr<IMappedByteBuffer>& mapped) override;
 
     ECode Read(
         /* [in] */ IByteBuffer* dst,

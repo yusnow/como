@@ -5854,6 +5854,32 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.153 通道侧的 `Map`：文件的读写映进内存（10 个 harmony 方法的核，2026-11-01）
+
+§7.18 把 `FileChannelTest` 的 `test_map_*`（10 个方法）记成「映射走 `CDirectByteBuffer`，§6.143」
+——但 §6.143 问的是**缓冲自己**的三问（force/isLoaded/load），**从通道映射**这一步从来没实现过
+（`IFileChannel` 没有 `Map`）。这一批把它补上：
+
+- **`IFileChannel.Map(mode, position, size)`**（cdl 版本 0.4.0），`mode` 是 java `MapMode` 的
+  三个常量按它的次序：`0` 只读、`1` 读写（写进文件）、`2` 私有（写只被这一份映射看见）。
+  实现走 `mmap`：按页对齐（`alignment = position - position % pageSize`，`offset` 是位置在页内的
+  偏移），把映射基址加上 offset 交给 `CDirectByteBuffer` —— 它的三个自有方法本来就从地址本身
+  算页内偏移（`mAddress % ps`），所以非零位置与 `Force` 都对得上。
+- **拒绝**照 java 与这一侧的既有约定：模式不是三个之一 / 位置或大小为负 / 位置加大小溢出 /
+  大小超过一个缓冲能装 → `E_ILLEGAL_ARGUMENT_EXCEPTION`；要写而通道不可写、要读而不可读 →
+  `E_UNSUPPORTED_OPERATION_EXCEPTION`；关闭 → `E_ILLEGAL_STATE_EXCEPTION`；`mmap` 失败 → `E_IO_EXCEPTION`。
+  `size == 0` 照 java 答一个空缓冲、不向系统要内存。
+- **五例**（`testFileChannel` 9 → **14 例**）：映射读到的就是文件、写回的也进文件（`Force` 后从
+  盘上读回）；非零位置的第一字节就是文件那一位；只读映射写被拒（`E_READ_ONLY_BUFFER_EXCEPTION`）
+  且模式要写要读各按通道的一种能力拒；私有映射写后文件不变；非法模式/负位置/负大小/超大尺寸/
+  关闭后各拒。
+- **两处如实记下**：读写的字节面在 `IByteBuffer`（`IMappedByteBuffer` 只有三问），用例里明写了
+  这一层；**这一侧释放缓冲时不 `munmap`**（`MemoryRef::Free` 只清引用），映射活到进程结束——
+  java 靠 cleaner 解映射，这一棵树没有那套机制，注释里写明，只有构造失败那一条路径回退 `munmap`。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut142.py`）：私有映射改成共享、读写的映射
+不查通道能不能写、位置不参与对齐（永远从 0 映射）。还原基线全绿（14/14）。
+
 ### 6.152 `SecureRandom` 按名取的三式：provider 层落地之后才问得出来（2026-11-01）
 
 §6.145 把 supplier 层补上之后，`SecureRandom` 的 `GetInstance` 三式才第一次有东西可问 ——
@@ -8848,3 +8874,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（ServiceLoader 自己的契约，新目录 testServiceLoader 5 例，见 §6.150）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3720 例**（+1 二进制 +5 例）；aubsan testServiceLoader 5/5 零报告。变异三组红（第三组第一版绿——没有用例提供同一实现两次，补一句断言后转红）。**套件脚本修了一处过宽的排除**：`*/service*` 会把 `serviceloader` 目录下的普通测试当服务端跳过（第一轮 242 个二进制里没有它），收紧成 `*/service*/test*Srv*`。
 **2026-11-01（通道的位置/大小/受限容量/只读 force，并补 IsOpen；testFileChannel 6 → 9 例，见 §6.151）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3723 例**（+3）；aubsan testFileChannel 9/9 零报告。**补上 java 的 `isOpen` 契约**（`IFileChannel` 第 11 个方法，关闭后答 false 而不是拒绝；cdl 0.2.0 → 0.3.0）。真值 JDK 17 探针 FC141/FC141b 逐条对上。一处测试语义写进注释：通道位置从描述符当时站的地方开始（原始 write 播种后要先 lseek 回 0）。变异四组红。**§7.18 的通道段一并改准**：通道族实为 36 个文件（原写 21 是漏数），按子族列清锁定/传递/map/socket/selector/异常形状各自不迁的原因。
 **2026-11-01（SecureRandom 按名取的三式，testSecureRandom 9 → 12 例，见 §6.152）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3726 例**（+3）；aubsan testSecureRandom 12/12 零报告。三式在 provider 层落地前根本答不出来，这一批第一次问：按名造（每次都是新的、两串不同）、按 supplier 名与对象（答回来的 provider 就是给进去的那一个）、五种拒绝一律 `E_NULL_POINTER_EXCEPTION`（**按 `SecureRandomClass.cdl` 既有的成文契约断，不按 java 的异常名猜**）。**部署补齐**：`SecureRandom.h` 从未部署、也没有 security 的部署目标，新建 `libcore/inc/como/security/CMakeLists.txt` 并把它依赖的 `como/util/Random.h` 补进 util 清单。变异三组红。
+**2026-11-01（通道侧 Map：文件的读写映进内存；testFileChannel 9 → 14 例，见 §6.153）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3731 例**（+5）；aubsan testFileChannel 14/14 零报告。`FileChannelTest` 的 `test_map_*` 10 个方法此前被记成「映射走 CDirectByteBuffer」，实际**从通道映射这一步从未实现**（IFileChannel 没有 Map）。新增 `Map(mode, position, size)`（cdl 0.4.0，三模式按 java MapMode 次序），mmap 按页对齐、非零位置交给 CDirectByteBuffer（它自己从地址算页内偏移），五种拒绝照 java 与既有约定。变异三组红。两处如实记：读写字节面在 IByteBuffer；这一侧释放缓冲时不 munmap（无 cleaner）。`FileChannelTest` 能落在已实现面上的部分到此问完，余下锁定 15 / 传递 23 / socket 与 selector 族。

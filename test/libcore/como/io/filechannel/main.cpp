@@ -25,6 +25,7 @@
 #include "como/io/ByteBufferFactory.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
+#include "como.io.IMappedByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
 #include "como.io.channels.IFileChannel.h"
 #include <gtest/gtest.h>
@@ -42,11 +43,13 @@ using como::io::CFileDescriptor;
 using como::io::ByteBufferFactory;
 using como::io::IBuffer;
 using como::io::IByteBuffer;
+using como::io::IMappedByteBuffer;
 using como::io::IFileDescriptor;
 using como::io::IID_IFileDescriptor;
 using como::io::channels::IFileChannel;
 using como::io::channels::IID_IFileChannel;
 using como::io::E_IO_EXCEPTION;
+using como::io::E_READ_ONLY_BUFFER_EXCEPTION;
 
 /** A file of the test's own, with its name remembered so that it can be
  * unlinked when the holder is done with it. */
@@ -490,4 +493,145 @@ TEST(FileChannelTest, ForceAsksTheSystemOnAChannelMadeOnlyForReading)
     AutoPtr<IFileChannel> wo = AChannelOver(f, false, true, false);
     ASSERT_TRUE(wo != nullptr);
     EXPECT_EQ(NOERROR, wo->Force());
+}
+
+//-------------------------------------------------------------------------
+// test_map_* of harmony's FileChannelTest: a run of the file laid out in
+// memory. The three kinds are java's MapMode in the order it names them:
+// 0 read only, 1 read and write, 2 a private copy.
+//-------------------------------------------------------------------------
+
+TEST(FileChannelTest, WhatIsMappedIsTheFileItself)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, ch->Write(ABufferOf("hello").Get(), n));
+
+    AutoPtr<IMappedByteBuffer> mapped;
+    ASSERT_EQ(NOERROR, ch->Map(1, 0, 5, mapped));
+    ASSERT_TRUE(mapped != nullptr);
+    // The three questions of a mapping are on IMappedByteBuffer; the bytes
+    // themselves are read and written through IByteBuffer, which the same
+    // object answers.
+    AutoPtr<IByteBuffer> bytes = IByteBuffer::Probe(mapped.Get());
+    ASSERT_TRUE(bytes != nullptr);
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(mapped.Get());
+    Integer capacity = 0;
+    ASSERT_EQ(NOERROR, asBuffer->GetCapacity(capacity));
+    EXPECT_EQ(5, capacity);
+
+    // Reading the buffer reads the file.
+    std::string what;
+    for (Integer i = 0; i < 5; i++) {
+        Byte b = 0;
+        ASSERT_EQ(NOERROR, bytes->Get(i, b));
+        what += (char)b;
+    }
+    EXPECT_STREQ("hello", what.c_str());
+
+    // Writing the buffer writes the file.
+    ASSERT_EQ(NOERROR, bytes->Put(1, (Byte)'E'));
+    ASSERT_EQ(NOERROR, mapped->Force());
+    EXPECT_STREQ("hEllo", f.WhatTheDiskHolds().c_str());
+}
+
+TEST(FileChannelTest, AMappingOfAnotherPlaceStartsThere)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(5, write(f.mFd, "abcde", 5));
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IMappedByteBuffer> mapped;
+    ASSERT_EQ(NOERROR, ch->Map(1, 2, 3, mapped));
+    ASSERT_TRUE(mapped != nullptr);
+    AutoPtr<IByteBuffer> bytes = IByteBuffer::Probe(mapped.Get());
+    ASSERT_TRUE(bytes != nullptr);
+    std::string what;
+    for (Integer i = 0; i < 3; i++) {
+        Byte b = 0;
+        ASSERT_EQ(NOERROR, bytes->Get(i, b));
+        what += (char)b;
+    }
+    EXPECT_STREQ("cde", what.c_str());
+}
+
+TEST(FileChannelTest, AReadOnlyMappingRefusesWritingAndWhatCannotIsRefusedAtTheMapping)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(3, write(f.mFd, "abc", 3));
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+
+    AutoPtr<IFileChannel> rw = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(rw != nullptr);
+    AutoPtr<IMappedByteBuffer> readOnly;
+    ASSERT_EQ(NOERROR, rw->Map(0, 0, 3, readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+    AutoPtr<IByteBuffer> asBytes = IByteBuffer::Probe(readOnly.Get());
+    ASSERT_TRUE(asBytes != nullptr);
+    Byte b = 0;
+    ASSERT_EQ(NOERROR, asBytes->Get(0, b));
+    EXPECT_EQ((Byte)'a', b);
+    EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION, asBytes->Put(0, (Byte)'X'));
+
+    // A kind that writes needs a channel that may write, and a kind that
+    // reads needs one that may read (java's NonWritable/NonReadableChannel).
+    AutoPtr<IFileChannel> ro = AChannelOver(f, true, false, false);
+    ASSERT_TRUE(ro != nullptr);
+    AutoPtr<IMappedByteBuffer> none;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, ro->Map(1, 0, 3, none));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, ro->Map(2, 0, 3, none));
+    AutoPtr<IFileChannel> wo = AChannelOver(f, false, true, false);
+    ASSERT_TRUE(wo != nullptr);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, wo->Map(0, 0, 3, none));
+    EXPECT_TRUE(none == nullptr);
+}
+
+TEST(FileChannelTest, APrivateMappingChangesWithoutTouchingTheFile)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    ASSERT_EQ(3, write(f.mFd, "abc", 3));
+    ASSERT_EQ(0, (long)lseek(f.mFd, 0, SEEK_SET));
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IMappedByteBuffer> mapped;
+    ASSERT_EQ(NOERROR, ch->Map(2, 0, 3, mapped));
+    ASSERT_TRUE(mapped != nullptr);
+    AutoPtr<IByteBuffer> bytes = IByteBuffer::Probe(mapped.Get());
+    ASSERT_TRUE(bytes != nullptr);
+    ASSERT_EQ(NOERROR, bytes->Put(0, (Byte)'X'));
+    Byte b = 0;
+    ASSERT_EQ(NOERROR, bytes->Get(0, b));
+    EXPECT_EQ((Byte)'X', b);
+    ASSERT_EQ(NOERROR, mapped->Force());
+    // What was written is seen by this mapping alone.
+    EXPECT_STREQ("abc", f.WhatTheDiskHolds().c_str());
+}
+
+TEST(FileChannelTest, WhatIsNotAMappingIsRefused)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+    AutoPtr<IMappedByteBuffer> mapped;
+    // A mode that is not one of the three.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Map(3, 0, 1, mapped));
+    // A place or a run of nothing.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Map(1, -1, 1, mapped));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Map(1, 0, -1, mapped));
+    // A run more than a buffer can hold.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Map(1, 0, 0x80000000L, mapped));
+    EXPECT_TRUE(mapped == nullptr);
+
+    ASSERT_EQ(NOERROR, ch->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Map(1, 0, 1, mapped));
 }
