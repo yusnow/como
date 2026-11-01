@@ -8254,14 +8254,15 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       `SliceIsWhatIsLeftOfIt` / `DuplicateSharesTheContentsButNotThePlace` 盖住；Heap/Direct/Wrapped
       三个族由 `Allocate` / `AllocateDirect` / `Wrap` 三条入口各自的用例盖住。
     - 通道族（`channels/` **36 个文件**——§7.18 初稿写的 21 是漏数）按子族给去向：
-      `IFileChannel` 2026-11-01 已从「只有 `Close` 的桩」长到 **11 个方法**
-      （`Close`/`IsOpen`/`Read`×2/`Write`×2/`GetPosition`/`SetPosition`/`GetSize`/`Truncate`/`Force`，
-      §6.144 与 §6.151），`testFileChannel` **9 例**盖住这 11 个方法的面；`FileChannelTest`
+      `IFileChannel` 2026-11-01 已从「只有 `Close` 的桩」长到 **12 个方法**
+      （`Close`/`IsOpen`/`Read`×2/`Write`×2/`GetPosition`/`SetPosition`/`GetSize`/`Truncate`/`Force`/`Map`，
+      §6.144/§6.151/§6.153），`testFileChannel` **14 例**盖住这 12 个方法的面；`FileChannelTest`
       126 个方法里**能落在这面上的都问了**，仍不迁的按子族列清：
       **锁定** 15 个（`test_lock*`，这一侧没有 `IFileLock`，`FileLockTest` 8 与
       `FileChannelLockingTest` 6 随之一并）、**通道间传递** 23 个（`test_transfer*`，无对应接口）、
-      **`map`** 10 个（映射走 `CDirectByteBuffer` 的真映射用例，§6.143）、其余 19 个是
-      构造器/`isOpen` 之外的杂项与内部夹具；
+      **`map`** 10 个——**2026-11-01 已迁**：`IFileChannel.Map`（§6.153）落地后由
+      `testFileChannel` 的五例盖住（读写映射、非零位置、只读、私有、五种拒绝），
+      不再是「结构性不迁」；其余约 9 个是构造器之外的杂项与内部夹具；
       **socket 与 selector 族整体不迁**（`DatagramChannelTest` 132、`SocketChannelTest` 108、
       `ServerSocketChannelTest` 34、`SelectorTest` 20、`PipeTest` 3、`ChannelsTest` 19、
       `SinkChannelTest` 17、`SelectionKeyTest` 16、`SourceChannelTest` 14——这一侧没有实现）；
