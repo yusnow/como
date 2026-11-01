@@ -5854,6 +5854,22 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.148 `isRegistered` 的手造那一半：四个「要 provider」的用例实际上不要（2026-11-01）
+
+§7.16 把 `CharsetTest` 剩下的四个记成「要注册 `CharsetProvider`」。复核 ojluni 原文：
+`Charset.isRegistered()` 就是 `!name.startsWith("X-") && !name.startsWith("x-")`
+（`Charset.java:743`），而整个 `CharsetTest` 里**没有一处**调用 `provider()` —— 那四个
+（`testIsRegistered`、`testRegisteredCharsets` 等）问的都是这条名字规则。本库的
+`Charset::IsRegistered` 本来就照这条实现（`Charset.cpp:652`），注册表那一半也早有
+`WhatBeginsWithAnXIsNotRegistered` 逐个名字盖住；**真正没覆盖的只有「手造的 mock 也按名字答」
+这一半**。
+
+补一例（`testCharset` 24 → **25 例**，`ASupplierBuiltByHandAnswersTheNameRuleToo`）：
+`MockCharset("mock")` 答已注册、`"X-mock"` 与 `"x-mock"` 答未注册、`"moxk"`（字母在中间）
+答已注册。**没有改实现**（规则本来就在），也**没有引 provider 层** —— 这是本轮第三处
+「清单写着被某层挡住、其实那层根本不需要」的陈旧结论（前两处是 §8.2 与 §6.145 的
+`isRegistered` 前身）。
+
 ### 6.147 只读输出缓冲：八个 *Exception 变体的核，两个入口各一例（2026-11-01）
 
 §7.17 最后剩下的那一类 —— `testDecodeCharBufferByteBuffer*Exception` 与
@@ -8048,9 +8064,13 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 16. **`java.nio.charset` 的两族（2026-10-30，见 §6.108）。**
     `CharsetTest` 的 71 个方法里迁了 53 个（含两张编解码表），剩下的 18 个分成两族：
     **要自己造 `Charset` 子类**的（`testConstructor_*`、`testAliases_*` 与那几个
-    「编码器为 null」「解码器为 null」的 mock 用例）与**要注册 `CharsetProvider`** 的四个。
-    本库的 `Charset` 是 libcore 里的抽象类、`Constructor` 是 protected，provider 走
-    `ServiceLoader` 而树里没有 provider —— 两条都要先加一层测试侧的地基，不是改断言能解决的。
+    「编码器为 null」「解码器为 null」的 mock 用例）与**当时以为要注册 `CharsetProvider`** 的四个。
+    **2026-11-01 复核：那四个其实不要 provider** —— 读 ojluni 原文，
+    `Charset.isRegistered()` 就是「名字不以 `X-`/`x-` 开头」（`Charset.java:743`），
+    整个 `CharsetTest` 里**没有一处**调用 `provider()`；本库的 `Charset::IsRegistered`
+    本来就按这条规则实现。注册表那一半早就由 `WhatBeginsWithAnXIsNotRegistered` 盖住
+    （逐个名字问 `IsRegistered` 与名字前缀对得上），这一轮补上手造的那一半
+    （`ASupplierBuiltByHandAnswersTheNameRuleToo`，§6.148）。**这一族的账到此结清。**
     另：UTF-32 那一族与 java 的字节序/BOM 规则不同（五处），两个 `X-UTF-32*` 名字不存在，
     记在 known-issues **B141**。
 
@@ -8687,3 +8707,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（收口：aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3705 例**，零 sanitizer 报告（套件的判据把 Asan 报告算作失败，0 failed 即干净）；testFileChannel 6/6、testSecureRandom 9/9、testBugHuntLibcoreArgs 6120 调用 0 FAULT。两棵树差 1 个二进制是既有的 aubsan 差异（test/compiler 一族在 assay 树里缺 lib/gtest.a）。
 **2026-11-01（编解码器构造器的参数与 B176，testCharsetCoder 37 → 39 例，见 §6.146）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3708 例**（+2）；aubsan testCharsetCoder 39/39 零报告。**B176**：两侧构造器都缺 java 的「average 大于 max 就拒」（`new CharsetDecoder(cs,3,1)` java 答 IAE，这一边收下），各补一条；变异四组红（两组即改前对照）。解码器收空 charset、编码器拒空 charset（B174 那条路）与五组参数都进了用例。
 **2026-11-01（只读输出缓冲两例，testCharsetCoder 39 → 41 例，见 §6.147）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3710 例**（+2）；aubsan testCharsetCoder 41/41 零报告。§7.17 的两类剩余项至此清完（映射表 §6.138/§6.143、testImpl* §6.139、构造器参数 §6.146、只读输出缓冲 §6.147）；只剩要 CharsetProvider 注册的那四个（§7.16）与「半个字符的输入」（已由 malformed 一族盖住）。变异四组红。
+**2026-11-01（isRegistered 的手造那一半，testCharset 24 → 25 例，见 §6.148）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3711 例**（+1）；aubsan testCharset 25/25 零报告。**§7.16 的「四个要 CharsetProvider」是陈旧结论**：ojluni 的 isRegistered 就是 X-/x- 前缀规则（Charset.java:743），CharsetTest 里没有一处用provider()；注册表那一半早由 WhatBeginsWithAnXIsNotRegistered 盖住，本轮补手造的那一半。没有改实现、没有引 provider 层。这一族结清。

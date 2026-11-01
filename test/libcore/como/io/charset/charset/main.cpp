@@ -1080,6 +1080,35 @@ TEST(CharsetTest, ACharsetWithoutCodersIsRefusedAtTheConvenienceCalls)
 
 // testEquals_Null, testEquals_NonCharsetObject, testCompareTo_Null: what a
 // charset answers when what it is compared with is not a charset.
+// testIsRegistered: a charset built by hand - not one the registry knows -
+// answers the same rule, which is the one ojluni writes: a name that begins
+// with "X-" or "x-" is not registered, whatever else is true of it. The
+// harmony test asks this of a mock; so does this one.
+TEST(CharsetTest, ASupplierBuiltByHandAnswersTheNameRuleToo)
+{
+    AutoPtr<MockCharset> mock = new MockCharset();
+    ASSERT_EQ(NOERROR, mock->Constructor("mock", Array<String>()));
+    Boolean registered = false;
+    ASSERT_EQ(NOERROR, mock->IsRegistered(registered));
+    EXPECT_TRUE(registered);
+
+    AutoPtr<MockCharset> upper = new MockCharset();
+    ASSERT_EQ(NOERROR, upper->Constructor("X-mock", Array<String>()));
+    ASSERT_EQ(NOERROR, upper->IsRegistered(registered));
+    EXPECT_FALSE(registered);
+
+    AutoPtr<MockCharset> lower = new MockCharset();
+    ASSERT_EQ(NOERROR, lower->Constructor("x-mock", Array<String>()));
+    ASSERT_EQ(NOERROR, lower->IsRegistered(registered));
+    EXPECT_FALSE(registered);
+
+    // A name that merely holds the letter elsewhere is registered.
+    AutoPtr<MockCharset> inside = new MockCharset();
+    ASSERT_EQ(NOERROR, inside->Constructor("moxk", Array<String>()));
+    ASSERT_EQ(NOERROR, inside->IsRegistered(registered));
+    EXPECT_TRUE(registered);
+}
+
 TEST(CharsetTest, WhatACharsetSaysWhenItIsComparedWithSomethingElse)
 {
     AutoPtr<MockCharset> mock = Mock("mock");
