@@ -103,8 +103,15 @@ ECode CharsetEncoder::ReplaceWith(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
-    Boolean legal;
-    if (IsLegalReplacement(newReplacement, legal), !legal) {
+    // The answer of the legality question is handed on rather than dropped:
+    // a replacement that cannot be asked about (an encoder without a charset,
+    // for one) is refused with what the question itself returned.
+    Boolean legal = false;
+    ECode asked = IsLegalReplacement(newReplacement, legal);
+    if (FAILED(asked)) {
+        return asked;
+    }
+    if (!legal) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     Array<Byte>* mReplacementHeld = nullptr;
@@ -131,7 +138,17 @@ ECode CharsetEncoder::IsLegalReplacement(
     if (nullptr == dec) {
         AutoPtr<ICharset> cs;
         GetCharset(cs);
-        cs->NewDecoder(dec);
+        // Asking whether a replacement is legal needs a decoder of the
+        // charset to ask; an encoder that was built without a charset is
+        // refused here rather than read through, which is where java's null
+        // pointer comes from on the same road.
+        if (nullptr == cs.Get()) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        FAIL_RETURN(cs->NewDecoder(dec));
+        if (nullptr == dec) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
         dec->OnMalformedInput(CodingErrorAction::GetREPORT());
         dec->OnUnmappableCharacter(CodingErrorAction::GetREPORT());
         IWeakReferenceSource::Probe(dec)->GetWeakReference(mCachedDecoder);

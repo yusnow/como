@@ -1322,6 +1322,14 @@ public:
         return CharsetDecoder::Constructor(cs, 1.0f, 1.0f);
     }
 
+    ECode Constructor(
+        /* [in] */ ICharset* cs,
+        /* [in] */ Float averageCharsPerByte,
+        /* [in] */ Float maxCharsPerByte)
+    {
+        return CharsetDecoder::Constructor(cs, averageCharsPerByte, maxCharsPerByte);
+    }
+
     std::string mLog;
 
     void ImplReplaceWith(
@@ -1392,6 +1400,23 @@ public:
         /* [in] */ ICharset* cs)
     {
         return CharsetEncoder::Constructor(cs, 1.0f, 1.0f);
+    }
+
+    ECode Constructor(
+        /* [in] */ ICharset* cs,
+        /* [in] */ Float averageBytesPerChar,
+        /* [in] */ Float maxBytesPerChar,
+        /* [in] */ const Array<Byte>& replacement)
+    {
+        return CharsetEncoder::Constructor(cs, averageBytesPerChar, maxBytesPerChar, replacement);
+    }
+
+    ECode Constructor(
+        /* [in] */ ICharset* cs,
+        /* [in] */ Float averageBytesPerChar,
+        /* [in] */ Float maxBytesPerChar)
+    {
+        return CharsetEncoder::Constructor(cs, averageBytesPerChar, maxBytesPerChar);
     }
 
     std::string mLog;
@@ -1490,6 +1515,109 @@ TEST(CharsetDecoderTest, TheHooksOfADecoderOfOnesOwnAreCalledAsItIsDriven)
     // java does as well (the decoder default is U+FFFD, the encoder default
     // goes through replaceWith).
     EXPECT_EQ(std::string("R%;Mi;Ur;l1;f;z;"), decoder->mLog);
+}
+
+// testCharsetDecoder and testCharsetEncoderCharsetfloatfloat(byteArray) of the
+// two harmony test classes: what a decoder and an encoder refuse to be built
+// with, and what they accept.
+TEST(CharsetDecoderTest, WhatADecoderRefusesToBeBuiltWith)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+
+    // The numbers it was given are the numbers it answers with, and a decoder
+    // may be told that one byte is worth more chars than the average.
+    {
+        AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, decoder->Constructor(cs, 1.0f, 3.0f));
+        AutoPtr<ICharset> got;
+        ASSERT_EQ(NOERROR, decoder->GetCharset(got));
+        EXPECT_EQ(cs.Get(), got.Get());
+        Float average = -1.0f, most = -1.0f;
+        ASSERT_EQ(NOERROR, decoder->GetAverageCharsPerByte(average));
+        ASSERT_EQ(NOERROR, decoder->GetMaxCharsPerByte(most));
+        EXPECT_FLOAT_EQ(1.0f, average);
+        EXPECT_FLOAT_EQ(3.0f, most);
+    }
+    // A decoder without a charset is a decoder java answers questions about
+    // as well; only what needs the charset is refused later.
+    {
+        AutoPtr<RecordingDecoder> decoder = new RecordingDecoder();
+        ASSERT_EQ(NOERROR, decoder->Constructor(nullptr, 1.0f, 3.0f));
+        AutoPtr<ICharset> got;
+        ASSERT_EQ(NOERROR, decoder->GetCharset(got));
+        EXPECT_EQ(nullptr, got.Get());
+    }
+    // The average and the maximum have to be positive; java refuses the very
+    // same four.
+    AutoPtr<RecordingDecoder> decoder;
+    decoder = new RecordingDecoder();
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Constructor(cs, 0.0f, 3.0f));
+    decoder = new RecordingDecoder();
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Constructor(cs, 1.0f, 0.0f));
+    decoder = new RecordingDecoder();
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Constructor(cs, -1.0f, 3.0f));
+    decoder = new RecordingDecoder();
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, decoder->Constructor(cs, 1.0f, -1.0f));
+}
+
+TEST(CharsetEncoderTest, WhatAnEncoderRefusesToBeBuiltWith)
+{
+    AutoPtr<ICharset> cs;
+    ASSERT_EQ(NOERROR, CharsetFactory::ForName("US-ASCII", cs));
+
+    // The numbers and the replacement it was given are what it answers with.
+    {
+        Array<Byte> repl{'#'};
+        AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+        ASSERT_EQ(NOERROR, encoder->Constructor(cs, 1.0f, 3.0f, repl));
+        AutoPtr<ICharset> got;
+        ASSERT_EQ(NOERROR, encoder->GetCharset(got));
+        EXPECT_EQ(cs.Get(), got.Get());
+        Float average = -1.0f, most = -1.0f;
+        ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+        ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(most));
+        EXPECT_FLOAT_EQ(1.0f, average);
+        EXPECT_FLOAT_EQ(3.0f, most);
+        Array<Byte>* held = nullptr;
+        ASSERT_EQ(NOERROR, encoder->GetReplacement(&held));
+        ASSERT_TRUE(held != nullptr);
+        Array<Byte> answered = *held;
+        delete held;
+        ASSERT_EQ(1, answered.GetLength());
+        EXPECT_EQ('#', (char)answered[0]);
+    }
+    // A replacement that is not there, empty, or longer than the maximum is
+    // refused, exactly the three java refuses.
+    {
+        Array<Byte> nullRepl;
+        AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 1.0f, 3.0f, nullRepl));
+        Array<Byte> empty((Long)0);
+        encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 1.0f, 3.0f, empty));
+        Array<Byte> tooLong{'1', '2', '3', '4'};
+        encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 1.0f, 3.0f, tooLong));
+    }
+    // The average and the maximum have to be positive.
+    {
+        AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 0.0f, 3.0f));
+        encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 1.0f, 0.0f));
+        encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, -1.0f, 3.0f));
+        encoder = new RecordingEncoder();
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, encoder->Constructor(cs, 1.0f, -1.0f));
+    }
+    // An encoder without a charset is refused where java's is: the check of
+    // the replacement needs a decoder of the charset to ask, and asking the
+    // absent one is the null pointer java answers here.
+    {
+        AutoPtr<RecordingEncoder> encoder = new RecordingEncoder();
+        EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, encoder->Constructor(nullptr, 1.0f, 3.0f));
+    }
 }
 
 TEST(CharsetEncoderTest, TheHooksOfAnEncoderOfOnesOwnAreCalledAsItIsDriven)

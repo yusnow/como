@@ -5854,6 +5854,41 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.140 两个构造器的参数检查，与一处「问合法性时空指针」的缺陷（B174，2026-11-01）
+
+来源：`CharsetDecoderTest.testCharsetDecoder` 与 `CharsetEncoderTest.testCharsetEncoderCharsetfloatfloat(byteArray)`
+（构造器的两套参数检查）。`testCharsetCoder` 30 → **32 例**。这一批**抓到并修掉一处缺陷（B174）**。
+
+**两个用例**（`WhatADecoderRefusesToBeBuiltWith` / `WhatAnEncoderRefusesToBeBuiltWith`）：
+
+- 解码器：给的两个数就是它答的两个数；**没有 charset 也造得出来**（`GetCharset` 答 null —— java 如此，
+  只有用到 charset 的地方才拒）；平均与上限四组非正数各拒一次（java 拒同样四个）；
+  **平均比上限大不拒**（harmony 里那组被注掉，java 也不拒）。
+- 编码器：四参造的替换就是它答的替换；替换不在那里 / 空的 / 比上限长的各拒一次；平均与上限
+  同样四组；**没有 charset 的编码器在构造这一步就被拒**（java 在同一条路上答 NPE）。
+
+**B174（改前证据：rc=139 段错误）**：`CharsetEncoder::Constructor(null, …)` 走到
+`ReplaceWith → IsLegalReplacement`，那里 `cs->NewDecoder(dec)` 对着 null charset 调虚函数——
+**整个进程当场死**。java 的 `isLegalReplacement` 也拿 `charset().newDecoder()`，答的是 NPE。
+修两处：
+
+1. `IsLegalReplacement`：charset 不在那里答 `E_NULL_POINTER_EXCEPTION`（并顺手把 `NewDecoder`
+   的回答接住，`dec` 为 null 也不再往下走）。
+2. `ReplaceWith` 里那句**逗号写法**（`if (IsLegalReplacement(...), !legal)`）把「问合法性」的回答
+   整个丢掉、拿一个没初始化的 `legal` 判——修完第 1 处单独跑，构造器答的是
+   `como::E_ILLEGAL_ARGUMENT_EXCEPTION`（0x80000002）而不是 NPE，就是这半造成的。改成先接住
+   回答、失败照原样交回。**「丢 ECode 的逗号写法」在本项目已是第 N 次遇到**，这次的两半必须
+   一起修才对得上 java。
+
+**变异五组**（`/home/xilong/hd8t/tmp/gb140/mut140c.py`）：解码器平均不查 → 红；编码器平均不查 → 红；
+null charset 检查摘掉 → **rc=139（原缺陷复现）**；合法性回答再丢掉 → 红（答回 IAE）。
+**一组等价（第五次遇到「底下还有一层」）**：编码器上限不查是绿的——`max ≤ 0` 时替换 `'?'`
+（长 1）必然被 `ReplaceWith` 的 `len > max` 再拦一次，四参构造器在公共面上永远答 IAE；
+真正守着「上限必须为正」这一句的是那层，不是构造器里那句。还原基线全绿（32/32）。
+
+**同族二进制全绿**：testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3
+（`CharsetEncoder.cpp` 是 ICU 编码器共用的文件，改它必须带上这三个）。
+
 ### 6.139 `testImpl*` 一族：测试侧派生解码器与编码器，把六个钩子钉住（2026-11-01）
 
 来源：`CharsetDecoderTest` 与 `CharsetEncoderTest` 的 `testImplFlush` / `testImplOnMalformedInput` /
@@ -8391,3 +8426,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（GB18030 与编码方向的映射表收尾，`testCharsetCoder` 24 → 28 例，见 §6.138）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3679 例**（本批之前的同日基线 3675 例，+4 正是这四例；那次跑也核实了 HEAD 全绿）。没有抓到缺陷；变异四组全部转红、还原基线全绿。单项目标：testCharsetCoder 28/28、testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
 
 **2026-11-01（`testImpl*` 一族：钩子钉住，`testCharsetCoder` 28 → 30 例，见 §6.139）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3681 例**（+2 即新例）。变异五组全部转红、还原基线全绿。**中间有一次全套假红要记档**：改了 `libcore/inc/como/io/CMakeLists.txt`（部署三个头）之后，在**没带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell** 里跑了 `make testCharsetCoder`，cmake 重新配置时把 ZeroMQ 从构建里摘掉，comort.so 丢了 `CzmqProxy`，那一轮全套 rpc/zeromq 段 10 个二进制全红（症状：`testRPCZmqSrv did not come up` + `undefined symbol: CzmqProxy`，构建目标数 245 → 231）。带环境重新 `cmake .` + `make comort` 后重跑全绿。**改了任何 CMakeLists 之后的手工 make，一律先 export 那两个环境变量**（老坑第三次踩到）。
+**2026-11-01（构造器参数检查与 B174，`testCharsetCoder` 30 → 32 例，见 §6.140）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3683 例**（+2 即新例）。修掉 B174（null charset 的编码器构造段错误 + ReplaceWith 丢回答的逗号写法）；变异四组红、一组等价（编码器上限：ReplaceWith 的 len>max 那层兜住，「底下还有一层」第五次）。同族 testCharset 24/24、testInputStreamReader 8/8、testCodingErrorAction 3/3。
