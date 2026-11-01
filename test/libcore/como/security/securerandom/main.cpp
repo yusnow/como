@@ -30,30 +30,32 @@
  * the same seed run the same, which is what java's "SHA1PRNG" does as well.
  */
 #include "como.security.CSecureRandom.h"
+#include "como.security.IProvider.h"
 #include "como.security.ISecureRandom.h"
 #include "como.util.IRandom.h"
 
 #include <comosp.h>
 #include <test/gtest.h>
+#include <climits>
 
 using namespace como;
 using como::security::CSecureRandom;
 using como::security::ISecureRandom;
 using como::security::IID_ISecureRandom;
+using como::security::IProvider;
 using como::util::IRandom;
 
 /**
- * Why these cases are skipped rather than refused: this tree has no way of
- * generating unguessable bytes at all. `SecureRandom::GetDefaultPRNG` asks the
+ * These cases used to be skipped: `SecureRandom::GetDefaultPRNG` asks the
  * registered providers for one that offers a "CSecureRandom" service, and
- * nothing registers a provider and nothing implements `SecureRandomSpi` -
- * `Providers::GetProviderList()` starts empty, so `New` answers
- * `E_ILLEGAL_STATE_EXCEPTION` every time. java always has one. The cases below
- * are what the contract says; they start running the day a supplier exists.
+ * nothing registered a provider and nothing implemented `SecureRandomSpi`, so
+ * `New` answered `E_ILLEGAL_STATE_EXCEPTION` every time. The platform now
+ * carries a supplier of its own (the "SHA1PRNG" working of
+ * como::security::cca's default provider), so the contract below is enforced
+ * rather than skipped: a tree that cannot make a SecureRandom fails here.
  */
-static const char* NOTHING_TO_WORK_THROUGH =
-        "no supplier of a SecureRandom is registered in this build, so one "
-        "cannot be made at all (see docs §8)";
+static const char* NO_SUPPLIER_ANY_MORE =
+        "the platform's own supplier is gone: New answered nothing";
 
 /** One of them, or nothing when this build has no supplier registered. */
 static AutoPtr<ISecureRandom> NewRandom()
@@ -124,9 +126,7 @@ static Boolean SameBytes(
 TEST(SecureRandomTest, WhatIsAskedOfOneTheMomentItIsMade)
 {
     AutoPtr<ISecureRandom> random = NewRandom();
-    if (nullptr == random.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
 
     String algorithm;
     EXPECT_EQ(NOERROR, random->GetAlgorithm(algorithm));
@@ -144,9 +144,7 @@ TEST(SecureRandomTest, WhatIsAskedOfOneTheMomentItIsMade)
 TEST(SecureRandomTest, TheSameSeedGivesTheSameRun)
 {
     AutoPtr<ISecureRandom> one = NewRandomSeededWith(SeedOf(1));
-    if (nullptr == one.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != one.Get()) << NO_SUPPLIER_ANY_MORE;
     AutoPtr<ISecureRandom> twin = NewRandomSeededWith(SeedOf(1));
     ASSERT_TRUE(nullptr != twin.Get());
     AutoPtr<ISecureRandom> other = NewRandomSeededWith(SeedOf(2));
@@ -168,9 +166,7 @@ TEST(SecureRandomTest, TheSameSeedGivesTheSameRun)
 TEST(SecureRandomTest, SeedingOneThatIsRunningStartsItOver)
 {
     AutoPtr<ISecureRandom> random = NewRandomSeededWith(SeedOf(9));
-    if (nullptr == random.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
 
     Array<Byte> first = BytesOf(random.Get(), 16);
     EXPECT_EQ(NOERROR, random->SetSeed(SeedOf(9)));
@@ -186,9 +182,7 @@ TEST(SecureRandomTest, SeedingOneThatIsRunningStartsItOver)
 TEST(SecureRandomTest, WhatIsGeneratedAsASeedIsAsLongAsWasAsked)
 {
     AutoPtr<ISecureRandom> random = NewRandom();
-    if (nullptr == random.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
 
     for (Integer count : { 0, 1, 16, 64 }) {
         Array<Byte>* seed = nullptr;
@@ -218,9 +212,7 @@ TEST(SecureRandomTest, WhatIsGeneratedAsASeedIsAsLongAsWasAsked)
 TEST(SecureRandomTest, TheBytesAskedForAreTheBytesWritten)
 {
     AutoPtr<ISecureRandom> random = NewRandom();
-    if (nullptr == random.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
 
     for (Integer count : { 1, 8, 64 }) {
         Array<Byte> bytes = BytesOf(random.Get(), count);
@@ -240,9 +232,7 @@ TEST(SecureRandomTest, TheBytesAskedForAreTheBytesWritten)
 TEST(SecureRandomTest, WhatIsAskedOfItAsARandom)
 {
     AutoPtr<ISecureRandom> random = NewRandom();
-    if (nullptr == random.Get()) {
-        GTEST_SKIP() << NOTHING_TO_WORK_THROUGH;
-    }
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
     AutoPtr<IRandom> base = IRandom::Probe(random.Get());
     ASSERT_TRUE(nullptr != base.Get());
 
@@ -261,4 +251,72 @@ TEST(SecureRandomTest, WhatIsAskedOfItAsARandom)
         EXPECT_GE(value, 0.0);
         EXPECT_LT(value, 1.0);
     }
+}
+
+/**
+ * A row of gigabytes is refused rather than attempted: java's generateSeed
+ * answers OutOfMemoryError when the row cannot be made, and this tree answers
+ * the code that stands for it. What it must not do is try - a caller asking
+ * for INT_MAX bytes would then wait for an answer that never comes (the fuzz
+ * in bug_hunting/libcoreargs found exactly that).
+ */
+TEST(SecureRandomTest, ARowThatCannotBeMadeIsRefusedRatherThanAttempted)
+{
+    AutoPtr<ISecureRandom> random = NewRandom();
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
+
+    Array<Byte>* seed = (Array<Byte>*)0x1;
+    EXPECT_EQ(E_OUT_OF_MEMORY_ERROR, random->GenerateSeed(INT_MAX, &seed));
+    EXPECT_TRUE(nullptr == seed);
+
+    // The largest row that is still taken is taken, and is as long as asked.
+    ASSERT_EQ(NOERROR, random->GenerateSeed(1 << 20, &seed));
+    ASSERT_TRUE(nullptr != seed);
+    EXPECT_EQ(1 << 20, seed->GetLength());
+    delete seed;
+}
+
+/**
+ * What is asked for as a seed comes from the system's source of entropy, not
+ * from what the generator is working through: asking for one must not move the
+ * run, or a caller asking for a seed could never compare two runs.
+ */
+TEST(SecureRandomTest, WhatIsGeneratedAsASeedDoesNotDisturbTheRun)
+{
+    AutoPtr<ISecureRandom> twin = NewRandomSeededWith(SeedOf(5));
+    ASSERT_TRUE(nullptr != twin.Get()) << NO_SUPPLIER_ANY_MORE;
+    AutoPtr<ISecureRandom> asked = NewRandomSeededWith(SeedOf(5));
+    ASSERT_TRUE(nullptr != asked.Get()) << NO_SUPPLIER_ANY_MORE;
+
+    Array<Byte> first = BytesOf(twin.Get(), 32);
+    Array<Byte>* seed = nullptr;
+    ASSERT_EQ(NOERROR, asked->GenerateSeed(16, &seed));
+    ASSERT_TRUE(nullptr != seed);
+    delete seed;
+    Array<Byte> second = BytesOf(asked.Get(), 32);
+
+    EXPECT_TRUE(SameBytes(first, second))
+            << "asking for a seed moved the run the generator was on";
+}
+
+/**
+ * The supplier that offered the working says which one it is: java answers the
+ * provider a caller got its working from, and its name is the one it is asked
+ * for by.
+ */
+TEST(SecureRandomTest, WhatSupplierOffersIt)
+{
+    AutoPtr<ISecureRandom> random = NewRandom();
+    ASSERT_TRUE(nullptr != random.Get()) << NO_SUPPLIER_ANY_MORE;
+
+    String algorithm;
+    ASSERT_EQ(NOERROR, random->GetAlgorithm(algorithm));
+    EXPECT_STREQ("SHA1PRNG", algorithm.string());
+
+    AutoPtr<IProvider> provider;
+    ASSERT_EQ(NOERROR, random->GetProvider(provider));
+    ASSERT_TRUE(nullptr != provider.Get());
+    String name;
+    ASSERT_EQ(NOERROR, provider->GetName(name));
+    EXPECT_STREQ("COMO", name.string());
 }

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include "como/security/cca/DefaultProvider.h"
 #include "como/security/cca/Providers.h"
 
 using como::core::AutoLock;
@@ -46,6 +47,9 @@ AutoPtr<ProviderList> Providers::CurrentProviderList()
     AutoPtr<ProviderList>& roll = TheRoll();
     if (nullptr == roll) {
         roll = new ProviderList();
+        // The platform's own supplier, put in the way java puts its own in:
+        // the first time the roll is asked for, it already carries one.
+        RegisterTheDefaultProvider(roll.Get());
     }
     return roll;
 }

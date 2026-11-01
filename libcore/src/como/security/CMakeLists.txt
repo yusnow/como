@@ -32,6 +32,7 @@ set(SOURCES
     SecureRandom.cpp
     security.cpp
     action/GetPropertyAction.cpp
+    cca/DefaultProvider.cpp
     cca/Instance.cpp
     cca/InstanceFactory.cpp
     cca/ProviderList.cpp

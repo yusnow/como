@@ -43,6 +43,9 @@ using como::util::ISet;
 namespace como {
 namespace security {
 
+// The base of every working: nobody made one before a supplier existed, so
+// its interface table is written here for the workings that derive it.
+COMO_INTERFACE_IMPL_1(SecureRandomSpi, SyncObject, ISecureRandomSpi);
 COMO_INTERFACE_IMPL_1(SecureRandom, Random, ISecureRandom);
 
 AutoPtr<ISecureRandom> SecureRandom::sSeedGenerator;

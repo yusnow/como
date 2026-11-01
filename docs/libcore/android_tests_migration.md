@@ -5854,6 +5854,56 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.145 `SecureRandom` 的 supplier 层：平台自己的一个工作（2026-11-01，§8.0-1 结案）
+
+§8.0-1 记过：这个树里 `SecureRandom` **一次也造不出来** —— `GetDefaultPRNG` 先问有没有哪个
+provider 提供 `CSecureRandom`，而 provider 表一开始是空的、既没有 `IProvider`/`IProviderService`
+实现也没有任何 `SecureRandomSpi` 实现。这一批把那一整层补上（**功能开发**），六条一直
+`GTEST_SKIP` 的契约从此真跑。
+
+**补的三件（都在 `libcore/src/como/security/cca/DefaultProvider.cpp`）**：
+
+1. **一个 SPI 实现**：`Sha1PrngSpi : SecureRandomSpi`。工作方式是 **SHA-1 的 PRNG**（工作名就叫
+   `SHA1PRNG`，与 Android 那个同名）：状态二十字节，`engineNextBytes` 每块 `state = SHA1(state)`
+   然后交出；`engineSetSeed` **替换**状态（不是叠加）—— 这是「同一个种子两次跑出同一串、
+   重新播种从头开始」的由来；`engineGenerateSeed` 从 `/dev/urandom` 取真熵（取不到时退回
+   时钟 + 状态经 SHA-1 混合），**不动流**。SHA-1 的实现写在本文件里（树里没有可链的
+   SHA-1；libzmq 自带的不进 libcore），是 FIPS 180-1 的压缩函数。
+2. **`IProviderService` 与 `IProvider` 的两个实现**（普通类，不是 coclass）：
+   `CryptoProviderService`（type `CSecureRandom`、algorithm `SHA1PRNG`、`NewInstance` 每次造
+   一个新的 `Sha1PrngSpi`）与 `CryptoProvider`（名字 `COMO`，服务集里一个 service）。
+3. **一处默认注册**：`Providers::CurrentProviderList()` 第一次造出空表时调用
+   `RegisterTheDefaultProvider(roll)` —— java 的做法也是「表一出生就带着平台自己的 supplier」。
+
+**顺手补的一处基础**：`SecureRandomSpi` 这个抽象基类从来没有 `COMO_INTERFACE_IMPL`
+（从没有子类，链接不到它），补在 `SecureRandom.cpp` 里。
+
+**判据**：`testSecureRandom` 6 → **8 例**（六条一直跳过的**去掉 GTEST_SKIP 改成硬断言** ——
+supplier 没了的树要在这里红，而不是悄悄 0 例通过；另加两条：`GenerateSeed` **不动流**
+（两个同种子的孪生，一个中间取种子，之后两串必须相同）、`GetProvider`/`GetAlgorithm`
+答出 `COMO`/`SHA1PRNG`）。
+
+**fuzz 当场抓到一个真缺陷（B175）**：第一轮全套里 `testBugHuntLibcoreArgs` 报
+`FAULT CSecureRandom ISecureRandom::GenerateSeed given INT_MAX: did not answer at all` ——
+`EngineGenerateSeed` 对 INT_MAX 直接 `new Array<Byte>(2G)`，进程卡在分配/填充上不回答
+（java 对这种行答 OOM）。修法：超过 **16 MiB** 的种子行答 `E_OUT_OF_MEMORY_ERROR`，
+分配失败也答同一个码；判据 `ARowThatCannotBeMadeIsRefusedRatherThanAttempted`
+（`INT_MAX` 被拒且不写 `seed`、`1 << 20` 照做且长度对），fuzz 由 1 例 FAULT 转 0
+（6120 调用）。**变异四组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut140h.py`）：不注册 provider → 八例全红；
+`SetSeed` 改成叠加而不是替换 → 同种子/重播种/不动流三例红；`NextBytes` 不推进状态 →
+「两次调用不同」红；algorithm 答空串 → 前四例红。还原基线全绿（8/8）。
+
+**一处新代码自己的越界（aubsan 当场抓到）**：`Sha1PrngSpi` 的构造把 20 字节的时钟摘要写进
+`material + 20`，而那块缓冲只有 32 字节 —— 越过 8 字节写进相邻栈内存（release 树照常跑、
+aubsan 报 `stack-buffer-overflow WRITE of size 1 in Sha1Of`，栈直指 `SeedFromTheClock`）。
+缓冲改成 40 字节后两棵树都干净。**这是今天第二次「release 全绿、aubsan 报红」** —— 两棵树
+都跑不是形式。
+
+**如实记下的边界**：这个工作**不是密码学上可证的安全源**（状态只靠 SHA-1 迭代，没有
+HMAC_DRBG 的证明）；它的契约与 SHA1PRNG 一致，目的是让 `SecureRandom` 这个类能被用、
+契约能被守，而不是替代 OpenSSL。同样如实：`engineSetSeed` 在**种子为空**时保持状态
+（`SecureRandom` 的无参构造会走一次空种子），这与 java 的 SHA1PRNG 相同。
+
 ### 6.144 通道侧补读写：`IFileChannel` 从 1 个方法长到 10 个（2026-11-01）
 
 `IFileChannel` 原先只声明了 `Close`（注释写着「读写在通道侧补齐后加入」），
@@ -8001,7 +8051,9 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
 
 ## 8. 发现但尚未修改的（需项目层面决定）
 
-0-1. **`SecureRandom` 在这个树里根本构造不出来（2026-10-28 查清，未修）**：
+0-1. ~~**`SecureRandom` 在这个树里根本构造不出来**~~ —— **2026-11-01 已补上 supplier 层**
+   （见 §6.145：`Sha1PrngSpi` + `CryptoProviderService`/`CryptoProvider` + 默认注册；
+   `testSecureRandom` 的六条契约去掉 `GTEST_SKIP` 改成硬断言，并加两条，8/8 全绿）。
    `java.security.SecureRandom` 的整个类都在（`GetInstance` 三式、`GetProvider`、
    `SetSeed` 两式、`GenerateSeed`、`NextBytes` 从 `Random` 继承），但**一次也造不出来**：
    `SecureRandom::GetDefaultPRNG` 先问「有没有哪个 provider 提供一种叫 `CSecureRandom` 的
@@ -8583,3 +8635,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（缓冲族与通道族按名字登记，主清单 §7.18）**：纯文档。java/nio 根下 60 个缓冲相关文件（9 主类 + 51 变体）与 channels/ 21 个文件逐一给出去向；此前只有覆盖决定散在 §6.34/§6.35/§6.42，没有按名字登记。核对过 testTypedBuffers 的每一例都RUN_EACH_KIND 跨七种类型各问一遍。
 **2026-11-01（aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3696 例**，零 sanitizer 报告；testCharsetCoder 37/37、testMappedByteBuffer 3/3、testNumberFormat 5、testCurrency 5、testSecureRandom 0 例（设计如此，六条 GTEST_SKIP）。**第一轮 aubsan 只收集到236 个二进制**（漏了五个新目录的）——收集时 cmake 还拿着旧状态，重跑自愈；以后在 aubsan 树上首跑出现「新目录没进套件」，先重跑一遍再查。
 **2026-11-01（通道侧补读写：IFileChannel 从 1 个方法长到 10 个，新目录 testFileChannel 6 例，见 §6.144）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3697 例**（+1 二进制 +6 例）；aubsan testFileChannel 6/6 零报告；新加 coclass 后 testLlmDevice 16/16。变异六组全部转红、还原基线全绿。真值为 JDK 17 探针（FC140/FC140b），十二问逐条对上（EOF 答 -1、无空间答 0、定位读写不动位置、truncate 夹位置、append 写末尾、关闭后 ISE、只读/只写 UOE）。
+**2026-11-01（SecureRandom 的 supplier 层，§8.0-1 结案，testSecureRandom 0 → 9 例，见 §6.145）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3706 例**（六条一直 GTEST_SKIP 的契约转硬断言、加三条，+9）；aubsan testSecureRandom 9/9 零报告。**fuzz 当场抓到 B175**（GenerateSeed(INT_MAX) 分配 2 GB 卡死 → 16 MiB 上限答 E_OUT_OF_MEMORY_ERROR），testBugHuntLibcoreArgs 6120 调用 0 FAULT；**aubsan 又抓到一处新代码自己的栈越界**（构造里 32 字节缓冲写 20 字节摘要，改 40 字节）。变异四组全部转红。
