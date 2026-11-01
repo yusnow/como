@@ -21,6 +21,7 @@ MKDIR(deploy_libcore_io_headers ${INC_DIR}/como/io)
 MKDIR(deploy_libcore_io_headers ${INC_DIR}/como/io/charset)
 
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/ByteBufferFactory.h ${INC_DIR}/como/io)
+COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/Channels.h ${INC_DIR}/como/io)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/CharBufferFactory.h ${INC_DIR}/como/io)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/Buffer.h ${INC_DIR}/como/io)
 COPY(deploy_libcore_io_headers ${LIBCORE_COMO_INC_DIR}/io/ByteBuffer.h ${INC_DIR}/como/io)

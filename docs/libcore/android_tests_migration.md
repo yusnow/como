@@ -5854,6 +5854,33 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.161 `Channels` 助手：六个工厂，四条通道与流之间的路（2026-11-01，新目录 4 例）
+
+§7.18 记着 `ChannelsTest`（19 个方法）缺地基。上一轮补的
+`IReadableByteChannel`/`IWritableByteChannel`（§6.159）正是地基，这一轮把工厂补上：
+`libcore/inc/como/io/Channels.h` + `libcore/src/como/io/ch/ch/Channels.cpp`，六个静态工厂 ——
+`NewInputStream` / `NewOutputStream` / `NewChannel(IInputStream)` / `NewChannel(IOutputStream)` /
+`NewReader` / `NewWriter`，外加四个适配类（`ChannelInputStream`、`ChannelOutputStream`、
+`StreamReadableChannel`、`StreamWritableChannel`）。
+
+- **是视图不是拷贝**：关掉流就关掉它背后的通道（用例里钉住：关写端后读端答 -1）。
+- `NewReader`/`NewWriter` 转调这一侧既有的 `CInputStreamReader`/`COutputStreamWriter`。
+  **一处如实记下**：这一侧的 reader/writer 不收容量参数，`minBufferCapacity` 只作提示
+  （`< 0` 照 java 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，`0` 收下而不拒绝）——与 java 的
+  「容量是下限」不完全一样，写进了 cdl 注释。
+- **两处实现细节（第一版都踩了）**：`ChannelInputStream::Read` 起初用**相对**的 bulk get 取
+  已读的字节，而通道的一次读已经把缓冲位置推到末尾，于是取到空（用例当场红）——改成
+  从 0 开始逐字节**绝对**取；`NewReader` 的用例起初架在全双工管道上，读端在没数据时会等，
+  改成「写进字节数组流 → 再用它做通道与 reader」，不依赖阻塞时机。
+
+**四例**（新目录 `test/libcore/como/io/channels`）：流是通道的视图（写进去、读出来、关写端后 -1）；
+通道是流的视图（读字节数组流、写字节数组流并核对 `ToByteArray`）；reader/writer 跨通道搬运文本；
+六个工厂的空参一律 `E_NULL_POINTER_EXCEPTION`、负容量 `E_ILLEGAL_ARGUMENT_EXCEPTION`、
+容量 0 收下。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut150.py`）：`NewInputStream` 不拒空、
+读到的字节不交出去、通道写流时什么都不写。还原基线全绿（4/4）。
+
 ### 6.160b `testCircleBuffer` 的偶发红：一对读数被当成一个时刻（2026-11-01）
 
 跑 B177 之后的全套时，`runtime/util/testCircleBuffer` 偶发红（单独跑 5 次全绿、套件里并发压着时红）。
@@ -9108,3 +9135,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（ServerSocketChannel；testSocketChannel 5 → 8 例，见 §6.157）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3748 例**（+3）；aubsan testSocketChannel 8/8 零报告。`Bind` 走「绑上并 Listen」（java 如此，第一版漏 Listen，两例红）；`Accept` 走 `Os::Accept`，把连接交给 `SocketChannel` 收编（新增内部入口 Adopt）——接回来的就是一条已连接的流式通道，能直接收发；未绑定时 `GetLocalSocketAddress` 答空。未绑就接 → ISE（NotYetBoundException）、已绑再绑 → ISE（AlreadyBoundException）。变异三组红。**工具坑第二次**：给测试目录加新接口后生成头不自动重生成，手工跑 cdlc 后还要把新的接口头显式 include 进测试（coclass 头不代为包含）。
 **2026-11-01（DatagramChannel；testSocketChannel 8 → 13 例，见 §6.158）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3753 例**（+5）；aubsan testSocketChannel 13/13 零报告。socket 族第三块落地：Bind/Connect/IsConnected/Send/Receive/GetLocalSocketAddress/Close/IsOpen。**一处必须绕开的实现细节**：桥里 Recvfrom/Sendto 的缓冲版只收直接缓冲（堆缓冲会让 syscall 拿到坏指针），收发改为先经过字节数组再与缓冲互搬（java 对堆缓冲也是拷贝），第一版直接走缓冲版时 Send 返回 E_SOCKET_EXCEPTION。IDatagramPacket 这一侧没有 coclass，用了一个只给桥用的内部实现。变异三组红（其中一组以挂死的形式被抓到——那正是漏掉「没房间早退」的后果）。
 **2026-11-01（Pipe 与两个通道抽象；B177 空路径段错误；CircleBuffer 偶发红修法；见 §6.159/§6.160/§6.160b）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3758 例**（+5：Pipe 四例、testFile 一例）；aubsan testSocketChannel 17/17、testFile 19/19、均零 sanitizer 报告。三件事：① `IReadableByteChannel`/`IWritableByteChannel`/`IPipe` + coclass `CPipe` 落地（收发改经字节数组；`IOs::Pipe2` 的数组引用接手不安全，改为直接 `pipe(2)`）；② **B177**：coclass 模糊测试摸到`CFile.Mkdirs` → `Canonicalize0` → `strlen(nullptr)` 段错误（改前对照 rc=139），修 `Canonicalize0`与 `File::Constructor(child,parent)`，并把 `StatMode`/`GetBooleanAttributes0`/`Access0`/`DirectoryOrFile`/`List0`/`Rename0` 六处同族门一起设防（aubsan 抓到第一处）；③ `testCircleBuffer` 偶发红查明是「分别取锁的两次读数被当成一个时刻」，加 `GetState` 让断言成为真不变量（加强而非弱化），连跑 6 次全绿。变异共五组：Pipe 三组 + B177 两组，全部红（其中三组是致命信号，正是它们该有的样子）。
+**2026-11-01（Channels 助手六工厂；新目录 testChannels 4 例，见 §6.161）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3762 例**（+1 二进制 +4 例）；aubsan testChannels 4/4 零报告。六个静态工厂（NewInputStream/NewOutputStream/NewChannel×2/NewReader/NewWriter）+ 四个适配类；是视图不是拷贝（关流即关通道）。两处第一版踩的：`ChannelInputStream::Read` 用相对 bulk get（通道已把位置推到末尾）→ 改逐字节绝对取；reader 用例架在全双工管道上会等 → 改字节数组流。`minBufferCapacity` 只作提示（这一侧 reader不收容量），差异写进 cdl 注释。变异三组红。**老坑第五次**：改 CMakeLists 后在不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里 `make` → cmake 重配摘掉 ZeroMQ，一轮全套 10 个二进制假红；带环境重配重编 comort 后全绿。
