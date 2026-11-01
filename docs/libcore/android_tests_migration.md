@@ -7940,6 +7940,27 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
     （§6.142）也已于同日补齐**。`java.nio.charset` 的编解码器两个测试类到此问完：29+28 个方法里，
     迁不了的只剩要 `CharsetProvider` 注册的那四个（§7.16）。
 
+18. **`java.nio` 的缓冲族：9 个主类与 51 个变体文件的登记（2026-11-01）。**
+    harmony `tests/java/nio` 根下与缓冲有关的 60 个文件此前只以覆盖决定的形式散在 §6.34/§6.35/
+    §6.42 里，没有按名字登记。按 jsr166 §4.34 的同一做法补上：
+
+    - **9 个主类**（`AbstractBufferTest` 13、`ByteBufferTest` 54、`CharBufferTest` 41、
+      `Double/Float/Long/ShortBufferTest` 各 22–23、`ByteOrderTest` 2，共约 240 个方法）：
+      由 `testTypedBuffers`（23 例，**每例 `RUN_EACH_KIND` 跨七种类型各问一遍**共享契约：
+      allocate/wrap/相对与绝对 get/put/整段搬运/slice/duplicate/asReadOnly/mark/reset/clear/
+      compact/序/相等与哈希/一张对照 java 的 run 表）+ `bytebufferviews`（15 例，字节缓冲上的
+      七种视图）+ `directbytebuffer`（9 例）+ `testMappedByteBuffer`（§6.143）盖住。
+      `ByteOrderTest` 的两个常量之问由 `WhatJavaAnswersAboutTheOrder…` 那一例盖住。
+    - **51 个变体文件**（`Heap`×7、`Direct`×7、`ReadOnly`×22、`Slice`×4、`Duplicate`×3、
+      `Wrapped`×8，合计自有方法约 75 个）：**零方法或极少自有方法，构造器里换个供应商复用
+      主测试类**——ReadOnly 的 41 个自有方法问的全是「写被拒」，由
+      `AsReadOnlyBufferRefusesWriting`（每类型跑一遍）与视图用例盖住；Slice/Duplicate 由
+      `SliceIsWhatIsLeftOfIt` / `DuplicateSharesTheContentsButNotThePlace` 盖住；Heap/Direct/Wrapped
+      三个族由 `Allocate` / `AllocateDirect` / `Wrap` 三条入口各自的用例盖住。
+    - 通道族（`channels/` 21 个文件）**结构性不迁**：`IFileChannel` 是有意留下的桩
+      （只声明 `Close`，注释写明读写在通道侧补齐后加入），selector/socket 通道无对应物。
+
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 0-1. **`SecureRandom` 在这个树里根本构造不出来（2026-10-28 查清，未修）**：
@@ -8521,3 +8542,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（stepwise 的 unmappable 三档、malfunction 与中途断掉，`testCharsetCoder` 32 → 35 例，见 §6.141）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3686 例**（+3 即新例）。没有改实现；变异三组全部转红（一组先绿后补 lazy 半段才红，教训记在 §6.141）。测试自己的坑：String 没有 operator==，隐式转 const char* 后是指针比较恒假，一律用 Equals。
 **2026-11-01（非法状态那族的另半边：门面从任何状态可调，`testCharsetCoder` 35 → 37 例，见 §6.142）**：release 全套 **240 二进制 / 238 passed / 0 failed / 2 skipped / 3688 例**（+2 即新例）。没有改实现；stepwise 那半边既有用例已盖（如实记档），本批补门面与门面之后。变异三组全部转红、还原基线全绿。
 **2026-11-01（MappedByteBuffer 的三问从未被问过，新目录 `testMappedByteBuffer` 3 例，见 §6.143）**：release 全套 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3691 例**（+1 二进制 +3 例）。没有改实现；变异三组红、一组等价（msync 摘掉在进程内不可见——pread 走的页缓存与MAP_SHARED 的脏页是同一页，如实记档）。Buffer.h / ByteBuffer.h / MappedByteBuffer.h三个头补进部署清单。
+**2026-11-01（缓冲族与通道族按名字登记，主清单 §7.18）**：纯文档。java/nio 根下 60 个缓冲相关文件（9 主类 + 51 变体）与 channels/ 21 个文件逐一给出去向；此前只有覆盖决定散在 §6.34/§6.35/§6.42，没有按名字登记。核对过 testTypedBuffers 的每一例都RUN_EACH_KIND 跨七种类型各问一遍。
