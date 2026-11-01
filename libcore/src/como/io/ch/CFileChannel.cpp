@@ -16,11 +16,16 @@
 
 #include "como/io/CFileChannel.h"
 #include "como/io/CDirectByteBuffer.h"
+#include "como.io.channels.IFileLock.h"
 #include "como.io.IMappedByteBuffer.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
+#include <fcntl.h>
 #include <sys/mman.h>
+#include <cerrno>
+#include <mutex>
+#include <vector>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -29,6 +34,8 @@ using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::IBuffer;
 using como::io::CDirectByteBuffer;
 using como::io::IByteBuffer;
+using como::io::channels::IID_IFileLock;
+using como::io::IFileLock;
 using como::io::IFileDescriptor;
 
 namespace como {
@@ -36,6 +43,177 @@ namespace io {
 
 COMO_INTERFACE_IMPL_1(FileChannel, SyncObject, IFileChannel);
 COMO_OBJECT_IMPL(CFileChannel);
+
+/** One lock that stands in this process over one run of one file. */
+struct AStandingLock
+{
+    dev_t mDevice;
+    ino_t mInode;
+    Integer mNumber;
+    Long mPosition;
+    Long mSize;
+    Boolean mShared;
+};
+
+/** What stands, in the order it was taken. Never given back, so that nothing
+ * is released while the locks that read it are being taken apart. */
+static std::vector<AStandingLock>* TheLocks()
+{
+    static std::vector<AStandingLock>* sLocks = new std::vector<AStandingLock>();
+    return sLocks;
+}
+
+static std::mutex& TheLocksLock()
+{
+    static std::mutex sLock;
+    return sLock;
+}
+
+/** Where a run ends, a run that reaches the end of the file however long it
+ * grows ending at the greatest value a Long holds. */
+static Long EndOf(Long position, Long size)
+{
+    return (size > (Long)0x7FFFFFFFFFFFFFFF - position)
+            ? (Long)0x7FFFFFFFFFFFFFFF : position + size;
+}
+
+/** Whether a run stands over a lock that stands: java's FileLock.overlaps. */
+static Boolean StandsOver(
+    /* [in] */ const AStandingLock& one,
+    /* [in] */ Long position,
+    /* [in] */ Long size)
+{
+    return position < EndOf(one.mPosition, one.mSize) &&
+           one.mPosition < EndOf(position, size);
+}
+
+/** The lock itself: where it stands, whether it is shared, whether it still
+ * stands, and what lets go of it. */
+class FileLockImpl
+    : public SyncObject
+    , public IFileLock
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Constructor(
+        /* [in] */ IFileDescriptor* fd,
+        /* [in] */ dev_t device,
+        /* [in] */ ino_t inode,
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [in] */ Boolean shared)
+    {
+        mFd = fd;
+        mDevice = device;
+        mInode = inode;
+        mPosition = position;
+        mSize = size;
+        mShared = shared;
+        return NOERROR;
+    }
+
+    ECode IsValid(
+        /* [out] */ Boolean& valid) override
+    {
+        if (!mValid) {
+            valid = false;
+            return NOERROR;
+        }
+        // A lock that has not been let go of here is still only valid while
+        // it stands: closing the channel takes its stands away, which is what
+        // java's FileLock.isValid answers after a close as well.
+        std::lock_guard<std::mutex> held(TheLocksLock());
+        for (const AStandingLock& one : *TheLocks()) {
+            if (one.mDevice == mDevice && one.mInode == mInode &&
+                    one.mPosition == mPosition && one.mSize == mSize &&
+                    one.mShared == mShared) {
+                valid = true;
+                return NOERROR;
+            }
+        }
+        valid = false;
+        return NOERROR;
+    }
+
+    ECode IsShared(
+        /* [out] */ Boolean& shared) override
+    {
+        shared = mShared;
+        return NOERROR;
+    }
+
+    ECode Overlaps(
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [out] */ Boolean& overlaps) override
+    {
+        overlaps = position < EndOf(mPosition, mSize) && mPosition < EndOf(position, size);
+        return NOERROR;
+    }
+
+    ECode GetPosition(
+        /* [out] */ Long& position) override
+    {
+        position = mPosition;
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Long& size) override
+    {
+        size = mSize;
+        return NOERROR;
+    }
+
+    ECode Unlock() override;
+
+private:
+    AutoPtr<IFileDescriptor> mFd;
+    dev_t mDevice;
+    ino_t mInode;
+    Long mPosition;
+    Long mSize;
+    Boolean mShared;
+    Boolean mValid = true;
+};
+
+COMO_INTERFACE_IMPL_1(FileLockImpl, SyncObject, IFileLock);
+
+ECode FileLockImpl::Unlock()
+{
+    if (!mValid) {
+        // Letting go a second time has no effect.
+        return NOERROR;
+    }
+    mValid = false;
+    struct flock fl;
+    memset(&fl, 0, sizeof(fl));
+    fl.l_type = F_UNLCK;
+    fl.l_whence = SEEK_SET;
+    fl.l_start = (off_t)mPosition;
+    fl.l_len = (off_t)mSize;
+    Integer number = -1;
+    if (nullptr != mFd) {
+        mFd->GetInt(number);
+    }
+    if (number >= 0 && fcntl(number, F_SETLK, &fl) < 0 && EBADF != errno) {
+        return E_IO_EXCEPTION;
+    }
+    // EBADF means the channel was closed and the system let the lock go with
+    // the descriptor, which is what closing a channel does to its locks.
+    std::lock_guard<std::mutex> held(TheLocksLock());
+    std::vector<AStandingLock>& locks = *TheLocks();
+    for (auto it = locks.begin(); it != locks.end(); ++it) {
+        if (it->mDevice == mDevice && it->mInode == mInode &&
+                it->mPosition == mPosition && it->mSize == mSize &&
+                it->mShared == mShared) {
+            locks.erase(it);
+            break;
+        }
+    }
+    return NOERROR;
+}
 
 ECode FileChannel::Constructor(
     /* [in] */ IFileDescriptor* fd,
@@ -103,8 +281,31 @@ ECode FileChannel::Close()
     }
     mOpen = false;
     Integer number = TheNumber();
-    if (number >= 0 && close(number) < 0) {
-        return E_IO_EXCEPTION;
+    if (number >= 0) {
+        // Closing the channel lets go of the locks it stands behind, which is
+        // what java's close does before it lets go of the descriptor.
+        {
+            std::lock_guard<std::mutex> held(TheLocksLock());
+            std::vector<AStandingLock>& locks = *TheLocks();
+            for (auto it = locks.begin(); it != locks.end(); ) {
+                if (it->mNumber == number) {
+                    it = locks.erase(it);
+                }
+                else {
+                    ++it;
+                }
+            }
+        }
+        struct flock whole;
+        memset(&whole, 0, sizeof(whole));
+        whole.l_type = F_UNLCK;
+        whole.l_whence = SEEK_SET;
+        whole.l_start = 0;
+        whole.l_len = 0;
+        fcntl(number, F_SETLK, &whole);
+        if (close(number) < 0) {
+            return E_IO_EXCEPTION;
+        }
     }
     mFd = nullptr;
     return NOERROR;
@@ -115,6 +316,110 @@ ECode FileChannel::IsOpen(
 {
     open = mOpen;
     return NOERROR;
+}
+
+ECode FileChannel::TakeLock(
+    /* [in] */ Long position,
+    /* [in] */ Long size,
+    /* [in] */ Boolean shared,
+    /* [in] */ Boolean waiting,
+    /* [out] */ AutoPtr<IFileLock>& lock)
+{
+    lock = nullptr;
+    FAIL_RETURN(CheckOpen());
+    if (position < 0 || size < 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    Integer number = TheNumber();
+    if (number < 0) {
+        return E_IO_EXCEPTION;
+    }
+    struct stat st;
+    if (fstat(number, &st) < 0) {
+        return E_IO_EXCEPTION;
+    }
+
+    {
+        std::lock_guard<std::mutex> held(TheLocksLock());
+        for (const AStandingLock& one : *TheLocks()) {
+            if (one.mDevice != st.st_dev || one.mInode != st.st_ino) {
+                continue;
+            }
+            // Two shared locks over one run do not stand in each other's way;
+            // anything else does, which is java's OverlappingFileLockException.
+            if (one.mShared && shared) {
+                continue;
+            }
+            if (StandsOver(one, position, size)) {
+                return E_ILLEGAL_STATE_EXCEPTION;
+            }
+        }
+    }
+
+    struct flock fl;
+    memset(&fl, 0, sizeof(fl));
+    fl.l_type = shared ? F_RDLCK : F_WRLCK;
+    fl.l_whence = SEEK_SET;
+    fl.l_start = (off_t)position;
+    // A run that reaches the end of the file however long it grows is the
+    // one this system is told about with a length of nothing.
+    fl.l_len = (size > (Long)0x7FFFFFFFFFFFFFFF - position) ? 0 : (off_t)size;
+
+    if (fcntl(number, waiting ? F_SETLKW : F_SETLK, &fl) < 0) {
+        if (!waiting && (EACCES == errno || EAGAIN == errno)) {
+            // Another caller holds it: nothing is answered rather than
+            // waiting, which is what java's tryLock answers.
+            return NOERROR;
+        }
+        return E_IO_EXCEPTION;
+    }
+
+    {
+        std::lock_guard<std::mutex> held(TheLocksLock());
+        AStandingLock one;
+        one.mDevice = st.st_dev;
+        one.mInode = st.st_ino;
+        one.mNumber = number;
+        one.mPosition = position;
+        one.mSize = size;
+        one.mShared = shared;
+        TheLocks()->push_back(one);
+    }
+
+    AutoPtr<FileLockImpl> made = new FileLockImpl();
+    FAIL_RETURN(made->Constructor(mFd, st.st_dev, st.st_ino, position, size, shared));
+    lock = (IFileLock*)made.Get();
+    return NOERROR;
+}
+
+ECode FileChannel::Lock(
+    /* [out] */ AutoPtr<IFileLock>& lock)
+{
+    return TakeLock(0, (Long)0x7FFFFFFFFFFFFFFF, false, true, lock);
+}
+
+ECode FileChannel::Lock(
+    /* [in] */ Long position,
+    /* [in] */ Long size,
+    /* [in] */ Boolean shared,
+    /* [out] */ AutoPtr<IFileLock>& lock)
+{
+    return TakeLock(position, size, shared, true, lock);
+}
+
+ECode FileChannel::TryLock(
+    /* [out] */ AutoPtr<IFileLock>& lock)
+{
+    return TakeLock(0, (Long)0x7FFFFFFFFFFFFFFF, false, false, lock);
+}
+
+ECode FileChannel::TryLock(
+    /* [in] */ Long position,
+    /* [in] */ Long size,
+    /* [in] */ Boolean shared,
+    /* [out] */ AutoPtr<IFileLock>& lock)
+{
+    return TakeLock(position, size, shared, false, lock);
 }
 
 ECode FileChannel::Map(

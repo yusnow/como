@@ -62,6 +62,7 @@ include "como/io/IStringWriter.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
+include "como/io/channels/IFileLock.cdl"
 include "como/io/charset/ICharset.cdl"
 include "como/io/charset/ICharsetDecoder.cdl"
 include "como/io/charset/ICharsetEncoder.cdl"
@@ -77,6 +78,7 @@ interface como::core::IComparable;
 interface como::io::channels::IDirectBuffer;
 interface como::io::channels::IFileChannel;
 interface como::io::IMappedByteBuffer;
+interface como::io::channels::IFileLock;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;

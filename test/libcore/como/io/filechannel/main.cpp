@@ -26,6 +26,7 @@
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IMappedByteBuffer.h"
+#include "como.io.channels.IFileLock.h"
 #include "como.io.IFileDescriptor.h"
 #include "como.io.channels.IFileChannel.h"
 #include <gtest/gtest.h>
@@ -44,6 +45,7 @@ using como::io::ByteBufferFactory;
 using como::io::IBuffer;
 using como::io::IByteBuffer;
 using como::io::IMappedByteBuffer;
+using como::io::channels::IFileLock;
 using como::io::IFileDescriptor;
 using como::io::IID_IFileDescriptor;
 using como::io::channels::IFileChannel;
@@ -634,4 +636,152 @@ TEST(FileChannelTest, WhatIsNotAMappingIsRefused)
 
     ASSERT_EQ(NOERROR, ch->Close());
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Map(1, 0, 1, mapped));
+}
+
+//-------------------------------------------------------------------------
+// test_lock* / test_lockJJZ_* of harmony's FileChannelTest, and what
+// FileLockTest asks of the lock itself: a run of the file held against other
+// callers, answered with where it stands, whether it is shared and whether it
+// still stands. java's OverlappingFileLockException is answered here with
+// E_ILLEGAL_STATE_EXCEPTION, as every closed-state refusal of this interface is.
+//-------------------------------------------------------------------------
+
+TEST(FileChannelTest, ALockStandsUntilItIsLetGoOf)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IFileLock> lock;
+    ASSERT_EQ(NOERROR, ch->Lock(lock));
+    ASSERT_TRUE(lock != nullptr);
+    Boolean valid = false, shared = true;
+    ASSERT_EQ(NOERROR, lock->IsValid(valid));
+    EXPECT_TRUE(valid);
+    ASSERT_EQ(NOERROR, lock->IsShared(shared));
+    EXPECT_FALSE(shared);
+    // A lock of the whole file begins at nothing and reaches as far as a Long
+    // reaches, which is what java answers as well.
+    Long position = -1, size = -1;
+    ASSERT_EQ(NOERROR, lock->GetPosition(position));
+    EXPECT_EQ(0, position);
+    ASSERT_EQ(NOERROR, lock->GetSize(size));
+    EXPECT_EQ((Long)0x7FFFFFFFFFFFFFFF, size);
+
+    ASSERT_EQ(NOERROR, lock->Unlock());
+    ASSERT_EQ(NOERROR, lock->IsValid(valid));
+    EXPECT_FALSE(valid);
+    // Letting go a second time has no effect.
+    EXPECT_EQ(NOERROR, lock->Unlock());
+}
+
+TEST(FileChannelTest, ARunLockedIsTheRunAsked)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IFileLock> lock;
+    ASSERT_EQ(NOERROR, ch->Lock(2, 3, false, lock));
+    ASSERT_TRUE(lock != nullptr);
+    Long position = -1, size = -1;
+    ASSERT_EQ(NOERROR, lock->GetPosition(position));
+    EXPECT_EQ(2, position);
+    ASSERT_EQ(NOERROR, lock->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // What stands over the run and what does not.
+    Boolean overlaps = true;
+    ASSERT_EQ(NOERROR, lock->Overlaps(0, 2, overlaps));
+    EXPECT_FALSE(overlaps);
+    ASSERT_EQ(NOERROR, lock->Overlaps(1, 2, overlaps));
+    EXPECT_TRUE(overlaps);
+    ASSERT_EQ(NOERROR, lock->Overlaps(4, 1, overlaps));
+    EXPECT_TRUE(overlaps);
+    ASSERT_EQ(NOERROR, lock->Overlaps(5, 1, overlaps));
+    EXPECT_FALSE(overlaps);
+    ASSERT_EQ(NOERROR, lock->Overlaps(0, 100, overlaps));
+    EXPECT_TRUE(overlaps);
+    ASSERT_EQ(NOERROR, lock->Unlock());
+}
+
+TEST(FileChannelTest, TwoLocksOfOneRunCannotBothStand)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IFileLock> first;
+    ASSERT_EQ(NOERROR, ch->Lock(0, 5, false, first));
+    ASSERT_TRUE(first != nullptr);
+
+    // The same run, a run standing over it, and the whole file: all refused
+    // while the first stands (java's OverlappingFileLockException).
+    AutoPtr<IFileLock> second;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(0, 5, false, second));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(3, 2, false, second));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(second));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->TryLock(0, 5, false, second));
+    EXPECT_TRUE(second == nullptr);
+
+    // A run that does not stand over it is taken, and once the first is let
+    // go of, the run it held is free again.
+    ASSERT_EQ(NOERROR, ch->Lock(6, 2, false, second));
+    ASSERT_EQ(NOERROR, second->Unlock());
+    ASSERT_EQ(NOERROR, first->Unlock());
+    ASSERT_EQ(NOERROR, ch->Lock(0, 5, false, second));
+    ASSERT_EQ(NOERROR, second->Unlock());
+}
+
+TEST(FileChannelTest, TwoSharedLocksOfOneRunCanBothStand)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+
+    AutoPtr<IFileLock> one;
+    ASSERT_EQ(NOERROR, ch->Lock(0, 9, true, one));
+    ASSERT_TRUE(one != nullptr);
+    Boolean shared = false;
+    ASSERT_EQ(NOERROR, one->IsShared(shared));
+    EXPECT_TRUE(shared);
+    // A second shared lock over the same run stands as well; an exclusive one
+    // does not.
+    AutoPtr<IFileLock> two;
+    ASSERT_EQ(NOERROR, ch->Lock(0, 9, true, two));
+    ASSERT_TRUE(two != nullptr);
+    AutoPtr<IFileLock> three;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(0, 9, false, three));
+    ASSERT_EQ(NOERROR, one->Unlock());
+    ASSERT_EQ(NOERROR, two->Unlock());
+}
+
+TEST(FileChannelTest, WhatIsNotALockIsRefusedAndClosingLetsGoOfIt)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true, false);
+    ASSERT_TRUE(ch != nullptr);
+    AutoPtr<IFileLock> lock;
+    // A place or a run of nothing.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Lock(-1, 1, false, lock));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ch->Lock(0, -1, false, lock));
+    EXPECT_TRUE(lock == nullptr);
+
+    // Closing the channel lets go of the locks it stands behind.
+    ASSERT_EQ(NOERROR, ch->Lock(0, 4, false, lock));
+    ASSERT_TRUE(lock != nullptr);
+    ASSERT_EQ(NOERROR, ch->Close());
+    Boolean valid = true;
+    ASSERT_EQ(NOERROR, lock->IsValid(valid));
+    EXPECT_FALSE(valid);
+
+    // And a closed channel takes no new lock.
+    AutoPtr<IFileLock> none;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(0, 4, false, none));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, ch->Lock(none));
 }

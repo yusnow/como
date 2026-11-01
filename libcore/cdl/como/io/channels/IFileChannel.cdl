@@ -18,6 +18,10 @@ namespace como {
 namespace io {
 namespace channels {
 
+/* Declared here as well as in its own file: the questions below name it
+ * before that file is read. */
+interface IFileLock;
+
 /**
  * The contract of a channel over a file, the counterpart of
  * java.nio.channels.FileChannel, see libcore/luni
@@ -32,7 +36,7 @@ namespace channels {
  * buffer today, the way IByteBuffer answers it.
  */
 [
-    version(0.4.0)
+    version(0.5.0)
 ]
 interface IFileChannel
 {
@@ -204,6 +208,60 @@ interface IFileChannel
         [in] Long position,
         [in] Long size,
         [out] como::io::IMappedByteBuffer&& mapped);
+
+    /**
+     * Locks the whole file for this caller alone, waiting until the lock can
+     * be taken, the way java's FileChannel.lock() does.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or when a
+     * run of this file is already locked by this process in a way that stands
+     * over the whole file (java's OverlappingFileLockException), and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Lock(
+        [out] IFileLock&& lock);
+
+    /**
+     * Locks the run given, shared or not, waiting until the lock can be
+     * taken. A shared lock stops another caller from taking an exclusive one
+     * over the same run; an exclusive lock stops another from taking any.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or the run
+     * stands over one this process already locks, E_ILLEGAL_ARGUMENT_EXCEPTION
+     * when the position or the size is negative, and E_IO_EXCEPTION when the
+     * system refuses.
+     */
+    Lock(
+        [in] Long position,
+        [in] Long size,
+        [in] Boolean shared,
+        [out] IFileLock&& lock);
+
+    /**
+     * Locks the whole file for this caller alone, answering nothing rather
+     * than waiting when another caller holds it, the way java's tryLock does.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or when
+     * this process already locks a run that stands over the whole file, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    TryLock(
+        [out] IFileLock&& lock);
+
+    /**
+     * Locks the run given if it can be locked here and now; when another
+     * caller holds it, nothing is answered rather than waiting.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or the run
+     * stands over one this process already locks, E_ILLEGAL_ARGUMENT_EXCEPTION
+     * when the position or the size is negative, and E_IO_EXCEPTION when the
+     * system refuses.
+     */
+    TryLock(
+        [in] Long position,
+        [in] Long size,
+        [in] Boolean shared,
+        [out] IFileLock&& lock);
 }
 
 }

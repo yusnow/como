@@ -5854,6 +5854,35 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.154 文件锁：`IFileLock` 与通道的四个锁问（29 个 harmony 方法的核，2026-11-01）
+
+§7.18 把 `FileChannelTest` 的 `test_lock*`（15 个）与 `FileLockTest`（8）/`FileChannelLockingTest`（6）
+记成「这一侧没有 `IFileLock`」。这一批把它补上：
+
+- **`IFileLock`**（新接口，`libcore/cdl/como/io/channels/IFileLock.cdl`）：`IsValid`/`IsShared`/
+  `Overlaps`/`GetPosition`/`GetSize`/**`Unlock`** —— 最后这个在 java 里叫 `release()`，
+  这一侧不能叫 `Release`（每个接口上已有一个 `Release(HANDLE)` 的引用计数之问，生成头会撞），
+  注释里写明这一点。
+- **`IFileChannel` 四个锁问**（cdl 0.5.0）：`Lock()`（整个文件、独占、等）/
+  `Lock(position, size, shared)`/`TryLock()`/`TryLock(position, size, shared)`。实现走 `fcntl`
+  （`F_SETLK`/`F_SETLKW`，读用 `F_RDLCK`、写用 `F_WRLCK`，跑到文件尾用长度 0）。
+- **进程内一张锁表**（键 `(st_dev, st_ino)`，加锁保护，容器不还），这是 java
+  `OverlappingFileLockException` 的替身：同一进程对同一文件的重叠锁与「独占 vs 独占/共享」的
+  冲突都在这张表里判，答 `E_ILLEGAL_STATE_EXCEPTION`（与关闭态的拒绝同一个码，注释里写明）；
+  两把**共享**锁可以并存（java 如此）。`TryLock` 撞到别的进程持有（`EACCES`/`EAGAIN`）时
+  答**空**而不是等（java 的 tryLock 返回 null）。
+- **关闭通道放掉它的锁**（java 同样）：`Close` 清掉该描述符在表里的条目并 `F_UNLCK` 整个文件；
+  `IsValid` 也因此改成「表里还在才算」——第一版只看自己的标志，`Close` 之后仍答真，一例红，
+  改好后才绿（这一条写进用例注释）。
+
+**五例**（`testFileChannel` 14 → **19 例**）：整文件锁的位置与大小（0 到 Long 最大值）、`Unlock`
+幂等、`Overlaps` 的五种界线（相邻不算重叠——`[2,5)` 与 `[5,6)`）；同一 run 与跨过它的 run 都
+拿不到第二把、放掉之后又能拿到；两把共享锁并存而独占锁被拒；负位置/负大小被拒、关闭后
+`IsValid` 答假且不再接受新锁。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut143.py`）：不查重叠、共享锁也互斥、
+关闭时不清表。还原基线全绿（19/19）。
+
 ### 6.153 通道侧的 `Map`：文件的读写映进内存（10 个 harmony 方法的核，2026-11-01）
 
 §7.18 把 `FileChannelTest` 的 `test_map_*`（10 个方法）记成「映射走 `CDirectByteBuffer`，§6.143」
@@ -8254,12 +8283,15 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       `SliceIsWhatIsLeftOfIt` / `DuplicateSharesTheContentsButNotThePlace` 盖住；Heap/Direct/Wrapped
       三个族由 `Allocate` / `AllocateDirect` / `Wrap` 三条入口各自的用例盖住。
     - 通道族（`channels/` **36 个文件**——§7.18 初稿写的 21 是漏数）按子族给去向：
-      `IFileChannel` 2026-11-01 已从「只有 `Close` 的桩」长到 **12 个方法**
-      （`Close`/`IsOpen`/`Read`×2/`Write`×2/`GetPosition`/`SetPosition`/`GetSize`/`Truncate`/`Force`/`Map`，
-      §6.144/§6.151/§6.153），`testFileChannel` **14 例**盖住这 12 个方法的面；`FileChannelTest`
+      `IFileChannel` 2026-11-01 已从「只有 `Close` 的桩」长到 **16 个方法**
+      （`Close`/`IsOpen`/`Read`×2/`Write`×2/`GetPosition`/`SetPosition`/`GetSize`/`Truncate`/`Force`/`Map`/
+      `Lock`×2/`TryLock`×2，§6.144/§6.151/§6.153/§6.154），`testFileChannel` **19 例**盖住这 16 个方法的面；`FileChannelTest`
       126 个方法里**能落在这面上的都问了**，仍不迁的按子族列清：
-      **锁定** 15 个（`test_lock*`，这一侧没有 `IFileLock`，`FileLockTest` 8 与
-      `FileChannelLockingTest` 6 随之一并）、**通道间传递** 23 个（`test_transfer*`，无对应接口）、
+      **锁定** 15 个——**2026-11-01 已迁**：`IFileLock` 与通道四个锁问（§6.154）落地后由
+      `testFileChannel` 的五例盖住（整文件锁、run 与重叠界线、两把共享锁、关闭放锁），
+      `FileLockTest` 8 与 `FileChannelLockingTest` 6 的核同在这五例里（锁本身的 `IsValid`/
+      `IsShared`/`Overlaps`/`GetPosition`/`GetSize`/`Unlock`）；
+      **通道间传递** 23 个（`test_transfer*`，无对应接口）、
       **`map`** 10 个——**2026-11-01 已迁**：`IFileChannel.Map`（§6.153）落地后由
       `testFileChannel` 的五例盖住（读写映射、非零位置、只读、私有、五种拒绝），
       不再是「结构性不迁」；其余约 9 个是构造器之外的杂项与内部夹具；
@@ -8876,3 +8908,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（通道的位置/大小/受限容量/只读 force，并补 IsOpen；testFileChannel 6 → 9 例，见 §6.151）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3723 例**（+3）；aubsan testFileChannel 9/9 零报告。**补上 java 的 `isOpen` 契约**（`IFileChannel` 第 11 个方法，关闭后答 false 而不是拒绝；cdl 0.2.0 → 0.3.0）。真值 JDK 17 探针 FC141/FC141b 逐条对上。一处测试语义写进注释：通道位置从描述符当时站的地方开始（原始 write 播种后要先 lseek 回 0）。变异四组红。**§7.18 的通道段一并改准**：通道族实为 36 个文件（原写 21 是漏数），按子族列清锁定/传递/map/socket/selector/异常形状各自不迁的原因。
 **2026-11-01（SecureRandom 按名取的三式，testSecureRandom 9 → 12 例，见 §6.152）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3726 例**（+3）；aubsan testSecureRandom 12/12 零报告。三式在 provider 层落地前根本答不出来，这一批第一次问：按名造（每次都是新的、两串不同）、按 supplier 名与对象（答回来的 provider 就是给进去的那一个）、五种拒绝一律 `E_NULL_POINTER_EXCEPTION`（**按 `SecureRandomClass.cdl` 既有的成文契约断，不按 java 的异常名猜**）。**部署补齐**：`SecureRandom.h` 从未部署、也没有 security 的部署目标，新建 `libcore/inc/como/security/CMakeLists.txt` 并把它依赖的 `como/util/Random.h` 补进 util 清单。变异三组红。
 **2026-11-01（通道侧 Map：文件的读写映进内存；testFileChannel 9 → 14 例，见 §6.153）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3731 例**（+5）；aubsan testFileChannel 14/14 零报告。`FileChannelTest` 的 `test_map_*` 10 个方法此前被记成「映射走 CDirectByteBuffer」，实际**从通道映射这一步从未实现**（IFileChannel 没有 Map）。新增 `Map(mode, position, size)`（cdl 0.4.0，三模式按 java MapMode 次序），mmap 按页对齐、非零位置交给 CDirectByteBuffer（它自己从地址算页内偏移），五种拒绝照 java 与既有约定。变异三组红。两处如实记：读写字节面在 IByteBuffer；这一侧释放缓冲时不 munmap（无 cleaner）。`FileChannelTest` 能落在已实现面上的部分到此问完，余下锁定 15 / 传递 23 / socket 与 selector 族。
+**2026-11-01（文件锁：IFileLock 与通道四个锁问；testFileChannel 14 → 19 例，见 §6.154）**：release 全套 **243 二进制 / 241 passed / 0 failed / 2 skipped / 3736 例**（+5）；aubsan testFileChannel 19/19 零报告。新接口 `IFileLock`（`Unlock` 对应 java 的 release——这一侧 `Release` 已被引用计数占用，注释写明）与 `Lock`/`Lock(pos,size,shared)`/`TryLock` 两式；实现走 fcntl + 进程内锁表（`(st_dev,st_ino)` 键），重叠与独占冲突破答 `E_ILLEGAL_STATE_EXCEPTION`，两把共享锁可并存，TryLock 撞别的进程答空；关闭通道放掉它自己的锁（`IsValid` 改成查表——第一版只看标志，关闭后仍答真，一例红）。变异三组红。§7.18 的锁定一行同步改为已迁（`IFileChannel` 计 16 个方法）。

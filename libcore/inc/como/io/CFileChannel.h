@@ -28,6 +28,7 @@ namespace io {
 using como::core::SyncObject;
 using como::io::channels::IFileChannel;
 using como::io::IMappedByteBuffer;
+using como::io::channels::IFileLock;
 using como::io::channels::IID_IFileChannel;
 
 /**
@@ -62,6 +63,24 @@ public:
         /* [in] */ Long position,
         /* [in] */ Long size,
         /* [out] */ AutoPtr<IMappedByteBuffer>& mapped) override;
+
+    ECode Lock(
+        /* [out] */ AutoPtr<IFileLock>& lock) override;
+
+    ECode Lock(
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [in] */ Boolean shared,
+        /* [out] */ AutoPtr<IFileLock>& lock) override;
+
+    ECode TryLock(
+        /* [out] */ AutoPtr<IFileLock>& lock) override;
+
+    ECode TryLock(
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [in] */ Boolean shared,
+        /* [out] */ AutoPtr<IFileLock>& lock) override;
 
     ECode Read(
         /* [in] */ IByteBuffer* dst,
@@ -110,6 +129,14 @@ private:
         /* [in] */ Long at,
         /* [in] */ IByteBuffer* dst,
         /* [out] */ Integer& bytesRead);
+
+    /** Takes the lock asked for, waiting or not, and answers it. */
+    ECode TakeLock(
+        /* [in] */ Long position,
+        /* [in] */ Long size,
+        /* [in] */ Boolean shared,
+        /* [in] */ Boolean waiting,
+        /* [out] */ AutoPtr<IFileLock>& lock);
 
     /** Writes from what is left in src at at, which the caller has checked. */
     ECode WriteAt(
