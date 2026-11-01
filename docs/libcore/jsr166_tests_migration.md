@@ -1424,6 +1424,64 @@ double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没�
 **这一轮没有抓到缺陷**：5 个新用例改前改后都绿（它们钉的是既有实现本来就对的
 边界），`testInterruptEndsTheWait` 那一处连「打断的是等待不是 body」都对得上。
 
+### 4.34 42 个从未按名字登记的文件：逐一给出去向（2026-11-01）
+
+§3 的表与 §5 的「其余」加起来账是对的，但有 42 个文件**从头到尾没被点名**（表里
+零行）。这一节把它们逐一登记，按三组给去向；此后 93 个文件每一个都有名字可查。
+
+**A. 无对应实现，不迁（22 个文件、823 个方法）**：
+
+| 文件 | 方法 | 没有的东西 |
+|---|---|---|
+| `ForkJoinPoolTest` / `ForkJoinPool8Test` | 47 / 68 | ForkJoin 框架 |
+| `ForkJoinTaskTest` | 73 | 同上 |
+| `RecursiveActionTest` / `RecursiveTaskTest` | 50 / 44 | 同上 |
+| `CountedCompleterTest` | 85 | 同上 |
+| `AbstractQueuedSynchronizerTest` / `AbstractQueuedLongSynchronizerTest` | 64 / 64 | AQS |
+| `AtomicIntegerFieldUpdaterTest` / `AtomicLongFieldUpdaterTest` / `AtomicReferenceFieldUpdaterTest` | 19 / 19 / 12 | 反射式字段更新器 |
+| `LongAccumulatorTest` / `DoubleAccumulatorTest` | 10 / 10 | 带函数的 Accumulator（只有 Adder，`atomic/longadder`、`atomic/doubleadder` 已盖） |
+| `ScheduledExecutorTest` / `ScheduledExecutorSubclassTest` | 59 / 58 | 调度执行器（`IDelayed` 有地基、无调度线程） |
+| `ExecutorCompletionServiceTest` | 10 | 无 coclass |
+| `FutureTaskTest` | 26 | 无 `CFutureTask` coclass；Future 的面（Submit / Get 带不带时间 / 中断 / isDone / 取消）由 executor 目录守住（§4.33） |
+| `AbstractExecutorServiceTest` | 34 | 抽象类无对应物，接口面由 `CThreadPoolExecutor` 的用例盖 |
+| `ConcurrentSkipListSubSetTest` | 64 | 跳表接口没有 HeadMap / TailMap / SubMap 窗口（cdl 只有 FirstKey / LastKey），主类 60 行真值表已问完 |
+| `Collection8Test` | 3 | `removeIf` / 流方法，树里没有 Stream |
+| `SystemTest` / `ThreadTest` | 2 / 2 | 问 nanoTime 单调性与线程 id 唯一性，非对应类的事 |
+
+**B. 已由别的路线盖住（6 个文件、307 个方法）**：这些类 COMO 有实现，用例走的是
+harmony / 真值表路线，不在 jsr166 这份账里重复迁：
+
+| 文件 | 方法 | 盖住它的地方 |
+|---|---|---|
+| `ArrayDequeTest` | 60 | `util/arraydeque`（16 例 + 真值表） |
+| `PriorityQueueTest` | 35 | `util/priorityqueue`（17 例，PQ65 真值机） |
+| `TreeMapTest` / `TreeSetTest` | 44 / 41 | `util/treemap`（43 例）/ `util/treeset`（20 例），and15 真值机 |
+| `TreeSubMapTest` / `TreeSubSetTest` | 63 / 64 | TreeMap 的窗口视图：`TreeMapExtendTest` 一族（主清单 §6.107）与 treeset 窗口用例 |
+
+**C. 零方法变体（12 个文件）**：自己没有 `public void test` 方法，构造器里换个参数复用
+主测试类：
+
+- `ArrayBlockingQueueFairTest` / `ArrayBlockingQueueNonFairTest` —— ABQ 没有 fair 旗标
+  （构造器只有容量），两个变体都不迁；主文件 ABQ49 已盖。
+- `LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest` —— LBD44 已按
+  有界 / 无界各问。
+- `LinkedBlockingQueueBoundedTest` / `LinkedBlockingQueueUnboundedTest` —— 与 ABQ 同一
+  实现，`blockingqueue` 目录已盖。
+- `LinkedTransferQueueBlockingQueueTest` / `LinkedTransferQueueCollectionTest` ——
+  LTQ57/58 已盖（两张表本来就按 BlockingQueue 面与 Collection 面分开问）。
+- `PriorityBlockingQueueGenericTest`（自造 Comparator 造堆）/
+  `PriorityBlockingQueueInitialCapacityTest`（带容量造）—— 第六十四批记过：构造器只有
+  `()` 与 `(ICollection*)`，都不迁。
+- `SynchronousQueueFairTest` / `SynchronousQueueNotFairTest` —— SQ50 的表本来就把
+  fair 与不 fair 各问一遍。
+
+另有两个不是测试：`JSR166TestCase`（基类）与 `CollectionImplementation`（接口）。
+
+**账目核对**：93 个文件 = §3 表里已登记的 51 + 本节 42。本节没有新增用例，也没有从
+「其余 54 个文件」里挪走任何一个 —— B 组那 6 个在 jsr166 这份账里本来就没被点名，
+它们的用例在 harmony 那份账里（`android_tests_migration.md`）。
+
+
 ## 5. 待处理目录
 
 按「还能做」排序：
