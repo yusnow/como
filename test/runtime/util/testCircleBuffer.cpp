@@ -737,8 +737,11 @@ void HammerWatch(CircleBuffer<char>* buf)
         const int r = buf->GetReadPos();
         const int w = buf->GetWritePos();
         const int n = buf->GetLength();
-        const bool empty = buf->isEmpty();
-        const bool full = buf->isFull();
+        // Both questions of one moment: asking them one after the other is two
+        // moments, and a writer or a reader may stand between them (the ring
+        // is not at fault for that, but the answer is not one standing).
+        bool empty = false, full = false;
+        buf->GetState(empty, full);
 
         if ((r < 0) || (r > HAMMERED_SIZE) ||
                     (w < 0) || (w > HAMMERED_SIZE) ||

@@ -105,6 +105,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_io_CSocketChannel.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CServerSocketChannel.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CDatagramChannel.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CPipe.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFileInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CFileOutputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CInputStreamReader.cpp

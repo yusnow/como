@@ -5854,6 +5854,83 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.160b `testCircleBuffer` 的偶发红：一对读数被当成一个时刻（2026-11-01）
+
+跑 B177 之后的全套时，`runtime/util/testCircleBuffer` 偶发红（单独跑 5 次全绿、套件里并发压着时红）。
+失败的是 `WhatIsAskedOfItWhileItIsBeingWrittenIntoAndEmptiedAtOnce`，断言是「不能同时说空又说满」。
+
+**查清是断言而不是实现**：watcher 线程分别调 `isEmpty()` 与 `isFull()`，**这两个各自取锁**——
+两次读数之间写者/读者可以动过环，所以「空」与「满」来自两个时刻；用例的注释自己也说
+「是半途拿到的答案」，但它把这件事当成不变量来断言。环本身没坏（`GetLength` 这类单一取锁的
+问法在 11 例里都对）。
+
+**修法是加强、不是弱化**：给 `CircleBuffer` 加一个同一次取锁回答两问的 `GetState(empty, full)`，
+watcher 改用它——这样「同时为空且满」才真的是缺陷，而用例的断言原样保留。改后连跑 6 次全绿。
+**如实记**：这是运行时的代码（comort），不在 libcore 里；之所以动它，是因为它会让整套
+持续偶发红，而把它当成「测试问题」悄悄删掉或放宽才是错的。
+
+### 6.160 空路径上的段错误：coclass 模糊测试抓到的那一处（B177，2026-11-01）
+
+这一批本来是 socket 族的 `Pipe`（§6.159），跑全套时发现 `testLlmDevice` 红了——**它崩了**
+（`timeout: the monitored command dumped core`）。gdb 栈：
+
+```
+#0 strlen_avx2
+#1..#3 libcore.so（FileSystem 一侧）
+#4 como::io::File::GetCanonicalPath
+#5 como::io::File::GetCanonicalFile
+#6 como::io::File::Mkdirs
+#7 comort.so（反射调用）
+```
+
+即：coclass 模糊测试随机摸到 `CFile.Mkdirs`，走到 `Canonicalize0`，把一条**空路径**交给系统的
+`canonicalize(3)`，glibc 拿它当文本 `strlen` 走飞。
+
+**修法（B177）**：`UnixFileSystem::Canonicalize0` 在交给系统之前先拒空（`E_IO_EXCEPTION`，java 同）；
+`File::Constructor(child, parent)` 对空 child 或空 parent 答 `E_NULL_POINTER_EXCEPTION`。
+**没有给 `File::Constructor(pathname, prefix)` 加 null 检查**：这一侧的空文本（`String("")`）与
+「无文本」（`String()`）是同一个东西（`IsNull()` 就是 `mString == nullptr`），而空路径在 java 里
+是「当前目录」，`FileTest` 的 HARMONY-3207 用例正钉着这一点——加了检查会把那条用例一起打红
+（第一版就是这么被打回来的，已记档）。
+
+**判据**：`testLlmDevice` 由 rc=139 转 **16/16**；`testFile` 18 → **19 例**
+（`AFileOfNothingIsRefused`）。**两组变异都是致命信号**（这就是它们该有的样子）：
+把 `Canonicalize0` 的守卫摘掉 → fuzz 立刻再崩 rc=139（**改前对照**）；
+把父对象的 null 检查摘掉 → testFile 崩 rc=139。还原基线两处全绿。
+
+**同一族还有五处门（aubsan 抓到第一处）**：`testFile` 在 aubsan 下报
+`UnixFileSystem.cpp:347 runtime error: null pointer passed as argument 1` —— `StatMode` 把空路径
+交给 `stat64`。顺着这条线把这一文件里所有直接喂系统的路径都设了防：`GetBooleanAttributes0`
+（空路径答「没有任何属性」）、`Access0`/`DirectoryOrFile`（答假）、`List0`（答空列表，与目录
+打不开时同一种回答）、`Rename0`（答假），以及 `StatMode` 自身（null 直接答假，三处调用一并
+覆盖）。**这是 aubsan 第二次抓住「release 全绿、aubsan 报红」**——今天是第三次。
+
+**一处如实记下**：`Canonicalize` 不在任何 cdl 接口上（是内部 `FileSystem` 的方法），
+测试够不到它，所以「空路径不被 canonicalize」这半**由 fuzz 覆盖**，单测只覆盖构造侧。
+
+### 6.159 `Pipe` 与两个通道抽象：一端写、一端读（2026-11-01，同目录 4 例）
+
+socket 族第四块，也是 `Channels` 助手的地基：**`IReadableByteChannel`**、
+**`IWritableByteChannel`**、**`IPipe` + coclass `CPipe`**。
+
+- 两个通道抽象照 java 的 `ReadableByteChannel` / `WritableByteChannel`：读进缓冲剩余的空间、
+  缓冲位置随之前进、没有内容而通道又等待时就等、**对端放手答 -1**、没房间答 0；写出来自
+  缓冲剩余的部分、位置同样前进、没有剩余写 0。`IsBlocking` 在这一侧恒为真（没有多路复用器，
+  与 java 的 `Pipe.open()` 一致），如实写进 cdl 注释。
+- `Pipe` 的两端**各答各的面**：`GetSource` 交回的对象只实现 `IReadableByteChannel`、
+  `GetSink` 只实现 `IWritableByteChannel`（用例里用 `IWritableByteChannel::Probe(source)` 断言
+  为 nullptr 钉住）；关闭写端就是告诉读端「不会再有内容」（读到 -1），关闭读端不影响写端。
+- **一处绕开的实现**：`IOs::Pipe2` 交回的是一串描述符数组，元素持有与数组析构的引用关系
+  没法在调用方安全接手（第一版照用，测试直接段错误）。改为在本文件里直接 `pipe(2)`，再用
+  `CFileDescriptor::New(fd, ...)` 包成两个描述符——一件事只需要对一次，而不是两处。
+
+**四例**（`testSocketChannel` 13 → **17 例**）：两端都在、互相不是同一个对象、各只答自己的面、
+`IsBlocking` 为真、关闭幂等；写进去的从另一端读出来（含「没有剩余写 0」「没房间读 0」两个边界）；
+关掉写端后读端先读到已有的、再读到 -1；空缓冲/空缓冲/关闭后的拒绝。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut148.py`）：对端放手答 0、`IsBlocking`
+答假、**关写端不真的关描述符**（读端于是永远等下去，以挂死的形式被抓到）。还原基线全绿（17/17）。
+
 ### 6.158 `DatagramChannel`：一次一个数据报，各带彼此的地址（2026-11-01，同目录 5 例）
 
 socket 族第三块：**`IDatagramChannel` + coclass `CDatagramChannel`**（`Bind`/`Connect`/
@@ -9030,3 +9107,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（阻塞式 SocketChannel：socket 族第一块；新目录 testSocketChannel 5 例，见 §6.156）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3745 例**（+1 二进制 +5 例）；aubsan testSocketChannel 5/5 零报告。地基（IoBridge 的 Socket/Bind/Connect/Read/Write/GetLocalInetSocketAddress）本来就在，缺的是通道层；这一批补 `ISocketChannel` + coclass （Connect/IsConnected/GetLocalSocketAddress/Read/Write/Close/IsOpen）。**一处按真值纠正顺序**：ojluni 的 read/write 先判缓冲为 null 再判状态，第一版反了，用例当场红。变异三组红。**老坑第四次（记档）**：某个不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里改了 CMakeLists （登记 `_como_io_CSocketChannel.cpp`），cmake 重配摘掉 ZeroMQ，一轮全套 rpc/zeromq 段 10 个二进制假红；带环境重新 `cmake .` + `make comort` 后重跑全绿。**改任何 CMakeLists 后的第一条 make，必须先在带那两个环境变量的 shell 里跑。**
 **2026-11-01（ServerSocketChannel；testSocketChannel 5 → 8 例，见 §6.157）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3748 例**（+3）；aubsan testSocketChannel 8/8 零报告。`Bind` 走「绑上并 Listen」（java 如此，第一版漏 Listen，两例红）；`Accept` 走 `Os::Accept`，把连接交给 `SocketChannel` 收编（新增内部入口 Adopt）——接回来的就是一条已连接的流式通道，能直接收发；未绑定时 `GetLocalSocketAddress` 答空。未绑就接 → ISE（NotYetBoundException）、已绑再绑 → ISE（AlreadyBoundException）。变异三组红。**工具坑第二次**：给测试目录加新接口后生成头不自动重生成，手工跑 cdlc 后还要把新的接口头显式 include 进测试（coclass 头不代为包含）。
 **2026-11-01（DatagramChannel；testSocketChannel 8 → 13 例，见 §6.158）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3753 例**（+5）；aubsan testSocketChannel 13/13 零报告。socket 族第三块落地：Bind/Connect/IsConnected/Send/Receive/GetLocalSocketAddress/Close/IsOpen。**一处必须绕开的实现细节**：桥里 Recvfrom/Sendto 的缓冲版只收直接缓冲（堆缓冲会让 syscall 拿到坏指针），收发改为先经过字节数组再与缓冲互搬（java 对堆缓冲也是拷贝），第一版直接走缓冲版时 Send 返回 E_SOCKET_EXCEPTION。IDatagramPacket 这一侧没有 coclass，用了一个只给桥用的内部实现。变异三组红（其中一组以挂死的形式被抓到——那正是漏掉「没房间早退」的后果）。
+**2026-11-01（Pipe 与两个通道抽象；B177 空路径段错误；CircleBuffer 偶发红修法；见 §6.159/§6.160/§6.160b）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3758 例**（+5：Pipe 四例、testFile 一例）；aubsan testSocketChannel 17/17、testFile 19/19、均零 sanitizer 报告。三件事：① `IReadableByteChannel`/`IWritableByteChannel`/`IPipe` + coclass `CPipe` 落地（收发改经字节数组；`IOs::Pipe2` 的数组引用接手不安全，改为直接 `pipe(2)`）；② **B177**：coclass 模糊测试摸到`CFile.Mkdirs` → `Canonicalize0` → `strlen(nullptr)` 段错误（改前对照 rc=139），修 `Canonicalize0`与 `File::Constructor(child,parent)`，并把 `StatMode`/`GetBooleanAttributes0`/`Access0`/`DirectoryOrFile`/`List0`/`Rename0` 六处同族门一起设防（aubsan 抓到第一处）；③ `testCircleBuffer` 偶发红查明是「分别取锁的两次读数被当成一个时刻」，加 `GetState` 让断言成为真不变量（加强而非弱化），连跑 6 次全绿。变异共五组：Pipe 三组 + B177 两组，全部红（其中三组是致命信号，正是它们该有的样子）。

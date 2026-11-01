@@ -99,6 +99,20 @@ public:
         return m_bEmpty;
     }
 
+    /**
+     * Answers both questions of the same moment: what a caller that asks them
+     * one after the other gets is two moments, and between them a writer or a
+     * reader may have moved the ring - which is no defect of the ring, but it
+     * is not something a caller can take for one standing either.
+     */
+    void GetState(bool& empty, bool& full)
+    {
+        Mutex::AutoLock lock(m_Lock);
+
+        empty = m_bEmpty;
+        full = m_bFull;
+    }
+
     void Clear()
     {
         /**

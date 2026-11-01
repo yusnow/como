@@ -66,6 +66,9 @@ include "como/io/channels/IFileLock.cdl"
 include "como/io/channels/ISocketChannel.cdl"
 include "como/io/channels/IServerSocketChannel.cdl"
 include "como/io/channels/IDatagramChannel.cdl"
+include "como/io/channels/IReadableByteChannel.cdl"
+include "como/io/channels/IWritableByteChannel.cdl"
+include "como/io/channels/IPipe.cdl"
 include "como/io/charset/ICharset.cdl"
 include "como/io/charset/ICharsetDecoder.cdl"
 include "como/io/charset/ICharsetEncoder.cdl"
@@ -85,6 +88,9 @@ interface como::io::channels::IFileLock;
 interface como::io::channels::ISocketChannel;
 interface como::io::channels::IServerSocketChannel;
 interface como::io::channels::IDatagramChannel;
+interface como::io::channels::IReadableByteChannel;
+interface como::io::channels::IWritableByteChannel;
+interface como::io::channels::IPipe;
 interface como::io::charset::ICharset;
 interface como::io::charset::ICharsetDecoder;
 interface como::io::charset::ICharsetEncoder;
@@ -610,6 +616,30 @@ coclass CDatagramChannel
     Constructor();
 
     interface IDatagramChannel;
+}
+
+/**
+ * A pair of channels that carry bytes from one end to the other, the
+ * counterpart of java's Pipe, see libcore/luni java/nio/channels/Pipe.java.
+ * What is written at the sink end is read at the source end, in the order it
+ * was written.
+ *
+ * The object is reached through IPipe.
+ */
+[
+    version(0.1.0)
+]
+coclass CPipe
+{
+    /**
+     * Opens a pipe whose two ends wait when there is nothing to read or no
+     * room to write, the way java's Pipe.open() does.
+     *
+     * Returns E_IO_EXCEPTION when the system refuses to make the pair.
+     */
+    Constructor();
+
+    interface IPipe;
 }
 
 /**

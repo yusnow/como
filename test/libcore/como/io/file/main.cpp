@@ -41,6 +41,7 @@ using como::core::CString;
 using como::core::ICharSequence;
 using como::core::IComparable;
 using como::core::IID_ICharSequence;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CFile;
 using como::io::E_IO_EXCEPTION;
 using como::io::IFile;
@@ -1114,6 +1115,32 @@ TEST(FileTest, WhatAPlaceSaysOfItselfWithoutTheDisk)
     ASSERT_GT(absolutePath.GetLength(), 0);
     EXPECT_EQ(U'/', absolutePath.GetChar(0)) << absolutePath.string();
     EXPECT_TRUE(absolutePath.EndsWith(String("/a"))) << absolutePath.string();
+}
+
+// A file of nothing is refused as java refuses it, and a canonical path is
+// never asked of nothing. The second half is what a fuzz found (testLlmDevice:
+// a path that had gone missing reached the system's canonicalize as a null
+// pointer and was taken as a text - UnixFileSystem::Canonicalize0 now refuses
+// it, which is covered there rather than here: canonicalize is not on any
+// interface a test can reach).
+TEST(FileTest, AFileOfNothingIsRefused)
+{
+    String nothing;
+    AutoPtr<IFile> made;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, CFile::New(nothing, IID_IFile,
+            (IInterface**)&made));
+    EXPECT_TRUE(made == nullptr);
+
+    // A parent that is not there is refused as well.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, CFile::New(String("x"), (IFile*)nullptr,
+            IID_IFile, (IInterface**)&made));
+
+    // A file that is a file still answers where it really stands.
+    AutoPtr<IFile> real;
+    ASSERT_EQ(NOERROR, CFile::New(String("/tmp"), IID_IFile, (IInterface**)&real));
+    String canon;
+    ASSERT_EQ(NOERROR, real->GetCanonicalPath(canon));
+    EXPECT_STREQ("/tmp", canon.string());
 }
 
 int main(int argc, char **argv)

@@ -52,6 +52,8 @@ using como::util::CArrayList;
 using como::util::IID_IList;
 using como::util::IList;
 
+using como::core::E_NULL_POINTER_EXCEPTION;
+
 namespace como {
 namespace io {
 
@@ -89,6 +91,14 @@ ECode File::Constructor(
     /* [in] */ const String& pathname,
     /* [in] */ Integer prefixLength)
 {
+    // java tells a file of no path (which it refuses) from a file of the empty
+    // path (which is the place the process stands in), and this tree's text
+    // cannot: an empty text and no text at all are the same thing here. What
+    // is done instead is the half that matters - nothing walks off a null
+    // pointer when such a file is asked for its canonical path
+    // (UnixFileSystem::Canonicalize0 refuses it; bug_hunting's testLlmDevice
+    // found the walk). The empty path keeps working as it did, which
+    // FileTest's HARMONY-3207 case pins.
     mPath = pathname;
     mPrefixLength = prefixLength;
     return NOERROR;
@@ -98,6 +108,10 @@ ECode File::Constructor(
     /* [in] */ const String& child,
     /* [in] */ IFile* parent)
 {
+    // Both halves are asked for before either is used, the way java answers.
+    if (child.IsNull() || nullptr == parent) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     String ppath;
     parent->GetPath(ppath);
     GetFS()->Resolve(ppath, child, &mPath);

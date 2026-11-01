@@ -292,6 +292,12 @@ ECode UnixFileSystem::Canonicalize0(
     /* [in] */ const String& path,
     /* [out] */ String* canonicalizedPath)
 {
+    // A path of nothing has no canonical form, and handing it to the system's
+    // canonicalize is handing it a null pointer (which it takes to be a text
+    // and walks off the end of). java answers IOException here.
+    if (path.IsNull()) {
+        return E_IO_EXCEPTION;
+    }
     char canonicalPath[MAXPATHLEN];
     if (canonicalize(const_cast<char*>(path.string()), canonicalPath, MAXPATHLEN) < 0) {
         Logger::E("UnixFileSystem", "Bad pathname: %s", path.string());
@@ -337,6 +343,12 @@ String UnixFileSystem::ParentOrNull(
 
 static Boolean StatMode(const char* path, int* mode)
 {
+    // A path of nothing names no attributes: the system is told a null
+    // pointer is a text, and walks off it (the null path a fuzz brought here
+    // is bug B177's family, and this is the second door it came through).
+    if (nullptr == path) {
+        return false;
+    }
     struct stat64 sb;
     if (stat64(path, &sb) == 0) {
         *mode = sb.st_mode;
@@ -350,6 +362,11 @@ Integer UnixFileSystem::GetBooleanAttributes0(
 {
     Integer rv = 0;
     int mode;
+    // A path of nothing names no attributes at all: handing it to the system
+    // is handing it a null pointer, which the system is told is a text.
+    if (abspath.IsNull()) {
+        return 0;
+    }
     if (StatMode(abspath.string(), &mode)) {
         int fmt = mode & S_IFMT;
         rv = static_cast<Integer>(BA_EXISTS | ((fmt == S_IFREG) ? BA_REGULAR : 0) |
@@ -416,6 +433,9 @@ Boolean UnixFileSystem::CheckAccess0(
     }
     String path;
     f->GetPath(path);
+    if (path.IsNull()) {
+        return false;
+    }
     if (access(path.string(), mode) == 0) {
         rv = true;
     }
@@ -443,6 +463,9 @@ Long UnixFileSystem::GetLastModifiedTime0(
     String path;
     f->GetPath(path);
     struct stat64 sb;
+    if (path.IsNull()) {
+        return false;
+    }
     if (stat64(path.string(), &sb) == 0) {
         rv = 1000 * (Long)sb.st_mtime;
     }
@@ -627,6 +650,12 @@ ECode UnixFileSystem::List0(
 
     String path;
     f->GetPath(path);
+    if (path.IsNull()) {
+        // A place of no path lists nothing, the same way a place that is not
+        // there lists nothing.
+        *elements = new Array<String>(Array<String>::Null());
+        return NOERROR;
+    }
     dir = opendir(path.string());
     if (nullptr == dir) {
         *elements = new Array<String>(Array<String>::Null());
@@ -718,6 +747,9 @@ Boolean UnixFileSystem::Rename0(
     String fromPath, toPath;
     f1->GetPath(fromPath);
     f2->GetPath(toPath);
+    if (fromPath.IsNull() || toPath.IsNull()) {
+        return false;
+    }
     if (rename(fromPath.string(), toPath.string()) == 0) {
         rv = true;
     }

@@ -1,0 +1,74 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/* Declared here: the questions below name it before the file that holds it is
+ * read. */
+interface como::io::IByteBuffer;
+
+namespace como {
+namespace io {
+namespace channels {
+
+/**
+ * The contract of a channel to write bytes to, the counterpart of
+ * java.nio.channels.WritableByteChannel, see libcore/luni
+ * java/nio/channels/WritableByteChannel.java: what is written comes out of
+ * what is left in the buffer, and the buffer's place moves by what went over.
+ */
+[
+    version(0.1.0)
+]
+interface IWritableByteChannel
+{
+    /**
+     * Writes what is left in the buffer, waiting when the channel cannot take
+     * it all at once and the channel waits. A buffer with nothing left in it
+     * is answered as 0.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when src is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Write(
+        [in] como::io::IByteBuffer* src,
+        [out] Integer& bytesWritten);
+
+    /**
+     * Answers whether this channel waits when it cannot take everything at
+     * once.
+     *
+     * Always answers NOERROR.
+     */
+    IsBlocking(
+        [out] Boolean& blocking);
+
+    /**
+     * Answers whether this channel is open.
+     *
+     * Always answers NOERROR.
+     */
+    IsOpen(
+        [out] Boolean& open);
+
+    /**
+     * Closes this channel. Calling it a second time has no effect.
+     */
+    Close();
+}
+
+}
+}
+}

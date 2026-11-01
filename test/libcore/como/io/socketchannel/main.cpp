@@ -21,8 +21,16 @@
 // other end.
 
 #include "como.io.CDatagramChannel.h"
+#include "como.io.CPipe.h"
+#include "como.io.channels.IPipe.h"
+#include "como.io.channels.IReadableByteChannel.h"
+#include "como.io.channels.IWritableByteChannel.h"
 #include "como.io.CServerSocketChannel.h"
 #include "como.io.CDatagramChannel.h"
+#include "como.io.CPipe.h"
+#include "como.io.channels.IPipe.h"
+#include "como.io.channels.IReadableByteChannel.h"
+#include "como.io.channels.IWritableByteChannel.h"
 #include "como.io.CServerSocketChannel.h"
 #include "como.io.CSocketChannel.h"
 #include "como/io/ByteBufferFactory.h"
@@ -55,12 +63,22 @@ using como::io::CServerSocketChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
 using como::io::CDatagramChannel;
+using como::io::CPipe;
+using como::io::channels::IPipe;
+using como::io::channels::IID_IPipe;
+using como::io::channels::IReadableByteChannel;
+using como::io::channels::IWritableByteChannel;
 using como::io::channels::IDatagramChannel;
 using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
 using como::io::CDatagramChannel;
+using como::io::CPipe;
+using como::io::channels::IPipe;
+using como::io::channels::IID_IPipe;
+using como::io::channels::IReadableByteChannel;
+using como::io::channels::IWritableByteChannel;
 using como::io::channels::IDatagramChannel;
 using como::io::channels::IID_IDatagramChannel;
 using como::net::CInetAddress;
@@ -742,6 +760,148 @@ TEST(DatagramChannelTest, WhereItStandsAndWhereItSends)
     ASSERT_EQ(NOERROR, channel->Close());
     ASSERT_EQ(NOERROR, channel->IsConnected(connected));
     EXPECT_FALSE(connected);
+}
+
+
+//-------------------------------------------------------------------------
+// A pair of channels carrying bytes from one end to the other: harmony's
+// PipeTest asks only that the two ends are there and wait; what is asked here
+// is what the pair is for - what is written at one end comes out at the
+// other, and letting go of the writing end is how the reading end is told.
+//-------------------------------------------------------------------------
+
+namespace {
+
+AutoPtr<IPipe> APipe()
+{
+    AutoPtr<IPipe> pipe;
+    if (FAILED(CPipe::New(IID_IPipe, (IInterface**)&pipe))) {
+        return nullptr;
+    }
+    return pipe;
+}
+
+}  // namespace
+
+TEST(PipeTest, APipeAnswersTwoEndsThatWait)
+{
+    AutoPtr<IPipe> pipe = APipe();
+    ASSERT_TRUE(pipe != nullptr);
+    AutoPtr<IReadableByteChannel> source;
+    AutoPtr<IWritableByteChannel> sink;
+    ASSERT_EQ(NOERROR, pipe->GetSource(source));
+    ASSERT_EQ(NOERROR, pipe->GetSink(sink));
+    ASSERT_TRUE(source != nullptr);
+    ASSERT_TRUE(sink != nullptr);
+    // The two ends are not the same object, and each answers its own face.
+    EXPECT_NE((IInterface*)source.Get(), (IInterface*)sink.Get());
+    EXPECT_TRUE(IWritableByteChannel::Probe(source.Get()) == nullptr);
+    EXPECT_TRUE(IReadableByteChannel::Probe(sink.Get()) == nullptr);
+
+    Boolean blocking = false, open = false;
+    ASSERT_EQ(NOERROR, source->IsBlocking(blocking));
+    EXPECT_TRUE(blocking);
+    ASSERT_EQ(NOERROR, sink->IsBlocking(blocking));
+    EXPECT_TRUE(blocking);
+    ASSERT_EQ(NOERROR, source->IsOpen(open));
+    EXPECT_TRUE(open);
+    ASSERT_EQ(NOERROR, sink->IsOpen(open));
+    EXPECT_TRUE(open);
+
+    ASSERT_EQ(NOERROR, source->Close());
+    ASSERT_EQ(NOERROR, source->Close());
+    ASSERT_EQ(NOERROR, source->IsOpen(open));
+    EXPECT_FALSE(open);
+    ASSERT_EQ(NOERROR, sink->Close());
+}
+
+TEST(PipeTest, WhatIsWrittenAtTheSinkIsReadAtTheSource)
+{
+    AutoPtr<IPipe> pipe = APipe();
+    ASSERT_TRUE(pipe != nullptr);
+    AutoPtr<IReadableByteChannel> source;
+    AutoPtr<IWritableByteChannel> sink;
+    ASSERT_EQ(NOERROR, pipe->GetSource(source));
+    ASSERT_EQ(NOERROR, pipe->GetSink(sink));
+    ASSERT_TRUE(source != nullptr && sink != nullptr);
+
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, sink->Write(ABufferOf("hello").Get(), n));
+    EXPECT_EQ(5, n);
+
+    AutoPtr<IByteBuffer> atSource = RoomFor(16);
+    ASSERT_TRUE(atSource != nullptr);
+    ASSERT_EQ(NOERROR, source->Read(atSource.Get(), n));
+    EXPECT_EQ(5, n);
+    EXPECT_STREQ("hello", WrittenIn(atSource).c_str());
+
+    // A buffer with nothing in it writes nothing; one with no room reads
+    // nothing, without waiting.
+    AutoPtr<IByteBuffer> empty = RoomFor(4);
+    ASSERT_TRUE(empty != nullptr);
+    // A buffer whose place stands at its limit has nothing left in it.
+    ASSERT_EQ(NOERROR, IBuffer::Probe(empty.Get())->SetPosition(4));
+    ASSERT_EQ(NOERROR, sink->Write(empty.Get(), n));
+    EXPECT_EQ(0, n);
+    AutoPtr<IByteBuffer> noRoom = RoomFor(4);
+    ASSERT_TRUE(noRoom != nullptr);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(noRoom.Get())->SetLimit(0));
+    ASSERT_EQ(NOERROR, source->Read(noRoom.Get(), n));
+    EXPECT_EQ(0, n);
+
+    ASSERT_EQ(NOERROR, source->Close());
+    ASSERT_EQ(NOERROR, sink->Close());
+}
+
+TEST(PipeTest, LettingGoOfTheSinkLetsTheSourceKnow)
+{
+    AutoPtr<IPipe> pipe = APipe();
+    ASSERT_TRUE(pipe != nullptr);
+    AutoPtr<IReadableByteChannel> source;
+    AutoPtr<IWritableByteChannel> sink;
+    ASSERT_EQ(NOERROR, pipe->GetSource(source));
+    ASSERT_EQ(NOERROR, pipe->GetSink(sink));
+    ASSERT_TRUE(source != nullptr && sink != nullptr);
+
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, sink->Write(ABufferOf("bye").Get(), n));
+    EXPECT_EQ(3, n);
+    ASSERT_EQ(NOERROR, sink->Close());
+
+    // What was written is still there, and then nothing more is coming - the
+    // reading end is told so the way java tells it, with -1.
+    AutoPtr<IByteBuffer> atSource = RoomFor(8);
+    ASSERT_TRUE(atSource != nullptr);
+    ASSERT_EQ(NOERROR, source->Read(atSource.Get(), n));
+    EXPECT_EQ(3, n);
+    EXPECT_STREQ("bye", WrittenIn(atSource).c_str());
+    AutoPtr<IByteBuffer> more = RoomFor(8);
+    ASSERT_TRUE(more != nullptr);
+    ASSERT_EQ(NOERROR, source->Read(more.Get(), n));
+    EXPECT_EQ(-1, n);
+}
+
+TEST(PipeTest, WhatCannotBeAskedIsRefused)
+{
+    AutoPtr<IPipe> pipe = APipe();
+    ASSERT_TRUE(pipe != nullptr);
+    AutoPtr<IReadableByteChannel> source;
+    AutoPtr<IWritableByteChannel> sink;
+    ASSERT_EQ(NOERROR, pipe->GetSource(source));
+    ASSERT_EQ(NOERROR, pipe->GetSink(sink));
+    Integer n = -1;
+
+    // What is not there is refused first.
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, source->Read(nullptr, n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, sink->Write(nullptr, n));
+
+    // A closed end takes nothing more.
+    ASSERT_EQ(NOERROR, source->Close());
+    ASSERT_EQ(NOERROR, sink->Close());
+    AutoPtr<IByteBuffer> some = RoomFor(4);
+    ASSERT_TRUE(some != nullptr);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, source->Read(some.Get(), n));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, sink->Write(some.Get(), n));
 }
 
 int main(int argc, char** argv)
