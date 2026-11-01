@@ -67,6 +67,7 @@ using como::io::charset::CharsetDecoder;
 using como::io::charset::CharsetEncoder;
 using como::io::charset::CoderResult;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::io::E_READ_ONLY_BUFFER_EXCEPTION;
 using como::io::charset::IID_ICharsetDecoder;
 using como::io::charset::IID_ICharsetEncoder;
 using como::io::charset::ICharset;
@@ -2415,4 +2416,54 @@ TEST(CharsetEncoderTest, WhatAnEncoderIsMadeWith)
                 bad->Constructor(cs, one.mAverage, one.mMost))
                 << one.mAverage << " / " << one.mMost;
     }
+}
+
+//-------------------------------------------------------------------------
+// testDecodeCharBufferByteBuffer*Exception and
+// testEncodeCharBufferByteBuffer*Exception of the harmony tests: a working
+// is not allowed to write into a buffer that does not take writes. The
+// harmony helper only asks that a RuntimeException comes out; java's answer
+// is ReadOnlyBufferException, and this tree has the code that stands for it.
+//-------------------------------------------------------------------------
+
+TEST(CharsetDecoderTest, ADecoderRefusesToWriteIntoAReadOnlyBuffer)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("US-ASCII");
+    ASSERT_TRUE(decoder != nullptr);
+    AutoPtr<ICharBuffer> writable = CharsOf(8);
+    ASSERT_TRUE(writable != nullptr);
+    AutoPtr<ICharBuffer> readOnly;
+    ASSERT_EQ(NOERROR, writable->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+
+    AutoPtr<IByteBuffer> in = BytesOfHex("6162");
+    AutoPtr<ICoderResult> result;
+    // A step into a buffer that takes no writes is refused before anything
+    // is read, so the working is still where it was afterwards.
+    EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION,
+            decoder->Decode(in, readOnly.Get(), true, result));
+
+    // And the same for the flush, once a step has been taken into a buffer
+    // that does take them.
+    ASSERT_EQ(NOERROR, decoder->Decode(in, writable.Get(), true, result));
+    EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION, decoder->Flush(readOnly.Get(), result));
+}
+
+TEST(CharsetEncoderTest, AnEncoderRefusesToWriteIntoAReadOnlyBuffer)
+{
+    AutoPtr<ICharsetEncoder> encoder = EncoderOf("US-ASCII");
+    ASSERT_TRUE(encoder != nullptr);
+    AutoPtr<IByteBuffer> writable = ByteSpaceOf(8);
+    ASSERT_TRUE(writable != nullptr);
+    AutoPtr<IByteBuffer> readOnly;
+    ASSERT_EQ(NOERROR, writable->AsReadOnlyBuffer(readOnly));
+    ASSERT_TRUE(readOnly != nullptr);
+
+    AutoPtr<ICharBuffer> in = CharsOfText("ab");
+    AutoPtr<ICoderResult> result;
+    EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION,
+            encoder->Encode(in, readOnly.Get(), true, result));
+
+    ASSERT_EQ(NOERROR, encoder->Encode(in, writable.Get(), true, result));
+    EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION, encoder->Flush(readOnly.Get(), result));
 }

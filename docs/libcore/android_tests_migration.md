@@ -5854,6 +5854,20 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.147 只读输出缓冲：八个 *Exception 变体的核，两个入口各一例（2026-11-01）
+
+§7.17 最后剩下的那一类 —— `testDecodeCharBufferByteBuffer*Exception` 与
+`testEncodeCharBufferByteBuffer*Exception` —— harmony 的 helper 只断言「抛一个
+RuntimeException」，真正的契约是 java 的 `ReadOnlyBufferException`：**一个工作不许往不接受
+写的缓冲里写**。这一侧四个入口（解码/编码的步进与 `Flush`）本来就都查
+`IBuffer::IsReadOnly` 并答 `E_READ_ONLY_BUFFER_EXCEPTION`，但**从外面一次都没问过**。
+
+两例（`testCharsetCoder` 39 → **41 例**）：解码器与编码器各一，先问「往只读缓冲里走一步」被拒、
+再问「往只读缓冲里 Flush」被拒（Flush 之前先用一个可写缓冲走一步到 ST_END，否则拒绝的理由会
+变成状态不对）。**变异四组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut140j.py`，四个入口各摘
+一处检查）；其中两组同时打红既有的 `AReadOnlyResultIsRefusedRatherThanWrittenThrough` ——
+那条守的是 `CoderResult` 本身，与新两例合起来把「读到了却不许写」这一族钉满。还原基线全绿（41/41）。
+
 ### 6.146 编解码器构造器的参数：一处缺了的拒绝（B176，2026-11-01）
 
 §7.17 记着「`testCharsetDecoder(Charset,float,float)` 那几个构造器参数检查」还差一步，地基
@@ -8672,3 +8686,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（§8.2 结案：String 的内嵌 NUL 已在 2026-10-25 当晚修完，本轮复核）**：纯文档。`testCString` 21/21、`testStringBuilder` 29/29 重跑确认；清单里「仍有的两处边界」（首字节 NUL、GetChar 停在 NUL）实测都已不存在 —— 十处判定按 `p < end`、`IsEmpty` 是「首字节 NUL 且零字节」，`GetChar`/`Substring`/`IndexOf`/`Equals`/`HashCode`/`Replace` 全按字节数走；钉住它的三个 `testCString` 用例与 builder 的 `SetLength` 用例都列进了 §8.2。
 **2026-11-01（收口：aubsan 全套复核）**：aubsan 树 **241 二进制 / 239 passed / 0 failed / 2 skipped / 3705 例**，零 sanitizer 报告（套件的判据把 Asan 报告算作失败，0 failed 即干净）；testFileChannel 6/6、testSecureRandom 9/9、testBugHuntLibcoreArgs 6120 调用 0 FAULT。两棵树差 1 个二进制是既有的 aubsan 差异（test/compiler 一族在 assay 树里缺 lib/gtest.a）。
 **2026-11-01（编解码器构造器的参数与 B176，testCharsetCoder 37 → 39 例，见 §6.146）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3708 例**（+2）；aubsan testCharsetCoder 39/39 零报告。**B176**：两侧构造器都缺 java 的「average 大于 max 就拒」（`new CharsetDecoder(cs,3,1)` java 答 IAE，这一边收下），各补一条；变异四组红（两组即改前对照）。解码器收空 charset、编码器拒空 charset（B174 那条路）与五组参数都进了用例。
+**2026-11-01（只读输出缓冲两例，testCharsetCoder 39 → 41 例，见 §6.147）**：release 全套 **242 二进制 / 240 passed / 0 failed / 2 skipped / 3710 例**（+2）；aubsan testCharsetCoder 41/41 零报告。§7.17 的两类剩余项至此清完（映射表 §6.138/§6.143、testImpl* §6.139、构造器参数 §6.146、只读输出缓冲 §6.147）；只剩要 CharsetProvider 注册的那四个（§7.16）与「半个字符的输入」（已由 malformed 一族盖住）。变异四组红。
