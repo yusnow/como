@@ -38,6 +38,7 @@
 #include "como.io.IByteBuffer.h"
 #include "como.io.channels.IDatagramChannel.h"
 #include "como.io.CSelector.h"
+#include "como.util.IIterator.h"
 #include "como.util.ISet.h"
 #include "como.io.channels.ISelector.h"
 #include "como.io.channels.ISelectionKey.h"
@@ -69,6 +70,7 @@ using como::io::channels::IID_ISocketChannel;
 using como::io::CServerSocketChannel;
 using como::io::CSelector;
 using como::io::channels::ISelector;
+using como::util::IIterator;
 using como::util::ISet;
 using como::io::channels::IID_ISelector;
 using como::io::channels::ISelectionKey;
@@ -86,6 +88,7 @@ using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
 using como::io::CSelector;
 using como::io::channels::ISelector;
+using como::util::IIterator;
 using como::util::ISet;
 using como::io::channels::IID_ISelector;
 using como::io::channels::ISelectionKey;
@@ -1978,15 +1981,88 @@ TEST(SelectorTest, WhatTheSelectorAnswersAsASet)
     ASSERT_EQ(NOERROR, chosen->Contains((IInterface*)key.Get(), there));
     EXPECT_TRUE(there);
 
-    // A copy, as the contract says: cancelling the key leaves the set taken
-    // before as it was, and a set taken now no longer holds it.
+    // A view and not a copy, as the contract says: what a set taken before
+    // answers is the selector as it stands now, so a key cancelled afterwards
+    // is gone from it as well (java's keys() is a view in the same way).
     ASSERT_EQ(NOERROR, key->Cancel());
     ASSERT_EQ(NOERROR, chosen->GetSize(size));
-    EXPECT_EQ(1, size);
-    AutoPtr<ISet> after;
-    ASSERT_EQ(NOERROR, selector->GetKeys(after));
-    ASSERT_EQ(NOERROR, after->GetSize(size));
     EXPECT_EQ(0, size);
+    ASSERT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // What a selector holds is not for a caller to add to or take from.
+    Boolean changed = true;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            keys->Add((IInterface*)key.Get(), &changed));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, keys->Clear());
+
+    ASSERT_EQ(NOERROR, selector->Close());
+}
+
+TEST(SelectorTest, TheFoundSetCanBeTakenFromAndTheKeySetCannot)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    ASSERT_EQ(3, (int)write(pair.mPeer, "abc", 3));
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(2000, ready));
+    ASSERT_EQ(1, ready);
+
+    // What was found ready is walked: the walk answers the key itself.
+    AutoPtr<ISet> chosen;
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeys(chosen));
+    ASSERT_TRUE(chosen != nullptr);
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, chosen->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    Boolean hasNext = false;
+    ASSERT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_TRUE(hasNext);
+    AutoPtr<IInterface> walked;
+    ASSERT_EQ(NOERROR, it->Next(walked));
+    EXPECT_TRUE(walked == (IInterface*)key.Get());
+    ASSERT_EQ(NOERROR, it->HasNext(hasNext));
+    EXPECT_FALSE(hasNext);
+
+    // Taking the key out of what was found ready dereferences it (java's
+    // selectedKeys removal does the same); the key itself still stands.
+    Boolean modified = false;
+    ASSERT_EQ(NOERROR, chosen->Remove((IInterface*)key.Get(), &modified));
+    EXPECT_TRUE(modified);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, chosen->GetSize(size));
+    EXPECT_EQ(0, size);
+    Integer ops = -1;
+    ASSERT_EQ(NOERROR, key->GetReadyOps(ops));
+    EXPECT_EQ(0, ops);
+    Boolean valid = false;
+    ASSERT_EQ(NOERROR, key->IsValid(valid));
+    EXPECT_TRUE(valid);
+    Integer standing = -1;
+    ASSERT_EQ(NOERROR, selector->GetKeyCount(standing));
+    EXPECT_EQ(1, standing);
+
+    // What the selector holds cannot be taken from.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, selector->GetKeys(keys));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            keys->Remove((IInterface*)key.Get(), &modified));
+    // Nor can a walk of it.
+    ASSERT_EQ(NOERROR, keys->GetIterator(it));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
+
+    // The bytes are still there: nothing was read away by any of this.
+    AutoPtr<IByteBuffer> room = RoomFor(8);
+    ASSERT_TRUE(room != nullptr);
+    Integer n = 0;
+    ASSERT_EQ(NOERROR, pair.mChannel->Read(room.Get(), n));
+    EXPECT_EQ(3, n);
 
     ASSERT_EQ(NOERROR, selector->Close());
 }

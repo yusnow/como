@@ -16,6 +16,7 @@
 
 #include "como/io/CSelector.h"
 #include "como/util/CHashSet.h"
+#include "como.util.IIterator.h"
 #include "jing/system/CStructPollfd.h"
 #include "como/io/CFileDescriptor.h"
 #include "como.io.IFileDescriptor.h"
@@ -32,6 +33,10 @@ using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CFileDescriptor;
 using como::util::CHashSet;
+using como::util::ICollection;
+using como::util::IIterator;
+using como::util::IID_IIterator;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::ISet;
 using como::util::IID_ISet;
 using como::io::channels::IID_ISelectionKey;
@@ -174,6 +179,316 @@ Boolean SelectionKeyImpl::Watches() const
 }
 
 COMO_INTERFACE_IMPL_1(SelectionKeyImpl, SyncObject, ISelectionKey);
+
+Integer Selector::CountOf(
+    /* [in] */ Boolean onlyReady)
+{
+    Integer count = 0;
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        if (!mKeys[i]->Watches()) {
+            continue;
+        }
+        if (onlyReady) {
+            Integer found = 0;
+            mKeys[i]->GetReadyOps(found);
+            if (0 == found) {
+                continue;
+            }
+        }
+        count++;
+    }
+    return count;
+}
+
+AutoPtr<ISelectionKey> Selector::KeyAt(
+    /* [in] */ Integer index,
+    /* [in] */ Boolean onlyReady)
+{
+    if (index < 0) {
+        return nullptr;
+    }
+    Integer seen = 0;
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        if (!mKeys[i]->Watches()) {
+            continue;
+        }
+        if (onlyReady) {
+            Integer found = 0;
+            mKeys[i]->GetReadyOps(found);
+            if (0 == found) {
+                continue;
+            }
+        }
+        if (seen == index) {
+            return (ISelectionKey*)mKeys[i].Get();
+        }
+        seen++;
+    }
+    return nullptr;
+}
+
+Boolean Selector::Holds(
+    /* [in] */ ISelectionKey* key,
+    /* [in] */ Boolean onlyReady)
+{
+    if (nullptr == key) {
+        return false;
+    }
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        if ((ISelectionKey*)mKeys[i].Get() != key || !mKeys[i]->Watches()) {
+            continue;
+        }
+        if (!onlyReady) {
+            return true;
+        }
+        Integer found = 0;
+        mKeys[i]->GetReadyOps(found);
+        return 0 != found;
+    }
+    return false;
+}
+
+void Selector::Deselect(
+    /* [in] */ ISelectionKey* key)
+{
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        if ((ISelectionKey*)mKeys[i].Get() == key) {
+            // What is taken out of the set of what was found ready is no
+            // longer found ready; the key itself stands as it was.
+            mKeys[i]->SetReady(0);
+            return;
+        }
+    }
+}
+
+
+/**
+ * The keys a selector holds, as a view and not a copy: what it answers is the
+ * selector as it stands when it is asked. java's keys() and selectedKeys() are
+ * views in the same way.
+ */
+class AKeySet
+    : public SyncObject
+    , public ISet
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    AKeySet(
+        /* [in] */ Selector* owner,
+        /* [in] */ Boolean onlyReady)
+        : mOwner(owner), mOnlyReady(onlyReady) {}
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = mOwner->CountOf(mOnlyReady);
+        return NOERROR;
+    }
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& empty) override
+    {
+        empty = (0 == mOwner->CountOf(mOnlyReady));
+        return NOERROR;
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = mOwner->Holds(ISelectionKey::Probe(obj), mOnlyReady);
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override;
+
+    ECode ToArray(
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        VALIDATE_NOT_NULL(objs);
+        Integer size = mOwner->CountOf(mOnlyReady);
+        Array<IInterface*> all(size);
+        for (Integer i = 0; i < size; i++) {
+            all.Set(i, (IInterface*)mOwner->KeyAt(i, mOnlyReady).Get());
+        }
+        *objs = new Array<IInterface*>(all);
+        return NOERROR;
+    }
+
+    ECode ToArray(
+        /* [in] */ const InterfaceID& iid,
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        return ToArray(objs);
+    }
+
+    ECode Add(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* modified = nullptr) override
+    {
+        // What a selector holds is not for a caller to add to, which is what
+        // java answers for its key sets as well.
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode AddAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Remove(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* modified = nullptr) override
+    {
+        if (!mOnlyReady) {
+            // The set of what a selector holds cannot be taken from; the set
+            // of what it found ready can, and taking a key out dereferences it.
+            return E_UNSUPPORTED_OPERATION_EXCEPTION;
+        }
+        AutoPtr<ISelectionKey> key = ISelectionKey::Probe(obj);
+        if (!mOwner->Holds(key.Get(), true)) {
+            if (modified != nullptr) {
+                *modified = false;
+            }
+            return NOERROR;
+        }
+        mOwner->Deselect(key.Get());
+        if (modified != nullptr) {
+            *modified = true;
+        }
+        return NOERROR;
+    }
+
+    ECode RemoveAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode RetainAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Clear() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode ContainsAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        if (nullptr == c) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        AutoPtr<IIterator> it;
+        FAIL_RETURN(c->GetIterator(it));
+        Boolean hasNext = false;
+        while (it->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> one;
+            FAIL_RETURN(it->Next(one));
+            if (!mOwner->Holds(ISelectionKey::Probe(one.Get()), mOnlyReady)) {
+                return NOERROR;
+            }
+        }
+        result = true;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        // Two views of the same selector hold the same keys; nothing more is
+        // claimed about equality here.
+        result = (obj == (IInterface*)(ISet*)this);
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = (Long)mOwner->CountOf(mOnlyReady);
+        return NOERROR;
+    }
+
+private:
+    Selector* mOwner;
+    Boolean mOnlyReady;
+};
+
+COMO_INTERFACE_IMPL_1(AKeySet, SyncObject, ISet);
+
+/** A walk over the keys that stand when the walk begins. */
+class AKeyIterator
+    : public SyncObject
+    , public IIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    AKeyIterator(
+        /* [in] */ Selector* owner,
+        /* [in] */ Boolean onlyReady)
+        : mOwner(owner), mOnlyReady(onlyReady)
+    {
+        Integer size = owner->CountOf(onlyReady);
+        for (Integer i = 0; i < size; i++) {
+            AutoPtr<ISelectionKey> key = owner->KeyAt(i, onlyReady);
+            if (key != nullptr) {
+                mKeys.push_back(key);
+            }
+        }
+    }
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        result = (mWhere < (Integer)mKeys.size());
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        if (mWhere >= (Integer)mKeys.size()) {
+            return E_NO_SUCH_ELEMENT_EXCEPTION;
+        }
+        object = (IInterface*)mKeys[mWhere].Get();
+        mWhere++;
+        return NOERROR;
+    }
+
+    ECode Remove() override
+    {
+        // A walk of a set that cannot be changed cannot change it either.
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    Selector* mOwner;
+    Boolean mOnlyReady;
+    std::vector<AutoPtr<ISelectionKey>> mKeys;
+    Integer mWhere = 0;
+};
+
+COMO_INTERFACE_IMPL_1(AKeyIterator, SyncObject, IIterator);
+
+ECode AKeySet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    it = new AKeyIterator(mOwner, mOnlyReady);
+    return NOERROR;
+}
 
 COMO_OBJECT_IMPL(CSelector);
 
@@ -422,21 +737,9 @@ ECode Selector::GetKeys(
 {
     keys = nullptr;
     FAIL_RETURN(CheckOpen());
-    AutoPtr<ISet> made;
-    ECode ec = CHashSet::New(IID_ISet, (IInterface**)&made);
-    if (FAILED(ec)) {
-        return E_IO_EXCEPTION;
-    }
-    // What is answered is a copy, told straight in the contract: java's keys()
-    // is the live set, and a copy is the honest shape until this tree has one
-    // to hand out that changes under the caller.
-    for (size_t i = 0; i < mKeys.size(); i++) {
-        if (mKeys[i]->Watches()) {
-            Boolean changed = false;
-            FAIL_RETURN(made->Add((IInterface*)(ISelectionKey*)mKeys[i].Get(), &changed));
-        }
-    }
-    keys = made;
+    // A view and not a copy: what it answers is this selector as it stands
+    // when it is asked, which is what java's keys() is.
+    keys = new AKeySet(this, false);
     return NOERROR;
 }
 
@@ -445,22 +748,7 @@ ECode Selector::GetSelectedKeys(
 {
     keys = nullptr;
     FAIL_RETURN(CheckOpen());
-    AutoPtr<ISet> made;
-    ECode ec = CHashSet::New(IID_ISet, (IInterface**)&made);
-    if (FAILED(ec)) {
-        return E_IO_EXCEPTION;
-    }
-    for (size_t i = 0; i < mKeys.size(); i++) {
-        Integer found = 0;
-        if (mKeys[i]->Watches()) {
-            mKeys[i]->GetReadyOps(found);
-        }
-        if (0 != found) {
-            Boolean changed = false;
-            FAIL_RETURN(made->Add((IInterface*)(ISelectionKey*)mKeys[i].Get(), &changed));
-        }
-    }
-    keys = made;
+    keys = new AKeySet(this, true);
     return NOERROR;
 }
 

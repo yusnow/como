@@ -5874,6 +5874,28 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.175 `Selector` 的 Set 从副本换成活视图（2026-11-02，同目录 2 例）
+
+§6.169 给的是一份**副本**，契约里写明「取消之后旧副本仍持该键」。这一批把它换成 java 的
+**活视图**（`ISelector` cdl 0.4.0）——判据也一起换了：`testSocketChannel` 41 → **42 例**。
+
+- **`AKeySet`**（`ISet` 的实现，握着选择器）：`GetSize`/`IsEmpty`/`Contains` 每次都**现问**
+  选择器（所以取消一个键之后，手里那个 Set 立刻少一个）；`GetIterator` 在**走之前**把当下
+  站着的键取成一趟（这一点在契约里写明：view 是活的，walk 是开始走那一刻的）；
+  增删一律 `E_UNSUPPORTED_OPERATION_EXCEPTION`（java 的 key set 也不能改）。
+- **`selectedKeys` 与 `keys` 的不同**：java 里**就绪集可以移除**，移除会把这个键「解除就绪」
+  （dereference），而键本身继续站着。这一侧照做：`AKeySet::Remove` 只在就绪集上收下，
+  把该键的 readyOps 清成 0，`IsValid` 仍答真、选择器里仍在——用例逐条钉住。
+- **一处实现上的次序**：`GetSize` 这类「现问」必须走选择器的 `CountOf(Holds/KeyAt/Deselect)`
+  四个内部问法，不能让视图自己存一份计数——存一份就又是副本了。
+
+**两例**：`WhatTheSelectorAnswersAsASet` 换成活视图的断言（取消之后**旧 Set 也空了**、增删被拒）；
+新例 `TheFoundSetCanBeTakenFromAndTheKeySetCannot`（走一趟就绪集答出那把键、移除即解除就绪而键
+仍站着、键集不能移除、走它的迭代器也不能移除、字节还在没被读走）。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut164.py`）：`GetSize` 忘了自己只答就绪集、
+移除不解除就绪、键集也允许移除。还原基线全绿（42/42）。
+
 ### 6.174 包装族的另一半：排序的那三个（2026-11-02，同目录 4 例）
 
 §6.173 补了 `SynchronizedMap`，这一批补**排序**那一半（`testCollections` 38 → **42 例**）：
@@ -5989,9 +6011,8 @@ Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/
 §6.166 把「java 答 Set、这一侧按位置答」写成了差异，这一批把 Set 补上（cdl 0.3.0）：
 `GetKeys(ISet&&)` 与 `GetSelectedKeys(ISet&&)`，用这一棵树自己的 `CHashSet` 装。
 
-- **如实记下的一处不同**：java 的 `keys()`/`selectedKeys()` 是**活视图**（键取消、就绪集变化，
-  手里的 Set 跟着变）；这一侧答的是**取那一刻的副本**。契约里写死了这句话，用例也钉住它：
-  取消一个键之后，**之前取的那个 Set 里它仍然在**（副本），再取一次才没有它。
+- **2026-11-02 起是活视图**（§6.175 换掉了第一版的副本）：`keys()`/`selectedKeys()` 与 java
+  一样，答的是选择器**此刻**的样子——键取消之后，之前取的那个 Set 里也就没有了。
 - 这样定不是偷懒：做一个随选择器变化的活 Set，要一个自己会变的自有集合（`ISet` 的实现里挂着
   选择器的回调），那是另一个组件的活；先给一个语义确定、调用方不会被背后改动惊到的副本，
   比给一个「看起来像活视图」的假象更诚实。
@@ -9473,3 +9494,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Arrays 的文本/深哈希 与 StringBuilder 的边界；testArrays 51 → 55、testStringBuilder 29 → 31，见 §6.171/§6.172）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3798 例**（+6）；aubsan testArrays 55/55、testStringBuilder 31/31 零报告。`Arrays::ToString`（九种元素类型，`null` 与「非 null 的空」分开钉）、`DeepToString`/`DeepHashCode`（与既有 `DeepEquals` 同形，用 `Array<Array<T>>`）；StringBuilder 补一条「每个不是地方的地方同一个码」与一条「空文本接受不改变任何东西的问法」。**一处按真值纠正**：`Delete(0,9)`/`Replace(0,9,"x")` 我以为该拒，JVM 探针证明 java 是**截断**——实现对、我的记忆错。**一处模型差异记档**：`Char` 是 `char32_t`（整码点），码点族在这里就是字符族，按 java 名字另造一套会是重复，故不做。变异五组红（Arrays 三组 + StringBuilder 两组）。
 **2026-11-02（Collections 的包装族：补上 SynchronizedMap；testCollections 35 → 38 例，见 §6.173）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3801 例**（+3）；aubsan testCollections 38/38 零报告。`CollectionsTest` 53 个方法里这一侧一直缺整块包装：已有`UnmodifiableList/Set/SortedMap` 与 `SynchronizedCollection/List/Set`，**没有 `SynchronizedMap`**；这一批补上（类 + 两个工厂，16 个问法都 `AutoLock` 后原样交给被包住的 map）。两处如实记：`IMap` 这一侧没有 `ToString` 问法（照接口实有来，不凭空加）；`Equals` 问「你是不是我」时直接答真——转给被包住的 map 会在同一互斥量上再锁一次。变异两组红。仍缺：`SynchronizedSortedMap`/`SortedSet`、`UnmodifiableSortedSet`、`CheckedXxx`、`NewSetFromMap`/`AsLifoQueue`（后两个无对应 API）。
 **2026-11-02（包装族另一半：SynchronizedSortedMap/SortedSet 与 UnmodifiableSortedSet；testCollections 38 → 42 例，见 §6.174）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3805 例**（+4）；aubsan testCollections 42/42 零报告。三个排序包装都实现：读的那一半 `AutoLock` 后转给被包住的容器，**交出去的每一段也带上同一把锁**（java 如此）；不可改的排序集合的 `Add` 拒、**交出去的段也不可改**（「改不了的集合交出能改的段」这个经典漏洞）。三处编译期教训记档：`SynchronizedSortedMap`必须写在 `SynchronizedMap` 之后、`ISortedSet` 要显式 include、`ISortedSet` 自带 `Add`/`GetIterator`两个槽（不继承 `ISet`）三个新类都要实现。一处期望值算错并改正（`TailSet("b")` 在加了 `"aa"` 后是 2不是 3）。变异三组红。
+**2026-11-02（Selector 的 Set 从副本换成活视图；testSocketChannel 41 → 42 例，见 §6.175）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3806 例**（+1）；aubsan testSocketChannel 42/42 零报告。`GetKeys`/`GetSelectedKeys` 现在答的是随选择器变化的**活视图**（`GetSize`/`IsEmpty`/`Contains` 每次现问、增删一律 UOE、walk 取开始走那一刻的），与 java 对齐；**就绪集可移除且移除即解除就绪**（java 的 dereference 语义），键本身仍站着。§6.169 里「副本」那段随之改掉。变异三组红。**这一件做完，用户清单上的四项全部落地**；`java/util` 与 `java/lang` 的其余类在这一侧**没有实现**（Enum*/Identity*/Weak*/Scanner/Timer/ResourceBundle/18 个异常类），属功能面缺失而非测试缺口。

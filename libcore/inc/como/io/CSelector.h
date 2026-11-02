@@ -92,6 +92,26 @@ public:
 
     ~Selector();
 
+    /** How many keys stand (the ones found ready, when only those are
+     * asked), which is what the set of them answers as its size. */
+    Integer CountOf(
+        /* [in] */ Boolean onlyReady);
+
+    /** The key at the place given among the ones that stand. */
+    AutoPtr<ISelectionKey> KeyAt(
+        /* [in] */ Integer index,
+        /* [in] */ Boolean onlyReady);
+
+    /** Whether the key given is one that stands (and one found ready, when
+     * only those are asked). */
+    Boolean Holds(
+        /* [in] */ ISelectionKey* key,
+        /* [in] */ Boolean onlyReady);
+
+    /** Takes the key given out of what was found ready. */
+    void Deselect(
+        /* [in] */ ISelectionKey* key);
+
 private:
     ECode CheckOpen();
 
