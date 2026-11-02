@@ -865,6 +865,97 @@ private:
         AutoPtr<IDeque> mD;  // Backing Deque
     };
 
+    /**
+     * A collection that checks what is put in against a type, the counterpart
+     * of java's checkedCollection: an element that is not of the type asked
+     * for is refused when it is put in (java's ClassCastException, answered
+     * here as E_CLASS_CAST_EXCEPTION) rather than standing in the collection
+     * until someone reads it out and finds out then.
+     *
+     * What is asked of it is asked of the collection it wraps; only what is
+     * put in is looked at.
+     */
+    class CheckedCollection
+        : public SyncObject
+        , public ICollection
+        , public ISerializable
+    {
+    public:
+        CheckedCollection(
+            /* [in] */ ICollection* c,
+            /* [in] */ const InterfaceID& type)
+            : mC(c), mType(type) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& empty) override;
+
+        ECode Contains(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode ToArray(
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode ToArray(
+            /* [in] */ const InterfaceID& iid,
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode ContainsAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean& result) override;
+
+        ECode AddAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode RemoveAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode RetainAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+    protected:
+        /** Whether what is given is of the type this collection is checked
+         * against, which is what java asks of Class.isInstance. */
+        Boolean IsOfType(
+            /* [in] */ IInterface* obj);
+
+        /** What is given, checked: the element itself, or a refusal. */
+        ECode Checked(
+            /* [in] */ IInterface* obj);
+
+        AutoPtr<ICollection> mC;  // Backing Collection
+
+        InterfaceID mType;        // What an element must be
+    };
+
     class SetFromMap
         : public SyncObject
         , public ISet
@@ -1532,6 +1623,10 @@ public:
 
     static AutoPtr<IQueue> CreateAsLifoQueue(
         /* [in] */ IDeque* d);
+
+    static AutoPtr<ICollection> CreateCheckedCollection(
+        /* [in] */ ICollection* c,
+        /* [in] */ const InterfaceID& type);
 
     static AutoPtr<ISet> CreateSynchronizedSet(
         /* [in] */ ISet* s,

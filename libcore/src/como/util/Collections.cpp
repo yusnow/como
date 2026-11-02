@@ -1162,6 +1162,162 @@ ECode Collections::AsLifoQueue::GetIterator(
     return ICollection::Probe(mD.Get())->GetIterator(it);
 }
 
+COMO_INTERFACE_IMPL_2(Collections::CheckedCollection, SyncObject, ICollection, ISerializable);
+
+Boolean Collections::CheckedCollection::IsOfType(
+    /* [in] */ IInterface* obj)
+{
+    // What a thing is of is asked of the thing itself, which is what java's
+    // Class.isInstance asks of the object.
+    return (nullptr != obj) && (nullptr != obj->Probe(mType));
+}
+
+ECode Collections::CheckedCollection::Checked(
+    /* [in] */ IInterface* obj)
+{
+    if (!IsOfType(obj)) {
+        // What is not of the type asked for is refused now rather than found
+        // out by whoever reads it later, which is what java's checked
+        // collections are for.
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+ECode Collections::CheckedCollection::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mC->GetSize(size);
+}
+
+ECode Collections::CheckedCollection::IsEmpty(
+    /* [out] */ Boolean& empty)
+{
+    return mC->IsEmpty(empty);
+}
+
+ECode Collections::CheckedCollection::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mC->Contains(obj, result);
+}
+
+ECode Collections::CheckedCollection::ToArray(
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mC->ToArray(objs);
+}
+
+ECode Collections::CheckedCollection::ToArray(
+    /* [in] */ const InterfaceID& iid,
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mC->ToArray(iid, objs);
+}
+
+ECode Collections::CheckedCollection::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    return mC->GetIterator(it);
+}
+
+ECode Collections::CheckedCollection::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* changed)
+{
+    FAIL_RETURN(Checked(obj));
+    return mC->Add(obj, changed);
+}
+
+ECode Collections::CheckedCollection::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* changed)
+{
+    // What is taken out is not checked: taking out something of another kind
+    // finds nothing, which is what java answers as well.
+    return mC->Remove(obj, changed);
+}
+
+ECode Collections::CheckedCollection::ContainsAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean& result)
+{
+    return mC->ContainsAll(c, result);
+}
+
+ECode Collections::CheckedCollection::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // Everything is looked at before anything is put in: java's
+    // checkedCopyOf does the same, so a run that is partly of the wrong kind
+    // leaves the collection as it was rather than half filled.
+    Array<IInterface*>* all = nullptr;
+    FAIL_RETURN(c->ToArray(&all));
+    Integer count = (all == nullptr) ? 0 : all->GetLength();
+    for (Integer i = 0; i < count; i++) {
+        ECode ec = Checked((*all)[i]);
+        if (FAILED(ec)) {
+            delete all;
+            return ec;
+        }
+    }
+    ECode ec = mC->AddAll(c, changed);
+    delete all;
+    return ec;
+}
+
+ECode Collections::CheckedCollection::RemoveAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    return mC->RemoveAll(c, changed);
+}
+
+ECode Collections::CheckedCollection::RetainAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    return mC->RetainAll(c, changed);
+}
+
+ECode Collections::CheckedCollection::Clear()
+{
+    return mC->Clear();
+}
+
+ECode Collections::CheckedCollection::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (obj == (IInterface*)(ICollection*)this) {
+        result = true;
+        return NOERROR;
+    }
+    return mC->Equals(obj, result);
+}
+
+ECode Collections::CheckedCollection::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mC->GetHashCode(hash);
+}
+
+AutoPtr<ICollection> Collections::CreateCheckedCollection(
+    /* [in] */ ICollection* c,
+    /* [in] */ const InterfaceID& type)
+{
+    if (nullptr == c) {
+        return nullptr;
+    }
+
+    return new CheckedCollection(c, type);
+}
+
 AutoPtr<IQueue> Collections::CreateAsLifoQueue(
     /* [in] */ IDeque* d)
 {

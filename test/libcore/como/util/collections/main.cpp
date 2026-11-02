@@ -49,7 +49,9 @@
 using namespace como;
 using como::core::CoreUtils;
 using como::util::AbstractSet;
+using como::core::E_CLASS_CAST_EXCEPTION;
 using como::core::ICharSequence;
+using como::core::IID_ICharSequence;
 using como::core::IInteger;
 using como::core::StringUtils;
 using como::util::CArrayList;
@@ -1198,6 +1200,95 @@ TEST(CollectionsTest, WhatTheQueueHoldsIsTheDeque)
 TEST(CollectionsTest, WhatIsNotThereIsNotAQueueEither)
 {
     EXPECT_TRUE(Collections::CreateAsLifoQueue(nullptr).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// test_checkType_Ljava_lang_Object_Ljava_lang_Class of harmony's
+// CollectionsTest: a collection that checks what is put in against a type.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, WhatIsPutInOfTheWrongKindIsRefused)
+{
+    AutoPtr<IList> behind;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&behind));
+    ASSERT_TRUE(behind != nullptr);
+    AutoPtr<ICollection> checked = Collections::CreateCheckedCollection(
+            ICollection::Probe(behind.Get()), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    // What is of the type goes in; what is not is refused there and then.
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->Add(CoreUtils::Box(1).Get(), &changed));
+
+    // Nothing of the wrong kind got in, which is the whole point of the check.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(1, size);
+    ASSERT_EQ(NOERROR, ICollection::Probe(behind.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+TEST(CollectionsTest, WhatIsAskedOfItIsAskedOfTheCollection)
+{
+    AutoPtr<IList> behind;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&behind));
+    AutoPtr<ICollection> checked = Collections::CreateCheckedCollection(
+            ICollection::Probe(behind.Get()), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("b")), &changed));
+
+    // The questions are the collection's own.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, checked->Contains(BoxStr(String("b")), there));
+    EXPECT_TRUE(there);
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, checked->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    AutoPtr<IInterface> first;
+    ASSERT_EQ(NOERROR, it->Next(first));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(first)).Equals(String("a")));
+
+    // A run with one element of the wrong kind in it is refused whole: what
+    // java's checkedCopyOf does, so nothing is half added.
+    AutoPtr<IList> wrong;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&wrong));
+    ASSERT_EQ(NOERROR, ICollection::Probe(wrong.Get())->Add(BoxStr(String("c"))));
+    ASSERT_EQ(NOERROR, ICollection::Probe(wrong.Get())->Add(CoreUtils::Box(2).Get()));
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION,
+            checked->AddAll(ICollection::Probe(wrong.Get()), &changed));
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // A run of the right kind goes in whole.
+    AutoPtr<IList> right;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&right));
+    ASSERT_EQ(NOERROR, ICollection::Probe(right.Get())->Add(BoxStr(String("c"))));
+    ASSERT_EQ(NOERROR, ICollection::Probe(right.Get())->Add(BoxStr(String("d"))));
+    ASSERT_EQ(NOERROR, checked->AddAll(ICollection::Probe(right.Get()), &changed));
+    EXPECT_TRUE(changed);
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(4, size);
+
+    // Taking out is not checked: what is of another kind is simply not there.
+    ASSERT_EQ(NOERROR, checked->Remove(CoreUtils::Box(3).Get(), &changed));
+    EXPECT_FALSE(changed);
+    ASSERT_EQ(NOERROR, checked->Remove(BoxStr(String("a")), &changed));
+    EXPECT_TRUE(changed);
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(3, size);
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNotChecked)
+{
+    EXPECT_TRUE(Collections::CreateCheckedCollection(nullptr, IID_ICharSequence).Get() == nullptr);
 }
 
 int main(int argc, char **argv)

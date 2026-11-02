@@ -5874,6 +5874,29 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.178 `Collections.CheckedCollection`：放进去时就查类型（2026-11-02，同目录 3 例）
+
+`CheckedXxx` 族的第一步（`testCollections` 48 → **51 例**）：`CreateCheckedCollection(ICollection*, const InterfaceID&)`。
+
+- **类型检查用什么**：java 的 `Class.isInstance(e)` 在这一侧是 `obj->Probe(iid) != nullptr`
+  （`IInterface::Probe(const InterfaceID&)`，与 `ImmutableGregorianDate`、`Locale` 里判类型的写法一致）。
+  不是 `CoreUtils` 里任何转换——那些是**取值**，不是**判型**。
+- **答什么**：不在类型之上答 `E_CLASS_CAST_EXCEPTION`（java 的 `ClassCastException`；这个码在
+  `como::core` 里**本来就有**，上一批按 `comoerror.h` 搜不到是因为只搜了那个文件）。
+- **`AddAll` 先全查再加**：跟 java 的 `checkedCopyOf` 一样——先把来源拷成数组逐个查，全通过才放进去，
+  所以「一个有错元素的一批」**一个都不进**，而不是进了半批。用例专门钉这一条。
+- **`Remove`/`Contains` 不查**：取出一个别的类型只是「这里没有」，java 如此；用例里 `Remove(box(3))`
+  答 NOERROR+false 而不是被拒。
+
+**三例**：放对类型进去、放错的当场被拒且集合不变；问法转给被包住的集合（数目/包含/走一趟）、
+一批里有错的整批不进、一批全对整批进、取错的元素答「没有」；`nullptr` 不包。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut167.py`）：什么都不查、一批不预查（错了也进）、
+`Remove` 也查（取别的类型被拒而不是「没有」）。还原基线全绿（51/51）。
+
+**仍缺的 checked 视图**（下一批）：`CheckedList`（`Set(index)`/`Add(index)` 两处要查）、`CheckedSet`、
+`CheckedSortedSet`、`CheckedMap`（键与值各一个类型）、`CheckedSortedMap`。
+
 ### 6.177 `Collections.AsLifoQueue`：把双端队列当后进先出的队用（2026-11-02，同目录 3 例）
 
 清单上最后一个「这一侧没有对应 API」的名字（`testCollections` 45 → **48 例**）：
@@ -9544,3 +9567,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Selector 的 Set 从副本换成活视图；testSocketChannel 41 → 42 例，见 §6.175）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3806 例**（+1）；aubsan testSocketChannel 42/42 零报告。`GetKeys`/`GetSelectedKeys` 现在答的是随选择器变化的**活视图**（`GetSize`/`IsEmpty`/`Contains` 每次现问、增删一律 UOE、walk 取开始走那一刻的），与 java 对齐；**就绪集可移除且移除即解除就绪**（java 的 dereference 语义），键本身仍站着。§6.169 里「副本」那段随之改掉。变异三组红。**这一件做完，用户清单上的四项全部落地**；`java/util` 与 `java/lang` 的其余类在这一侧**没有实现**（Enum*/Identity*/Weak*/Scanner/Timer/ResourceBundle/18 个异常类），属功能面缺失而非测试缺口。
 **2026-11-02（Collections.NewSetFromMap：由 map 的键充当的 set；testCollections 42 → 45 例，见 §6.176）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3809 例**（+3）；aubsan testCollections 45/45 零报告。`CreateSetFromMap(IMap*)` 落地：Add 就是 `Put(key, TRUE)` 并答「原本空着」、Remove 答「原本有」、Contains 问 `ContainsKey`、走一趟与 `ToArray` 走 map 的键集——「set 里有什么」和「map 的键是什么」是同一件事。放进去的值是**进程里那一个** boxed true（java 放的也是 `Boolean.TRUE` 这一个）。一处如实记：它的迭代器**可以移除**（走的是 map 键集的迭代器，java 亦然），与 §6.175 里 `Selector` 的键集不同。变异两组红。清单上「这一侧没有对应 API」的名字只剩 `AsLifoQueue`。
 **2026-11-02（Collections.AsLifoQueue：双端队列当后进先出的队用；testCollections 45 → 48 例，见 §6.177）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3812 例**（+3）；aubsan testCollections 48/48 零报告。`CreateAsLifoQueue(IDeque*)` 交回一个 `IQueue`：`Offer`→`OfferFirst`、`Poll`→`PollFirst`、`Peek`→`PeekFirst`，`Add`/`Remove`/`Element` 由 `AbstractQueue` 转调（java 亦然，只实现五问）；是视图不是拷贝。一处调用面记档：`GetSize`/`Contains`/`GetIterator`/`Clear` 在 `ICollection`槽上，用例要 `ICollection::Probe(queue)` 去问。变异三组红。**清单上「没有对应 API」到此清零**；剩下 `CheckedXxx` 与整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）属功能面。
+**2026-11-02（CheckedCollection：放进去时就查类型；testCollections 48 → 51 例，见 §6.178）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3815 例**（+3）；aubsan testCollections 51/51 零报告。`CreateCheckedCollection(ICollection*, const InterfaceID&)`：判型用 `obj->Probe(iid) != nullptr`（`Class.isInstance` 的对应物）、错的答 `E_CLASS_CAST_EXCEPTION`（该码在 `como::core` 里本来就有）；**`AddAll` 先全查再加**（与 java `checkedCopyOf` 一致，一批有错则一个都不进）；`Remove`/`Contains` 不查。变异三组红。仍缺：`CheckedList`/`CheckedSet`/`CheckedMap` 等。
