@@ -71,6 +71,7 @@ set(SOURCES
     HashMap.cpp
     IdentityHashMap.cpp
     Timer.cpp
+    Scanner.cpp
     HashSet.cpp
     JapaneseImperialCalendar.cpp
     LinkedHashMap.cpp

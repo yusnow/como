@@ -19,6 +19,10 @@
 #include <como/util/AbstractSet.h>
 #include <como/util/IdentityHashMap.h>
 #include <como/util/Timer.h>
+#include "como.io.CStringReader.h"
+#include "como.io.IReader.h"
+
+#include <como/util/Scanner.h>
 #include <como/util/TimerTask.h>
 #include <como/util/Collections.h>
 #include <como/util/Arrays.h>
@@ -55,6 +59,7 @@ using namespace como;
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_NUMBER_FORMAT_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::CoreUtils;
 using como::util::AbstractSet;
@@ -89,6 +94,13 @@ using como::util::IDeque;
 using como::util::CArrayDeque;
 using como::util::IdentityHashMap;
 using como::util::TimerTask;
+using como::util::Scanner;
+using como::util::Scanner;
+using como::util::Scanner;
+using como::io::CStringReader;
+using como::io::IReader;
+using como::util::Scanner;
+using como::io::IID_IReader;
 using como::util::Timer;
 using como::util::IMap;
 using como::util::IMapEntry;
@@ -1857,6 +1869,87 @@ TEST(CollectionsTest, WhatIsNotATaskOrNotADelayIsRefused)
     timer.Cancel();
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, timer.Schedule(&task, 10));
     another.Cancel();
+}
+
+//-------------------------------------------------------------------------
+// test_next / test_nextInt / test_nextLine of harmony's ScannerTest: what
+// stands between two runs of whitespace is a token, and what a token holds may
+// be asked for as a number.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, WhatIsSeparatedBySpaceComesOutOneAtATime)
+{
+    AutoPtr<IReader> reading;
+    ASSERT_EQ(NOERROR, CStringReader::New(String("1 2.5 hello\nsecond line\n"),
+            IID_IReader, (IInterface**)&reading));
+    Scanner scanner(IReader::Probe(reading.Get()));
+    ASSERT_TRUE(scanner.HasNext());
+
+    String token;
+    ASSERT_EQ(NOERROR, scanner.Next(token));
+    EXPECT_STREQ("1", token.string());
+    ASSERT_EQ(NOERROR, scanner.Next(token));
+    EXPECT_STREQ("2.5", token.string());
+    ASSERT_EQ(NOERROR, scanner.Next(token));
+    EXPECT_STREQ("hello", token.string());
+
+    // What stands to the end of the line is the rest of it; the next line is
+    // the one after.
+    String line;
+    ASSERT_EQ(NOERROR, scanner.NextLine(line));
+    EXPECT_STREQ("", line.string());
+    ASSERT_EQ(NOERROR, scanner.NextLine(line));
+    EXPECT_STREQ("second line", line.string());
+    EXPECT_FALSE(scanner.HasNext());
+}
+
+TEST(CollectionsTest, WhatIsNotANumberIsRefusedAndStaysWhereItStands)
+{
+    AutoPtr<IReader> reading;
+    ASSERT_EQ(NOERROR, CStringReader::New(String("abc 12 7.5"),
+            IID_IReader, (IInterface**)&reading));
+    Scanner scanner(IReader::Probe(reading.Get()));
+
+    // What is not a number is refused, and what was refused is not taken.
+    Integer number = 0;
+    ASSERT_FALSE(scanner.HasNextInt());
+    EXPECT_EQ(E_NUMBER_FORMAT_EXCEPTION, scanner.NextInt(number));
+    String token;
+    ASSERT_EQ(NOERROR, scanner.Next(token));
+    EXPECT_STREQ("abc", token.string());
+
+    // What is a number is answered as one.
+    ASSERT_TRUE(scanner.HasNextInt());
+    ASSERT_EQ(NOERROR, scanner.NextInt(number));
+    EXPECT_EQ(12, number);
+    Double real = 0;
+    ASSERT_TRUE(scanner.HasNextDouble());
+    ASSERT_EQ(NOERROR, scanner.NextDouble(real));
+    EXPECT_EQ(7.5, real);
+    EXPECT_FALSE(scanner.HasNext());
+}
+
+TEST(CollectionsTest, WhatIsAtTheEndIsAnsweredAsSuch)
+{
+    AutoPtr<IReader> reading;
+    ASSERT_EQ(NOERROR, CStringReader::New(String(""), IID_IReader,
+            (IInterface**)&reading));
+    Scanner scanner(IReader::Probe(reading.Get()));
+
+    EXPECT_FALSE(scanner.HasNext());
+    String token;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, scanner.Next(token));
+    Integer number = 0;
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, scanner.NextInt(number));
+    // A line that stands there (an empty one) is still a line.
+    String line;
+    EXPECT_EQ(NOERROR, scanner.NextLine(line));
+    EXPECT_STREQ("", line.string());
+
+    // What is closed answers nothing more.
+    scanner.Close();
+    EXPECT_TRUE(scanner.IsClosed());
+    EXPECT_FALSE(scanner.HasNext());
 }
 
 int main(int argc, char **argv)

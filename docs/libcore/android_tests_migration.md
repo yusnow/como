@@ -5874,6 +5874,33 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.183 `Scanner`：按空白分词、按需取数（2026-11-02，同目录 3 例）
+
+§7.19 上「地基齐但方法面宽」的第一个（`testCollections` 66 → **69 例**）。普通 C++ 类
+（`como/util/Scanner.h` + `Scanner.cpp`，与 `Timer` 同法，不经 CDL），源是 `IReader`。
+
+- **分词**：两个空白之间的就是 token；`HasNext` 只看不取（先把 token 读进**待取位**），`Next` 取走。
+  `NextLine` 从当前位置读到行末（`\n`/`\r\n` 都不算进行），**待取的 token 属于这一行**——所以
+  `Next` 之后 `NextLine` 答的是该行剩余部分（可能为空），与 java 一致。
+- **取数**：`HasNextInt`/`NextInt`、`HasNextLong`/`NextLong`、`HasNextDouble`/`NextDouble`，
+  解析走既有的 `StringUtils::ParseInteger/ParseLong/ParseDouble`（所以进制、符号、精度与别处同源）。
+  **不是数就答 `E_NUMBER_FORMAT_EXCEPTION`，且 token 不被取走**——java 答 `InputMismatchException`
+  且不消费，这一条一致性保住。
+- **如实记下的两处差异**：java 的 `Scanner` 由**正则**驱动（默认分隔符、以及 `hasNext(Pattern)`/
+  `useDelimiter` 一整套），这一侧只按空白分词，正则那一半**没有**（要它就得把 regex 引擎接进来）；
+  以及**只收 `IReader`**，不从 `IInputStream` 自己套编码——编码选择是调用方的事（`Channels` 那
+  一组工厂正是干这个的）。
+- **实现细节**：字符按需读一个（`mHeld` 存预读的那个）；文本用 `std::string` 以 UTF-8 逐字符累积
+  再转 `String`（`Char` 是 `char32_t`，`String` 没有 `+= Char`）。
+
+**三例**：「1 2.5 hello\nsecond line\n」逐个 token、`Next` 之后 `NextLine` 答空、再一个 `NextLine`
+答第二行；「abc 12 7.5」里 `HasNextInt` 为假、`NextInt` 答 `E_NUMBER_FORMAT_EXCEPTION` 且 token
+还在（随后 `Next` 拿到 "abc"）、再接 `NextInt`/`NextDouble` 都成立；空源上 `HasNext` 假、
+`Next`/`NextInt` 答 `E_NO_SUCH_ELEMENT_EXCEPTION`、`NextLine` 答空行、`Close` 之后不再有 token。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut173.py`）：token 取了不消费、拒绝时把 token
+也吃掉、行尾不被当成空白。还原基线全绿（69/69）。
+
 ### 6.182 `Timer` / `TimerTask`：到点就跑、按率或按延重跑（2026-11-02，同目录 4 例）
 
 §7.19 说 `Timer` 是唯一「地基齐、一轮能做完」的一个，这一批做完（`testCollections` 62 → **66 例**）。
@@ -9692,3 +9719,5 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（IdentityHashMap：按身份匹配的 map；testCollections 58 → 61 例，见 §6.181）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3825 例**（+3）；aubsan testCollections 61/61 零报告。`AbstractMap` 之上自写扁平开放寻址表（键偶数位、值奇数位、删除后收拢探链、2/3 扩容、允许 null 键），入口集与迭代器自带（`keySet`/`values` 由 `AbstractMap` 派生）。语义：相等但不同对象的键是两对、值也按身份比、`Equals` 按同一批对象判。**三个真 bug 记档**：① `mTable = bigger` 是双重释放（`Array` 拷贝赋值共享载荷）→ 改 `std::move`；② `IInterface**` 出参必须 `REFCOUNT_ADD`（`HashMap::Remove` 有这一行，我漏了，aubsan 报 heap-use-after-free）；③ `AnEntry` 里误写 `KeyAt(0)`（编译期抓到）。变异三组红。**老坑第六次**：一批 release 的 `make` 没带`RPC_OVER_ZeroMQ_SUPPORT_Enable`/`COMO_WITH_STRESS_TEST`，cmake 重配摘掉 ZeroMQ，10 个二进制假红；带环境重编 comort 后全绿。剩余整类缺失：WeakHashMap/EnumMap/EnumSet/Scanner/Timer/ResourceBundle/异常类。
 **2026-11-02（补上缺的 unmodifiableCollection 工厂；§7.19 整理缺失类依赖清单；testCollections 61 → 62 例）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3826 例**（+1）；aubsan testCollections 62/62 零报告。`UnmodifiableCollection` 一直是**私有基类、没有工厂**——java 的`Collections.unmodifiableCollection` 确实缺，这一批补上（读的问法转给被包的集合、改的一律 UOE、被包的集合不被改动），变异一组红。**§7.19**：把剩下的「整类缺失」按依赖与阻断排成清单——`Timer` 地基齐（`Thread`+`CPriorityQueue`）建议下一批；`Scanner`/`ResourceBundle` 各需一轮；`WeakHashMap` 被「没有 java.lang.ref」阻断、`EnumMap`/`EnumSet` 被「没有 java.lang.Enum」阻断；18 个异常类记为**模型差异**（这一侧用 `ECode`），不做。
 **2026-11-02（Timer/TimerTask：到点就跑、按率或按延重跑；testCollections 62 → 66 例，见 §6.182）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3830 例**（+4）；aubsan testCollections 66/66 零报告。普通 C++ 类（不经 CDL，与 `Collections` 同法）：`std::thread` 工作线程 + `mutex`/`condition_variable`，挑最先到点的任务、放开锁执行；按率从**该跑的时刻**加周期（迟到不推后），按延从**跑完的时刻**加周期。取消两层（任务级/计时器级）+ `Purge` 移出并计数；拒绝五组（NPE/IAE×3/ISE）。变异三组红——第三组第一轮**等价**（循环随 `mCancelled` 退出，逐任务标记只影响`Purge`/`IsCancelled`），补断言后才红。**§7.19 清单上的 Timer 已清**；剩余 Scanner/ResourceBundle 各需一轮，WeakHashMap/EnumMap 被引用栈与枚举阻断。
+**2026-11-02（Scanner：按空白分词、按需取数；testCollections 66 → 69 例，见 §6.183）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3833 例**（+3）；aubsan testCollections 69/69 零报告。普通 C++ 类（与 Timer 同法，源是 `IReader`）：token 按空白切、`HasNext` 只看不取（待取位）、`NextLine` 把待取 token 算进当前行；三种数走 `StringUtils::Parse*`，**不是数答 `E_NUMBER_FORMAT_EXCEPTION` 且 token 不消费**（java 答 InputMismatch 且不消费）。**两处差异写明**：java 由正则驱动（`useDelimiter`/`hasNext(Pattern)`），这一侧只按空白分词；只收`IReader`，不从流自己套编码（那是 `Channels` 的活）。实现细节：`Char` 是 `char32_t` 且 `String` 没有`+= Char`，文本用 `std::string` 按 UTF-8 逐字符累积再转 `String`。变异三组红。**§7.19 上 Scanner 已清**；
+剩 ResourceBundle 族（需先定加载与 locale 回退链）与两个被阻断项。

@@ -30,6 +30,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/AbstractSet.h ${IN
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/HashMap.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/IdentityHashMap.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/TimerTask.h ${INC_DIR}/como/util)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Scanner.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Timer.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/LinkedHashMap.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Arrays.h ${INC_DIR}/como/util)
