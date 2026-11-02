@@ -15,6 +15,8 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include "como/core/CoreUtils.h"
+#include "como.core.IBoolean.h"
 #include "como.core.IComparable.h"
 #include "como/util/CArrayList.h"
 #include "como/util/CHashSet.h"
@@ -24,6 +26,8 @@
 #include "como.util.IRandomAccess.h"
 #include <comolog.h>
 
+using como::core::CoreUtils;
+using como::core::IBoolean;
 using como::core::AutoLock;
 using como::core::E_CLASS_CAST_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
@@ -897,6 +901,235 @@ ECode Collections::SynchronizedMap::GetHashCode(
 {
     AutoLock lock(mMutex);
     return mM->GetHashCode(hash);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::SetFromMap, SyncObject, ISet, ISerializable);
+
+ECode Collections::SetFromMap::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    if (nullptr == obj) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // What the set holds is the keys of the map: the element goes in as a key
+    // and nothing else, and it is new when no value stood there before.
+    AutoPtr<IInterface> was;
+    // What stands for the element is the one boxed truth of the process, the
+    // way java puts Boolean.TRUE in and not a new one each time.
+    static AutoPtr<IBoolean> truth = CoreUtils::Box(true);
+    FAIL_RETURN(mM->Put(obj, (IInterface*)truth.Get(), (IInterface**)&was));
+    if (modified != nullptr) {
+        *modified = (was == nullptr);
+    }
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    Boolean any = false;
+    Boolean one = false;
+    Integer size = -1;
+    FAIL_RETURN(mM->GetSize(size));
+    AutoPtr<IIterator> it;
+    if (c != nullptr) {
+        FAIL_RETURN(c->GetIterator(it));
+        Boolean hasNext = false;
+        while (it->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> element;
+            FAIL_RETURN(it->Next(element));
+            FAIL_RETURN(Add(element.Get(), &one));
+            any = any || one;
+        }
+    }
+    if (changed != nullptr) {
+        *changed = any;
+    }
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::Clear()
+{
+    // Emptying the set empties the map, since the map is what holds the
+    // elements.
+    return mM->Clear();
+}
+
+ECode Collections::SetFromMap::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (nullptr == obj) {
+        result = false;
+        return NOERROR;
+    }
+    return mM->ContainsKey(obj, result);
+}
+
+ECode Collections::SetFromMap::ContainsAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean& result)
+{
+    result = false;
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    AutoPtr<IIterator> it;
+    FAIL_RETURN(c->GetIterator(it));
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> element;
+        FAIL_RETURN(it->Next(element));
+        Boolean there = false;
+        FAIL_RETURN(Contains(element.Get(), there));
+        if (!there) {
+            return NOERROR;
+        }
+    }
+    result = true;
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    if (nullptr == obj) {
+        if (modified != nullptr) {
+            *modified = false;
+        }
+        return NOERROR;
+    }
+    AutoPtr<IInterface> was;
+    FAIL_RETURN(mM->Remove(obj, (IInterface**)&was));
+    if (modified != nullptr) {
+        *modified = (was != nullptr);
+    }
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::RemoveAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    Boolean any = false;
+    Boolean one = false;
+    if (c != nullptr) {
+        AutoPtr<IIterator> it;
+        FAIL_RETURN(c->GetIterator(it));
+        Boolean hasNext = false;
+        while (it->HasNext(hasNext), hasNext) {
+            AutoPtr<IInterface> element;
+            FAIL_RETURN(it->Next(element));
+            FAIL_RETURN(Remove(element.Get(), &one));
+            any = any || one;
+        }
+    }
+    if (changed != nullptr) {
+        *changed = any;
+    }
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::RetainAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // What is kept is what the other collection holds; everything else comes
+    // out of the map.
+    Array<IInterface*>* keys = nullptr;
+    FAIL_RETURN(ToArray(&keys));
+    Boolean any = false;
+    Boolean one = false;
+    Integer count = (keys == nullptr) ? 0 : keys->GetLength();
+    for (Integer i = 0; i < count; i++) {
+        IInterface* element = (*keys)[i];
+        Boolean there = false;
+        FAIL_RETURN(c->Contains(element, there));
+        if (!there) {
+            FAIL_RETURN(Remove(element, &one));
+            any = any || one;
+        }
+    }
+    if (keys != nullptr) {
+        delete keys;
+    }
+    if (changed != nullptr) {
+        *changed = any;
+    }
+    return NOERROR;
+}
+
+ECode Collections::SetFromMap::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mM->GetSize(size);
+}
+
+ECode Collections::SetFromMap::IsEmpty(
+    /* [out] */ Boolean& empty)
+{
+    return mM->IsEmpty(empty);
+}
+
+ECode Collections::SetFromMap::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    // The walk of the set is the walk of the map's keys.
+    AutoPtr<ISet> keys;
+    FAIL_RETURN(mM->GetKeySet(keys));
+    return keys->GetIterator(it);
+}
+
+ECode Collections::SetFromMap::ToArray(
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    AutoPtr<ISet> keys;
+    FAIL_RETURN(mM->GetKeySet(keys));
+    return keys->ToArray(objs);
+}
+
+ECode Collections::SetFromMap::ToArray(
+    /* [in] */ const InterfaceID& iid,
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return ToArray(objs);
+}
+
+ECode Collections::SetFromMap::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (obj == (IInterface*)(ISet*)this) {
+        result = true;
+        return NOERROR;
+    }
+    AutoPtr<ISet> keys;
+    FAIL_RETURN(mM->GetKeySet(keys));
+    return keys->Equals(obj, result);
+}
+
+ECode Collections::SetFromMap::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    AutoPtr<ISet> keys;
+    FAIL_RETURN(mM->GetKeySet(keys));
+    return keys->GetHashCode(hash);
+}
+
+AutoPtr<ISet> Collections::CreateSetFromMap(
+    /* [in] */ IMap* m)
+{
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new SetFromMap(m);
 }
 
 AutoPtr<IMap> Collections::CreateSynchronizedMap(

@@ -1015,6 +1015,98 @@ TEST(CollectionsTest, WhatIsNotThereIsNotWrappedInOrderEither)
     EXPECT_TRUE(Collections::CreateUnmodifiableSortedSet(nullptr).Get() == nullptr);
 }
 
+//-------------------------------------------------------------------------
+// test_newSetFromMap_LMap of harmony's CollectionsTest: a set whose elements
+// are the keys of a map - what the set holds is what the map is keyed by.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, ASetMadeOfAMapsKeysIsTheMap)
+{
+    AutoPtr<IMap> backing;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&backing));
+    AutoPtr<ISet> set = Collections::CreateSetFromMap(backing.Get());
+    ASSERT_TRUE(set != nullptr);
+
+    // A key that went in is new; the same key again is not, and the map holds
+    // it once.
+    Boolean modified = false;
+    ASSERT_EQ(NOERROR, set->Add(BoxStr(String("a")), &modified));
+    EXPECT_TRUE(modified);
+    ASSERT_EQ(NOERROR, set->Add(BoxStr(String("a")), &modified));
+    EXPECT_FALSE(modified);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // What the set says the map says, and taking an element out takes the key
+    // out of the map.
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, set->Contains(BoxStr(String("a")), there));
+    EXPECT_TRUE(there);
+    ASSERT_EQ(NOERROR, backing->ContainsKey(BoxStr(String("a")), there));
+    EXPECT_TRUE(there);
+    ASSERT_EQ(NOERROR, set->Remove(BoxStr(String("a")), &modified));
+    EXPECT_TRUE(modified);
+    ASSERT_EQ(NOERROR, backing->ContainsKey(BoxStr(String("a")), there));
+    EXPECT_FALSE(there);
+    ASSERT_EQ(NOERROR, set->Remove(BoxStr(String("a")), &modified));
+    EXPECT_FALSE(modified);
+}
+
+TEST(CollectionsTest, WhatIsInTheMapIsInTheSet)
+{
+    AutoPtr<IMap> backing;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&backing));
+    AutoPtr<ISet> set = Collections::CreateSetFromMap(backing.Get());
+    ASSERT_TRUE(set != nullptr);
+
+    // What is put in the map is in the set, and what the set walks is what
+    // the map is keyed by.
+    ASSERT_EQ(NOERROR, backing->Put(BoxStr(String("x")), BoxStr(String("1"))));
+    ASSERT_EQ(NOERROR, backing->Put(BoxStr(String("y")), BoxStr(String("2"))));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, set->Contains(BoxStr(String("y")), there));
+    EXPECT_TRUE(there);
+
+    Array<IInterface*>* all = nullptr;
+    ASSERT_EQ(NOERROR, set->ToArray(&all));
+    ASSERT_TRUE(all != nullptr);
+    EXPECT_EQ(2, all->GetLength());
+    delete all;
+
+    // The walk takes what it takes out of the map: the same set, the same
+    // keys.
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, set->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    Boolean hasNext = false;
+    ASSERT_EQ(NOERROR, it->HasNext(hasNext));
+    ASSERT_TRUE(hasNext);
+    AutoPtr<IInterface> one;
+    ASSERT_EQ(NOERROR, it->Next(one));
+    ASSERT_EQ(NOERROR, it->Remove());
+    ASSERT_EQ(NOERROR, set->GetSize(size));
+    EXPECT_EQ(1, size);
+    ASSERT_EQ(NOERROR, backing->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // Emptying the set empties the map.
+    ASSERT_EQ(NOERROR, set->Add(BoxStr(String("z")), NULL));
+    ASSERT_EQ(NOERROR, set->Clear());
+    Boolean empty = false;
+    ASSERT_EQ(NOERROR, backing->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNotASetOfKeys)
+{
+    // What is not there cannot hold anything.
+    EXPECT_TRUE(Collections::CreateSetFromMap(nullptr).Get() == nullptr);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -5874,6 +5874,27 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.176 `Collections.NewSetFromMap`：由 map 的键充当的 set（2026-11-02，同目录 3 例）
+
+§6.173/§6.174 把包装族补齐之后，清单上还剩两个「这一侧没有对应 API」的名字。这一批补第一个
+（`testCollections` 42 → **45 例**）：`Collections::CreateSetFromMap(IMap*)`。
+
+- **`SetFromMap`**（`ISet` 的实现，握着 map）：`Add` 就是 `Put(key, TRUE)`，**答案是「那个位置
+  原本空着」**；`Remove` 就是 `Remove(key)`，答案是「原本有」；`Contains` 问 `ContainsKey`；
+  `GetSize`/`IsEmpty` 问 map；`Clear` 清 map；`GetIterator`/`ToArray` 走 map 的键集。
+  **所以「set 里有什么」和「map 的键是什么」是同一件事**，不是两份数据。
+- **一处照 java 的细节**：放进去的值是**进程里那一个** boxed true（函数内 `static AutoPtr`），
+  不是每次新造一个——java 放的也是 `Boolean.TRUE` 这一个对象。
+- **一处如实记下**：`SetFromMap` 的迭代器**可以移除**（它走的正是 map 键集的迭代器，java 的
+  也是这样），与 §6.175 里 `Selector` 的键集不同——那个不能移除。两处不同的理由都写在注释里。
+
+**三例**：写进 set 的键在 map 里、同一个键第二次不算新的、`Remove` 答「原本有/没有」；map 里
+放进的键 set 里就有、`ToArray` 与走一趟都对、**走的时候移除把键从 map 里也带走**、`Clear` 两边
+一起空；`CreateSetFromMap(nullptr)` 答空。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut165.py`）：原本就在的键答成「新的」、
+`Contains` 不问 map。还原基线全绿（45/45）。
+
 ### 6.175 `Selector` 的 Set 从副本换成活视图（2026-11-02，同目录 2 例）
 
 §6.169 给的是一份**副本**，契约里写明「取消之后旧副本仍持该键」。这一批把它换成 java 的
@@ -9495,3 +9516,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Collections 的包装族：补上 SynchronizedMap；testCollections 35 → 38 例，见 §6.173）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3801 例**（+3）；aubsan testCollections 38/38 零报告。`CollectionsTest` 53 个方法里这一侧一直缺整块包装：已有`UnmodifiableList/Set/SortedMap` 与 `SynchronizedCollection/List/Set`，**没有 `SynchronizedMap`**；这一批补上（类 + 两个工厂，16 个问法都 `AutoLock` 后原样交给被包住的 map）。两处如实记：`IMap` 这一侧没有 `ToString` 问法（照接口实有来，不凭空加）；`Equals` 问「你是不是我」时直接答真——转给被包住的 map 会在同一互斥量上再锁一次。变异两组红。仍缺：`SynchronizedSortedMap`/`SortedSet`、`UnmodifiableSortedSet`、`CheckedXxx`、`NewSetFromMap`/`AsLifoQueue`（后两个无对应 API）。
 **2026-11-02（包装族另一半：SynchronizedSortedMap/SortedSet 与 UnmodifiableSortedSet；testCollections 38 → 42 例，见 §6.174）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3805 例**（+4）；aubsan testCollections 42/42 零报告。三个排序包装都实现：读的那一半 `AutoLock` 后转给被包住的容器，**交出去的每一段也带上同一把锁**（java 如此）；不可改的排序集合的 `Add` 拒、**交出去的段也不可改**（「改不了的集合交出能改的段」这个经典漏洞）。三处编译期教训记档：`SynchronizedSortedMap`必须写在 `SynchronizedMap` 之后、`ISortedSet` 要显式 include、`ISortedSet` 自带 `Add`/`GetIterator`两个槽（不继承 `ISet`）三个新类都要实现。一处期望值算错并改正（`TailSet("b")` 在加了 `"aa"` 后是 2不是 3）。变异三组红。
 **2026-11-02（Selector 的 Set 从副本换成活视图；testSocketChannel 41 → 42 例，见 §6.175）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3806 例**（+1）；aubsan testSocketChannel 42/42 零报告。`GetKeys`/`GetSelectedKeys` 现在答的是随选择器变化的**活视图**（`GetSize`/`IsEmpty`/`Contains` 每次现问、增删一律 UOE、walk 取开始走那一刻的），与 java 对齐；**就绪集可移除且移除即解除就绪**（java 的 dereference 语义），键本身仍站着。§6.169 里「副本」那段随之改掉。变异三组红。**这一件做完，用户清单上的四项全部落地**；`java/util` 与 `java/lang` 的其余类在这一侧**没有实现**（Enum*/Identity*/Weak*/Scanner/Timer/ResourceBundle/18 个异常类），属功能面缺失而非测试缺口。
+**2026-11-02（Collections.NewSetFromMap：由 map 的键充当的 set；testCollections 42 → 45 例，见 §6.176）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3809 例**（+3）；aubsan testCollections 45/45 零报告。`CreateSetFromMap(IMap*)` 落地：Add 就是 `Put(key, TRUE)` 并答「原本空着」、Remove 答「原本有」、Contains 问 `ContainsKey`、走一趟与 `ToArray` 走 map 的键集——「set 里有什么」和「map 的键是什么」是同一件事。放进去的值是**进程里那一个** boxed true（java 放的也是 `Boolean.TRUE` 这一个）。一处如实记：它的迭代器**可以移除**（走的是 map 键集的迭代器，java 亦然），与 §6.175 里 `Selector` 的键集不同。变异两组红。清单上「这一侧没有对应 API」的名字只剩 `AsLifoQueue`。

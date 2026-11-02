@@ -818,6 +818,82 @@ private:
         AutoPtr<ISortedMap> mSM;  // Backing SortedMap
     };
 
+    /**
+     * A set whose elements are the keys of a map, the counterpart of java's
+     * Collections.newSetFromMap: adding an element puts a key in the map,
+     * taking it out takes the key out, and what the set holds is what the map
+     * is keyed by. What the map is used for afterwards is the caller's
+     * business - java asks that the map be one that is empty and stands for a
+     * set.
+     */
+    class SetFromMap
+        : public SyncObject
+        , public ISet
+    {
+    public:
+        SetFromMap(
+            /* [in] */ IMap* m)
+            : mM(m) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode AddAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode Contains(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean& result) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode RemoveAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode RetainAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& empty) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode ToArray(
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode ToArray(
+            /* [in] */ const InterfaceID& iid,
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+    private:
+        AutoPtr<IMap> mM;  // Backing Map
+    };
+
     class SynchronizedList
         : public SynchronizedCollection
         , public IList
@@ -1411,6 +1487,9 @@ public:
 
     static AutoPtr<ISortedSet> CreateUnmodifiableSortedSet(
         /* [in] */ ISortedSet* s);
+
+    static AutoPtr<ISet> CreateSetFromMap(
+        /* [in] */ IMap* m);
 
     static AutoPtr<ISet> CreateSynchronizedSet(
         /* [in] */ ISet* s,
