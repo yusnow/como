@@ -916,6 +916,248 @@ AutoPtr<IMap> Collections::CreateSynchronizedMap(
     return new SynchronizedMap(m, mutex);
 }
 
+COMO_INTERFACE_IMPL_2(Collections::SynchronizedSortedSet, SynchronizedSet, ISet, ISortedSet);
+
+ECode Collections::SynchronizedSortedSet::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    AutoLock lock(mMutex);
+    return SynchronizedSet::Add(obj, modified);
+}
+
+ECode Collections::SynchronizedSortedSet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    AutoLock lock(mMutex);
+    return SynchronizedSet::GetIterator(it);
+}
+
+ECode Collections::SynchronizedSortedSet::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    AutoLock lock(mMutex);
+    return mSS->Comparator(comparator);
+}
+
+ECode Collections::SynchronizedSortedSet::First(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    AutoLock lock(mMutex);
+    return mSS->First(element);
+}
+
+ECode Collections::SynchronizedSortedSet::Last(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    AutoLock lock(mMutex);
+    return mSS->Last(element);
+}
+
+ECode Collections::SynchronizedSortedSet::HeadSet(
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& headset)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->HeadSet(toElement, cut));
+    // What the set hands over is handed over held as well, the way java hands
+    // over a wrapped run and not the one behind it.
+    headset = CreateSynchronizedSortedSet(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+ECode Collections::SynchronizedSortedSet::TailSet(
+    /* [in] */ IInterface* fromElement,
+    /* [out] */ AutoPtr<ISortedSet>& tailset)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->TailSet(fromElement, cut));
+    tailset = CreateSynchronizedSortedSet(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+ECode Collections::SynchronizedSortedSet::SubSet(
+    /* [in] */ IInterface* fromElement,
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& subset)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->SubSet(fromElement, toElement, cut));
+    subset = CreateSynchronizedSortedSet(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+AutoPtr<ISortedSet> Collections::CreateSynchronizedSortedSet(
+    /* [in] */ ISortedSet* s)
+{
+    return CreateSynchronizedSortedSet(s, nullptr);
+}
+
+AutoPtr<ISortedSet> Collections::CreateSynchronizedSortedSet(
+    /* [in] */ ISortedSet* s,
+    /* [in] */ ISynchronize* mutex)
+{
+    if (nullptr == s) {
+        return nullptr;
+    }
+
+    return new SynchronizedSortedSet(s, mutex);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::SynchronizedSortedMap, SynchronizedMap, IMap, ISortedMap);
+
+ECode Collections::SynchronizedSortedMap::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    AutoLock lock(mMutex);
+    return mSM->Comparator(comparator);
+}
+
+ECode Collections::SynchronizedSortedMap::FirstKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    AutoLock lock(mMutex);
+    return mSM->FirstKey(key);
+}
+
+ECode Collections::SynchronizedSortedMap::LastKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    AutoLock lock(mMutex);
+    return mSM->LastKey(key);
+}
+
+ECode Collections::SynchronizedSortedMap::HeadMap(
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& headmap)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->HeadMap(toKey, cut));
+    headmap = CreateSynchronizedSortedMap(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+ECode Collections::SynchronizedSortedMap::TailMap(
+    /* [in] */ IInterface* fromKey,
+    /* [out] */ AutoPtr<ISortedMap>& tailmap)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->TailMap(fromKey, cut));
+    tailmap = CreateSynchronizedSortedMap(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+ECode Collections::SynchronizedSortedMap::SubMap(
+    /* [in] */ IInterface* fromKey,
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& submap)
+{
+    AutoLock lock(mMutex);
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->SubMap(fromKey, toKey, cut));
+    submap = CreateSynchronizedSortedMap(cut.Get(), mMutex);
+    return NOERROR;
+}
+
+AutoPtr<ISortedMap> Collections::CreateSynchronizedSortedMap(
+    /* [in] */ ISortedMap* m)
+{
+    return CreateSynchronizedSortedMap(m, nullptr);
+}
+
+AutoPtr<ISortedMap> Collections::CreateSynchronizedSortedMap(
+    /* [in] */ ISortedMap* m,
+    /* [in] */ ISynchronize* mutex)
+{
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new SynchronizedSortedMap(m, mutex);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::UnmodifiableSortedSet, UnmodifiableSet, ISet, ISortedSet);
+
+ECode Collections::UnmodifiableSortedSet::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    // A set that cannot be changed cannot be added to, which is what java
+    // answers here.
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableSortedSet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    return UnmodifiableSet::GetIterator(it);
+}
+
+ECode Collections::UnmodifiableSortedSet::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    return mSS->Comparator(comparator);
+}
+
+ECode Collections::UnmodifiableSortedSet::First(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    return mSS->First(element);
+}
+
+ECode Collections::UnmodifiableSortedSet::Last(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    return mSS->Last(element);
+}
+
+ECode Collections::UnmodifiableSortedSet::HeadSet(
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& headset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->HeadSet(toElement, cut));
+    // A run of a set that cannot be changed cannot be changed either.
+    headset = CreateUnmodifiableSortedSet(cut.Get());
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedSet::TailSet(
+    /* [in] */ IInterface* fromElement,
+    /* [out] */ AutoPtr<ISortedSet>& tailset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->TailSet(fromElement, cut));
+    tailset = CreateUnmodifiableSortedSet(cut.Get());
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableSortedSet::SubSet(
+    /* [in] */ IInterface* fromElement,
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& subset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->SubSet(fromElement, toElement, cut));
+    subset = CreateUnmodifiableSortedSet(cut.Get());
+    return NOERROR;
+}
+
+AutoPtr<ISortedSet> Collections::CreateUnmodifiableSortedSet(
+    /* [in] */ ISortedSet* s)
+{
+    if (nullptr == s) {
+        return nullptr;
+    }
+
+    return new UnmodifiableSortedSet(s);
+}
+
 AutoPtr<ISet> Collections::CreateSynchronizedSet(
     /* [in] */ ISet* s,
     /* [in] */ ISynchronize* mutex)

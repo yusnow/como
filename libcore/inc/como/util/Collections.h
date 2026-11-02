@@ -34,6 +34,7 @@
 #include "como.util.IRandomAccess.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
+#include "como.util.ISortedSet.h"
 #include <comosp.h>
 #include <comoref.h>
 
@@ -668,6 +669,155 @@ private:
         ISynchronize* mMutex;     // Object on which to synchronize
     };
 
+    /**
+     * A set that is kept in order and whose questions are answered with the set
+     * held, the counterpart of java's synchronizedSortedSet. What the set hands
+     * over (its runs) is handed over held as well.
+     */
+    class SynchronizedSortedSet
+        : public SynchronizedSet
+        , public ISortedSet
+    {
+    public:
+        SynchronizedSortedSet(
+            /* [in] */ ISortedSet* s)
+            : SynchronizedSet(ISet::Probe(s)), mSS(s) {}
+
+        SynchronizedSortedSet(
+            /* [in] */ ISortedSet* s,
+            /* [in] */ ISynchronize* mutex)
+            : SynchronizedSet(ISet::Probe(s), mutex), mSS(s) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode First(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode Last(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode HeadSet(
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& headset) override;
+
+        ECode TailSet(
+            /* [in] */ IInterface* fromElement,
+            /* [out] */ AutoPtr<ISortedSet>& tailset) override;
+
+        ECode SubSet(
+            /* [in] */ IInterface* fromElement,
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& subset) override;
+
+    protected:
+        AutoPtr<ISortedSet> mSS;  // Backing SortedSet
+    };
+
+    /**
+     * A set that is kept in order and cannot be changed, the counterpart of
+     * java's unmodifiableSortedSet: what it hands over cannot be changed
+     * either.
+     */
+    class UnmodifiableSortedSet
+        : public UnmodifiableSet
+        , public ISortedSet
+    {
+    public:
+        UnmodifiableSortedSet(
+            /* [in] */ ISortedSet* s)
+            : UnmodifiableSet(ISet::Probe(s)), mSS(s) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode First(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode Last(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode HeadSet(
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& headset) override;
+
+        ECode TailSet(
+            /* [in] */ IInterface* fromElement,
+            /* [out] */ AutoPtr<ISortedSet>& tailset) override;
+
+        ECode SubSet(
+            /* [in] */ IInterface* fromElement,
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& subset) override;
+
+    protected:
+        AutoPtr<ISortedSet> mSS;  // Backing SortedSet
+    };
+
+    /**
+     * A map that is kept in order and whose questions are answered with the map
+     * held, the counterpart of java's synchronizedSortedMap.
+     */
+    class SynchronizedSortedMap
+        : public SynchronizedMap
+        , public ISortedMap
+    {
+    public:
+        SynchronizedSortedMap(
+            /* [in] */ ISortedMap* m)
+            : SynchronizedMap(IMap::Probe(m)), mSM(m) {}
+
+        SynchronizedSortedMap(
+            /* [in] */ ISortedMap* m,
+            /* [in] */ ISynchronize* mutex)
+            : SynchronizedMap(IMap::Probe(m), mutex), mSM(m) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode FirstKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode LastKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode HeadMap(
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& headmap) override;
+
+        ECode TailMap(
+            /* [in] */ IInterface* fromKey,
+            /* [out] */ AutoPtr<ISortedMap>& tailmap) override;
+
+        ECode SubMap(
+            /* [in] */ IInterface* fromKey,
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& submap) override;
+
+    protected:
+        AutoPtr<ISortedMap> mSM;  // Backing SortedMap
+    };
+
     class SynchronizedList
         : public SynchronizedCollection
         , public IList
@@ -1244,6 +1394,23 @@ public:
     static AutoPtr<IMap> CreateSynchronizedMap(
         /* [in] */ IMap* m,
         /* [in] */ ISynchronize* mutex);
+
+    static AutoPtr<ISortedMap> CreateSynchronizedSortedMap(
+        /* [in] */ ISortedMap* m);
+
+    static AutoPtr<ISortedMap> CreateSynchronizedSortedMap(
+        /* [in] */ ISortedMap* m,
+        /* [in] */ ISynchronize* mutex);
+
+    static AutoPtr<ISortedSet> CreateSynchronizedSortedSet(
+        /* [in] */ ISortedSet* s);
+
+    static AutoPtr<ISortedSet> CreateSynchronizedSortedSet(
+        /* [in] */ ISortedSet* s,
+        /* [in] */ ISynchronize* mutex);
+
+    static AutoPtr<ISortedSet> CreateUnmodifiableSortedSet(
+        /* [in] */ ISortedSet* s);
 
     static AutoPtr<ISet> CreateSynchronizedSet(
         /* [in] */ ISet* s,

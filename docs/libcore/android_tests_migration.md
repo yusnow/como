@@ -5874,6 +5874,35 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.174 包装族的另一半：排序的那三个（2026-11-02，同目录 4 例）
+
+§6.173 补了 `SynchronizedMap`，这一批补**排序**那一半（`testCollections` 38 → **42 例**）：
+
+- **`SynchronizedSortedSet`**（继承 `SynchronizedSet`，多实现 `ISortedSet`）：`Comparator`/`First`/
+  `Last`/`HeadSet`/`TailSet`/`SubSet` 都 `AutoLock` 后转给被包住的 set；**交出去的每一段也带上
+  同一把锁**（`CreateSynchronizedSortedSet(cut, mMutex)`）——java 交出的也是包起来的那一段，
+  不是里面那段。
+- **`SynchronizedSortedMap`**：`Comparator`/`FirstKey`/`LastKey`/`HeadMap`/`TailMap`/`SubMap`，
+  同样把交出去的段包起来并共用互斥量。
+- **`UnmodifiableSortedSet`**（继承 `UnmodifiableSet`）：读的那几问照答；`Add` 拒
+  （`E_UNSUPPORTED_OPERATION_EXCEPTION`）；**交出去的段也是不可改的**
+  （`CreateUnmodifiableSortedSet(cut)`）——java 如此，这一条正是「改不了的集合交出能改的段」这个
+  经典漏洞。
+- **一处类声明顺序的坑（编译期就报出来了）**：`SynchronizedSortedMap` 必须写在 `SynchronizedMap`
+  **之后**（继承要看到完整定义），第一版插在前面，编译器报「`SynchronizedMap` 不是直接基类」；
+  `ISortedSet` 也要在 `Collections.h` 里显式 include。**另外 `ISortedSet` 自带 `Add`/`GetIterator`
+  两个槽**（它不继承 `ISet`），三个新类都得实现，否则是抽象类——编译报「invalid new-expression
+  of abstract class type」就是这么来的。
+
+**四例**：锁住的排序集合（写入后 `First`/`Last` 是两端、`HeadSet`/`TailSet`/`SubSet` 各是它自己的
+那段、往段里加东西整集也跟着变、自然序时 `Comparator` 答空）；锁住的排序映射（`FirstKey`/
+`LastKey`、三段的份额）；不可改的排序集合（`Add` 拒、`HeadSet` 里的 `Add` 也拒）；三处 `nullptr`
+都不包。**一处期望值算错并改正**：往 `HeadSet("b")` 里加了 `"aa"` 之后，`TailSet("b")` 是 **2**
+不是 3——`"aa"` 站在 `"b"` 前面，这正是「问排序集合」的意思（写进用例注释）。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut163.py`）：两端答反、`FirstKey` 不答、
+不可改的集合交出**可改**的段。还原基线全绿（42/42）。
+
 ### 6.173 `Collections` 的包装族：补上 `SynchronizedMap`（2026-11-02，同目录 3 例）
 
 `CollectionsTest` 53 个方法里，这一侧一直缺一整块**包装**：已有 `UnmodifiableList/Set/SortedMap`
@@ -9443,3 +9472,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Arrays 的另一半：Sort 与 CopyOfRange；testArrays 45 → 51 例，见 §6.170）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3792 例**（+6）；aubsan testArrays 51/51 零报告。`Arrays` 一直只有 `BinarySearch` 没有 `Sort`（工具缺一条腿），`CopyOfRange` 也没有——这一批补齐：七种基本类型的整数组/区间排序、对象四式（自然序/比较器，**稳定排序**，java 对相等元素的承诺）；`CopyOfRange` 八种类型（越界部分填 0/null、起点越界答AIOOBE、起点大于终点答 IAE）。两处如实记：无 `ClassCastException` 码，答 IAE；比较失败时排到一半即停并把失败原样交回。变异三组红。**一处过程教训**：这次插用例的脚本漏了断言，锚点写成 `char** argv` 而文件是 `char **argv`，于是「静默没插进去」还打印了成功——之后每次插入都要回读文件核对 TEST 计数。
 **2026-11-02（Arrays 的文本/深哈希 与 StringBuilder 的边界；testArrays 51 → 55、testStringBuilder 29 → 31，见 §6.171/§6.172）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3798 例**（+6）；aubsan testArrays 55/55、testStringBuilder 31/31 零报告。`Arrays::ToString`（九种元素类型，`null` 与「非 null 的空」分开钉）、`DeepToString`/`DeepHashCode`（与既有 `DeepEquals` 同形，用 `Array<Array<T>>`）；StringBuilder 补一条「每个不是地方的地方同一个码」与一条「空文本接受不改变任何东西的问法」。**一处按真值纠正**：`Delete(0,9)`/`Replace(0,9,"x")` 我以为该拒，JVM 探针证明 java 是**截断**——实现对、我的记忆错。**一处模型差异记档**：`Char` 是 `char32_t`（整码点），码点族在这里就是字符族，按 java 名字另造一套会是重复，故不做。变异五组红（Arrays 三组 + StringBuilder 两组）。
 **2026-11-02（Collections 的包装族：补上 SynchronizedMap；testCollections 35 → 38 例，见 §6.173）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3801 例**（+3）；aubsan testCollections 38/38 零报告。`CollectionsTest` 53 个方法里这一侧一直缺整块包装：已有`UnmodifiableList/Set/SortedMap` 与 `SynchronizedCollection/List/Set`，**没有 `SynchronizedMap`**；这一批补上（类 + 两个工厂，16 个问法都 `AutoLock` 后原样交给被包住的 map）。两处如实记：`IMap` 这一侧没有 `ToString` 问法（照接口实有来，不凭空加）；`Equals` 问「你是不是我」时直接答真——转给被包住的 map 会在同一互斥量上再锁一次。变异两组红。仍缺：`SynchronizedSortedMap`/`SortedSet`、`UnmodifiableSortedSet`、`CheckedXxx`、`NewSetFromMap`/`AsLifoQueue`（后两个无对应 API）。
+**2026-11-02（包装族另一半：SynchronizedSortedMap/SortedSet 与 UnmodifiableSortedSet；testCollections 38 → 42 例，见 §6.174）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3805 例**（+4）；aubsan testCollections 42/42 零报告。三个排序包装都实现：读的那一半 `AutoLock` 后转给被包住的容器，**交出去的每一段也带上同一把锁**（java 如此）；不可改的排序集合的 `Add` 拒、**交出去的段也不可改**（「改不了的集合交出能改的段」这个经典漏洞）。三处编译期教训记档：`SynchronizedSortedMap`必须写在 `SynchronizedMap` 之后、`ISortedSet` 要显式 include、`ISortedSet` 自带 `Add`/`GetIterator`两个槽（不继承 `ISet`）三个新类都要实现。一处期望值算错并改正（`TailSet("b")` 在加了 `"aa"` 后是 2不是 3）。变异三组红。

@@ -27,6 +27,8 @@
 #include "como.util.CArrayList.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.CTreeMap.h"
+#include "como.util.ISortedSet.h"
+#include "como.util.CTreeSet.h"
 #include "como.util.CHashSet.h"
 #include "como.util.ICollection.h"
 #include "como.util.IComparator.h"
@@ -49,6 +51,10 @@ using como::core::IInteger;
 using como::core::StringUtils;
 using como::util::CArrayList;
 using como::util::CTreeMap;
+using como::util::ISortedSet;
+using como::util::IID_ISortedSet;
+using como::util::IID_ISortedMap;
+using como::util::CTreeSet;
 using como::util::CHashSet;
 using como::Object;
 using como::util::Collections;
@@ -862,6 +868,151 @@ TEST(CollectionsTest, ALockedMapOfNothingIsNotAMap)
     // wrapping nothing.
     EXPECT_TRUE(Collections::CreateSynchronizedMap(nullptr, nullptr).Get() == nullptr);
     EXPECT_TRUE(Collections::CreateSynchronizedMap(nullptr).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// test_synchronizedSortedMap / test_synchronizedSortedSet /
+// test_unmodifiableSortedSet of harmony's CollectionsTest: the wrappers that
+// keep order, and the runs they hand over.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, ASortedSetThatIsLockedAsksTheSetItWraps)
+{
+    AutoPtr<ISortedSet> backing;
+    ASSERT_EQ(NOERROR, CTreeSet::New(IID_ISortedSet, (IInterface**)&backing));
+    AutoPtr<ISortedSet> locked = Collections::CreateSynchronizedSortedSet(backing.Get(), nullptr);
+    ASSERT_TRUE(locked != nullptr);
+
+    Boolean modified = false;
+    ASSERT_EQ(NOERROR, locked->Add(BoxStr(String("b")), &modified));
+    EXPECT_TRUE(modified);
+    ASSERT_EQ(NOERROR, locked->Add(BoxStr(String("a")), &modified));
+    ASSERT_EQ(NOERROR, locked->Add(BoxStr(String("c")), &modified));
+    // What went in through the wrapper is in the set itself.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ISet::Probe(backing.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // The order is the set's own: first and last are the ends of it.
+    AutoPtr<IInterface> first, last;
+    ASSERT_EQ(NOERROR, locked->First(first));
+    ASSERT_EQ(NOERROR, locked->Last(last));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(first)).Equals(String("a")));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(last)).Equals(String("c")));
+
+    // A run of it is a run of it, and takes what is added as well.
+    AutoPtr<ISortedSet> head;
+    ASSERT_EQ(NOERROR, locked->HeadSet(BoxStr(String("b")), head));
+    ASSERT_TRUE(head != nullptr);
+    ASSERT_EQ(NOERROR, ISet::Probe(head.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+    ASSERT_EQ(NOERROR, head->Add(BoxStr(String("aa")), &modified));
+    ASSERT_EQ(NOERROR, ISet::Probe(backing.Get())->GetSize(size));
+    EXPECT_EQ(4, size);
+
+    // The set now holds {a, aa, b, c}: what stands at "b" and after it is two
+    // ("aa" stands before "b", which is the whole point of asking the set).
+    AutoPtr<ISortedSet> tail;
+    ASSERT_EQ(NOERROR, locked->TailSet(BoxStr(String("b")), tail));
+    ASSERT_TRUE(tail != nullptr);
+    ASSERT_EQ(NOERROR, ISet::Probe(tail.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<ISortedSet> middle;
+    ASSERT_EQ(NOERROR, locked->SubSet(BoxStr(String("a")), BoxStr(String("b")), middle));
+    ASSERT_TRUE(middle != nullptr);
+    ASSERT_EQ(NOERROR, ISet::Probe(middle.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // A set kept in its natural order has no comparator of its own.
+    AutoPtr<IComparator> order;
+    ASSERT_EQ(NOERROR, locked->Comparator(order));
+    EXPECT_TRUE(order == nullptr);
+}
+
+TEST(CollectionsTest, ASortedMapThatIsLockedAsksTheMapItWraps)
+{
+    AutoPtr<ISortedMap> backing;
+    ASSERT_EQ(NOERROR, CTreeMap::New(IID_ISortedMap, (IInterface**)&backing));
+    AutoPtr<ISortedMap> locked = Collections::CreateSynchronizedSortedMap(backing.Get(), nullptr);
+    ASSERT_TRUE(locked != nullptr);
+
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, IMap::Probe(locked.Get())->Put(BoxStr(String("b")), BoxStr(String("2")), (IInterface**)&previous));
+    ASSERT_EQ(NOERROR, IMap::Probe(locked.Get())->Put(BoxStr(String("a")), BoxStr(String("1"))));
+
+    // What went in through the wrapper is in the map itself.
+    AutoPtr<IInterface> fromBacking;
+    ASSERT_EQ(NOERROR, IMap::Probe(backing.Get())->Get(BoxStr(String("a")), fromBacking));
+    ASSERT_TRUE(fromBacking != nullptr);
+
+    // The order is the map's own.
+    AutoPtr<IInterface> firstKey, lastKey;
+    ASSERT_EQ(NOERROR, locked->FirstKey(firstKey));
+    ASSERT_EQ(NOERROR, locked->LastKey(lastKey));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(firstKey)).Equals(String("a")));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(lastKey)).Equals(String("b")));
+
+    // A run of it is a run of it: what the map answers, the run answers.
+    AutoPtr<ISortedMap> head;
+    ASSERT_EQ(NOERROR, locked->HeadMap(BoxStr(String("b")), head));
+    ASSERT_TRUE(head != nullptr);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, IMap::Probe(head.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<ISortedMap> tail;
+    ASSERT_EQ(NOERROR, locked->TailMap(BoxStr(String("a")), tail));
+    ASSERT_TRUE(tail != nullptr);
+    ASSERT_EQ(NOERROR, IMap::Probe(tail.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+    AutoPtr<ISortedMap> middle;
+    ASSERT_EQ(NOERROR, locked->SubMap(BoxStr(String("a")), BoxStr(String("b")), middle));
+    ASSERT_TRUE(middle != nullptr);
+    ASSERT_EQ(NOERROR, IMap::Probe(middle.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+TEST(CollectionsTest, ASortedSetThatCannotBeChangedRefusesAndItsRunsToo)
+{
+    AutoPtr<ISortedSet> backing;
+    ASSERT_EQ(NOERROR, CTreeSet::New(IID_ISortedSet, (IInterface**)&backing));
+    Boolean modified = false;
+    ASSERT_EQ(NOERROR, backing->Add(BoxStr(String("a")), &modified));
+    ASSERT_EQ(NOERROR, backing->Add(BoxStr(String("b")), &modified));
+    ASSERT_EQ(NOERROR, backing->Add(BoxStr(String("c")), &modified));
+
+    AutoPtr<ISortedSet> fixed = Collections::CreateUnmodifiableSortedSet(backing.Get());
+    ASSERT_TRUE(fixed != nullptr);
+
+    // What cannot be changed refuses to be changed, and answers what it holds.
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, fixed->Add(BoxStr(String("d")), &modified));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ISet::Probe(fixed.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+    AutoPtr<IInterface> first;
+    ASSERT_EQ(NOERROR, fixed->First(first));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(first)).Equals(String("a")));
+
+    // What it hands over cannot be changed either.
+    AutoPtr<ISortedSet> head;
+    ASSERT_EQ(NOERROR, fixed->HeadSet(BoxStr(String("b")), head));
+    ASSERT_TRUE(head != nullptr);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, head->Add(BoxStr(String("aa")), &modified));
+    ASSERT_EQ(NOERROR, ISet::Probe(head.Get())->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<ISortedSet> tail;
+    ASSERT_EQ(NOERROR, fixed->TailSet(BoxStr(String("b")), tail));
+    ASSERT_TRUE(tail != nullptr);
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, tail->Add(BoxStr(String("z")), &modified));
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNotWrappedInOrderEither)
+{
+    EXPECT_TRUE(Collections::CreateSynchronizedSortedMap(nullptr, nullptr).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateSynchronizedSortedMap(nullptr).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateSynchronizedSortedSet(nullptr, nullptr).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateSynchronizedSortedSet(nullptr).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateUnmodifiableSortedSet(nullptr).Get() == nullptr);
 }
 
 int main(int argc, char **argv)
