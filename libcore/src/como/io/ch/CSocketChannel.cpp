@@ -22,6 +22,8 @@
 
 using libcore::io::IoBridge;
 using libcore::io::Libcore;
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -213,6 +215,79 @@ ECode SocketChannel::ShutdownOutput()
     FAIL_RETURN(Libcore::GetOs()->Shutdown(mFd, SHUT_WR));
     mOutputShut = true;
     return NOERROR;
+}
+
+ECode SocketChannel::GetTcpNoDelay(
+    /* [out] */ Boolean& on)
+{
+    on = false;
+    FAIL_RETURN(CheckOpen());
+    Integer value = 0;
+    FAIL_RETURN(Libcore::GetOs()->GetsockoptInt(mFd, IPPROTO_TCP, TCP_NODELAY, &value));
+    on = (0 != value);
+    return NOERROR;
+}
+
+ECode SocketChannel::SetTcpNoDelay(
+    /* [in] */ Boolean on)
+{
+    FAIL_RETURN(CheckOpen());
+    return Libcore::GetOs()->SetsockoptInt(mFd, IPPROTO_TCP, TCP_NODELAY, on ? 1 : 0);
+}
+
+ECode SocketChannel::GetKeepAlive(
+    /* [out] */ Boolean& on)
+{
+    on = false;
+    FAIL_RETURN(CheckOpen());
+    Integer value = 0;
+    FAIL_RETURN(Libcore::GetOs()->GetsockoptInt(mFd, SOL_SOCKET, SO_KEEPALIVE, &value));
+    on = (0 != value);
+    return NOERROR;
+}
+
+ECode SocketChannel::SetKeepAlive(
+    /* [in] */ Boolean on)
+{
+    FAIL_RETURN(CheckOpen());
+    return Libcore::GetOs()->SetsockoptInt(mFd, SOL_SOCKET, SO_KEEPALIVE, on ? 1 : 0);
+}
+
+ECode SocketChannel::GetReceiveBufferSize(
+    /* [out] */ Integer& size)
+{
+    size = 0;
+    FAIL_RETURN(CheckOpen());
+    return Libcore::GetOs()->GetsockoptInt(mFd, SOL_SOCKET, SO_RCVBUF, &size);
+}
+
+ECode SocketChannel::SetReceiveBufferSize(
+    /* [in] */ Integer size)
+{
+    FAIL_RETURN(CheckOpen());
+    if (size <= 0) {
+        // java answers IllegalArgumentException for a size of nothing.
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    return Libcore::GetOs()->SetsockoptInt(mFd, SOL_SOCKET, SO_RCVBUF, size);
+}
+
+ECode SocketChannel::GetSendBufferSize(
+    /* [out] */ Integer& size)
+{
+    size = 0;
+    FAIL_RETURN(CheckOpen());
+    return Libcore::GetOs()->GetsockoptInt(mFd, SOL_SOCKET, SO_SNDBUF, &size);
+}
+
+ECode SocketChannel::SetSendBufferSize(
+    /* [in] */ Integer size)
+{
+    FAIL_RETURN(CheckOpen());
+    if (size <= 0) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    return Libcore::GetOs()->SetsockoptInt(mFd, SOL_SOCKET, SO_SNDBUF, size);
 }
 
 ECode SocketChannel::Read(

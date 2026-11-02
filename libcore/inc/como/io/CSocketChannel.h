@@ -71,6 +71,30 @@ public:
         /* [in] */ IByteBuffer* src,
         /* [out] */ Integer& bytesWritten) override;
 
+    ECode GetTcpNoDelay(
+        /* [out] */ Boolean& on) override;
+
+    ECode SetTcpNoDelay(
+        /* [in] */ Boolean on) override;
+
+    ECode GetKeepAlive(
+        /* [out] */ Boolean& on) override;
+
+    ECode SetKeepAlive(
+        /* [in] */ Boolean on) override;
+
+    ECode GetReceiveBufferSize(
+        /* [out] */ Integer& size) override;
+
+    ECode SetReceiveBufferSize(
+        /* [in] */ Integer size) override;
+
+    ECode GetSendBufferSize(
+        /* [out] */ Integer& size) override;
+
+    ECode SetSendBufferSize(
+        /* [in] */ Integer size) override;
+
     ECode Read(
         /* [in] */ const Array<IByteBuffer*>& dsts,
         /* [in] */ Integer offset,

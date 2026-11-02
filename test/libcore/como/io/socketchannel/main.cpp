@@ -1139,6 +1139,105 @@ TEST(SocketChannelTest, WhatCannotBeScatteredOrGatheredIsRefused)
     close(peer);
 }
 
+
+//-------------------------------------------------------------------------
+// test_getTcpNoDelay / test_setTcpNoDelay / test_getKeepAlive /
+// test_getReceiveBufferSize / test_getSendBufferSize of harmony's
+// SocketChannelTest: the settings of the socket under the channel.
+//-------------------------------------------------------------------------
+
+TEST(SocketChannelTest, ASettingIsSetAndReadBack)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    Boolean on = true;
+    ASSERT_EQ(NOERROR, channel->GetTcpNoDelay(on));
+    EXPECT_FALSE(on);
+    ASSERT_EQ(NOERROR, channel->SetTcpNoDelay(true));
+    ASSERT_EQ(NOERROR, channel->GetTcpNoDelay(on));
+    EXPECT_TRUE(on);
+    ASSERT_EQ(NOERROR, channel->SetTcpNoDelay(false));
+    ASSERT_EQ(NOERROR, channel->GetTcpNoDelay(on));
+    EXPECT_FALSE(on);
+
+    ASSERT_EQ(NOERROR, channel->GetKeepAlive(on));
+    EXPECT_FALSE(on);
+    ASSERT_EQ(NOERROR, channel->SetKeepAlive(true));
+    ASSERT_EQ(NOERROR, channel->GetKeepAlive(on));
+    EXPECT_TRUE(on);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, TheRoomOfASocketIsAtLeastTheSizeAsked)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    // The system is free to answer more room than was asked for (it answers
+    // its own bookkeeping on top), never less.
+    Integer size = 0;
+    ASSERT_EQ(NOERROR, channel->SetReceiveBufferSize(4096));
+    ASSERT_EQ(NOERROR, channel->GetReceiveBufferSize(size));
+    EXPECT_LE(4096, size);
+    ASSERT_EQ(NOERROR, channel->SetSendBufferSize(8192));
+    ASSERT_EQ(NOERROR, channel->GetSendBufferSize(size));
+    EXPECT_LE(8192, size);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, WhatIsNotASettingIsRefused)
+{
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    // A size of nothing, or less, is not a size.
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(1);
+    ASSERT_TRUE(place != nullptr);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->SetReceiveBufferSize(0));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->SetReceiveBufferSize(-1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->SetSendBufferSize(0));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->SetSendBufferSize(-1));
+
+    // And a closed channel takes and answers no setting.
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<IInetSocketAddress> where = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(where != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(where.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+    ASSERT_EQ(NOERROR, channel->Close());
+    Boolean on = false;
+    Integer size = 0;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetTcpNoDelay(on));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->SetTcpNoDelay(true));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetKeepAlive(on));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->SetKeepAlive(true));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetReceiveBufferSize(size));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->SetReceiveBufferSize(4096));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetSendBufferSize(size));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->SetSendBufferSize(4096));
+    close(peer);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

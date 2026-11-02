@@ -5854,6 +5854,26 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.164 套接字选项：四个设置的两面（2026-11-01，同目录 3 例）
+
+socket 族第七块，`ISocketChannel` 0.4.0：`GetTcpNoDelay`/`SetTcpNoDelay`（`IPPROTO_TCP`/`TCP_NODELAY`）、
+`GetKeepAlive`/`SetKeepAlive`（`SO_KEEPALIVE`）、`GetReceiveBufferSize`/`SetReceiveBufferSize`（`SO_RCVBUF`）、
+`GetSendBufferSize`/`SetSendBufferSize`（`SO_SNDBUF`），都走 `IOs::GetsockoptInt`/`SetsockoptInt`。
+
+- 尺寸小于等于 0 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（java 同）；关闭后八问一律
+  `E_ILLEGAL_STATE_EXCEPTION`。
+- **一处如实记下**：`SetRecei*BufferSize(4096)` 之后 `Get*` 答的往往**大于** 4096 —— 系统把
+  簿记也算进去（Linux 答两倍），不是把请求原样还回来；用例因此断的是 `>= 请求值`，
+  而不是相等。
+- 八问都只查「开着」，不要求已连接：java 的 `setReceiveBufferSize` 在未连接的通道上也收
+  （用例里就有一条在未连接时就问的）。
+
+**三例**（`testSocketChannel` 23 → **26 例**）：`TCP_NODELAY` 的默认假与来回设、`SO_KEEPALIVE`
+的来回设；两个缓冲尺寸「不小于请求值」；尺寸 0/负被拒、关闭后八问全拒。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut153.py`）：把 `TCP_NODELAY` 写到
+`SO_KEEPALIVE` 上、尺寸为 0 也收下。还原基线全绿（26/26）。
+
 ### 6.163 散射与聚集：一次问、多个缓冲（2026-11-01，同目录 3 例）
 
 socket 族第六块，`ISocketChannel` 0.3.0：`Read(Array<IByteBuffer*>, offset, length)` 与
@@ -9180,3 +9200,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（Channels 助手六工厂；新目录 testChannels 4 例，见 §6.161）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3762 例**（+1 二进制 +4 例）；aubsan testChannels 4/4 零报告。六个静态工厂（NewInputStream/NewOutputStream/NewChannel×2/NewReader/NewWriter）+ 四个适配类；是视图不是拷贝（关流即关通道）。两处第一版踩的：`ChannelInputStream::Read` 用相对 bulk get（通道已把位置推到末尾）→ 改逐字节绝对取；reader 用例架在全双工管道上会等 → 改字节数组流。`minBufferCapacity` 只作提示（这一侧 reader不收容量），差异写进 cdl 注释。变异三组红。**老坑第五次**：改 CMakeLists 后在不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里 `make` → cmake 重配摘掉 ZeroMQ，一轮全套 10 个二进制假红；带环境重配重编 comort 后全绿。
 **2026-11-01（半关闭 ShutdownInput/ShutdownOutput；testSocketChannel 17 → 20 例，见 §6.162）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3765 例**（+3）；aubsan testSocketChannel 20/20 零报告。`shutdown(SHUT_WR)` 后对端读到 EOF、写被拒而读仍通；`SHUT_RD` 后读答 -1、写仍通；未连接/已关闭各拒、重复关无副作用。变异三组：两组红（不真的 shutdown → 挂死；关写后仍允许写 → SIGPIPE rc=141），**一组等价**（摘掉「关读后答 -1」的早退仍绿——`IoBridge::Read` 本就把系统的 0 译成 -1，那条只是省一次系统调用）。
 **2026-11-01（散射/聚集：一次问、多个缓冲；testSocketChannel 20 → 23 例，见 §6.163）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3768 例**（+3）；aubsan testSocketChannel 23/23 零报告。`Read`/`Write` 的数组形参（java 的 Scattering/Gathering），前一个缓冲满了才轮到后一个、位置各自前进。系统的 `readv`/`writev` 只收直接缓冲，这一版是逐缓冲循环（语义等价，已写明）。**测试侧踩坑记档**：`Array<IByteBuffer*>` 用 `[]=` 不 AddRef、析构却 Release → double free（`RefBase::DecStrong` 崩），改用 `Set`——`IOs::Poll` 的注释早写过同一族。变异三组红。
+**2026-11-01（套接字选项：四个设置的两面；testSocketChannel 23 → 26 例，见 §6.164）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3771 例**（+3）；aubsan testSocketChannel 26/26 零报告。`TCP_NODELAY`/`SO_KEEPALIVE`/`SO_RCVBUF`/`SO_SNDBUF` 八问，尺寸 <=0 答 IAE、关闭后八问全拒；**如实记**：设 4096 后 Get 往往答更大（Linux 把簿记算进去），用例断的是 `>=` 而不是相等。变异两组红。至此 socket 族只剩 **Selector/SelectionKey**（最大的一块）。

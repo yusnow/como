@@ -36,7 +36,7 @@ namespace channels {
  * here waits when the socket waits, which is java's blocking kind.
  */
 [
-    version(0.3.0)
+    version(0.4.0)
 ]
 interface ISocketChannel
 {
@@ -97,6 +97,89 @@ interface ISocketChannel
     Write(
         [in] como::io::IByteBuffer* src,
         [out] Integer& bytesWritten);
+
+    /**
+     * Answers whether what is written at this channel's socket goes over at
+     * once rather than waiting to be joined with more, java's TCP_NODELAY.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetTcpNoDelay(
+        [out] Boolean& on);
+
+    /**
+     * Says whether what is written at this channel's socket goes over at once
+     * rather than waiting to be joined with more.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    SetTcpNoDelay(
+        [in] Boolean on);
+
+    /**
+     * Answers whether this channel's socket keeps itself reachable when
+     * nothing has gone over it for a while, java's SO_KEEPALIVE.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetKeepAlive(
+        [out] Boolean& on);
+
+    /**
+     * Says whether this channel's socket keeps itself reachable when nothing
+     * has gone over it for a while.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    SetKeepAlive(
+        [in] Boolean on);
+
+    /**
+     * Answers how much room this channel's socket has for what comes in,
+     * java's SO_RCVBUF. The system may answer a size of its own choosing,
+     * which is what it is asked afterwards.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetReceiveBufferSize(
+        [out] Integer& size);
+
+    /**
+     * Asks for room of the size given for what comes in; a size of nothing
+     * or less is refused.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the size is not a size,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and E_IO_EXCEPTION
+     * when the system refuses.
+     */
+    SetReceiveBufferSize(
+        [in] Integer size);
+
+    /**
+     * Answers how much room this channel's socket has for what goes out,
+     * java's SO_SNDBUF.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    GetSendBufferSize(
+        [out] Integer& size);
+
+    /**
+     * Asks for room of the size given for what goes out; a size of nothing or
+     * less is refused.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the size is not a size,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed, and E_IO_EXCEPTION
+     * when the system refuses.
+     */
+    SetSendBufferSize(
+        [in] Integer size);
 
     /**
      * Reads into the room left in each of the buffers in turn, from the first
