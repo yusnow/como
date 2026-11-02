@@ -21,6 +21,7 @@
 #include "como.core.IComparable.h"
 #include "como.io.ISerializable.h"
 #include "como.util.IRandomAccess.h"
+#include <algorithm>
 #include <comoobj.h>
 #include <comolog.h>
 
@@ -54,6 +55,143 @@ ECode Arrays::RangeCheck(
     }
     return NOERROR;
 }
+
+//-------------------------------------------------------------------------
+// Sorting and copying runs: java's Arrays.sort and Arrays.copyOfRange.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/**
+ * The run a sort asks for, checked the way java checks it: a run that runs
+ * backwards is not a run at all, and one that stands outside the array is
+ * past its end.
+ */
+ECode ASortedRange(
+    /* [in] */ Integer length,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to)
+{
+    if (from > to) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if (from < 0 || to > length) {
+        return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+/**
+ * The run a copy asks for: where it begins has to stand inside the array, and
+ * where it ends may reach past it - what is not there is filled with nothing,
+ * which is what java's copyOfRange does.
+ */
+ECode ACopiedRange(
+    /* [in] */ Integer length,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to)
+{
+    if (from > to) {
+        return como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if (from < 0 || from > length) {
+        return como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    return NOERROR;
+}
+
+/** Sorts a run of elements that are compared as they stand. */
+template<typename T>
+void SortPrimitive(
+    /* [in] */ Array<T>& a,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to)
+{
+    T* run = a.GetPayload();
+    std::sort(run + from, run + to);
+}
+
+/** Copies a run of elements that are values, filling what is not there. */
+template<typename T>
+ECode CopyPrimitive(
+    /* [in] */ const Array<T>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<T>** newArray)
+{
+    ECode ec = ACopiedRange(original.GetLength(), from, to);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    Integer length = to - from;
+    Array<T> copy(length);
+    if (copy.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    Integer n = Math::Min(to, (Integer)original.GetLength()) - from;
+    for (Integer i = 0; i < n; i++) {
+        copy[i] = original[from + i];
+    }
+    *newArray = new Array<T>(copy);
+    return (*newArray == nullptr) ? E_OUT_OF_MEMORY_ERROR : NOERROR;
+}
+
+/**
+ * The order two elements of an array of objects are put in: their natural one
+ * (IComparable) or the comparator given. What a comparison answers when it
+ * fails is kept, since a sort that cannot order two elements must not answer
+ * as one that did.
+ */
+class AnElementOrder
+{
+public:
+    AnElementOrder(
+        /* [in] */ IComparator* comparator,
+        /* [in] */ Boolean natural)
+        : mComparator(comparator)
+        , mNatural(natural)
+    {}
+
+    Boolean operator()(
+        /* [in] */ IInterface* one,
+        /* [in] */ IInterface* other)
+    {
+        if (NOERROR != mError) {
+            return false;
+        }
+        Integer result = 0;
+        ECode ec;
+        if (mNatural) {
+            AutoPtr<IComparable> left = IComparable::Probe(one);
+            AutoPtr<IComparable> right = IComparable::Probe(other);
+            if (left == nullptr || right == nullptr) {
+                // java answers ClassCastException for an element that cannot be
+                // compared; this tree has no such code, and what it answers is
+                // the one it answers for an element that is not what it must be.
+                mError = E_ILLEGAL_ARGUMENT_EXCEPTION;
+                return false;
+            }
+            ec = left->CompareTo(other, result);
+        }
+        else {
+            ec = mComparator->Compare(one, other, result);
+        }
+        if (FAILED(ec)) {
+            mError = ec;
+            return false;
+        }
+        return result < 0;
+    }
+
+public:
+    ECode mError = NOERROR;
+
+private:
+    IComparator* mComparator;
+    Boolean mNatural;
+};
+
+}  // namespace
 
 ECode Arrays::CheckOffsetAndCount(
     /* [in] */ Integer arrayLength,
@@ -1000,6 +1138,281 @@ Boolean Arrays::DeepEquals(
     }
 
     return true;
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Byte>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Byte>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Byte>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Byte>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Char>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Char>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Char>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Char>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Short>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Short>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Short>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Short>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Integer>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Integer>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Integer>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Integer>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Long>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Long>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Long>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Long>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Float>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Float>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Float>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Float>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Double>& a)
+{
+    return Sort(a, 0, a.GetLength());
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<Double>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        // Nothing to put in order: one element, or none.
+        return NOERROR;
+    }
+    SortPrimitive(a, fromIndex, toIndex);
+    return NOERROR;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<Double>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<Double>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    return CopyPrimitive(original, from, to, newArray);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<IInterface*>& a)
+{
+    return Sort(a, 0, a.GetLength(), nullptr);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<IInterface*>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex)
+{
+    return Sort(a, fromIndex, toIndex, nullptr);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<IInterface*>& a,
+    /* [in] */ IComparator* comparator)
+{
+    return Sort(a, 0, a.GetLength(), comparator);
+}
+
+ECode Arrays::Sort(
+    /* [in] */ Array<IInterface*>& a,
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex,
+    /* [in] */ IComparator* comparator)
+{
+    FAIL_RETURN(ASortedRange(a.GetLength(), fromIndex, toIndex));
+    if (toIndex - fromIndex < 2) {
+        return NOERROR;
+    }
+    // A stable sort, since java's sort of objects promises that elements which
+    // compare equal keep the order they were in.
+    AnElementOrder order(comparator, comparator == nullptr);
+    IInterface** run = a.GetPayload();
+    std::stable_sort(run + fromIndex, run + toIndex, order);
+    return order.mError;
+}
+
+ECode Arrays::CopyOfRange(
+    /* [in] */ const Array<IInterface*>& original,
+    /* [in] */ Integer from,
+    /* [in] */ Integer to,
+    /* [out, callee] */ Array<IInterface*>** newArray)
+{
+    VALIDATE_NOT_NULL(newArray);
+    ECode ec = ACopiedRange(original.GetLength(), from, to);
+    if (FAILED(ec)) {
+        return ec;
+    }
+    Integer length = to - from;
+    Array<IInterface*> copy(length);
+    if (copy.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    Integer n = Math::Min(to, (Integer)original.GetLength()) - from;
+    for (Integer i = 0; i < n; i++) {
+        // What is copied is one more hold on the same object, which is what a
+        // copy of an array of objects is in java as well.
+        copy.Set(i, original[from + i]);
+    }
+    *newArray = new Array<IInterface*>(copy);
+    return (*newArray == nullptr) ? E_OUT_OF_MEMORY_ERROR : NOERROR;
 }
 
 }  // namespace util

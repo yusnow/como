@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/CoreUtils.h"
+#include "como.core.IInteger.h"
 #include "como/util/Arrays.h"
 #include "como/util/Collections.h"
 #include "como.util.IIterator.h"
@@ -28,6 +29,9 @@
 
 using namespace como;
 using como::core::CoreUtils;
+using como::core::SyncObject;
+using como::util::IID_IComparator;
+using como::core::IInteger;
 using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::util::Arrays;
 using como::util::Collections;
@@ -776,6 +780,200 @@ TEST(ArraysTest, WhatJavaAnswersForHashFillAndCopy)
         EXPECT_EQ(como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION, Arrays::CopyOf(a, -1, &refused));
         EXPECT_TRUE(refused == nullptr);
     }
+}
+
+//-------------------------------------------------------------------------
+// test_sort* and test_copyOfRange* of harmony's ArraysTest: the other half of
+// BinarySearch, and the copy of a run that may reach past the end.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** A comparator of the order given, so that the sort of objects has one to
+ * call that is not the natural order. */
+class ABackwardsOrder
+    : public SyncObject
+    , public IComparator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Compare(
+        /* [in] */ IInterface* object1,
+        /* [in] */ IInterface* object2,
+        /* [out] */ Integer& result) override
+    {
+        Integer one = CoreUtils::Unbox(IInteger::Probe(object1));
+        Integer other = CoreUtils::Unbox(IInteger::Probe(object2));
+        result = (one < other) ? 1 : ((one > other) ? -1 : 0);
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* object,
+        /* [out] */ Boolean& isEqual) override
+    {
+        // java's comparators answer equals from Object: the same comparator.
+        isEqual = (object == (IInterface*)(IComparator*)this);
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(ABackwardsOrder, SyncObject, IComparator);
+
+}  // namespace
+
+TEST(ArraysTest, SortPutsTheElementsInOrder)
+{
+    Array<Integer> numbers = { 5, 3, 9, 1, 7 };
+    ASSERT_EQ(NOERROR, Arrays::Sort(numbers));
+    EXPECT_EQ(1, numbers[0]);
+    EXPECT_EQ(3, numbers[1]);
+    EXPECT_EQ(5, numbers[2]);
+    EXPECT_EQ(7, numbers[3]);
+    EXPECT_EQ(9, numbers[4]);
+
+    Array<Char> letters = { U'c', U'a', U'b' };
+    ASSERT_EQ(NOERROR, Arrays::Sort(letters));
+    EXPECT_EQ(U'a', letters[0]);
+    EXPECT_EQ(U'b', letters[1]);
+    EXPECT_EQ(U'c', letters[2]);
+
+    Array<Double> reals = { 2.5, -1.0, 0.0 };
+    ASSERT_EQ(NOERROR, Arrays::Sort(reals));
+    EXPECT_EQ(-1.0, reals[0]);
+    EXPECT_EQ(0.0, reals[1]);
+    EXPECT_EQ(2.5, reals[2]);
+
+    // An array of nothing and an array of one are already in order.
+    Array<Integer> none;
+    EXPECT_EQ(NOERROR, Arrays::Sort(none));
+    Array<Integer> one = { 42 };
+    EXPECT_EQ(NOERROR, Arrays::Sort(one));
+    EXPECT_EQ(42, one[0]);
+}
+
+TEST(ArraysTest, SortOfARangeLeavesTheRestAlone)
+{
+    Array<Integer> numbers = { 9, 5, 3, 7, 1 };
+
+    // From 1 up to 4 excluded: the three elements in the middle are put in
+    // order, the two ends stay where they were.
+    ASSERT_EQ(NOERROR, Arrays::Sort(numbers, 1, 4));
+    EXPECT_EQ(9, numbers[0]);
+    EXPECT_EQ(3, numbers[1]);
+    EXPECT_EQ(5, numbers[2]);
+    EXPECT_EQ(7, numbers[3]);
+    EXPECT_EQ(1, numbers[4]);
+
+    // A run of one, and a run of nothing, change nothing at all.
+    ASSERT_EQ(NOERROR, Arrays::Sort(numbers, 2, 3));
+    ASSERT_EQ(NOERROR, Arrays::Sort(numbers, 4, 4));
+    EXPECT_EQ(1, numbers[4]);
+}
+
+TEST(ArraysTest, SortRefusesARunThatIsNotOne)
+{
+    Array<Integer> numbers = { 3, 1, 2 };
+
+    // A run that runs backwards, and one that stands outside the array.
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::Sort(numbers, 2, 1));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::Sort(numbers, -1, 2));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::Sort(numbers, 0, 4));
+    // And nothing was put in order by a sort that refused.
+    EXPECT_EQ(3, numbers[0]);
+    EXPECT_EQ(1, numbers[1]);
+    EXPECT_EQ(2, numbers[2]);
+}
+
+TEST(ArraysTest, SortOfObjectsFollowsTheOrderItIsGiven)
+{
+    // The natural order of the wrappers: 1, 2, 3.
+    AutoPtr<IInterface> one = (IInterface*)CoreUtils::Box(3).Get();
+    AutoPtr<IInterface> two = (IInterface*)CoreUtils::Box(1).Get();
+    AutoPtr<IInterface> three = (IInterface*)CoreUtils::Box(2).Get();
+    Array<IInterface*> objects(3);
+    objects.Set(0, one.Get());
+    objects.Set(1, two.Get());
+    objects.Set(2, three.Get());
+
+    ASSERT_EQ(NOERROR, Arrays::Sort(objects));
+    Integer first = CoreUtils::Unbox(IInteger::Probe(objects[0]));
+    Integer middle = CoreUtils::Unbox(IInteger::Probe(objects[1]));
+    Integer last = CoreUtils::Unbox(IInteger::Probe(objects[2]));
+    EXPECT_EQ(1, first);
+    EXPECT_EQ(2, middle);
+    EXPECT_EQ(3, last);
+
+    // The order given is the one used, which for the backwards one is 3, 2, 1.
+    AutoPtr<ABackwardsOrder> backwards = new ABackwardsOrder();
+    ASSERT_EQ(NOERROR, Arrays::Sort(objects, backwards.Get()));
+    first = CoreUtils::Unbox(IInteger::Probe(objects[0]));
+    last = CoreUtils::Unbox(IInteger::Probe(objects[2]));
+    EXPECT_EQ(3, first);
+    EXPECT_EQ(1, last);
+}
+
+TEST(ArraysTest, SortOfObjectsKeepsEqualsInTheOrderTheyWere)
+{
+    // Two elements that compare equal keep the order they came in, which is
+    // what java's sort of objects promises (a stable sort).
+    AutoPtr<IInterface> low = (IInterface*)CoreUtils::Box(1).Get();
+    AutoPtr<IInterface> highA = (IInterface*)CoreUtils::Box(2).Get();
+    AutoPtr<IInterface> highB = (IInterface*)CoreUtils::Box(2).Get();
+    Array<IInterface*> objects(3);
+    objects.Set(0, highA.Get());
+    objects.Set(1, low.Get());
+    objects.Set(2, highB.Get());
+
+    ASSERT_EQ(NOERROR, Arrays::Sort(objects));
+    Integer value = CoreUtils::Unbox(IInteger::Probe(objects[0]));
+    EXPECT_EQ(1, value);
+    // The two equal ones come in the order they were given.
+    EXPECT_TRUE(objects[1] == highA.Get());
+    EXPECT_TRUE(objects[2] == highB.Get());
+}
+
+TEST(ArraysTest, CopyOfRangeCutsPadsAndRefuses)
+{
+    Array<Integer> original = { 10, 20, 30, 40, 50 };
+
+    // A run inside the array.
+    Array<Integer>* inside = nullptr;
+    ASSERT_EQ(NOERROR, Arrays::CopyOfRange(original, 1, 4, &inside));
+    ASSERT_TRUE(inside != nullptr);
+    ASSERT_EQ(3, inside->GetLength());
+    EXPECT_EQ(20, (*inside)[0]);
+    EXPECT_EQ(30, (*inside)[1]);
+    EXPECT_EQ(40, (*inside)[2]);
+    delete inside;
+
+    // A run that reaches past the end is filled with nothing.
+    Array<Integer>* past = nullptr;
+    ASSERT_EQ(NOERROR, Arrays::CopyOfRange(original, 3, 7, &past));
+    ASSERT_TRUE(past != nullptr);
+    ASSERT_EQ(4, past->GetLength());
+    EXPECT_EQ(40, (*past)[0]);
+    EXPECT_EQ(50, (*past)[1]);
+    EXPECT_EQ(0, (*past)[2]);
+    EXPECT_EQ(0, (*past)[3]);
+    delete past;
+
+    // A run that begins at the end is all nothing.
+    Array<Integer>* tail = nullptr;
+    ASSERT_EQ(NOERROR, Arrays::CopyOfRange(original, 5, 7, &tail));
+    ASSERT_TRUE(tail != nullptr);
+    ASSERT_EQ(2, tail->GetLength());
+    EXPECT_EQ(0, (*tail)[0]);
+    delete tail;
+
+    // What is not a run is refused: one that runs backwards, and one that
+    // begins outside the array.
+    Array<Integer>* none = nullptr;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::CopyOfRange(original, 3, 2, &none));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::CopyOfRange(original, -1, 2, &none));
+    EXPECT_EQ(E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION, Arrays::CopyOfRange(original, 6, 7, &none));
+    EXPECT_TRUE(none == nullptr);
 }
 
 int main(int argc, char **argv)

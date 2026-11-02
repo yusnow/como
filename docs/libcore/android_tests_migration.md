@@ -5857,6 +5857,32 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.170 `Arrays` 的另一半：`Sort` 与 `CopyOfRange`（2026-11-02，同目录 6 例）
+
+`Arrays` 一直只有 `BinarySearch` 而没有 `Sort` —— 搜索的另一半不在，等于工具缺一条腿；
+`CopyOfRange`（`ArraysTest` 里十几个方法）也一直没有。这一批补上（`ArraysTest` 45 → **51 例**）：
+
+- **`Sort`**：七种基本类型的整数组与区间两种形态（`std::sort`，值语义，没有可失败之处），
+  以及对象数组的四式（自然序 `IComparable`、给定 `IComparator`、各自带区间）。
+  对象那一半用**稳定排序**：java 的 `Arrays.sort(Object[])` 承诺「比较相等的元素保持原有次序」，
+  用例里用两个相等的 `Integer` 钉住这一点。
+- **`CopyOfRange`**：起点必须落在数组里（否则 `E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION`），
+  终点**可以越过末尾**（越过的部分填 0/null，java 如此），起点大于终点答
+  `E_ILLEGAL_ARGUMENT_EXCEPTION`。八种元素类型各一份（模板）。
+- **一处如实记下**：java 的 `sort(Object[])` 对不可比较的元素抛 `ClassCastException`，
+  这一棵树没有这个异常码，答的是 `E_ILLEGAL_ARGUMENT_EXCEPTION`，注释里写明；
+  比较本身失败时，排到一半的数组**不再继续**、把那个失败原样交回（排序器的比较器记下第一个
+  失败并让之后的比较都答 false，排完之后把失败交出来）——「排不动」不能答成「排好了」。
+- **一处形状说明**：java 的这些方法是 `void`（或抛异常）；这一侧统一答 `ECode`，与
+  `Arrays::Fill`/`CopyOf` 既有的写法定齐。
+
+**六例**：三种类型的整数组排序 + 空/单元素；区间排序不动两端、空区间与单元素区间无事；
+四种非法区间各自的码且数组**没被改动**；对象按自然序与按给定比较器（反序）排序；相等元素保持
+原有次序；`CopyOfRange` 的三种取法与三种拒绝。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut159.py`）：基本类型不排、对象序反过来
+（`result < 0` 改 `result > 0`）、越过末尾的部分填最后一个元素而不是零。还原基线全绿（51/51）。
+
 ### 6.169 `Selector` 的 Set 视图（2026-11-02，同目录 1 例）
 
 §6.166 把「java 答 Set、这一侧按位置答」写成了差异，这一批把 Set 补上（cdl 0.3.0）：
@@ -9342,3 +9368,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（行尾统一为 LF：36 个文件，纯机械）**：按「源码行统一用 UNIX 行尾」的要求，把本次会话里逐字写出的 36 个 CRLF 文件统一成 LF（项目本来就是 LF：8251 个源码文件 vs 36 个）。逐文件用「去掉 \r 后 md5 相同」核对过，内容未变；顺带清出两处 `\r\r\n` 残留。统一之后重跑全套：**245 二进制 / 243 passed / 0 failed / 2 skipped / 3780 例**，与统一前一致。约定已写进本文件头部：此后写入的文件一律 LF。
 **2026-11-02（键上的挂件、一个通道一个选择器、不等时的连接；testSocketChannel 35 → 40 例，见 §6.168）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3785 例**（+5）；aubsan testSocketChannel 40/40 零报告。`ISelectionKey` 加 attachment（失效后仍在，java 如此）；进程级「谁在看着谁」表：换一家选择器注册答 ISE（java 的 IllegalSelectorException）、同一家再注册拿到同一把键并更新 interest、取消/关闭后别人可注册；`ISocketChannel` 加 `Connect(addr, connected)`/`FinishConnect`/`IsConnectionPending`（不等时起头答 false，`SO_ERROR` 收尾），`Select` 补 `OP_CONNECT`的 `POLLOUT` 映射。**第五例是变异逼出来的**：loopback 上非阻塞连接总是 EINPROGRESS，「已连上答 true」那条分支没人走过——补一条阻塞通道的布尔式连接用例才钉住。变异三组红（第三组第一轮绿，原因即此）。
 **2026-11-02（Selector 的 Set 视图；testSocketChannel 40 → 41 例，见 §6.169）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3786 例**（+1）；aubsan testSocketChannel 41/41 零报告。`GetKeys`/`GetSelectedKeys` 用这一侧自己的 `CHashSet` 装，**契约里写明一处不同**：java 是活视图，这一侧是取那一刻的副本（取消后旧副本仍在，用例钉住）。变异两组红。至此 §6.166 记下的四处形状差异（Set 视图、attachment、非阻塞 connect、IllegalSelectorException）**全部落地**；socket/selector 族能落在已实现面上的部分已清空，再往外是 `java/util`、`java/lang/String` 的剩余面。
+**2026-11-02（Arrays 的另一半：Sort 与 CopyOfRange；testArrays 45 → 51 例，见 §6.170）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3792 例**（+6）；aubsan testArrays 51/51 零报告。`Arrays` 一直只有 `BinarySearch` 没有 `Sort`（工具缺一条腿），`CopyOfRange` 也没有——这一批补齐：七种基本类型的整数组/区间排序、对象四式（自然序/比较器，**稳定排序**，java 对相等元素的承诺）；`CopyOfRange` 八种类型（越界部分填 0/null、起点越界答AIOOBE、起点大于终点答 IAE）。两处如实记：无 `ClassCastException` 码，答 IAE；比较失败时排到一半即停并把失败原样交回。变异三组红。**一处过程教训**：这次插用例的脚本漏了断言，锚点写成 `char** argv` 而文件是 `char **argv`，于是「静默没插进去」还打印了成功——之后每次插入都要回读文件核对 TEST 计数。

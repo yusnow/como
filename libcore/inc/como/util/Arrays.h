@@ -163,6 +163,151 @@ public:
         /* [in] */ const Array<Array<String>>& a,
         /* [in] */ const Array<Array<String>>& a2);
 
+
+    /**
+     * Sorts the whole array from the least to the greatest, the order java's
+     * sort puts them in. For the arrays of objects the elements are compared
+     * by their natural order (IComparable), or by the comparator given, and
+     * the sort is a stable one - two elements that compare equal keep the
+     * order they were in, which is what java's sort of objects promises.
+     *
+     * The ranges follow java: fromIndex is where the run begins (included) and
+     * toIndex where it ends (excluded); E_ILLEGAL_ARGUMENT_EXCEPTION when the
+     * run runs backwards or stands outside the array, and (for the arrays of
+     * objects) whatever the comparison answered when it failed.
+     */
+    static ECode Sort(
+        /* [in] */ Array<Byte>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Byte>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Char>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Char>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Short>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Short>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Integer>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Integer>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Long>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Long>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Float>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Float>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<Double>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<Double>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<IInterface*>& a);
+
+    static ECode Sort(
+        /* [in] */ Array<IInterface*>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex);
+
+    static ECode Sort(
+        /* [in] */ Array<IInterface*>& a,
+        /* [in] */ IComparator* comparator);
+
+    static ECode Sort(
+        /* [in] */ Array<IInterface*>& a,
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex,
+        /* [in] */ IComparator* comparator);
+
+    /**
+     * Answers a copy of the run of original that begins at from (included) and
+     * ends at to (excluded), the counterpart of java's copyOfRange: a run that
+     * reaches past the end is filled with the nothing of the kind of element
+     * (0 or null), and a run that ends before it is cut short.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when from is greater than to,
+     * E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION when from is negative or past the
+     * end of original, and E_OUT_OF_MEMORY_ERROR when there is no room.
+     */
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Byte>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Byte>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Char>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Char>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Short>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Short>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Integer>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Integer>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Long>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Long>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Float>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Float>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<Double>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<Double>** newArray);
+
+    static ECode CopyOfRange(
+        /* [in] */ const Array<IInterface*>& original,
+        /* [in] */ Integer from,
+        /* [in] */ Integer to,
+        /* [out, callee] */ Array<IInterface*>** newArray);
+
 private:
     Arrays() {}
 
