@@ -112,6 +112,10 @@ ECode CharacterIteratorFieldDelegate::GetIterator(
     mAttributedStrings->GetSize(iCount);
     Array<IAttributedCharacterIterator*> iterators(iCount);
 
+    if (iterators.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     for (Integer counter = 0; counter < iCount; counter++) {
         AutoPtr<IInterface> as;
         mAttributedStrings->Get(counter, as);

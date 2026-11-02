@@ -1100,8 +1100,20 @@ ECode Calendar::CloneImpl(
     other->mNextStamp = mNextStamp;
 
     other->mFields = Array<Integer>(FIELD_COUNT);
+
+    if (mFields.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     other->mIsSet = Array<Boolean>(FIELD_COUNT);
+
+    if (mIsSet.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     other->mStamp = Array<Integer>(FIELD_COUNT);
+
+    if (mStamp.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < FIELD_COUNT; i++) {
         other->mFields[i] = mFields[i];
         other->mStamp[i] = mStamp[i];
@@ -1121,6 +1133,10 @@ ECode Calendar::CloneImpl(
 static Array<String> CreateFIELD_NAME()
 {
     Array<String> names(17);
+
+    if (names.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     names[0] = "ERA";
     names[1] = "YEAR";
     names[2] = "MONTH";

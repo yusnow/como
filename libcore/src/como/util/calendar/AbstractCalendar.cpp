@@ -133,6 +133,10 @@ ECode AbstractCalendar::GetCalendarDate(
     date->GetZone(zi);
     if (nullptr != zi) {
         Array<Integer> offsets(2);
+
+        if (offsets.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         zi->GetOffset(millis, zoneOffset);
         zi->GetRawOffset(offsets[0]);
         offsets[1] = zoneOffset - offsets[0];

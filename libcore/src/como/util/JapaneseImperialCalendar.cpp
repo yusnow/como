@@ -119,6 +119,10 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     sEras = Array<IEra*>(length);
     sSinceFixedDates = Array<Long>(length);
 
+    if (sSinceFixedDates.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     // eras[BEFORE_MEIJI] and sinceFixedDate[BEFORE_MEIJI] are the
     // same as Gregorian.
     Integer index = BEFORE_MEIJI;

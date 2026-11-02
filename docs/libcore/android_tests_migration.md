@@ -5874,6 +5874,37 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.196 分配审计第二批：124 → 42（2026-11-02）
+
+§6.194 记下「还剩 115 处」，这一批用**脚本按所在函数的返回类型**批量补，做到 **42 处为止**（全集
+253 二进制 / 3886 例仍全绿，说明改动没碰坏正常路径）。
+
+**两个最密的文件已经清零**：
+- **`math/Logical.cpp` 19/19**：每一处都在 `ECode` 函数里、形状一致（`Array<Integer> resDigits(len)`
+  之后立刻 `resDigits[i] = …`），补的都是 `if (resDigits.IsNull()) return E_OUT_OF_MEMORY_ERROR;`；
+- **`util/Formatter.cpp` 10/10**：同样都在 `ECode` 的 `CheckFloat` 等函数里。
+
+**批量补的规则**（`/home/xilong/hd8t/tmp/gb140/fix_alloc_auto.py`）：找到「造完往里写」的点 →
+向上找它所在的**函数定义** → 返回类型是 `ECode` 就插三行检查；不是 `ECode` 的**一律跳过并列出来**，
+因为「造不出来时这个函数答什么」是语义决定，不能由脚本猜。
+
+**脚本自己踩的两个坑（都记档）**：
+1. **把局部变量声明当成了函数签名**：第一版按「最近的 `类型 名字(`」找，结果 `Array<Integer> resDigits(…)`
+   这种**缩进的局部声明**被当成函数头，报出「returns Array<Integer>」而跳过 12 处。**函数定义在列 0 且
+   名字带 `::`**，加上这两个条件才对。
+2. **嵌套命名空间没算到**：`ECode Formatter::FormatSpecifier::CheckFloat(` 有**两段** `::`，第一版的正则
+   只认一段，于是 `Formatter.cpp` 的 10 处全被跳过（报 `None`）。改成 `(?:名字::)+名字` 后 10 处一次过。
+
+**剩 42 处的分布**：`core` 4、`io/ch` 5、`math` 5、`text` 8、`util` 10、`libcore/icu`+`util` 6、其它 4。
+它们**全都落在返回类型不是 `ECode` 的函数里**：`void`（`BigInteger`、`DecimalFormatSymbols`、
+`ConcurrentHashMap`）、`Integer`/`Long`（`JapaneseImperialCalendar`、`SecureRandom`、`FDBigInteger`）、
+`String`（`Helpers`、`LocaleUtils`）、`Array<T>`（`ConcurrentLinkedQueue`、`SecureRandom`）、
+`AutoPtr<IConcurrentMap>`（`SimpleDateFormat`）。**每一处要先定「造不出来时答什么」**：答 -1？答空串？
+答 null 让调用方查？**这是下一批的事**，不是加一行 `if` 就能定的。
+
+**同 §6.193**：这条路**没有变异可做**（要分配器真失败），靠读代码与编译保证；验证的是「正常路径没被
+碰坏」——全集 3886 例 + 受影响单测全绿。
+
 ### 6.195 `LineNumberInputStream`：字节流上的行计数（2026-11-02，新目录 6 例）
 
 `io` 里 `LineNumberReader` 有、**字节侧的同一件东西没有**——`LineNumberInputStream` 一直未实现。这一批补上

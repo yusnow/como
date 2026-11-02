@@ -90,6 +90,10 @@ ECode Streams::ReadSingleByte(
     *result = -1;
 
     Array<Byte> buffer(1);
+
+    if (buffer.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer count = 0;
     FAIL_RETURN(in->Read(buffer, 0, 1, count));
 
@@ -105,6 +109,10 @@ ECode Streams::WriteSingleByte(
         return E_NULL_POINTER_EXCEPTION;
     }
     Array<Byte> buffer(1);
+
+    if (buffer.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     buffer[0] = (Byte)(b & 0xff);
     return out->Write(buffer);
 }

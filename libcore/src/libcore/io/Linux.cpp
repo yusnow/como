@@ -736,6 +736,10 @@ ECode Linux::Environ(
     }
 
     Array<String> result(count);
+
+    if (result.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (size_t i = 0; i < count; i++) {
         result[i] = environ[i];
     }
@@ -1369,6 +1373,10 @@ ECode Linux::Getxattr(
 
         // Create the actual byte array.
         Array<Byte> buf(valueLength);
+
+        if (buf.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         valueLength = getxattr(cpath, cname, buf.GetPayload(), valueLength);
         if (valueLength < 0) {
             if (errno == ERANGE) {
@@ -1745,6 +1753,10 @@ ECode Linux::Listxattr(
         }
 
         Array<Byte> buf(valueLength);
+
+        if (buf.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         valueLength = listxattr(cpath, reinterpret_cast<char*>(buf.GetPayload()), valueLength);
         if (valueLength < 0) {
             if (errno == ERANGE) {
@@ -1771,6 +1783,10 @@ ECode Linux::Listxattr(
         }
 
         Array<String> result(count);
+
+        if (result.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         Long index = 0;
         for (Long i = 0, start = 0; i < valueLength; i++) {
             if (data[i] == '\0') {

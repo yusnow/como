@@ -637,6 +637,10 @@ ECode ConcurrentLinkedDeque::ToString(
     }
 
     Array<String> a(size);
+
+    if (a.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer charLength = 0;
     Integer at = 0;
     for (Node* p = mHead; nullptr != p; p = p->mNext) {

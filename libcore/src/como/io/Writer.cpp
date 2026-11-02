@@ -61,6 +61,10 @@ ECode Writer::Write(
     AutoLock lock(mLock);
     if (mWriteBuffer.IsNull()) {
         mWriteBuffer = Array<Char>(WRITE_BUFFER_SIZE);
+
+        if (mWriteBuffer.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
     }
     mWriteBuffer[0] = (Char)c;
     return Write(mWriteBuffer, 0, 1);

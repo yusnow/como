@@ -1126,6 +1126,10 @@ ECode Formatter::FormatSpecifier::CheckGeneral()
         return E_MISSING_FORMAT_WIDTH_EXCEPTION;
     }
     Array<Flags*> badFlags(5);
+
+    if (badFlags.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     badFlags.Set(0, Flags::GetPLUS());
     badFlags.Set(1, Flags::GetLEADING_SPACE());
     badFlags.Set(2, Flags::GetZERO_PAD());
@@ -1143,6 +1147,10 @@ ECode Formatter::FormatSpecifier::CheckDateTime()
         return E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION;
     }
     Array<Flags*> badFlags(6);
+
+    if (badFlags.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     badFlags.Set(0, Flags::GetALTERNATE());
     badFlags.Set(1, Flags::GetPLUS());
     badFlags.Set(2, Flags::GetLEADING_SPACE());
@@ -1163,6 +1171,10 @@ ECode Formatter::FormatSpecifier::CheckCharacter()
         return E_ILLEGAL_FORMAT_PRECISION_EXCEPTION;
     }
     Array<Flags*> badFlags(6);
+
+    if (badFlags.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     badFlags.Set(0, Flags::GetALTERNATE());
     badFlags.Set(1, Flags::GetPLUS());
     badFlags.Set(2, Flags::GetLEADING_SPACE());
@@ -1186,6 +1198,10 @@ ECode Formatter::FormatSpecifier::CheckInteger()
 
     if (mC == Conversion::DECIMAL_INTEGER) {
         Array<Flags*> badFlags(1);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetALTERNATE());
         return CheckBadFlags(badFlags);
     }
@@ -1196,6 +1212,10 @@ ECode Formatter::FormatSpecifier::CheckInteger()
      * separator and parentheses around a negative are none of them for it.
      */
     Array<Flags*> badFlags(4);
+
+    if (badFlags.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     badFlags.Set(0, Flags::GetPLUS());
     badFlags.Set(1, Flags::GetLEADING_SPACE());
     badFlags.Set(2, Flags::GetGROUP());
@@ -1220,15 +1240,27 @@ ECode Formatter::FormatSpecifier::CheckFloat()
     if (mC == Conversion::DECIMAL_FLOAT) {
     } else if (mC == Conversion::HEXADECIMAL_FLOAT) {
         Array<Flags*> badFlags(2);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
     } else if (mC == Conversion::SCIENTIFIC) {
         Array<Flags*> badFlags(1);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetGROUP());
         return CheckBadFlags(badFlags);
     } else if (mC == Conversion::GENERAL) {
         Array<Flags*> badFlags(1);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetALTERNATE());
         return CheckBadFlags(badFlags);
     }
@@ -1348,6 +1380,10 @@ ECode Formatter::FormatSpecifier::Print(
         TrailingSign(sb, neg);
     } else if (mC == Conversion::OCTAL_INTEGER) {
         Array<Flags*> badFlags(3);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetLEADING_SPACE());
         badFlags.Set(2, Flags::GetPLUS());
@@ -1367,6 +1403,10 @@ ECode Formatter::FormatSpecifier::Print(
         sb->Append(s);
     } else if (mC == Conversion::HEXADECIMAL_INTEGER) {
         Array<Flags*> badFlags(3);
+
+        if (badFlags.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         badFlags.Set(0, Flags::GetPARENTHESES());
         badFlags.Set(1, Flags::GetLEADING_SPACE());
         badFlags.Set(2, Flags::GetPLUS());

@@ -686,6 +686,10 @@ ECode File::ListFiles(
     }
     Integer n = ss.GetLength();
     Array<IFile*> fs(n);
+
+    if (fs.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < n; i++) {
         AutoPtr<IFile> f;
         FAIL_RETURN(CFile::New(ss[i], this, IID_IFile, (IInterface**)&f));

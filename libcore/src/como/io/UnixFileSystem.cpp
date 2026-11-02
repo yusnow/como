@@ -682,6 +682,10 @@ ECode UnixFileSystem::List0(
         if (len == maxLen) {
             Array<String> old = rv;
             rv = Array<String>(maxLen <<= 1);
+
+            if (rv.IsNull()) {
+                return E_OUT_OF_MEMORY_ERROR;
+            }
             rv.Copy(old, len);
         }
         String name(ptr->d_name);

@@ -101,6 +101,10 @@ ECode ZoneInfo::ReadTimeZone(
     // The alternative of checking the input against the first and last transition in
     // the array is far more awkward and error prone.
     Array<Integer> transitions32(tzh_timecnt);
+
+    if (transitions32.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     it->ReadIntegerArray(transitions32, 0, transitions32.GetLength());
 
     Array<Long> transitions64(tzh_timecnt);

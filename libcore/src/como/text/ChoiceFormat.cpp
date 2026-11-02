@@ -50,6 +50,10 @@ ECode ChoiceFormat::ApplyPattern(
     /* [in] */ const String& newPattern)
 {
     Array<IStringBuffer*> segments(2);
+
+    if (segments.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < segments.GetLength(); ++i) {
         AutoPtr<IStringBuffer> sb;
         CStringBuffer::New(IID_IStringBuffer, (IInterface**)&sb);

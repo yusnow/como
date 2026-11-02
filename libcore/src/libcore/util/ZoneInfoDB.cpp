@@ -182,6 +182,10 @@ ECode ZoneInfoDB::TzData::ReadHeader()
     mMappedFile->BigEndianIterator(&it);
 
     Array<Byte> tzdataVersion(12);
+
+    if (tzdataVersion.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     FAIL_RETURN(it->ReadByteArray(tzdataVersion, 0, tzdataVersion.GetLength()));
     String magic(tzdataVersion, 0, 6);
     if (!magic.Equals("tzdata") || tzdataVersion[11] != 0) {

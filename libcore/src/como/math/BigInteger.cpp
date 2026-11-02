@@ -144,12 +144,20 @@ ECode BigInteger::Constructor(
     }
     if (numBits == 0) {
         Array<Integer> digits(1);
+
+        if (digits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         digits[0] = 0;
         SetRepresentation(0, 1, digits);
     } else {
         Integer sign = 1;
         Integer numberLength = (numBits + 31) >> 5;
         Array<Integer> digits(numberLength);
+
+        if (digits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         for (Integer i = 0; i < numberLength; i++) {
             Integer r;
             random->NextInteger(r);

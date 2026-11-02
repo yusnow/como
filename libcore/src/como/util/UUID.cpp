@@ -488,6 +488,10 @@ ECode UUID::Parse(
     }
 
     Array<String> groups(dashes + 1);
+
+    if (groups.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer number = 0;
     Integer begin = 0;
     for (Integer i = 0; i <= length; i++) {

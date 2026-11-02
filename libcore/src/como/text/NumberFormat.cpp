@@ -399,6 +399,10 @@ ECode NumberFormat::GetInstance(
         AutoPtr<ILocaleData> data;
         ECode ecLD = LocaleData::Get(desiredLocale, &data);
         numberPatterns = Array<String>(4);
+
+        if (numberPatterns.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         String pattern;
         data->GetNumberPattern(&pattern);
         numberPatterns[NUMBERSTYLE] = pattern;

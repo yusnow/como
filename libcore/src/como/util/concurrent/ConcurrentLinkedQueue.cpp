@@ -769,6 +769,10 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (a.IsNull()) {
                     a = Array<String>(4);
+
+                    if (a.IsNull()) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
                 } else if (size == a.GetLength()) {
                     Arrays::CopyOf(a, 2 * size, &aHeld);
                     if (nullptr != aHeld) { a = *aHeld; delete aHeld; }

@@ -255,6 +255,10 @@ ECode NativeConverter::Decode(
     Integer unitRoom = (room > 0) ? 2 * room : 0;
     Array<Short> units(unitRoom > 0 ? unitRoom : 1);
 
+    if (units.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     const char* mySource = reinterpret_cast<const char*>(input.GetPayload() + *sourceOffset);
     const char* mySourceLimit = reinterpret_cast<const char*>(input.GetPayload() + inEnd);
     UChar* cTarget = reinterpret_cast<UChar*>(units.GetPayload());
@@ -325,6 +329,10 @@ ECode NativeConverter::Encode(
     }
     Integer unitRoom = 2 * (inEnd - sourceStart);
     Array<Short> units(unitRoom > 0 ? unitRoom : 1);
+
+    if (units.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer unitCount = UnitsOfChars(input, sourceStart, inEnd, units);
 
     const UChar* mySource = reinterpret_cast<const UChar*>(units.GetPayload());

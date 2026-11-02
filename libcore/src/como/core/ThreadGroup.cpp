@@ -620,9 +620,17 @@ ECode ThreadGroup::Add(
     }
     if (mThreads.IsEmpty()) {
         mThreads = Array<IThread*>(4);
+
+        if (mThreads.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
     } else if (mNthreads == mThreads.GetLength()) {
         Array<IThread*> oldArr = mThreads;
         mThreads = Array<IThread*>(mNthreads * 2);
+
+        if (mThreads.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         mThreads.Copy(oldArr, oldArr.GetLength());
     }
     mThreads.Set(mNthreads, t);

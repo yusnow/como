@@ -123,6 +123,10 @@ ECode Logical::AddPositive(
     }
 
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (; i < resLength; i++) {
         resDigits[i] = value->mDigits[i] & that->mDigits[i];
     }
@@ -147,6 +151,10 @@ ECode Logical::AddDiffSigns(
     }
     Integer resLength = positive->mNumberLength;
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     // Must start from max(iPos, iNeg)
     Integer i = Math::Max(iPos, iNeg);
@@ -209,6 +217,10 @@ ECode Logical::AddNegative(
             if (digit == 0) {
                 resLength = longer->mNumberLength + 1;
                 resDigits = Array<Integer>(resLength);
+
+                if (resDigits.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 resDigits[resLength - 1] = 1;
 
                 result = nullptr;
@@ -219,6 +231,10 @@ ECode Logical::AddNegative(
     }
     resLength = longer->mNumberLength;
     resDigits = Array<Integer>(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     resDigits[i] = NegateMagnitudeDigit(digit);
     for (i++; i < shorter->mNumberLength; i++) {
         resDigits[i] = longer->mDigits[i] | shorter->mDigits[i];
@@ -276,6 +292,10 @@ ECode Logical::AddNotPositive(
 {
     Array<Integer> resDigits(value->mNumberLength);
 
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     Integer limit = Math::Min(value->mNumberLength, that->mNumberLength);
     Integer i;
     for (i = value->GetFirstNonzeroDigit(); i < limit; i++) {
@@ -305,6 +325,10 @@ ECode Logical::AddNotPositiveNegative(
 
     Integer resLength = Math::Min(positive->mNumberLength, negative->mNumberLength);
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     // Always start from first non zero of positive
     Integer i = iPos;
@@ -345,6 +369,10 @@ ECode Logical::AddNotNegativePositive(
     Integer i = iNeg;
     if (iPos > iNeg) {
         resDigits = Array<Integer>(resLength);
+
+        if (resDigits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         limit = Math::Min(negative->mNumberLength, iPos);
         for (; i < limit; i++) {
             resDigits[i] = negative->mDigits[i];
@@ -373,6 +401,10 @@ ECode Logical::AddNotNegativePositive(
                 if (digit == 0) {
                     resLength++;
                     resDigits = Array<Integer>(resLength);
+
+                    if (resDigits.IsNull()) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
                     resDigits[resLength - 1] = 1;
 
                     result = nullptr;
@@ -382,6 +414,10 @@ ECode Logical::AddNotNegativePositive(
             }
         }
         resDigits = Array<Integer>(resLength);
+
+        if (resDigits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         resDigits[i] = NegateMagnitudeDigit(digit);
         i++;
     }
@@ -417,6 +453,10 @@ ECode Logical::AddNotNegative(
 
     Integer resLength = that->mNumberLength;
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer limit;
     Integer i = iValue;
     if (iValue < iThat) {
@@ -500,6 +540,10 @@ ECode Logical::OrPositive(
     Integer resLength = longer->mNumberLength;
     Array<Integer> resDigits(resLength);
 
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     Integer i;
     for (i = 0; i < shorter->mNumberLength; i++) {
         resDigits[i] = longer->mDigits[i] | shorter->mDigits[i];
@@ -531,6 +575,10 @@ ECode Logical::OrNegative(
 
     Integer resLength = Math::Min(value->mNumberLength, that->mNumberLength);
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     // Looking for the first non-zero digit of the result
     if (iThat == iValue) {
@@ -571,6 +619,10 @@ ECode Logical::OrDiffSigns(
     }
     Integer resLength = negative->mNumberLength;
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     if (iNeg < iPos) {
         // We know for sure that this will
@@ -663,6 +715,10 @@ ECode Logical::XorPositive(
 {
     Integer resLength = longer->mNumberLength;
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer i = Math::Min(longer->GetFirstNonzeroDigit(), shorter->GetFirstNonzeroDigit());
     for (; i < shorter->mNumberLength; i++) {
         resDigits[i] = longer->mDigits[i] ^ shorter->mDigits[i];
@@ -682,6 +738,10 @@ ECode Logical::XorNegative(
 {
     Integer resLength = Math::Max(value->mNumberLength, that->mNumberLength);
     Array<Integer> resDigits(resLength);
+
+    if (resDigits.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer iValue = value->GetFirstNonzeroDigit();
     Integer iThat = that->GetFirstNonzeroDigit();
     Integer i = iThat;
@@ -739,6 +799,10 @@ ECode Logical::XorDiffSigns(
     // The first
     if (iNeg < iPos) {
         resDigits = Array<Integer>(resLength);
+
+        if (resDigits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         i = iNeg;
         resDigits[i] = negative->mDigits[i];
         limit = Math::Min(negative->mNumberLength, iPos);
@@ -755,6 +819,10 @@ ECode Logical::XorDiffSigns(
         }
     } else if (iPos < iNeg) {
         resDigits = Array<Integer>(resLength);
+
+        if (resDigits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         i = iPos;
         // Applying two complement to the first non-zero digit of the result
         resDigits[i] = NegateMagnitudeDigit(positive->mDigits[i]);
@@ -799,6 +867,9 @@ ECode Logical::XorDiffSigns(
                 if (digit == 0) {
                     resLength = resLength + 1;
                     resDigits = Array<Integer>(resLength);
+                    if (resDigits.IsNull()) {
+                        return E_OUT_OF_MEMORY_ERROR;
+                    }
                     resDigits[resLength - 1] = 1;
 
                     result = nullptr;
@@ -808,6 +879,9 @@ ECode Logical::XorDiffSigns(
             }
         }
         resDigits = Array<Integer>(resLength);
+        if (resDigits.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         resDigits[i] = NegateMagnitudeDigit(digit);
         i++;
     }

@@ -639,6 +639,10 @@ ECode IoBridge::IsConnected(
         return E_SOCKET_EXCEPTION;
     }
     Array<IStructPollfd*> pollFds(1);
+
+    if (pollFds.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     // Set() takes the count of the slot it fills; a plain store would leave the
     // array letting go of a count it never took when it is destroyed.
     FAIL_RETURN(pollFds.Set(0, pollFd));
@@ -719,6 +723,10 @@ ECode IoBridge::Poll(
         return E_SOCKET_EXCEPTION;
     }
     Array<IStructPollfd*> pollFds(1);
+
+    if (pollFds.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     FAIL_RETURN(pollFds.Set(0, pollFd));
 
     Integer ret = 0;

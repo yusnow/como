@@ -982,6 +982,10 @@ ECode SimpleDateFormat::ParseInternal(
     Integer textLength = text.GetLength();
 
     Array<Boolean> ambiguousYear(1);
+
+    if (ambiguousYear.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     ambiguousYear[0] = false;
 
     AutoPtr<CalendarBuilder> calb = new CalendarBuilder();

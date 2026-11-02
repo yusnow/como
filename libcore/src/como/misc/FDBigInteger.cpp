@@ -434,6 +434,10 @@ ECode FDBigInteger::LeftShift(
             Array<Integer> result;
             if (hi != 0) {
                 result = Array<Integer>(mNWords + 1);
+
+                if (result.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 result[mNWords] = hi;
             } else {
                 result = Array<Integer>(mNWords);
@@ -568,6 +572,10 @@ ECode FDBigInteger::MultBy10(
     }
     if (mIsImmutable) {
         Array<Integer> res(mNWords + 1);
+
+        if (res.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         res[mNWords] = MultAndCarryBy10(mData, mNWords, res);
         value = nullptr;
         return CFDBigInteger::New(res, mOffset, IID_IFDBigInteger, (IInterface**)&value);
@@ -1228,6 +1236,10 @@ ECode FDBigInteger::ToBigInteger(
     /* [out] */ AutoPtr<IBigInteger>& value)
 {
     Array<Byte> magnitude(mNWords * 4 + 1);
+
+    if (magnitude.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < mNWords; i++) {
         Integer w = mData[i];
         magnitude[magnitude.GetLength() - 4 * i - 1] = w;

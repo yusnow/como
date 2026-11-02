@@ -120,6 +120,10 @@ ECode MessageFormat::ApplyPattern(
 
     Array<IStringBuilder*> segments(4);
 
+    if (segments.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
     AutoPtr<IStringBuilder> sb;
     CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb);
     segments.Set(SEG_RAW, sb);
@@ -363,6 +367,10 @@ ECode MessageFormat::GetFormatsByArgumentIndex(
         }
     }
     Array<IFormat*> resultArray(maximumArgumentNumber + 1);
+
+    if (resultArray.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i <= mMaxOffset; i++) {
         resultArray.Set(mArgumentNumbers[i], mFormats[i]);
     }

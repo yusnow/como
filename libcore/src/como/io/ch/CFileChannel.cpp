@@ -349,6 +349,10 @@ ECode FileChannel::TransferTo(
     Long at = other->mPosition;
     Integer room = 64 * 1024;
     Array<Byte> run(room);
+
+    if (run.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     while (transferred < count) {
         Integer want = (Integer)std::min((Long)room, count - transferred);
         ssize_t got = pread(number, &run[0], (size_t)want, (off_t)(position + transferred));
@@ -401,6 +405,10 @@ ECode FileChannel::TransferFrom(
     Long from = other->mPosition;
     Integer room = 64 * 1024;
     Array<Byte> run(room);
+
+    if (run.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     while (transferred < count) {
         Integer want = (Integer)std::min((Long)room, count - transferred);
         ssize_t got = pread(other->TheNumber(), &run[0], (size_t)want, (off_t)(from + transferred));
@@ -637,6 +645,10 @@ ECode FileChannel::ReadAt(
         return NOERROR;
     }
     Array<Byte> run(room);
+
+    if (run.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     ssize_t n = pread(number, &run[0], (size_t)room, (off_t)at);
     if (n < 0) {
         return E_IO_EXCEPTION;
@@ -669,6 +681,10 @@ ECode FileChannel::WriteAt(
         return NOERROR;
     }
     Array<Byte> run(left);
+
+    if (run.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     FAIL_RETURN(src->Get(run));
     ssize_t n = pwrite(number, &run[0], (size_t)left, (off_t)at);
     if (n < 0) {

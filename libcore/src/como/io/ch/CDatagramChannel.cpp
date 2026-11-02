@@ -282,6 +282,10 @@ ECode DatagramChannel::Receive(
         return NOERROR;
     }
     Array<Byte> taken(got);
+
+    if (taken.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < got; i++) {
         taken[i] = run[i];
     }

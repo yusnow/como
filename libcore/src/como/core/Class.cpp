@@ -484,6 +484,10 @@ ECode Class::IsAssignableFrom(
     }
 
     Array<IMetaInterface*> interfaces(number);
+
+    if (interfaces.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     FAIL_RETURN(klass->GetAllInterfaces(interfaces));
 
     for (Integer i = 0; i < number; i++) {
@@ -712,6 +716,10 @@ ECode Class::GetInterfaces(
             list = Array<IClass*>(number);
             if (number > 0) {
                 Array<IMetaInterface*> metaInterfaces(number);
+
+                if (metaInterfaces.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 FAIL_RETURN(mCoclass->GetAllInterfaces(metaInterfaces));
                 for (Integer i = 0; i < number; i++) {
                     if (nullptr == metaInterfaces[i]) {
@@ -727,6 +735,10 @@ ECode Class::GetInterfaces(
             FAIL_RETURN(mInterface->GetBaseInterface(base));
             if (nullptr != base) {
                 list = Array<IClass*>(1);
+
+                if (list.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 AutoPtr<IClass> intf;
                 FAIL_RETURN(CClass::New(base, IID_IClass, (IInterface**)&intf));
                 list.Set(0, intf);
@@ -760,6 +772,10 @@ ECode Class::GetGenericInterfaces(
 
     Integer number = classes.GetLength();
     Array<IType*> types(number);
+
+    if (types.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < number; i++) {
         types.Set(i, classes[i]);
     }
@@ -956,6 +972,10 @@ ECode Class::GetMethods(
             FAIL_RETURN(mCoclass->GetInterfaceNumber(number));
             if (number > 0) {
                 interfaces = Array<IMetaInterface*>(number);
+
+                if (interfaces.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 FAIL_RETURN(mCoclass->GetAllInterfaces(interfaces));
                 for (Integer i = 0; i < number; i++) {
                     if (nullptr == interfaces[i]) {
@@ -1012,6 +1032,10 @@ ECode Class::GetDeclaredMethods(
 
             if (size > 0) {
                 Array<IMetaMethod*> metaMethods(size);
+
+                if (metaMethods.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 FAIL_RETURN(mInterface->GetDeclaredMethods(metaMethods));
                 for (Integer i = 0; i < size; i++) {
                     if (nullptr == metaMethods[i]) {
@@ -1183,6 +1207,10 @@ ECode Class::GetConstructors(
             list = Array<IConstructor*>(number);
             if (number > 0) {
                 Array<IMetaConstructor*> metaConstructors(number);
+
+                if (metaConstructors.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 FAIL_RETURN(mCoclass->GetAllConstructors(metaConstructors));
                 for (Integer i = 0; i < number; i++) {
                     if (nullptr == metaConstructors[i]) {
@@ -1394,6 +1422,10 @@ ECode Class::GetFields(
             list = Array<IField*>(number);
             if (number > 0) {
                 Array<IMetaConstant*> constants(number);
+
+                if (constants.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 FAIL_RETURN(mCoclass->GetAllConstants(constants));
                 for (Integer i = 0; i < number; i++) {
                     if (nullptr == constants[i]) {
