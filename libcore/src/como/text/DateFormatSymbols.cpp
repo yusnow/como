@@ -64,6 +64,10 @@ Array<String> WithPlaces(
         return names;
     }
     Array<String> grown(places);
+
+    if (grown.IsNull()) {
+        return grown;
+    }
     Integer held = names.GetLength();
     for (Integer i = 0;  i < held && i < places;  i++) {
         grown[i] = names[i];

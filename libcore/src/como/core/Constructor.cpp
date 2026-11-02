@@ -155,6 +155,10 @@ ECode Constructor::GetParameterTypes(
 
     if (count < declared) {
         Array<IClass*> shrunk(count);
+
+        if (shrunk.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         for (Integer i = 0; i < count; i++) {
             shrunk.Set(i, klassArray[i]);
         }

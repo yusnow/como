@@ -78,6 +78,12 @@ AutoPtr<IBaseCalendar> Date::GetGcal()
 static Array<String> CreateWtb()
 {
     Array<String> strArr(32);
+
+    if (strArr.IsNull()) {
+        // What cannot be made is handed back as nothing made: what asks for it
+        // asks whether it stands there before standing on it.
+        return strArr;
+    }
     strArr[0] = "am";
     strArr[1] = "pm";
     strArr[2] = "monday";

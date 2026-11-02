@@ -170,6 +170,10 @@ Array<String> FromStringEnumeration(
     }
 
     result = Array<String>(count);
+
+    if (result.IsNull()) {
+        return result;
+    }
     for (int32_t i = 0; i < count; ++i) {
         const ::icu::UnicodeString* string = se->snext(status);
         if (FAILED(MaybeThrowIcuException("StringEnumeration::snext", status))) {
@@ -292,6 +296,10 @@ static Array<String> GetStringArrayField(
     /* [in] */ int32_t size)
 {
     Array<String> result(size);
+
+    if (result.IsNull()) {
+        return result;
+    }
     StringByteSink sink;
     for (int32_t i = 0; i < size; i++) {
         valueArray[i].toUTF8(sink);

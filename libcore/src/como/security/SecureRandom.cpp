@@ -247,6 +247,10 @@ Array<Byte> SecureRandom::LongToByteArray(
 {
     Array<Byte> retVal(8);
 
+    if (retVal.IsNull()) {
+        return retVal;
+    }
+
     for (Integer i = 0; i < 8; i++) {
         retVal[i] = (Byte)l;
         l >>= 8;

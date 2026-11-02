@@ -310,6 +310,10 @@ public:
         VALIDATE_NOT_NULL(objs);
         Integer size = mOwner->CountOf(mOnlyReady);
         Array<IInterface*> all(size);
+
+        if (all.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         for (Integer i = 0; i < size; i++) {
             all.Set(i, (IInterface*)mOwner->KeyAt(i, mOnlyReady).Get());
         }

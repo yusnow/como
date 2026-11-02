@@ -36,6 +36,10 @@ Array<IBigInteger*> CreateBigTenPows()
     Long fivePow = 1LL;
     Array<IBigInteger*> bigTenPows(32);
 
+    if (bigTenPows.IsNull()) {
+        return bigTenPows;
+    }
+
     for (i = 0; i <= 18; i++) {
         AutoPtr<IBigInteger> tempBI;
         CBigInteger::ValueOf(fivePow << i, tempBI);
@@ -56,6 +60,10 @@ Array<IBigInteger*> CreateBigFivePows()
     Integer i;
     Long fivePow = 1LL;
     Array<IBigInteger*> bigFivePows(32);
+
+    if (bigFivePows.IsNull()) {
+        return bigFivePows;
+    }
 
     for (i = 0; i <= 18; i++) {
         AutoPtr<IBigInteger> tempBI;

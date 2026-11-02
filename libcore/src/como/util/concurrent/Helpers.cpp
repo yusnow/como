@@ -44,6 +44,10 @@ String Helpers::ToString(
     /* [in] */ Integer charLength)
 {
     Array<Char> chars(charLength + 2 * size);
+
+    if (chars.IsNull()) {
+        return String("");
+    }
     chars[0] = U'[';
     Integer j = 1;
     for (Integer i = 0; i < size; i++) {

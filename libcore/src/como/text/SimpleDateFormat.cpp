@@ -107,6 +107,10 @@ AutoPtr<IConcurrentMap> SimpleDateFormat::GetCachedNumberFormatData()
 static AutoPtr<ISet> CreateSet()
 {
     Array<String> zones(8);
+
+    if (zones.IsNull()) {
+        return nullptr;
+    }
     zones[0] = "Etc/UCT";
     zones[1] = "Etc/UTC";
     zones[2] = "Etc/Universal";

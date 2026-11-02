@@ -489,6 +489,10 @@ Array<String> NativeConverter::GetAvailableCharsetNames()
 {
     int32_t num = ucnv_countAvailable();
     Array<String> result(num);
+
+    if (result.IsNull()) {
+        return result;
+    }
     for (Integer i = 0; i < num; ++i) {
         String canonicalName(ucnv_getAvailableName(i));
         result[i] = canonicalName;

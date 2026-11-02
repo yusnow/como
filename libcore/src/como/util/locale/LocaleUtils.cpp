@@ -53,6 +53,10 @@ String LocaleUtils::ToTitleString(
     }
 
     Array<Byte> buf(len);
+
+    if (buf.IsNull()) {
+        return String("");
+    }
     for (Integer i = 0; i < len; i++) {
         char c = str[i];
         if (i == 0 && idx == 0) {

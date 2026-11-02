@@ -2511,6 +2511,10 @@ void ConcurrentHashMap::FullAddCount(
                        COMPARE_AND_SWAP_INT(this, mCellsBusy, 0, 1)) {
                 if (CellsAre(as)) {  // Expand table unless stale
                     Array<CounterCell*> rs(n << 1);
+
+                    if (rs.IsNull()) {
+                        return;
+                    }
                     for (Integer i = 0; i < n; ++i) {
                         rs.Set(i, ReadTheCellSlot(&as[i]));
                     }
@@ -2526,6 +2530,10 @@ void ConcurrentHashMap::FullAddCount(
             Boolean init = false;
             if (CellsAre(as)) {
                 Array<CounterCell*> rs(2);
+
+                if (rs.IsNull()) {
+                    return;
+                }
                 PutTheCellSlot(&rs[h & 1], new CounterCell(x));
                 PutTheCellsIn(rs);
                 init = true;

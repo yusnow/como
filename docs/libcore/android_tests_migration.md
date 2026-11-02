@@ -5874,6 +5874,47 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.197 分配审计第三批：42 → 9（2026-11-02）
+
+§6.196 停在 42 处，理由是「返回类型不是 `ECode` 的要先定语义」。这一批把**能定的都定了**，做到 **9 处**：
+
+**按返回类型定的规则（写进脚本 `fix_alloc_types.py`，也是这一批的判断口径）**：
+
+| 函数返回 | 造不出来时答什么 | 依据 |
+|---|---|---|
+| `ECode` | `E_OUT_OF_MEMORY_ERROR` | 这一侧本来就有这个码 |
+| `void` | `return;`（就地停手，不往空数组里写） | `void` 没有答案可给，能做的只有「不写」 |
+| `String` | `return String("");` | 空文本是这一侧「没有」的表示 |
+| `Array<T>` | `return <那个数组>;`（把没造出来的那个交回去） | 调用方问 `IsNull()` 就知道 |
+| `AutoPtr<T>` / 指针 | `return nullptr;` | 同上 |
+| `bool` | `return false;` | 「没读成」 |
+| `Integer` / `Long` | **不动** | 同一个数在不同函数里含义不同（索引？日数？随机数？），**不能一刀切** |
+
+**两处启发式误判，都是编译器抓出来的**（记档）：
+1. `CSelector.cpp` 的 `AKeySet::ToArray` 是**类内联定义**，被当成 `void` 而写了 `return;`，编译器报
+   「return-statement with no value, in function returning ECode」——改成 `return E_OUT_OF_MEMORY_ERROR;`；
+2. `Date.cpp` 的 `static Array<String> CreateWtb()` 被向上找到的**另一个函数**（`AutoPtr<IBaseCalendar>
+   Date::GetGcal`）当成 `AutoPtr` 而写了 `return nullptr;`，编译器报「could not convert nullptr to
+   Array<String>」——改成 `return strArr;`。
+   同一类还出现在 `Channels.cpp` 的两个内联 `Read`/`Write`（写成 `return nullptr;`）。
+
+**剩 9 处**，全是数值返回，**每一处要先定「这个数在它自己的语境里代表什么」**：
+
+| 文件 | 函数 | 变量 |
+|---|---|---|
+| `security/SecureRandom.cpp:217` | `SecureRandom::Next` | `b` |
+| `text/SimpleDateFormat.cpp:1900` | `ParseWeekday` | `styles` |
+| `text/AttributedString.cpp:569/571/572` | `EnsureRunBreak` | 三个 `new…` |
+| `util/JapaneseImperialCalendar.cpp:1554` | `ComputeFields` | `mZoneOffsets` |
+| `util/GregorianCalendar.cpp:2246` / `util/JapaneseImperialCalendar.cpp:1990` | `GetFixedDate` | `rem` |
+| `misc/FDBigInteger.cpp:1100` | `MultDiffMe` | `rd` |
+
+例如 `ParseWeekday` 答的是**下标**（`-1` 是「没这个星期几」，正好可用），而 `GetFixedDate` 的 `-1` 本身
+就是一个合法日期值——**这两处不能用同一个答案**。留给下一批。
+
+**验证**：全集 253 二进制 / 3886 例全绿（这一批动的文件多，绿说明正常路径没被碰坏）。**同 §6.193**：
+没有变异可做，靠读代码 + 编译 + 全集回归。
+
 ### 6.196 分配审计第二批：124 → 42（2026-11-02）
 
 §6.194 记下「还剩 115 处」，这一批用**脚本按所在函数的返回类型**批量补，做到 **42 处为止**（全集

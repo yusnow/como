@@ -384,6 +384,10 @@ Array<Integer> BigInt::LittleEndianIntegersMagnitude()
 
     Array<Integer> result(intLen);
 
+    if (result.IsNull()) {
+        return result;
+    }
+
     // We can simply interpret a little-endian byte stream as a little-endian integer stream.
     if (!BN_bn2le_padded(reinterpret_cast<uint8_t*>(result.GetPayload()), intLen * sizeof(Integer),
                          a)) {

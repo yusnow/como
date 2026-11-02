@@ -147,6 +147,10 @@ static Array<IBigDecimal*> CreateBI_SCALED_BY_ZERO(
     /* [in] */ Integer bi_scaled_by_zero_length)
 {
     Array<IBigDecimal*> bi_scaled_by_zero(bi_scaled_by_zero_length);
+
+    if (bi_scaled_by_zero.IsNull()) {
+        return bi_scaled_by_zero;
+    }
     for (Integer i = 0; i < bi_scaled_by_zero_length; ++i) {
         AutoPtr<IBigDecimal> tempBD;
         FAIL_RETURN(CBigDecimal::New(i, 0, IID_IBigDecimal, (IInterface**)&tempBD));
@@ -165,6 +169,10 @@ const Array<IBigDecimal*>& BigDecimal::GetBI_SCALED_BY_ZERO()
 static Array<IBigDecimal*> CreateZERO_SCALED_BY()
 {
     Array<IBigDecimal*> zero_scaled_by(11);
+
+    if (zero_scaled_by.IsNull()) {
+        return zero_scaled_by;
+    }
     for (Integer i = 0; i < zero_scaled_by.GetLength(); ++i) {
         AutoPtr<IBigDecimal> tempBD;
         FAIL_RETURN(CBigDecimal::New(0, i, IID_IBigDecimal, (IInterface**)&tempBD));

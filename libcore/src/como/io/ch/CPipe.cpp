@@ -73,6 +73,9 @@ public:
             return E_ILLEGAL_STATE_EXCEPTION;
         }
         Array<Byte> run(room);
+        if (run.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         ssize_t got = TEMP_FAILURE_RETRY(read(number, &run[0], (size_t)room));
         if (got < 0) {
             return E_IO_EXCEPTION;
@@ -84,6 +87,9 @@ public:
             return NOERROR;
         }
         Array<Byte> taken(got);
+        if (taken.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         for (ssize_t i = 0; i < got; i++) {
             taken[i] = run[i];
         }
@@ -176,6 +182,9 @@ public:
             return E_ILLEGAL_STATE_EXCEPTION;
         }
         Array<Byte> run(left);
+        if (run.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         FAIL_RETURN(src->Get(run));
         // What is left goes over whole, waiting when the pipe is full: that
         // is what a channel that waits answers.

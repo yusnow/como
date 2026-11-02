@@ -167,9 +167,17 @@ static ECode MakeInetAddress(
     Array<Byte> address;
     if (family == AF_INET) {
         address = Array<Byte>(4);
+
+        if (address.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         memcpy(address.GetPayload(), &reinterpret_cast<const sockaddr_in&>(ss).sin_addr, 4);
     } else if (family == AF_INET6) {
         address = Array<Byte>(16);
+
+        if (address.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         memcpy(address.GetPayload(), &reinterpret_cast<const sockaddr_in6&>(ss).sin6_addr, 16);
     } else {
         *out = nullptr;
@@ -1479,6 +1487,10 @@ ECode Linux::Getifaddrs(
                     }
                     if (!allZero) {
                         hwaddr = Array<Byte>(halen);
+
+                        if (hwaddr.IsNull()) {
+                            return E_OUT_OF_MEMORY_ERROR;
+                        }
                         memcpy(hwaddr.GetPayload(), sll->sll_addr, halen);
                     }
                     break;

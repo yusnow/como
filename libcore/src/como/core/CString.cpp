@@ -50,6 +50,10 @@ static Array<Char> CodeUnitsOf(
     }
 
     Array<Char> out(units);
+
+    if (out.IsNull()) {
+        return out;
+    }
     Integer k = 0;
     for (Integer i = 0;  i < chars.GetLength();  i++) {
         unsigned int c = (unsigned int)chars[i];

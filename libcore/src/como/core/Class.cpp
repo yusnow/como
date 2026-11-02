@@ -1518,6 +1518,10 @@ ECode Class::GetDeclaredFields(
                  * the fields are gathered in an array of their own.
                  */
                 Array<IField*> declared(count);
+
+                if (declared.IsNull()) {
+                    return E_OUT_OF_MEMORY_ERROR;
+                }
                 for (Integer i = 0; i < count; i++) {
                     declared.Set(i, list[i]);
                 }

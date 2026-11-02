@@ -380,6 +380,10 @@ void BigInteger::PrepareRepresentation()
         digits = mBigInt->LittleEndianIntegersMagnitude();
     } else {
         digits = Array<Integer>(1);
+
+        if (digits.IsNull()) {
+            return;
+        }
         digits[0] = 0;
     }
     SetRepresentation(sign, digits.GetLength(), digits);

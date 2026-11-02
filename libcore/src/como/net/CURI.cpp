@@ -1017,6 +1017,10 @@ String Decode(
     Integer n = raw.GetLength();
     Array<Char> chars = raw.GetChars();
     Array<Char> out(n);
+
+    if (out.IsNull()) {
+        return String("");
+    }
     Array<Byte> bytes(n);
     Integer outLen = 0;
     Integer i = 0;

@@ -440,6 +440,10 @@ void DecimalFormatSymbols::Initialize(
         LocaleData::Get(locale, &localeData);
         data = Array<IInterface*>(3);
         Array<String> values(11);
+
+        if (values.IsNull()) {
+            return;
+        }
         Char separator;
         localeData->GetDecimalSeparator(&separator);
         values[0] = String::ValueOf(separator);

@@ -810,6 +810,10 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
+
+                    if (x.IsNull()) {
+                        return x;
+                    }
                 } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
                     if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
@@ -848,6 +852,10 @@ RESTART_FROM_HEAD:
             if (nullptr != item) {
                 if (x.IsNull()) {
                     x = Array<IInterface*>(4);
+
+                    if (x.IsNull()) {
+                        return x;
+                    }
                 } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
                     if (nullptr != xHeld) { x = *xHeld; delete xHeld; }

@@ -71,6 +71,10 @@ public:
         /* [out] */ Integer& value) override
     {
         Array<Byte> one(1);
+
+        if (one.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         Integer got = 0;
         FAIL_RETURN(Read(one, 0, 1, got));
         value = (got <= 0) ? got : (Integer)(unsigned char)one[0];
@@ -205,6 +209,10 @@ public:
         /* [in] */ Integer byte) override
     {
         Array<Byte> one(1);
+
+        if (one.IsNull()) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         one[0] = (Byte)byte;
         return Write(one, 0, 1);
     }

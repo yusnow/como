@@ -108,6 +108,10 @@ ECode ZoneInfo::ReadTimeZone(
     it->ReadIntegerArray(transitions32, 0, transitions32.GetLength());
 
     Array<Long> transitions64(tzh_timecnt);
+
+    if (transitions64.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < tzh_timecnt; ++i) {
         transitions64[i] = transitions32[i];
         if (i > 0 && transitions64[i] <= transitions64[i - 1]) {
@@ -119,6 +123,10 @@ ECode ZoneInfo::ReadTimeZone(
     }
 
     Array<Byte> type(tzh_timecnt);
+
+    if (type.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     it->ReadByteArray(type, 0, type.GetLength());
     for (Integer i = 0; i < type.GetLength(); i++) {
         Integer typeIndex = type[i] & 0xff;
@@ -130,6 +138,10 @@ ECode ZoneInfo::ReadTimeZone(
     }
 
     Array<Integer> gmtOffsets(tzh_typecnt);
+
+    if (gmtOffsets.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Array<Byte> isDsts(tzh_typecnt);
     for (Integer i = 0; i < tzh_typecnt; ++i) {
         Integer offset;

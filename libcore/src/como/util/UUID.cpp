@@ -96,6 +96,10 @@ public:
         Update(lengthBytes, 8);
 
         digest = Array<Byte>(16);
+        if (digest.IsNull()) {
+            // What cannot be made is handed back as nothing made.
+            return;
+        }
         for (Integer i = 0; i < 4; i++) {
             for (Integer j = 0; j < 4; j++) {
                 digest[i * 4 + j] = (Byte)(mState[i] >> (8 * j));

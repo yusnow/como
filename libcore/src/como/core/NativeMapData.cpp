@@ -178,6 +178,10 @@ bool MapData::ReadMaps()
     }
 
     Array<Byte> buffer(1024);
+    if (buffer.IsNull()) {
+        fclose(fp);
+        return false;
+    }
     while (nullptr != fgets(reinterpret_cast<char*>(buffer.GetPayload()), buffer.GetLength(), fp)) {
         MapEntry* entry = ParseLine(buffer.GetPayload());
         if (nullptr == entry) {
