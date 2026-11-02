@@ -830,6 +830,92 @@ TEST(StringBuilderTest, WhatJavaAnswersForEachSeriesOfAsks)
     }
 }
 
+//-------------------------------------------------------------------------
+// What harmony's StringBuilderTest asks of the bounds: every question that
+// names a place in the text answers the same code when the place is not one,
+// and a text of nothing takes the questions that change nothing.
+//-------------------------------------------------------------------------
+
+TEST(StringBuilderTest, EveryPlaceThatIsNotOneIsRefusedTheSameWay)
+{
+    AutoPtr<IStringBuilder> sb;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
+    ASSERT_EQ(NOERROR, sb->Append(String("abc")));
+
+    // A place before the start, and a place past the end: both are places that
+    // are not ones, and this tree answers the same code for both (java's
+    // StringIndexOutOfBoundsException).
+    Char c = 0;
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->GetCharAt(-1, c));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->GetCharAt(3, c));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->SetCharAt(-1, U'z'));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->SetCharAt(3, U'z'));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(3));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(-1));
+
+    // A run that is put in: where it goes may be the end of the text (that is
+    // a run after it), but not past the end nor before the start.
+    EXPECT_EQ(NOERROR, sb->Insert(3, String("d")));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Insert(5, String("x")));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Insert(-1, String("x")));
+
+    // A run that comes out, and a run that is replaced: it has to run
+    // forwards and stand inside the text.
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Delete(3, 1));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Delete(-1, 2));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Replace(3, 1, String("x")));
+
+    // A text that begins or ends outside is refused as well.
+    String part;
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Substring(-1, part));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Substring(9, part));
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->Substring(2, 1, part));
+
+    // A length that is not a length.
+    EXPECT_EQ(E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->SetLength(-1));
+
+    // None of what was refused changed the text.
+    String text;
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("abcd", text.string());
+
+    // But a run that ends past the text is cut short rather than refused,
+    // which is what java answers: delete(0, 9) on "abcd" empties it, and
+    // replace(0, 9, "x") leaves "x" (asked of a JDK before writing this).
+    ASSERT_EQ(NOERROR, sb->Delete(0, 9));
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("", text.string());
+    ASSERT_EQ(NOERROR, sb->Append(String("abcd")));
+    ASSERT_EQ(NOERROR, sb->Replace(0, 9, String("x")));
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("x", text.string());
+}
+
+TEST(StringBuilderTest, ATextOfNothingTakesWhatChangesNothing)
+{
+    AutoPtr<IStringBuilder> sb;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
+    String text;
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("", text.string());
+
+    // Reversing nothing is nothing, and setting the length to nothing on a
+    // text of nothing changes nothing.
+    ASSERT_EQ(NOERROR, sb->Reverse());
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("", text.string());
+    ASSERT_EQ(NOERROR, sb->SetLength(0));
+    ASSERT_EQ(NOERROR, sb->TrimToSize());
+    ASSERT_EQ(NOERROR, sb->Reverse());
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("", text.string());
+
+    // A run of no characters may go in at the start of a text of nothing.
+    ASSERT_EQ(NOERROR, sb->Insert(0, String("")));
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("", text.string());
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
