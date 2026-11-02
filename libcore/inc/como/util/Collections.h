@@ -1072,6 +1072,255 @@ private:
         AutoPtr<IList> mList;  // Backing List
     };
 
+    /**
+     * A set that checks what is put in against a type, the counterpart of
+     * java's checkedSet: what CheckedCollection does, over a set.
+     */
+    class CheckedSet
+        : public CheckedCollection
+        , public ISet
+    {
+    public:
+        CheckedSet(
+            /* [in] */ ISet* s,
+            /* [in] */ const InterfaceID& type)
+            : CheckedCollection(ICollection::Probe(s), type), mSet(s) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode AddAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode Contains(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean& result) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& empty) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode RemoveAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode RetainAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode ToArray(
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode ToArray(
+            /* [in] */ const InterfaceID& iid,
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+    private:
+        AutoPtr<ISet> mSet;  // Backing Set
+    };
+
+    /**
+     * A set kept in order that checks what is put in against a type, the
+     * counterpart of java's checkedSortedSet.
+     */
+    class CheckedSortedSet
+        : public CheckedSet
+        , public ISortedSet
+    {
+    public:
+        CheckedSortedSet(
+            /* [in] */ ISortedSet* s,
+            /* [in] */ const InterfaceID& type)
+            : CheckedSet(ISet::Probe(s), type), mSS(s) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode First(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode Last(
+            /* [out] */ AutoPtr<IInterface>& element) override;
+
+        ECode HeadSet(
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& headset) override;
+
+        ECode TailSet(
+            /* [in] */ IInterface* fromElement,
+            /* [out] */ AutoPtr<ISortedSet>& tailset) override;
+
+        ECode SubSet(
+            /* [in] */ IInterface* fromElement,
+            /* [in] */ IInterface* toElement,
+            /* [out] */ AutoPtr<ISortedSet>& subset) override;
+
+    private:
+        AutoPtr<ISortedSet> mSS;  // Backing SortedSet
+    };
+
+    /**
+     * A map that checks its keys and its values against two types, the
+     * counterpart of java's checkedMap: a key or a value that is not of its
+     * type is refused when it is put in.
+     *
+     * What is not checked here: what a value is set to through the entry set
+     * (java checks that as well, through a wrapped entry). That is told
+     * straight rather than left to be found out.
+     */
+    class CheckedMap
+        : public SyncObject
+        , public IMap
+        , public ISerializable
+    {
+    public:
+        CheckedMap(
+            /* [in] */ IMap* m,
+            /* [in] */ const InterfaceID& keyType,
+            /* [in] */ const InterfaceID& valueType)
+            : mM(m), mKeyType(keyType), mValueType(valueType) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsKey(
+            /* [in] */ IInterface* key,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsValue(
+            /* [in] */ IInterface* value,
+            /* [out] */ Boolean& result) override;
+
+        ECode Get(
+            /* [in] */ IInterface* key,
+            /* [out] */ AutoPtr<IInterface>& value) override;
+
+        ECode Put(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode PutAll(
+            /* [in] */ IMap* m) override;
+
+        ECode PutIfAbsent(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* key,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode GetKeySet(
+            /* [out] */ AutoPtr<ISet>& keys) override;
+
+        ECode GetValues(
+            /* [out] */ AutoPtr<ICollection>& values) override;
+
+        ECode GetEntrySet(
+            /* [out] */ AutoPtr<ISet>& entries) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+    protected:
+        AutoPtr<IMap> mM;         // Backing Map
+
+        InterfaceID mKeyType;     // What a key must be
+
+        InterfaceID mValueType;   // What a value must be
+    };
+
+    /**
+     * A map kept in order that checks its keys and its values, the counterpart
+     * of java's checkedSortedMap.
+     */
+    class CheckedSortedMap
+        : public CheckedMap
+        , public ISortedMap
+    {
+    public:
+        CheckedSortedMap(
+            /* [in] */ ISortedMap* m,
+            /* [in] */ const InterfaceID& keyType,
+            /* [in] */ const InterfaceID& valueType)
+            : CheckedMap(IMap::Probe(m), keyType, valueType), mSM(m) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Comparator(
+            /* [out] */ AutoPtr<IComparator>& comparator) override;
+
+        ECode FirstKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode LastKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode HeadMap(
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& headmap) override;
+
+        ECode TailMap(
+            /* [in] */ IInterface* fromKey,
+            /* [out] */ AutoPtr<ISortedMap>& tailmap) override;
+
+        ECode SubMap(
+            /* [in] */ IInterface* fromKey,
+            /* [in] */ IInterface* toKey,
+            /* [out] */ AutoPtr<ISortedMap>& submap) override;
+
+    private:
+        AutoPtr<ISortedMap> mSM;  // Backing SortedMap
+    };
+
     class SetFromMap
         : public SyncObject
         , public ISet
@@ -1747,6 +1996,24 @@ public:
     static AutoPtr<IList> CreateCheckedList(
         /* [in] */ IList* l,
         /* [in] */ const InterfaceID& type);
+    static AutoPtr<ISet> CreateCheckedSet(
+        /* [in] */ ISet* s,
+        /* [in] */ const InterfaceID& type);
+
+    static AutoPtr<ISortedSet> CreateCheckedSortedSet(
+        /* [in] */ ISortedSet* s,
+        /* [in] */ const InterfaceID& type);
+
+    static AutoPtr<IMap> CreateCheckedMap(
+        /* [in] */ IMap* m,
+        /* [in] */ const InterfaceID& keyType,
+        /* [in] */ const InterfaceID& valueType);
+
+    static AutoPtr<ISortedMap> CreateCheckedSortedMap(
+        /* [in] */ ISortedMap* m,
+        /* [in] */ const InterfaceID& keyType,
+        /* [in] */ const InterfaceID& valueType);
+
 
     static AutoPtr<ISet> CreateSynchronizedSet(
         /* [in] */ ISet* s,

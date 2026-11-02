@@ -53,6 +53,7 @@ using como::core::E_CLASS_CAST_EXCEPTION;
 using como::core::ICharSequence;
 using como::core::IID_ICharSequence;
 using como::core::IInteger;
+using como::core::IID_IInteger;
 using como::core::StringUtils;
 using como::util::CArrayList;
 using como::util::CTreeMap;
@@ -1369,6 +1370,141 @@ TEST(CollectionsTest, WhatIsAskedOfAListIsAskedOfTheList)
 TEST(CollectionsTest, WhatIsNotThereIsNotACheckedList)
 {
     EXPECT_TRUE(Collections::CreateCheckedList(nullptr, IID_ICharSequence).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// The rest of the checked family: set, sorted set, map (a type for keys and
+// one for values), sorted map - each with the runs it hands over.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, ASetThatIsCheckedRefusesTheWrongKind)
+{
+    AutoPtr<ISet> behind;
+    ASSERT_EQ(NOERROR, CHashSet::New(IID_ISet, (IInterface**)&behind));
+    AutoPtr<ISet> checked = Collections::CreateCheckedSet(behind.Get(), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    EXPECT_TRUE(changed);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->Add(CoreUtils::Box(1).Get(), &changed));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(1, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, checked->Contains(BoxStr(String("a")), there));
+    EXPECT_TRUE(there);
+}
+
+TEST(CollectionsTest, ASortedSetThatIsCheckedRefusesAndItsRunsToo)
+{
+    AutoPtr<ISortedSet> behind;
+    ASSERT_EQ(NOERROR, CTreeSet::New(IID_ISortedSet, (IInterface**)&behind));
+    AutoPtr<ISortedSet> checked = Collections::CreateCheckedSortedSet(behind.Get(), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("c")), &changed));
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->Add(CoreUtils::Box(2).Get(), &changed));
+
+    // The order is the set's own.
+    AutoPtr<IInterface> first, last;
+    ASSERT_EQ(NOERROR, checked->First(first));
+    ASSERT_EQ(NOERROR, checked->Last(last));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(first)).Equals(String("a")));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(last)).Equals(String("c")));
+
+    // And a run of it is checked as well.
+    AutoPtr<ISortedSet> head;
+    ASSERT_EQ(NOERROR, checked->HeadSet(BoxStr(String("c")), head));
+    ASSERT_TRUE(head != nullptr);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, head->Add(CoreUtils::Box(3).Get(), &changed));
+    ASSERT_EQ(NOERROR, head->Add(BoxStr(String("b")), &changed));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ISet::Probe(behind.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+}
+
+TEST(CollectionsTest, AMapThatIsCheckedChecksKeysAndValues)
+{
+    AutoPtr<IMap> behind;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&behind));
+    AutoPtr<IMap> checked = Collections::CreateCheckedMap(behind.Get(),
+            IID_ICharSequence, IID_IInteger);
+    ASSERT_TRUE(checked != nullptr);
+
+    // A key of the key type and a value of the value type go in.
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, checked->Put(BoxStr(String("a")), CoreUtils::Box(1).Get(), (IInterface**)&previous));
+    EXPECT_TRUE(previous == nullptr);
+
+    // Each half is checked against its own type.
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION,
+            checked->Put(CoreUtils::Box(2).Get(), CoreUtils::Box(2).Get(), (IInterface**)&previous));
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION,
+            checked->Put(BoxStr(String("b")), BoxStr(String("2")), (IInterface**)&previous));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // A run with one bad pair in it is refused whole.
+    AutoPtr<IMap> wrong;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&wrong));
+    ASSERT_EQ(NOERROR, wrong->Put(BoxStr(String("c")), CoreUtils::Box(3).Get()));
+    ASSERT_EQ(NOERROR, wrong->Put(BoxStr(String("d")), BoxStr(String("four"))));
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->PutAll(wrong.Get()));
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // What the map hands over is checked the same way.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, checked->GetKeySet(keys));
+    ASSERT_TRUE(keys != nullptr);
+    Boolean changed = false;
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, keys->Add(CoreUtils::Box(9).Get(), &changed));
+    AutoPtr<ICollection> values;
+    ASSERT_EQ(NOERROR, checked->GetValues(values));
+    ASSERT_TRUE(values != nullptr);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, values->Add(BoxStr(String("x")), &changed));
+}
+
+TEST(CollectionsTest, ASortedMapThatIsCheckedChecksItsRunsToo)
+{
+    AutoPtr<ISortedMap> behind;
+    ASSERT_EQ(NOERROR, CTreeMap::New(IID_ISortedMap, (IInterface**)&behind));
+    AutoPtr<ISortedMap> checked = Collections::CreateCheckedSortedMap(behind.Get(),
+            IID_ICharSequence, IID_IInteger);
+    ASSERT_TRUE(checked != nullptr);
+
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, IMap::Probe(checked.Get())->Put(BoxStr(String("a")), CoreUtils::Box(1).Get(), (IInterface**)&previous));
+    ASSERT_EQ(NOERROR, IMap::Probe(checked.Get())->Put(BoxStr(String("c")), CoreUtils::Box(3).Get(), (IInterface**)&previous));
+
+    // The order is the map's own.
+    AutoPtr<IInterface> firstKey, lastKey;
+    ASSERT_EQ(NOERROR, checked->FirstKey(firstKey));
+    ASSERT_EQ(NOERROR, checked->LastKey(lastKey));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(firstKey)).Equals(String("a")));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(lastKey)).Equals(String("c")));
+
+    // A run of it is checked as well: its pairs are looked at the same way.
+    AutoPtr<ISortedMap> head;
+    ASSERT_EQ(NOERROR, checked->HeadMap(BoxStr(String("c")), head));
+    ASSERT_TRUE(head != nullptr);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION,
+            IMap::Probe(head.Get())->Put(BoxStr(String("b")), BoxStr(String("2")), (IInterface**)&previous));
+    ASSERT_EQ(NOERROR,
+            IMap::Probe(head.Get())->Put(BoxStr(String("b")), CoreUtils::Box(2).Get(), (IInterface**)&previous));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, IMap::Probe(behind.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // And what cannot be there is not wrapped.
+    EXPECT_TRUE(Collections::CreateCheckedSet(nullptr, IID_ICharSequence).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateCheckedSortedSet(nullptr, IID_ICharSequence).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateCheckedMap(nullptr, IID_ICharSequence, IID_IInteger).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateCheckedSortedMap(nullptr, IID_ICharSequence, IID_IInteger).Get() == nullptr);
 }
 
 int main(int argc, char **argv)

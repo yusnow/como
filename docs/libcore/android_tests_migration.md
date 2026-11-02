@@ -5874,6 +5874,32 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.180 checked 族的其余四个：Set / SortedSet / Map / SortedMap（2026-11-02，同目录 4 例）
+
+§6.178/§6.179 补了 `Collection` 与 `List`，这一批补完（`testCollections` 54 → **58 例**）：
+`CreateCheckedSet`、`CreateCheckedSortedSet`、`CreateCheckedMap`（**键与值各一个类型**）、
+`CreateCheckedSortedMap`。
+
+- **`CheckedSet` 必须把 `ISet` 的整个槽显式声明一遍**：`ISet` 的方法与 `ICollection` **同名同签名**，
+  但在 C++ 的多重继承里是**两个不同的纯虚槽**，靠基类继承**不能满足**（编译报
+  「invalid new-expression of abstract class type」）。这是这一族唯一有坑的地方，已记档。
+- **`CheckedMap` 两半各查各的**：键对 `mKeyType`、值对 `mValueType`，任一不合答
+  `E_CLASS_CAST_EXCEPTION`；`PutAll` **先全查再加**（与 §6.178 的 `AddAll` 同一纪律），
+  一批里有一对坏的则整个 map 不变。
+- **交出去的视图同样查过**：`keySet` 是 `CheckedSet`、`values` 是 `CheckedCollection`、
+  `headSet`/`subSet`/`tailSet`/`headMap`/`subMap`/`tailMap` 都**再包一层**——
+  「查过的容器不能交出查不到的视图」这条在四个类里一致。
+- **一处如实记下（写在类注释里）**：`CheckedMap::GetEntrySet` **没有**包一层，
+  所以**通过 entry set 的 `SetValue` 不受检查**（java 用一个 checked entry 查这一处）。
+  这是这一批**明知而未做**的一处，写明而不是留给人踩。
+
+**四例**：set 拒错类型；sorted set 拒错类型、`First`/`Last` 是集合自己的答案、`headSet` 里加错类型
+也被拒；map 的两半各查各的、`PutAll` 整批拒、`keySet`/`values` 的 `Add` 也被拒；sorted map 的
+`FirstKey`/`LastKey`、`headMap` 里放错值被拒放对则进、四个工厂的 `nullptr` 都不包。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut169.py`）：只查键不查值、`PutAll` 不预查
+（坏的也进）、`headSet` 交出**没包**的那一段。还原基线全绿（58/58）。
+
 ### 6.179 `Collections.CheckedList`：list 自己的两个入口也要查（2026-11-02，同目录 3 例）
 
 §6.178 的 `CheckedCollection` 只查 `Add`/`AddAll`；list 还有**两个自己的入口**——`Set(index, e)` 与
@@ -9588,3 +9614,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Collections.AsLifoQueue：双端队列当后进先出的队用；testCollections 45 → 48 例，见 §6.177）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3812 例**（+3）；aubsan testCollections 48/48 零报告。`CreateAsLifoQueue(IDeque*)` 交回一个 `IQueue`：`Offer`→`OfferFirst`、`Poll`→`PollFirst`、`Peek`→`PeekFirst`，`Add`/`Remove`/`Element` 由 `AbstractQueue` 转调（java 亦然，只实现五问）；是视图不是拷贝。一处调用面记档：`GetSize`/`Contains`/`GetIterator`/`Clear` 在 `ICollection`槽上，用例要 `ICollection::Probe(queue)` 去问。变异三组红。**清单上「没有对应 API」到此清零**；剩下 `CheckedXxx` 与整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）属功能面。
 **2026-11-02（CheckedCollection：放进去时就查类型；testCollections 48 → 51 例，见 §6.178）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3815 例**（+3）；aubsan testCollections 51/51 零报告。`CreateCheckedCollection(ICollection*, const InterfaceID&)`：判型用 `obj->Probe(iid) != nullptr`（`Class.isInstance` 的对应物）、错的答 `E_CLASS_CAST_EXCEPTION`（该码在 `como::core` 里本来就有）；**`AddAll` 先全查再加**（与 java `checkedCopyOf` 一致，一批有错则一个都不进）；`Remove`/`Contains` 不查。变异三组红。仍缺：`CheckedList`/`CheckedSet`/`CheckedMap` 等。
 **2026-11-02（CheckedList：list 自己的两个入口也要查；testCollections 51 → 54 例，见 §6.179）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3818 例**（+3）；aubsan testCollections 54/54 零报告。`CreateCheckedList(IList*, const InterfaceID&)` 继承`CheckedCollection` 再实现 `IList`：`Set(index)`/`Add(index)` 两处自己查，`SubList` **再包一层**（查过的集合不交出查不到的段，与「改不了的集合不能交出能改的段」同族），`AddAll(index, c)` 先全查再加。变异三组红。仍缺：`CheckedSet`/`CheckedSortedSet`/`CheckedMap`/`CheckedSortedMap`，以及整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）。
+**2026-11-02（checked 族补完：Set/SortedSet/Map/SortedMap；testCollections 54 → 58 例，见 §6.180）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3822 例**（+4）；aubsan testCollections 58/58 零报告。`CreateCheckedSet`/`CreateCheckedSortedSet`/`CreateCheckedMap`（键与值各一个类型）/`CreateCheckedSortedMap`：两半各查各的、`PutAll` 先全查再加、交出去的视图（keySet/values/各段）**都再包一层**。**一处 C++ 记档**：`ISet` 的方法与 `ICollection` 同名同签名却是**两个纯虚槽**，靠继承不能满足，`CheckedSet` 必须把整个 `ISet` 槽显式声明（编译报 abstract 就是这么来的）。**一处明知未做并写明**：`GetEntrySet` 没包，所以经 entry set 的 `SetValue` 不受检查（java 用 checked entry）。变异三组红。checked 族到此完整；剩余是整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/异常类）。

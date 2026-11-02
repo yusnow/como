@@ -23,6 +23,7 @@
 #include "como/util/CHashMap.h"
 #include "como/util/Collections.h"
 #include "como.util.IListIterator.h"
+#include "como.util.IMapEntry.h"
 #include "como.util.IRandomAccess.h"
 #include <comolog.h>
 
@@ -1520,6 +1521,429 @@ AutoPtr<IList> Collections::CreateCheckedList(
     }
 
     return new CheckedList(l, type);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::CheckedSet, CheckedCollection, ICollection, ISet);
+
+ECode Collections::CheckedSet::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* modified)
+{
+    return CheckedCollection::AddAll(c, modified);
+}
+
+ECode Collections::CheckedSet::Clear()
+{
+    return mSet->Clear();
+}
+
+ECode Collections::CheckedSet::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mSet->Contains(obj, result);
+}
+
+ECode Collections::CheckedSet::ContainsAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean& result)
+{
+    return mSet->ContainsAll(c, result);
+}
+
+ECode Collections::CheckedSet::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (obj == (IInterface*)(ISet*)this) {
+        result = true;
+        return NOERROR;
+    }
+    return mSet->Equals(obj, result);
+}
+
+ECode Collections::CheckedSet::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mSet->GetHashCode(hash);
+}
+
+ECode Collections::CheckedSet::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mSet->GetSize(size);
+}
+
+ECode Collections::CheckedSet::IsEmpty(
+    /* [out] */ Boolean& empty)
+{
+    return mSet->IsEmpty(empty);
+}
+
+ECode Collections::CheckedSet::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    return mSet->Remove(obj, modified);
+}
+
+ECode Collections::CheckedSet::RemoveAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* modified)
+{
+    return mSet->RemoveAll(c, modified);
+}
+
+ECode Collections::CheckedSet::RetainAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* modified)
+{
+    return mSet->RetainAll(c, modified);
+}
+
+ECode Collections::CheckedSet::ToArray(
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mSet->ToArray(objs);
+}
+
+ECode Collections::CheckedSet::ToArray(
+    /* [in] */ const InterfaceID& iid,
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mSet->ToArray(iid, objs);
+}
+
+ECode Collections::CheckedSet::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    FAIL_RETURN(Checked(obj));
+    return mSet->Add(obj, modified);
+}
+
+ECode Collections::CheckedSet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    return mSet->GetIterator(it);
+}
+
+AutoPtr<ISet> Collections::CreateCheckedSet(
+    /* [in] */ ISet* s,
+    /* [in] */ const InterfaceID& type)
+{
+    if (nullptr == s) {
+        return nullptr;
+    }
+
+    return new CheckedSet(s, type);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::CheckedSortedSet, CheckedSet, ISet, ISortedSet);
+
+ECode Collections::CheckedSortedSet::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    FAIL_RETURN(Checked(obj));
+    return mSS->Add(obj, modified);
+}
+
+ECode Collections::CheckedSortedSet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    return mSS->GetIterator(it);
+}
+
+ECode Collections::CheckedSortedSet::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    return mSS->Comparator(comparator);
+}
+
+ECode Collections::CheckedSortedSet::First(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    return mSS->First(element);
+}
+
+ECode Collections::CheckedSortedSet::Last(
+    /* [out] */ AutoPtr<IInterface>& element)
+{
+    return mSS->Last(element);
+}
+
+ECode Collections::CheckedSortedSet::HeadSet(
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& headset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->HeadSet(toElement, cut));
+    // A run of a checked set is checked as well.
+    headset = CreateCheckedSortedSet(cut.Get(), mType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedSortedSet::TailSet(
+    /* [in] */ IInterface* fromElement,
+    /* [out] */ AutoPtr<ISortedSet>& tailset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->TailSet(fromElement, cut));
+    tailset = CreateCheckedSortedSet(cut.Get(), mType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedSortedSet::SubSet(
+    /* [in] */ IInterface* fromElement,
+    /* [in] */ IInterface* toElement,
+    /* [out] */ AutoPtr<ISortedSet>& subset)
+{
+    AutoPtr<ISortedSet> cut;
+    FAIL_RETURN(mSS->SubSet(fromElement, toElement, cut));
+    subset = CreateCheckedSortedSet(cut.Get(), mType);
+    return NOERROR;
+}
+
+AutoPtr<ISortedSet> Collections::CreateCheckedSortedSet(
+    /* [in] */ ISortedSet* s,
+    /* [in] */ const InterfaceID& type)
+{
+    if (nullptr == s) {
+        return nullptr;
+    }
+
+    return new CheckedSortedSet(s, type);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::CheckedMap, SyncObject, IMap, ISerializable);
+
+ECode Collections::CheckedMap::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mM->GetSize(size);
+}
+
+ECode Collections::CheckedMap::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    return mM->IsEmpty(result);
+}
+
+ECode Collections::CheckedMap::ContainsKey(
+    /* [in] */ IInterface* key,
+    /* [out] */ Boolean& result)
+{
+    return mM->ContainsKey(key, result);
+}
+
+ECode Collections::CheckedMap::ContainsValue(
+    /* [in] */ IInterface* value,
+    /* [out] */ Boolean& result)
+{
+    return mM->ContainsValue(value, result);
+}
+
+ECode Collections::CheckedMap::Get(
+    /* [in] */ IInterface* key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    return mM->Get(key, value);
+}
+
+ECode Collections::CheckedMap::Put(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    // Both halves are looked at, each against its own type.
+    if ((nullptr == key) || (nullptr == key->Probe(mKeyType))) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    if ((nullptr == value) || (nullptr == value->Probe(mValueType))) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    return mM->Put(key, value, prevValue);
+}
+
+ECode Collections::CheckedMap::PutAll(
+    /* [in] */ IMap* m)
+{
+    if (nullptr == m) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // Every pair is looked at before any goes in, the way this family checks
+    // its runs: a map with one bad pair leaves this one as it was.
+    AutoPtr<ISet> entries;
+    FAIL_RETURN(m->GetEntrySet(entries));
+    AutoPtr<IIterator> it;
+    FAIL_RETURN(entries->GetIterator(it));
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        FAIL_RETURN(it->Next(one));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(one.Get());
+        if (entry == nullptr) {
+            return como::core::E_CLASS_CAST_EXCEPTION;
+        }
+        AutoPtr<IInterface> key, value;
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
+        if ((nullptr == key) || (nullptr == key->Probe(mKeyType))) {
+            return como::core::E_CLASS_CAST_EXCEPTION;
+        }
+        if ((nullptr == value) || (nullptr == value->Probe(mValueType))) {
+            return como::core::E_CLASS_CAST_EXCEPTION;
+        }
+    }
+    return mM->PutAll(m);
+}
+
+ECode Collections::CheckedMap::PutIfAbsent(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    if ((nullptr == key) || (nullptr == key->Probe(mKeyType))) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    if ((nullptr == value) || (nullptr == value->Probe(mValueType))) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    return mM->PutIfAbsent(key, value, prevValue);
+}
+
+ECode Collections::CheckedMap::Remove(
+    /* [in] */ IInterface* key,
+    /* [out] */ IInterface** prevValue)
+{
+    return mM->Remove(key, prevValue);
+}
+
+ECode Collections::CheckedMap::Clear()
+{
+    return mM->Clear();
+}
+
+ECode Collections::CheckedMap::GetKeySet(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    AutoPtr<ISet> held;
+    FAIL_RETURN(mM->GetKeySet(held));
+    // What the map hands over is checked the same way: a key set of a checked
+    // map is a checked set.
+    keys = CreateCheckedSet(held.Get(), mKeyType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedMap::GetValues(
+    /* [out] */ AutoPtr<ICollection>& values)
+{
+    AutoPtr<ICollection> held;
+    FAIL_RETURN(mM->GetValues(held));
+    values = CreateCheckedCollection(held.Get(), mValueType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedMap::GetEntrySet(
+    /* [out] */ AutoPtr<ISet>& entries)
+{
+    // Told straight in the header: what a value is set to through this set is
+    // not checked here (java checks it through a wrapped entry).
+    return mM->GetEntrySet(entries);
+}
+
+ECode Collections::CheckedMap::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (obj == (IInterface*)(IMap*)this) {
+        result = true;
+        return NOERROR;
+    }
+    return mM->Equals(obj, result);
+}
+
+ECode Collections::CheckedMap::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mM->GetHashCode(hash);
+}
+
+AutoPtr<IMap> Collections::CreateCheckedMap(
+    /* [in] */ IMap* m,
+    /* [in] */ const InterfaceID& keyType,
+    /* [in] */ const InterfaceID& valueType)
+{
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new CheckedMap(m, keyType, valueType);
+}
+
+COMO_INTERFACE_IMPL_2(Collections::CheckedSortedMap, CheckedMap, IMap, ISortedMap);
+
+ECode Collections::CheckedSortedMap::Comparator(
+    /* [out] */ AutoPtr<IComparator>& comparator)
+{
+    return mSM->Comparator(comparator);
+}
+
+ECode Collections::CheckedSortedMap::FirstKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    return mSM->FirstKey(key);
+}
+
+ECode Collections::CheckedSortedMap::LastKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    return mSM->LastKey(key);
+}
+
+ECode Collections::CheckedSortedMap::HeadMap(
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& headmap)
+{
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->HeadMap(toKey, cut));
+    // A run of a checked map is checked as well.
+    headmap = CreateCheckedSortedMap(cut.Get(), mKeyType, mValueType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedSortedMap::TailMap(
+    /* [in] */ IInterface* fromKey,
+    /* [out] */ AutoPtr<ISortedMap>& tailmap)
+{
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->TailMap(fromKey, cut));
+    tailmap = CreateCheckedSortedMap(cut.Get(), mKeyType, mValueType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedSortedMap::SubMap(
+    /* [in] */ IInterface* fromKey,
+    /* [in] */ IInterface* toKey,
+    /* [out] */ AutoPtr<ISortedMap>& submap)
+{
+    AutoPtr<ISortedMap> cut;
+    FAIL_RETURN(mSM->SubMap(fromKey, toKey, cut));
+    submap = CreateCheckedSortedMap(cut.Get(), mKeyType, mValueType);
+    return NOERROR;
+}
+
+AutoPtr<ISortedMap> Collections::CreateCheckedSortedMap(
+    /* [in] */ ISortedMap* m,
+    /* [in] */ const InterfaceID& keyType,
+    /* [in] */ const InterfaceID& valueType)
+{
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new CheckedSortedMap(m, keyType, valueType);
 }
 
 AutoPtr<ICollection> Collections::CreateCheckedCollection(
