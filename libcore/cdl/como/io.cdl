@@ -63,6 +63,7 @@ include "como/io/ICharArrayWriter.cdl"
 include "como/io/ILineNumberReader.cdl"
 include "como/io/IPushbackReader.cdl"
 include "como/io/IRandomAccessFile.cdl"
+include "como/io/ILineNumberInputStream.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1680,6 +1681,29 @@ coclass CFileReader
 
     interface IReader;
     interface ICloseable;
+}
+
+
+/**
+ * A stream over another stream that keeps count of the line endings it read,
+ * the counterpart of java.io.LineNumberInputStream.
+ */
+[
+    version(0.1.0)
+]
+coclass CLineNumberInputStream
+{
+    /**
+     * Creates a counting stream over the stream given.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the stream is not there.
+     */
+    //@CLineNumberInputStream_1#
+    Constructor(
+        [in] IInputStream* source);
+
+    interface ILineNumberInputStream;
+    interface IInputStream;
 }
 
 }

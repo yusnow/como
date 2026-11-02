@@ -5874,6 +5874,40 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.195 `LineNumberInputStream`：字节流上的行计数（2026-11-02，新目录 6 例）
+
+`io` 里 `LineNumberReader` 有、**字节侧的同一件东西没有**——`LineNumberInputStream` 一直未实现。这一批补上
+（新目录 `linenumberinputstream`，**6 例**）。
+
+**判据同样来自 JVM 探针，而它和 `LineNumberReader` 的契约不一样**——这正是为什么要量而不是照抄：
+
+| 文本 | `LineNumberInputStream`（本节） | `LineNumberReader`（§6.188） |
+|---|---|---|
+| `a\nb\nc` | **2** | **3**（EOF 补最后一行） |
+| `a\nb\nc\n` | 3 | 3 |
+| `a\r\nb` | **1**（两半算一次） | 1 |
+| `a\rb`（孤立 `\r`） | **1**（算一次） | 0（这一侧不算） |
+
+所以两条契约各自钉住、各自写明：**流**是「`\n` 算、`\r` 算、`\r\n` 的 `\n` 不再算、末尾不补」；
+**reader** 是「`\n` 算、末尾补、孤立 `\r` 不算」。**同名不同物，谁都不是照抄另一边来的。**
+
+- **`setLineNumber` 替换**：设 100 之后读一个非行尾字节仍是 100、读一个行尾变 101（探针一致）。
+- **`mark`/`reset` 带回两个状态**：计数**和**「上一个字节是不是 `\r`」（否则 `\r` 之后 reset 再读
+  `\n` 会被重复计一次）。
+- **`Skip` 读过去再丢**，所以跳过的行尾照样被数；一次读一段时逐字节过 `OnRead`。
+- **一处实现上的记档**：`FilterInputStream` 的构造是**C++ 构造**（`FilterInputStream(IInputStream*)`），
+  而 cdl 的 `Constructor` 是**后调的方法**——所以这个类给了一个无参 C++ 构造
+  （`FilterInputStream(nullptr)`），在 `Constructor` 里把 `mIn` 赋上；它也没有 `mLock`，用的是自己的
+  `std::recursive_mutex`（`Skip` 会调 `Read`，必须可重入）。
+- **`Constructor(nullptr)` 答 `E_NULL_POINTER_EXCEPTION`**：站在空流上的计数器不是计数器。
+
+**6 例**：逐字节读完答 2、以行尾结束的文本答 3；`\r\n` 算一次、孤立 `\r` 算一次；一次读一段与逐字节
+结果相同、末尾不再加；`setLineNumber` 之后接着数、`mark`/`reset` 带回计数；`Skip` 跨过行尾也被数；
+`nullptr` 被拒。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut184.py`）：`\r\n` 两半各算一次、末尾补最后一行、
+`reset` 不带回计数。还原基线全绿（6/6）。
+
 ### 6.194 全库排查：`Array<T>(n)` 造完就写、却不问成没成（2026-11-02）
 
 §6.193 修了 `RandomAccessFile` 的五处之后，按要求**把 libcore 整个查了一遍**。做法：用脚本扫
@@ -10063,3 +10097,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（RandomAccessFile：按位置读写一个文件；新目录 6 例，见 §6.190）**：release 全套 **251 二进制（+1）/ 249 passed / 0 failed / 2 skipped / 3870 例（+6）**；aubsan testRandomAccessFile 6/6 零报告。**这一批做字节层 13 问**（Read×2/ReadFully/Write×3/GetFilePointer/Seek/Length/SetLength/SkipBytes/Close + 模式 "r"/"rw"），基元类型的 18 问是 IDataInput/IDataOutput 面、留给下一批（写明）。用 **pread/pwrite** 而不动进程共享游标；位置可越过末尾（读到 -1、写到那里才撑长）；`ReadFully` 整段或不答且**失败时已读到的照样算、位置停在末尾**；`SetLength` 截断/补零；只读模式三种改法全拒。变异三组红。**三处真教训**：① **`String` 的 `==` 不是内容比较**——`mode == String("r")` 永不成立，`New` 直接答 `0x80000002`（IAE），查了半天；这一侧比字符串一律 `Equals`。② **`std::mutex` + 嵌套加锁 = 死锁**（`ReadFully`→`Read`、`SkipBytes`→`Length`），用例挂死，改 `recursive_mutex` 并注明理由。③ `[in] Array<Byte>`生成到 C++ 是 `const Array<Byte>&`。
 **2026-11-02（RandomAccessFile 的基元类型族：22 问补齐；testRandomAccessFile 6 → 10 例，见 §6.191）**：release 全套 **251 二进制 / 249 passed / 0 failed / 2 skipped / 3874 例（+4）**；aubsan testRandomAccessFile 10/10 零报告。大端序读写；`Float`/`Double` 按**字节**回放（NaN/-0.0 也原样）；`WriteChar` 只写两字节（与 java 的 char 同，写明）；**`WriteUTF` 手写**（这一侧的 `IDataOutputStream` 没有`WriteUTF`，它只在 `DataOutputStream` 类上）、**`ReadUTF` 复用**既有的 `IDataInputStream`（把长度+字节重拼成内存流交过去）；整值读不齐答 `E_EOF_EXCEPTION` 且已读到的照样算。变异三组红。**工具链记档**：给接口加方法后**测试目录的生成桩不自动重生成**——先报「没有 WriteInt」，旧二进制配新库又报看不懂的 `Close` 失败；删掉测试目录的生成文件再 make 即可。
 **2026-11-02（FileWriter/FileReader；并按指出的一处真问题把 libcore 的数组分配全查了一遍；全集 252 二进制 / 3880 例）**：release 全套 **252 二进制（+1）/ 250 passed / 0 failed / 2 skipped / 3880 例（+6）**；aubsan 七个受影响二进制**111 例全绿**（randomaccessfile 10、collections 71、filetextstreams 6、inhandreaders 8、pushbackreader 5、linenumberreader 6、chararraywriter 5）。**新增 `FileWriter`/`FileReader`**（§6.192）：按 java 的构成 —— 文件流 + 默认字符集的转码器，**没有一行自己的读写逻辑**；四个/两个构造，不收裸 `FileDescriptor`（写明）。**`Array<T>(n)` 的致命点被指出后横扫全库**（§6.193/§6.194）：全库 **330 处数组构造，其中 124 处「造完往里写、却没问成没成」**（41 个文件，`math/Logical.cpp` 19、`util/Formatter.cpp` 10 最密）。这一批修了 **`como/util` 的九处**（ArrayList/LinkedList 的 ToArray、Collections::Sort、BitSet 两处、Properties、Objects 两处、Arrays 的`ACharAsText`）+ **`RandomAccessFile` 五处**（`ReadWhole` 顺带改成「分配一次、逐段填」，不再每轮向分配器要一段）+ `IdentityHashMap`/`CharArrayWriter`/`PushbackReader`/`LineNumberReader` 各自的分配点；扩容失败时**容器保持原状**。**如实记**：这条路**没有变异可做**（要分配器真失败），靠读代码保证；**剩下 115 处**（core 14、io 13、math 26、text 13、util 21、其它 8）留作下一批，其中 `math/Logical.cpp` 与 `util/Formatter.cpp` 要逐个看上下文。
+**2026-11-02（LineNumberInputStream：字节流上的行计数；新目录 6 例，见 §6.195）**：release 全套 **253 二进制（+1）/ 251 passed / 0 failed / 2 skipped / 3886 例（+6）**；aubsan testLineNumberInputStream 6/6 零报告。**判据同样来自 JVM 探针，而它与 `LineNumberReader` 不同**：`a\nb\nc` 在这一侧答 **2**（末尾不补）、`\r` 算一次、`\r\n` 两半只算一次；而 §6.188 的 reader 对同一文本答 **3**（末尾补最后一行）、孤立 `\r` 不算。**同名不同物，两条契约各自钉住、各自写明**。`setLineNumber` 替换、`mark`/`reset` 带回「计数 + 上一个字节是不是 `\r`」两个状态（否则 `\r` 之后 reset 再读 `\n` 会重复计）。**实现记档**：`FilterInputStream` 的构造是 C++ 构造而后调的 `Constructor` 是方法，所以给了无参 C++ 构造（`FilterInputStream(nullptr)`）+ 在 `Constructor` 里赋 `mIn`；它没有 `mLock`，用自己的 `recursive_mutex`（`Skip` 会调 `Read`）。`Constructor(nullptr)` 答 NPE。变异三组红。

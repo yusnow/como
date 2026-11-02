@@ -1,0 +1,63 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+/**
+ * The contract of the stream that keeps count of the lines it read, the
+ * counterpart of java.io.LineNumberInputStream, see libcore/luni
+ * java/io/LineNumberInputStream.java. It adds to IInputStream the two members
+ * that ask and set the count.
+ *
+ * What a line ends at is measured against the JVM and told straight: a line
+ * ends at a '\n', and at a '\r' as well - but a '\n' that comes right after a
+ * '\r' is the second half of the same ending and does not count again. What
+ * stands after the last ending is not counted, even when the end of the stream
+ * is reached: "a\nb\nc" stands at two here, where the reader of the same name
+ * stands at three.
+ *
+ * @Involve interface como::io::IFilterInputStream;
+ * @Involve interface como::io::IInputStream;
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface ILineNumberInputStream
+{
+
+    /**
+     * Answers how many line endings were read so far, which begins at nothing.
+     *
+     * Always answers NOERROR.
+     */
+    GetLineNumber(
+        [out] Integer& number);
+
+    /**
+     * Says what the count is to stand at; what it is set to is where counting
+     * goes on from.
+     *
+     * Always answers NOERROR.
+     */
+    SetLineNumber(
+        [in] Integer number);
+}
+
+}  // namespace io
+}  // namespace como

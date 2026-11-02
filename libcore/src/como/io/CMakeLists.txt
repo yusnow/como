@@ -85,6 +85,7 @@ set(SOURCES
     StringWriter.cpp
     CharArrayWriter.cpp
     LineNumberReader.cpp
+    LineNumberInputStream.cpp
     PushbackReader.cpp
     RandomAccessFile.cpp
     FileReader.cpp
