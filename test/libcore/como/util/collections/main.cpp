@@ -36,6 +36,9 @@
 #include "como.util.IIterator.h"
 #include "como.util.IList.h"
 #include "como.util.CHashMap.h"
+#include "como.util.IQueue.h"
+#include "como.util.IDeque.h"
+#include "como.util.CArrayDeque.h"
 #include "como.util.IMap.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
@@ -67,6 +70,11 @@ using como::util::IID_ISet;
 using como::util::IIterator;
 using como::util::IList;
 using como::util::CHashMap;
+using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+using como::util::IQueue;
+using como::util::IID_IDeque;
+using como::util::IDeque;
+using como::util::CArrayDeque;
 using como::util::IMap;
 using como::util::IID_IMap;
 using como::util::ISet;
@@ -1105,6 +1113,91 @@ TEST(CollectionsTest, WhatIsNotThereIsNotASetOfKeys)
 {
     // What is not there cannot hold anything.
     EXPECT_TRUE(Collections::CreateSetFromMap(nullptr).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// test_asLifoQueue of harmony's CollectionsTest: a deque used as a queue, so
+// that the last one in is the first one out.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, AQueueOfADequeTakesTheLastOneInFirst)
+{
+    AutoPtr<IDeque> deque;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(IID_IDeque, (IInterface**)&deque));
+    AutoPtr<IQueue> queue = Collections::CreateAsLifoQueue(deque.Get());
+    ASSERT_TRUE(queue != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, queue->Add(BoxStr(String("a")), &changed));
+    ASSERT_EQ(NOERROR, queue->Add(BoxStr(String("b")), &changed));
+    ASSERT_EQ(NOERROR, queue->Add(BoxStr(String("c")), &changed));
+
+    // What went in last comes out first: the head is "c".
+    AutoPtr<IInterface> head;
+    ASSERT_EQ(NOERROR, queue->Peek(head));
+    ASSERT_TRUE(head != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(head)).Equals(String("c")));
+    ASSERT_EQ(NOERROR, queue->Element(head));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(head)).Equals(String("c")));
+
+    ASSERT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(head)).Equals(String("c")));
+    ASSERT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(head)).Equals(String("b")));
+    AutoPtr<IInterface> taken;
+    ASSERT_EQ(NOERROR, queue->Remove((IInterface**)&taken));
+    ASSERT_TRUE(taken != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(taken)).Equals(String("a")));
+
+    // A queue of nothing answers nothing to the questions that look, and
+    // refuses the ones that must find something (java's NoSuchElement).
+    ASSERT_EQ(NOERROR, queue->Poll(head));
+    EXPECT_TRUE(head == nullptr);
+    ASSERT_EQ(NOERROR, queue->Peek(head));
+    EXPECT_TRUE(head == nullptr);
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, queue->Element(head));
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, queue->Remove((IInterface**)&taken));
+}
+
+TEST(CollectionsTest, WhatTheQueueHoldsIsTheDeque)
+{
+    AutoPtr<IDeque> deque;
+    ASSERT_EQ(NOERROR, CArrayDeque::New(IID_IDeque, (IInterface**)&deque));
+    AutoPtr<IQueue> queue = Collections::CreateAsLifoQueue(deque.Get());
+    ASSERT_TRUE(queue != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, queue->Offer(BoxStr(String("x")), &changed));
+    ASSERT_EQ(NOERROR, queue->Offer(BoxStr(String("y")), &changed));
+
+    // The count and what is held are the deque's own.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+    ASSERT_EQ(NOERROR, ICollection::Probe(deque.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->Contains(BoxStr(String("y")), there));
+    EXPECT_TRUE(there);
+
+    // The walk goes from what comes out first to what comes out last.
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+    AutoPtr<IInterface> first;
+    ASSERT_EQ(NOERROR, it->Next(first));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(first)).Equals(String("y")));
+
+    // Emptying the view empties the deque.
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->Clear());
+    Boolean empty = false;
+    ASSERT_EQ(NOERROR, ICollection::Probe(deque.Get())->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNotAQueueEither)
+{
+    EXPECT_TRUE(Collections::CreateAsLifoQueue(nullptr).Get() == nullptr);
 }
 
 int main(int argc, char **argv)

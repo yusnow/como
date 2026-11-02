@@ -1122,6 +1122,56 @@ ECode Collections::SetFromMap::GetHashCode(
     return keys->GetHashCode(hash);
 }
 
+COMO_INTERFACE_IMPL_2(Collections::AsLifoQueue, AbstractQueue, IQueue, ICollection);
+
+ECode Collections::AsLifoQueue::Offer(
+    /* [in] */ IInterface* e,
+    /* [out] */ Boolean* changed)
+{
+    // What goes in goes in at the front: the last one in is the first one out,
+    // which is what "lifo" says.
+    return mD->OfferFirst(e, changed);
+}
+
+ECode Collections::AsLifoQueue::Poll(
+    /* [out] */ AutoPtr<IInterface>& head)
+{
+    // And what comes out comes out of the front as well.
+    return mD->PollFirst(head);
+}
+
+ECode Collections::AsLifoQueue::Peek(
+    /* [out] */ AutoPtr<IInterface>& head)
+{
+    return mD->PeekFirst(head);
+}
+
+ECode Collections::AsLifoQueue::GetSize(
+    /* [out] */ Integer& size)
+{
+    // The count is the deque's own; counting a walk would answer the same and
+    // cost the walk.
+    return ICollection::Probe(mD.Get())->GetSize(size);
+}
+
+ECode Collections::AsLifoQueue::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    // What a walk hands over is the deque's own walk, which goes from the
+    // front to the back - the order things come out in.
+    return ICollection::Probe(mD.Get())->GetIterator(it);
+}
+
+AutoPtr<IQueue> Collections::CreateAsLifoQueue(
+    /* [in] */ IDeque* d)
+{
+    if (nullptr == d) {
+        return nullptr;
+    }
+
+    return new AsLifoQueue(d);
+}
+
 AutoPtr<ISet> Collections::CreateSetFromMap(
     /* [in] */ IMap* m)
 {

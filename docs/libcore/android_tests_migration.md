@@ -5874,6 +5874,32 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.177 `Collections.AsLifoQueue`：把双端队列当后进先出的队用（2026-11-02，同目录 3 例）
+
+清单上最后一个「这一侧没有对应 API」的名字（`testCollections` 45 → **48 例**）：
+`Collections::CreateAsLifoQueue(IDeque*)` 交回一个 `IQueue`。
+
+- **六问的落点**：`Offer`→`OfferFirst`、`Poll`→`PollFirst`、`Peek`→`PeekFirst`；
+  `Add`/`Remove`/`Element` **不用自己写**——`AbstractQueue` 的三个方法本来就转调
+  `Offer`/`Poll`/`Peek`（java 的 `AbstractQueue` 亦然），所以继承下来就对了。
+- **只实现五问**：上面三问 + `GetSize`（问 deque 的 `ICollection` 面，不去数一趟）
+  + `GetIterator`（deque 自己的走法，从前到后——正是取出的次序）。
+- **是视图不是拷贝**：清空视图就清空了 deque（用例钉住）。空队上 `Element`/`Remove` 答
+  `E_NO_SUCH_ELEMENT_EXCEPTION`，`Peek`/`Poll` 答空——java 的两种问法各答各的。
+- **一处调用面的记档**：`IQueue` 只有自己的六问，`GetSize`/`Contains`/`GetIterator`/`Clear`
+  都在 `ICollection` 上（`@Involve` 进来的是**另一个接口槽**），所以用例里要用
+  `ICollection::Probe(queue)` 去问——第一版照 `queue->GetSize` 写，编译就报「IQueue 没有这个成员」。
+
+**三例**：三个元素进、`Peek`/`Element` 都答最后一个、`Poll`/`Remove` 依次答 c/b/a、空队两种问法
+各答各的；`Offer` 进的元素在 deque 里、数目一致、走法从前到后、清空两边一起空；`nullptr` 不包。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut166.py`）：进去的进到**后**头（成了普通队列）、
+出来的从**后**头出、看的看**远**端。还原基线全绿（48/48）。
+
+**清单上的「没有对应 API」到此清零**：`NewSetFromMap`（§6.176）、`AsLifoQueue`（本节）、
+包装族（§6.173/§6.174）都已落地；`CheckedXxx` 与整类缺失（`IdentityHashMap`/`WeakHashMap`/
+`EnumMap`/`EnumSet`/`Scanner`/`Timer`/`ResourceBundle`/18 个异常类）是**功能面**，另算。
+
 ### 6.176 `Collections.NewSetFromMap`：由 map 的键充当的 set（2026-11-02，同目录 3 例）
 
 §6.173/§6.174 把包装族补齐之后，清单上还剩两个「这一侧没有对应 API」的名字。这一批补第一个
@@ -9517,3 +9543,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（包装族另一半：SynchronizedSortedMap/SortedSet 与 UnmodifiableSortedSet；testCollections 38 → 42 例，见 §6.174）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3805 例**（+4）；aubsan testCollections 42/42 零报告。三个排序包装都实现：读的那一半 `AutoLock` 后转给被包住的容器，**交出去的每一段也带上同一把锁**（java 如此）；不可改的排序集合的 `Add` 拒、**交出去的段也不可改**（「改不了的集合交出能改的段」这个经典漏洞）。三处编译期教训记档：`SynchronizedSortedMap`必须写在 `SynchronizedMap` 之后、`ISortedSet` 要显式 include、`ISortedSet` 自带 `Add`/`GetIterator`两个槽（不继承 `ISet`）三个新类都要实现。一处期望值算错并改正（`TailSet("b")` 在加了 `"aa"` 后是 2不是 3）。变异三组红。
 **2026-11-02（Selector 的 Set 从副本换成活视图；testSocketChannel 41 → 42 例，见 §6.175）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3806 例**（+1）；aubsan testSocketChannel 42/42 零报告。`GetKeys`/`GetSelectedKeys` 现在答的是随选择器变化的**活视图**（`GetSize`/`IsEmpty`/`Contains` 每次现问、增删一律 UOE、walk 取开始走那一刻的），与 java 对齐；**就绪集可移除且移除即解除就绪**（java 的 dereference 语义），键本身仍站着。§6.169 里「副本」那段随之改掉。变异三组红。**这一件做完，用户清单上的四项全部落地**；`java/util` 与 `java/lang` 的其余类在这一侧**没有实现**（Enum*/Identity*/Weak*/Scanner/Timer/ResourceBundle/18 个异常类），属功能面缺失而非测试缺口。
 **2026-11-02（Collections.NewSetFromMap：由 map 的键充当的 set；testCollections 42 → 45 例，见 §6.176）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3809 例**（+3）；aubsan testCollections 45/45 零报告。`CreateSetFromMap(IMap*)` 落地：Add 就是 `Put(key, TRUE)` 并答「原本空着」、Remove 答「原本有」、Contains 问 `ContainsKey`、走一趟与 `ToArray` 走 map 的键集——「set 里有什么」和「map 的键是什么」是同一件事。放进去的值是**进程里那一个** boxed true（java 放的也是 `Boolean.TRUE` 这一个）。一处如实记：它的迭代器**可以移除**（走的是 map 键集的迭代器，java 亦然），与 §6.175 里 `Selector` 的键集不同。变异两组红。清单上「这一侧没有对应 API」的名字只剩 `AsLifoQueue`。
+**2026-11-02（Collections.AsLifoQueue：双端队列当后进先出的队用；testCollections 45 → 48 例，见 §6.177）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3812 例**（+3）；aubsan testCollections 48/48 零报告。`CreateAsLifoQueue(IDeque*)` 交回一个 `IQueue`：`Offer`→`OfferFirst`、`Poll`→`PollFirst`、`Peek`→`PeekFirst`，`Add`/`Remove`/`Element` 由 `AbstractQueue` 转调（java 亦然，只实现五问）；是视图不是拷贝。一处调用面记档：`GetSize`/`Contains`/`GetIterator`/`Clear` 在 `ICollection`槽上，用例要 `ICollection::Probe(queue)` 去问。变异三组红。**清单上「没有对应 API」到此清零**；剩下 `CheckedXxx` 与整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）属功能面。

@@ -20,6 +20,7 @@
 #include "como/core/SyncObject.h"
 #include "como/util/AbstractList.h"
 #include "como/util/AbstractMap.h"
+#include "como/util/AbstractQueue.h"
 #include "como/util/AbstractSet.h"
 #include "como.core.IComparable.h"
 #include "como.core.ISynchronize.h"
@@ -32,6 +33,8 @@
 #include "como.util.IMap.h"
 #include "como.util.IRandom.h"
 #include "como.util.IRandomAccess.h"
+#include "como.util.IDeque.h"
+#include "como.util.IQueue.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include "como.util.ISortedSet.h"
@@ -826,6 +829,42 @@ private:
      * business - java asks that the map be one that is empty and stands for a
      * set.
      */
+    /**
+     * A deque used as a queue, the counterpart of java's Collections.asLifoQueue:
+     * what is added goes in at the front and what is taken comes out of the
+     * front, so the last one in is the first one out. Pulling and pushing are
+     * the deque's own, which is why nothing is copied.
+     */
+    class AsLifoQueue
+        : public AbstractQueue
+    {
+    public:
+        AsLifoQueue(
+            /* [in] */ IDeque* d)
+            : mD(d) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Offer(
+            /* [in] */ IInterface* e,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode Poll(
+            /* [out] */ AutoPtr<IInterface>& head) override;
+
+        ECode Peek(
+            /* [out] */ AutoPtr<IInterface>& head) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+    private:
+        AutoPtr<IDeque> mD;  // Backing Deque
+    };
+
     class SetFromMap
         : public SyncObject
         , public ISet
@@ -1490,6 +1529,9 @@ public:
 
     static AutoPtr<ISet> CreateSetFromMap(
         /* [in] */ IMap* m);
+
+    static AutoPtr<IQueue> CreateAsLifoQueue(
+        /* [in] */ IDeque* d);
 
     static AutoPtr<ISet> CreateSynchronizedSet(
         /* [in] */ ISet* s,
