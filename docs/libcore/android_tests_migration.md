@@ -5857,6 +5857,50 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.171 `Arrays` 的文本与深哈希：`ToString` / `DeepToString` / `DeepHashCode`（2026-11-02，同目录 4 例）
+
+§6.170 补了 `Sort`/`CopyOfRange`，这一批补同族的另三样（`testArrays` 51 → **55 例**）：
+
+- **`ToString`**（九种元素类型）：`"[1, 2, 3]"` 的形状（方括号 + 逗号加空格）；`null` 数组写
+  `"null"`（java 如此），**空的**（`Array<T>(0)`，非 null）写 `"[]"`——两者在这一侧必须分开，
+  用例各钉一条。元素文本走 `StringUtils::ToString`（浮点因此是 java 的写法：`2.0` 不写成 `2`），
+  字符元素写自身，`String` 元素写裸文本、`null` 元素写 `null`。
+- **`DeepToString`** / **`DeepHashCode`**：形状与既有的 `DeepEquals(Array<Array<String>>)` 一致
+  ——这一侧用 `Array<Array<T>>` 表达嵌套数组，所以深问法就收这个类型。空行写 `null`，
+  深哈希用 java 的 1 + 31* 引导，空行算 0，`null` 数组答 0。
+
+**四例**：整数/空/非 null 空/字符/浮点/布尔/字符串（含 null 元素）的文本；两行加一个空行的深文本；
+深哈希与「行哈希按 java 引导算出来」的期望值逐位相同（含空行与 null 数组）；其余类型（Long/
+Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
+逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
+
+### 6.172 `StringBuilder` 的边界：每个「不是地方的地方」同一个码（2026-11-02，同目录 2 例）
+
+先把话说清：`IStringBuilder` 的 **40 个方法现有 29 例已经全部覆盖**（`Reverse`/`SetLength`/
+`Replace`/`Substring`/`LastIndexOf`/`Delete`/`EnsureCapacity` 都已在用），所以「29 对 57」
+不是漏，是**方法名粒度**的差别。这一批补的是 harmony 那些方法真正在问的东西——**边界上的回答**
+（`testStringBuilder` 29 → **31 例**）：
+
+- 一例钉住「每个不是地方的地方同一个码」：`GetCharAt`/`SetCharAt`/`DeleteCharAt`/`Insert` 的
+  起止之外、`Delete`/`Replace` 的倒序区间与越界终点、`Substring` 的负起点与倒序、`SetLength`
+  的负数——全部 `E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION`，且**一次都没改动文本**。
+- 一例钉住「空文本接受不改变任何东西的那些问法」：`Reverse`/`SetLength(0)`/`TrimToSize`/
+  `Insert(0, "")` 都不出错。
+
+**一处按真值纠正（这一批最有价值的一条）**：`Delete(0, 9)` 与 `Replace(0, 9, "x")` 在只有四个
+字符的文本上，我起初断言要**拒绝**；实现答的是**截断**（`""` 与 `"x"`）。**先跑 JVM 探针**
+（`delete(0,9)` → ok、`replace(0,9,"x")` → ok、`delete(3,1)` → SIOOBE、`insert(5)` → SIOOBE、
+`substring(2,1)` → SIOOBE）才确定：**实现是对的，我的记忆是错的**——`AbstractStringBuilder`
+对 `end > count` 是**截断**而不是抛。改用例后全绿，并把这个界线写进了用例注释。
+
+**关于码点族**（`appendCodePoint`/`codePointAt`/`codePointCount`/`offsetByCodePoints` 等 harmony
+方法）：这一侧的 `Char` 是 **`char32_t`（整码点）**，不是 java 的 UTF-16 单元——`GetCharAt`/
+`Append(Char)` **本来就是码点操作**。按 java 的名字再造一套 `CodePointAt` 只会是**换个名字的
+重复**，所以**不做**，理由写在这里。这是与 java 的一处**模型差异**，不是缺项。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut161.py`）：`GetCharAt` 收下越界位置、
+`Delete` 收下倒序区间。还原基线全绿（31/31）。
+
 ### 6.170 `Arrays` 的另一半：`Sort` 与 `CopyOfRange`（2026-11-02，同目录 6 例）
 
 `Arrays` 一直只有 `BinarySearch` 而没有 `Sort` —— 搜索的另一半不在，等于工具缺一条腿；
@@ -9369,3 +9413,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（键上的挂件、一个通道一个选择器、不等时的连接；testSocketChannel 35 → 40 例，见 §6.168）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3785 例**（+5）；aubsan testSocketChannel 40/40 零报告。`ISelectionKey` 加 attachment（失效后仍在，java 如此）；进程级「谁在看着谁」表：换一家选择器注册答 ISE（java 的 IllegalSelectorException）、同一家再注册拿到同一把键并更新 interest、取消/关闭后别人可注册；`ISocketChannel` 加 `Connect(addr, connected)`/`FinishConnect`/`IsConnectionPending`（不等时起头答 false，`SO_ERROR` 收尾），`Select` 补 `OP_CONNECT`的 `POLLOUT` 映射。**第五例是变异逼出来的**：loopback 上非阻塞连接总是 EINPROGRESS，「已连上答 true」那条分支没人走过——补一条阻塞通道的布尔式连接用例才钉住。变异三组红（第三组第一轮绿，原因即此）。
 **2026-11-02（Selector 的 Set 视图；testSocketChannel 40 → 41 例，见 §6.169）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3786 例**（+1）；aubsan testSocketChannel 41/41 零报告。`GetKeys`/`GetSelectedKeys` 用这一侧自己的 `CHashSet` 装，**契约里写明一处不同**：java 是活视图，这一侧是取那一刻的副本（取消后旧副本仍在，用例钉住）。变异两组红。至此 §6.166 记下的四处形状差异（Set 视图、attachment、非阻塞 connect、IllegalSelectorException）**全部落地**；socket/selector 族能落在已实现面上的部分已清空，再往外是 `java/util`、`java/lang/String` 的剩余面。
 **2026-11-02（Arrays 的另一半：Sort 与 CopyOfRange；testArrays 45 → 51 例，见 §6.170）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3792 例**（+6）；aubsan testArrays 51/51 零报告。`Arrays` 一直只有 `BinarySearch` 没有 `Sort`（工具缺一条腿），`CopyOfRange` 也没有——这一批补齐：七种基本类型的整数组/区间排序、对象四式（自然序/比较器，**稳定排序**，java 对相等元素的承诺）；`CopyOfRange` 八种类型（越界部分填 0/null、起点越界答AIOOBE、起点大于终点答 IAE）。两处如实记：无 `ClassCastException` 码，答 IAE；比较失败时排到一半即停并把失败原样交回。变异三组红。**一处过程教训**：这次插用例的脚本漏了断言，锚点写成 `char** argv` 而文件是 `char **argv`，于是「静默没插进去」还打印了成功——之后每次插入都要回读文件核对 TEST 计数。
+**2026-11-02（Arrays 的文本/深哈希 与 StringBuilder 的边界；testArrays 51 → 55、testStringBuilder 29 → 31，见 §6.171/§6.172）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3798 例**（+6）；aubsan testArrays 55/55、testStringBuilder 31/31 零报告。`Arrays::ToString`（九种元素类型，`null` 与「非 null 的空」分开钉）、`DeepToString`/`DeepHashCode`（与既有 `DeepEquals` 同形，用 `Array<Array<T>>`）；StringBuilder 补一条「每个不是地方的地方同一个码」与一条「空文本接受不改变任何东西的问法」。**一处按真值纠正**：`Delete(0,9)`/`Replace(0,9,"x")` 我以为该拒，JVM 探针证明 java 是**截断**——实现对、我的记忆错。**一处模型差异记档**：`Char` 是 `char32_t`（整码点），码点族在这里就是字符族，按 java 名字另造一套会是重复，故不做。变异五组红（Arrays 三组 + StringBuilder 两组）。
