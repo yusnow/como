@@ -692,6 +692,9 @@ ECode LinkedList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> result(mSize);
+    if (result.IsNull()) {
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
     Integer i = 0;
     for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         result.Set(i++, x->mItem);
@@ -707,6 +710,9 @@ ECode LinkedList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> result(mSize);
+    if (result.IsNull()) {
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
     Integer i = 0;
     for (AutoPtr<Node> x = mFirst; nullptr != x; x = x->mNext) {
         IInterface* element = x->mItem;

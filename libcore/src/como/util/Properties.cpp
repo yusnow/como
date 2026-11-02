@@ -405,6 +405,9 @@ ECode Properties::WriteComments(
     Integer current = 0;
     Integer last = 0;
     Array<Char> uu(6);
+    if (uu.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     uu[0] = U'\\';
     uu[1] = U'u';
     while (current < len) {

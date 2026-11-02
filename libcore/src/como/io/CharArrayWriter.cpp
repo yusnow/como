@@ -19,6 +19,7 @@
 
 using como::core::AutoLock;
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::E_OUT_OF_MEMORY_ERROR;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 
 namespace como {
@@ -34,6 +35,9 @@ ECode CharArrayWriter::Constructor()
     // Thirty two chars to begin with, which is the room java's own writer
     // takes as well.
     mBuf = Array<Char>(32);
+    if (mBuf.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     mCount = 0;
     return NOERROR;
 }
@@ -48,16 +52,19 @@ ECode CharArrayWriter::Constructor(
     }
     Writer::Constructor();
     mBuf = Array<Char>((initialSize == 0) ? 32 : initialSize);
+    if (mBuf.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     mCount = 0;
     return NOERROR;
 }
 
-void CharArrayWriter::EnsureRoom(
+ECode CharArrayWriter::EnsureRoom(
     /* [in] */ Integer count)
 {
     Integer room = (Integer)mBuf.GetLength();
     if (mCount + count <= room) {
-        return;
+        return NOERROR;
     }
     // What is kept is what stands, and the room is made to hold twice what is
     // asked for so that writing a char at a time does not grow it each time.
@@ -67,17 +74,21 @@ void CharArrayWriter::EnsureRoom(
         grown = grown * 2;
     }
     Array<Char> bigger(grown);
+    if (bigger.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < mCount; i++) {
         bigger[i] = mBuf[i];
     }
     mBuf = bigger;
+    return NOERROR;
 }
 
 ECode CharArrayWriter::Write(
     /* [in] */ Integer c)
 {
     AutoLock lock(mLock);
-    EnsureRoom(1);
+    FAIL_RETURN(EnsureRoom(1));
     mBuf[mCount] = (Char)c;
     mCount++;
     return NOERROR;
@@ -96,7 +107,7 @@ ECode CharArrayWriter::Write(
     if (count == 0) {
         return NOERROR;
     }
-    EnsureRoom(count);
+    FAIL_RETURN(EnsureRoom(count));
     for (Integer i = 0; i < count; i++) {
         mBuf[mCount + i] = buffer[offset + i];
     }
@@ -120,7 +131,7 @@ ECode CharArrayWriter::Write(
     if (count == 0) {
         return NOERROR;
     }
-    EnsureRoom(count);
+    FAIL_RETURN(EnsureRoom(count));
     str.GetChars(offset, offset + count, mBuf, mCount);
     mCount += count;
     return NOERROR;
@@ -134,6 +145,9 @@ ECode CharArrayWriter::ToCharArray(
     // What is handed out is a copy of its own: writing afterwards does not
     // change it, which is what java answers as well.
     Array<Char> made(mCount);
+    if (made.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < mCount; i++) {
         made[i] = mBuf[i];
     }

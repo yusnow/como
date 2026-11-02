@@ -5874,6 +5874,100 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.194 全库排查：`Array<T>(n)` 造完就写、却不问成没成（2026-11-02）
+
+§6.193 修了 `RandomAccessFile` 的五处之后，按要求**把 libcore 整个查了一遍**。做法：用脚本扫
+`libcore/src` 下所有 `.cpp`/`.h`，抓「`Array<T> name(n)`」与「`name = Array<T>(n)`」两种写法，
+再排除三类**不是问题**的：① 函数声明（行尾是 `(`）；② 长度是 `0` 的（没有人往里写）；③ 造完**直接
+交出去**的（`return x` / `*out = x`，成没成由调用方问）。剩下的就是「**造完往里写、却没问**」。
+最后看它后面 8 行里到底有没有 `x[i]` / `x.Set(` / `x.GetPayload()`。
+
+**结果：330 处构造，其中 124 处是这一类**，分布在 41 个文件：
+
+| 目录 | 处数 | 主要文件 |
+|---|---|---|
+| `como/core` | 14 | `Class.cpp` 9、`CString.cpp`、`Constructor.cpp`、`Method.cpp`、`ThreadGroup.cpp` 2 |
+| `como/io` | 13 | `ch/CFileChannel.cpp` 4、`ch/CPipe.cpp` 3、`Channels.cpp` 2、`File.cpp`、`UnixFileSystem.cpp`、`Writer.cpp`、`ch/CDatagramChannel.cpp` |
+| `como/math` | 26 | **`Logical.cpp` 19**、`BigDecimal.cpp` 2、`BigInteger.cpp` 3、`Multiplication.cpp` 2 |
+| `como/text` | 13 | `SimpleDateFormat.cpp` 3、`AttributedString.cpp` 3、其余各 1 |
+| `como/util` | 30 | **`Formatter.cpp` 10**、`Calendar.cpp` 4、`JapaneseImperialCalendar.cpp` 3、`BitSet.cpp` 2、`Objects.cpp` 2，其余各 1 |
+| 其它 | 8 | `net/CURI.cpp`、`security/SecureRandom.cpp` 2、`misc/FDBigInteger.cpp` 4、`util/` 已列 |
+
+**这一批修的是 `como/util` 里判据清楚、返回值明确的九处**（改动最小、风险最低）：
+
+- `ArrayList::ToArray` / `LinkedList::ToArray`（**两个重载都要**）→ `E_OUT_OF_MEMORY_ERROR`；
+- `Collections::Sort` 的暂存数组 → 同上（失败时**不动 list**，与它原本「要么全改、要么不改」的纪律一致）；
+- `BitSet::ToByteArray` / `BitSet::ValueOf` → 同上；
+- `Properties::WriteComments` 的 `uu(6)` → 同上；
+- `Arrays::ACharAsText`（返回 `String`）→ 造不出来就**答空文本**；
+- `Objects::Hash`（返回 `Integer`，两个重载）→ 造不出来**答 0**（哈希是尽力而为，不抛）。
+
+**验证**：`testArraylist`(34)/`testLinkedList`(65)/`testArrays`(55)/`testBitSet`(30)/
+`testCollections`(71)/`testObjects`(2)/`testProperties`(45) 共 **302 例全绿**，再加全套。
+
+**如实记下两件**：
+1. **这条路没有变异可做**——要分配器真的失败。所以它靠**读代码**保证，不靠变异；能验证的只是
+   「正常路径没被碰坏」。
+2. **剩下的 115 处尚未修**（`core` 14、`io` 13、`math` 26、`text` 13、`util` 除已修的 21、其它 8）。
+   这一批只挑「返回值明确、一行就能处理」的做；`math/Logical.cpp` 的 19 处与 `util/Formatter.cpp`
+   的 10 处要逐个看上下文（有的在 `void` 函数里，得先定「造不出来时这个函数答什么」），**下一批**。
+
+### 6.193 数组分配失败要判断（2026-11-02，一处被指出来的真问题，横扫五处）
+
+`RandomAccessFile::ReadWhole` 里有这么一行：
+
+```cpp
+Array<Byte> room(count - got);
+```
+
+**`Array<T>(n)` 的构造是会失败的**（返回一个空载荷），后面 `Read(room, …)` 与 `room[i]` 都会踩空。
+这一处由使用者指出，不是我自己发现的——**记在这里，也记下为什么值得横扫**：
+
+- **`ReadWhole` 顺带改了写法**：一次分配（`Array<Byte> room(count)`）、按 `got` 往同一块里填，
+  而不是每轮循环都向分配器要「剩下的那段」。原来的写法在**每一次**都要处理失败，改一次就只在一处。
+- **横扫到的其它四处**：`WriteWhole`、`ReadUTF`（`rest` 与 `whole` 两块）、`WriteUTF`（`made`）、
+  `IdentityHashMap::MakeRoom`（`bigger`，顺带把 `void MakeRoom()` 改成 `ECode MakeRoom()`，
+  由 `Put` 里的 `FAIL_RETURN` 接住）、`IdentityHashMap::ToArray`（`all`）、
+  `CharArrayWriter`（两个构造、`EnsureRoom` 改成答 `ECode`、`ToCharArray`）、
+  `PushbackReader` 的构造、`LineNumberReader::Skip` 的缓冲。
+- **一律答 `E_OUT_OF_MEMORY_ERROR`**（这一侧本来就有的码）。**扩容失败时容器保持原状**：
+  `MakeRoom`/`EnsureRoom` 在分配失败时直接返回，不写 `mTable`/`mBuf`，所以map/writer 站在
+  调用前的样子，而不是半新半旧。
+- **一处如实记下**：这条路**没有变异可做**——它要的是分配器真的失败，跑不出来。所以它靠**读代码**
+  与**编译期**保证，不靠变异；`testRandomAccessFile` 等六个二进制（共 105 例）复跑全绿，只说明
+  正常路径没被这次改动碰坏。
+
+**教训（写给下一批）**：这一侧 `Array<T>(n)` / `String(...)` 这类都是**可能失败的构造**，
+凡是「新造一个数组再往里写」的地方，都要么判断 `IsNull()`，要么用调用方给的缓冲。
+
+### 6.192 `FileWriter` / `FileReader`：文件上的字符流（2026-11-02，新目录 6 例）
+
+`io` 里一直有「字节流」与「字符流」两套，但**没有一个把文件直接当字符流开的入口**——`FileWriter`/
+`FileReader` 都没有实现。这一批补上（新目录 `filetextstreams`，两个 suite 共 **6 例**）。
+
+- **它们是什么**：按 java 的构成，`FileWriter` = `FileOutputStream` + 「转字符为字节」的
+  `OutputStreamWriter`，`FileReader` = `FileInputStream` + `InputStreamReader`，字符集都是**进程默认**。
+  所以实现只有构造：建流、把流交给基类构造，**没有一行自己的读写逻辑**。
+- **`FileWriter` 四个构造**：`(path)`（清空）、`(path, append)`、`(IFile*)`、`(IFile*, append)`；
+  **`FileReader` 两个**：`(path)`、`(IFile*)`。
+- **没有提供的**（写明在类注释里）：收**裸 `FileDescriptor`** 的构造。这一侧描述符站在流后面，
+  要那一条路的人直接用两个流的相应构造。
+- **`IMap` 之外的一处小坑（编译期）**：`CFile` 在 **`como/io/CFile.h`**，不在 `como.io.IFile.h` 里；
+  用例里要 `#include "como.io.CFile.h"` 才能拿 `CFile::New`。
+- **不需要新接口**：两者都没有 `IWriter`/`IReader` 之外的方法，所以 cdl 只加两个 coclass 块，
+  没有新增 `.cdl` 接口文件（这与 `PushbackReader` 那批要新接口不同）。
+
+**6 例**（写 3 + 读 3）：写进去的按默认字符集落到文件里、`Flush` 之后就已落盘；不 append 时清空、
+append 时接在后面；`IFile*` 两种构造的写与接续；读出的内容与文件一致、读到末尾答 -1；`IFile*` 构造
+的读；文件不存在答 `E_FILE_NOT_FOUND_EXCEPTION`。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut183.py` 与 `mut183c.py`）：打开写时改成 append
+（清空那一条红）、读时换成 `UTF-16`（内容乱码）、`IFile* + append` 忽略 append。还原基线全绿（6/6）。
+
+**一处过程记档**：`return InputStreamReader::Constructor(in.Get());` 在两个构造里**各出现一次**，
+按它做变异锚点时计数是 2——把前两行注释一并纳入锚点才唯一。**「计数不为 1 就不改」这条纪律**已经
+救过多次，这次救的是变异而不是用例。
+
 ### 6.191 `RandomAccessFile` 的基元类型族（2026-11-02，同目录 10 例）
 
 §6.190 说好「下一批」的那 22 问补齐：`ReadBoolean/Byte/UnsignedByte/Short/UnsignedShort/Char/Int/Long/
@@ -9968,3 +10062,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（PushbackReader：能吐回去的 reader；新目录 5 例；Filter* 无 coclass 的结论，见 §6.189）**：release 全套 **250 二进制（+1）/ 248 passed / 0 failed / 2 skipped / 3864 例（+5）**；aubsan testPushbackReader 5/5 零报告。**查清后没做的一件事**：`FilterInputStream`/`FilterOutputStream`**没有 coclass**（抽象基类，harmony 也靠子类实例化），而对应的子类 `BufferedInputStream`/`DataInputStream`/`BufferedOutputStream` **都已有测试目录**，再单独建目录既无实例化途径也是重复——临时目录已删，如实记档。**做的是 `PushbackReader`**：`IPushbackReader` + 基类 + coclass + 五处登记；吐回去的先出、**最后吐的先读**、一段保持原序、房间有限（满则 UOE、0 则 IAE）、读与跳都先走房间、**不支持 mark**、关闭后各问被拒。变异三组红。**生成签名记档**：cdl 的 `[in] Array<Char>` 生成到 C++ 是 `const Array<Char>&`。
 **2026-11-02（RandomAccessFile：按位置读写一个文件；新目录 6 例，见 §6.190）**：release 全套 **251 二进制（+1）/ 249 passed / 0 failed / 2 skipped / 3870 例（+6）**；aubsan testRandomAccessFile 6/6 零报告。**这一批做字节层 13 问**（Read×2/ReadFully/Write×3/GetFilePointer/Seek/Length/SetLength/SkipBytes/Close + 模式 "r"/"rw"），基元类型的 18 问是 IDataInput/IDataOutput 面、留给下一批（写明）。用 **pread/pwrite** 而不动进程共享游标；位置可越过末尾（读到 -1、写到那里才撑长）；`ReadFully` 整段或不答且**失败时已读到的照样算、位置停在末尾**；`SetLength` 截断/补零；只读模式三种改法全拒。变异三组红。**三处真教训**：① **`String` 的 `==` 不是内容比较**——`mode == String("r")` 永不成立，`New` 直接答 `0x80000002`（IAE），查了半天；这一侧比字符串一律 `Equals`。② **`std::mutex` + 嵌套加锁 = 死锁**（`ReadFully`→`Read`、`SkipBytes`→`Length`），用例挂死，改 `recursive_mutex` 并注明理由。③ `[in] Array<Byte>`生成到 C++ 是 `const Array<Byte>&`。
 **2026-11-02（RandomAccessFile 的基元类型族：22 问补齐；testRandomAccessFile 6 → 10 例，见 §6.191）**：release 全套 **251 二进制 / 249 passed / 0 failed / 2 skipped / 3874 例（+4）**；aubsan testRandomAccessFile 10/10 零报告。大端序读写；`Float`/`Double` 按**字节**回放（NaN/-0.0 也原样）；`WriteChar` 只写两字节（与 java 的 char 同，写明）；**`WriteUTF` 手写**（这一侧的 `IDataOutputStream` 没有`WriteUTF`，它只在 `DataOutputStream` 类上）、**`ReadUTF` 复用**既有的 `IDataInputStream`（把长度+字节重拼成内存流交过去）；整值读不齐答 `E_EOF_EXCEPTION` 且已读到的照样算。变异三组红。**工具链记档**：给接口加方法后**测试目录的生成桩不自动重生成**——先报「没有 WriteInt」，旧二进制配新库又报看不懂的 `Close` 失败；删掉测试目录的生成文件再 make 即可。
+**2026-11-02（FileWriter/FileReader；并按指出的一处真问题把 libcore 的数组分配全查了一遍；全集 252 二进制 / 3880 例）**：release 全套 **252 二进制（+1）/ 250 passed / 0 failed / 2 skipped / 3880 例（+6）**；aubsan 七个受影响二进制**111 例全绿**（randomaccessfile 10、collections 71、filetextstreams 6、inhandreaders 8、pushbackreader 5、linenumberreader 6、chararraywriter 5）。**新增 `FileWriter`/`FileReader`**（§6.192）：按 java 的构成 —— 文件流 + 默认字符集的转码器，**没有一行自己的读写逻辑**；四个/两个构造，不收裸 `FileDescriptor`（写明）。**`Array<T>(n)` 的致命点被指出后横扫全库**（§6.193/§6.194）：全库 **330 处数组构造，其中 124 处「造完往里写、却没问成没成」**（41 个文件，`math/Logical.cpp` 19、`util/Formatter.cpp` 10 最密）。这一批修了 **`como/util` 的九处**（ArrayList/LinkedList 的 ToArray、Collections::Sort、BitSet 两处、Properties、Objects 两处、Arrays 的`ACharAsText`）+ **`RandomAccessFile` 五处**（`ReadWhole` 顺带改成「分配一次、逐段填」，不再每轮向分配器要一段）+ `IdentityHashMap`/`CharArrayWriter`/`PushbackReader`/`LineNumberReader` 各自的分配点；扩容失败时**容器保持原状**。**如实记**：这条路**没有变异可做**（要分配器真失败），靠读代码保证；**剩下 115 处**（core 14、io 13、math 26、text 13、util 21、其它 8）留作下一批，其中 `math/Logical.cpp` 与 `util/Formatter.cpp` 要逐个看上下文。

@@ -220,6 +220,11 @@ String ACharAsText(
     /* [in] */ Char c)
 {
     Array<Char> one(1);
+    if (one.IsNull()) {
+        // What cannot be made is answered as nothing rather than taken as if
+        // it stood there.
+        return String("");
+    }
     one[0] = c;
     return String(one);
 }

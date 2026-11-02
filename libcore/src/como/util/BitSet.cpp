@@ -679,6 +679,9 @@ ECode BitSet::ToByteArray(
         len++;
     }
     Array<Byte> result(len);
+    if (result.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     // Write out the words, in little endian order
     Integer index = 0;
@@ -799,6 +802,9 @@ ECode BitSet::ValueOf(
     BitSet* result = (BitSet*)(IBitSet*)bs;
 
     Array<Long> words(n);
+    if (words.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < n; i++) {
         words.Set(i, longs[i]);
     }

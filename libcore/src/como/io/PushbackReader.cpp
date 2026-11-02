@@ -19,6 +19,7 @@
 
 using como::core::AutoLock;
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::E_OUT_OF_MEMORY_ERROR;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::E_IO_EXCEPTION;
@@ -49,6 +50,9 @@ ECode PushbackReader::Constructor(
     Reader::Constructor();
     mIn = source;
     mBuf = Array<Char>(size);
+    if (mBuf.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     mPos = size;
     return NOERROR;
 }

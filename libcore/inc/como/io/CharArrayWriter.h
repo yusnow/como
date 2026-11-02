@@ -77,7 +77,7 @@ public:
 
 private:
     /** Makes room for the chars that are about to be written. */
-    void EnsureRoom(
+    ECode EnsureRoom(
         /* [in] */ Integer count);
 
     /** The chars written so far, of which mCount stand. */

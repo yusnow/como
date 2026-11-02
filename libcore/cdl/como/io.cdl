@@ -1609,5 +1609,78 @@ coclass CRandomAccessFile
     interface ICloseable;
 }
 
+
+/**
+ * A writer over a file, the chars being turned into bytes by the default
+ * charset of the process, the counterpart of java.io.FileWriter.
+ */
+[
+    version(0.1.0)
+]
+coclass CFileWriter
+{
+    /**
+     * Creates a writer over the file at the path given, cutting away what
+     * stands in it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the path is not there, and
+     * E_IO_EXCEPTION when the file cannot be opened.
+     */
+    //@CFileWriter_1#
+    Constructor(
+        [in] String fileName);
+
+    /**
+     * Creates a writer over the file at the path given; what stands in it is
+     * kept and what is written goes after it when append is true.
+     */
+    //@CFileWriter_2#
+    Constructor(
+        [in] String fileName,
+        [in] Boolean append);
+
+    /** Creates a writer over the file given, cutting away what stands in it. */
+    //@CFileWriter_3#
+    Constructor(
+        [in] IFile* file);
+
+    /** Creates a writer over the file given, appending when append is true. */
+    //@CFileWriter_4#
+    Constructor(
+        [in] IFile* file,
+        [in] Boolean append);
+
+    interface IWriter;
+    interface ICloseable;
+}
+
+/**
+ * A reader over a file, the bytes being turned into chars by the default
+ * charset of the process, the counterpart of java.io.FileReader.
+ */
+[
+    version(0.1.0)
+]
+coclass CFileReader
+{
+    /**
+     * Creates a reader over the file at the path given.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the path is not there, and
+     * E_IO_EXCEPTION when the file cannot be opened.
+     */
+    //@CFileReader_1#
+    Constructor(
+        [in] String fileName);
+
+    /** Creates a reader over the file given. */
+    //@CFileReader_2#
+    Constructor(
+        [in] IFile* file);
+
+    interface IReader;
+    interface ICloseable;
+}
+
 }
 }

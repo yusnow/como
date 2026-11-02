@@ -87,6 +87,8 @@ set(SOURCES
     LineNumberReader.cpp
     PushbackReader.cpp
     RandomAccessFile.cpp
+    FileReader.cpp
+    FileWriter.cpp
     SequenceInputStream.cpp
     UnixFileSystem.cpp
     Writer.cpp

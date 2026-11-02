@@ -32,6 +32,7 @@
 #include <unistd.h>
 
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::E_OUT_OF_MEMORY_ERROR;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
@@ -302,11 +303,20 @@ ECode RandomAccessFile::ReadWhole(
     /* [in] */ Byte* out,
     /* [in] */ Integer count)
 {
+    if (count <= 0) {
+        return NOERROR;
+    }
+    // The room is made once and filled as the run comes in: making it inside
+    // the loop would ask the allocator for the rest of the run at every turn,
+    // and each of those asks may itself come back with nothing.
+    Array<Byte> room(count);
+    if (room.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer got = 0;
     while (got < count) {
-        Array<Byte> room(count - got);
         Integer one = 0;
-        ECode ec = Read(room, 0, count - got, one);
+        ECode ec = Read(room, got, count - got, one);
         if (FAILED(ec)) {
             return ec;
         }
@@ -315,10 +325,10 @@ ECode RandomAccessFile::ReadWhole(
             // first is its own answer.
             return E_EOF_EXCEPTION;
         }
-        for (Integer i = 0; i < one; i++) {
-            out[got + i] = room[i];
-        }
         got += one;
+    }
+    for (Integer i = 0; i < count; i++) {
+        out[i] = room[i];
     }
     return NOERROR;
 }
@@ -328,6 +338,9 @@ ECode RandomAccessFile::WriteWhole(
     /* [in] */ Integer count)
 {
     Array<Byte> room(count);
+    if (room.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < count; i++) {
         room[i] = buffer[i];
     }
@@ -444,8 +457,14 @@ ECode RandomAccessFile::ReadUTF(
     Integer taken = 0;
     FAIL_RETURN(ReadUnsignedShort(taken));
     Array<Byte> rest(taken);
+    if (rest.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     FAIL_RETURN(ReadWhole(rest.GetPayload(), taken));
     Array<Byte> whole(taken + 2);
+    if (whole.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     whole[0] = (Byte)((taken >> 8) & 0xFF);
     whole[1] = (Byte)(taken & 0xFF);
     for (Integer i = 0; i < taken; i++) {
@@ -569,6 +588,9 @@ ECode RandomAccessFile::WriteUTF(
         }
     }
     Array<Byte> made(count + 2);
+    if (made.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     made[0] = (Byte)((count >> 8) & 0xFF);
     made[1] = (Byte)(count & 0xFF);
     Integer at = 2;

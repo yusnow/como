@@ -207,6 +207,9 @@ ECode Collections::Sort(
      * by the first write and keeps everything it held.
      */
     Array<IInterface*> all(size);
+    if (all.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0;  i < size;  i++) {
         AutoPtr<IInterface> one;
         FAIL_RETURN(list->Get(i, one));

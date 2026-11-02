@@ -93,6 +93,9 @@ Integer Objects::Hash(
     /* [in] */ IInterface* value)
 {
     Array<IInterface*> values(1);
+    if (values.IsNull()) {
+        return 0;
+    }
     values.Set(0, value);
     return Arrays::GetHashCode(values);
 }
@@ -102,6 +105,9 @@ Integer Objects::Hash(
     /* [in] */ IInterface* b)
 {
     Array<IInterface*> values(2);
+    if (values.IsNull()) {
+        return 0;
+    }
     values.Set(0, a);
     values.Set(1, b);
     return Arrays::GetHashCode(values);

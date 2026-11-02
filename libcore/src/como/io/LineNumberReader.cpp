@@ -16,6 +16,8 @@
 
 #include "como/io/LineNumberReader.h"
 
+using como::E_OUT_OF_MEMORY_ERROR;
+
 namespace como {
 namespace io {
 
@@ -153,6 +155,9 @@ ECode LineNumberReader::Skip(
     // counted the way they are counted when it is read - which is what java
     // does with its own skip.
     Array<Char> room(512);
+    if (room.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Long left = count;
     while (left > 0) {
         Integer wanted = (left < 512) ? (Integer)left : 512;

@@ -247,7 +247,7 @@ public:
 private:
     /** Makes room for one more pair, which is what java does at two thirds
      * full. */
-    void MakeRoom();
+    ECode MakeRoom();
 
     /** The table: keys at even places, their values at the odd one after. */
     Array<IInterface*> mTable;

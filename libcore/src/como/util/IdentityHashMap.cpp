@@ -22,6 +22,8 @@
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
 
+using como::E_OUT_OF_MEMORY_ERROR;
+
 namespace como {
 namespace util {
 
@@ -386,6 +388,9 @@ ECode IdentityHashMap::AnEntrySet::ToArray(
     Integer size = 0;
     FAIL_RETURN(GetSize(size));
     Array<IInterface*> all(size);
+    if (all.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     AutoPtr<IIterator> it;
     FAIL_RETURN(GetIterator(it));
     Integer at = 0;
@@ -489,14 +494,19 @@ Integer IdentityHashMap::PlaceCount()
     return mTable.GetLength();
 }
 
-void IdentityHashMap::MakeRoom()
+ECode IdentityHashMap::MakeRoom()
 {
     Integer places = mTable.GetLength();
     // Two thirds full is when java makes room as well.
     if (mCount * 3 < places) {
-        return;
+        return NOERROR;
     }
     Array<IInterface*> bigger(places * 2);
+    if (bigger.IsNull()) {
+        // What cannot be made room for is not written into: the map stands as
+        // it was and says why.
+        return E_OUT_OF_MEMORY_ERROR;
+    }
     Integer mask = places * 2 - 2;
     for (Integer i = 0; i < places; i += 2) {
         IInterface* key = mTable[i];
@@ -514,6 +524,7 @@ void IdentityHashMap::MakeRoom()
     // counted payload, and copying it would leave two arrays letting go of
     // the same places.
     mTable = std::move(bigger);
+    return NOERROR;
 }
 
 ECode IdentityHashMap::GetSize(
@@ -577,7 +588,7 @@ ECode IdentityHashMap::Put(
         SetValueAt(place, value, prevValue);
         return NOERROR;
     }
-    MakeRoom();
+    FAIL_RETURN(MakeRoom());
     Integer places = mTable.GetLength();
     Integer mask = places - 2;
     Integer at = (HashOf(key) & mask) & ~1;

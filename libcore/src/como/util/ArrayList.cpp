@@ -262,6 +262,9 @@ ECode ArrayList::ToArray(
     VALIDATE_NOT_NULL(objs);
 
     Array<IInterface*> newArray(mSize);
+    if (newArray.IsNull()) {
+        return como::E_OUT_OF_MEMORY_ERROR;
+    }
     for (Integer i = 0; i < mSize; i++) {
         IInterface* element = mElementData[i];
         if (nullptr == element) {
