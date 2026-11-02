@@ -48,6 +48,7 @@
 #include <vector>
 
 using namespace como;
+using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
 using como::core::CoreUtils;
 using como::util::AbstractSet;
 using como::core::E_CLASS_CAST_EXCEPTION;
@@ -1673,6 +1674,43 @@ TEST(CollectionsTest, ThePairsAreWalkedAndTheMapComparesByThem)
     ASSERT_EQ(NOERROR, third->Put(otherKeyA.Get(), otherValue1.Get()));
     ASSERT_EQ(NOERROR, asMap->Equals((IInterface*)(IMap*)third.Get(), same));
     EXPECT_FALSE(same);
+}
+
+TEST(CollectionsTest, ACollectionThatCannotBeChangedIsAskedAboutIt)
+{
+    AutoPtr<IList> behind;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&behind));
+    Boolean added = false;
+    ASSERT_EQ(NOERROR, ICollection::Probe(behind.Get())->Add(BoxStr(String("a")), &added));
+    ASSERT_EQ(NOERROR, ICollection::Probe(behind.Get())->Add(BoxStr(String("b")), &added));
+
+    AutoPtr<ICollection> fixed = Collections::CreateUnmodifiableCollection(
+            ICollection::Probe(behind.Get()));
+    ASSERT_TRUE(fixed != nullptr);
+
+    // What is asked of it is asked of the collection.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, fixed->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, fixed->Contains(BoxStr(String("a")), there));
+    EXPECT_TRUE(there);
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, fixed->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+
+    // What would change it is refused, and the collection under it stands as
+    // it was.
+    Boolean changed = true;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, fixed->Add(BoxStr(String("c")), &changed));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, fixed->Remove(BoxStr(String("a")), &changed));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, fixed->Clear());
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, fixed->RetainAll(nullptr, &changed));
+    ASSERT_EQ(NOERROR, ICollection::Probe(behind.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // What is not there is not wrapped.
+    EXPECT_TRUE(Collections::CreateUnmodifiableCollection(nullptr).Get() == nullptr);
 }
 
 int main(int argc, char **argv)

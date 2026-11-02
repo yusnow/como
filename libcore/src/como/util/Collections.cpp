@@ -749,6 +749,17 @@ AutoPtr<ISet> Collections::CreateUnmodifiableSet(
     return new UnmodifiableSet(set);
 }
 
+AutoPtr<ICollection> Collections::CreateUnmodifiableCollection(
+    /* [in] */ ICollection* c)
+{
+    // A collection that is not there is not one to wrap.
+    if (nullptr == c) {
+        return nullptr;
+    }
+
+    return new UnmodifiableCollection(c);
+}
+
 AutoPtr<IList> Collections::CreateUnmodifiableList(
     /* [in] */ IList* list)
 {

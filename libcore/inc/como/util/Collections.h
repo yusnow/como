@@ -1949,6 +1949,14 @@ public:
     static AutoPtr<ISet> CreateUnmodifiableSet(
         /* [in] */ ISet* set);
 
+    /**
+     * A view of a collection that cannot be changed, the counterpart of java's
+     * unmodifiableCollection: what is asked of it is asked of the collection,
+     * and what would change it is refused.
+     */
+    static AutoPtr<ICollection> CreateUnmodifiableCollection(
+        /* [in] */ ICollection* c);
+
     static AutoPtr<IList> CreateUnmodifiableList(
         /* [in] */ IList* list);
 

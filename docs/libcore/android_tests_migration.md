@@ -9013,6 +9013,24 @@ Android 的两三条，而 Android 里大量方法这一边没有对应 API。�
       另有 3 个 mock 类与 `MapModeTest` 是夹具，不是用例。
 
 
+### 7.19 整类缺失的清单：按依赖排，以及各自的阻断（2026-11-02）
+
+`java/util` 与 `java/lang` 剩下的都是**这一侧没有实现**的类，不是漏测。逐个探过地基，按「能不能
+现在就做」排序：
+
+| 类 | 状态 | 阻断/地基 |
+|---|---|---|
+| `Timer` / `TimerTask` | **可做**（建议下一批） | 地基齐：`como/core/Thread.h`、`CPriorityQueue`；要做的是调度循环与时序用例 |
+| `Scanner` | 可做但工作量大 | `IReader`、`como/util/regex` 都在；java 8 的方法面很宽，需一轮完整投入 |
+| `ResourceBundle` 族 | 需先设计 | `IProperties` 有，但 `getBundle` 的**类加载 + locale 回退链**要一并定 |
+| `WeakHashMap` | **被阻断** | 这一侧**没有 `java.lang.ref` 子系统**（`Reference`/`ReferenceQueue`/`WeakReference`）；先建引用栈，属独立组件 |
+| `EnumMap` / `EnumSet` | **被阻断** | 这一侧**没有 `java.lang.Enum`**（`IEnum` 是 `IDictionary` 的遗留，不是 java 枚举）；要靠反射取枚举常量 |
+| 18 个异常类 | **模型差异，不做** | 这一侧用 `ECode` 表达失败（`Exceptions.cdl` 里是一组常量），不建异常对象；迁过来只会是空壳 |
+
+**结论**：`Timer` 是唯一「地基齐、可一轮做完」的一个；`Scanner` 与 `ResourceBundle` 需各占一轮；
+`WeakHashMap` 与 `EnumMap`/`EnumSet` 取决于是否要先建引用栈与枚举——**这是项目层面的取舍，不是
+测试迁移的缺口**。
+
 ## 8. 发现但尚未修改的（需项目层面决定）
 
 0-1. ~~**`SecureRandom` 在这个树里根本构造不出来**~~ —— **2026-11-01 已补上 supplier 层**
@@ -9645,3 +9663,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（CheckedList：list 自己的两个入口也要查；testCollections 51 → 54 例，见 §6.179）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3818 例**（+3）；aubsan testCollections 54/54 零报告。`CreateCheckedList(IList*, const InterfaceID&)` 继承`CheckedCollection` 再实现 `IList`：`Set(index)`/`Add(index)` 两处自己查，`SubList` **再包一层**（查过的集合不交出查不到的段，与「改不了的集合不能交出能改的段」同族），`AddAll(index, c)` 先全查再加。变异三组红。仍缺：`CheckedSet`/`CheckedSortedSet`/`CheckedMap`/`CheckedSortedMap`，以及整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）。
 **2026-11-02（checked 族补完：Set/SortedSet/Map/SortedMap；testCollections 54 → 58 例，见 §6.180）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3822 例**（+4）；aubsan testCollections 58/58 零报告。`CreateCheckedSet`/`CreateCheckedSortedSet`/`CreateCheckedMap`（键与值各一个类型）/`CreateCheckedSortedMap`：两半各查各的、`PutAll` 先全查再加、交出去的视图（keySet/values/各段）**都再包一层**。**一处 C++ 记档**：`ISet` 的方法与 `ICollection` 同名同签名却是**两个纯虚槽**，靠继承不能满足，`CheckedSet` 必须把整个 `ISet` 槽显式声明（编译报 abstract 就是这么来的）。**一处明知未做并写明**：`GetEntrySet` 没包，所以经 entry set 的 `SetValue` 不受检查（java 用 checked entry）。变异三组红。checked 族到此完整；剩余是整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/异常类）。
 **2026-11-02（IdentityHashMap：按身份匹配的 map；testCollections 58 → 61 例，见 §6.181）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3825 例**（+3）；aubsan testCollections 61/61 零报告。`AbstractMap` 之上自写扁平开放寻址表（键偶数位、值奇数位、删除后收拢探链、2/3 扩容、允许 null 键），入口集与迭代器自带（`keySet`/`values` 由 `AbstractMap` 派生）。语义：相等但不同对象的键是两对、值也按身份比、`Equals` 按同一批对象判。**三个真 bug 记档**：① `mTable = bigger` 是双重释放（`Array` 拷贝赋值共享载荷）→ 改 `std::move`；② `IInterface**` 出参必须 `REFCOUNT_ADD`（`HashMap::Remove` 有这一行，我漏了，aubsan 报 heap-use-after-free）；③ `AnEntry` 里误写 `KeyAt(0)`（编译期抓到）。变异三组红。**老坑第六次**：一批 release 的 `make` 没带`RPC_OVER_ZeroMQ_SUPPORT_Enable`/`COMO_WITH_STRESS_TEST`，cmake 重配摘掉 ZeroMQ，10 个二进制假红；带环境重编 comort 后全绿。剩余整类缺失：WeakHashMap/EnumMap/EnumSet/Scanner/Timer/ResourceBundle/异常类。
+**2026-11-02（补上缺的 unmodifiableCollection 工厂；§7.19 整理缺失类依赖清单；testCollections 61 → 62 例）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3826 例**（+1）；aubsan testCollections 62/62 零报告。`UnmodifiableCollection` 一直是**私有基类、没有工厂**——java 的`Collections.unmodifiableCollection` 确实缺，这一批补上（读的问法转给被包的集合、改的一律 UOE、被包的集合不被改动），变异一组红。**§7.19**：把剩下的「整类缺失」按依赖与阻断排成清单——`Timer` 地基齐（`Thread`+`CPriorityQueue`）建议下一批；`Scanner`/`ResourceBundle` 各需一轮；`WeakHashMap` 被「没有 java.lang.ref」阻断、`EnumMap`/`EnumSet` 被「没有 java.lang.Enum」阻断；18 个异常类记为**模型差异**（这一侧用 `ECode`），不做。
