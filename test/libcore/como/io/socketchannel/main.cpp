@@ -38,6 +38,7 @@
 #include "como.io.IByteBuffer.h"
 #include "como.io.channels.IDatagramChannel.h"
 #include "como.io.CSelector.h"
+#include "como.util.ISet.h"
 #include "como.io.channels.ISelector.h"
 #include "como.io.channels.ISelectionKey.h"
 #include "como.io.channels.ISelectableChannel.h"
@@ -68,6 +69,7 @@ using como::io::channels::IID_ISocketChannel;
 using como::io::CServerSocketChannel;
 using como::io::CSelector;
 using como::io::channels::ISelector;
+using como::util::ISet;
 using como::io::channels::IID_ISelector;
 using como::io::channels::ISelectionKey;
 using como::io::channels::ISelectableChannel;
@@ -84,6 +86,7 @@ using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
 using como::io::CSelector;
 using como::io::channels::ISelector;
+using como::util::ISet;
 using como::io::channels::IID_ISelector;
 using como::io::channels::ISelectionKey;
 using como::io::channels::ISelectableChannel;
@@ -1933,6 +1936,59 @@ TEST(SocketChannelTest, AMadeConnectionSaysSo)
     ASSERT_LE(0, peer);
     ASSERT_EQ(NOERROR, channel->Close());
     close(peer);
+}
+
+TEST(SelectorTest, WhatTheSelectorAnswersAsASet)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+
+    // What the selector holds, as a set.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, selector->GetKeys(keys));
+    ASSERT_TRUE(keys != nullptr);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(1, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, keys->Contains((IInterface*)key.Get(), there));
+    EXPECT_TRUE(there);
+
+    // Nothing found ready yet.
+    AutoPtr<ISet> chosen;
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeys(chosen));
+    ASSERT_TRUE(chosen != nullptr);
+    ASSERT_EQ(NOERROR, chosen->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // What the look finds is what the selected set holds.
+    ASSERT_EQ(3, (int)write(pair.mPeer, "abc", 3));
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(2000, ready));
+    EXPECT_EQ(1, ready);
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeys(chosen));
+    ASSERT_EQ(NOERROR, chosen->GetSize(size));
+    EXPECT_EQ(1, size);
+    ASSERT_EQ(NOERROR, chosen->Contains((IInterface*)key.Get(), there));
+    EXPECT_TRUE(there);
+
+    // A copy, as the contract says: cancelling the key leaves the set taken
+    // before as it was, and a set taken now no longer holds it.
+    ASSERT_EQ(NOERROR, key->Cancel());
+    ASSERT_EQ(NOERROR, chosen->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<ISet> after;
+    ASSERT_EQ(NOERROR, selector->GetKeys(after));
+    ASSERT_EQ(NOERROR, after->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    ASSERT_EQ(NOERROR, selector->Close());
 }
 
 int main(int argc, char** argv)

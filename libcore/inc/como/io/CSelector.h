@@ -20,6 +20,7 @@
 #include <vector>
 #include "como/core/SyncObject.h"
 #include "como.io.channels.ISelector.h"
+#include "como.util.ISet.h"
 #include "como.io.channels.ISelectionKey.h"
 #include "como.io.IFileDescriptor.h"
 #include "como/io/SelectionKeyImpl.h"
@@ -33,6 +34,7 @@ using como::io::channels::ISelectableChannel;
 using como::io::channels::ISelectionKey;
 using como::io::channels::ISelector;
 using como::io::channels::IID_ISelector;
+using como::util::ISet;
 
 /**
  * What watches many channels and answers which are ready, the counterpart of
@@ -60,6 +62,12 @@ public:
     ECode Select(
         /* [in] */ Long timeoutMillis,
         /* [out] */ Integer& ready) override;
+
+    ECode GetKeys(
+        /* [out] */ AutoPtr<ISet>& keys) override;
+
+    ECode GetSelectedKeys(
+        /* [out] */ AutoPtr<ISet>& keys) override;
 
     ECode GetKeyCount(
         /* [out] */ Integer& count) override;

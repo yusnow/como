@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/io/CSelector.h"
+#include "como/util/CHashSet.h"
 #include "jing/system/CStructPollfd.h"
 #include "como/io/CFileDescriptor.h"
 #include "como.io.IFileDescriptor.h"
@@ -30,6 +31,9 @@ using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CFileDescriptor;
+using como::util::CHashSet;
+using como::util::ISet;
+using como::util::IID_ISet;
 using como::io::channels::IID_ISelectionKey;
 using jing::system::CStructPollfd;
 using jing::system::IID_IStructPollfd;
@@ -410,6 +414,53 @@ ECode Selector::Select(
             ready++;
         }
     }
+    return NOERROR;
+}
+
+ECode Selector::GetKeys(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    keys = nullptr;
+    FAIL_RETURN(CheckOpen());
+    AutoPtr<ISet> made;
+    ECode ec = CHashSet::New(IID_ISet, (IInterface**)&made);
+    if (FAILED(ec)) {
+        return E_IO_EXCEPTION;
+    }
+    // What is answered is a copy, told straight in the contract: java's keys()
+    // is the live set, and a copy is the honest shape until this tree has one
+    // to hand out that changes under the caller.
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        if (mKeys[i]->Watches()) {
+            Boolean changed = false;
+            FAIL_RETURN(made->Add((IInterface*)(ISelectionKey*)mKeys[i].Get(), &changed));
+        }
+    }
+    keys = made;
+    return NOERROR;
+}
+
+ECode Selector::GetSelectedKeys(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    keys = nullptr;
+    FAIL_RETURN(CheckOpen());
+    AutoPtr<ISet> made;
+    ECode ec = CHashSet::New(IID_ISet, (IInterface**)&made);
+    if (FAILED(ec)) {
+        return E_IO_EXCEPTION;
+    }
+    for (size_t i = 0; i < mKeys.size(); i++) {
+        Integer found = 0;
+        if (mKeys[i]->Watches()) {
+            mKeys[i]->GetReadyOps(found);
+        }
+        if (0 != found) {
+            Boolean changed = false;
+            FAIL_RETURN(made->Add((IInterface*)(ISelectionKey*)mKeys[i].Get(), &changed));
+        }
+    }
+    keys = made;
     return NOERROR;
 }
 

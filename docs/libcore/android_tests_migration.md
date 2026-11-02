@@ -5857,6 +5857,25 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.169 `Selector` 的 Set 视图（2026-11-02，同目录 1 例）
+
+§6.166 把「java 答 Set、这一侧按位置答」写成了差异，这一批把 Set 补上（cdl 0.3.0）：
+`GetKeys(ISet&&)` 与 `GetSelectedKeys(ISet&&)`，用这一棵树自己的 `CHashSet` 装。
+
+- **如实记下的一处不同**：java 的 `keys()`/`selectedKeys()` 是**活视图**（键取消、就绪集变化，
+  手里的 Set 跟着变）；这一侧答的是**取那一刻的副本**。契约里写死了这句话，用例也钉住它：
+  取消一个键之后，**之前取的那个 Set 里它仍然在**（副本），再取一次才没有它。
+- 这样定不是偷懒：做一个随选择器变化的活 Set，要一个自己会变的自有集合（`ISet` 的实现里挂着
+  选择器的回调），那是另一个组件的活；先给一个语义确定、调用方不会被背后改动惊到的副本，
+  比给一个「看起来像活视图」的假象更诚实。
+
+**一例**（`testSocketChannel` 40 → **41 例**）：注册后 `GetKeys` 里有一把键、`Contains` 为真；
+看之前 `GetSelectedKeys` 为空；对方写三个字节、`Select` 之后 `GetSelectedKeys` 里正是那把键；
+取消之后**旧副本仍有一把**、新副本为零。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut158.py`）：每把键都答成「已就绪」、
+失效的键仍算被持有。还原基线全绿（41/41）。
+
 ### 6.168 键上的挂件、一个通道一个选择器、不等时的连接（2026-11-02，同目录 4 例）
 
 §6.166/§6.167 之后剩下的三处形状差异，这一批补齐：
@@ -9322,3 +9341,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（多路复用第二、三层：Selector/SelectionKey 与 Wakeup；testSocketChannel 30 → 35 例，见 §6.166/§6.167）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3780 例**（+5）；aubsan testSocketChannel 35/35 零报告。`ISelectionKey`（interest/ready/valid/cancel）与 `ISelector`（Register/Select(poll)/按位置取键与就绪集/Close）落地，`ISelectableChannel` 加 `GetFileDescriptor`（java 的 SelChImpl.getFD 同法）；`Wakeup` 用一对非阻塞描述符作门、每次看前把门排空。**一处按真值纠正**：`Cancel` 只失效、不清 interest（java 如此）——第一版清零，导致「取消后仍被监视」的变异抓不到；改回后红。变异五组红（阻塞通道可注册、取消仍监视、就绪集不填、唤醒不写（挂死）、门不排空）。**行尾**：本批触及的文件统一为 UNIX 的 LF（按用户要求）。
 **2026-11-02（行尾统一为 LF：36 个文件，纯机械）**：按「源码行统一用 UNIX 行尾」的要求，把本次会话里逐字写出的 36 个 CRLF 文件统一成 LF（项目本来就是 LF：8251 个源码文件 vs 36 个）。逐文件用「去掉 \r 后 md5 相同」核对过，内容未变；顺带清出两处 `\r\r\n` 残留。统一之后重跑全套：**245 二进制 / 243 passed / 0 failed / 2 skipped / 3780 例**，与统一前一致。约定已写进本文件头部：此后写入的文件一律 LF。
 **2026-11-02（键上的挂件、一个通道一个选择器、不等时的连接；testSocketChannel 35 → 40 例，见 §6.168）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3785 例**（+5）；aubsan testSocketChannel 40/40 零报告。`ISelectionKey` 加 attachment（失效后仍在，java 如此）；进程级「谁在看着谁」表：换一家选择器注册答 ISE（java 的 IllegalSelectorException）、同一家再注册拿到同一把键并更新 interest、取消/关闭后别人可注册；`ISocketChannel` 加 `Connect(addr, connected)`/`FinishConnect`/`IsConnectionPending`（不等时起头答 false，`SO_ERROR` 收尾），`Select` 补 `OP_CONNECT`的 `POLLOUT` 映射。**第五例是变异逼出来的**：loopback 上非阻塞连接总是 EINPROGRESS，「已连上答 true」那条分支没人走过——补一条阻塞通道的布尔式连接用例才钉住。变异三组红（第三组第一轮绿，原因即此）。
+**2026-11-02（Selector 的 Set 视图；testSocketChannel 40 → 41 例，见 §6.169）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3786 例**（+1）；aubsan testSocketChannel 41/41 零报告。`GetKeys`/`GetSelectedKeys` 用这一侧自己的 `CHashSet` 装，**契约里写明一处不同**：java 是活视图，这一侧是取那一刻的副本（取消后旧副本仍在，用例钉住）。变异两组红。至此 §6.166 记下的四处形状差异（Set 视图、attachment、非阻塞 connect、IllegalSelectorException）**全部落地**；socket/selector 族能落在已实现面上的部分已清空，再往外是 `java/util`、`java/lang/String` 的剩余面。

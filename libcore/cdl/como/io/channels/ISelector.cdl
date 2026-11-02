@@ -18,6 +18,10 @@ namespace como {
 namespace io {
 namespace channels {
 
+/* Declared here as well as in its own file: the questions below name it
+ * before that file is read. */
+interface como::util::ISet;
+
 /* Declared here as well as in their own files: the questions below name them
  * before those files are read. */
 interface ISelectableChannel;
@@ -34,7 +38,7 @@ interface ISelectionKey;
  * thread, which needs a door of its own that is not a channel.
  */
 [
-    version(0.2.0)
+    version(0.3.0)
 ]
 interface ISelector
 {
@@ -68,6 +72,27 @@ interface ISelector
     Select(
         [in] Long timeoutMillis,
         [out] Integer& ready);
+
+    /**
+     * Answers the keys this selector holds as a set, the way java's keys()
+     * does - with one difference told straight: what is answered is a copy of
+     * them as they stand now, not the live view java hands out. A caller that
+     * cancels a key afterwards still finds it in a set taken before, and asks
+     * again for the set as it stands then.
+     *
+     * Always answers NOERROR.
+     */
+    GetKeys(
+        [out] como::util::ISet&& keys);
+
+    /**
+     * Answers the keys found ready by the last look, as a copy the same way
+     * GetKeys answers one (java answers the live set selectedKeys()).
+     *
+     * Always answers NOERROR.
+     */
+    GetSelectedKeys(
+        [out] como::util::ISet&& keys);
 
     /**
      * Answers how many keys this selector holds, the ones that stand.
