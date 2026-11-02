@@ -5874,6 +5874,35 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.185 两个「字符全在手」的 reader：补上判据（2026-11-02，新目录 `inhandreaders` 8 例）
+
+`StringReader` 与 `CharArrayReader` **一直有实现、零测试**（各约 180 行，都是标准 Reader 面：
+`Read(单字符)`/`Read(缓冲, off, len)`/`Skip`/`IsReady`/`IsMarkSupported`/`Mark`/`Reset`/`Close`）。
+新目录 `test/libcore/como/io/inhandreaders`（一个二进制、两个 suite，因为两者是同一契约的两种来源）。
+
+- **读**：逐个读到末尾答 **-1**；`Read(buf, off, len)` 只填**实际有的**，位置按 `off` 起算；`len == 0`
+  答 **0**（不是 -1）；越界的 `off/len` 先被拒（`E_INDEX_OUT_OF_BOUNDS_EXCEPTION`）**再谈读**。
+- **跳**：`Skip` 答**实际跳过**的数（越界截断）；**负数答 0**（java 同）。
+- **标记**：`IsMarkSupported` 为真；`Mark` 记下位置、`Reset` 回到它；**`Mark(负数)` 答
+  `E_ILLEGAL_ARGUMENT_EXCEPTION`**（java 的 IllegalArgumentException）。
+- **关闭**：关掉之后 `Read`/`IsReady`/`Reset`/`Skip` 一律 `E_IO_EXCEPTION`，**重复关不报错**。
+- **`CharArrayReader` 的两处格外记下**：`Constructor(buf, offset, length)` 的 `length` **超出数组末尾
+  不拒**——只读到末尾为止（这是**该实现自己的契约**，构造函数里有一大段注释讲为什么，用例按它断）；
+  而 `offset` 为负/超界、`length` 为负答 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
+
+**8 例**（String 5 + CharArray 3）：逐个读、缓冲读与越界、跳过与负跳、标记与负标记、关闭后各问；
+数组读、三种区间的构造（含超出末尾）、跳过/标记/关闭。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut175.py` 与 `mut175c.py`）：`Skip` 直接答「被问的
+数」、`Mark` 收下负数、`Close` 不清空（关掉还能读）。还原基线全绿（8/8）。
+
+**顺带做的一件一直没做的事：开泄漏检测跑新写的组件**（此前 aubsan 一律 `detect_leaks=0`）。
+`testCollections`（71 例）在 `detect_leaks=1` 下**没有一条泄漏来自本会话新写的代码**
+（`IdentityHashMap`/`Timer`/`Scanner`/`ResourceBundle`/各包装类），报告里的 6 条全是**既有项**：
+ZMQ 线程池的 worker 向量、以及生成代码里 5 个静态 `String`（`_GLOBAL__sub_I_libcorePub.cpp`，
+进程退出时不解）。**结论：新代码在引用计数上是对的**；那 6 条要动的是运行时与代码生成，不属于
+这一批。
+
 ### 6.184 `ResourceBundle` 族：搜索目录由调用方给（2026-11-02，同目录 2 例）
 
 §7.19 把这个族标成「需先定加载策略」。这一批把策略**定下来并写成代码**（`testCollections` 69 → **71 例**）：
@@ -9748,3 +9777,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Scanner：按空白分词、按需取数；testCollections 66 → 69 例，见 §6.183）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3833 例**（+3）；aubsan testCollections 69/69 零报告。普通 C++ 类（与 Timer 同法，源是 `IReader`）：token 按空白切、`HasNext` 只看不取（待取位）、`NextLine` 把待取 token 算进当前行；三种数走 `StringUtils::Parse*`，**不是数答 `E_NUMBER_FORMAT_EXCEPTION` 且 token 不消费**（java 答 InputMismatch 且不消费）。**两处差异写明**：java 由正则驱动（`useDelimiter`/`hasNext(Pattern)`），这一侧只按空白分词；只收`IReader`，不从流自己套编码（那是 `Channels` 的活）。实现细节：`Char` 是 `char32_t` 且 `String` 没有`+= Char`，文本用 `std::string` 按 UTF-8 逐字符累积再转 `String`。变异三组红。**§7.19 上 Scanner 已清**；
 剩 ResourceBundle 族（需先定加载与 locale 回退链）与两个被阻断项。
 **2026-11-02（ResourceBundle 族：搜索目录由调用方给；testCollections 69 → 71 例，见 §6.184）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3835 例**（+2）；aubsan testCollections 71/71 零报告。§7.19 的「需先定加载策略」这一批**定下来并写成代码**：`GetBundle`收一个**目录**（java 走 class path，这一侧无 class loader），按 `name_lang_COUNTRY`→`name_lang`→`name`的顺序找 `.properties`，`. ` 当路径分隔；命中者为其后（更宽 locale）的**父**，`GetString` 逐级回退，都没有答 `E_MISSING_RESOURCE_EXCEPTION`（新加的码）。**工具链记档**：该码加在 `Exceptions.cdl`，我手写`0x8001010c`，生成器给了 `0x8001090e` 且落在 **`como::util`**——**码值以生成为准**。变异三组红。**§7.19 上只剩两个被阻断项**（WeakHashMap 的引用栈、EnumMap/EnumSet 的枚举）与记为模型差异的异常类。
+**2026-11-02（两个「字符全在手」的 reader 补判据；新目录 inhandreaders 8 例；顺带开泄漏检测，见 §6.185）**：release 全套 **246 二进制（+1）/ 244 passed / 0 failed / 2 skipped / 3843 例（+8）**；aubsan testInHandReaders 8/8 零报告。`StringReader`/`CharArrayReader` 一直**有实现零测试**，这一批补上（读/缓冲读/跳/标记/关闭五组判据，含 `Mark(负数)` 与「关闭后各问一律 E_IO_EXCEPTION、重复关不报错」）；`CharArrayReader` 的「length 超出数组末尾不拒、只读到末尾」按其构造函数的注释如实钉住。变异三组红。**顺带做的一件一直没做的事**：开 `detect_leaks=1` 跑 testCollections（71 例）——**没有一条泄漏来自本会话新写的代码**（IdentityHashMap/Timer/Scanner/ResourceBundle/各包装类），6 条全是既有项（ZMQ 线程池、生成代码里 5 个静态 String），要动的是运行时与代码生成，不属本批。**结论：新代码在引用计数上是对的**。
