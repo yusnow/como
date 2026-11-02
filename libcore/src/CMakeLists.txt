@@ -96,6 +96,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_io_CDataInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CDataOutputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CByteArrayInputStream.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CCharArrayWriter.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CByteArrayOutputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CCharArrayReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CDirectByteBuffer.cpp

@@ -59,6 +59,7 @@ include "como/io/IReader.cdl"
 include "como/io/ISerializable.cdl"
 include "como/io/IShortBuffer.cdl"
 include "como/io/IStringWriter.cdl"
+include "como/io/ICharArrayWriter.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1468,6 +1469,41 @@ coclass CCharBufferFactory
 coclass CByteBufferFactory
 {
     interface IByteBufferFactory;
+}
+
+
+/**
+ * A writer that collects the chars written into an array that grows as needed,
+ * the counterpart of java.io.CharArrayWriter, see libcore/luni
+ * java/io/CharArrayWriter.java. The chars that were written are handed out by
+ * ICharArrayWriter::ToCharArray and ICharArrayWriter::ToString, which do not
+ * consume them, and ICharArrayWriter::Reset takes the writer back to the
+ * beginning.
+ */
+[
+    version(0.1.0)
+]
+coclass CCharArrayWriter
+{
+    /**
+     * Creates a writer whose first room holds 32 chars, and grows when more is
+     * written. Always answers NOERROR.
+     */
+    //@CCharArrayWriter_1#
+    Constructor();
+
+    /**
+     * Creates a writer with room for the number of chars given at first.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the room asked for is less
+     * than nothing.
+     */
+    //@CCharArrayWriter_2#
+    Constructor(
+        [in] Integer initialSize);
+
+    interface ICharArrayWriter;
+    interface IWriter;
 }
 
 }

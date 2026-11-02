@@ -5874,6 +5874,37 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.187 `CharArrayWriter`：字符攒在会长的数组里（2026-11-02，新目录 `chararraywriter` 5 例）
+
+§6.186 报告里点名的第二个。**新增**：`ICharArrayWriter`（cdl 接口，`ToCharArray`/`Size`/`Reset`/`ToString`
+四问）+ `CharArrayWriter`（基类）+ `CCharArrayWriter`（coclass）+ 实现 + 五处登记（接口 cdl、coclass 块、
+源文件、生成源、`COMO_OBJECT_IMPL`）。
+
+- **语义**：写入攒在数组里，`Size` 答已写数、`ToString` 与 `ToCharArray` 都**不消费**；`Reset` 回到开头
+  **但保留已长出的空间**；`ToCharArray` 交出的是**副本**（之后写的不改它）。
+- **会长的写法**：`EnsureRoom` 按需翻倍（初值 32，或构造时给的），一次一个字符地写 100 个也不会每次都长。
+- **`Flush`/`Close` 都是空操作**，且**关掉之后还能写**——java 对「字符全在手」的 writer 就是这样。
+
+**5 例**：单个字符 + 一段一起写、`Size`/`ToCharArray`/`ToString` 三者一致；交出的数组是副本（之后再写
+不改它）、`Reset` 之后为空且再写只留新内容；越过初始空间的 100 个字符与 50 个一段都完整；四组越界
+（数组与字符串各两处）+ `len==0` 不算写 + 构造空间为负被拒；`Flush`/`Close` 之后内容还在、关后仍可写。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut178.py`）：`ToCharArray` 直接交内部缓冲（不是副本）、
+`Reset` 什么都不清、`Write(数组, off, len)` 不看边界。还原基线全绿（5/5）。
+
+**这一批踩到四处，都记档**：
+1. **cdl 块插错位置**：我把 `coclass CCharArrayWriter` 连同它的 `[version]` 插在了 `CStringWriter` 的
+   **属性块与 `coclass` 行之间**，解析器报 `[ is not expected when ParseDeclarationWithAttributes`。
+   后来改成追加到文件末尾两个 namespace 收尾之前，一次通过。**教训：往 cdl 里插块，锚点要取「整个块的
+   结尾」，不能取 `coclass` 行本身。**
+2. **`COMO_INTERFACE_IMPL_2(CharArrayWriter, Writer, IWriter, ICharArrayWriter)` 是重复槽**：基类
+   `Writer` 已经实现了 `IWriter`，改成 `IMPL_1(..., ICharArrayWriter)`（与 `StringWriter` 一致）。
+3. **真正的段错误是「没调基类构造」**：`Writer` 的锁 `mLock` 由 `Writer::Constructor()` 设成 `this`，
+   我两个构造都漏了它，于是 `AutoLock(mLock)` 解引用空指针——**aubsan 一次就给了精确栈**
+   （`AutoLock::AutoLock` ← `CharArrayWriter::Write`），release 下只看到 `non-virtual thunk` 的崩。
+   **教训：任何 `Writer`/`Reader` 的子类，构造里第一件事是调基类构造。**
+4. **`ToCharArray` 的出参是 `Array<Char>**`**（`[out, callee]` 生成到指针的指针），不是 `Array<Char>*`。
+
 ### 6.186 `SequenceInputStream`：两条流当成一条读（2026-11-02，新目录 `sequenceinputstream` 5 例）
 
 §6.185 报告里点名的「实现缺失」第一个。**新增实现**（`como/io/SequenceInputStream.h` +
@@ -9808,3 +9839,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（ResourceBundle 族：搜索目录由调用方给；testCollections 69 → 71 例，见 §6.184）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3835 例**（+2）；aubsan testCollections 71/71 零报告。§7.19 的「需先定加载策略」这一批**定下来并写成代码**：`GetBundle`收一个**目录**（java 走 class path，这一侧无 class loader），按 `name_lang_COUNTRY`→`name_lang`→`name`的顺序找 `.properties`，`. ` 当路径分隔；命中者为其后（更宽 locale）的**父**，`GetString` 逐级回退，都没有答 `E_MISSING_RESOURCE_EXCEPTION`（新加的码）。**工具链记档**：该码加在 `Exceptions.cdl`，我手写`0x8001010c`，生成器给了 `0x8001090e` 且落在 **`como::util`**——**码值以生成为准**。变异三组红。**§7.19 上只剩两个被阻断项**（WeakHashMap 的引用栈、EnumMap/EnumSet 的枚举）与记为模型差异的异常类。
 **2026-11-02（两个「字符全在手」的 reader 补判据；新目录 inhandreaders 8 例；顺带开泄漏检测，见 §6.185）**：release 全套 **246 二进制（+1）/ 244 passed / 0 failed / 2 skipped / 3843 例（+8）**；aubsan testInHandReaders 8/8 零报告。`StringReader`/`CharArrayReader` 一直**有实现零测试**，这一批补上（读/缓冲读/跳/标记/关闭五组判据，含 `Mark(负数)` 与「关闭后各问一律 E_IO_EXCEPTION、重复关不报错」）；`CharArrayReader` 的「length 超出数组末尾不拒、只读到末尾」按其构造函数的注释如实钉住。变异三组红。**顺带做的一件一直没做的事**：开 `detect_leaks=1` 跑 testCollections（71 例）——**没有一条泄漏来自本会话新写的代码**（IdentityHashMap/Timer/Scanner/ResourceBundle/各包装类），6 条全是既有项（ZMQ 线程池、生成代码里 5 个静态 String），要动的是运行时与代码生成，不属本批。**结论：新代码在引用计数上是对的**。
 **2026-11-02（SequenceInputStream：两条流当成一条读；新目录 5 例，见 §6.186）**：release 全套 **247 二进制（+1）/ 245 passed / 0 failed / 2 skipped / 3848 例（+5）**；aubsan testSequenceInputStream 5/5 零报告。**新增实现**（基类 + coclass + cpp + cdl + 三处登记）：先读到第一条答 -1 为止（并把第一条关掉让掉），之后读第二条；`Available` 答**正在读的那条**；`Read(buf,off,len)` **会跨界**（第一条尽了当次就转下一条继续填）；关掉整条后它自己各问 `E_IO_EXCEPTION`，被 joined 的两条**只被要求关闭**（`ByteArrayInputStream` 的 Close 按 java 是空操作——我第一版断言错、用例当场红，纠正并把理由写进注释）。只收两条（java 的 Enumeration 形式这一侧没有，多条两两相接）。**四处登记踩点记档**：coclass 要`COMO_OBJECT_IMPL` 进 `io.cpp`；cdlc 生成的 `_como_io_CXxx.cpp` 要**手工**登记进 `libcore/src/CMakeLists.txt`（列举而非 glob）；类声明**不能**再写 `, public IInputStream`（基类已实现，ambiguous base）；源文件要登记进`como/io/CMakeLists.txt`。变异三组红。
+**2026-11-02（CharArrayWriter：字符攒在会长的数组里；新目录 5 例，见 §6.187）**：release 全套 **248 二进制（+1）/ 246 passed / 0 failed / 2 skipped / 3853 例（+5）**；aubsan testCharArrayWriter 5/5 零报告。**新增 `ICharArrayWriter` 接口 + `CharArrayWriter` + coclass**：写入攒在会长的数组（初值 32 或构造给定，按需翻倍）、`ToCharArray`/`ToString` **不消费**、`ToCharArray` 是**副本**、`Reset` 清空但保留空间、`Flush`/`Close` 空操作且**关后仍可写**。变异三组红。**四处踩点记档**：① 往 cdl 插块时锚点要取「整块结尾」，我插在 `CStringWriter` 的 `[version]` 与 `coclass` 之间，解析器报`[ is not expected`；② `COMO_INTERFACE_IMPL_2(..., IWriter, ICharArrayWriter)` 是**重复槽**（基类已实现`IWriter`），改 `IMPL_1`；③ **真正的段错误是没调基类构造**——`Writer::Constructor()` 才把 `mLock` 设成`this`，漏了它 `AutoLock` 就解空指针，**aubsan 一次给出精确栈**（release 下只看到 non-virtual thunk 崩）；④ `ToCharArray` 出参是 `Array<Char>**`。**教训：`Writer`/`Reader` 的子类，构造第一件事是调基类构造。**

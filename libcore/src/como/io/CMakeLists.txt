@@ -83,6 +83,7 @@ set(SOURCES
     StringCharBuffer.cpp
     StringReader.cpp
     StringWriter.cpp
+    CharArrayWriter.cpp
     SequenceInputStream.cpp
     UnixFileSystem.cpp
     Writer.cpp
