@@ -18,6 +18,8 @@
 #include <como/core/StringUtils.h>
 #include <como/util/AbstractSet.h>
 #include <como/util/IdentityHashMap.h>
+#include <como/util/Timer.h>
+#include <como/util/TimerTask.h>
 #include <como/util/Collections.h>
 #include <como/util/Arrays.h>
 #include "como.core.ICharSequence.h"
@@ -44,11 +46,16 @@
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include <comoobj.h>
+#include <atomic>
+#include <chrono>
 #include <gtest/gtest.h>
 #include <vector>
 
 using namespace como;
+using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
+using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::CoreUtils;
 using como::util::AbstractSet;
 using como::core::E_CLASS_CAST_EXCEPTION;
@@ -81,6 +88,8 @@ using como::util::IID_IDeque;
 using como::util::IDeque;
 using como::util::CArrayDeque;
 using como::util::IdentityHashMap;
+using como::util::TimerTask;
+using como::util::Timer;
 using como::util::IMap;
 using como::util::IMapEntry;
 using como::util::IID_IMap;
@@ -1711,6 +1720,143 @@ TEST(CollectionsTest, ACollectionThatCannotBeChangedIsAskedAboutIt)
 
     // What is not there is not wrapped.
     EXPECT_TRUE(Collections::CreateUnmodifiableCollection(nullptr).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// test_schedule / test_scheduleAtFixedRate / test_cancel / test_purge of
+// harmony's TimerTest: what a timer runs, when, and what it stops running.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** A task that counts how many times it ran. */
+class ACountedTask
+    : public TimerTask
+{
+public:
+    void Run() override
+    {
+        mRuns++;
+    }
+
+    Integer Runs()
+    {
+        return mRuns.load();
+    }
+
+    /** Waits until the task ran at least as many times as asked, answering
+     * whether it did within the time given. */
+    Boolean WaitFor(
+        /* [in] */ Integer times,
+        /* [in] */ Integer timeoutMillis)
+    {
+        for (Integer waited = 0; waited < timeoutMillis; waited += 5) {
+            if (mRuns.load() >= times) {
+                return true;
+            }
+            usleep(5 * 1000);
+        }
+        return mRuns.load() >= times;
+    }
+
+private:
+    std::atomic<Integer> mRuns{0};
+};
+
+/** How long since the start given, in milliseconds. */
+long Since(Long start)
+{
+    auto since = std::chrono::system_clock::now().time_since_epoch();
+    Long now = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(since).count();
+    return (long)(now - start);
+}
+
+}  // namespace
+
+TEST(CollectionsTest, ATaskRunsWhenTheTimeComes)
+{
+    Timer timer;
+    ACountedTask task;
+    Long start = Timer::Now();
+    ASSERT_EQ(NOERROR, timer.Schedule(&task, 60));
+
+    // It has not run yet, and then it has: the delay is a delay.
+    EXPECT_EQ(0, task.Runs());
+    ASSERT_TRUE(task.WaitFor(1, 2000));
+    EXPECT_EQ(1, task.Runs());
+    EXPECT_LE(50L, Since(start));
+    // What it answers of itself is when it was to run, which was after the
+    // moment it was put in.
+    EXPECT_LE(start, task.ScheduledExecutionTime());
+
+    // One run is all a task put in once has.
+    usleep(120 * 1000);
+    EXPECT_EQ(1, task.Runs());
+    timer.Cancel();
+}
+
+TEST(CollectionsTest, ARepeatedTaskRunsAgainAndAgainUntilCancelled)
+{
+    Timer timer;
+    ACountedTask task;
+    ASSERT_EQ(NOERROR, timer.Schedule(&task, 10, 30));
+    ASSERT_TRUE(task.WaitFor(3, 2000));
+
+    // What was cancelled runs no more: the count stands where it was.
+    Boolean cancelled = task.Cancel();
+    EXPECT_TRUE(cancelled);
+    Integer at = task.Runs();
+    usleep(150 * 1000);
+    EXPECT_EQ(at, task.Runs());
+
+    // And the timer lets go of it when it is asked to.
+    EXPECT_LE(1, timer.Purge());
+    timer.Cancel();
+}
+
+TEST(CollectionsTest, WhatIsCancelledBeforeItRunsNeverRuns)
+{
+    Timer timer;
+    ACountedTask task;
+    ASSERT_EQ(NOERROR, timer.Schedule(&task, 200));
+    EXPECT_TRUE(task.Cancel());
+
+    usleep(300 * 1000);
+    EXPECT_EQ(0, task.Runs());
+    EXPECT_TRUE(task.IsCancelled());
+    EXPECT_LE(1, timer.Purge());
+    timer.Cancel();
+
+    // What a cancelled timer was holding is cancelled with it, and let go of
+    // when the timer is asked to purge: a task that stands in a timer that
+    // will never run again is not one that is still going to run.
+    ACountedTask pending;
+    Timer stopped;
+    ASSERT_EQ(NOERROR, stopped.Schedule(&pending, 5000));
+    EXPECT_TRUE(pending.IsCancelled() == false);
+    stopped.Cancel();
+    EXPECT_TRUE(pending.IsCancelled());
+    EXPECT_LE(1, stopped.Purge());
+}
+
+TEST(CollectionsTest, WhatIsNotATaskOrNotADelayIsRefused)
+{
+    Timer timer;
+    ACountedTask task;
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, timer.Schedule(nullptr, 10));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, timer.Schedule(&task, -1));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, timer.Schedule(&task, 10, 0));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, timer.ScheduleAtFixedRate(&task, 10, -5));
+
+    // What stands in a timer is not put into another, and what is in a
+    // cancelled timer is not put in at all.
+    ASSERT_EQ(NOERROR, timer.Schedule(&task, 50));
+    Timer another;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, another.Schedule(&task, 10));
+    timer.Cancel();
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, timer.Schedule(&task, 10));
+    another.Cancel();
 }
 
 int main(int argc, char **argv)

@@ -5874,6 +5874,33 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.182 `Timer` / `TimerTask`：到点就跑、按率或按延重跑（2026-11-02，同目录 4 例）
+
+§7.19 说 `Timer` 是唯一「地基齐、一轮能做完」的一个，这一批做完（`testCollections` 62 → **66 例**）。
+它们是 java 的**类**而不是接口，所以按 `Collections` 的做法写成**普通 C++ 类**
+（`como/util/Timer.h`、`como/util/TimerTask.h`、`como/util/Timer.cpp`），不经过 CDL。
+
+- **调度循环**：一个 `std::thread` 的工作线程 + `mutex`/`condition_variable`；每次挑「最先到点且
+  没取消没跑完」的那个，`wait_for` 到点后**放开锁**执行，再按种类决定下一次：
+  **按率**（`ScheduleAtFixedRate`）从**这次该跑的时刻**加周期，迟到的不会把后面的往后推；
+  **按延**（`Schedule(task, delay, period)`）从**这次跑完的时刻**加周期。
+- **取消的两层**：`Task::Cancel()` 取消一个任务并答「它原本是否在队里」；`Timer::Cancel()` 停整个
+  计时器、把还没跑的任务一并标记为取消，`Purge()` 把取消的和跑完的**移出队并答数目**。
+- **拒绝**：`Schedule(nullptr)` NPE；delay < 0 IAE；period <= 0 IAE；**同一任务放进第二个计时器**
+  或放进已取消的计时器答 ISE（java 的 `IllegalStateException`）。
+- **一处如实记下**：任务由调用方持有，计时器不保活（java 的队列在任务跑完后丢弃引用，这一侧在
+  `Purge` 或下一次看队时丢弃）；工作线程是**进程线程**而非运行时的线程——计时器只承诺「到点会
+  跑」，不承诺跑在哪，注释里写明了理由。
+
+**四例**：一次性的任务在 60ms 后跑且只跑一次、跑之前确实没跑、`ScheduledExecutionTime` 在放入之后；
+重复任务跑 ≥3 次、`Task::Cancel()` 后不再跑、`Purge()` 至少移走一个；先取消后从不跑、`IsCancelled`
+为真、**计时器整体取消后队里的任务也被标记取消并能被 Purge 移走**；五组拒绝。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut172.py`）：不等到点就跑、重复任务跑一次就
+算完、计时器取消但队里的任务不标记取消（第三组第一轮**绿**——因为循环本身随 `mCancelled` 退出，
+逐任务标记只对 `Purge`/`IsCancelled` 有影响；补上「取消后 Purge 能移走、任务 IsCancelled 为真」
+两条断言后才红）。还原基线全绿（66/66）。
+
 ### 6.181 `IdentityHashMap`：按身份而不是按相等匹配的 map（2026-11-02，同目录 3 例）
 
 整类缺失的第一个。`libcore/inc/como/util/IdentityHashMap.h` + `libcore/src/como/util/IdentityHashMap.cpp`
@@ -9664,3 +9691,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（checked 族补完：Set/SortedSet/Map/SortedMap；testCollections 54 → 58 例，见 §6.180）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3822 例**（+4）；aubsan testCollections 58/58 零报告。`CreateCheckedSet`/`CreateCheckedSortedSet`/`CreateCheckedMap`（键与值各一个类型）/`CreateCheckedSortedMap`：两半各查各的、`PutAll` 先全查再加、交出去的视图（keySet/values/各段）**都再包一层**。**一处 C++ 记档**：`ISet` 的方法与 `ICollection` 同名同签名却是**两个纯虚槽**，靠继承不能满足，`CheckedSet` 必须把整个 `ISet` 槽显式声明（编译报 abstract 就是这么来的）。**一处明知未做并写明**：`GetEntrySet` 没包，所以经 entry set 的 `SetValue` 不受检查（java 用 checked entry）。变异三组红。checked 族到此完整；剩余是整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/异常类）。
 **2026-11-02（IdentityHashMap：按身份匹配的 map；testCollections 58 → 61 例，见 §6.181）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3825 例**（+3）；aubsan testCollections 61/61 零报告。`AbstractMap` 之上自写扁平开放寻址表（键偶数位、值奇数位、删除后收拢探链、2/3 扩容、允许 null 键），入口集与迭代器自带（`keySet`/`values` 由 `AbstractMap` 派生）。语义：相等但不同对象的键是两对、值也按身份比、`Equals` 按同一批对象判。**三个真 bug 记档**：① `mTable = bigger` 是双重释放（`Array` 拷贝赋值共享载荷）→ 改 `std::move`；② `IInterface**` 出参必须 `REFCOUNT_ADD`（`HashMap::Remove` 有这一行，我漏了，aubsan 报 heap-use-after-free）；③ `AnEntry` 里误写 `KeyAt(0)`（编译期抓到）。变异三组红。**老坑第六次**：一批 release 的 `make` 没带`RPC_OVER_ZeroMQ_SUPPORT_Enable`/`COMO_WITH_STRESS_TEST`，cmake 重配摘掉 ZeroMQ，10 个二进制假红；带环境重编 comort 后全绿。剩余整类缺失：WeakHashMap/EnumMap/EnumSet/Scanner/Timer/ResourceBundle/异常类。
 **2026-11-02（补上缺的 unmodifiableCollection 工厂；§7.19 整理缺失类依赖清单；testCollections 61 → 62 例）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3826 例**（+1）；aubsan testCollections 62/62 零报告。`UnmodifiableCollection` 一直是**私有基类、没有工厂**——java 的`Collections.unmodifiableCollection` 确实缺，这一批补上（读的问法转给被包的集合、改的一律 UOE、被包的集合不被改动），变异一组红。**§7.19**：把剩下的「整类缺失」按依赖与阻断排成清单——`Timer` 地基齐（`Thread`+`CPriorityQueue`）建议下一批；`Scanner`/`ResourceBundle` 各需一轮；`WeakHashMap` 被「没有 java.lang.ref」阻断、`EnumMap`/`EnumSet` 被「没有 java.lang.Enum」阻断；18 个异常类记为**模型差异**（这一侧用 `ECode`），不做。
+**2026-11-02（Timer/TimerTask：到点就跑、按率或按延重跑；testCollections 62 → 66 例，见 §6.182）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3830 例**（+4）；aubsan testCollections 66/66 零报告。普通 C++ 类（不经 CDL，与 `Collections` 同法）：`std::thread` 工作线程 + `mutex`/`condition_variable`，挑最先到点的任务、放开锁执行；按率从**该跑的时刻**加周期（迟到不推后），按延从**跑完的时刻**加周期。取消两层（任务级/计时器级）+ `Purge` 移出并计数；拒绝五组（NPE/IAE×3/ISE）。变异三组红——第三组第一轮**等价**（循环随 `mCancelled` 退出，逐任务标记只影响`Purge`/`IsCancelled`），补断言后才红。**§7.19 清单上的 Timer 已清**；剩余 Scanner/ResourceBundle 各需一轮，WeakHashMap/EnumMap 被引用栈与枚举阻断。
