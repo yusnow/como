@@ -1437,6 +1437,29 @@ coclass CStringWriter
     interface IAutoCloseable;
 }
 
+/**
+ * An input stream that reads what one stream holds and then what the next one
+ * holds, the counterpart of java.io.SequenceInputStream.
+ */
+[
+    version(0.1.0)
+]
+coclass CSequenceInputStream
+{
+    /**
+     * Creates a stream that reads what first holds and then what second holds;
+     * the first is closed when it runs out.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when either is not there.
+     */
+    //@CSequenceInputStream_1#
+    Constructor(
+        [in] IInputStream* first,
+        [in] IInputStream* second);
+
+    interface IInputStream;
+}
+
 coclass CCharBufferFactory
 {
     interface ICharBufferFactory;

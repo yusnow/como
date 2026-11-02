@@ -83,6 +83,7 @@ set(SOURCES
     StringCharBuffer.cpp
     StringReader.cpp
     StringWriter.cpp
+    SequenceInputStream.cpp
     UnixFileSystem.cpp
     Writer.cpp
     canonicalize_md.cpp

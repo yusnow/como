@@ -5874,6 +5874,35 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.186 `SequenceInputStream`：两条流当成一条读（2026-11-02，新目录 `sequenceinputstream` 5 例）
+
+§6.185 报告里点名的「实现缺失」第一个。**新增实现**（`como/io/SequenceInputStream.h` +
+`CSequenceInputStream.h` + `SequenceInputStream.cpp`）+ cdl coclass + 三处登记。
+
+- **语义**：先读到第一条流答「没有了」为止（**答 -1 的那一刻**就转下一条，并把第一条关掉让掉——
+  java 也是这么处理它的），之后读第二条；两条都尽答 -1。
+- **`Available`**：答**正在读的那条**还有多少，不是两者的和（java 同）。
+- **`Read(buf, off, len)` 会跨界**：第一条给多少先答多少，若第一条已尽则**当次就转下一条继续填**，
+  不是先答 -1 让调用方再来一次。
+- **关闭**：关掉整条之后它自己各问一律 `E_IO_EXCEPTION`；被joined 的两条**只被要求关闭**，
+  关不关得住是它们自己的事——`ByteArrayInputStream` 的 `Close` 按 java 是**空操作**，所以关完仍可读。
+  **这一条我第一版写错过**：断言「被 joined 的流关后不可读」，用例当场红，纠正后把理由写进注释。
+- **只收两条**：java 另有「一个 Enumeration 的流」那种构造，这一侧**没有**——多条的调用方两两相接，
+  java 自己的两流形式本来也是这么做的。
+
+**5 例**：逐字节读完两条再答 -1；一次 `Read(buf,...)` 先取第一条的 3 个、下一次取第二条的 2 个、
+再一次 -1；`Available` 随「正在读谁」而变（3 → 2 → 1）；关闭后三问全拒、重复关不报错；两处
+`nullptr` 都被拒。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut176.py`、`mut177.py`）：第一条读完不转、
+`Read(buf,...)` 不跨界、`Available` 去问**最后**那条而不是正在读的。还原基线全绿（5/5）。
+
+**登记这一批踩到的四处（都记档）**：① coclass 要 `COMO_OBJECT_IMPL` 进 `io.cpp`；② cdlc 生成的
+`_como_io_CSequenceInputStream.cpp` 要**手工**登记进 `libcore/src/CMakeLists.txt`（那一份是**列举**
+不是 glob，新 coclass 不会被自动收进来）；③ 类声明里**不能再写** `, public IInputStream`（基类
+`InputStream` 已经实现了它，会报 ambiguous base）；④ `SequenceInputStream` 的源文件要登记进
+`libcore/src/como/io/CMakeLists.txt`。
+
 ### 6.185 两个「字符全在手」的 reader：补上判据（2026-11-02，新目录 `inhandreaders` 8 例）
 
 `StringReader` 与 `CharArrayReader` **一直有实现、零测试**（各约 180 行，都是标准 Reader 面：
@@ -9778,3 +9807,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 剩 ResourceBundle 族（需先定加载与 locale 回退链）与两个被阻断项。
 **2026-11-02（ResourceBundle 族：搜索目录由调用方给；testCollections 69 → 71 例，见 §6.184）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3835 例**（+2）；aubsan testCollections 71/71 零报告。§7.19 的「需先定加载策略」这一批**定下来并写成代码**：`GetBundle`收一个**目录**（java 走 class path，这一侧无 class loader），按 `name_lang_COUNTRY`→`name_lang`→`name`的顺序找 `.properties`，`. ` 当路径分隔；命中者为其后（更宽 locale）的**父**，`GetString` 逐级回退，都没有答 `E_MISSING_RESOURCE_EXCEPTION`（新加的码）。**工具链记档**：该码加在 `Exceptions.cdl`，我手写`0x8001010c`，生成器给了 `0x8001090e` 且落在 **`como::util`**——**码值以生成为准**。变异三组红。**§7.19 上只剩两个被阻断项**（WeakHashMap 的引用栈、EnumMap/EnumSet 的枚举）与记为模型差异的异常类。
 **2026-11-02（两个「字符全在手」的 reader 补判据；新目录 inhandreaders 8 例；顺带开泄漏检测，见 §6.185）**：release 全套 **246 二进制（+1）/ 244 passed / 0 failed / 2 skipped / 3843 例（+8）**；aubsan testInHandReaders 8/8 零报告。`StringReader`/`CharArrayReader` 一直**有实现零测试**，这一批补上（读/缓冲读/跳/标记/关闭五组判据，含 `Mark(负数)` 与「关闭后各问一律 E_IO_EXCEPTION、重复关不报错」）；`CharArrayReader` 的「length 超出数组末尾不拒、只读到末尾」按其构造函数的注释如实钉住。变异三组红。**顺带做的一件一直没做的事**：开 `detect_leaks=1` 跑 testCollections（71 例）——**没有一条泄漏来自本会话新写的代码**（IdentityHashMap/Timer/Scanner/ResourceBundle/各包装类），6 条全是既有项（ZMQ 线程池、生成代码里 5 个静态 String），要动的是运行时与代码生成，不属本批。**结论：新代码在引用计数上是对的**。
+**2026-11-02（SequenceInputStream：两条流当成一条读；新目录 5 例，见 §6.186）**：release 全套 **247 二进制（+1）/ 245 passed / 0 failed / 2 skipped / 3848 例（+5）**；aubsan testSequenceInputStream 5/5 零报告。**新增实现**（基类 + coclass + cpp + cdl + 三处登记）：先读到第一条答 -1 为止（并把第一条关掉让掉），之后读第二条；`Available` 答**正在读的那条**；`Read(buf,off,len)` **会跨界**（第一条尽了当次就转下一条继续填）；关掉整条后它自己各问 `E_IO_EXCEPTION`，被 joined 的两条**只被要求关闭**（`ByteArrayInputStream` 的 Close 按 java 是空操作——我第一版断言错、用例当场红，纠正并把理由写进注释）。只收两条（java 的 Enumeration 形式这一侧没有，多条两两相接）。**四处登记踩点记档**：coclass 要`COMO_OBJECT_IMPL` 进 `io.cpp`；cdlc 生成的 `_como_io_CXxx.cpp` 要**手工**登记进 `libcore/src/CMakeLists.txt`（列举而非 glob）；类声明**不能**再写 `, public IInputStream`（基类已实现，ambiguous base）；源文件要登记进`como/io/CMakeLists.txt`。变异三组红。

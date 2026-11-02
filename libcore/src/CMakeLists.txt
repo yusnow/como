@@ -115,6 +115,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_io_CPrintWriter.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CPushbackInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CStringReader.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CSequenceInputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CStringWriter.cpp
     ${GENERATED_SOURCES_BN}
     ${LIBCORE_OBJ_DIR}/_como_math_CMathContext.cpp

@@ -21,6 +21,7 @@
 #include "como/io/CByteBufferFactory.h"
 #include "como/io/CCharBufferFactory.h"
 #include "como/io/CByteArrayInputStream.h"
+#include "como/io/CSequenceInputStream.h"
 #include "como/io/CDataInputStream.h"
 #include "como/io/CDataOutputStream.h"
 #include "como/io/CByteArrayOutputStream.h"
@@ -48,6 +49,7 @@ COMO_OBJECT_IMPL(CBufferedReader);
 COMO_OBJECT_IMPL(CBufferedOutputStream);
 COMO_OBJECT_IMPL(CBufferedWriter);
 COMO_OBJECT_IMPL(CByteArrayInputStream);
+COMO_OBJECT_IMPL(CSequenceInputStream);
 COMO_OBJECT_IMPL(CByteArrayOutputStream);
 COMO_OBJECT_IMPL(CCharArrayReader);
 COMO_OBJECT_IMPL(CDataInputStream);
