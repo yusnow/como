@@ -5874,6 +5874,37 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.189 `PushbackReader`：能吐回去的 reader（2026-11-02，新目录 5 例）
+
+**先说一件查清后没做的事**：清单上原打算「给 `FilterInputStream`/`FilterOutputStream` 补判据」，查下来
+两者**没有 coclass**——它们是抽象基类，harmony 自己的用例也是靠**子类**实例化的（`MyFilterInputStream`）。
+这一侧对应的子类是 `BufferedInputStream`/`DataInputStream`/`BufferedOutputStream`，**都已有测试目录**，
+所以那两个基类已经被间接钉住了；**再单独建一个目录既没有实例化途径、也是重复**。如实记在本节，
+临时建的目录已删除。
+
+**新增的是 `PushbackReader`**（确实缺）：`IPushbackReader`（`Unread` 三个形态）+ 基类 + coclass + 五处登记。
+
+- **吐回去的先出**：`Unread` 把字符放进前面的房间，`Read` 先看房间再看后面的 reader；**最后吐回去的
+  先读出来**（单个吐 `1`、`2` 则读出 `2`、`1`）。
+- **一段吐回去保持原序**：`Unread(数组)` 从**末尾往头**填房间，所以读出来是 `a`、`b`（不是 `b`、`a`）。
+- **房间有限**：满了再吐答 `E_IO_EXCEPTION`，且**已吐回去的不受影响**；构造给 `0` 答
+  `E_ILLEGAL_ARGUMENT_EXCEPTION`。
+- **读与跳都先走房间**：`Read(数组)` 先搬房间里的、再向后面的 reader 要**剩下的**；`Skip` 同样先跨过
+  房间里的。
+- **不支持 mark**：`IsMarkSupported` 假，`Mark`/`Reset` 答 `E_IO_EXCEPTION`（java 亦然：前面的房间
+  不是 reader 的，标不得）。
+- **关闭**：关掉后读与吐回都答 `E_IO_EXCEPTION`，重复关不报错。
+
+**5 例**：读一个吐回去再读、后面仍在；一段吐回去按原序出、单个吐回去按倒序出；房间满被拒且已吐的
+不受影响、房间为 0 被拒；`Read(数组)` 先房间后 reader、`Skip` 同样；`Mark`/`Reset` 被拒、
+`IsReady` 看得到房间里的、关闭后各问被拒。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut180.py`）：房间里的不被读（永远问后面的）、
+吐回去不放进去、一段吐回去**正序**填（读出来就倒了）。还原基线全绿（5/5）。
+
+**一处生成签名记档**：cdl 里写 `[in] Array<Char> buffer`，生成到 C++ 是
+**`const Array<Char>&`**（入参数组一律 const 引用），头里写 `Array<Char>` 会报 override 不匹配。
+
 ### 6.188 `LineNumberReader`：数行（2026-11-02，新目录 `linenumberreader` 6 例）
 
 §6.187 报告里点名的下一个。**新增**：`ILineNumberReader`（`GetLineNumber`/`SetLineNumber`）+ 继承
@@ -9873,3 +9904,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（SequenceInputStream：两条流当成一条读；新目录 5 例，见 §6.186）**：release 全套 **247 二进制（+1）/ 245 passed / 0 failed / 2 skipped / 3848 例（+5）**；aubsan testSequenceInputStream 5/5 零报告。**新增实现**（基类 + coclass + cpp + cdl + 三处登记）：先读到第一条答 -1 为止（并把第一条关掉让掉），之后读第二条；`Available` 答**正在读的那条**；`Read(buf,off,len)` **会跨界**（第一条尽了当次就转下一条继续填）；关掉整条后它自己各问 `E_IO_EXCEPTION`，被 joined 的两条**只被要求关闭**（`ByteArrayInputStream` 的 Close 按 java 是空操作——我第一版断言错、用例当场红，纠正并把理由写进注释）。只收两条（java 的 Enumeration 形式这一侧没有，多条两两相接）。**四处登记踩点记档**：coclass 要`COMO_OBJECT_IMPL` 进 `io.cpp`；cdlc 生成的 `_como_io_CXxx.cpp` 要**手工**登记进 `libcore/src/CMakeLists.txt`（列举而非 glob）；类声明**不能**再写 `, public IInputStream`（基类已实现，ambiguous base）；源文件要登记进`como/io/CMakeLists.txt`。变异三组红。
 **2026-11-02（CharArrayWriter：字符攒在会长的数组里；新目录 5 例，见 §6.187）**：release 全套 **248 二进制（+1）/ 246 passed / 0 failed / 2 skipped / 3853 例（+5）**；aubsan testCharArrayWriter 5/5 零报告。**新增 `ICharArrayWriter` 接口 + `CharArrayWriter` + coclass**：写入攒在会长的数组（初值 32 或构造给定，按需翻倍）、`ToCharArray`/`ToString` **不消费**、`ToCharArray` 是**副本**、`Reset` 清空但保留空间、`Flush`/`Close` 空操作且**关后仍可写**。变异三组红。**四处踩点记档**：① 往 cdl 插块时锚点要取「整块结尾」，我插在 `CStringWriter` 的 `[version]` 与 `coclass` 之间，解析器报`[ is not expected`；② `COMO_INTERFACE_IMPL_2(..., IWriter, ICharArrayWriter)` 是**重复槽**（基类已实现`IWriter`），改 `IMPL_1`；③ **真正的段错误是没调基类构造**——`Writer::Constructor()` 才把 `mLock` 设成`this`，漏了它 `AutoLock` 就解空指针，**aubsan 一次给出精确栈**（release 下只看到 non-virtual thunk 崩）；④ `ToCharArray` 出参是 `Array<Char>**`。**教训：`Writer`/`Reader` 的子类，构造第一件事是调基类构造。**
 **2026-11-02（LineNumberReader：数行；新目录 6 例；并修掉 testLlmDevice 的取样脆弱，见 §6.188）**：release 全套 **249 二进制（+1）/ 247 passed / 0 failed / 2 skipped / 3859 例（+6）**；aubsan testLineNumberReader 6/6 零报告。**判据来自 JVM 探针**（逐字符打点）：`a\nb\nc` 读完答 **3**（最后一行无行尾也要在 EOF 计入）、`a\r\nb` 答 2、孤立 `\r` java 算一次而这一侧**不算**（写明差异）；`SetLineNumber`后接着数、`Mark`/`Reset` 带回计数。变异三组红。**cdl 坑**：coclass 构造参数名不能叫 `in`（关键字）。**另一件事**：加一个 coclass 后 `testLlmDevice` 的「至少造出 30 个」失败了——查明是它**按随机下标重复取样**，`ofReal.size()` 一变取样整体偏移（用上一提交复测 16/16 绿，确认与实现无关）。按**加强**修：取样改为**不重复**（部分 Fisher–Yates），下界改为**「取样的四分之三」**而非写死的 30。修后连跑三次 16/16 绿。
+**2026-11-02（PushbackReader：能吐回去的 reader；新目录 5 例；Filter* 无 coclass 的结论，见 §6.189）**：release 全套 **250 二进制（+1）/ 248 passed / 0 failed / 2 skipped / 3864 例（+5）**；aubsan testPushbackReader 5/5 零报告。**查清后没做的一件事**：`FilterInputStream`/`FilterOutputStream`**没有 coclass**（抽象基类，harmony 也靠子类实例化），而对应的子类 `BufferedInputStream`/`DataInputStream`/`BufferedOutputStream` **都已有测试目录**，再单独建目录既无实例化途径也是重复——临时目录已删，如实记档。**做的是 `PushbackReader`**：`IPushbackReader` + 基类 + coclass + 五处登记；吐回去的先出、**最后吐的先读**、一段保持原序、房间有限（满则 UOE、0 则 IAE）、读与跳都先走房间、**不支持 mark**、关闭后各问被拒。变异三组红。**生成签名记档**：cdl 的 `[in] Array<Char>` 生成到 C++ 是 `const Array<Char>&`。

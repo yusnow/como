@@ -61,6 +61,7 @@ include "como/io/IShortBuffer.cdl"
 include "como/io/IStringWriter.cdl"
 include "como/io/ICharArrayWriter.cdl"
 include "como/io/ILineNumberReader.cdl"
+include "como/io/IPushbackReader.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1540,6 +1541,42 @@ coclass CLineNumberReader
 
     interface ILineNumberReader;
     interface IBufferedReader;
+    interface IReader;
+}
+
+
+/**
+ * A reader that can put back what it read, the counterpart of
+ * java.io.PushbackReader: what is put back comes out before what the reader
+ * behind it holds.
+ */
+[
+    version(0.1.0)
+]
+coclass CPushbackReader
+{
+    /**
+     * Creates a reader that can put back one char, over the reader given.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the reader is not there.
+     */
+    //@CPushbackReader_1#
+    Constructor(
+        [in] IReader* source);
+
+    /**
+     * Creates a reader that can put back the number of chars given, over the
+     * reader given.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the reader is not there, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the room asked for is less than one.
+     */
+    //@CPushbackReader_2#
+    Constructor(
+        [in] IReader* source,
+        [in] Integer size);
+
+    interface IPushbackReader;
     interface IReader;
 }
 
