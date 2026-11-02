@@ -60,6 +60,7 @@ include "como/io/ISerializable.cdl"
 include "como/io/IShortBuffer.cdl"
 include "como/io/IStringWriter.cdl"
 include "como/io/ICharArrayWriter.cdl"
+include "como/io/ILineNumberReader.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1504,6 +1505,42 @@ coclass CCharArrayWriter
 
     interface ICharArrayWriter;
     interface IWriter;
+}
+
+
+/**
+ * A reader that keeps count of the lines it read, the counterpart of
+ * java.io.LineNumberReader: what it answers of is the count, and the buffering
+ * it does is the one a buffered reader does.
+ */
+[
+    version(0.1.0)
+]
+coclass CLineNumberReader
+{
+    /**
+     * Creates a reader over the reader given, with the default buffer.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the reader is not there.
+     */
+    //@CLineNumberReader_1#
+    Constructor(
+        [in] IReader* source);
+
+    /**
+     * Creates a reader over the reader given, with a buffer of the size given.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the reader is not there, and
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the size is not a size.
+     */
+    //@CLineNumberReader_2#
+    Constructor(
+        [in] IReader* source,
+        [in] Integer size);
+
+    interface ILineNumberReader;
+    interface IBufferedReader;
+    interface IReader;
 }
 
 }

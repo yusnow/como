@@ -1246,8 +1246,19 @@ TEST(LlmRealComponent, WhatCanBeDoneWithAComponentNobodyWroteThisAgentFor)
      * that run looks at again.
      */
     std::vector<int> looked;
-    for (int i = 0; (i < HowManyToLookAt()) && (i < (int)ofReal.size()); i++) {
-        looked.push_back(ofReal[rng.Below((int)ofReal.size())]);
+    {
+        // What is looked at is taken without putting it back: looking at the
+        // same capability twice says nothing the first look did not, and it
+        // makes how many could be made depend on the seed's luck rather than
+        // on the component.
+        std::vector<int> pool = ofReal;
+        for (size_t i = 0; (i < (size_t)HowManyToLookAt()) && (i < pool.size()); i++) {
+            int pick = i + rng.Below((int)(pool.size() - i));
+            int held = pool[i];
+            pool[i] = pool[pick];
+            pool[pick] = held;
+            looked.push_back(pool[i]);
+        }
     }
 
     int made = 0;
@@ -1364,9 +1375,13 @@ TEST(LlmRealComponent, WhatCanBeDoneWithAComponentNobodyWroteThisAgentFor)
      * offers can be made, held and let go of, and nothing it refuses is
      * refused without saying why.
      */
-    EXPECT_LE(30, made) << "most of what the component offers could not even "
-                           "be made, not even through the constructors it "
-                           "says it has";
+    // What is looked at is a sample of the component's capabilities, so the
+    // bound is a share of that sample and not a number of its own: adding a
+    // capability must not make an answer that held break.
+    EXPECT_LE((int)looked.size() * 3 / 4, made)
+                << "most of what the component offers could not even "
+                   "be made, not even through the constructors it "
+                   "says it has";
     EXPECT_LE(1, answered) << "nothing the component says it does could be "
                               "called from what it says about it";
     EXPECT_EQ(0, noReason) << "a call was refused without saying why";

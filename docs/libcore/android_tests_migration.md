@@ -5874,6 +5874,38 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.188 `LineNumberReader`：数行（2026-11-02，新目录 `linenumberreader` 6 例）
+
+§6.187 报告里点名的下一个。**新增**：`ILineNumberReader`（`GetLineNumber`/`SetLineNumber`）+ 继承
+`BufferedReader` 的实现 + coclass + 五处登记。
+
+**判据来自 JVM 探针，不是猜的**。用 `LineNumberReader` 逐字符打点，量出三件事：
+
+| 文本 | 逐字符读时的计数 | 读完的终值 |
+|---|---|---|
+| `a\nb\nc` | 0 →(\n) 1 → 1 →(\n) 2 → 2 | **3** |
+| `a\nb\nc\n` | 同上一路到 3 | 3 |
+| `a\r\nb` | 0 →(\r) 0 →(\n) 1 → 1 | **2** |
+| `a\rb` | 0 →(\r) **1** → 1 | 2 |
+
+由此定下这一侧的契约：**行尾是 `\n`**（`\r\n` 与 `\n` 都只算一次）；**最后一行没有行尾时，读到末尾也
+计入**（`a\nb\nc` 答 3，不是 2）；**孤立的 `\r` 不算行尾**——这一条**与 java 不同**（java 把它算一次），
+理由写在 cdl 与头文件里：这一侧读的文本，行尾就是 `\n` 与 `\r\n`，孤立的 `\r` 是内容。`SetLineNumber`
+之后再读从一个数往下数（探针：设 100 再读一行 → 101）；`Mark`/`Reset` **把计数一并带回**（探针确认）。
+
+- **`Read`/`Read(数组)` 都数**：单个字符读到 `\n` 加一；一次读进的一段里数有几个 `\n`。
+- **`ReadLine` 每行加一**；`Skip` **读过去**再丢（所以行尾照样被数）。
+
+**6 例**：逐字符读完答 3、以行尾结束的文本答 3；孤立 `\r` 答 1（与 java 的差异钉住）、`\r\n` 与 `\n`
+一样；一次读一段时既数段内的行尾、也在末尾补上最后一行；`ReadLine` 三行答 3、再读答空不增；
+`SetLineNumber` 接着数、`Mark`/`Reset` 带回计数、`Skip` 只跳一个字符；关闭后读被拒但**计数仍可问**。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut179.py`）：末尾那行不数、行尾不数、`Reset` 不带回
+计数。还原基线全绿（6/6）。
+
+**cdl 的一处坑**：coclass 构造的参数名不能叫 **`in`**——它是 cdl 的关键字，解析器报
+`Parameter name is expected`；改成 `source` 一次通过。
+
 ### 6.187 `CharArrayWriter`：字符攒在会长的数组里（2026-11-02，新目录 `chararraywriter` 5 例）
 
 §6.186 报告里点名的第二个。**新增**：`ICharArrayWriter`（cdl 接口，`ToCharArray`/`Size`/`Reset`/`ToString`
@@ -9840,3 +9872,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（两个「字符全在手」的 reader 补判据；新目录 inhandreaders 8 例；顺带开泄漏检测，见 §6.185）**：release 全套 **246 二进制（+1）/ 244 passed / 0 failed / 2 skipped / 3843 例（+8）**；aubsan testInHandReaders 8/8 零报告。`StringReader`/`CharArrayReader` 一直**有实现零测试**，这一批补上（读/缓冲读/跳/标记/关闭五组判据，含 `Mark(负数)` 与「关闭后各问一律 E_IO_EXCEPTION、重复关不报错」）；`CharArrayReader` 的「length 超出数组末尾不拒、只读到末尾」按其构造函数的注释如实钉住。变异三组红。**顺带做的一件一直没做的事**：开 `detect_leaks=1` 跑 testCollections（71 例）——**没有一条泄漏来自本会话新写的代码**（IdentityHashMap/Timer/Scanner/ResourceBundle/各包装类），6 条全是既有项（ZMQ 线程池、生成代码里 5 个静态 String），要动的是运行时与代码生成，不属本批。**结论：新代码在引用计数上是对的**。
 **2026-11-02（SequenceInputStream：两条流当成一条读；新目录 5 例，见 §6.186）**：release 全套 **247 二进制（+1）/ 245 passed / 0 failed / 2 skipped / 3848 例（+5）**；aubsan testSequenceInputStream 5/5 零报告。**新增实现**（基类 + coclass + cpp + cdl + 三处登记）：先读到第一条答 -1 为止（并把第一条关掉让掉），之后读第二条；`Available` 答**正在读的那条**；`Read(buf,off,len)` **会跨界**（第一条尽了当次就转下一条继续填）；关掉整条后它自己各问 `E_IO_EXCEPTION`，被 joined 的两条**只被要求关闭**（`ByteArrayInputStream` 的 Close 按 java 是空操作——我第一版断言错、用例当场红，纠正并把理由写进注释）。只收两条（java 的 Enumeration 形式这一侧没有，多条两两相接）。**四处登记踩点记档**：coclass 要`COMO_OBJECT_IMPL` 进 `io.cpp`；cdlc 生成的 `_como_io_CXxx.cpp` 要**手工**登记进 `libcore/src/CMakeLists.txt`（列举而非 glob）；类声明**不能**再写 `, public IInputStream`（基类已实现，ambiguous base）；源文件要登记进`como/io/CMakeLists.txt`。变异三组红。
 **2026-11-02（CharArrayWriter：字符攒在会长的数组里；新目录 5 例，见 §6.187）**：release 全套 **248 二进制（+1）/ 246 passed / 0 failed / 2 skipped / 3853 例（+5）**；aubsan testCharArrayWriter 5/5 零报告。**新增 `ICharArrayWriter` 接口 + `CharArrayWriter` + coclass**：写入攒在会长的数组（初值 32 或构造给定，按需翻倍）、`ToCharArray`/`ToString` **不消费**、`ToCharArray` 是**副本**、`Reset` 清空但保留空间、`Flush`/`Close` 空操作且**关后仍可写**。变异三组红。**四处踩点记档**：① 往 cdl 插块时锚点要取「整块结尾」，我插在 `CStringWriter` 的 `[version]` 与 `coclass` 之间，解析器报`[ is not expected`；② `COMO_INTERFACE_IMPL_2(..., IWriter, ICharArrayWriter)` 是**重复槽**（基类已实现`IWriter`），改 `IMPL_1`；③ **真正的段错误是没调基类构造**——`Writer::Constructor()` 才把 `mLock` 设成`this`，漏了它 `AutoLock` 就解空指针，**aubsan 一次给出精确栈**（release 下只看到 non-virtual thunk 崩）；④ `ToCharArray` 出参是 `Array<Char>**`。**教训：`Writer`/`Reader` 的子类，构造第一件事是调基类构造。**
+**2026-11-02（LineNumberReader：数行；新目录 6 例；并修掉 testLlmDevice 的取样脆弱，见 §6.188）**：release 全套 **249 二进制（+1）/ 247 passed / 0 failed / 2 skipped / 3859 例（+6）**；aubsan testLineNumberReader 6/6 零报告。**判据来自 JVM 探针**（逐字符打点）：`a\nb\nc` 读完答 **3**（最后一行无行尾也要在 EOF 计入）、`a\r\nb` 答 2、孤立 `\r` java 算一次而这一侧**不算**（写明差异）；`SetLineNumber`后接着数、`Mark`/`Reset` 带回计数。变异三组红。**cdl 坑**：coclass 构造参数名不能叫 `in`（关键字）。**另一件事**：加一个 coclass 后 `testLlmDevice` 的「至少造出 30 个」失败了——查明是它**按随机下标重复取样**，`ofReal.size()` 一变取样整体偏移（用上一提交复测 16/16 绿，确认与实现无关）。按**加强**修：取样改为**不重复**（部分 Fisher–Yates），下界改为**「取样的四分之三」**而非写死的 30。修后连跑三次 16/16 绿。

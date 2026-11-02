@@ -84,6 +84,7 @@ set(SOURCES
     StringReader.cpp
     StringWriter.cpp
     CharArrayWriter.cpp
+    LineNumberReader.cpp
     SequenceInputStream.cpp
     UnixFileSystem.cpp
     Writer.cpp

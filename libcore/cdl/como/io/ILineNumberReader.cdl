@@ -1,0 +1,62 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+/**
+ * The contract of the reader that keeps count of the lines it read, the
+ * counterpart of java.io.LineNumberReader, see libcore/luni
+ * java/io/LineNumberReader.java. It adds to IBufferedReader the two members
+ * that ask and set the count.
+ *
+ * What a line ends at is told straight, and it is what java does measured
+ * against the JVM: a line ends at a '\n', and the last line that ends without
+ * one is counted when the end of the text is reached. A lone '\r' is not a
+ * line end here, where java counts it as one - this tree reads a text whose
+ * ends are '\n' and "\r\n", and a '\r' that stands on its own is content.
+ *
+ * @Involve interface como::io::IBufferedReader;
+ * @Involve interface como::io::IReader;
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface ILineNumberReader
+{
+
+    /**
+     * Answers how many line ends were read so far, which begins at nothing.
+     *
+     * Always answers NOERROR.
+     */
+    GetLineNumber(
+        [out] Integer& number);
+
+    /**
+     * Says what the count is to stand at; what it is set to is where counting
+     * goes on from.
+     *
+     * Always answers NOERROR.
+     */
+    SetLineNumber(
+        [in] Integer number);
+}
+
+}  // namespace io
+}  // namespace como
