@@ -14,6 +14,10 @@
 // limitations under the License.
 //=========================================================================
 
+/* Declared here: the question below names it before the file that
+ * holds it is read. */
+interface como::io::IFileDescriptor;
+
 namespace como {
 namespace io {
 namespace channels {
@@ -30,7 +34,7 @@ namespace channels {
  * with the multiplexer itself.
  */
 [
-    version(0.1.0)
+    version(0.2.0)
 ]
 interface ISelectableChannel
 {
@@ -82,6 +86,17 @@ interface ISelectableChannel
      */
     ValidOps(
         [out] Integer& ops);
+
+    /**
+     * Answers the descriptor this channel stands on, which is what a
+     * multiplexer watches - java's SelectorImpl asks the same of the channel
+     * it registers (SelChImpl.getFD). What is answered is the descriptor
+     * itself, not a copy: closing the channel closes it.
+     *
+     * Always answers NOERROR; a channel that stands nowhere answers nothing.
+     */
+    GetFileDescriptor(
+        [out] como::io::IFileDescriptor&& fd);
 }
 
 }

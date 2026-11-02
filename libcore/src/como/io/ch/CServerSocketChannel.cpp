@@ -188,6 +188,15 @@ ECode ServerSocketChannel::ValidOps(
     return NOERROR;
 }
 
+ECode ServerSocketChannel::GetFileDescriptor(
+    /* [out] */ AutoPtr<IFileDescriptor>& fd)
+{
+    // The descriptor itself, which is what a multiplexer watches; a channel
+    // that stands nowhere answers nothing rather than a descriptor of its own.
+    fd = mFd;
+    return NOERROR;
+}
+
 ECode ServerSocketChannel::Close()
 {
     if (!mOpen) {

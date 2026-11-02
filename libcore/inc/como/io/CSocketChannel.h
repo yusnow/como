@@ -125,6 +125,9 @@ public:
     ECode ValidOps(
         /* [out] */ Integer& ops) override;
 
+    ECode GetFileDescriptor(
+        /* [out] */ AutoPtr<IFileDescriptor>& fd) override;
+
     ECode IsOpen(
         /* [out] */ Boolean& open) override;
 

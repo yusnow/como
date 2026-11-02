@@ -1,0 +1,131 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+namespace channels {
+
+/* Declared here as well as in their own files: the questions below name them
+ * before those files are read. */
+interface ISelectableChannel;
+interface ISelectionKey;
+
+/**
+ * What watches many channels and answers which of them are ready, the
+ * counterpart of java.nio.channels.Selector, see libcore/ojluni
+ * java/nio/channels/Selector.java. What it stands on is the system's own
+ * waiting for many descriptors at once (poll), asked with the interests of
+ * the keys it holds.
+ *
+ * What is not declared here yet: the waking of a waiting select from another
+ * thread, which needs a door of its own that is not a channel.
+ */
+[
+    version(0.2.0)
+]
+interface ISelector
+{
+    /**
+     * Watches the channel given for the happenings asked for, and answers the
+     * key it is watched as. A channel that waits is refused, since a
+     * multiplexer decides when to ask and a channel that waits would decide
+     * for it (java's IllegalBlockingModeException).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the channel is not there,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the ops are zero or ones this channel
+     * cannot be watched for (java's IllegalSelectorException is answered the
+     * same way for a channel of another multiplexer),
+     * E_ILLEGAL_STATE_EXCEPTION when the selector or the channel is closed,
+     * or when the channel waits, and E_IO_EXCEPTION when the system refuses.
+     */
+    Register(
+        [in] ISelectableChannel* channel,
+        [in] Integer ops,
+        [out] ISelectionKey&& key);
+
+    /**
+     * Waits until one of the watched channels is ready for what it is watched
+     * for, or until the time given has gone by, and answers how many are
+     * ready. A time of nothing looks once and does not wait; a time less than
+     * nothing waits as long as it takes.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the selector is closed, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Select(
+        [in] Long timeoutMillis,
+        [out] Integer& ready);
+
+    /**
+     * Answers how many keys this selector holds, the ones that stand.
+     *
+     * Always answers NOERROR.
+     */
+    GetKeyCount(
+        [out] Integer& count);
+
+    /**
+     * Answers the key at the place given among the ones this selector holds.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when there is no key at that place.
+     */
+    GetKey(
+        [in] Integer index,
+        [out] ISelectionKey&& key);
+
+    /**
+     * Answers how many keys were found ready when the selector last looked.
+     * java answers a set of them; this tree answers them by place, the count
+     * first, since it has no set of keys to hand over yet.
+     *
+     * Always answers NOERROR.
+     */
+    GetSelectedKeyCount(
+        [out] Integer& count);
+
+    /**
+     * Answers the key at the place given among the ones found ready, the ones
+     * the last look found and that still stand.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when there is no such key.
+     */
+    GetSelectedKey(
+        [in] Integer index,
+        [out] ISelectionKey&& key);
+
+    /**
+     * Ends the look that is waiting now, if one is: it answers at once with
+     * what it has found so far, and the next look waits again. What is woken
+     * from another thread is what java's wakeup does.
+     *
+     * Always answers NOERROR.
+     */
+    Wakeup();
+
+    /**
+     * Closes this selector: every key it holds stops standing and the door it
+     * waits on is let go of. Calling it a second time has no effect.
+     */
+    Close();
+
+    /** Answers whether this selector is open. */
+    IsOpen(
+        [out] Boolean& open);
+}
+
+}
+}
+}

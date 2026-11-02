@@ -1,0 +1,79 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+namespace channels {
+
+/* Declared here as well as in its own file: the questions below name it
+ * before that file is read. */
+interface ISelectableChannel;
+
+/**
+ * One channel as a multiplexer watches it, the counterpart of
+ * java.nio.channels.SelectionKey, see libcore/ojluni
+ * java/nio/channels/SelectionKey.java: what the channel is watched for
+ * (interest), what it was found ready for (ready), and whether it is still
+ * watched at all.
+ */
+[
+    version(0.1.0)
+]
+interface ISelectionKey
+{
+    /** Answers the channel this key watches. */
+    GetChannel(
+        [out] ISelectableChannel&& channel);
+
+    /**
+     * Answers what this channel is watched for, a sum of the OP_ values of
+     * ISelectableChannel.
+     */
+    GetInterestOps(
+        [out] Integer& ops);
+
+    /**
+     * Says what this channel is to be watched for from now on, a sum of the
+     * OP_ values of ISelectableChannel.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the key no longer stands,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the ops are not ones this channel can
+     * be watched for, and E_IO_EXCEPTION when the system refuses.
+     */
+    SetInterestOps(
+        [in] Integer ops);
+
+    /**
+     * Answers what this channel was found ready for when the multiplexer last
+     * looked, a sum of the OP_ values of ISelectableChannel.
+     */
+    GetReadyOps(
+        [out] Integer& ops);
+
+    /** Answers whether this key still stands. */
+    IsValid(
+        [out] Boolean& valid);
+
+    /**
+     * Stops watching this channel: the key stops standing, and the
+     * multiplexer forgets it before it next looks.
+     */
+    Cancel();
+}
+
+}
+}
+}

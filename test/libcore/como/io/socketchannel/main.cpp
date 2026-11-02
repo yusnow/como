@@ -37,6 +37,9 @@
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.channels.IDatagramChannel.h"
+#include "como.io.CSelector.h"
+#include "como.io.channels.ISelector.h"
+#include "como.io.channels.ISelectionKey.h"
 #include "como.io.channels.ISelectableChannel.h"
 #include "como.io.channels.IServerSocketChannel.h"
 #include "como.io.channels.ISocketChannel.h"
@@ -45,6 +48,7 @@
 #include "como.net.IInetAddress.h"
 #include "como.net.IInetSocketAddress.h"
 #include <ctime>
+#include <thread>
 #include <gtest/gtest.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -62,6 +66,10 @@ using como::io::ByteBufferFactory;
 using como::io::channels::ISocketChannel;
 using como::io::channels::IID_ISocketChannel;
 using como::io::CServerSocketChannel;
+using como::io::CSelector;
+using como::io::channels::ISelector;
+using como::io::channels::IID_ISelector;
+using como::io::channels::ISelectionKey;
 using como::io::channels::ISelectableChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
@@ -74,6 +82,10 @@ using como::io::channels::IWritableByteChannel;
 using como::io::channels::IDatagramChannel;
 using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
+using como::io::CSelector;
+using como::io::channels::ISelector;
+using como::io::channels::IID_ISelector;
+using como::io::channels::ISelectionKey;
 using como::io::channels::ISelectableChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
@@ -1429,6 +1441,290 @@ TEST(SocketChannelTest, WhatEachChannelCanBeWatchedFor)
 
     ASSERT_EQ(NOERROR, server->Close());
     ASSERT_EQ(NOERROR, datagram->Close());
+}
+
+//-------------------------------------------------------------------------
+// The multiplexer: what is watched is found ready, what waits cannot be
+// watched, what was cancelled is no longer watched, and what it holds is
+// answered by place. The core of harmony's SelectorTest.
+//-------------------------------------------------------------------------
+
+namespace {
+
+AutoPtr<ISelector> AnOpenSelector()
+{
+    AutoPtr<ISelector> selector;
+    if (FAILED(CSelector::New(IID_ISelector, (IInterface**)&selector))) {
+        return nullptr;
+    }
+    return selector;
+}
+
+/** A channel over a loopback connection, not waiting, and its peer. */
+struct AConnectedPair
+{
+    AutoPtr<ISocketChannel> mChannel;
+    int mPeer = -1;
+    AListener mListener;
+
+    Boolean Make()
+    {
+        if (!mListener.Make()) {
+            return false;
+        }
+        mChannel = AnOpenChannel();
+        if (mChannel == nullptr) {
+            return false;
+        }
+        AutoPtr<IInetSocketAddress> place = ThePlaceAt(mListener.mPort);
+        if (place == nullptr || FAILED(mChannel->Connect(place.Get()))) {
+            return false;
+        }
+        mPeer = mListener.Accept();
+        if (mPeer < 0) {
+            return false;
+        }
+        AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(mChannel.Get());
+        if (selectable == nullptr ||
+                FAILED(selectable->ConfigureBlocking(false))) {
+            return false;
+        }
+        return true;
+    }
+
+    ~AConnectedPair()
+    {
+        if (mChannel != nullptr) {
+            mChannel->Close();
+        }
+        if (mPeer >= 0) {
+            close(mPeer);
+        }
+    }
+};
+
+}  // namespace
+
+TEST(SelectorTest, WhatIsWatchedIsFoundReady)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    ASSERT_TRUE(key != nullptr);
+    Integer interest = 0;
+    ASSERT_EQ(NOERROR, key->GetInterestOps(interest));
+    EXPECT_EQ(ISelectableChannel::OP_READ, interest);
+
+    // Nothing has been sent: the look finds nothing.
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(50, ready));
+    EXPECT_EQ(0, ready);
+    Integer found = 0;
+    ASSERT_EQ(NOERROR, key->GetReadyOps(found));
+    EXPECT_EQ(0, found);
+
+    // What is sent is what the look finds, and it is found at once.
+    ASSERT_EQ(3, (int)write(pair.mPeer, "hey", 3));
+    long start = NowMicros();
+    ASSERT_EQ(NOERROR, selector->Select(2000, ready));
+    EXPECT_EQ(1, ready);
+    EXPECT_GE(1000L, Took(start));
+    ASSERT_EQ(NOERROR, key->GetReadyOps(found));
+    EXPECT_EQ(ISelectableChannel::OP_READ, found);
+
+    // And the channel does read what was found waiting.
+    AutoPtr<IByteBuffer> room = RoomFor(8);
+    ASSERT_TRUE(room != nullptr);
+    Integer n = 0;
+    ASSERT_EQ(NOERROR, pair.mChannel->Read(room.Get(), n));
+    EXPECT_EQ(3, n);
+    EXPECT_STREQ("hey", WrittenIn(room).c_str());
+
+    ASSERT_EQ(NOERROR, selector->Close());
+}
+
+TEST(SelectorTest, AChannelThatWaitsCannotBeWatched)
+{
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+
+    // What a channel cannot do is not something it is watched for.
+    AutoPtr<ISelectionKey> key;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            selector->Register(selectable.Get(), ISelectableChannel::OP_ACCEPT, key));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, selector->Register(selectable.Get(), 0, key));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, selector->Register(nullptr, ISelectableChannel::OP_READ, key));
+    EXPECT_TRUE(key == nullptr);
+
+    // A channel that waits decides for itself when asked, and a multiplexer
+    // decides that for it: java's IllegalBlockingModeException.
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(true));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION,
+            selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    ASSERT_TRUE(key != nullptr);
+
+    // What no longer stands takes no new interest.
+    ASSERT_EQ(NOERROR, key->Cancel());
+    Boolean valid = true;
+    ASSERT_EQ(NOERROR, key->IsValid(valid));
+    EXPECT_FALSE(valid);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, key->SetInterestOps(ISelectableChannel::OP_WRITE));
+
+    ASSERT_EQ(NOERROR, selector->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION,
+            selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    Integer ready = -1;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, selector->Select(0, ready));
+}
+
+TEST(SelectorTest, WhatIsCancelledIsNoLongerWatched)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+
+    // What a cancelled key stood for is not watched any more: the bytes that
+    // come in are not found by the look. What it was watched for stays
+    // readable from it, the way java's cancel leaves the interest as it was.
+    ASSERT_EQ(NOERROR, key->Cancel());
+    Integer interest = -1;
+    ASSERT_EQ(NOERROR, key->GetInterestOps(interest));
+    EXPECT_EQ(ISelectableChannel::OP_READ, interest);
+    ASSERT_EQ(3, (int)write(pair.mPeer, "hey", 3));
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(50, ready));
+    EXPECT_EQ(0, ready);
+    Integer keys = -1;
+    ASSERT_EQ(NOERROR, selector->GetKeyCount(keys));
+    EXPECT_EQ(0, keys);
+    Integer chosen = -1;
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeyCount(chosen));
+    EXPECT_EQ(0, chosen);
+
+    ASSERT_EQ(NOERROR, selector->Close());
+}
+
+TEST(SelectorTest, WhatTheSelectorHoldsAndWhatItFound)
+{
+    AConnectedPair first, second;
+    ASSERT_TRUE(first.Make());
+    ASSERT_TRUE(second.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> one = ISelectableChannel::Probe(first.mChannel.Get());
+    AutoPtr<ISelectableChannel> two = ISelectableChannel::Probe(second.mChannel.Get());
+    ASSERT_TRUE(one != nullptr && two != nullptr);
+    AutoPtr<ISelectionKey> keyOne, keyTwo;
+    ASSERT_EQ(NOERROR, selector->Register(one.Get(), ISelectableChannel::OP_READ, keyOne));
+    ASSERT_EQ(NOERROR, selector->Register(two.Get(), ISelectableChannel::OP_READ, keyTwo));
+
+    Integer count = -1;
+    ASSERT_EQ(NOERROR, selector->GetKeyCount(count));
+    EXPECT_EQ(2, count);
+    AutoPtr<ISelectionKey> atPlace;
+    ASSERT_EQ(NOERROR, selector->GetKey(0, atPlace));
+    EXPECT_TRUE(atPlace == keyOne || atPlace == keyTwo);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, selector->GetKey(2, atPlace));
+
+    // Only one of the two is ready: the look answers one, and the keys it
+    // found ready are the ones a caller may walk.
+    Integer chosen = -1;
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeyCount(chosen));
+    EXPECT_EQ(0, chosen);
+    ASSERT_EQ(3, (int)write(first.mPeer, "abc", 3));
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(2000, ready));
+    EXPECT_EQ(1, ready);
+    ASSERT_EQ(NOERROR, selector->GetSelectedKeyCount(chosen));
+    EXPECT_EQ(1, chosen);
+    AutoPtr<ISelectionKey> foundKey;
+    ASSERT_EQ(NOERROR, selector->GetSelectedKey(0, foundKey));
+    ASSERT_TRUE(foundKey != nullptr);
+    Integer ops = 0;
+    ASSERT_EQ(NOERROR, foundKey->GetReadyOps(ops));
+    EXPECT_EQ(ISelectableChannel::OP_READ, ops);
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, selector->GetSelectedKey(1, foundKey));
+
+    // What was found ready is read away here: a channel that still holds
+    // what was found would be found again, and would rightly say so.
+    AutoPtr<IByteBuffer> room = RoomFor(8);
+    ASSERT_TRUE(room != nullptr);
+    Integer n = 0;
+    ASSERT_EQ(NOERROR, first.mChannel->Read(room.Get(), n));
+    EXPECT_EQ(3, n);
+    ASSERT_EQ(NOERROR, selector->Select(0, ready));
+    EXPECT_EQ(0, ready);
+
+    // Changing what a key is watched for changes what the look finds.
+    ASSERT_EQ(NOERROR, keyTwo->SetInterestOps(ISelectableChannel::OP_READ));
+    ASSERT_EQ(NOERROR, selector->Select(0, ready));
+    EXPECT_EQ(0, ready);
+
+    // Closing the selector takes every key with it.
+    Boolean open = false;
+    ASSERT_EQ(NOERROR, selector->IsOpen(open));
+    EXPECT_TRUE(open);
+    ASSERT_EQ(NOERROR, selector->Close());
+    ASSERT_EQ(NOERROR, selector->IsOpen(open));
+    EXPECT_FALSE(open);
+    Boolean valid = true;
+    ASSERT_EQ(NOERROR, keyOne->IsValid(valid));
+    EXPECT_FALSE(valid);
+    ASSERT_EQ(NOERROR, selector->Close());
+}
+
+TEST(SelectorTest, AWakeupEndsTheWaiting)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+
+    // Nothing will be sent: the look waits until another thread wakes it.
+    std::thread waker([&selector]() {
+        usleep(100 * 1000);
+        selector->Wakeup();
+    });
+    long start = NowMicros();
+    Integer ready = -1;
+    ASSERT_EQ(NOERROR, selector->Select(-1, ready));
+    long took = Took(start);
+    waker.join();
+    EXPECT_EQ(0, ready);
+    // It answered because it was woken, not because the time ran out: a look
+    // asked to wait forever has no time to run out.
+    EXPECT_GE(3000L, took);
+    EXPECT_LE(50L, took);
+
+    // What was written at the door is taken out of it, so the next look waits
+    // again rather than finding the waking still there.
+    start = NowMicros();
+    ASSERT_EQ(NOERROR, selector->Select(100, ready));
+    EXPECT_EQ(0, ready);
+    EXPECT_LE(60L, Took(start));
+
+    ASSERT_EQ(NOERROR, selector->Close());
 }
 
 int main(int argc, char** argv)

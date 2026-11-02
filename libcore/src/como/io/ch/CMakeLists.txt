@@ -28,6 +28,7 @@ set(SOURCES
     CSocketChannel.cpp
     CDatagramChannel.cpp
     CPipe.cpp
+    CSelector.cpp
     Channels.cpp
     CServerSocketChannel.cpp
     FileChannelImpl.cpp)
