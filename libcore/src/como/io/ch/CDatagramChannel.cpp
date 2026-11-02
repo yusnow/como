@@ -22,12 +22,15 @@
 #include "como.net.IDatagramPacket.h"
 #include "como.net.IInetAddress.h"
 #include "libcore/io/IoBridge.h"
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+using como::io::channels::IID_ISelectableChannel;
 using libcore::io::IoBridge;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::net::E_SOCKET_TIMEOUT_EXCEPTION;
 using como::net::CInetSocketAddress;
 using como::net::IID_IDatagramPacket;
 using como::net::IID_IInetSocketAddress;
@@ -37,7 +40,7 @@ using como::net::IInetAddress;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_1(DatagramChannel, SyncObject, IDatagramChannel);
+COMO_INTERFACE_IMPL_2(DatagramChannel, SyncObject, IDatagramChannel, ISelectableChannel);
 COMO_OBJECT_IMPL(CDatagramChannel);
 
 /**
@@ -218,7 +221,17 @@ ECode DatagramChannel::Send(
     // all, so what was taken out is what went over.
     Array<Byte> run(left);
     FAIL_RETURN(src->Get(run));
-    FAIL_RETURN(IoBridge::Sendto(mFd, run, 0, left, 0, where.Get(), port, &sent));
+    ECode ec = IoBridge::Sendto(mFd, run, 0, left, 0, where.Get(), port, &sent);
+    if (FAILED(ec)) {
+        if (!mBlocking && E_SOCKET_TIMEOUT_EXCEPTION == ec) {
+            // The bridge names a send that found no room after a wait; a
+            // channel that does not wait answers 0 rather than waiting, which
+            // is what java answers as well.
+            sent = 0;
+            return NOERROR;
+        }
+        return ec;
+    }
     return NOERROR;
 }
 
@@ -250,7 +263,18 @@ ECode DatagramChannel::Receive(
     Array<Byte> run(room);
     // What goes wrong at a datagram socket is not the end of a run: there is
     // no end, and what a refused call means is answered by the bridge.
-    FAIL_RETURN(IoBridge::Recvfrom(false, mFd, run, 0, room, 0, packet.Get(), mConnected, &got));
+    ECode took = IoBridge::Recvfrom(false, mFd, run, 0, room, 0, packet.Get(), mConnected, &got);
+    if (FAILED(took)) {
+        if (!mBlocking && E_SOCKET_TIMEOUT_EXCEPTION == took) {
+            // The bridge names a datagram socket with nothing to give after a
+            // wait; a channel that does not wait answers nothing at once,
+            // which is what java's receive answers with null.
+            received = 0;
+            from = nullptr;
+            return NOERROR;
+        }
+        return took;
+    }
     received = got;
     if (got <= 0) {
         // A datagram of nothing has no sender to name, which is what java
@@ -295,6 +319,56 @@ ECode DatagramChannel::GetLocalSocketAddress(
     if (local != nullptr) {
         local->Release();
     }
+    return NOERROR;
+}
+
+ECode DatagramChannel::SetWaiting(
+    /* [in] */ Boolean block)
+{
+    Integer number = -1;
+    if (mFd != nullptr) {
+        mFd->GetInt(number);
+    }
+    if (number < 0) {
+        return NOERROR;
+    }
+    // The descriptor itself is told: what a system call answers when nothing
+    // is there yet is the system's own answer, not one this tree can invent.
+    Integer flags = fcntl(number, F_GETFL);
+    if (flags < 0) {
+        return E_IO_EXCEPTION;
+    }
+    Integer wanted = block ? (flags & ~O_NONBLOCK) : (flags | O_NONBLOCK);
+    if (wanted != flags && fcntl(number, F_SETFL, wanted) < 0) {
+        return E_IO_EXCEPTION;
+    }
+    mBlocking = block;
+    return NOERROR;
+}
+
+ECode DatagramChannel::ConfigureBlocking(
+    /* [in] */ Boolean block)
+{
+    FAIL_RETURN(CheckOpen());
+    if (mBlocking == block) {
+        return NOERROR;
+    }
+    return SetWaiting(block);
+}
+
+ECode DatagramChannel::IsBlocking(
+    /* [out] */ Boolean& blocking)
+{
+    // java answers this whether the channel is open or not.
+    blocking = mBlocking;
+    return NOERROR;
+}
+
+ECode DatagramChannel::ValidOps(
+    /* [out] */ Integer& ops)
+{
+    // what a datagram channel is watched for: read and write.
+    ops = 5;
     return NOERROR;
 }
 

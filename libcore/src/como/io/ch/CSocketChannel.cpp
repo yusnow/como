@@ -20,10 +20,12 @@
 #include "libcore/io/IoBridge.h"
 #include "libcore/io/Libcore.h"
 
+using como::io::channels::IID_ISelectableChannel;
 using libcore::io::IoBridge;
 using libcore::io::Libcore;
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -36,7 +38,7 @@ using como::net::IInetAddress;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_1(SocketChannel, SyncObject, ISocketChannel);
+COMO_INTERFACE_IMPL_2(SocketChannel, SyncObject, ISocketChannel, ISelectableChannel);
 COMO_OBJECT_IMPL(CSocketChannel);
 
 ECode SocketChannel::Constructor()
@@ -349,10 +351,75 @@ ECode SocketChannel::Write(
     }
     Array<Byte> run(left);
     FAIL_RETURN(src->Get(run));
-    // The bridge waits until the whole run has gone over, which is what a
-    // channel that blocks answers.
-    FAIL_RETURN(IoBridge::Write(mFd, run, 0, left));
-    bytesWritten = left;
+    if (mBlocking) {
+        // The bridge waits until the whole run has gone over, which is what a
+        // channel that blocks answers.
+        FAIL_RETURN(IoBridge::Write(mFd, run, 0, left));
+        bytesWritten = left;
+        return NOERROR;
+    }
+    // One try only: a channel that does not wait answers what went over, and
+    // 0 when the socket could take nothing - which is what java answers too.
+    Integer went = 0;
+    ECode ec = Libcore::GetOs()->Write(mFd, run, 0, left, &went);
+    if (FAILED(ec)) {
+        if (GET_LIBC_ECODE_ERRNO(ec) == EAGAIN) {
+            bytesWritten = 0;
+            return NOERROR;
+        }
+        return E_IO_EXCEPTION;
+    }
+    bytesWritten = (went > 0) ? went : 0;
+    return NOERROR;
+}
+
+ECode SocketChannel::SetWaiting(
+    /* [in] */ Boolean block)
+{
+    Integer number = -1;
+    if (mFd != nullptr) {
+        mFd->GetInt(number);
+    }
+    if (number < 0) {
+        return NOERROR;
+    }
+    // The descriptor itself is told: what a system call answers when nothing
+    // is there yet is the system's own answer, not one this tree can invent.
+    Integer flags = fcntl(number, F_GETFL);
+    if (flags < 0) {
+        return E_IO_EXCEPTION;
+    }
+    Integer wanted = block ? (flags & ~O_NONBLOCK) : (flags | O_NONBLOCK);
+    if (wanted != flags && fcntl(number, F_SETFL, wanted) < 0) {
+        return E_IO_EXCEPTION;
+    }
+    mBlocking = block;
+    return NOERROR;
+}
+
+ECode SocketChannel::ConfigureBlocking(
+    /* [in] */ Boolean block)
+{
+    FAIL_RETURN(CheckOpen());
+    if (mBlocking == block) {
+        return NOERROR;
+    }
+    return SetWaiting(block);
+}
+
+ECode SocketChannel::IsBlocking(
+    /* [out] */ Boolean& blocking)
+{
+    // java answers this whether the channel is open or not.
+    blocking = mBlocking;
+    return NOERROR;
+}
+
+ECode SocketChannel::ValidOps(
+    /* [out] */ Integer& ops)
+{
+    // what a socket of the stream kind is watched for: read, write, connect.
+    ops = 13;
     return NOERROR;
 }
 

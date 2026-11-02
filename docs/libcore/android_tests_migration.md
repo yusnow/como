@@ -5854,6 +5854,34 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.165 可选择面：`ISelectableChannel` 与三个通道的 `ConfigureBlocking`（2026-11-02，同目录 4 例）
+
+`Selector` 的第一层。多路复用的前提是**通道能不等**：一个等着的通道会把 `select` 的调用者
+拖住，所以先让三个通道能回答「现在没有」而不是等。
+
+- **新接口 `ISelectableChannel`**：`ConfigureBlocking`/`IsBlocking`/`ValidOps`，加上 java 的四个
+  常量（`OP_READ 1`/`OP_WRITE 4`/`OP_CONNECT 8`/`OP_ACCEPT 16`，数值照抄 java，调用方读到的
+  就是同一组数）。三个通道（`SocketChannel` 13、`ServerSocketChannel` 16、`DatagramChannel` 5）
+  都实现它 —— 于是多路复用器有一个共同的类型可收。
+- **`ConfigureBlocking` 真的去改描述符**：`fcntl(F_GETFL)` 后加/去 `O_NONBLOCK`；`IsBlocking` 照
+  java 在关闭后也作答；关闭后 `ConfigureBlocking` 答 `E_ILLEGAL_STATE_EXCEPTION`。
+- **「不等」的三种答法**（都在通道层把系统的话译成 java 的话）：
+  `Read` 由桥把 `EAGAIN` 译成 **0**（桥里本来就有这一条，§6.156 起就在用）；
+  `Write` 在不等时**只试一次**，`EAGAIN` 答 **0**（桥的 `Write` 是等到写完为止，那是「等」的语义）；
+  `Accept` 与数据报的 `Receive` 把「没有可接/没有数据报」答成 **空**（java 答 null）；
+  数据报的 `Send` 在不等时把「没有房间」答成 **0**。**一处如实记下**：桥把数据报的 `EAGAIN`
+  译成 `E_SOCKET_TIMEOUT_EXCEPTION`（java 亦然，那条映射是给 `DatagramSocket.receive` 用的），
+  通道层把它接住改成 0/空，注释写明「这是通道的话，不是套接字的话」。
+
+**四例**（`testSocketChannel` 26 → **30 例**）：不等时读到 0 且**千毫秒内作答**（时限断言——
+这条才是「不等」的判据，答 0 但仍在等就还是等），随后对端发来的字节立刻读到；等着的服务端
+不接到连接就答空、有连接照样接；不等时收不到数据报就答空且无发送方；三个通道各自的 `ValidOps`、
+关闭后 `ConfigureBlocking` 被拒而 `IsBlocking` 仍作答。
+
+**变异四组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut154.py`）：不真的改描述符（以**挂死**被抓，
+这正是「答 0 但仍在等」的写法的后果）、`ValidOps` 只报可读、可接的连接不存在时答失败、
+没有数据报时答失败。还原基线全绿（30/30）。
+
 ### 6.164 套接字选项：四个设置的两面（2026-11-01，同目录 3 例）
 
 socket 族第七块，`ISocketChannel` 0.4.0：`GetTcpNoDelay`/`SetTcpNoDelay`（`IPPROTO_TCP`/`TCP_NODELAY`）、
@@ -9201,3 +9229,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（半关闭 ShutdownInput/ShutdownOutput；testSocketChannel 17 → 20 例，见 §6.162）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3765 例**（+3）；aubsan testSocketChannel 20/20 零报告。`shutdown(SHUT_WR)` 后对端读到 EOF、写被拒而读仍通；`SHUT_RD` 后读答 -1、写仍通；未连接/已关闭各拒、重复关无副作用。变异三组：两组红（不真的 shutdown → 挂死；关写后仍允许写 → SIGPIPE rc=141），**一组等价**（摘掉「关读后答 -1」的早退仍绿——`IoBridge::Read` 本就把系统的 0 译成 -1，那条只是省一次系统调用）。
 **2026-11-01（散射/聚集：一次问、多个缓冲；testSocketChannel 20 → 23 例，见 §6.163）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3768 例**（+3）；aubsan testSocketChannel 23/23 零报告。`Read`/`Write` 的数组形参（java 的 Scattering/Gathering），前一个缓冲满了才轮到后一个、位置各自前进。系统的 `readv`/`writev` 只收直接缓冲，这一版是逐缓冲循环（语义等价，已写明）。**测试侧踩坑记档**：`Array<IByteBuffer*>` 用 `[]=` 不 AddRef、析构却 Release → double free（`RefBase::DecStrong` 崩），改用 `Set`——`IOs::Poll` 的注释早写过同一族。变异三组红。
 **2026-11-01（套接字选项：四个设置的两面；testSocketChannel 23 → 26 例，见 §6.164）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3771 例**（+3）；aubsan testSocketChannel 26/26 零报告。`TCP_NODELAY`/`SO_KEEPALIVE`/`SO_RCVBUF`/`SO_SNDBUF` 八问，尺寸 <=0 答 IAE、关闭后八问全拒；**如实记**：设 4096 后 Get 往往答更大（Linux 把簿记算进去），用例断的是 `>=` 而不是相等。变异两组红。至此 socket 族只剩 **Selector/SelectionKey**（最大的一块）。
+**2026-11-02（可选择面第一层：ISelectableChannel 与三通道 ConfigureBlocking；testSocketChannel 26 → 30 例，见 §6.165）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3775 例**（+4）；aubsan testSocketChannel 30/30 零报告。新接口 `ISelectableChannel`（ConfigureBlocking/IsBlocking/ValidOps + java 的四个 OP 常量），三个通道各自实现（13/16/5）；ConfigureBlocking 真改描述符（fcntl O_NONBLOCK）；不等时 Read 答 0、Write 只试一次答 0、Accept/Receive 答空、Send 答 0。一处如实记：桥把数据报的 EAGAIN 译成超时码（java 亦然，给 DatagramSocket 用），通道层接住改空。四例含**千毫秒时限**断言——「答 0 但仍在等」与「不等」的判据就在这里。变异四组红（第一组挂死）。这是 Selector 的第一层，第二层（poll + 键集）与第三层（wakeup）随后。

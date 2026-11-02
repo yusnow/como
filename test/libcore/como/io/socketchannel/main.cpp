@@ -37,12 +37,14 @@
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.channels.IDatagramChannel.h"
+#include "como.io.channels.ISelectableChannel.h"
 #include "como.io.channels.IServerSocketChannel.h"
 #include "como.io.channels.ISocketChannel.h"
 #include "como.net.CInetAddress.h"
 #include "como.net.CInetSocketAddress.h"
 #include "como.net.IInetAddress.h"
 #include "como.net.IInetSocketAddress.h"
+#include <ctime>
 #include <gtest/gtest.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -60,6 +62,7 @@ using como::io::ByteBufferFactory;
 using como::io::channels::ISocketChannel;
 using como::io::channels::IID_ISocketChannel;
 using como::io::CServerSocketChannel;
+using como::io::channels::ISelectableChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
 using como::io::CDatagramChannel;
@@ -71,6 +74,7 @@ using como::io::channels::IWritableByteChannel;
 using como::io::channels::IDatagramChannel;
 using como::io::channels::IID_IDatagramChannel;
 using como::io::CServerSocketChannel;
+using como::io::channels::ISelectableChannel;
 using como::io::channels::IServerSocketChannel;
 using como::io::channels::IID_IServerSocketChannel;
 using como::io::CDatagramChannel;
@@ -1236,6 +1240,195 @@ TEST(SocketChannelTest, WhatIsNotASettingIsRefused)
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->GetSendBufferSize(size));
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->SetSendBufferSize(4096));
     close(peer);
+}
+
+//-------------------------------------------------------------------------
+// test_configureBlocking / test_isBlocking of harmony's SocketChannelTest,
+// ServerSocketChannelTest and DatagramChannelTest: a channel that waits
+// answers nothing until what it was asked for is there; one that does not
+// wait answers what is there now, which for nothing is nothing at all.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** How long a question took, in milliseconds. */
+long Took(long startMicros)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (now.tv_sec * 1000000L + now.tv_nsec / 1000L - startMicros) / 1000L;
+}
+
+long NowMicros()
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return now.tv_sec * 1000000L + now.tv_nsec / 1000L;
+}
+
+}  // namespace
+
+TEST(SocketChannelTest, AChannelThatDoesNotWaitAnswersWhatIsThere)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(channel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    Boolean blocking = true;
+    ASSERT_EQ(NOERROR, selectable->IsBlocking(blocking));
+    EXPECT_TRUE(blocking);
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+    ASSERT_EQ(NOERROR, selectable->IsBlocking(blocking));
+    EXPECT_FALSE(blocking);
+
+    // Nothing has been sent: a channel that waits would stay here, and one
+    // that does not answers 0 at once.
+    AutoPtr<IByteBuffer> room = RoomFor(8);
+    ASSERT_TRUE(room != nullptr);
+    long start = NowMicros();
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, channel->Read(room.Get(), n));
+    EXPECT_EQ(0, n);
+    EXPECT_GE(1000L, Took(start));
+
+    // What is there is answered, without waiting for more.
+    ASSERT_EQ(3, (int)write(peer, "hey", 3));
+    start = NowMicros();
+    n = -1;
+    ASSERT_EQ(NOERROR, channel->Read(room.Get(), n));
+    EXPECT_EQ(3, n);
+    EXPECT_GE(1000L, Took(start));
+    EXPECT_STREQ("hey", WrittenIn(room).c_str());
+
+    // And writing still carries, whether it waits or not.
+    ASSERT_EQ(NOERROR, channel->Write(ABufferOf("ok").Get(), n));
+    EXPECT_EQ(2, n);
+
+    // Waiting again is what the channel was opened as.
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(true));
+    ASSERT_EQ(NOERROR, selectable->IsBlocking(blocking));
+    EXPECT_TRUE(blocking);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, AWaitingChannelTakesNoConnectionThatIsNotThere)
+{
+    AutoPtr<IServerSocketChannel> server = AWaitingChannel();
+    ASSERT_TRUE(server != nullptr);
+    AutoPtr<IInetSocketAddress> anywhere = ThePlaceAt(0);
+    ASSERT_TRUE(anywhere != nullptr);
+    ASSERT_EQ(NOERROR, server->Bind(anywhere.Get()));
+
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(server.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+    Boolean blocking = true;
+    ASSERT_EQ(NOERROR, selectable->IsBlocking(blocking));
+    EXPECT_FALSE(blocking);
+
+    // Nobody has connected: a channel that waits would stay here, and one
+    // that does not answers no channel at once (java answers null).
+    long start = NowMicros();
+    AutoPtr<ISocketChannel> none;
+    ASSERT_EQ(NOERROR, server->Accept(none));
+    EXPECT_TRUE(none == nullptr);
+    EXPECT_GE(1000L, Took(start));
+
+    // A connection that is there is taken all the same.
+    AutoPtr<ISocketChannel> client = AnOpenChannel();
+    ASSERT_TRUE(client != nullptr);
+    AutoPtr<IInetSocketAddress> stands = WhereItStands(server.Get());
+    ASSERT_TRUE(stands != nullptr);
+    Integer port = 0;
+    ASSERT_EQ(NOERROR, stands->GetPort(port));
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(port);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, client->Connect(place.Get()));
+    AutoPtr<ISocketChannel> taken;
+    ASSERT_EQ(NOERROR, server->Accept(taken));
+    ASSERT_TRUE(taken != nullptr);
+
+    ASSERT_EQ(NOERROR, taken->Close());
+    ASSERT_EQ(NOERROR, client->Close());
+    ASSERT_EQ(NOERROR, server->Close());
+}
+
+TEST(SocketChannelTest, ADatagramChannelThatDoesNotWaitReceivesNothing)
+{
+    AutoPtr<IDatagramChannel> channel = AnOpenDatagramChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> anywhere = ThePlaceAt(0);
+    ASSERT_TRUE(anywhere != nullptr);
+    ASSERT_EQ(NOERROR, channel->Bind(anywhere.Get()));
+
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(channel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+    Boolean blocking = true;
+    ASSERT_EQ(NOERROR, selectable->IsBlocking(blocking));
+    EXPECT_FALSE(blocking);
+
+    // No datagram has come: a channel that waits would stay here, and one
+    // that does not answers nothing at once.
+    AutoPtr<IByteBuffer> room = RoomFor(8);
+    ASSERT_TRUE(room != nullptr);
+    long start = NowMicros();
+    AutoPtr<IInetSocketAddress> from;
+    Integer received = -1;
+    ASSERT_EQ(NOERROR, channel->Receive(room.Get(), from, received));
+    EXPECT_EQ(0, received);
+    EXPECT_TRUE(from == nullptr);
+    EXPECT_GE(1000L, Took(start));
+
+    ASSERT_EQ(NOERROR, channel->Close());
+}
+
+TEST(SocketChannelTest, WhatEachChannelCanBeWatchedFor)
+{
+    // The numbers are java's own: read, write, connect, accept.
+    AutoPtr<ISocketChannel> socket = AnOpenChannel();
+    ASSERT_TRUE(socket != nullptr);
+    AutoPtr<ISelectableChannel> asSelectable = ISelectableChannel::Probe(socket.Get());
+    ASSERT_TRUE(asSelectable != nullptr);
+    Integer ops = 0;
+    ASSERT_EQ(NOERROR, asSelectable->ValidOps(ops));
+    EXPECT_EQ(ISelectableChannel::OP_READ | ISelectableChannel::OP_WRITE |
+            ISelectableChannel::OP_CONNECT, ops);
+
+    AutoPtr<IServerSocketChannel> server = AWaitingChannel();
+    ASSERT_TRUE(server != nullptr);
+    AutoPtr<ISelectableChannel> asWaiting = ISelectableChannel::Probe(server.Get());
+    ASSERT_TRUE(asWaiting != nullptr);
+    ASSERT_EQ(NOERROR, asWaiting->ValidOps(ops));
+    EXPECT_EQ(ISelectableChannel::OP_ACCEPT, ops);
+
+    AutoPtr<IDatagramChannel> datagram = AnOpenDatagramChannel();
+    ASSERT_TRUE(datagram != nullptr);
+    AutoPtr<ISelectableChannel> asDatagram = ISelectableChannel::Probe(datagram.Get());
+    ASSERT_TRUE(asDatagram != nullptr);
+    ASSERT_EQ(NOERROR, asDatagram->ValidOps(ops));
+    EXPECT_EQ(ISelectableChannel::OP_READ | ISelectableChannel::OP_WRITE, ops);
+
+    // A closed channel changes no way of reading, and still answers what it
+    // was opened as.
+    ASSERT_EQ(NOERROR, socket->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, asSelectable->ConfigureBlocking(false));
+    Boolean blocking = false;
+    ASSERT_EQ(NOERROR, asSelectable->IsBlocking(blocking));
+    EXPECT_TRUE(blocking);
+
+    ASSERT_EQ(NOERROR, server->Close());
+    ASSERT_EQ(NOERROR, datagram->Close());
 }
 
 int main(int argc, char** argv)

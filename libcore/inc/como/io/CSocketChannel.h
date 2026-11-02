@@ -18,6 +18,7 @@
 #define COMO_IO_CSOCKETCHANNEL_H_
 
 #include "como/core/SyncObject.h"
+#include "como.io.channels.ISelectableChannel.h"
 #include "como.io.channels.ISocketChannel.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IFileDescriptor.h"
@@ -28,6 +29,7 @@ namespace como {
 namespace io {
 
 using como::core::SyncObject;
+using como::io::channels::ISelectableChannel;
 using como::io::channels::ISocketChannel;
 using como::io::channels::IID_ISocketChannel;
 using como::net::IInetSocketAddress;
@@ -42,6 +44,7 @@ using como::net::IInetSocketAddress;
 class COM_PUBLIC SocketChannel
     : public SyncObject
     , public ISocketChannel
+    , public ISelectableChannel
 {
 public:
     COMO_INTERFACE_DECL();
@@ -113,6 +116,15 @@ public:
 
     ECode Close() override;
 
+    ECode ConfigureBlocking(
+        /* [in] */ Boolean block) override;
+
+    ECode IsBlocking(
+        /* [out] */ Boolean& blocking) override;
+
+    ECode ValidOps(
+        /* [out] */ Integer& ops) override;
+
     ECode IsOpen(
         /* [out] */ Boolean& open) override;
 
@@ -123,6 +135,11 @@ private:
 
     AutoPtr<IFileDescriptor> mFd;
     Boolean mOpen = true;
+    Boolean mBlocking = true;
+
+    /** Tells the descriptor whether to wait. */
+    ECode SetWaiting(
+        /* [in] */ Boolean block);
     Boolean mConnected = false;
     Boolean mInputShut = false;
     Boolean mOutputShut = false;

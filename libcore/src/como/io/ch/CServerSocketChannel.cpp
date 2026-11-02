@@ -19,9 +19,11 @@
 #include "como.net.IInetAddress.h"
 #include "libcore/io/Libcore.h"
 #include "libcore/io/IoBridge.h"
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+using como::io::channels::IID_ISelectableChannel;
 using libcore::io::Libcore;
 using libcore::io::IoBridge;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
@@ -33,7 +35,7 @@ using como::net::IInetAddress;
 namespace como {
 namespace io {
 
-COMO_INTERFACE_IMPL_1(ServerSocketChannel, SyncObject, IServerSocketChannel);
+COMO_INTERFACE_IMPL_2(ServerSocketChannel, SyncObject, IServerSocketChannel, ISelectableChannel);
 COMO_OBJECT_IMPL(CServerSocketChannel);
 
 ECode ServerSocketChannel::Constructor()
@@ -96,6 +98,12 @@ ECode ServerSocketChannel::Accept(
     IFileDescriptor* taken = nullptr;
     ECode ec = Libcore::GetOs()->Accept(mFd, nullptr, &taken);
     if (FAILED(ec)) {
+        if (!mBlocking && GET_LIBC_ECODE_ERRNO(ec) == EAGAIN) {
+            // Nothing to take and this channel does not wait: java answers a
+            // channel that is not there rather than waiting for one.
+            channel = nullptr;
+            return NOERROR;
+        }
         return E_IO_EXCEPTION;
     }
     if (nullptr == taken) {
@@ -127,6 +135,56 @@ ECode ServerSocketChannel::GetLocalSocketAddress(
     if (local != nullptr) {
         local->Release();
     }
+    return NOERROR;
+}
+
+ECode ServerSocketChannel::SetWaiting(
+    /* [in] */ Boolean block)
+{
+    Integer number = -1;
+    if (mFd != nullptr) {
+        mFd->GetInt(number);
+    }
+    if (number < 0) {
+        return NOERROR;
+    }
+    // The descriptor itself is told: what a system call answers when nothing
+    // is there yet is the system's own answer, not one this tree can invent.
+    Integer flags = fcntl(number, F_GETFL);
+    if (flags < 0) {
+        return E_IO_EXCEPTION;
+    }
+    Integer wanted = block ? (flags & ~O_NONBLOCK) : (flags | O_NONBLOCK);
+    if (wanted != flags && fcntl(number, F_SETFL, wanted) < 0) {
+        return E_IO_EXCEPTION;
+    }
+    mBlocking = block;
+    return NOERROR;
+}
+
+ECode ServerSocketChannel::ConfigureBlocking(
+    /* [in] */ Boolean block)
+{
+    FAIL_RETURN(CheckOpen());
+    if (mBlocking == block) {
+        return NOERROR;
+    }
+    return SetWaiting(block);
+}
+
+ECode ServerSocketChannel::IsBlocking(
+    /* [out] */ Boolean& blocking)
+{
+    // java answers this whether the channel is open or not.
+    blocking = mBlocking;
+    return NOERROR;
+}
+
+ECode ServerSocketChannel::ValidOps(
+    /* [out] */ Integer& ops)
+{
+    // what a socket that waits for connections is watched for: taking one.
+    ops = 16;
     return NOERROR;
 }
 

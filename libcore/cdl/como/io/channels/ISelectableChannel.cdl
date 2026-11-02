@@ -1,0 +1,89 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+namespace channels {
+
+/**
+ * The contract of a channel that can be watched by a multiplexer, the
+ * counterpart of java.nio.channels.SelectableChannel, see libcore/ojluni
+ * java/nio/channels/SelectableChannel.java: it is either waiting (the kind it
+ * is opened in) or not, and a channel that does not wait answers what it has
+ * rather than waiting for what it has not.
+ *
+ * What is not declared here yet: asking which multiplexer a channel is
+ * registered with and taking the key it was registered as - that half comes
+ * with the multiplexer itself.
+ */
+[
+    version(0.1.0)
+]
+interface ISelectableChannel
+{
+    /** What a channel says when asked what it can be watched for: it can be
+     * read from. The numbers are java's own, so that a caller that knows them
+     * reads the same answer here. */
+    const Integer OP_READ = 1;
+
+    /** What a channel says when asked what it can be watched for: it can be
+     * written to. */
+    const Integer OP_WRITE = 4;
+
+    /** What a channel says when asked what it can be watched for: it can be
+     * asked whether its connection is done. */
+    const Integer OP_CONNECT = 8;
+
+    /** What a channel says when asked what it can be watched for: it can take
+     * a connection. */
+    const Integer OP_ACCEPT = 16;
+
+    /**
+     * Says whether this channel waits when what it was asked for is not there
+     * yet. A channel is opened waiting; one that does not wait answers 0 from
+     * a read with nothing to read, an empty answer where it would have given
+     * something, and 0 from a write that could take nothing - which is what a
+     * multiplexer needs, since it decides when to ask.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the channel is closed or
+     * registered with a multiplexer, and E_IO_EXCEPTION when the system
+     * refuses to change the way the descriptor is read.
+     */
+    ConfigureBlocking(
+        [in] Boolean block);
+
+    /**
+     * Answers whether this channel waits when what it was asked for is not
+     * there yet.
+     *
+     * Always answers NOERROR.
+     */
+    IsBlocking(
+        [out] Boolean& blocking);
+
+    /**
+     * Answers what this channel can be watched for, a sum of the OP_ values
+     * above.
+     *
+     * Always answers NOERROR.
+     */
+    ValidOps(
+        [out] Integer& ops);
+}
+
+}
+}
+}
