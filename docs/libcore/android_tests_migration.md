@@ -5854,60 +5854,60 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
-### 6.167 唤醒：`Wakeup()`（2026-11-02，同目录 1 例）
-
-第三层。一个线程在 `Select(-1)` 里等，另一个线程要把这次等待结束 —— 这就是 java 的 `wakeup`。
-
-- **一道自己的门**：选择器在 `Constructor` 里 `pipe(2)` 出一对描述符，两端都设成**不等**
-  （`O_NONBLOCK`），读的那一端在每次 `Select` 里作为一个额外的 `pollfd`（`POLLIN`）与各键
-  一起被等；`Wakeup()` 往写的那一端写一个字节。`Select` 返回前**把门排空**，于是「这一次被唤醒」
-  不会变成「以后每次都被唤醒」。读端用一个 `IFileDescriptor` 包住（系统等待要的是描述符，
-  `CStructPollfd::New` 收的也是它）。
-- **关闭与析构都放掉这道门**：`Close` 关两个描述符，析构里再兜一次（对象被丢弃而没关闭时
-  不能把描述符带进虚无）。
-- **一件事如实记下**：`Wakeup()` 之后**下一次** `Select` 会重新等（这是 java 的语义：唤醒只对
-  当前这次或紧接的一次生效）；用例用「第二次 `Select(100)` 必须**用满**至少 60 毫秒」来钉住
-  这一条，正是它抓到了「门不排空」的变异。
-
-**一例**（`testSocketChannel` 34 → **35 例**）：另一线程 100 毫秒后唤醒、`Select(-1)`（等到底）
-在**三秒内**返回且一个键就绪都没找到（时间下限 50 毫秒、上限 3 秒：既证明它等过，也证明它是
-被唤醒的而不是超时）；随后 `Select(100)` 又用满 60 毫秒以上，说明门已被排空。
-
-**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut156.py`）：`Wakeup` 什么都不写
-（以**挂死**被抓）、门不排空（第二次 `Select` 立刻返回，被时限断言抓到）。还原基线全绿（35/35）。
+### 6.167 唤醒：`Wakeup()`（2026-11-02，同目录 1 例）
 
-### 6.166 多路复用：`Selector` 与 `SelectionKey`（2026-11-02，同目录 4 例）
-
-第二层。§6.165 让三个通道能不等，这一层让它们**被一起等**：
-
-- **`ISelectionKey`**：`GetChannel`/`GetInterestOps`/`SetInterestOps`/`GetReadyOps`/
-  `IsValid`/`Cancel`。**改写 interest** 要在键还站着时（否则 `E_ILLEGAL_STATE_EXCEPTION`），
-  且只能是该通道 `ValidOps` 里有的（否则 `E_ILLEGAL_ARGUMENT_EXCEPTION`）。
-  **`Cancel` 只让键失效，不清 interest** —— 这一点照 java（`cancel` 之后 `interestOps` 仍答原值），
-  第一版顺手清零了，导致「取消后仍被监视」的变异**抓不到**，改回 java 语义后才红（记档）。
-- **`ISelector`**：`Register`/`Select(timeout)`/`GetKeyCount`+`GetKey(place)`/
-  `GetSelectedKeyCount`+`GetSelectedKey(place)`/`Close`/`IsOpen`。**java 答的是 Set，这一侧按
-  位置答**（先答数目，再按位置取）—— 契约里写明，因为这一棵树还没有可以交出去的自有集合。
-- **`Select` 是 `poll(2)`**：把每个还站着的键按其 interest 填成 `POLLIN`/`POLLOUT`，
-  一次系统调用问完；`revents` 译回 `OP_READ`/`OP_WRITE`（键求 `OP_ACCEPT` 时答 `OP_ACCEPT`），
-  挂断/出错也算「可读」——与 java 一样，挂断是读的一方要处理的消息。每次看之前把上次的就绪
-  **清零**（不然会答上一次的旧消息）。
-- **拒绝**：`Register(null)` → NPE；ops 为 0 或该通道没有的位 → IAE；**通道在等** →
-  `E_ILLEGAL_STATE_EXCEPTION`（java 的 `IllegalBlockingModeException`，因为「什么时候问」该由
-  多路复用器定，不该由通道自己定）；关闭的选择器 → 各问 ISE；没有键时 `Select` 立刻答 0。
-- **给多路复用器的一问**：`ISelectableChannel` 加了 `GetFileDescriptor`（cdl 0.2.0），
-  三个通道各自交出 `mFd`；java 的 `SelectorImpl` 也是这么问通道的（`SelChImpl.getFD`）。
-
-**四例**（`testSocketChannel` 30 → **34 例**）：watched 的通道被对方一写就被找到、且找到的
-就是 `OP_READ`、随后通道真读到那三个字节；等着的通道不能注册、ops 为 0 或与该通道不符被拒、
-取消后的键不能再改 interest、关闭的选择器各问被拒；**取消之后进来的字节不再被找到**
-（并且取消后 `GetInterestOps` 仍答原值——java 语义那一条）；两个通道只一个就绪时 `Select` 答 1、
-`GetSelectedKey(0)` 就是它、越界按位置取答 IAE、改 interest 后看的结果随之变、关闭选择器把键一并作废。
-
-**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut155.py`）：等着的通道也能注册、
-`Watches()` 不看有效性（取消后仍被监视）、就绪集从不填写。**一处如实记下**：第二组第一轮是
-**绿**的，因为 `Cancel` 顺手把 interest 清零，于是「不看有效性」的写法仍然不监视它——改成
-java 的语义（只失效不清 interest）并把这条行为写进用例断言后，第三轮才红。
+第三层。一个线程在 `Select(-1)` 里等，另一个线程要把这次等待结束 —— 这就是 java 的 `wakeup`。
+
+- **一道自己的门**：选择器在 `Constructor` 里 `pipe(2)` 出一对描述符，两端都设成**不等**
+  （`O_NONBLOCK`），读的那一端在每次 `Select` 里作为一个额外的 `pollfd`（`POLLIN`）与各键
+  一起被等；`Wakeup()` 往写的那一端写一个字节。`Select` 返回前**把门排空**，于是「这一次被唤醒」
+  不会变成「以后每次都被唤醒」。读端用一个 `IFileDescriptor` 包住（系统等待要的是描述符，
+  `CStructPollfd::New` 收的也是它）。
+- **关闭与析构都放掉这道门**：`Close` 关两个描述符，析构里再兜一次（对象被丢弃而没关闭时
+  不能把描述符带进虚无）。
+- **一件事如实记下**：`Wakeup()` 之后**下一次** `Select` 会重新等（这是 java 的语义：唤醒只对
+  当前这次或紧接的一次生效）；用例用「第二次 `Select(100)` 必须**用满**至少 60 毫秒」来钉住
+  这一条，正是它抓到了「门不排空」的变异。
+
+**一例**（`testSocketChannel` 34 → **35 例**）：另一线程 100 毫秒后唤醒、`Select(-1)`（等到底）
+在**三秒内**返回且一个键就绪都没找到（时间下限 50 毫秒、上限 3 秒：既证明它等过，也证明它是
+被唤醒的而不是超时）；随后 `Select(100)` 又用满 60 毫秒以上，说明门已被排空。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut156.py`）：`Wakeup` 什么都不写
+（以**挂死**被抓）、门不排空（第二次 `Select` 立刻返回，被时限断言抓到）。还原基线全绿（35/35）。
+
+### 6.166 多路复用：`Selector` 与 `SelectionKey`（2026-11-02，同目录 4 例）
+
+第二层。§6.165 让三个通道能不等，这一层让它们**被一起等**：
+
+- **`ISelectionKey`**：`GetChannel`/`GetInterestOps`/`SetInterestOps`/`GetReadyOps`/
+  `IsValid`/`Cancel`。**改写 interest** 要在键还站着时（否则 `E_ILLEGAL_STATE_EXCEPTION`），
+  且只能是该通道 `ValidOps` 里有的（否则 `E_ILLEGAL_ARGUMENT_EXCEPTION`）。
+  **`Cancel` 只让键失效，不清 interest** —— 这一点照 java（`cancel` 之后 `interestOps` 仍答原值），
+  第一版顺手清零了，导致「取消后仍被监视」的变异**抓不到**，改回 java 语义后才红（记档）。
+- **`ISelector`**：`Register`/`Select(timeout)`/`GetKeyCount`+`GetKey(place)`/
+  `GetSelectedKeyCount`+`GetSelectedKey(place)`/`Close`/`IsOpen`。**java 答的是 Set，这一侧按
+  位置答**（先答数目，再按位置取）—— 契约里写明，因为这一棵树还没有可以交出去的自有集合。
+- **`Select` 是 `poll(2)`**：把每个还站着的键按其 interest 填成 `POLLIN`/`POLLOUT`，
+  一次系统调用问完；`revents` 译回 `OP_READ`/`OP_WRITE`（键求 `OP_ACCEPT` 时答 `OP_ACCEPT`），
+  挂断/出错也算「可读」——与 java 一样，挂断是读的一方要处理的消息。每次看之前把上次的就绪
+  **清零**（不然会答上一次的旧消息）。
+- **拒绝**：`Register(null)` → NPE；ops 为 0 或该通道没有的位 → IAE；**通道在等** →
+  `E_ILLEGAL_STATE_EXCEPTION`（java 的 `IllegalBlockingModeException`，因为「什么时候问」该由
+  多路复用器定，不该由通道自己定）；关闭的选择器 → 各问 ISE；没有键时 `Select` 立刻答 0。
+- **给多路复用器的一问**：`ISelectableChannel` 加了 `GetFileDescriptor`（cdl 0.2.0），
+  三个通道各自交出 `mFd`；java 的 `SelectorImpl` 也是这么问通道的（`SelChImpl.getFD`）。
+
+**四例**（`testSocketChannel` 30 → **34 例**）：watched 的通道被对方一写就被找到、且找到的
+就是 `OP_READ`、随后通道真读到那三个字节；等着的通道不能注册、ops 为 0 或与该通道不符被拒、
+取消后的键不能再改 interest、关闭的选择器各问被拒；**取消之后进来的字节不再被找到**
+（并且取消后 `GetInterestOps` 仍答原值——java 语义那一条）；两个通道只一个就绪时 `Select` 答 1、
+`GetSelectedKey(0)` 就是它、越界按位置取答 IAE、改 interest 后看的结果随之变、关闭选择器把键一并作废。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut155.py`）：等着的通道也能注册、
+`Watches()` 不看有效性（取消后仍被监视）、就绪集从不填写。**一处如实记下**：第二组第一轮是
+**绿**的，因为 `Cancel` 顺手把 interest 清零，于是「不看有效性」的写法仍然不监视它——改成
+java 的语义（只失效不清 interest）并把这条行为写进用例断言后，第三轮才红。
 
 ### 6.165 可选择面：`ISelectableChannel` 与三个通道的 `ConfigureBlocking`（2026-11-02，同目录 4 例）
 
