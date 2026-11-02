@@ -62,6 +62,7 @@ include "como/io/IStringWriter.cdl"
 include "como/io/ICharArrayWriter.cdl"
 include "como/io/ILineNumberReader.cdl"
 include "como/io/IPushbackReader.cdl"
+include "como/io/IRandomAccessFile.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1578,6 +1579,34 @@ coclass CPushbackReader
 
     interface IPushbackReader;
     interface IReader;
+}
+
+
+/**
+ * A file whose bytes are read and written where the caller says, the
+ * counterpart of java.io.RandomAccessFile.
+ */
+[
+    version(0.1.0)
+]
+coclass CRandomAccessFile
+{
+    /**
+     * Opens the file at the path given, to be read only when the mode is "r"
+     * and to be read and written when it is "rw"; a file that is opened to be
+     * written is made when it does not stand there.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the mode is not one of the
+     * two, E_NULL_POINTER_EXCEPTION when the path is not there, and
+     * E_IO_EXCEPTION when the file cannot be opened.
+     */
+    //@CRandomAccessFile_1#
+    Constructor(
+        [in] String path,
+        [in] String mode);
+
+    interface IRandomAccessFile;
+    interface ICloseable;
 }
 
 }

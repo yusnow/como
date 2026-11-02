@@ -1,0 +1,161 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+/**
+ * The contract of the file whose bytes are read and written where the caller
+ * says, the counterpart of java.io.RandomAccessFile, see libcore/luni
+ * java/io/RandomAccessFile.java. It adds to ICloseable the members that read,
+ * write, and move the place the reading and writing stand at.
+ *
+ * What is not here yet, told straight: the members that read and write whole
+ * values of the primitive kinds (readInt, readUTF, writeDouble and the rest)
+ * are the IDataInput/IDataOutput ones, and they are the next batch. What is
+ * here is the byte-level floor they are written on.
+ *
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface IRandomAccessFile
+{
+
+    /**
+     * Reads the byte where the reading stands and moves past it, or answers -1
+     * when the end of the file is reached.
+     *
+     * Returns E_IO_EXCEPTION when the file cannot be read.
+     */
+    Read(
+        [out] Integer& value);
+
+    /**
+     * Reads up to size bytes into the array given, from the place given in it,
+     * answering how many were read, or -1 when the end was already reached.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the run is not inside the
+     * array, and E_IO_EXCEPTION when the file cannot be read.
+     */
+    Read(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer size,
+        [out] Integer& number);
+
+    /**
+     * Reads exactly size bytes, moving past them.
+     *
+     * Returns E_EOF_EXCEPTION when the file ends first, E_INDEX_OUT_OF_BOUNDS_EXCEPTION
+     * when the run is not inside the array, and E_IO_EXCEPTION when the file
+     * cannot be read.
+     */
+    ReadFully(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer size);
+
+    /**
+     * Writes the byte given where the writing stands and moves past it.
+     *
+     * Returns E_IO_EXCEPTION when the file cannot be written, and
+     * E_ILLEGAL_STATE_EXCEPTION when the file was opened to be read only.
+     */
+    Write(
+        [in] Integer value);
+
+    /**
+     * Writes the whole of the array given.
+     *
+     * Returns the same codes as the single byte.
+     */
+    Write(
+        [in] Array<Byte> buffer);
+
+    /**
+     * Writes size bytes of the array given, from the place given in it.
+     *
+     * Returns E_INDEX_OUT_OF_BOUNDS_EXCEPTION when the run is not inside the
+     * array, and the same codes as the single byte.
+     */
+    Write(
+        [in] Array<Byte> buffer,
+        [in] Integer offset,
+        [in] Integer size);
+
+    /**
+     * Answers where the reading and writing stand, counted from the start of
+     * the file.
+     *
+     * Returns E_IO_EXCEPTION when the file is closed.
+     */
+    GetFilePointer(
+        [out] Long& pointer);
+
+    /**
+     * Says where the reading and writing are to stand, counted from the start
+     * of the file; a place past the end is allowed and reads as the end until
+     * something is written there.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the place is less than nothing,
+     * and E_IO_EXCEPTION when the file is closed.
+     */
+    Seek(
+        [in] Long pointer);
+
+    /**
+     * Answers how many bytes stand in the file.
+     *
+     * Returns E_IO_EXCEPTION when the file is closed.
+     */
+    Length(
+        [out] Long& length);
+
+    /**
+     * Says how many bytes are to stand in the file: what is past it is cut
+     * away, and what is short of it is filled with nothing.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the length is less than
+     * nothing, E_ILLEGAL_STATE_EXCEPTION when the file was opened to be read
+     * only, and E_IO_EXCEPTION when the file cannot be changed.
+     */
+    SetLength(
+        [in] Long length);
+
+    /**
+     * Moves the place the reading and writing stand at forward by the number
+     * of bytes given, answering how many it moved by, which is fewer when the
+     * end of the file comes first.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when the number is less than
+     * nothing, and E_IO_EXCEPTION when the file is closed.
+     */
+    SkipBytes(
+        [in] Integer count,
+        [out] Integer& skipped);
+
+    /**
+     * Closes the file; what is asked of it afterwards answers that it is
+     * closed. Closing it again is no error.
+     */
+    Close();
+}
+
+}  // namespace io
+}  // namespace como

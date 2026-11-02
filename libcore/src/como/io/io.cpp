@@ -24,6 +24,7 @@
 #include "como/io/CCharArrayWriter.h"
 #include "como/io/CLineNumberReader.h"
 #include "como/io/CPushbackReader.h"
+#include "como/io/CRandomAccessFile.h"
 #include "como/io/CSequenceInputStream.h"
 #include "como/io/CDataInputStream.h"
 #include "como/io/CDataOutputStream.h"
@@ -55,6 +56,7 @@ COMO_OBJECT_IMPL(CByteArrayInputStream);
 COMO_OBJECT_IMPL(CCharArrayWriter);
 COMO_OBJECT_IMPL(CLineNumberReader);
 COMO_OBJECT_IMPL(CPushbackReader);
+COMO_OBJECT_IMPL(CRandomAccessFile);
 COMO_OBJECT_IMPL(CSequenceInputStream);
 COMO_OBJECT_IMPL(CByteArrayOutputStream);
 COMO_OBJECT_IMPL(CCharArrayReader);

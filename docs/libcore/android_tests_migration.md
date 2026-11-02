@@ -5874,6 +5874,39 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.190 `RandomAccessFile`：按位置读写一个文件（2026-11-02，新目录 6 例）
+
+单独立项的那个。**这一批只做字节层**（`testRandomAccessFile` 6 例）：`IRandomAccessFile` 13 问——
+`Read`×2、`ReadFully`、`Write`×3、`GetFilePointer`、`Seek`、`Length`、`SetLength`、`SkipBytes`、`Close`；
+coclass `CRandomAccessFile` 只有 `("r" | "rw")` 两种模式。**基元类型那一族**（`ReadInt`/`ReadUTF`/
+`WriteDouble` 等 18 问）是 `IDataInput`/`IDataOutput` 的面，**下一批**，写在类注释与本节里。
+
+- **按位置读写**：用 `pread`/`pwrite` 而**不是**移动进程共享的游标——同一个文件被另一个对象同时打开时
+  不会互相打扰；位置只在对象自己的 `mPointer` 里。
+- **位置可以越过末尾**：`Seek(10)` 之后读答 **-1**（末尾），写到那里才把文件撑长。
+- **`ReadFully` 整段读或整段不答**：末尾先到答 `E_EOF_EXCEPTION`；**它已经读到的那部分照样算数、位置
+  停在末尾**（java 同）——这一点我第一版用例写错（以为失败不推进），纠正后把语义写进注释。
+- **`SetLength`**：长了截断（位置一并收到末尾）、短了补零。
+- **只读模式**：写与改长都答 `E_ILLEGAL_STATE_EXCEPTION`；模式不是那两个之一答
+  `E_ILLEGAL_ARGUMENT_EXCEPTION`；关闭后再问一律 `E_IO_EXCEPTION`，重复关不报错。
+
+**6 例**：写进去的东西在位置上、`Length`/`GetFilePointer` 对齐；位置随读写移动、原地改写只动一个字节；
+越过末尾读到 -1、`ReadFully` 的 EOF 与"读到一半也算"；截断与补零、负长度被拒；只读模式三种改法全拒、
+坏模式被拒；`SkipBytes` 截到末尾、负位置与负字节数被拒、关闭后各问被拒。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut181.py`）：读不推进位置、位置永远答 0、
+`SetLength` 只问不做。还原基线全绿（6/6）。
+
+**三处真教训（都是这一批踩出来的，写在这里免得再踩）**：
+1. **`String` 的 `==` 不是内容比较**。我写 `mode == String("r")` 判断模式，结果**永远不成立**，
+   `New` 直接答 `E_ILLEGAL_ARGUMENT_EXCEPTION`（`0x80000002`）——查了半天才定位到这一行。**这一侧比
+   字符串内容一律用 `Equals`**，`==` 只当句柄比较用。
+2. **`std::mutex` + 嵌套加锁 = 死锁**。`ReadFully` 持锁又调 `Read`（也加锁）、`SkipBytes` 持锁又调
+   `Length`（也加锁），用例**挂死**（`timeout` 才暴露）。改成 `std::recursive_mutex`，并在注释里说明
+   为什么必须是可重入的。
+3. **cdl 的 `[in] Array<Byte>` 生成到 C++ 是 `const Array<Byte>&`**（与 `Array<Char>` 同），头里写
+   `Array<Byte>` 会报 override 不匹配。
+
 ### 6.189 `PushbackReader`：能吐回去的 reader（2026-11-02，新目录 5 例）
 
 **先说一件查清后没做的事**：清单上原打算「给 `FilterInputStream`/`FilterOutputStream` 补判据」，查下来
@@ -9905,3 +9938,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（CharArrayWriter：字符攒在会长的数组里；新目录 5 例，见 §6.187）**：release 全套 **248 二进制（+1）/ 246 passed / 0 failed / 2 skipped / 3853 例（+5）**；aubsan testCharArrayWriter 5/5 零报告。**新增 `ICharArrayWriter` 接口 + `CharArrayWriter` + coclass**：写入攒在会长的数组（初值 32 或构造给定，按需翻倍）、`ToCharArray`/`ToString` **不消费**、`ToCharArray` 是**副本**、`Reset` 清空但保留空间、`Flush`/`Close` 空操作且**关后仍可写**。变异三组红。**四处踩点记档**：① 往 cdl 插块时锚点要取「整块结尾」，我插在 `CStringWriter` 的 `[version]` 与 `coclass` 之间，解析器报`[ is not expected`；② `COMO_INTERFACE_IMPL_2(..., IWriter, ICharArrayWriter)` 是**重复槽**（基类已实现`IWriter`），改 `IMPL_1`；③ **真正的段错误是没调基类构造**——`Writer::Constructor()` 才把 `mLock` 设成`this`，漏了它 `AutoLock` 就解空指针，**aubsan 一次给出精确栈**（release 下只看到 non-virtual thunk 崩）；④ `ToCharArray` 出参是 `Array<Char>**`。**教训：`Writer`/`Reader` 的子类，构造第一件事是调基类构造。**
 **2026-11-02（LineNumberReader：数行；新目录 6 例；并修掉 testLlmDevice 的取样脆弱，见 §6.188）**：release 全套 **249 二进制（+1）/ 247 passed / 0 failed / 2 skipped / 3859 例（+6）**；aubsan testLineNumberReader 6/6 零报告。**判据来自 JVM 探针**（逐字符打点）：`a\nb\nc` 读完答 **3**（最后一行无行尾也要在 EOF 计入）、`a\r\nb` 答 2、孤立 `\r` java 算一次而这一侧**不算**（写明差异）；`SetLineNumber`后接着数、`Mark`/`Reset` 带回计数。变异三组红。**cdl 坑**：coclass 构造参数名不能叫 `in`（关键字）。**另一件事**：加一个 coclass 后 `testLlmDevice` 的「至少造出 30 个」失败了——查明是它**按随机下标重复取样**，`ofReal.size()` 一变取样整体偏移（用上一提交复测 16/16 绿，确认与实现无关）。按**加强**修：取样改为**不重复**（部分 Fisher–Yates），下界改为**「取样的四分之三」**而非写死的 30。修后连跑三次 16/16 绿。
 **2026-11-02（PushbackReader：能吐回去的 reader；新目录 5 例；Filter* 无 coclass 的结论，见 §6.189）**：release 全套 **250 二进制（+1）/ 248 passed / 0 failed / 2 skipped / 3864 例（+5）**；aubsan testPushbackReader 5/5 零报告。**查清后没做的一件事**：`FilterInputStream`/`FilterOutputStream`**没有 coclass**（抽象基类，harmony 也靠子类实例化），而对应的子类 `BufferedInputStream`/`DataInputStream`/`BufferedOutputStream` **都已有测试目录**，再单独建目录既无实例化途径也是重复——临时目录已删，如实记档。**做的是 `PushbackReader`**：`IPushbackReader` + 基类 + coclass + 五处登记；吐回去的先出、**最后吐的先读**、一段保持原序、房间有限（满则 UOE、0 则 IAE）、读与跳都先走房间、**不支持 mark**、关闭后各问被拒。变异三组红。**生成签名记档**：cdl 的 `[in] Array<Char>` 生成到 C++ 是 `const Array<Char>&`。
+**2026-11-02（RandomAccessFile：按位置读写一个文件；新目录 6 例，见 §6.190）**：release 全套 **251 二进制（+1）/ 249 passed / 0 failed / 2 skipped / 3870 例（+6）**；aubsan testRandomAccessFile 6/6 零报告。**这一批做字节层 13 问**（Read×2/ReadFully/Write×3/GetFilePointer/Seek/Length/SetLength/SkipBytes/Close + 模式 "r"/"rw"），基元类型的 18 问是 IDataInput/IDataOutput 面、留给下一批（写明）。用 **pread/pwrite** 而不动进程共享游标；位置可越过末尾（读到 -1、写到那里才撑长）；`ReadFully` 整段或不答且**失败时已读到的照样算、位置停在末尾**；`SetLength` 截断/补零；只读模式三种改法全拒。变异三组红。**三处真教训**：① **`String` 的 `==` 不是内容比较**——`mode == String("r")` 永不成立，`New` 直接答 `0x80000002`（IAE），查了半天；这一侧比字符串一律 `Equals`。② **`std::mutex` + 嵌套加锁 = 死锁**（`ReadFully`→`Read`、`SkipBytes`→`Length`），用例挂死，改 `recursive_mutex` 并注明理由。③ `[in] Array<Byte>`生成到 C++ 是 `const Array<Byte>&`。

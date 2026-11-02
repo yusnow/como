@@ -99,6 +99,7 @@ set(GENERATED_SOURCES
     ${LIBCORE_OBJ_DIR}/_como_io_CCharArrayWriter.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CLineNumberReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CPushbackReader.cpp
+    ${LIBCORE_OBJ_DIR}/_como_io_CRandomAccessFile.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CByteArrayOutputStream.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CCharArrayReader.cpp
     ${LIBCORE_OBJ_DIR}/_como_io_CDirectByteBuffer.cpp
