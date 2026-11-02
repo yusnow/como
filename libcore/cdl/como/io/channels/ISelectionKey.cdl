@@ -30,7 +30,7 @@ interface ISelectableChannel;
  * watched at all.
  */
 [
-    version(0.1.0)
+    version(0.2.0)
 ]
 interface ISelectionKey
 {
@@ -66,6 +66,25 @@ interface ISelectionKey
     /** Answers whether this key still stands. */
     IsValid(
         [out] Boolean& valid);
+
+    /**
+     * Answers what the caller hung on this key, if anything - java's
+     * attachment, the one place a caller may keep what it needs to know which
+     * of its own things a ready channel stands for.
+     *
+     * Always answers NOERROR; nothing hung on it answers nothing.
+     */
+    GetAttachment(
+        [out] IInterface&& attachment);
+
+    /**
+     * Hangs what the caller gives on this key, which may be nothing to take it
+     * off again.
+     *
+     * Always answers NOERROR.
+     */
+    SetAttachment(
+        [in] IInterface* attachment);
 
     /**
      * Stops watching this channel: the key stops standing, and the

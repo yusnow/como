@@ -5857,6 +5857,34 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.168 键上的挂件、一个通道一个选择器、不等时的连接（2026-11-02，同目录 4 例）
+
+§6.166/§6.167 之后剩下的三处形状差异，这一批补齐：
+
+- **`ISelectionKey` 的 attachment**（cdl 0.2.0）：`GetAttachment`/`SetAttachment`，
+  挂什么都行、挂**空**就是取下来；**键失效之后挂件仍在**（java 如此：`cancel` 之后
+  `attachment()` 照答），用例钉住这一条。
+- **一个通道只能被一个选择器看着**：选择器里有一张进程级的「谁在看着谁」的表
+  （`map<ISelectableChannel*, Selector*>`，加锁）。**另一个选择器**来注册同一个通道答
+  `E_ILLEGAL_STATE_EXCEPTION`（java 的 `IllegalSelectorException`）；**同一个选择器**再问一次
+  不是第二把键，而是**原来那把键**、interest 改成这次要的（java 的注册语义）；
+  键被 `Cancel` 或选择器被 `Close` 之后，通道就**重新可被别家注册**。
+- **不等时的连接**（`ISocketChannel` cdl 0.5.0）：`Connect(address, connected)` —— 等着的通道
+  连上才答，答 **true**；不等时可能只「起头」，答 **false** 并把 `IsConnectionPending` 置真，
+  由 `FinishConnect`（问 `SO_ERROR`）收尾；`Connect` 在已连接或正在连时答
+  `E_ILLEGAL_STATE_EXCEPTION`（java 的 AlreadyConnected），`FinishConnect` 在没在连时同样拒
+  （java 的 NoConnectionPending）。`Select` 也补上了 `OP_CONNECT` 的事件映射：键求「连接完成」
+  时按 `POLLOUT` 等，就绪集答 `OP_CONNECT` —— 这正是 java 里 `finishConnect` 前的标准做法。
+
+**四例**（`testSocketChannel` 35 → **40 例**，其中一条是本轮补的分支用例）：挂件来回、失效后仍在；
+第二个选择器被拒、同一选择器再注册拿到同一把键且 interest 更新、取消后别人可注册；不等时起头
+连线并由选择器等到 `OP_CONNECT` 再 `FinishConnect`，之后真收发；空地址/已连接/没有在连时的拒绝。
+**第五例 `AMadeConnectionSaysSo` 是变异逼出来的**：loopback 上非阻塞连接**总是** `EINPROGRESS`，
+那条「已连上就答 true」的分支一直没被执行——补一条**阻塞通道**用布尔式连接的用例才把它钉住。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut157.py`）：挂件不保存、一个通道可被多家
+注册、连接已做好却答 false（第三组第一轮是**绿**的，原因即上面那条分支没被覆盖）。还原基线全绿（40/40）。
+
 ### 6.167 唤醒：`Wakeup()`（2026-11-02，同目录 1 例）
 
 第三层。一个线程在 `Select(-1)` 里等，另一个线程要把这次等待结束 —— 这就是 java 的 `wakeup`。
@@ -9293,3 +9321,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（可选择面第一层：ISelectableChannel 与三通道 ConfigureBlocking；testSocketChannel 26 → 30 例，见 §6.165）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3775 例**（+4）；aubsan testSocketChannel 30/30 零报告。新接口 `ISelectableChannel`（ConfigureBlocking/IsBlocking/ValidOps + java 的四个 OP 常量），三个通道各自实现（13/16/5）；ConfigureBlocking 真改描述符（fcntl O_NONBLOCK）；不等时 Read 答 0、Write 只试一次答 0、Accept/Receive 答空、Send 答 0。一处如实记：桥把数据报的 EAGAIN 译成超时码（java 亦然，给 DatagramSocket 用），通道层接住改空。四例含**千毫秒时限**断言——「答 0 但仍在等」与「不等」的判据就在这里。变异四组红（第一组挂死）。这是 Selector 的第一层，第二层（poll + 键集）与第三层（wakeup）随后。
 **2026-11-02（多路复用第二、三层：Selector/SelectionKey 与 Wakeup；testSocketChannel 30 → 35 例，见 §6.166/§6.167）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3780 例**（+5）；aubsan testSocketChannel 35/35 零报告。`ISelectionKey`（interest/ready/valid/cancel）与 `ISelector`（Register/Select(poll)/按位置取键与就绪集/Close）落地，`ISelectableChannel` 加 `GetFileDescriptor`（java 的 SelChImpl.getFD 同法）；`Wakeup` 用一对非阻塞描述符作门、每次看前把门排空。**一处按真值纠正**：`Cancel` 只失效、不清 interest（java 如此）——第一版清零，导致「取消后仍被监视」的变异抓不到；改回后红。变异五组红（阻塞通道可注册、取消仍监视、就绪集不填、唤醒不写（挂死）、门不排空）。**行尾**：本批触及的文件统一为 UNIX 的 LF（按用户要求）。
 **2026-11-02（行尾统一为 LF：36 个文件，纯机械）**：按「源码行统一用 UNIX 行尾」的要求，把本次会话里逐字写出的 36 个 CRLF 文件统一成 LF（项目本来就是 LF：8251 个源码文件 vs 36 个）。逐文件用「去掉 \r 后 md5 相同」核对过，内容未变；顺带清出两处 `\r\r\n` 残留。统一之后重跑全套：**245 二进制 / 243 passed / 0 failed / 2 skipped / 3780 例**，与统一前一致。约定已写进本文件头部：此后写入的文件一律 LF。
+**2026-11-02（键上的挂件、一个通道一个选择器、不等时的连接；testSocketChannel 35 → 40 例，见 §6.168）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3785 例**（+5）；aubsan testSocketChannel 40/40 零报告。`ISelectionKey` 加 attachment（失效后仍在，java 如此）；进程级「谁在看着谁」表：换一家选择器注册答 ISE（java 的 IllegalSelectorException）、同一家再注册拿到同一把键并更新 interest、取消/关闭后别人可注册；`ISocketChannel` 加 `Connect(addr, connected)`/`FinishConnect`/`IsConnectionPending`（不等时起头答 false，`SO_ERROR` 收尾），`Select` 补 `OP_CONNECT`的 `POLLOUT` 映射。**第五例是变异逼出来的**：loopback 上非阻塞连接总是 EINPROGRESS，「已连上答 true」那条分支没人走过——补一条阻塞通道的布尔式连接用例才钉住。变异三组红（第三组第一轮绿，原因即此）。

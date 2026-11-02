@@ -60,6 +60,16 @@ public:
     ECode Connect(
         /* [in] */ IInetSocketAddress* address) override;
 
+    ECode Connect(
+        /* [in] */ IInetSocketAddress* address,
+        /* [out] */ Boolean& connected) override;
+
+    ECode FinishConnect(
+        /* [out] */ Boolean& done) override;
+
+    ECode IsConnectionPending(
+        /* [out] */ Boolean& pending) override;
+
     ECode IsConnected(
         /* [out] */ Boolean& connected) override;
 
@@ -144,6 +154,7 @@ private:
     ECode SetWaiting(
         /* [in] */ Boolean block);
     Boolean mConnected = false;
+    Boolean mPending = false;
     Boolean mInputShut = false;
     Boolean mOutputShut = false;
 };

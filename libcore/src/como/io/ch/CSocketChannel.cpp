@@ -20,11 +20,13 @@
 #include "libcore/io/IoBridge.h"
 #include "libcore/io/Libcore.h"
 
+using como::net::E_CONNECT_EXCEPTION;
 using como::io::channels::IID_ISelectableChannel;
 using libcore::io::IoBridge;
 using libcore::io::Libcore;
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <cerrno>
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -107,6 +109,78 @@ ECode SocketChannel::Connect(
     FAIL_RETURN(address->GetPort(port));
     FAIL_RETURN(IoBridge::Connect(mFd, where.Get(), port));
     mConnected = true;
+    return NOERROR;
+}
+
+ECode SocketChannel::Connect(
+    /* [in] */ IInetSocketAddress* address,
+    /* [out] */ Boolean& connected)
+{
+    connected = false;
+    FAIL_RETURN(CheckOpen());
+    if (nullptr == address) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    if (mConnected || mPending) {
+        // java's AlreadyConnectedException, and the same answer for a
+        // connection that is still being made.
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    AutoPtr<IInetAddress> where;
+    FAIL_RETURN(address->GetAddress(where));
+    if (nullptr == where) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Integer port = 0;
+    FAIL_RETURN(address->GetPort(port));
+    ECode ec = Libcore::GetOs()->Connect(mFd, where.Get(), port);
+    if (SUCCEEDED(ec)) {
+        mConnected = true;
+        connected = true;
+        return NOERROR;
+    }
+    if (!mBlocking && GET_LIBC_ECODE_ERRNO(ec) == EINPROGRESS) {
+        // What a system says of a connection it has begun but not made: java
+        // answers false here and leaves the rest to finishConnect.
+        mPending = true;
+        connected = false;
+        return NOERROR;
+    }
+    return E_CONNECT_EXCEPTION;
+}
+
+ECode SocketChannel::FinishConnect(
+    /* [out] */ Boolean& done)
+{
+    done = false;
+    FAIL_RETURN(CheckOpen());
+    if (!mPending) {
+        // java's NoConnectionPendingException.
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+    // What became of a connection being made is what the socket says of what
+    // went wrong at it: nothing gone wrong is a connection made.
+    Integer wrong = 0;
+    FAIL_RETURN(Libcore::GetOs()->GetsockoptInt(mFd, SOL_SOCKET, SO_ERROR, &wrong));
+    if (0 == wrong) {
+        mPending = false;
+        mConnected = true;
+        done = true;
+        return NOERROR;
+    }
+    if (EINPROGRESS == wrong || EALREADY == wrong) {
+        // Still being made: java answers false and is asked again later.
+        done = false;
+        return NOERROR;
+    }
+    mPending = false;
+    return E_CONNECT_EXCEPTION;
+}
+
+ECode SocketChannel::IsConnectionPending(
+    /* [out] */ Boolean& pending)
+{
+    pending = mOpen && mPending;
     return NOERROR;
 }
 

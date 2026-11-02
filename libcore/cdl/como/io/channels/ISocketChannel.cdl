@@ -36,7 +36,7 @@ namespace channels {
  * here waits when the socket waits, which is java's blocking kind.
  */
 [
-    version(0.4.0)
+    version(0.5.0)
 ]
 interface ISocketChannel
 {
@@ -180,6 +180,40 @@ interface ISocketChannel
      */
     SetSendBufferSize(
         [in] Integer size);
+
+    /**
+     * Begins connecting this channel's socket to the place given, waiting for
+     * the connection to be made when the channel waits (java's connect
+     * answers true then) and beginning it without waiting when it does not
+     * (java answers false then, and the connection is finished later).
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when address is not there,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or already
+     * connected, E_CONNECT_EXCEPTION when the connection cannot be made, and
+     * E_IO_EXCEPTION when the system refuses.
+     */
+    Connect(
+        [in] como::net::IInetSocketAddress* address,
+        [out] Boolean& connected);
+
+    /**
+     * Finishes a connection begun without waiting: answers whether it is done,
+     * which for a connection still being made is false.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when no connection is being made,
+     * E_CONNECT_EXCEPTION when it could not be made, and E_IO_EXCEPTION when
+     * the system refuses.
+     */
+    FinishConnect(
+        [out] Boolean& done);
+
+    /**
+     * Answers whether a connection begun without waiting is still being made.
+     *
+     * Always answers NOERROR.
+     */
+    IsConnectionPending(
+        [out] Boolean& pending);
 
     /**
      * Reads into the room left in each of the buffers in turn, from the first

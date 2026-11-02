@@ -21,6 +21,8 @@
 #include "como.io.channels.ISelectableChannel.h"
 #include "libcore/io/Libcore.h"
 #include <fcntl.h>
+#include <map>
+#include <mutex>
 #include <poll.h>
 #include <unistd.h>
 
@@ -36,6 +38,21 @@ using libcore::io::Libcore;
 
 namespace como {
 namespace io {
+
+/** Which selector watches which channel. A channel may be watched by one
+ * selector at a time, which is what java's IllegalSelectorException says. */
+static std::map<ISelectableChannel*, Selector*>* TheRegistrations()
+{
+    static std::map<ISelectableChannel*, Selector*>* sWhere =
+            new std::map<ISelectableChannel*, Selector*>();
+    return sWhere;
+}
+
+static std::mutex& TheRegistrationsLock()
+{
+    static std::mutex sLock;
+    return sLock;
+}
 
 ECode SelectionKeyImpl::Constructor(
     /* [in] */ ISelectableChannel* channel,
@@ -103,7 +120,42 @@ ECode SelectionKeyImpl::Cancel()
     // while what it was watched for and what was found stay readable from it
     // (FileLock and SelectionKey both keep their last answer).
     mValid = false;
+    if (nullptr != mChannel) {
+        std::lock_guard<std::mutex> held(TheRegistrationsLock());
+        std::map<ISelectableChannel*, Selector*>& where = *TheRegistrations();
+        auto it = where.find(mChannel.Get());
+        if (it != where.end() && it->second == mOwner) {
+            where.erase(it);
+        }
+    }
     return NOERROR;
+}
+
+ECode SelectionKeyImpl::GetAttachment(
+    /* [out] */ AutoPtr<IInterface>& attachment)
+{
+    attachment = mAttach;
+    return NOERROR;
+}
+
+ECode SelectionKeyImpl::SetAttachment(
+    /* [in] */ IInterface* attachment)
+{
+    // What a caller hangs on its key is its own business; nothing is asked of
+    // it, and giving nothing takes it off again.
+    mAttach = attachment;
+    return NOERROR;
+}
+
+ISelectableChannel* SelectionKeyImpl::Channel() const
+{
+    return mChannel.Get();
+}
+
+void SelectionKeyImpl::SetOwner(
+    /* [in] */ Selector* owner)
+{
+    mOwner = owner;
 }
 
 void SelectionKeyImpl::SetReady(
@@ -205,8 +257,31 @@ ECode Selector::Register(
         return E_ILLEGAL_STATE_EXCEPTION;
     }
 
+    // One selector watches a channel at a time (java's IllegalSelectorException);
+    // the same selector asked again is the same key, watched for what is asked
+    // now rather than a second key over the same channel.
+    {
+        std::lock_guard<std::mutex> held(TheRegistrationsLock());
+        std::map<ISelectableChannel*, Selector*>& where = *TheRegistrations();
+        auto it = where.find(channel);
+        if (it != where.end()) {
+            if (it->second != this) {
+                return E_ILLEGAL_STATE_EXCEPTION;
+            }
+            for (size_t i = 0; i < mKeys.size(); i++) {
+                if (mKeys[i]->Channel() == channel && mKeys[i]->Watches()) {
+                    FAIL_RETURN(mKeys[i]->SetInterestOps(ops));
+                    key = (ISelectionKey*)mKeys[i].Get();
+                    return NOERROR;
+                }
+            }
+        }
+        where[channel] = this;
+    }
+
     AutoPtr<SelectionKeyImpl> made = new SelectionKeyImpl();
     FAIL_RETURN(made->Constructor(channel, ops));
+    made->SetOwner(this);
     mKeys.push_back(made);
     key = (ISelectionKey*)made.Get();
     return NOERROR;
@@ -251,6 +326,11 @@ ECode Selector::Select(
             events = (Short)(events | POLLIN);
         }
         if (0 != (interest & ISelectableChannel::OP_WRITE)) {
+            events = (Short)(events | POLLOUT);
+        }
+        if (0 != (interest & ISelectableChannel::OP_CONNECT)) {
+            // A connection being made is finished when the socket may be
+            // written to, which is how the system says it.
             events = (Short)(events | POLLOUT);
         }
         AutoPtr<IStructPollfd> pollFd;
@@ -310,7 +390,12 @@ ECode Selector::Select(
             found |= waiting ? ISelectableChannel::OP_ACCEPT : ISelectableChannel::OP_READ;
         }
         if (0 != (revents & POLLOUT)) {
-            found |= ISelectableChannel::OP_WRITE;
+            if (0 != (interest & ISelectableChannel::OP_WRITE)) {
+                found |= ISelectableChannel::OP_WRITE;
+            }
+            if (0 != (interest & ISelectableChannel::OP_CONNECT)) {
+                found |= ISelectableChannel::OP_CONNECT;
+            }
         }
         if (0 != (revents & (POLLERR | POLLHUP | POLLNVAL))) {
             if (0 != (interest & (ISelectableChannel::OP_READ | ISelectableChannel::OP_ACCEPT))) {
@@ -425,7 +510,19 @@ ECode Selector::Close()
     }
     mOpen = false;
     // Every key stops standing, the way java's selector lets go of what it
-    // holds when it is closed.
+    // holds when it is closed, and every channel it watched is free again.
+    {
+        std::lock_guard<std::mutex> held(TheRegistrationsLock());
+        std::map<ISelectableChannel*, Selector*>& where = *TheRegistrations();
+        for (auto it = where.begin(); it != where.end(); ) {
+            if (it->second == this) {
+                it = where.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+    }
     for (size_t i = 0; i < mKeys.size(); i++) {
         mKeys[i]->Cancel();
     }

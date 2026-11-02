@@ -24,6 +24,8 @@
 namespace como {
 namespace io {
 
+class Selector;
+
 using como::core::SyncObject;
 using como::io::channels::ISelectableChannel;
 using como::io::channels::ISelectionKey;
@@ -62,6 +64,12 @@ public:
 
     ECode Cancel() override;
 
+    ECode GetAttachment(
+        /* [out] */ AutoPtr<IInterface>& attachment) override;
+
+    ECode SetAttachment(
+        /* [in] */ IInterface* attachment) override;
+
     /** Says what this channel was found ready for, which is the selector's
      * finding and not one of the questions above. */
     void SetReady(
@@ -70,11 +78,22 @@ public:
     /** Whether this key is one the selector still holds and watches. */
     Boolean Watches() const;
 
+    /** The channel this key watches, which is how a selector tells its own
+     * keys apart when a channel is registered again. */
+    ISelectableChannel* Channel() const;
+
+    /** The selector this key belongs to, which is what it tells when it is
+     * cancelled and the channel is free to be watched elsewhere. */
+    void SetOwner(
+        /* [in] */ Selector* owner);
+
 private:
     AutoPtr<ISelectableChannel> mChannel;
     Integer mInterest = 0;
     Integer mReady = 0;
     Boolean mValid = true;
+    AutoPtr<IInterface> mAttach;
+    Selector* mOwner = nullptr;
 };
 
 }  // namespace io

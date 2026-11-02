@@ -1727,6 +1727,214 @@ TEST(SelectorTest, AWakeupEndsTheWaiting)
     ASSERT_EQ(NOERROR, selector->Close());
 }
 
+//-------------------------------------------------------------------------
+// test_attach* of harmony's SelectionKeyTest, the one-selector-per-channel
+// rule (java's IllegalSelectorException), and test_connect* of harmony's
+// SocketChannelTest in the form java gives it for a channel that does not
+// wait: connect answers whether it is done, finishConnect the rest.
+//-------------------------------------------------------------------------
+
+TEST(SelectorTest, WhatIsHungOnAKeyIsAnsweredBack)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelector> selector = AnOpenSelector();
+    ASSERT_TRUE(selector != nullptr);
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, selector->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+
+    // Nothing is hung on it to begin with.
+    AutoPtr<IInterface> hung;
+    ASSERT_EQ(NOERROR, key->GetAttachment(hung));
+    EXPECT_TRUE(hung == nullptr);
+
+    // What is hung on it is answered back, and hanging something else
+    // replaces it.
+    IByteBuffer* made = nullptr;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Allocate(4, &made));
+    ASSERT_TRUE(made != nullptr);
+    AutoPtr<IByteBuffer> mine = made;
+    made->Release();
+    ASSERT_EQ(NOERROR, key->SetAttachment((IInterface*)(IByteBuffer*)mine.Get()));
+    ASSERT_EQ(NOERROR, key->GetAttachment(hung));
+    EXPECT_TRUE(hung == (IInterface*)(IByteBuffer*)mine.Get());
+
+    IByteBuffer* other = nullptr;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Allocate(2, &other));
+    ASSERT_TRUE(other != nullptr);
+    AutoPtr<IByteBuffer> another = other;
+    other->Release();
+    ASSERT_EQ(NOERROR, key->SetAttachment((IInterface*)(IByteBuffer*)another.Get()));
+    ASSERT_EQ(NOERROR, key->GetAttachment(hung));
+    EXPECT_TRUE(hung == (IInterface*)(IByteBuffer*)another.Get());
+
+    // What is hung on a key whose watching is over stays readable from it.
+    ASSERT_EQ(NOERROR, key->Cancel());
+    ASSERT_EQ(NOERROR, key->GetAttachment(hung));
+    EXPECT_TRUE(hung == (IInterface*)(IByteBuffer*)another.Get());
+
+    ASSERT_EQ(NOERROR, selector->Close());
+}
+
+TEST(SelectorTest, OneSelectorWatchesAChannelAtATime)
+{
+    AConnectedPair pair;
+    ASSERT_TRUE(pair.Make());
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(pair.mChannel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    AutoPtr<ISelector> first = AnOpenSelector();
+    AutoPtr<ISelector> second = AnOpenSelector();
+    ASSERT_TRUE(first != nullptr && second != nullptr);
+
+    AutoPtr<ISelectionKey> key;
+    ASSERT_EQ(NOERROR, first->Register(selectable.Get(), ISelectableChannel::OP_READ, key));
+    ASSERT_TRUE(key != nullptr);
+
+    // A second selector is refused (java's IllegalSelectorException), and the
+    // first one asked again is the same key, watched for what was asked now.
+    AutoPtr<ISelectionKey> elsewhere;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION,
+            second->Register(selectable.Get(), ISelectableChannel::OP_READ, elsewhere));
+    EXPECT_TRUE(elsewhere == nullptr);
+    AutoPtr<ISelectionKey> again;
+    ASSERT_EQ(NOERROR, first->Register(selectable.Get(), ISelectableChannel::OP_WRITE, again));
+    EXPECT_TRUE(again == key);
+    Integer interest = -1;
+    ASSERT_EQ(NOERROR, again->GetInterestOps(interest));
+    EXPECT_EQ(ISelectableChannel::OP_WRITE, interest);
+    Integer count = -1;
+    ASSERT_EQ(NOERROR, first->GetKeyCount(count));
+    EXPECT_EQ(1, count);
+
+    // Once the watching is over the channel is free for another selector.
+    ASSERT_EQ(NOERROR, key->Cancel());
+    ASSERT_EQ(NOERROR, second->Register(selectable.Get(), ISelectableChannel::OP_READ, elsewhere));
+    ASSERT_TRUE(elsewhere != nullptr);
+
+    ASSERT_EQ(NOERROR, first->Close());
+    ASSERT_EQ(NOERROR, second->Close());
+}
+
+TEST(SocketChannelTest, AConnectionIsBegunWithoutWaiting)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(channel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+
+    // What connect answers is whether the connection is made: on this machine
+    // it is often made before it answers, and sometimes only begun.
+    Boolean connected = false;
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get(), connected));
+    Boolean pending = false;
+    ASSERT_EQ(NOERROR, channel->IsConnectionPending(pending));
+    if (!connected) {
+        EXPECT_TRUE(pending);
+        // What a selector watches a connection being made for: the socket
+        // becoming writable is the system saying it is done.
+        AutoPtr<ISelector> selector = AnOpenSelector();
+        ASSERT_TRUE(selector != nullptr);
+        AutoPtr<ISelectionKey> key;
+        ASSERT_EQ(NOERROR, selector->Register(selectable.Get(),
+                ISelectableChannel::OP_CONNECT, key));
+        Integer ready = -1;
+        ASSERT_EQ(NOERROR, selector->Select(2000, ready));
+        EXPECT_EQ(1, ready);
+        Integer ops = 0;
+        ASSERT_EQ(NOERROR, key->GetReadyOps(ops));
+        EXPECT_EQ(ISelectableChannel::OP_CONNECT, ops);
+        Boolean done = false;
+        ASSERT_EQ(NOERROR, channel->FinishConnect(done));
+        EXPECT_TRUE(done);
+        ASSERT_EQ(NOERROR, selector->Close());
+    }
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    EXPECT_TRUE(connected);
+    ASSERT_EQ(NOERROR, channel->IsConnectionPending(pending));
+    EXPECT_FALSE(pending);
+
+    // And the connection carries.
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, channel->Write(ABufferOf("hey").Get(), n));
+    EXPECT_EQ(3, n);
+    char room[8] = {0};
+    ASSERT_EQ(3, (int)read(peer, room, sizeof(room)));
+    EXPECT_STREQ("hey", room);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, WhatIsNotAConnectionIsRefused)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+
+    Boolean connected = true;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Connect(nullptr, connected));
+    // Nothing is being made, so there is nothing to finish.
+    Boolean done = true;
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->FinishConnect(done));
+    EXPECT_FALSE(done);
+
+    // A channel that stands nowhere says so, and one that is already
+    // connected refuses a second connection.
+    Boolean pending = true;
+    ASSERT_EQ(NOERROR, channel->IsConnectionPending(pending));
+    EXPECT_FALSE(pending);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Connect(place.Get(), connected));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->FinishConnect(done));
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, AMadeConnectionSaysSo)
+{
+    // A channel that waits makes the connection before it answers, so what it
+    // answers is true; a channel that does not wait may answer false and leave
+    // the rest to FinishConnect. Both halves of that are asked here and in
+    // AConnectionIsBegunWithoutWaiting.
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+
+    Boolean connected = false;
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get(), connected));
+    EXPECT_TRUE(connected);
+    Boolean pending = true;
+    ASSERT_EQ(NOERROR, channel->IsConnectionPending(pending));
+    EXPECT_FALSE(pending);
+    Boolean isConnected = false;
+    ASSERT_EQ(NOERROR, channel->IsConnected(isConnected));
+    EXPECT_TRUE(isConnected);
+
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
