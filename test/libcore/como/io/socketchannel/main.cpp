@@ -1003,6 +1003,142 @@ TEST(SocketChannelTest, WhatCannotBeShutIsRefused)
     close(peer);
 }
 
+
+//-------------------------------------------------------------------------
+// test_read_ScatteringByteBuffer / test_write_GatheringByteBuffer of
+// harmony's SocketChannelTest: many buffers in one ask.
+//-------------------------------------------------------------------------
+
+/** A buffer holding the text given, at the start, of the room given. */
+AutoPtr<IByteBuffer> FilledWith(const char* text, Integer capacity)
+{
+    AutoPtr<IByteBuffer> buffer = RoomFor(capacity);
+    if (buffer == nullptr) {
+        return nullptr;
+    }
+    Integer filled = 0;
+    for (; text[filled] != '\0'; filled++) {
+        if (FAILED(buffer->Put((Byte)text[filled]))) {
+            return nullptr;
+        }
+    }
+    if (FAILED(IBuffer::Probe(buffer.Get())->SetLimit(filled)) ||
+            FAILED(IBuffer::Probe(buffer.Get())->SetPosition(0))) {
+        return nullptr;
+    }
+    return buffer;
+}
+
+TEST(SocketChannelTest, WhatIsGatheredGoesOverInOneAsk)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    AutoPtr<IByteBuffer> first = FilledWith("ab", 8);
+    AutoPtr<IByteBuffer> second = FilledWith("cd", 8);
+    ASSERT_TRUE(first != nullptr && second != nullptr);
+    // Set() takes the count of the slot it fills; a plain store would leave
+    // the array letting go of a count it never took when it is destroyed.
+    Array<IByteBuffer*> srcs(2);
+    srcs.Set(0, first.Get());
+    srcs.Set(1, second.Get());
+
+    Integer n = 0;
+    ASSERT_EQ(NOERROR, channel->Write(srcs, 0, 2, n));
+    EXPECT_EQ(4, n);
+    char room[8] = {0};
+    ASSERT_EQ(4, (int)read(peer, room, sizeof(room)));
+    EXPECT_STREQ("abcd", room);
+
+    // What went over is what each buffer walked past.
+    Integer walked = -1;
+    ASSERT_EQ(NOERROR, IBuffer::Probe(first.Get())->GetPosition(walked));
+    EXPECT_EQ(2, walked);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(second.Get())->GetPosition(walked));
+    EXPECT_EQ(2, walked);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, WhatIsScatteredFillsOneBufferAfterAnother)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    ASSERT_EQ(10, (int)write(peer, "abcdefghij", 10));
+    // The first buffer takes four, the second the rest: what comes in fills
+    // the first before the second is touched.
+    AutoPtr<IByteBuffer> first = RoomFor(8);
+    AutoPtr<IByteBuffer> second = RoomFor(8);
+    ASSERT_TRUE(first != nullptr && second != nullptr);
+    ASSERT_EQ(NOERROR, IBuffer::Probe(first.Get())->SetLimit(4));
+    Array<IByteBuffer*> dsts(2);
+    dsts.Set(0, first.Get());
+    dsts.Set(1, second.Get());
+
+    Integer n = 0;
+    ASSERT_EQ(NOERROR, channel->Read(dsts, 0, 2, n));
+    EXPECT_EQ(10, n);
+    EXPECT_STREQ("abcd", WrittenIn(first.Get()).c_str());
+    EXPECT_STREQ("efghij", WrittenIn(second.Get()).c_str());
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    close(peer);
+}
+
+TEST(SocketChannelTest, WhatCannotBeScatteredOrGatheredIsRefused)
+{
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    AutoPtr<IByteBuffer> one = RoomFor(4);
+    ASSERT_TRUE(one != nullptr);
+    Integer n = -1;
+    // A buffer that is not there is refused before anything is read - the
+    // first slot is the empty one, so nothing waits.
+    Array<IByteBuffer*> none(2);
+    none.Set(0, (IByteBuffer*)nullptr);
+    none.Set(1, one.Get());
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Read(none, 0, 2, n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Write(none, 0, 2, n));
+
+    // A run that is not inside the array is refused before anything is read.
+    Array<IByteBuffer*> good(1);
+    good.Set(0, one.Get());
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Read(good, -1, 1, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Read(good, 0, 2, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, 1, 1, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, 0, -1, n));
+
+    // And a closed channel takes neither.
+    ASSERT_EQ(NOERROR, channel->Close());
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Read(good, 0, 1, n));
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Write(good, 0, 1, n));
+    close(peer);
+}
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

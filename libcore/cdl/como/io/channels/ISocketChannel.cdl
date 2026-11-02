@@ -36,7 +36,7 @@ namespace channels {
  * here waits when the socket waits, which is java's blocking kind.
  */
 [
-    version(0.2.0)
+    version(0.3.0)
 ]
 interface ISocketChannel
 {
@@ -96,6 +96,38 @@ interface ISocketChannel
      */
     Write(
         [in] como::io::IByteBuffer* src,
+        [out] Integer& bytesWritten);
+
+    /**
+     * Reads into the room left in each of the buffers in turn, from the first
+     * one asked for, the counterpart of java's ScatteringByteChannel.read:
+     * what comes in fills the first buffer before the second is touched.
+     * Nothing left to read is answered as -1 once nothing at all came in.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the buffers are not there,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the run asked for is not inside them,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not connected,
+     * and E_IO_EXCEPTION when the system refuses.
+     */
+    Read(
+        [in] Array<como::io::IByteBuffer*> dsts,
+        [in] Integer offset,
+        [in] Integer length,
+        [out] Integer& bytesRead);
+
+    /**
+     * Writes what is left in each of the buffers in turn, from the first one
+     * asked for, the counterpart of java's GatheringByteChannel.write.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when the buffers are not there,
+     * E_ILLEGAL_ARGUMENT_EXCEPTION when the run asked for is not inside them,
+     * E_ILLEGAL_STATE_EXCEPTION when the channel is closed or not connected,
+     * and E_IO_EXCEPTION when the system refuses.
+     */
+    Write(
+        [in] Array<como::io::IByteBuffer*> srcs,
+        [in] Integer offset,
+        [in] Integer length,
         [out] Integer& bytesWritten);
 
     /**

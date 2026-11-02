@@ -71,6 +71,18 @@ public:
         /* [in] */ IByteBuffer* src,
         /* [out] */ Integer& bytesWritten) override;
 
+    ECode Read(
+        /* [in] */ const Array<IByteBuffer*>& dsts,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer length,
+        /* [out] */ Integer& bytesRead) override;
+
+    ECode Write(
+        /* [in] */ const Array<IByteBuffer*>& srcs,
+        /* [in] */ Integer offset,
+        /* [in] */ Integer length,
+        /* [out] */ Integer& bytesWritten) override;
+
     ECode ShutdownInput() override;
 
     ECode ShutdownOutput() override;

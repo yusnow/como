@@ -5854,6 +5854,30 @@ char 表顺手写就会写错**的那些字符。
 一旦某行被删错或删重，后面所有行的「期望」就整体错位一行。**表里的键必须唯一且与答案同源**，
 这是这次教训。
 
+### 6.163 散射与聚集：一次问、多个缓冲（2026-11-01，同目录 3 例）
+
+socket 族第六块，`ISocketChannel` 0.3.0：`Read(Array<IByteBuffer*>, offset, length)` 与
+`Write(Array<IByteBuffer*>, offset, length)`，对应 java 的 `ScatteringByteChannel` /
+`GatheringByteChannel`。
+
+- **一次问、多个缓冲**：收的那一方从第 `offset` 个开始一个个填，**前一个满了才轮到后一个**；
+  一个都读不到时答 -1（第一个缓冲就空），中途读到 0 就以已经收下的作答。发的那一方一个个写，
+  各缓冲的位置随写出去的量前进。
+- **一处实现选择（记下来）**：系统的 `readv`/`writev`（`IOs` 里有）只收**直接缓冲**，而调用方
+  交来的缓冲不一定是——所以这一版是**逐缓冲循环**，走已经问过多次的单缓冲 `Read`/`Write`。
+  对阻塞通道语义等价，代价是可能多几次系统调用；等有了「直接缓冲」的公共面再换。
+- **一处测试侧的坑（我踩了）**：`Array<IByteBuffer*>` 用 `[]=` 赋值**不会** AddRef，而数组析构
+  会 Release —— 直接跑出 double free（`RefBase::DecStrong` 里 `_int_free` 崩）。`IOs` 的
+  `Poll` 注释早写过这一条，用例改用 `Set(index, value)`。**同一族的坑第二次**（上一次是
+  datagram 的收编）。
+
+**三例**（`testSocketChannel` 20 → **23 例**）：两个缓冲一次发出（对端读到 "abcd"，两个缓冲各走 2）；
+两个缓冲一次收下（第一个限 4 字节，于是 "abcd"+"efghij"）；五组拒绝（空元素在前、越界的
+offset/length、关闭后）——**拒绝用例的第一槽特意放空元素**，否则第一次读会等对端数据。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut152.py`）：散射只填第一个缓冲、
+聚集只写第一个缓冲、run 不校验（越界/空槽，以**挂死**被抓）。还原基线全绿（23/23）。
+
 ### 6.162 半关闭：`ShutdownInput` / `ShutdownOutput`（2026-11-01，同目录 3 例）
 
 socket 族的第五块，`ISocketChannel` 0.2.0：**关掉一半、另一半照常**。
@@ -9155,3 +9179,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-01（Pipe 与两个通道抽象；B177 空路径段错误；CircleBuffer 偶发红修法；见 §6.159/§6.160/§6.160b）**：release 全套 **244 二进制 / 242 passed / 0 failed / 2 skipped / 3758 例**（+5：Pipe 四例、testFile 一例）；aubsan testSocketChannel 17/17、testFile 19/19、均零 sanitizer 报告。三件事：① `IReadableByteChannel`/`IWritableByteChannel`/`IPipe` + coclass `CPipe` 落地（收发改经字节数组；`IOs::Pipe2` 的数组引用接手不安全，改为直接 `pipe(2)`）；② **B177**：coclass 模糊测试摸到`CFile.Mkdirs` → `Canonicalize0` → `strlen(nullptr)` 段错误（改前对照 rc=139），修 `Canonicalize0`与 `File::Constructor(child,parent)`，并把 `StatMode`/`GetBooleanAttributes0`/`Access0`/`DirectoryOrFile`/`List0`/`Rename0` 六处同族门一起设防（aubsan 抓到第一处）；③ `testCircleBuffer` 偶发红查明是「分别取锁的两次读数被当成一个时刻」，加 `GetState` 让断言成为真不变量（加强而非弱化），连跑 6 次全绿。变异共五组：Pipe 三组 + B177 两组，全部红（其中三组是致命信号，正是它们该有的样子）。
 **2026-11-01（Channels 助手六工厂；新目录 testChannels 4 例，见 §6.161）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3762 例**（+1 二进制 +4 例）；aubsan testChannels 4/4 零报告。六个静态工厂（NewInputStream/NewOutputStream/NewChannel×2/NewReader/NewWriter）+ 四个适配类；是视图不是拷贝（关流即关通道）。两处第一版踩的：`ChannelInputStream::Read` 用相对 bulk get（通道已把位置推到末尾）→ 改逐字节绝对取；reader 用例架在全双工管道上会等 → 改字节数组流。`minBufferCapacity` 只作提示（这一侧 reader不收容量），差异写进 cdl 注释。变异三组红。**老坑第五次**：改 CMakeLists 后在不带 `RPC_OVER_ZeroMQ_SUPPORT_Enable` 的 shell 里 `make` → cmake 重配摘掉 ZeroMQ，一轮全套 10 个二进制假红；带环境重配重编 comort 后全绿。
 **2026-11-01（半关闭 ShutdownInput/ShutdownOutput；testSocketChannel 17 → 20 例，见 §6.162）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3765 例**（+3）；aubsan testSocketChannel 20/20 零报告。`shutdown(SHUT_WR)` 后对端读到 EOF、写被拒而读仍通；`SHUT_RD` 后读答 -1、写仍通；未连接/已关闭各拒、重复关无副作用。变异三组：两组红（不真的 shutdown → 挂死；关写后仍允许写 → SIGPIPE rc=141），**一组等价**（摘掉「关读后答 -1」的早退仍绿——`IoBridge::Read` 本就把系统的 0 译成 -1，那条只是省一次系统调用）。
+**2026-11-01（散射/聚集：一次问、多个缓冲；testSocketChannel 20 → 23 例，见 §6.163）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3768 例**（+3）；aubsan testSocketChannel 23/23 零报告。`Read`/`Write` 的数组形参（java 的 Scattering/Gathering），前一个缓冲满了才轮到后一个、位置各自前进。系统的 `readv`/`writev` 只收直接缓冲，这一版是逐缓冲循环（语义等价，已写明）。**测试侧踩坑记档**：`Array<IByteBuffer*>` 用 `[]=` 不 AddRef、析构却 Release → double free（`RefBase::DecStrong` 崩），改用 `Set`——`IOs::Poll` 的注释早写过同一族。变异三组红。

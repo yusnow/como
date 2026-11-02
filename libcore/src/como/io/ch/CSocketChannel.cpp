@@ -127,6 +127,70 @@ ECode SocketChannel::GetLocalSocketAddress(
     return NOERROR;
 }
 
+ECode SocketChannel::Read(
+    /* [in] */ const Array<IByteBuffer*>& dsts,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer length,
+    /* [out] */ Integer& bytesRead)
+{
+    bytesRead = 0;
+    if (offset < 0 || length < 0 || offset + length > dsts.GetLength()) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    // One buffer after another: what comes in fills the first before the
+    // second is touched, and a read that answers nothing at all ends the run
+    // (java's scattering read answers the same way). The system's own gather
+    // read takes only the direct buffers, and what a caller hands over need
+    // not be one.
+    for (Integer i = offset; i < offset + length; i++) {
+        IByteBuffer* one = dsts[i];
+        if (nullptr == one) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        Integer got = 0;
+        ECode ec = Read(one, got);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        if (got <= 0) {
+            if (0 == bytesRead) {
+                bytesRead = got;
+            }
+            return NOERROR;
+        }
+        bytesRead += got;
+    }
+    return NOERROR;
+}
+
+ECode SocketChannel::Write(
+    /* [in] */ const Array<IByteBuffer*>& srcs,
+    /* [in] */ Integer offset,
+    /* [in] */ Integer length,
+    /* [out] */ Integer& bytesWritten)
+{
+    bytesWritten = 0;
+    if (offset < 0 || length < 0 || offset + length > srcs.GetLength()) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    for (Integer i = offset; i < offset + length; i++) {
+        IByteBuffer* one = srcs[i];
+        if (nullptr == one) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        Integer sent = 0;
+        ECode ec = Write(one, sent);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        bytesWritten += sent;
+        if (0 == sent) {
+            return NOERROR;
+        }
+    }
+    return NOERROR;
+}
+
 ECode SocketChannel::ShutdownInput()
 {
     FAIL_RETURN(CheckOpen());
