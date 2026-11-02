@@ -579,6 +579,95 @@ private:
             /* [out, callee] */ Array<IInterface*>** objs) override;
     };
 
+    /**
+     * A map whose questions are answered with the map held: what is wrapped is
+     * asked while nothing else may ask it, which is what java's
+     * synchronizedMap gives a caller that hands the map to more than one
+     * thread.
+     */
+    class SynchronizedMap
+        : public SyncObject
+        , public IMap
+        , public ISerializable
+    {
+    public:
+        SynchronizedMap(
+            /* [in] */ IMap* m)
+            : mM(m), mMutex(this) {}
+
+        SynchronizedMap(
+            /* [in] */ IMap* m,
+            /* [in] */ ISynchronize* mutex)
+            : mM(m), mMutex(mutex)
+        {
+            // A mutex that is not there is this one: what is locked is what is
+            // wrapped, and not nothing at all.
+            if (nullptr == mMutex) {
+                mMutex = this;
+            }
+        }
+
+        COMO_INTERFACE_DECL();
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsKey(
+            /* [in] */ IInterface* key,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsValue(
+            /* [in] */ IInterface* value,
+            /* [out] */ Boolean& result) override;
+
+        ECode Get(
+            /* [in] */ IInterface* key,
+            /* [out] */ AutoPtr<IInterface>& value) override;
+
+        ECode Put(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode PutAll(
+            /* [in] */ IMap* m) override;
+
+        ECode PutIfAbsent(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* key,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode GetKeySet(
+            /* [out] */ AutoPtr<ISet>& keys) override;
+
+        ECode GetValues(
+            /* [out] */ AutoPtr<ICollection>& values) override;
+
+        ECode GetEntrySet(
+            /* [out] */ AutoPtr<ISet>& entries) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+    protected:
+        AutoPtr<IMap> mM;         // Backing Map
+
+        ISynchronize* mMutex;     // Object on which to synchronize
+    };
+
     class SynchronizedList
         : public SynchronizedCollection
         , public IList
@@ -1147,6 +1236,13 @@ public:
 
     static AutoPtr<ICollection> CreateSynchronizedCollection(
         /* [in] */ ICollection* c,
+        /* [in] */ ISynchronize* mutex);
+
+    static AutoPtr<IMap> CreateSynchronizedMap(
+        /* [in] */ IMap* m);
+
+    static AutoPtr<IMap> CreateSynchronizedMap(
+        /* [in] */ IMap* m,
         /* [in] */ ISynchronize* mutex);
 
     static AutoPtr<ISet> CreateSynchronizedSet(

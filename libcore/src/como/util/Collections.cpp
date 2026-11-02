@@ -778,6 +778,144 @@ AutoPtr<ICollection> Collections::CreateSynchronizedCollection(
     return new SynchronizedCollection(c, mutex);
 }
 
+COMO_INTERFACE_IMPL_2(Collections::SynchronizedMap, SyncObject, IMap, ISerializable);
+
+ECode Collections::SynchronizedMap::GetSize(
+    /* [out] */ Integer& size)
+{
+    AutoLock lock(mMutex);
+    return mM->GetSize(size);
+}
+
+ECode Collections::SynchronizedMap::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    AutoLock lock(mMutex);
+    return mM->IsEmpty(result);
+}
+
+ECode Collections::SynchronizedMap::ContainsKey(
+    /* [in] */ IInterface* key,
+    /* [out] */ Boolean& result)
+{
+    AutoLock lock(mMutex);
+    return mM->ContainsKey(key, result);
+}
+
+ECode Collections::SynchronizedMap::ContainsValue(
+    /* [in] */ IInterface* value,
+    /* [out] */ Boolean& result)
+{
+    AutoLock lock(mMutex);
+    return mM->ContainsValue(value, result);
+}
+
+ECode Collections::SynchronizedMap::Get(
+    /* [in] */ IInterface* key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    AutoLock lock(mMutex);
+    return mM->Get(key, value);
+}
+
+ECode Collections::SynchronizedMap::Put(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    AutoLock lock(mMutex);
+    return mM->Put(key, value, prevValue);
+}
+
+ECode Collections::SynchronizedMap::PutAll(
+    /* [in] */ IMap* m)
+{
+    AutoLock lock(mMutex);
+    return mM->PutAll(m);
+}
+
+ECode Collections::SynchronizedMap::PutIfAbsent(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    AutoLock lock(mMutex);
+    return mM->PutIfAbsent(key, value, prevValue);
+}
+
+ECode Collections::SynchronizedMap::Remove(
+    /* [in] */ IInterface* key,
+    /* [out] */ IInterface** prevValue)
+{
+    AutoLock lock(mMutex);
+    return mM->Remove(key, prevValue);
+}
+
+ECode Collections::SynchronizedMap::Clear()
+{
+    AutoLock lock(mMutex);
+    return mM->Clear();
+}
+
+ECode Collections::SynchronizedMap::GetKeySet(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    AutoLock lock(mMutex);
+    return mM->GetKeySet(keys);
+}
+
+ECode Collections::SynchronizedMap::GetValues(
+    /* [out] */ AutoPtr<ICollection>& values)
+{
+    AutoLock lock(mMutex);
+    return mM->GetValues(values);
+}
+
+ECode Collections::SynchronizedMap::GetEntrySet(
+    /* [out] */ AutoPtr<ISet>& entries)
+{
+    AutoLock lock(mMutex);
+    return mM->GetEntrySet(entries);
+}
+
+ECode Collections::SynchronizedMap::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    AutoLock lock(mMutex);
+    if (obj == (IInterface*)(IMap*)this) {
+        // A map equals itself, and asking the one wrapped would lock twice
+        // over the same thing.
+        result = true;
+        return NOERROR;
+    }
+    return mM->Equals(obj, result);
+}
+
+ECode Collections::SynchronizedMap::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    AutoLock lock(mMutex);
+    return mM->GetHashCode(hash);
+}
+
+AutoPtr<IMap> Collections::CreateSynchronizedMap(
+    /* [in] */ IMap* m)
+{
+    return CreateSynchronizedMap(m, nullptr);
+}
+
+AutoPtr<IMap> Collections::CreateSynchronizedMap(
+    /* [in] */ IMap* m,
+    /* [in] */ ISynchronize* mutex)
+{
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return new SynchronizedMap(m, mutex);
+}
+
 AutoPtr<ISet> Collections::CreateSynchronizedSet(
     /* [in] */ ISet* s,
     /* [in] */ ISynchronize* mutex)

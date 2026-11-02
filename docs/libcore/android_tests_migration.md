@@ -5874,6 +5874,34 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.173 `Collections` 的包装族：补上 `SynchronizedMap`（2026-11-02，同目录 3 例）
+
+`CollectionsTest` 53 个方法里，这一侧一直缺一整块**包装**：已有 `UnmodifiableList/Set/SortedMap`
+与 `SynchronizedCollection/List/Set`，但**没有 `SynchronizedMap`**（`DatagramChannel` 那类调用里
+到处是 map，锁住的 map 是最常用的一种）。这一批补上（`testCollections` 35 → **38 例**）：
+
+- **`Collections::SynchronizedMap`**（类 + 两个工厂 `CreateSynchronizedMap(m[, mutex])`）：
+  16 个问法（`GetSize`/`IsEmpty`/`ContainsKey`/`ContainsValue`/`Get`/`Put`/`PutAll`/`PutIfAbsent`/
+  `Remove`/`Clear`/`GetKeySet`/`GetValues`/`GetEntrySet`/`Equals`/`GetHashCode`）都 `AutoLock`
+  之后原样交给被包住的 map —— 与既有的 `SynchronizedCollection` 同一写法（互斥量缺省就是包装
+  自己，不留一个「锁不住」的空洞）。
+- **一处如实记下**：`IMap` 这一侧**没有 `ToString` 问法**（同族有 `Equals`/`GetHashCode`），
+  所以包装类也没有它——不是漏，是照着接口的实有来。第一版照 java 写了 `ToString` 覆写，
+  编译立刻报「IMap 没有这个成员」，删掉即可。
+- **`Equals` 这一处要多想一步**：包装问「你是不是我」时直接答真，**不能**转给被包住的 map ——
+  那会在同一个互斥量上再锁一次（同一线程重复加锁），是把「相等的对象互相兜圈」写成死锁的经典
+  写法。
+
+**三例**：通过包装写进的东西在 map 里、map 里写的东西包装答得出来、size/contains 一致、`Remove`
+答回旧值；包装与它包的 map 相等、`keySet`/`values`/`entrySet` 都答得出且大小一致、清空后两边
+都空、取不存在的键答空；`CreateSynchronizedMap(nullptr)` 答空而不是包住虚无。
+
+**变异两组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut162.py`）：包装的 `Get` 不交给 map、
+`nullptr` 也照包。还原基线全绿（38/38）。
+
+**仍缺的包装**（如实记，下一批）：`SynchronizedSortedMap`、`SynchronizedSortedSet`、
+`UnmodifiableSortedSet`、`CheckedXxx`、`NewSetFromMap`、`AsLifoQueue`（后两个这一侧没有对应 API）。
+
 ### 6.172 `StringBuilder` 的边界：每个「不是地方的地方」同一个码（2026-11-02，同目录 2 例）
 
 先把话说清：`IStringBuilder` 的 **40 个方法现有 29 例已经全部覆盖**（`Reverse`/`SetLength`/
@@ -9414,3 +9442,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Selector 的 Set 视图；testSocketChannel 40 → 41 例，见 §6.169）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3786 例**（+1）；aubsan testSocketChannel 41/41 零报告。`GetKeys`/`GetSelectedKeys` 用这一侧自己的 `CHashSet` 装，**契约里写明一处不同**：java 是活视图，这一侧是取那一刻的副本（取消后旧副本仍在，用例钉住）。变异两组红。至此 §6.166 记下的四处形状差异（Set 视图、attachment、非阻塞 connect、IllegalSelectorException）**全部落地**；socket/selector 族能落在已实现面上的部分已清空，再往外是 `java/util`、`java/lang/String` 的剩余面。
 **2026-11-02（Arrays 的另一半：Sort 与 CopyOfRange；testArrays 45 → 51 例，见 §6.170）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3792 例**（+6）；aubsan testArrays 51/51 零报告。`Arrays` 一直只有 `BinarySearch` 没有 `Sort`（工具缺一条腿），`CopyOfRange` 也没有——这一批补齐：七种基本类型的整数组/区间排序、对象四式（自然序/比较器，**稳定排序**，java 对相等元素的承诺）；`CopyOfRange` 八种类型（越界部分填 0/null、起点越界答AIOOBE、起点大于终点答 IAE）。两处如实记：无 `ClassCastException` 码，答 IAE；比较失败时排到一半即停并把失败原样交回。变异三组红。**一处过程教训**：这次插用例的脚本漏了断言，锚点写成 `char** argv` 而文件是 `char **argv`，于是「静默没插进去」还打印了成功——之后每次插入都要回读文件核对 TEST 计数。
 **2026-11-02（Arrays 的文本/深哈希 与 StringBuilder 的边界；testArrays 51 → 55、testStringBuilder 29 → 31，见 §6.171/§6.172）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3798 例**（+6）；aubsan testArrays 55/55、testStringBuilder 31/31 零报告。`Arrays::ToString`（九种元素类型，`null` 与「非 null 的空」分开钉）、`DeepToString`/`DeepHashCode`（与既有 `DeepEquals` 同形，用 `Array<Array<T>>`）；StringBuilder 补一条「每个不是地方的地方同一个码」与一条「空文本接受不改变任何东西的问法」。**一处按真值纠正**：`Delete(0,9)`/`Replace(0,9,"x")` 我以为该拒，JVM 探针证明 java 是**截断**——实现对、我的记忆错。**一处模型差异记档**：`Char` 是 `char32_t`（整码点），码点族在这里就是字符族，按 java 名字另造一套会是重复，故不做。变异五组红（Arrays 三组 + StringBuilder 两组）。
+**2026-11-02（Collections 的包装族：补上 SynchronizedMap；testCollections 35 → 38 例，见 §6.173）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3801 例**（+3）；aubsan testCollections 38/38 零报告。`CollectionsTest` 53 个方法里这一侧一直缺整块包装：已有`UnmodifiableList/Set/SortedMap` 与 `SynchronizedCollection/List/Set`，**没有 `SynchronizedMap`**；这一批补上（类 + 两个工厂，16 个问法都 `AutoLock` 后原样交给被包住的 map）。两处如实记：`IMap` 这一侧没有 `ToString` 问法（照接口实有来，不凭空加）；`Equals` 问「你是不是我」时直接答真——转给被包住的 map 会在同一互斥量上再锁一次。变异两组红。仍缺：`SynchronizedSortedMap`/`SortedSet`、`UnmodifiableSortedSet`、`CheckedXxx`、`NewSetFromMap`/`AsLifoQueue`（后两个无对应 API）。

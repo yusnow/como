@@ -33,6 +33,7 @@
 #include "como.util.IEnumeration.h"
 #include "como.util.IIterator.h"
 #include "como.util.IList.h"
+#include "como.util.CHashMap.h"
 #include "como.util.IMap.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
@@ -59,6 +60,7 @@ using como::util::IID_IList;
 using como::util::IID_ISet;
 using como::util::IIterator;
 using como::util::IList;
+using como::util::CHashMap;
 using como::util::IMap;
 using como::util::IID_IMap;
 using como::util::ISet;
@@ -754,6 +756,112 @@ TEST(CollectionsTest, WhatASetThatCannotBeChangedSaysOfItself)
     EXPECT_STREQ(saidByTheSet.string(), said.string());
     EXPECT_LE(0, said.IndexOf("a")) << said.string();
     EXPECT_LE(0, said.IndexOf("b")) << said.string();
+}
+
+//-------------------------------------------------------------------------
+// test_synchronizedMapLjava_util_Map of harmony's CollectionsTest: the map a
+// caller hands to more than one thread, whose questions are answered with the
+// map held.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, WhatGoesThroughTheLockedMapIsInTheMap)
+{
+    AutoPtr<IMap> backing;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&backing));
+    AutoPtr<IMap> locked = Collections::CreateSynchronizedMap(backing.Get(), nullptr);
+    ASSERT_TRUE(locked != nullptr);
+    // The wrapper is not the map it wraps.
+    EXPECT_TRUE(locked.Get() != backing.Get());
+
+    // What is put through the wrapper is in the map itself.
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, locked->Put(BoxStr(String("a")), BoxStr(String("1")), (IInterface**)&previous));
+    EXPECT_TRUE(previous == nullptr);
+    AutoPtr<IInterface> fromBacking;
+    ASSERT_EQ(NOERROR, backing->Get(BoxStr(String("a")), fromBacking));
+    ASSERT_TRUE(fromBacking != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(fromBacking)).Equals(String("1")));
+
+    // And what is put in the map itself is answered through the wrapper.
+    ASSERT_EQ(NOERROR, backing->Put(BoxStr(String("b")), BoxStr(String("2"))));
+    AutoPtr<IInterface> fromWrapper;
+    ASSERT_EQ(NOERROR, locked->Get(BoxStr(String("b")), fromWrapper));
+    ASSERT_TRUE(fromWrapper != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(fromWrapper)).Equals(String("2")));
+
+    // What the map is asked about, the wrapper answers the same.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, locked->GetSize(size));
+    EXPECT_EQ(2, size);
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, locked->ContainsKey(BoxStr(String("a")), there));
+    EXPECT_TRUE(there);
+    ASSERT_EQ(NOERROR, locked->ContainsValue(BoxStr(String("2")), there));
+    EXPECT_TRUE(there);
+
+    // What comes out is the value that was there.
+    AutoPtr<IInterface> removed;
+    ASSERT_EQ(NOERROR, locked->Remove(BoxStr(String("a")), (IInterface**)&removed));
+    ASSERT_TRUE(removed != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(removed)).Equals(String("1")));
+    ASSERT_EQ(NOERROR, backing->GetSize(size));
+    EXPECT_EQ(1, size);
+}
+
+TEST(CollectionsTest, TheLockedMapStillReadsAsTheMapItWraps)
+{
+    AutoPtr<IMap> backing;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&backing));
+    AutoPtr<IMap> locked = Collections::CreateSynchronizedMap(backing.Get(), nullptr);
+    ASSERT_TRUE(locked != nullptr);
+    ASSERT_EQ(NOERROR, backing->Put(BoxStr(String("k")), BoxStr(String("v"))));
+
+    // A map equals itself, and it equals the map it wraps - what is wrapped is
+    // the same pairs.
+    Boolean equal = false;
+    ASSERT_EQ(NOERROR, locked->Equals((IInterface*)(IMap*)locked.Get(), equal));
+    EXPECT_TRUE(equal);
+    ASSERT_EQ(NOERROR, locked->Equals((IInterface*)(IMap*)backing.Get(), equal));
+    EXPECT_TRUE(equal);
+
+    // What the map hands over, the wrapper hands over as well.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, locked->GetKeySet(keys));
+    ASSERT_TRUE(keys != nullptr);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<ICollection> values;
+    ASSERT_EQ(NOERROR, locked->GetValues(values));
+    ASSERT_TRUE(values != nullptr);
+    ASSERT_EQ(NOERROR, values->GetSize(size));
+    EXPECT_EQ(1, size);
+    AutoPtr<ISet> entries;
+    ASSERT_EQ(NOERROR, locked->GetEntrySet(entries));
+    ASSERT_TRUE(entries != nullptr);
+    ASSERT_EQ(NOERROR, entries->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // Emptying it through the wrapper empties the map.
+    ASSERT_EQ(NOERROR, locked->Clear());
+    Boolean empty = false;
+    ASSERT_EQ(NOERROR, backing->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+    // And nothing that is not there is answered as something.
+    AutoPtr<IInterface> none;
+    ASSERT_EQ(NOERROR, locked->Get(BoxStr(String("k")), none));
+    EXPECT_TRUE(none == nullptr);
+    AutoPtr<IInterface> removed;
+    ASSERT_EQ(NOERROR, locked->Remove(BoxStr(String("k")), (IInterface**)&removed));
+    EXPECT_TRUE(removed == nullptr);
+}
+
+TEST(CollectionsTest, ALockedMapOfNothingIsNotAMap)
+{
+    // What is not there cannot be locked, and the answer says so rather than
+    // wrapping nothing.
+    EXPECT_TRUE(Collections::CreateSynchronizedMap(nullptr, nullptr).Get() == nullptr);
+    EXPECT_TRUE(Collections::CreateSynchronizedMap(nullptr).Get() == nullptr);
 }
 
 int main(int argc, char **argv)
