@@ -5874,6 +5874,32 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.184 `ResourceBundle` 族：搜索目录由调用方给（2026-11-02，同目录 2 例）
+
+§7.19 把这个族标成「需先定加载策略」。这一批把策略**定下来并写成代码**（`testCollections` 69 → **71 例**）：
+
+- **决定**：java 沿 **class path** 找 bundle，这一侧**没有 class loader**，所以 `GetBundle` 收一个
+  **目录**参数，在里面按 java 的顺序找 `basename_lang_COUNTRY.properties` → `basename_lang.properties`
+  → `basename.properties`；名字里的 `.` 当路径分隔（与 java 的名字表示包同理）。**这是这一层的决定、
+  不是格式的事实**——调用方把 bundle 放在别处就传另一个目录。注释与本节都写明。
+- **回退链**：命中的那个是 bundle，它前面（更宽 locale）的一个个是它的**父**；`GetString` 先问自己、
+  再逐级问父；都没有答 `E_MISSING_RESOURCE_EXCEPTION`（新加的这个码，见下）。`GetString(key, 默认值)`
+  在没有时答默认值。
+- **`PropertyResourceBundle`**：从 `.properties` 读（`CProperties::Load` → `GetProperty`），没有自己
+  的“读失败”语义：读不了就是 `nullptr`。
+- **一处工具链记档**：`E_MISSING_RESOURCE_EXCEPTION` 加在 `como/core/Exceptions.cdl` 里，我手写的值
+  是 `0x8001010c`，**生成器按自己的号段给了 `0x8001090e`**，并且落在 **`como::util`** 命名空间里
+  （不是 `como::core`）——照生成结果 `using com::util::...` 才编得过。**码值以生成为准，手写的只是
+  可读性**。
+
+**两例**：目录里放 `msg.properties`/`msg_zh.properties`/`msg_zh_CN.properties`，取 `zh_CN` 时自己
+的键答自己的、`greeting` 答 zh 的、只有 base 有的键沿链答 base、`ContainsKey` 真假、缺失答码、带默认
+值答默认值、父链两级；取一个没有专门文件的 locale 时落在 base 上且 `GetParent()` 为空；名字不存在
+时答空、直接读一个不存在的文件也答空。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut174.py`）：不走父链、Bundle 之间不连父、
+名字只试 base（宽的赢）。还原基线全绿（71/71）。
+
 ### 6.183 `Scanner`：按空白分词、按需取数（2026-11-02，同目录 3 例）
 
 §7.19 上「地基齐但方法面宽」的第一个（`testCollections` 66 → **69 例**）。普通 C++ 类
@@ -9721,3 +9747,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Timer/TimerTask：到点就跑、按率或按延重跑；testCollections 62 → 66 例，见 §6.182）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3830 例**（+4）；aubsan testCollections 66/66 零报告。普通 C++ 类（不经 CDL，与 `Collections` 同法）：`std::thread` 工作线程 + `mutex`/`condition_variable`，挑最先到点的任务、放开锁执行；按率从**该跑的时刻**加周期（迟到不推后），按延从**跑完的时刻**加周期。取消两层（任务级/计时器级）+ `Purge` 移出并计数；拒绝五组（NPE/IAE×3/ISE）。变异三组红——第三组第一轮**等价**（循环随 `mCancelled` 退出，逐任务标记只影响`Purge`/`IsCancelled`），补断言后才红。**§7.19 清单上的 Timer 已清**；剩余 Scanner/ResourceBundle 各需一轮，WeakHashMap/EnumMap 被引用栈与枚举阻断。
 **2026-11-02（Scanner：按空白分词、按需取数；testCollections 66 → 69 例，见 §6.183）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3833 例**（+3）；aubsan testCollections 69/69 零报告。普通 C++ 类（与 Timer 同法，源是 `IReader`）：token 按空白切、`HasNext` 只看不取（待取位）、`NextLine` 把待取 token 算进当前行；三种数走 `StringUtils::Parse*`，**不是数答 `E_NUMBER_FORMAT_EXCEPTION` 且 token 不消费**（java 答 InputMismatch 且不消费）。**两处差异写明**：java 由正则驱动（`useDelimiter`/`hasNext(Pattern)`），这一侧只按空白分词；只收`IReader`，不从流自己套编码（那是 `Channels` 的活）。实现细节：`Char` 是 `char32_t` 且 `String` 没有`+= Char`，文本用 `std::string` 按 UTF-8 逐字符累积再转 `String`。变异三组红。**§7.19 上 Scanner 已清**；
 剩 ResourceBundle 族（需先定加载与 locale 回退链）与两个被阻断项。
+**2026-11-02（ResourceBundle 族：搜索目录由调用方给；testCollections 69 → 71 例，见 §6.184）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3835 例**（+2）；aubsan testCollections 71/71 零报告。§7.19 的「需先定加载策略」这一批**定下来并写成代码**：`GetBundle`收一个**目录**（java 走 class path，这一侧无 class loader），按 `name_lang_COUNTRY`→`name_lang`→`name`的顺序找 `.properties`，`. ` 当路径分隔；命中者为其后（更宽 locale）的**父**，`GetString` 逐级回退，都没有答 `E_MISSING_RESOURCE_EXCEPTION`（新加的码）。**工具链记档**：该码加在 `Exceptions.cdl`，我手写`0x8001010c`，生成器给了 `0x8001090e` 且落在 **`como::util`**——**码值以生成为准**。变异三组红。**§7.19 上只剩两个被阻断项**（WeakHashMap 的引用栈、EnumMap/EnumSet 的枚举）与记为模型差异的异常类。

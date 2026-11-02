@@ -30,5 +30,8 @@ const Integer E_ARITHMETIC_EXCEPTION                    = 0x80010109;
 const Integer E_CLASS_CAST_EXCEPTION                    = 0x8001010a;
 const Integer E_NEGATIVE_ARRAY_SIZE_EXCEPTION           = 0x8001010b;
 
+/** What stands in no bundle: java's MissingResourceException. */
+const Integer E_MISSING_RESOURCE_EXCEPTION              = 0x8001010c;
+
 }
 }

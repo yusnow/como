@@ -22,6 +22,7 @@
 #include "como.io.CStringReader.h"
 #include "como.io.IReader.h"
 
+#include <como/util/ResourceBundle.h>
 #include <como/util/Scanner.h>
 #include <como/util/TimerTask.h>
 #include <como/util/Collections.h>
@@ -50,6 +51,8 @@
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include <comoobj.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <atomic>
 #include <chrono>
 #include <gtest/gtest.h>
@@ -94,11 +97,23 @@ using como::util::IDeque;
 using como::util::CArrayDeque;
 using como::util::IdentityHashMap;
 using como::util::TimerTask;
+using como::util::ResourceBundle;
+using como::util::PropertyResourceBundle;
+using como::util::E_MISSING_RESOURCE_EXCEPTION;
 using como::util::Scanner;
+using como::util::ResourceBundle;
+using como::util::PropertyResourceBundle;
+using como::util::E_MISSING_RESOURCE_EXCEPTION;
 using como::util::Scanner;
+using como::util::ResourceBundle;
+using como::util::PropertyResourceBundle;
+using como::util::E_MISSING_RESOURCE_EXCEPTION;
 using como::util::Scanner;
 using como::io::CStringReader;
 using como::io::IReader;
+using como::util::ResourceBundle;
+using como::util::PropertyResourceBundle;
+using como::util::E_MISSING_RESOURCE_EXCEPTION;
 using como::util::Scanner;
 using como::io::IID_IReader;
 using como::util::Timer;
@@ -1950,6 +1965,83 @@ TEST(CollectionsTest, WhatIsAtTheEndIsAnsweredAsSuch)
     scanner.Close();
     EXPECT_TRUE(scanner.IsClosed());
     EXPECT_FALSE(scanner.HasNext());
+}
+
+//-------------------------------------------------------------------------
+// test_getBundle / test_getString / test_containsKey of harmony's
+// ResourceBundleTest: what a bundle holds is answered by it, what it does not
+// hold is asked of the bundle of a broader locale.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** Writes a file, answering whether it was written. */
+Boolean WriteFile(const String& path, const char* text)
+{
+    FILE* one = fopen(path.string(), "w");
+    if (one == nullptr) {
+        return false;
+    }
+    fputs(text, one);
+    fclose(one);
+    return true;
+}
+
+}  // namespace
+
+TEST(CollectionsTest, ABundleAnswersItsOwnTextsAndItsParents)
+{
+    String directory = String("/tmp/como_rb_") + String(StringUtils::ToString((Integer)getpid()));
+    mkdir(directory.string(), 0755);
+    ASSERT_TRUE(WriteFile(directory + "/msg.properties", "greeting=hello\nonly_base=base\n"));
+    ASSERT_TRUE(WriteFile(directory + "/msg_zh.properties", "greeting=hallo\n"));
+    ASSERT_TRUE(WriteFile(directory + "/msg_zh_CN.properties", "only_cn=cn\n"));
+
+    AutoPtr<ResourceBundle> bundle = ResourceBundle::GetBundle("msg", "zh", "CN", directory);
+    ASSERT_TRUE(bundle != nullptr);
+
+    // What the most particular bundle holds is its own.
+    String value;
+    ASSERT_EQ(NOERROR, bundle->GetString(String("only_cn"), value));
+    EXPECT_STREQ("cn", value.string());
+    // What a broader one holds is answered through the chain, the closest
+    // first.
+    ASSERT_EQ(NOERROR, bundle->GetString(String("greeting"), value));
+    EXPECT_STREQ("hallo", value.string());
+    ASSERT_EQ(NOERROR, bundle->GetString(String("only_base"), value));
+    EXPECT_STREQ("base", value.string());
+
+    // What no bundle holds is a missing resource, and a bundle that is not
+    // translated at all stands on the base alone.
+    EXPECT_TRUE(bundle->ContainsKey(String("only_base")));
+    EXPECT_FALSE(bundle->ContainsKey(String("nothing")));
+    EXPECT_EQ(E_MISSING_RESOURCE_EXCEPTION, bundle->GetString(String("nothing"), value));
+    ASSERT_EQ(NOERROR, bundle->GetString(String("nothing"), String("fallback"), value));
+    EXPECT_STREQ("fallback", value.string());
+    ASSERT_TRUE(bundle->GetParent() != nullptr);
+    EXPECT_TRUE(bundle->GetParent()->GetParent() != nullptr);
+
+    AutoPtr<ResourceBundle> base = ResourceBundle::GetBundle("msg", "de", "", directory);
+    ASSERT_TRUE(base != nullptr);
+    ASSERT_EQ(NOERROR, base->GetString(String("greeting"), value));
+    EXPECT_STREQ("hello", value.string());
+    EXPECT_TRUE(base->GetParent() == nullptr);
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNoBundle)
+{
+    String directory = String("/tmp/como_rb_none_") + String(StringUtils::ToString((Integer)getpid()));
+    mkdir(directory.string(), 0755);
+
+    // What stands nowhere is no bundle at all, which is what java answers as
+    // well (there it is a MissingResourceException at the first bundle).
+    AutoPtr<ResourceBundle> none = ResourceBundle::GetBundle("nothing_here", "zh", "CN", directory);
+    EXPECT_TRUE(none == nullptr);
+
+    // What is not read at all is no bundle either.
+    AutoPtr<PropertyResourceBundle> missing = PropertyResourceBundle::FromFile(
+            directory + "/nothing.properties");
+    EXPECT_TRUE(missing == nullptr);
 }
 
 int main(int argc, char **argv)
