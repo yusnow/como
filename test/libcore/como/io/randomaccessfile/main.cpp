@@ -270,6 +270,159 @@ TEST(RandomAccessFileTest, WhatIsPassedOverStopsAtTheEndAndWhatIsClosedIsClosed)
     unlink(path.string());
 }
 
+//-------------------------------------------------------------------------
+// The primitive-typed family: what is written as a whole value is read back
+// as one, and what stands in the file is the bytes java stands them in.
+//-------------------------------------------------------------------------
+
+TEST(RandomAccessFileTest, WhatIsWrittenAsAValueIsReadBackAsOne)
+{
+    String path = APathFor("values");
+    AutoPtr<IRandomAccessFile> file = AFileAt(path, "rw");
+    ASSERT_TRUE(file != nullptr);
+
+    ASSERT_EQ(NOERROR, file->WriteInt(0x01020304));
+    ASSERT_EQ(NOERROR, file->WriteLong(0x1122334455667788L));
+    ASSERT_EQ(NOERROR, file->WriteShort(0x0A0B));
+    ASSERT_EQ(NOERROR, file->WriteChar((Integer)U'Z'));
+    ASSERT_EQ(NOERROR, file->WriteBoolean(true));
+    ASSERT_EQ(NOERROR, file->WriteDouble(2.5));
+    ASSERT_EQ(NOERROR, file->WriteFloat((Float)0.5));
+
+    // What stands in the file is the bytes the value is made of, the high one
+    // first.
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Array<Byte> room(4);
+    Integer number = -1;
+    ASSERT_EQ(NOERROR, file->Read(room, 0, 4, number));
+    EXPECT_EQ(4, number);
+    EXPECT_EQ((Byte)0x01, room[0]);
+    EXPECT_EQ((Byte)0x02, room[1]);
+    EXPECT_EQ((Byte)0x03, room[2]);
+    EXPECT_EQ((Byte)0x04, room[3]);
+
+    // And each value is read back as the value it was.
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Integer asInt = 0;
+    ASSERT_EQ(NOERROR, file->ReadInt(asInt));
+    EXPECT_EQ(0x01020304, asInt);
+    Long asLong = 0;
+    ASSERT_EQ(NOERROR, file->ReadLong(asLong));
+    EXPECT_EQ(0x1122334455667788L, asLong);
+    Short asShort = 0;
+    ASSERT_EQ(NOERROR, file->ReadShort(asShort));
+    EXPECT_EQ((Short)0x0A0B, asShort);
+    Char asChar = 0;
+    ASSERT_EQ(NOERROR, file->ReadChar(asChar));
+    EXPECT_EQ((Char)U'Z', asChar);
+    Boolean asBool = false;
+    ASSERT_EQ(NOERROR, file->ReadBoolean(asBool));
+    EXPECT_TRUE(asBool);
+    Double asDouble = 0;
+    ASSERT_EQ(NOERROR, file->ReadDouble(asDouble));
+    EXPECT_EQ(2.5, asDouble);
+    Float asFloat = 0;
+    ASSERT_EQ(NOERROR, file->ReadFloat(asFloat));
+    EXPECT_EQ((Float)0.5, asFloat);
+
+    // What is written unsigned is read back without a sign.
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    ASSERT_EQ(NOERROR, file->WriteByte(0xFF));
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Integer asUnsigned = 0;
+    ASSERT_EQ(NOERROR, file->ReadUnsignedByte(asUnsigned));
+    EXPECT_EQ(255, asUnsigned);
+
+    ASSERT_EQ(NOERROR, file->Close());
+    unlink(path.string());
+}
+
+TEST(RandomAccessFileTest, WhatIsWrittenAsATextIsReadBackAsOne)
+{
+    String path = APathFor("utf");
+    AutoPtr<IRandomAccessFile> file = AFileAt(path, "rw");
+    ASSERT_TRUE(file != nullptr);
+
+    // What a text is made of takes more than one byte a char, and the count in
+    // front of it is the count of the bytes.
+    ASSERT_EQ(NOERROR, file->WriteUTF(String("hallo")));
+    ASSERT_EQ(NOERROR, file->WriteUTF(String("")));
+    Long length = -1;
+    ASSERT_EQ(NOERROR, file->Length(length));
+    EXPECT_EQ(2 + 5 + 2, length);
+
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    String read;
+    ASSERT_EQ(NOERROR, file->ReadUTF(read));
+    EXPECT_STREQ("hallo", read.string());
+    ASSERT_EQ(NOERROR, file->ReadUTF(read));
+    EXPECT_STREQ("", read.string());
+
+    // What is not whole is the end.
+    ASSERT_EQ(NOERROR, file->Seek(2));
+    EXPECT_EQ(E_EOF_EXCEPTION, file->ReadUTF(read));
+
+    ASSERT_EQ(NOERROR, file->Close());
+    unlink(path.string());
+}
+
+TEST(RandomAccessFileTest, WhatIsWrittenAsBytesAndCharsIsWhatStandsThere)
+{
+    String path = APathFor("byteschars");
+    AutoPtr<IRandomAccessFile> file = AFileAt(path, "rw");
+    ASSERT_TRUE(file != nullptr);
+
+    ASSERT_EQ(NOERROR, file->WriteBytes(BytesOf("AB")));
+    Array<Char> chars(2);
+    chars[0] = U'C';
+    chars[1] = U'D';
+    ASSERT_EQ(NOERROR, file->WriteChars(chars));
+
+    Long length = -1;
+    ASSERT_EQ(NOERROR, file->Length(length));
+    EXPECT_EQ(6L, length);
+
+    // A char is two bytes, the high one first, which is what java stands one
+    // in a file as.
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Array<Byte> room(6);
+    Integer number = -1;
+    ASSERT_EQ(NOERROR, file->Read(room, 0, 6, number));
+    EXPECT_EQ(6, number);
+    EXPECT_EQ((Byte)'A', room[0]);
+    EXPECT_EQ((Byte)'B', room[1]);
+    EXPECT_EQ((Byte)0, room[2]);
+    EXPECT_EQ((Byte)'C', room[3]);
+    EXPECT_EQ((Byte)0, room[4]);
+    EXPECT_EQ((Byte)'D', room[5]);
+
+    ASSERT_EQ(NOERROR, file->Close());
+    unlink(path.string());
+}
+
+TEST(RandomAccessFileTest, WhatIsNotWholeIsTheEndOfWhatIsAWholeValue)
+{
+    String path = APathFor("short");
+    AutoPtr<IRandomAccessFile> file = AFileAt(path, "rw");
+    ASSERT_TRUE(file != nullptr);
+
+    // Three bytes do not make the four an int is made of.
+    ASSERT_EQ(NOERROR, file->WriteByte(1));
+    ASSERT_EQ(NOERROR, file->WriteByte(2));
+    ASSERT_EQ(NOERROR, file->WriteByte(3));
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Integer asInt = 0;
+    EXPECT_EQ(E_EOF_EXCEPTION, file->ReadInt(asInt));
+
+    // What was read before the end came stands: the place is at the end.
+    Long where = -1;
+    ASSERT_EQ(NOERROR, file->GetFilePointer(where));
+    EXPECT_EQ(3L, where);
+
+    ASSERT_EQ(NOERROR, file->Close());
+    unlink(path.string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -103,6 +103,72 @@ public:
         /* [in] */ Integer count,
         /* [out] */ Integer& skipped) override;
 
+    ECode ReadBoolean(
+        /* [out] */ Boolean& value) override;
+
+    ECode ReadByte(
+        /* [out] */ Byte& value) override;
+
+    ECode ReadUnsignedByte(
+        /* [out] */ Integer& value) override;
+
+    ECode ReadShort(
+        /* [out] */ Short& value) override;
+
+    ECode ReadUnsignedShort(
+        /* [out] */ Integer& value) override;
+
+    ECode ReadChar(
+        /* [out] */ Char& value) override;
+
+    ECode ReadInt(
+        /* [out] */ Integer& value) override;
+
+    ECode ReadLong(
+        /* [out] */ Long& value) override;
+
+    ECode ReadFloat(
+        /* [out] */ Float& value) override;
+
+    ECode ReadDouble(
+        /* [out] */ Double& value) override;
+
+    ECode ReadUTF(
+        /* [out] */ String& value) override;
+
+    ECode WriteBoolean(
+        /* [in] */ Boolean value) override;
+
+    ECode WriteByte(
+        /* [in] */ Integer value) override;
+
+    ECode WriteShort(
+        /* [in] */ Integer value) override;
+
+    ECode WriteChar(
+        /* [in] */ Integer value) override;
+
+    ECode WriteInt(
+        /* [in] */ Integer value) override;
+
+    ECode WriteLong(
+        /* [in] */ Long value) override;
+
+    ECode WriteFloat(
+        /* [in] */ Float value) override;
+
+    ECode WriteDouble(
+        /* [in] */ Double value) override;
+
+    ECode WriteBytes(
+        /* [in] */ const Array<Byte>& buffer) override;
+
+    ECode WriteChars(
+        /* [in] */ const Array<Char>& buffer) override;
+
+    ECode WriteUTF(
+        /* [in] */ const String& value) override;
+
     ECode Close() override;
 
 private:
@@ -111,6 +177,16 @@ private:
 
     /** Whether what goes through may change the file. */
     ECode EnsureWritable();
+
+    /** Reads the number of bytes given or answers that the end came first. */
+    ECode ReadWhole(
+        /* [in] */ Byte* out,
+        /* [in] */ Integer count);
+
+    /** Writes the number of bytes given, all of them. */
+    ECode WriteWhole(
+        /* [in] */ const Byte* buffer,
+        /* [in] */ Integer count);
 
     /** The descriptor of the file, or -1 when it is closed. */
     Integer mFd = -1;

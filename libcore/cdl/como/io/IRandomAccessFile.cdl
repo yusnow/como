@@ -151,6 +151,105 @@ interface IRandomAccessFile
         [out] Integer& skipped);
 
     /**
+     * Reads a whole value of the kinds below, in the order the bytes stand
+     * (the one java's DataInput reads in), moving past what it read.
+     *
+     * Returns E_EOF_EXCEPTION when the file ends first, and E_IO_EXCEPTION
+     * when the file cannot be read.
+     */
+    ReadBoolean(
+        [out] Boolean& value);
+
+    ReadByte(
+        [out] Byte& value);
+
+    ReadUnsignedByte(
+        [out] Integer& value);
+
+    ReadShort(
+        [out] Short& value);
+
+    ReadUnsignedShort(
+        [out] Integer& value);
+
+    ReadChar(
+        [out] Char& value);
+
+    ReadInt(
+        [out] Integer& value);
+
+    ReadLong(
+        [out] Long& value);
+
+    ReadFloat(
+        [out] Float& value);
+
+    ReadDouble(
+        [out] Double& value);
+
+    /**
+     * Reads a text written by WriteUTF: the number of its bytes, then the
+     * bytes of the modified UTF-8 java writes.
+     *
+     * Returns E_EOF_EXCEPTION when the file ends first, and E_IO_EXCEPTION
+     * when what stands there is not a modified UTF-8 sequence.
+     */
+    ReadUTF(
+        [out] String& value);
+
+    /**
+     * Writes a whole value of the kinds below, in the order the bytes stand
+     * (the one java's DataOutput writes in), moving past what it wrote.
+     *
+     * Returns E_ILLEGAL_STATE_EXCEPTION when the file was opened to be read
+     * only, and E_IO_EXCEPTION when the file cannot be written.
+     */
+    WriteBoolean(
+        [in] Boolean value);
+
+    WriteByte(
+        [in] Integer value);
+
+    WriteShort(
+        [in] Integer value);
+
+    WriteChar(
+        [in] Integer value);
+
+    WriteInt(
+        [in] Integer value);
+
+    WriteLong(
+        [in] Long value);
+
+    WriteFloat(
+        [in] Float value);
+
+    WriteDouble(
+        [in] Double value);
+
+    /**
+     * Writes the low byte of each of the values given.
+     */
+    WriteBytes(
+        [in] Array<Byte> buffer);
+
+    /**
+     * Writes each of the chars given as two bytes, the high one first, which
+     * is what java writes for a char; what stands above the two bytes is not
+     * written.
+     */
+    WriteChars(
+        [in] Array<Char> buffer);
+
+    /**
+     * Writes a text as the number of its bytes and then the bytes of the
+     * modified UTF-8 java writes, which is what ReadUTF reads back.
+     */
+    WriteUTF(
+        [in] String value);
+
+    /**
      * Closes the file; what is asked of it afterwards answers that it is
      * closed. Closing it again is no error.
      */

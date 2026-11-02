@@ -15,8 +15,18 @@
 //=========================================================================
 
 #include "como/io/RandomAccessFile.h"
+#include "como/io/CByteArrayInputStream.h"
+#include "como/io/CByteArrayOutputStream.h"
+#include "como/io/CDataInputStream.h"
+#include "como/io/CDataOutputStream.h"
+#include "como.io.IByteArrayOutputStream.h"
+#include "como.io.IDataInputStream.h"
+#include "como.io.IDataOutputStream.h"
+#include "como.io.IInputStream.h"
+#include "como.io.IOutputStream.h"
 #include "como/core/AutoLock.h"
 #include <errno.h>
+#include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -286,6 +296,311 @@ ECode RandomAccessFile::SkipBytes(
     mPointer += moved;
     skipped = (Integer)moved;
     return NOERROR;
+}
+
+ECode RandomAccessFile::ReadWhole(
+    /* [in] */ Byte* out,
+    /* [in] */ Integer count)
+{
+    Integer got = 0;
+    while (got < count) {
+        Array<Byte> room(count - got);
+        Integer one = 0;
+        ECode ec = Read(room, 0, count - got, one);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        if (one <= 0) {
+            // What was asked for whole is not answered short: the end coming
+            // first is its own answer.
+            return E_EOF_EXCEPTION;
+        }
+        for (Integer i = 0; i < one; i++) {
+            out[got + i] = room[i];
+        }
+        got += one;
+    }
+    return NOERROR;
+}
+
+ECode RandomAccessFile::WriteWhole(
+    /* [in] */ const Byte* buffer,
+    /* [in] */ Integer count)
+{
+    Array<Byte> room(count);
+    for (Integer i = 0; i < count; i++) {
+        room[i] = buffer[i];
+    }
+    return Write(room, 0, count);
+}
+
+ECode RandomAccessFile::ReadBoolean(
+    /* [out] */ Boolean& value)
+{
+    Byte one = 0;
+    FAIL_RETURN(ReadWhole(&one, 1));
+    value = (one != 0);
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadByte(
+    /* [out] */ Byte& value)
+{
+    return ReadWhole(&value, 1);
+}
+
+ECode RandomAccessFile::ReadUnsignedByte(
+    /* [out] */ Integer& value)
+{
+    Byte one = 0;
+    FAIL_RETURN(ReadWhole(&one, 1));
+    value = (Integer)(one & 0xFF);
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadShort(
+    /* [out] */ Short& value)
+{
+    Byte two[2] = {0, 0};
+    FAIL_RETURN(ReadWhole(two, 2));
+    value = (Short)(((Integer)(two[0] & 0xFF) << 8) | (two[1] & 0xFF));
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadUnsignedShort(
+    /* [out] */ Integer& value)
+{
+    Byte two[2] = {0, 0};
+    FAIL_RETURN(ReadWhole(two, 2));
+    value = ((Integer)(two[0] & 0xFF) << 8) | (two[1] & 0xFF);
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadChar(
+    /* [out] */ Char& value)
+{
+    Integer one = 0;
+    FAIL_RETURN(ReadUnsignedShort(one));
+    value = (Char)one;
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadInt(
+    /* [out] */ Integer& value)
+{
+    Byte four[4] = {0, 0, 0, 0};
+    FAIL_RETURN(ReadWhole(four, 4));
+    value = ((Integer)(four[0] & 0xFF) << 24)
+            | ((Integer)(four[1] & 0xFF) << 16)
+            | ((Integer)(four[2] & 0xFF) << 8)
+            | (Integer)(four[3] & 0xFF);
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadLong(
+    /* [out] */ Long& value)
+{
+    Byte eight[8];
+    FAIL_RETURN(ReadWhole(eight, 8));
+    Long made = 0;
+    for (Integer i = 0; i < 8; i++) {
+        made = (made << 8) | (Long)(eight[i] & 0xFF);
+    }
+    value = made;
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadFloat(
+    /* [out] */ Float& value)
+{
+    Integer bits = 0;
+    FAIL_RETURN(ReadInt(bits));
+    Float made = 0;
+    // What stands in the file is the value's bytes and not its number: it is
+    // taken back the way the same bytes are put into a float.
+    memcpy(&made, &bits, sizeof(Float));
+    value = made;
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadDouble(
+    /* [out] */ Double& value)
+{
+    Long bits = 0;
+    FAIL_RETURN(ReadLong(bits));
+    Double made = 0;
+    memcpy(&made, &bits, sizeof(Double));
+    value = made;
+    return NOERROR;
+}
+
+ECode RandomAccessFile::ReadUTF(
+    /* [out] */ String& value)
+{
+    value = String();
+    // What stands in the file is what a data input stream writes, so what is
+    // read is handed to one: the modified UTF-8 of java is read by the stream
+    // that already reads it.
+    Integer taken = 0;
+    FAIL_RETURN(ReadUnsignedShort(taken));
+    Array<Byte> rest(taken);
+    FAIL_RETURN(ReadWhole(rest.GetPayload(), taken));
+    Array<Byte> whole(taken + 2);
+    whole[0] = (Byte)((taken >> 8) & 0xFF);
+    whole[1] = (Byte)(taken & 0xFF);
+    for (Integer i = 0; i < taken; i++) {
+        whole[i + 2] = rest[i];
+    }
+    AutoPtr<IInputStream> bytes;
+    FAIL_RETURN(CByteArrayInputStream::New(whole, IID_IInputStream, (IInterface**)&bytes));
+    AutoPtr<IDataInputStream> reading;
+    FAIL_RETURN(CDataInputStream::New(bytes.Get(), IID_IDataInputStream, (IInterface**)&reading));
+    return reading->ReadUTF(value);
+}
+
+ECode RandomAccessFile::WriteBoolean(
+    /* [in] */ Boolean value)
+{
+    Byte one = value ? 1 : 0;
+    return WriteWhole(&one, 1);
+}
+
+ECode RandomAccessFile::WriteByte(
+    /* [in] */ Integer value)
+{
+    Byte one = (Byte)(value & 0xFF);
+    return WriteWhole(&one, 1);
+}
+
+ECode RandomAccessFile::WriteShort(
+    /* [in] */ Integer value)
+{
+    Byte two[2];
+    two[0] = (Byte)((value >> 8) & 0xFF);
+    two[1] = (Byte)(value & 0xFF);
+    return WriteWhole(two, 2);
+}
+
+ECode RandomAccessFile::WriteChar(
+    /* [in] */ Integer value)
+{
+    // What stands above the two bytes of a char is not written, which is what
+    // java writes for one as well.
+    return WriteShort(value);
+}
+
+ECode RandomAccessFile::WriteInt(
+    /* [in] */ Integer value)
+{
+    Byte four[4];
+    four[0] = (Byte)((value >> 24) & 0xFF);
+    four[1] = (Byte)((value >> 16) & 0xFF);
+    four[2] = (Byte)((value >> 8) & 0xFF);
+    four[3] = (Byte)(value & 0xFF);
+    return WriteWhole(four, 4);
+}
+
+ECode RandomAccessFile::WriteLong(
+    /* [in] */ Long value)
+{
+    Byte eight[8];
+    for (Integer i = 7; i >= 0; i--) {
+        eight[i] = (Byte)(value & 0xFF);
+        value = value >> 8;
+    }
+    return WriteWhole(eight, 8);
+}
+
+ECode RandomAccessFile::WriteFloat(
+    /* [in] */ Float value)
+{
+    Integer bits = 0;
+    memcpy(&bits, &value, sizeof(Float));
+    return WriteInt(bits);
+}
+
+ECode RandomAccessFile::WriteDouble(
+    /* [in] */ Double value)
+{
+    Long bits = 0;
+    memcpy(&bits, &value, sizeof(Double));
+    return WriteLong(bits);
+}
+
+ECode RandomAccessFile::WriteBytes(
+    /* [in] */ const Array<Byte>& buffer)
+{
+    return Write(buffer, 0, (Integer)buffer.GetLength());
+}
+
+ECode RandomAccessFile::WriteChars(
+    /* [in] */ const Array<Char>& buffer)
+{
+    Integer count = (Integer)buffer.GetLength();
+    for (Integer i = 0; i < count; i++) {
+        FAIL_RETURN(WriteChar((Integer)buffer[i]));
+    }
+    return NOERROR;
+}
+
+ECode RandomAccessFile::WriteUTF(
+    /* [in] */ const String& value)
+{
+    if (value.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // What is written is the modified UTF-8 of java: a char of one, two or
+    // three bytes, and a char of nothing of two; what stands above the two
+    // bytes of a char is written as the pair of surrogates it is made of.
+    // The IDataOutputStream of this tree does not answer WriteUTF, so it is
+    // written here and read back by the IDataInputStream that does.
+    Integer count = 0;
+    Integer length = value.GetLength();
+    for (Integer i = 0; i < length; i++) {
+        Integer c = (Integer)value.GetChar(i);
+        if (c > 0xFFFF) {
+            count += 6;
+        }
+        else if (c == 0 || c > 0x7F) {
+            count += (c > 0x7FF) ? 3 : 2;
+        }
+        else {
+            count += 1;
+        }
+    }
+    Array<Byte> made(count + 2);
+    made[0] = (Byte)((count >> 8) & 0xFF);
+    made[1] = (Byte)(count & 0xFF);
+    Integer at = 2;
+    for (Integer i = 0; i < length; i++) {
+        Integer c = (Integer)value.GetChar(i);
+        if (c > 0xFFFF) {
+            Integer rest = c - 0x10000;
+            Integer high = 0xD800 + (rest >> 10);
+            Integer low = 0xDC00 + (rest & 0x3FF);
+            made[at++] = (Byte)(0xE0 | (high >> 12));
+            made[at++] = (Byte)(0x80 | ((high >> 6) & 0x3F));
+            made[at++] = (Byte)(0x80 | (high & 0x3F));
+            made[at++] = (Byte)(0xE0 | (low >> 12));
+            made[at++] = (Byte)(0x80 | ((low >> 6) & 0x3F));
+            made[at++] = (Byte)(0x80 | (low & 0x3F));
+        }
+        else if (c == 0 || c > 0x7F) {
+            if (c > 0x7FF) {
+                made[at++] = (Byte)(0xE0 | (c >> 12));
+                made[at++] = (Byte)(0x80 | ((c >> 6) & 0x3F));
+                made[at++] = (Byte)(0x80 | (c & 0x3F));
+            }
+            else {
+                made[at++] = (Byte)(0xC0 | (c >> 6));
+                made[at++] = (Byte)(0x80 | (c & 0x3F));
+            }
+        }
+        else {
+            made[at++] = (Byte)c;
+        }
+    }
+    return WriteWhole(made.GetPayload(), (Integer)made.GetLength());
 }
 
 ECode RandomAccessFile::Close()
