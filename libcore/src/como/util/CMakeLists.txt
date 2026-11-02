@@ -69,6 +69,7 @@ set(SOURCES
     GregorianCalendar.cpp
     Hashtable.cpp
     HashMap.cpp
+    IdentityHashMap.cpp
     HashSet.cpp
     JapaneseImperialCalendar.cpp
     LinkedHashMap.cpp

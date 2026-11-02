@@ -5874,6 +5874,35 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.181 `IdentityHashMap`：按身份而不是按相等匹配的 map（2026-11-02，同目录 3 例）
+
+整类缺失的第一个。`libcore/inc/como/util/IdentityHashMap.h` + `libcore/src/como/util/IdentityHashMap.cpp`
+（`AbstractMap` 之上，`keySet`/`values` 由 `AbstractMap` 按 `entrySet` 派生，所以只写表 + 入口集）。
+
+- **语义**：两个**相等但不是同一对象**的键是两对；用一个「内容相同的新对象」去查，答空。
+  值也一样（`ContainsValue` 按身份）。`Equals` 按对判：两半都必须是同一对象。
+- **身份在 C++ 里是什么**：指针（这一侧每个对象只有一个句柄）；**哈希用地址**
+  （`(uintptr_t)>>3 ^ >>11`），与 java 的 `System.identityHashCode` 取「对象所在处」同理。
+- **表是扁平开放寻址**：键在偶数位、值在下一个奇数位，冲突向后探；**删除后要收拢整条探链**
+  （`CloseRun`），否则后面的对会被空位挡住。两处与 java 一致：阈值 2/3 扩容、允许 null 键。
+
+**三例**：两个同内容不同对象各占一对、第三次同内容查询答空、同一对象重复放只占一对并答回旧值；
+`Remove` 只认同一个对象、`ContainsValue` 按身份、`Clear`；`entrySet` 走一趟看到全部两对、
+`keySet`/`values` 大小一致、两幅「同一批对象」的 map 相等而「同内容不同对象」的不相等。
+
+**写完这批时踩到并修掉的三个真问题（记档）**：
+1. **`mTable = bigger;` 是双重释放**：`Array<T>` 的**拷贝赋值会共享载荷**，两个 Array 析构各 Release
+   一次 → `malloc(): unaligned tcache chunk detected`。改用**右值赋值** `std::move(bigger)`
+   （`Array` 有 `operator=(Array&&)`，转移所有权）。
+2. **`IInterface**` 出参必须 `REFCOUNT_ADD`**：`Remove`/`SetValue` 把旧值交出去后槽位随即清空，
+   交出去的必须是**新引用**——`HashMap::Remove` 里就有这一行，我第一版漏了，aubsan 报
+   `heap-use-after-free`（`ICharSequence::Probe` 处）。
+3. **`AnEntry` 里的 `KeyAt(0)`/`ValueAt(0)`** 是笔误（写成成员，实际要问 owner 的
+   `KeyAt(mPlace)`/`ValueAt(mPlace)`）——编译期就报出来了。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut170.py`）：任何非空键都当成要找的键、
+同一个键放两次成两对、`ContainsValue` 在键里找。还原基线全绿（61/61）。
+
 ### 6.180 checked 族的其余四个：Set / SortedSet / Map / SortedMap（2026-11-02，同目录 4 例）
 
 §6.178/§6.179 补了 `Collection` 与 `List`，这一批补完（`testCollections` 54 → **58 例**）：
@@ -9615,3 +9644,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（CheckedCollection：放进去时就查类型；testCollections 48 → 51 例，见 §6.178）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3815 例**（+3）；aubsan testCollections 51/51 零报告。`CreateCheckedCollection(ICollection*, const InterfaceID&)`：判型用 `obj->Probe(iid) != nullptr`（`Class.isInstance` 的对应物）、错的答 `E_CLASS_CAST_EXCEPTION`（该码在 `como::core` 里本来就有）；**`AddAll` 先全查再加**（与 java `checkedCopyOf` 一致，一批有错则一个都不进）；`Remove`/`Contains` 不查。变异三组红。仍缺：`CheckedList`/`CheckedSet`/`CheckedMap` 等。
 **2026-11-02（CheckedList：list 自己的两个入口也要查；testCollections 51 → 54 例，见 §6.179）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3818 例**（+3）；aubsan testCollections 54/54 零报告。`CreateCheckedList(IList*, const InterfaceID&)` 继承`CheckedCollection` 再实现 `IList`：`Set(index)`/`Add(index)` 两处自己查，`SubList` **再包一层**（查过的集合不交出查不到的段，与「改不了的集合不能交出能改的段」同族），`AddAll(index, c)` 先全查再加。变异三组红。仍缺：`CheckedSet`/`CheckedSortedSet`/`CheckedMap`/`CheckedSortedMap`，以及整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）。
 **2026-11-02（checked 族补完：Set/SortedSet/Map/SortedMap；testCollections 54 → 58 例，见 §6.180）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3822 例**（+4）；aubsan testCollections 58/58 零报告。`CreateCheckedSet`/`CreateCheckedSortedSet`/`CreateCheckedMap`（键与值各一个类型）/`CreateCheckedSortedMap`：两半各查各的、`PutAll` 先全查再加、交出去的视图（keySet/values/各段）**都再包一层**。**一处 C++ 记档**：`ISet` 的方法与 `ICollection` 同名同签名却是**两个纯虚槽**，靠继承不能满足，`CheckedSet` 必须把整个 `ISet` 槽显式声明（编译报 abstract 就是这么来的）。**一处明知未做并写明**：`GetEntrySet` 没包，所以经 entry set 的 `SetValue` 不受检查（java 用 checked entry）。变异三组红。checked 族到此完整；剩余是整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/异常类）。
+**2026-11-02（IdentityHashMap：按身份匹配的 map；testCollections 58 → 61 例，见 §6.181）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3825 例**（+3）；aubsan testCollections 61/61 零报告。`AbstractMap` 之上自写扁平开放寻址表（键偶数位、值奇数位、删除后收拢探链、2/3 扩容、允许 null 键），入口集与迭代器自带（`keySet`/`values` 由 `AbstractMap` 派生）。语义：相等但不同对象的键是两对、值也按身份比、`Equals` 按同一批对象判。**三个真 bug 记档**：① `mTable = bigger` 是双重释放（`Array` 拷贝赋值共享载荷）→ 改 `std::move`；② `IInterface**` 出参必须 `REFCOUNT_ADD`（`HashMap::Remove` 有这一行，我漏了，aubsan 报 heap-use-after-free）；③ `AnEntry` 里误写 `KeyAt(0)`（编译期抓到）。变异三组红。**老坑第六次**：一批 release 的 `make` 没带`RPC_OVER_ZeroMQ_SUPPORT_Enable`/`COMO_WITH_STRESS_TEST`，cmake 重配摘掉 ZeroMQ，10 个二进制假红；带环境重编 comort 后全绿。剩余整类缺失：WeakHashMap/EnumMap/EnumSet/Scanner/Timer/ResourceBundle/异常类。

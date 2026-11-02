@@ -17,6 +17,7 @@
 #include <como/core/CoreUtils.h>
 #include <como/core/StringUtils.h>
 #include <como/util/AbstractSet.h>
+#include <como/util/IdentityHashMap.h>
 #include <como/util/Collections.h>
 #include <como/util/Arrays.h>
 #include "como.core.ICharSequence.h"
@@ -78,7 +79,9 @@ using como::util::IQueue;
 using como::util::IID_IDeque;
 using como::util::IDeque;
 using como::util::CArrayDeque;
+using como::util::IdentityHashMap;
 using como::util::IMap;
+using como::util::IMapEntry;
 using como::util::IID_IMap;
 using como::util::ISet;
 using como::util::ISortedMap;
@@ -1505,6 +1508,171 @@ TEST(CollectionsTest, ASortedMapThatIsCheckedChecksItsRunsToo)
     EXPECT_TRUE(Collections::CreateCheckedSortedSet(nullptr, IID_ICharSequence).Get() == nullptr);
     EXPECT_TRUE(Collections::CreateCheckedMap(nullptr, IID_ICharSequence, IID_IInteger).Get() == nullptr);
     EXPECT_TRUE(Collections::CreateCheckedSortedMap(nullptr, IID_ICharSequence, IID_IInteger).Get() == nullptr);
+}
+
+//-------------------------------------------------------------------------
+// test_put/get of harmony's IdentityHashMapTest: two keys that are equal to
+// each other but are not the same object stand as two entries, and looking one
+// up never answers the value of the other.
+//-------------------------------------------------------------------------
+
+namespace {
+
+/** A boxed text of its own: two of these with the same text are equal to each
+ * other and are still two objects. */
+AutoPtr<IInterface> ATextOf(
+    /* [in] */ const String& text)
+{
+    return (IInterface*)CoreUtils::Box(text).Get();
+}
+
+}  // namespace
+
+TEST(CollectionsTest, TwoKeysThatAreEqualAreStillTwo)
+{
+    AutoPtr<IdentityHashMap> map = new IdentityHashMap();
+    AutoPtr<IMap> asMap = map.Get();
+    ASSERT_TRUE(asMap != nullptr);
+
+    AutoPtr<IInterface> first = ATextOf(String("same"));
+    AutoPtr<IInterface> second = ATextOf(String("same"));
+    AutoPtr<IInterface> third = ATextOf(String("same"));
+    ASSERT_TRUE(first != second);
+    // They are equal to each other all the same (the text is the same), and
+    // that equality is exactly what this map does not go by.
+
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, asMap->Put(first.Get(), ATextOf(String("one")).Get(), (IInterface**)&previous));
+    ASSERT_EQ(NOERROR, asMap->Put(second.Get(), ATextOf(String("two")).Get(), (IInterface**)&previous));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // What is asked for is answered of the very key, not of one equal to it.
+    AutoPtr<IInterface> value;
+    ASSERT_EQ(NOERROR, asMap->Get(first.Get(), value));
+    ASSERT_TRUE(value != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(value)).Equals(String("one")));
+    ASSERT_EQ(NOERROR, asMap->Get(second.Get(), value));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(value)).Equals(String("two")));
+    // A third text of the same words was never put in: nothing is answered.
+    ASSERT_EQ(NOERROR, asMap->Get(third.Get(), value));
+    EXPECT_TRUE(value == nullptr);
+    Boolean there = true;
+    ASSERT_EQ(NOERROR, asMap->ContainsKey(third.Get(), there));
+    EXPECT_FALSE(there);
+
+    // The same key put in again stands once, and answers what stood there.
+    ASSERT_EQ(NOERROR, asMap->Put(first.Get(), ATextOf(String("one again")).Get(), (IInterface**)&previous));
+    ASSERT_TRUE(previous != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(previous)).Equals(String("one")));
+    ASSERT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
+TEST(CollectionsTest, WhatIsTakenOutAnswersWhatWasThere)
+{
+    AutoPtr<IdentityHashMap> map = new IdentityHashMap();
+    AutoPtr<IMap> asMap = map.Get();
+    AutoPtr<IInterface> key = ATextOf(String("k"));
+    AutoPtr<IInterface> otherKey = ATextOf(String("k"));
+
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, asMap->Put(key.Get(), ATextOf(String("v")).Get(), (IInterface**)&previous));
+    // What is not the very key takes nothing out.
+    AutoPtr<IInterface> taken;
+    ASSERT_EQ(NOERROR, asMap->Remove(otherKey.Get(), (IInterface**)&taken));
+    EXPECT_TRUE(taken == nullptr);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(1, size);
+
+    // The very key does, and answers what stood there.
+    ASSERT_EQ(NOERROR, asMap->Remove(key.Get(), (IInterface**)&taken));
+    ASSERT_TRUE(taken != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(taken)).Equals(String("v")));
+    ASSERT_EQ(NOERROR, asMap->GetSize(size));
+    EXPECT_EQ(0, size);
+    Boolean empty = false;
+    ASSERT_EQ(NOERROR, asMap->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+
+    // A value is found by identity as well.
+    AutoPtr<IInterface> value = ATextOf(String("v"));
+    AutoPtr<IInterface> otherValue = ATextOf(String("v"));
+    ASSERT_EQ(NOERROR, asMap->Put(key.Get(), value.Get()));
+    Boolean there = false;
+    ASSERT_EQ(NOERROR, asMap->ContainsValue(value.Get(), there));
+    EXPECT_TRUE(there);
+    ASSERT_EQ(NOERROR, asMap->ContainsValue(otherValue.Get(), there));
+    EXPECT_FALSE(there);
+
+    ASSERT_EQ(NOERROR, asMap->Clear());
+    ASSERT_EQ(NOERROR, asMap->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+TEST(CollectionsTest, ThePairsAreWalkedAndTheMapComparesByThem)
+{
+    AutoPtr<IdentityHashMap> map = new IdentityHashMap();
+    AutoPtr<IMap> asMap = map.Get();
+    AutoPtr<IInterface> keyA = ATextOf(String("a"));
+    AutoPtr<IInterface> keyB = ATextOf(String("b"));
+    AutoPtr<IInterface> value1 = ATextOf(String("1"));
+    AutoPtr<IInterface> value2 = ATextOf(String("2"));
+    ASSERT_EQ(NOERROR, asMap->Put(keyA.Get(), value1.Get()));
+    ASSERT_EQ(NOERROR, asMap->Put(keyB.Get(), value2.Get()));
+
+    // The pairs are the map's own: a walk sees both.
+    AutoPtr<ISet> entries;
+    ASSERT_EQ(NOERROR, asMap->GetEntrySet(entries));
+    ASSERT_TRUE(entries != nullptr);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, entries->GetSize(size));
+    EXPECT_EQ(2, size);
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, entries->GetIterator(it));
+    Integer seen = 0;
+    Boolean hasNext = false;
+    while (it->HasNext(hasNext), hasNext) {
+        AutoPtr<IInterface> one;
+        ASSERT_EQ(NOERROR, it->Next(one));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(one.Get());
+        ASSERT_TRUE(entry != nullptr);
+        AutoPtr<IInterface> key;
+        ASSERT_EQ(NOERROR, entry->GetKey(key));
+        ASSERT_TRUE(key != nullptr);
+        seen++;
+    }
+    EXPECT_EQ(2, seen);
+
+    // What the map hands out besides is the map as well.
+    AutoPtr<ISet> keys;
+    ASSERT_EQ(NOERROR, asMap->GetKeySet(keys));
+    ASSERT_EQ(NOERROR, keys->GetSize(size));
+    EXPECT_EQ(2, size);
+    AutoPtr<ICollection> values;
+    ASSERT_EQ(NOERROR, asMap->GetValues(values));
+    ASSERT_EQ(NOERROR, values->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    // Two maps of this kind are the same when their pairs are the same
+    // objects; a map of another kind with equal keys is not one of them.
+    AutoPtr<IdentityHashMap> other = new IdentityHashMap();
+    ASSERT_EQ(NOERROR, other->Put(keyA.Get(), value1.Get()));
+    ASSERT_EQ(NOERROR, other->Put(keyB.Get(), value2.Get()));
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, asMap->Equals((IInterface*)(IMap*)other.Get(), same));
+    EXPECT_TRUE(same);
+
+    // The same words in other objects are another map: both halves are asked
+    // by identity.
+    AutoPtr<IdentityHashMap> third = new IdentityHashMap();
+    AutoPtr<IInterface> otherKeyA = ATextOf(String("a"));
+    AutoPtr<IInterface> otherValue1 = ATextOf(String("1"));
+    ASSERT_EQ(NOERROR, third->Put(otherKeyA.Get(), otherValue1.Get()));
+    ASSERT_EQ(NOERROR, asMap->Equals((IInterface*)(IMap*)third.Get(), same));
+    EXPECT_FALSE(same);
 }
 
 int main(int argc, char **argv)
