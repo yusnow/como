@@ -976,6 +976,126 @@ TEST(ArraysTest, CopyOfRangeCutsPadsAndRefuses)
     EXPECT_TRUE(none == nullptr);
 }
 
+//-------------------------------------------------------------------------
+// test_toString* and test_deepToString / test_deepHashCode of harmony's
+// ArraysTest: what an array reads as, and what its hash is when its elements
+// are themselves arrays.
+//-------------------------------------------------------------------------
+
+TEST(ArraysTest, ToStringWritesTheArrayTheWayJavaDoes)
+{
+    Array<Integer> numbers = { 1, 2, 3 };
+    String text;
+    ASSERT_EQ(NOERROR, Arrays::ToString(numbers, text));
+    EXPECT_STREQ("[1, 2, 3]", text.string());
+
+    Array<Integer> none;
+    ASSERT_EQ(NOERROR, Arrays::ToString(none, text));
+    EXPECT_STREQ("null", text.string());
+
+    // An array that is there and holds nothing reads as two brackets; one
+    // that is not there reads as null (the case above).
+    Array<Integer> empty(0);
+    ASSERT_EQ(NOERROR, Arrays::ToString(empty, text));
+    EXPECT_STREQ("[]", text.string());
+
+    Array<Char> letters = { U'a', U'b' };
+    ASSERT_EQ(NOERROR, Arrays::ToString(letters, text));
+    EXPECT_STREQ("[a, b]", text.string());
+
+    // What java writes for a double: 1.5 stays 1.5, and a whole number keeps
+    // its point ("2.0", not "2").
+    Array<Double> reals = { 1.5, 2.0 };
+    ASSERT_EQ(NOERROR, Arrays::ToString(reals, text));
+    EXPECT_STREQ("[1.5, 2.0]", text.string());
+
+    Array<Boolean> flags = { true, false };
+    ASSERT_EQ(NOERROR, Arrays::ToString(flags, text));
+    EXPECT_STREQ("[true, false]", text.string());
+
+    // A string that is not there is written as java writes it, and a string
+    // element is written bare - java asks the element for its text.
+    Array<String> words = { String("x"), String() };
+    ASSERT_EQ(NOERROR, Arrays::ToString(words, text));
+    EXPECT_STREQ("[x, null]", text.string());
+}
+
+TEST(ArraysTest, DeepToStringWritesEveryRow)
+{
+    Array<String> first = { String("a"), String("b") };
+    Array<String> second = { String("c") };
+    Array<Array<String>> rows(3);
+    rows.Set(0, first);
+    rows.Set(1, second);
+    // What is left as it comes is a row that is not there, which reads as null.
+
+    String text;
+    ASSERT_EQ(NOERROR, Arrays::DeepToString(rows, text));
+    EXPECT_STREQ("[[a, b], [c], null]", text.string());
+
+    Array<Array<String>> none;
+    ASSERT_EQ(NOERROR, Arrays::DeepToString(none, text));
+    EXPECT_STREQ("null", text.string());
+
+    Array<Array<String>> empty(0);
+    ASSERT_EQ(NOERROR, Arrays::DeepToString(empty, text));
+    EXPECT_STREQ("[]", text.string());
+}
+
+TEST(ArraysTest, DeepHashCodeCountsTheRows)
+{
+    Array<String> first = { String("a"), String("b") };
+    Array<String> second = { String("c") };
+    Array<Array<String>> rows(2);
+    rows.Set(0, first);
+    rows.Set(1, second);
+
+    // The hash of an array whose elements are arrays is the same bootstrap as
+    // the one of an array of objects, each row hashed as a row.
+    // The bootstrap java uses: 1, then 31 * what stands so far + the next.
+    unsigned one = (unsigned)Arrays::GetHashCode(first);
+    unsigned other = (unsigned)Arrays::GetHashCode(second);
+    Integer expected = (Integer)(31u * (31u + one) + other);
+    EXPECT_EQ(expected, Arrays::DeepHashCode(rows));
+
+    // A row that is not there counts as nothing, and an array that is not
+    // there hashes as nothing.
+    Array<Array<String>> withNone(2);
+    withNone.Set(0, first);
+    // The second row is left as it comes: a row that is not there.
+    EXPECT_EQ((Integer)(31u * (31u + one)), Arrays::DeepHashCode(withNone));
+    Array<Array<String>> none;
+    EXPECT_EQ(0, Arrays::DeepHashCode(none));
+}
+
+TEST(ArraysTest, ToStringOfEverythingIsWhatJavaWrites)
+{
+    // Every kind of element written as java writes it, which is the check that
+    // the text of an array is the text of its elements and not something else.
+    Array<Long> longs = { 10LL, -20LL };
+    String text;
+    ASSERT_EQ(NOERROR, Arrays::ToString(longs, text));
+    EXPECT_STREQ("[10, -20]", text.string());
+
+    Array<Byte> bytes = { 1, 2 };
+    ASSERT_EQ(NOERROR, Arrays::ToString(bytes, text));
+    EXPECT_STREQ("[1, 2]", text.string());
+
+    Array<Short> shorts = { 3, 4 };
+    ASSERT_EQ(NOERROR, Arrays::ToString(shorts, text));
+    EXPECT_STREQ("[3, 4]", text.string());
+
+    Array<Float> floats = { 1.25f };
+    ASSERT_EQ(NOERROR, Arrays::ToString(floats, text));
+    EXPECT_STREQ("[1.25]", text.string());
+
+    // One element is written with no comma in sight, and an array of one
+    // character is written as that character.
+    Array<Char> one = { U'z' };
+    ASSERT_EQ(NOERROR, Arrays::ToString(one, text));
+    EXPECT_STREQ("[z]", text.string());
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

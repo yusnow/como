@@ -308,6 +308,66 @@ public:
         /* [in] */ Integer to,
         /* [out, callee] */ Array<IInterface*>** newArray);
 
+
+    /**
+     * Answers the text of the array the way java's toString writes one: the
+     * elements in the order they stand, each written as java writes it, held
+     * between square brackets and parted by a comma and a space ("[1, 2, 3]");
+     * an array of nothing is "[]", and an array that is not there is "null".
+     */
+    static ECode ToString(
+        /* [in] */ const Array<Boolean>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Byte>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Char>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Short>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Integer>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Long>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Float>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<Double>& a,
+        /* [out] */ String& result);
+
+    static ECode ToString(
+        /* [in] */ const Array<String>& a,
+        /* [out] */ String& result);
+
+    /**
+     * Answers the text of an array whose elements are themselves arrays, the
+     * counterpart of java's deepToString: every row is written as ToString
+     * writes one, and a row that is not there is written as "null".
+     */
+    static ECode DeepToString(
+        /* [in] */ const Array<Array<String>>& a,
+        /* [out] */ String& result);
+
+    /**
+     * Answers the hash of an array whose elements are themselves arrays, the
+     * counterpart of java's deepHashCode: each row is hashed as GetHashCode
+     * hashes one, and a row that is not there counts as nothing.
+     */
+    static Integer DeepHashCode(
+        /* [in] */ const Array<Array<String>>& a);
+
 private:
     Arrays() {}
 

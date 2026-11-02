@@ -16,6 +16,7 @@
 
 #include "innerdef.h"
 #include "como/core/Math.h"
+#include "como/core/StringUtils.h"
 #include "como/util/AbstractList.h"
 #include "como/util/Arrays.h"
 #include "como.core.IComparable.h"
@@ -28,6 +29,7 @@
 using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::IComparable;
 using como::core::Math;
+using como::core::StringUtils;
 using como::io::IID_ISerializable;
 using como::io::ISerializable;
 using como::util::IID_IRandomAccess;
@@ -190,6 +192,37 @@ private:
     IComparator* mComparator;
     Boolean mNatural;
 };
+
+}  // namespace
+
+namespace {
+
+/** The text of the parts, held between square brackets and parted by a comma
+ * and a space, which is how java writes an array. */
+void JoinParts(
+    /* [in] */ const Array<String>& parts,
+    /* [out] */ String& result)
+{
+    String text = "[";
+    for (Integer i = 0; i < parts.GetLength(); i++) {
+        if (i > 0) {
+            text += ", ";
+        }
+        text += parts[i];
+    }
+    text += "]";
+    result = text;
+}
+
+/** One character as text, which is what java writes for an element of a char
+ * array. */
+String ACharAsText(
+    /* [in] */ Char c)
+{
+    Array<Char> one(1);
+    one[0] = c;
+    return String(one);
+}
 
 }  // namespace
 
@@ -1413,6 +1446,202 @@ ECode Arrays::CopyOfRange(
     }
     *newArray = new Array<IInterface*>(copy);
     return (*newArray == nullptr) ? E_OUT_OF_MEMORY_ERROR : NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Boolean>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Byte>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Short>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Integer>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Long>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Float>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Double>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = StringUtils::ToString(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<String>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = a[i].IsNull() ? String("null") : a[i];
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::ToString(
+    /* [in] */ const Array<Char>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        // What is not there is written as java writes it.
+        result = "null";
+        return NOERROR;
+    }
+    Array<String> parts(a.GetLength());
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        parts[i] = ACharAsText(a[i]);
+    }
+    JoinParts(parts, result);
+    return NOERROR;
+}
+
+ECode Arrays::DeepToString(
+    /* [in] */ const Array<Array<String>>& a,
+    /* [out] */ String& result)
+{
+    if (a.IsNull()) {
+        result = "null";
+        return NOERROR;
+    }
+    String text = "[";
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        if (i > 0) {
+            text += ", ";
+        }
+        if (a[i].IsNull()) {
+            text += "null";
+        }
+        else {
+            String row;
+            ECode ec = ToString(a[i], row);
+            if (FAILED(ec)) {
+                return ec;
+            }
+            text += row;
+        }
+    }
+    text += "]";
+    result = text;
+    return NOERROR;
+}
+
+Integer Arrays::DeepHashCode(
+    /* [in] */ const Array<Array<String>>& a)
+{
+    if (a.IsNull()) {
+        return 0;
+    }
+    UInteger result = 1;
+    for (Integer i = 0; i < a.GetLength(); i++) {
+        result = 31u * result + (UInteger)(a[i].IsNull() ? 0 : GetHashCode(a[i]));
+    }
+    return static_cast<Integer>(result);
 }
 
 }  // namespace util
