@@ -1307,6 +1307,221 @@ ECode Collections::CheckedCollection::GetHashCode(
     return mC->GetHashCode(hash);
 }
 
+COMO_INTERFACE_IMPL_2(Collections::CheckedList, CheckedCollection, ICollection, IList);
+
+ECode Collections::CheckedList::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* result)
+{
+    FAIL_RETURN(Checked(obj));
+    return mList->Add(obj, result);
+}
+
+ECode Collections::CheckedList::Add(
+    /* [in] */ Integer index,
+    /* [in] */ IInterface* obj)
+{
+    // A place in a list is one of the two ways in that a plain collection does
+    // not have, so it is checked here as well.
+    FAIL_RETURN(Checked(obj));
+    return mList->Add(index, obj);
+}
+
+ECode Collections::CheckedList::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* result)
+{
+    return CheckedCollection::AddAll(c, result);
+}
+
+ECode Collections::CheckedList::AddAll(
+    /* [in] */ Integer index,
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* result)
+{
+    if (nullptr == c) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    // The run is looked at whole before anything goes in, the way the two
+    // arguments of AddAll are checked elsewhere in this family.
+    Array<IInterface*>* all = nullptr;
+    FAIL_RETURN(c->ToArray(&all));
+    Integer count = (all == nullptr) ? 0 : all->GetLength();
+    for (Integer i = 0; i < count; i++) {
+        ECode ec = Checked((*all)[i]);
+        if (FAILED(ec)) {
+            delete all;
+            return ec;
+        }
+    }
+    ECode ec = mList->AddAll(index, c, result);
+    delete all;
+    return ec;
+}
+
+ECode Collections::CheckedList::Clear()
+{
+    return mList->Clear();
+}
+
+ECode Collections::CheckedList::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mList->Contains(obj, result);
+}
+
+ECode Collections::CheckedList::ContainsAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean& result)
+{
+    return mList->ContainsAll(c, result);
+}
+
+ECode Collections::CheckedList::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    if (obj == (IInterface*)(IList*)this) {
+        result = true;
+        return NOERROR;
+    }
+    return mList->Equals(obj, result);
+}
+
+ECode Collections::CheckedList::Get(
+    /* [in] */ Integer index,
+    /* [out] */ AutoPtr<IInterface>& obj)
+{
+    return mList->Get(index, obj);
+}
+
+ECode Collections::CheckedList::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mList->GetHashCode(hash);
+}
+
+ECode Collections::CheckedList::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    return mList->GetIterator(it);
+}
+
+ECode Collections::CheckedList::GetListIterator(
+    /* [out] */ AutoPtr<IListIterator>& it)
+{
+    return mList->GetListIterator(it);
+}
+
+ECode Collections::CheckedList::GetListIterator(
+    /* [in] */ Integer index,
+    /* [out] */ AutoPtr<IListIterator>& it)
+{
+    return mList->GetListIterator(index, it);
+}
+
+ECode Collections::CheckedList::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mList->GetSize(size);
+}
+
+ECode Collections::CheckedList::IndexOf(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Integer& index)
+{
+    return mList->IndexOf(obj, index);
+}
+
+ECode Collections::CheckedList::IsEmpty(
+    /* [out] */ Boolean& empty)
+{
+    return mList->IsEmpty(empty);
+}
+
+ECode Collections::CheckedList::LastIndexOf(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Integer& index)
+{
+    return mList->LastIndexOf(obj, index);
+}
+
+ECode Collections::CheckedList::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* result)
+{
+    return mList->Remove(obj, result);
+}
+
+ECode Collections::CheckedList::Remove(
+    /* [in] */ Integer index,
+    /* [out] */ IInterface** obj)
+{
+    return mList->Remove(index, obj);
+}
+
+ECode Collections::CheckedList::RemoveAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* result)
+{
+    return mList->RemoveAll(c, result);
+}
+
+ECode Collections::CheckedList::RetainAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* result)
+{
+    return mList->RetainAll(c, result);
+}
+
+ECode Collections::CheckedList::Set(
+    /* [in] */ Integer index,
+    /* [in] */ IInterface* obj,
+    /* [out] */ IInterface** prevObj)
+{
+    // The other way in that a list has of its own.
+    FAIL_RETURN(Checked(obj));
+    return mList->Set(index, obj, prevObj);
+}
+
+ECode Collections::CheckedList::SubList(
+    /* [in] */ Integer fromIndex,
+    /* [in] */ Integer toIndex,
+    /* [out] */ AutoPtr<IList>& list)
+{
+    AutoPtr<IList> cut;
+    FAIL_RETURN(mList->SubList(fromIndex, toIndex, cut));
+    // A run of a checked list is checked as well, the way java hands over a
+    // wrapped run and not the one behind it.
+    list = CreateCheckedList(cut.Get(), mType);
+    return NOERROR;
+}
+
+ECode Collections::CheckedList::ToArray(
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mList->ToArray(objs);
+}
+
+ECode Collections::CheckedList::ToArray(
+    /* [in] */ const InterfaceID& iid,
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mList->ToArray(iid, objs);
+}
+
+AutoPtr<IList> Collections::CreateCheckedList(
+    /* [in] */ IList* l,
+    /* [in] */ const InterfaceID& type)
+{
+    if (nullptr == l) {
+        return nullptr;
+    }
+
+    return new CheckedList(l, type);
+}
+
 AutoPtr<ICollection> Collections::CreateCheckedCollection(
     /* [in] */ ICollection* c,
     /* [in] */ const InterfaceID& type)

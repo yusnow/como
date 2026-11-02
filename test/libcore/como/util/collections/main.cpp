@@ -1291,6 +1291,86 @@ TEST(CollectionsTest, WhatIsNotThereIsNotChecked)
     EXPECT_TRUE(Collections::CreateCheckedCollection(nullptr, IID_ICharSequence).Get() == nullptr);
 }
 
+TEST(CollectionsTest, AListChecksTheTwoWaysAPlainCollectionHasNot)
+{
+    AutoPtr<IList> behind;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&behind));
+    AutoPtr<IList> checked = Collections::CreateCheckedList(behind.Get(), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("b")), &changed));
+
+    // Putting something in at a place, and setting a place: the two ways in a
+    // list has of its own, both checked.
+    AutoPtr<IInterface> wrong = CoreUtils::Box(1);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->Set(0, wrong.Get()));
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, checked->Add(1, wrong.Get()));
+
+    // The right kind goes in at both places, and the set answers what it
+    // replaced.
+    AutoPtr<IInterface> previous;
+    ASSERT_EQ(NOERROR, checked->Set(0, BoxStr(String("z")), (IInterface**)&previous));
+    ASSERT_TRUE(previous != nullptr);
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(previous)).Equals(String("a")));
+    ASSERT_EQ(NOERROR, checked->Add(1, BoxStr(String("y"))));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, checked->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    // What is held, in the order it stands.
+    AutoPtr<IInterface> at;
+    ASSERT_EQ(NOERROR, checked->Get(0, at));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(at)).Equals(String("z")));
+    ASSERT_EQ(NOERROR, checked->Get(1, at));
+    EXPECT_TRUE(CoreUtils::Unbox(ICharSequence::Probe(at)).Equals(String("y")));
+
+    // A run of a checked list is checked as well: what cannot be put in cannot
+    // be put in through a window either.
+    AutoPtr<IList> window;
+    ASSERT_EQ(NOERROR, checked->SubList(0, 1, window));
+    ASSERT_TRUE(window != nullptr);
+    EXPECT_EQ(E_CLASS_CAST_EXCEPTION, window->Set(0, wrong.Get()));
+}
+
+TEST(CollectionsTest, WhatIsAskedOfAListIsAskedOfTheList)
+{
+    AutoPtr<IList> behind;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IList, (IInterface**)&behind));
+    AutoPtr<IList> checked = Collections::CreateCheckedList(behind.Get(), IID_ICharSequence);
+    ASSERT_TRUE(checked != nullptr);
+
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("a")), &changed));
+    ASSERT_EQ(NOERROR, checked->Add(BoxStr(String("b")), &changed));
+
+    // Places of elements are the list's own.
+    Integer place = -1;
+    ASSERT_EQ(NOERROR, checked->IndexOf(BoxStr(String("b")), place));
+    EXPECT_EQ(1, place);
+    ASSERT_EQ(NOERROR, checked->LastIndexOf(BoxStr(String("a")), place));
+    EXPECT_EQ(0, place);
+    // Nothing of another kind stands anywhere, which is no error.
+    ASSERT_EQ(NOERROR, checked->IndexOf(CoreUtils::Box(1).Get(), place));
+    EXPECT_EQ(-1, place);
+
+    // Taking out by place, and by element.
+    AutoPtr<IInterface> taken;
+    ASSERT_EQ(NOERROR, checked->Remove(0, (IInterface**)&taken));
+    ASSERT_TRUE(taken != nullptr);
+    ASSERT_EQ(NOERROR, checked->Remove(BoxStr(String("b")), &changed));
+    EXPECT_TRUE(changed);
+    Boolean empty = false;
+    ASSERT_EQ(NOERROR, checked->IsEmpty(empty));
+    EXPECT_TRUE(empty);
+}
+
+TEST(CollectionsTest, WhatIsNotThereIsNotACheckedList)
+{
+    EXPECT_TRUE(Collections::CreateCheckedList(nullptr, IID_ICharSequence).Get() == nullptr);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

@@ -956,6 +956,122 @@ private:
         InterfaceID mType;        // What an element must be
     };
 
+    /**
+     * A list that checks what is put in against a type, the counterpart of
+     * java's checkedList: what CheckedCollection does, plus the two places a
+     * list has of its own for putting something in (set and add at a place).
+     */
+    class CheckedList
+        : public CheckedCollection
+        , public IList
+    {
+    public:
+        CheckedList(
+            /* [in] */ IList* l,
+            /* [in] */ const InterfaceID& type)
+            : CheckedCollection(ICollection::Probe(l), type), mList(l) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode Add(
+            /* [in] */ Integer index,
+            /* [in] */ IInterface* obj) override;
+
+        ECode AddAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode AddAll(
+            /* [in] */ Integer index,
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode Contains(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean& result) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode Get(
+            /* [in] */ Integer index,
+            /* [out] */ AutoPtr<IInterface>& obj) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode GetListIterator(
+            /* [out] */ AutoPtr<IListIterator>& it) override;
+
+        ECode GetListIterator(
+            /* [in] */ Integer index,
+            /* [out] */ AutoPtr<IListIterator>& it) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode IndexOf(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Integer& index) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& empty) override;
+
+        ECode LastIndexOf(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Integer& index) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ Integer index,
+            /* [out] */ IInterface** obj = nullptr) override;
+
+        ECode RemoveAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode RetainAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* result = nullptr) override;
+
+        ECode Set(
+            /* [in] */ Integer index,
+            /* [in] */ IInterface* obj,
+            /* [out] */ IInterface** prevObj = nullptr) override;
+
+        ECode SubList(
+            /* [in] */ Integer fromIndex,
+            /* [in] */ Integer toIndex,
+            /* [out] */ AutoPtr<IList>& list) override;
+
+        ECode ToArray(
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode ToArray(
+            /* [in] */ const InterfaceID& iid,
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+    private:
+        AutoPtr<IList> mList;  // Backing List
+    };
+
     class SetFromMap
         : public SyncObject
         , public ISet
@@ -1626,6 +1742,10 @@ public:
 
     static AutoPtr<ICollection> CreateCheckedCollection(
         /* [in] */ ICollection* c,
+        /* [in] */ const InterfaceID& type);
+
+    static AutoPtr<IList> CreateCheckedList(
+        /* [in] */ IList* l,
         /* [in] */ const InterfaceID& type);
 
     static AutoPtr<ISet> CreateSynchronizedSet(

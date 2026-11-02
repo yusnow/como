@@ -5874,6 +5874,25 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.179 `Collections.CheckedList`：list 自己的两个入口也要查（2026-11-02，同目录 3 例）
+
+§6.178 的 `CheckedCollection` 只查 `Add`/`AddAll`；list 还有**两个自己的入口**——`Set(index, e)` 与
+`Add(index, e)`——这一批补上（`testCollections` 51 → **54 例**）：`CreateCheckedList(IList*, const InterfaceID&)`。
+
+- **继承 `CheckedCollection` 再实现 `IList`**：问法都转给被包住的 list；`Add`（元素形）转给父类的实现
+  （父类已经查过），`Add(index)`/`Set(index)` 自己查。
+- **窗口也是查过的**：`SubList` 交回的**不是**被包住的 list 的那一段，而是**再包一层**的
+  `CreateCheckedList(cut, mType)`——「改不了的集合交出能改的段」那种漏洞的同族：**查过的集合不能
+  交出一个不查的段**。用例专门钉住（往窗口里 `Set` 一个错类型要被拒）。
+- **`AddAll(index, c)` 同样先全查再加**，与父类的 `AddAll` 一致。
+
+**三例**：`Set(0, 错类型)`/`Add(1, 错类型)` 各被拒、对类型的两处都进得去、`Set` 答回被替换的元素、
+窗口里的 `Set` 也被拒；`IndexOf`/`LastIndexOf`/`Remove(index)`/`Remove(元素)`/`IsEmpty` 都是 list 的
+自己的答案（`IndexOf` 一个别的类型答 -1 而不是报错）；`nullptr` 不包。
+
+**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut168.py`）：`Set(index)` 不查、`Add(index)` 不查、
+`SubList` 交出**没包**的那一段。还原基线全绿（54/54）。
+
 ### 6.178 `Collections.CheckedCollection`：放进去时就查类型（2026-11-02，同目录 3 例）
 
 `CheckedXxx` 族的第一步（`testCollections` 48 → **51 例**）：`CreateCheckedCollection(ICollection*, const InterfaceID&)`。
@@ -9568,3 +9587,4 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（Collections.NewSetFromMap：由 map 的键充当的 set；testCollections 42 → 45 例，见 §6.176）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3809 例**（+3）；aubsan testCollections 45/45 零报告。`CreateSetFromMap(IMap*)` 落地：Add 就是 `Put(key, TRUE)` 并答「原本空着」、Remove 答「原本有」、Contains 问 `ContainsKey`、走一趟与 `ToArray` 走 map 的键集——「set 里有什么」和「map 的键是什么」是同一件事。放进去的值是**进程里那一个** boxed true（java 放的也是 `Boolean.TRUE` 这一个）。一处如实记：它的迭代器**可以移除**（走的是 map 键集的迭代器，java 亦然），与 §6.175 里 `Selector` 的键集不同。变异两组红。清单上「这一侧没有对应 API」的名字只剩 `AsLifoQueue`。
 **2026-11-02（Collections.AsLifoQueue：双端队列当后进先出的队用；testCollections 45 → 48 例，见 §6.177）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3812 例**（+3）；aubsan testCollections 48/48 零报告。`CreateAsLifoQueue(IDeque*)` 交回一个 `IQueue`：`Offer`→`OfferFirst`、`Poll`→`PollFirst`、`Peek`→`PeekFirst`，`Add`/`Remove`/`Element` 由 `AbstractQueue` 转调（java 亦然，只实现五问）；是视图不是拷贝。一处调用面记档：`GetSize`/`Contains`/`GetIterator`/`Clear` 在 `ICollection`槽上，用例要 `ICollection::Probe(queue)` 去问。变异三组红。**清单上「没有对应 API」到此清零**；剩下 `CheckedXxx` 与整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）属功能面。
 **2026-11-02（CheckedCollection：放进去时就查类型；testCollections 48 → 51 例，见 §6.178）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3815 例**（+3）；aubsan testCollections 51/51 零报告。`CreateCheckedCollection(ICollection*, const InterfaceID&)`：判型用 `obj->Probe(iid) != nullptr`（`Class.isInstance` 的对应物）、错的答 `E_CLASS_CAST_EXCEPTION`（该码在 `como::core` 里本来就有）；**`AddAll` 先全查再加**（与 java `checkedCopyOf` 一致，一批有错则一个都不进）；`Remove`/`Contains` 不查。变异三组红。仍缺：`CheckedList`/`CheckedSet`/`CheckedMap` 等。
+**2026-11-02（CheckedList：list 自己的两个入口也要查；testCollections 51 → 54 例，见 §6.179）**：release 全套 **245 二进制 / 243 passed / 0 failed / 2 skipped / 3818 例**（+3）；aubsan testCollections 54/54 零报告。`CreateCheckedList(IList*, const InterfaceID&)` 继承`CheckedCollection` 再实现 `IList`：`Set(index)`/`Add(index)` 两处自己查，`SubList` **再包一层**（查过的集合不交出查不到的段，与「改不了的集合不能交出能改的段」同族），`AddAll(index, c)` 先全查再加。变异三组红。仍缺：`CheckedSet`/`CheckedSortedSet`/`CheckedMap`/`CheckedSortedMap`，以及整类缺失（Identity/Weak/Enum/Scanner/Timer/ResourceBundle/18 个异常类）。
