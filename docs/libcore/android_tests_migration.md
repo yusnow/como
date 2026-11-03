@@ -5874,6 +5874,37 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.200 `AbstractCollection` 的 `removeAll` / `retainAll`：丢掉「拿走」的回答（B181，2026-11-03）
+
+这一批没有再去挑一个窄类，而是从**共享基类**下手：`AbstractCollection` 撑着十几个集合与队列，
+一处偏差会一路传下去。同一个文件里三类方法早就是 `FAIL_RETURN(it->Remove())`（单元素的
+`Remove`、`Clear`、`ToString`），只有 `RemoveAll` 与 `RetainAll` 还丢着 —— 「自己人不一致」
+又一次是最快的线索。
+
+**病灶**：`RemoveAll` / `RetainAll` 走一遍自己的走法，对每个点名的元素调 `it->Remove()` 却把
+它的 ECode 丢掉、直接把 `modified` 置真。一个不交出「拿走」这一面的走法（`Arrays::AsList` 的
+定长表就是）于是被答成「你点名的都不在了」，而它们全在原地、`changed` 还是 true。java 的
+`AbstractCollection.removeAll/retainAll` 让 `it.remove()` 抛出，定长表因此答
+`UnsupportedOperationException`。
+
+**真值机**：`/home/xilong/hd8t/tmp/jprobe/RA2.java`（本机 JDK 17），11 条问法 —— 定长表的
+`removeAll(有点名的)`、`removeAll(self)`、四种 `retainAll` 一律 `UnsupportedOperationException`
+且内容不动；`removeAll(没有点名的)`、`removeAll(空)`、`retainAll(self)` 答 false
+（`retainAll(self)` 不抛，因为每个元素都在 `c` 里，`it.remove()` 一次也没走）。
+
+**判据**：`testArrays` 的 java 真值表（`WhatJavaAnswersToEachOfTheseRunsOverAListMadeOfAnArray`）
+从 21 行到 **30 行**，新增 `ra:` / `rt:` 两个动作。**改前对照**：九行里 **6 行红**（旧实现答
+true、size 仍 3），恢复后 `testArrays` 55/55。
+
+**同族四处一并收掉**（都不是本次能观察到的那一条，但不该留着）：`ContainsAll` 丢掉 `Contains`
+的回答；两个 `ToArray` 与两个 `FinishToArray` 丢掉 `HasNext` / `Next` 的回答（其中
+`Boolean hasNext;` 从未写过就被读，读到的是栈上残留）；带 iid 的 `FinishToArray` 对空元素直接
+`obj->Probe(iid)`，而另一个重载早就有 `(nullptr == obj) ? nullptr : ...`。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3835 例零失败**。
+`AbstractCollection` 是共享基类，`HashSet` / `ArrayList` / 各队列的 `removeAll` / `retainAll`
+都在这一轮里复跑过。
+
 ### 6.199 管道流一族：`PipedInputStream` / `PipedOutputStream` / `PipedReader` / `PipedWriter`（2026-11-03，新目录 16 例）
 
 io 里一直没有管道：一个线程写、另一个线程读、经一个环形缓冲交接。这一批照

@@ -18,6 +18,7 @@
 #include "como.core.IInteger.h"
 #include "como/util/Arrays.h"
 #include "como/util/Collections.h"
+#include "como.util.ICollection.h"
 #include "como.util.IIterator.h"
 #include <comoobj.h>
 #include <comosp.h>
@@ -36,6 +37,7 @@ using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::util::Arrays;
 using como::util::Collections;
 using como::util::IComparator;
+using como::util::ICollection;
 using como::util::IList;
 
 //-------------------------------------------------------------------------
@@ -1215,6 +1217,30 @@ static String JoinedWalk(
     return (seen.GetLength() == 0) ? String("-") : seen;
 }
 
+/** The numbers a comma list names, in that order: a gathering to ask for. */
+static Array<IInterface*> NumbersNamed(
+    /* [in] */ const String& commaList)
+{
+    std::vector<String> values;
+    if (commaList.GetLength() > 0) {
+        Integer at = 0;
+        for (;;) {
+            Integer comma = commaList.IndexOf(",", at);
+            if (comma < 0) {
+                values.push_back(commaList.Substring(at, commaList.GetLength()));
+                break;
+            }
+            values.push_back(commaList.Substring(at, comma));
+            at = comma + 1;
+        }
+    }
+    Array<IInterface*> named((Long)values.size());
+    for (size_t i = 0;  i < values.size();  i++) {
+        named.Set((Long)i, BoxedIn(values[i]).Get());
+    }
+    return named;
+}
+
 /**
  * One scripted run over a list made of an array, answered the way the java
  * probe answers it.
@@ -1372,6 +1398,32 @@ static String AskOfAListMadeOfAnArray(
             AppendAnswer(out, FAILED(ec) ? String("!") + NameOfWhatWentWrong(ec)
                                          : String("-"));
         }
+        else if (op.Equals("ra") || op.Equals("rt")) {
+            AutoPtr<IList> made;
+            AutoPtr<ICollection> gathering;
+            ECode ec;
+            if (rest.Equals("self")) {
+                gathering = ICollection::Probe(list.Get());
+                ec = (nullptr == gathering.Get())
+                        ? como::core::E_NULL_POINTER_EXCEPTION : NOERROR;
+            }
+            else {
+                ec = Arrays::AsList(NumbersNamed(rest), &made);
+                if (SUCCEEDED(ec)) {
+                    gathering = ICollection::Probe(made.Get());
+                }
+            }
+            if (SUCCEEDED(ec)) {
+                Boolean changed = false;
+                ec = op.Equals("ra") ? list->RemoveAll(gathering, &changed)
+                                     : list->RetainAll(gathering, &changed);
+                if (SUCCEEDED(ec)) {
+                    AppendWhether(out, changed);
+                    continue;
+                }
+            }
+            AppendAnswer(out, String("!") + NameOfWhatWentWrong(ec));
+        }
         else if (op.Equals("ct")) {
             Boolean held = false;
             ECode ec = list->Contains(BoxedIn(rest), held);
@@ -1479,6 +1531,15 @@ static const WhatJavaAnsweredOfAListMadeOfAnArray
     { "a:1,2,3;rm:2;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
     { "a:1,2,3;rmi:1;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
     { "a:1,2,3;cl;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;ra:1;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;ra:9;sz;arr", "-|false|3|1.2.3" },
+    { "a:1,2,3;ra:;sz;arr", "-|false|3|1.2.3" },
+    { "a:1,2,3;ra:self;sz;arr", "-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;rt:1;sz;arr;str", "-|!UnsupportedOperationException|3|1.2.3|[1, 2, 3]" },
+    { "a:1,2,3;rt:1,2;sz;arr", "-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;rt:9;sz;arr", "-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;rt:;sz;arr", "-|!UnsupportedOperationException|3|1.2.3" },
+    { "a:1,2,3;rt:self;sz;arr", "-|false|3|1.2.3" },
     { "a:1,2,3;ct:2;ct:9;ct:~;io:2;io:9;io:~", "-|true|false|false|1|-1|-1" },
     { "a:1,2,1;io:1;ct:1", "-|0|true" },
     { "a:1,2,3;str;ta", "-|[1, 2, 3]|1.2.3" },
