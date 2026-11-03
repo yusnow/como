@@ -125,6 +125,19 @@ ECode StackTrace::GetStackTrace(
     return NOERROR;
 }
 
+/**
+ * The message the trace was created with, the counterpart of
+ * Throwable.getMessage. java keeps the message beside the elements and
+ * answers a null string when none was given, and a trace created without
+ * one answers the same here.
+ */
+ECode StackTrace::GetMessage(
+    /* [out] */ String& message)
+{
+    message = mDetailMessage;
+    return NOERROR;
+}
+
 Array<IStackTraceElement*> StackTrace::GetOurStackTrace()
 {
     if (mFrameCount > 0) {

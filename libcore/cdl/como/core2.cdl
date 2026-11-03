@@ -609,7 +609,8 @@ coclass CShort
  * program reaches a stack trace through java.lang.Throwable, which
  * carries a message and an array of java.lang.StackTraceElement, while
  * this object holds a message and the elements without being a
- * throwable.
+ * throwable. The message is answered by IStackTrace::GetMessage, which
+ * is what Throwable.getMessage is in java.
  */
 [
     version(0.1.0)

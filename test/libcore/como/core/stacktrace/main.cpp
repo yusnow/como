@@ -161,6 +161,40 @@ TEST(StackTraceTest, TestPrintStackTraceWritesTheFramesItHolds)
 }
 
 
+/**
+ * A trace keeps the message it was created with: java's getMessage answers
+ * the very message that was given to the throwable, and a null string for
+ * the one that was given none.
+ */
+TEST(StackTraceTest, TestTheMessageItWasMadeWithIsTheMessageItAnswers)
+{
+    AutoPtr<IStackTrace> without;
+    ASSERT_EQ(NOERROR, CStackTrace::New(IID_IStackTrace,
+            (IInterface**)&without));
+    ASSERT_NE(nullptr, without.Get());
+
+    String none;
+    EXPECT_EQ(NOERROR, without->GetMessage(none));
+    EXPECT_TRUE(none.IsNull()) << "a trace made without a message has none";
+
+    AutoPtr<IStackTrace> with;
+    ASSERT_EQ(NOERROR, CStackTrace::New(String("a failure happened"),
+            IID_IStackTrace, (IInterface**)&with));
+    ASSERT_NE(nullptr, with.Get());
+
+    String message;
+    EXPECT_EQ(NOERROR, with->GetMessage(message));
+    ASSERT_FALSE(message.IsNull());
+    EXPECT_STREQ("a failure happened", message.string());
+
+    /* Filling the trace in again replaces the frames, which is what it is
+       for; the message was given at the construction and stays. */
+    EXPECT_EQ(NOERROR, with->FillInStackTrace());
+    EXPECT_EQ(NOERROR, with->GetMessage(message));
+    EXPECT_STREQ("a failure happened", message.string());
+}
+
+
 int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);

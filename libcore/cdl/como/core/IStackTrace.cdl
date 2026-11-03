@@ -62,10 +62,18 @@ interface IStackTrace
         [out, callee] Array<IStackTraceElement*>* stack);
 
     /**
-     * The counterpart of Throwable.printStackTrace(). Answers NOERROR
-     * without printing anything: a COMO trace is not attached to a
-     * default error stream, so printing is only done by the two
-     * overloads that are given a stream or a writer.
+     * The counterpart of Throwable.printStackTrace(): the elements of the
+     * trace are written, one per line, into the error stream of the
+     * system, and that stream is pushed out afterwards, so a caller that
+     * asked to have the stack printed can read it at once.
+     *
+     * Returns whatever the error stream answers, NOERROR when there is no
+     * error stream at all.
+     *
+     * Only the frames are written. java puts the message in front of them
+     * as part of the text of the throwable it prints, and a COMO trace is
+     * not a throwable that names a type; the message is answered by
+     * GetMessage for the caller that knows what failed.
      */
     //@IStackTrace_1#
     PrintStackTrace();
@@ -93,6 +101,18 @@ interface IStackTrace
     //@IStackTrace_3#
     PrintStackTrace(
         [in] IPrintWriter* s);
+
+    /**
+     * Answers the message this trace was created with, the counterpart of
+     * Throwable.getMessage(). A trace created without one answers a null
+     * string, which is what java answers for a throwable whose message was
+     * not given.
+     *
+     * Always answers NOERROR.
+     */
+    //@IStackTrace_4#
+    GetMessage(
+        [out] String& message);
 }
 
 }

@@ -109,6 +109,9 @@ public:
     ECode GetStackTrace(
         /* [out, callee] */ Array<IStackTraceElement*>** stack) override;
 
+    ECode GetMessage(
+        /* [out] */ String& message) override;
+
 private:
     ECode PrintStackTrace(
         /* [in] */ PrintStreamOrWriter* s);
