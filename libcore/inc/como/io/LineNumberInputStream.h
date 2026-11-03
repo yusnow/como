@@ -34,8 +34,14 @@ namespace io {
  * the stream is reached, so "a\nb\nc" stands at two here where the reader of
  * the same name stands at three.
  *
- * A mark takes the count (and whether the last byte read was a '\r') with it,
- * and a reset takes both back.
+ * What is read is handed out the way the JVM hands it out as well: a '\r' and
+ * a "\r\n" both come out as one '\n' (B188). The byte a '\r' peeks at stands in
+ * mPushBack until the next read asks for it, so however a run of reads falls
+ * upon a "\r\n" the pair comes out as one '\n'.
+ *
+ * A mark takes the count and the peeked byte with it, and a reset takes both
+ * back. What the stream says it can give without blocking is a half of what
+ * stands behind it, because two of its bytes may be one ending.
  */
 class COM_PUBLIC LineNumberInputStream
     : public FilterInputStream
@@ -71,27 +77,26 @@ public:
         /* [in] */ Long count,
         /* [out] */ Long& number) override;
 
+    ECode Available(
+        /* [out] */ Integer& number) override;
+
     ECode Mark(
         /* [in] */ Integer readLimit) override;
 
     ECode Reset() override;
 
 private:
-    /** Counts what one byte read means to the count. */
-    void OnRead(
-        /* [in] */ Integer one);
-
     /** The count of line endings read so far. */
     Integer mLineNumber = 0;
 
     /** What the count stood at when the mark was taken. */
     Integer mMarkedLineNumber = 0;
 
-    /** Whether the last byte read was a '\r', whose '\n' is the same ending. */
-    Boolean mLastWasCR = false;
+    /** The byte a '\r' peeked at, to hand out at the next read; -1 is none. */
+    Integer mPushBack = -1;
 
-    /** Whether the last byte read when the mark was taken was a '\r'. */
-    Boolean mMarkedLastWasCR = false;
+    /** What the peeked byte was when the mark was taken. */
+    Integer mMarkedPushBack = -1;
 
     /** What the count and the reading are asked under. */
     mutable std::recursive_mutex mMutex;

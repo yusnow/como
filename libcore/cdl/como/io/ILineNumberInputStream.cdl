@@ -30,6 +30,11 @@ namespace io {
  * is reached: "a\nb\nc" stands at two here, where the reader of the same name
  * stands at three.
  *
+ * What is read comes out the way the JVM hands it out as well: a '\r' and a
+ * "\r\n" are both handed out as one '\n' (B188), and what the stream says it
+ * can give without blocking is a half of what stands behind it, because two of
+ * its bytes may be one ending.
+ *
  * @Involve interface como::io::IFilterInputStream;
  * @Involve interface como::io::IInputStream;
  * @Involve interface como::io::ICloseable;

@@ -34,8 +34,8 @@ ECode LineNumberInputStream::Constructor(
     }
     mLineNumber = 0;
     mMarkedLineNumber = 0;
-    mLastWasCR = false;
-    mMarkedLastWasCR = false;
+    mPushBack = -1;
+    mMarkedPushBack = -1;
     // What it stands on is kept here: the base takes it through its own
     // constructor, which the object had no argument for when it was made.
     mIn = in;
@@ -58,40 +58,40 @@ ECode LineNumberInputStream::SetLineNumber(
     return NOERROR;
 }
 
-void LineNumberInputStream::OnRead(
-    /* [in] */ Integer one)
-{
-    if (one == U'\r') {
-        mLineNumber++;
-        mLastWasCR = true;
-    }
-    else if (one == U'\n') {
-        // The '\n' of a "\r\n" is the second half of one ending, and does not
-        // count again; a '\n' of its own is an ending.
-        if (!mLastWasCR) {
-            mLineNumber++;
-        }
-        mLastWasCR = false;
-    }
-    else {
-        mLastWasCR = false;
-    }
-}
-
 ECode LineNumberInputStream::Read(
     /* [out] */ Integer& value)
 {
     std::lock_guard<std::recursive_mutex> held(mMutex);
-    ECode ec = FilterInputStream::Read(value);
-    if (FAILED(ec)) {
-        return ec;
+    // The byte a '\r' peeked at comes first, if there is one.
+    Integer one = 0;
+    if (mPushBack != -1) {
+        one = mPushBack;
+        mPushBack = -1;
     }
-    if (value < 0) {
-        // What stands after the last ending is not counted, even when the end
-        // of the stream is reached: that is what the JVM answers as well.
-        return NOERROR;
+    else {
+        ECode ec = FilterInputStream::Read(one);
+        if (FAILED(ec)) {
+            return ec;
+        }
     }
-    OnRead(value);
+    if (one == '\r') {
+        // A '\r' peeks at what stands behind it: a '\n' is the second half of
+        // the same ending and is swallowed, anything else waits in mPushBack.
+        // Either way the '\r' itself comes out as a '\n'.
+        ECode ec = FilterInputStream::Read(mPushBack);
+        if (FAILED(ec)) {
+            mPushBack = -1;
+            return ec;
+        }
+        if (mPushBack == '\n') {
+            mPushBack = -1;
+        }
+        one = '\n';
+    }
+    if (one == '\n') {
+        mLineNumber++;
+    }
+    value = one;
     return NOERROR;
 }
 
@@ -102,16 +102,41 @@ ECode LineNumberInputStream::Read(
     /* [out] */ Integer& number)
 {
     std::lock_guard<std::recursive_mutex> held(mMutex);
-    ECode ec = FilterInputStream::Read(buffer, offset, size, number);
+    Integer length = (Integer)buffer.GetLength();
+    if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
+        return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    if (size == 0) {
+        number = 0;
+        return NOERROR;
+    }
+    // What java does here is what its own read does word for word: the run is
+    // filled by asking for one byte at a time, so however the runs fall upon a
+    // "\r\n" the pair comes out as one '\n', and the byte a '\r' peeked at
+    // comes out in the run that asks for it next.
+    Integer one = 0;
+    ECode ec = Read(one);
     if (FAILED(ec)) {
         return ec;
     }
-    if (number <= 0) {
+    if (one < 0) {
+        number = -1;
         return NOERROR;
     }
-    for (Integer i = 0; i < number; i++) {
-        OnRead(buffer[offset + i]);
+    buffer[offset] = (Byte)one;
+    Integer i = 1;
+    while (i < size) {
+        ec = Read(one);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        if (one < 0) {
+            break;
+        }
+        buffer[offset + i] = (Byte)one;
+        i++;
     }
+    number = i;
     return NOERROR;
 }
 
@@ -147,15 +172,27 @@ ECode LineNumberInputStream::Skip(
     return NOERROR;
 }
 
+ECode LineNumberInputStream::Available(
+    /* [out] */ Integer& number)
+{
+    std::lock_guard<std::recursive_mutex> held(mMutex);
+    FAIL_RETURN(FilterInputStream::Available(number));
+    // What stands behind may be pairs of "\r\n" that come out as one '\n', so
+    // only a half of it is promised - and one more when a '\r' has already
+    // peeked at a byte that is waiting to come out.
+    number = (mPushBack == -1) ? (number / 2) : (number / 2 + 1);
+    return NOERROR;
+}
+
 ECode LineNumberInputStream::Mark(
     /* [in] */ Integer readLimit)
 {
     std::lock_guard<std::recursive_mutex> held(mMutex);
     FAIL_RETURN(FilterInputStream::Mark(readLimit));
-    // What the count stands at, and whether a '\r' was the last byte read, are
+    // What the count stands at, and what the '\r' of the moment peeked at, are
     // taken with the mark, so that going back takes both back.
     mMarkedLineNumber = mLineNumber;
-    mMarkedLastWasCR = mLastWasCR;
+    mMarkedPushBack = mPushBack;
     return NOERROR;
 }
 
@@ -164,7 +201,7 @@ ECode LineNumberInputStream::Reset()
     std::lock_guard<std::recursive_mutex> held(mMutex);
     FAIL_RETURN(FilterInputStream::Reset());
     mLineNumber = mMarkedLineNumber;
-    mLastWasCR = mMarkedLastWasCR;
+    mPushBack = mMarkedPushBack;
     return NOERROR;
 }
 
