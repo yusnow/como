@@ -20,10 +20,52 @@
 
 namespace cdlc {
 
-static String EscapeQuotes(
+static String EscapeForJson(
     /* [in] */ const char* str)
 {
-    return String(str).Replace("\"", "\\\"");
+    if (str == nullptr) {
+        return String("");
+    }
+
+    StringBuilder builder;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(str);
+            *p != '\0';  p++) {
+        switch (*p) {
+            case '"':
+                builder.Append("\\\"");
+                break;
+            case '\\':
+                builder.Append("\\\\");
+                break;
+            case '/':
+                builder.Append("\\/");
+                break;
+            case '\b':
+                builder.Append("\\b");
+                break;
+            case '\f':
+                builder.Append("\\f");
+                break;
+            case '\n':
+                builder.Append("\\n");
+                break;
+            case '\r':
+                builder.Append("\\r");
+                break;
+            case '\t':
+                builder.Append("\\t");
+                break;
+            default:
+                if (*p < 0x20) {
+                    builder.AppendFormat("\\u%04x", *p);
+                }
+                else {
+                    builder.Append((char)*p);
+                }
+                break;
+        }
+    }
+    return builder.ToString();
 }
 
 String MetadataDumper::Dump(
@@ -244,7 +286,7 @@ String MetadataDumper::DumpMetaCoclass(
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mNamespace\":\"%s\",\n", mk->mNamespace);
     if ((mk->mStrContractBlock != nullptr) && (mk->mStrContractBlock[0] != '\0')) {
         builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
-                EscapeQuotes(mk->mStrContractBlock).string());
+                EscapeForJson(mk->mStrContractBlock).string());
     }
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mInterfaceNumber\":%d", mk->mInterfaceNumber);
     if (mk->mInterfaceNumber > 0) {
@@ -288,7 +330,7 @@ String MetadataDumper::DumpMetaInterface(
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mNamespace\":\"%s\",\n", mi->mNamespace);
     if ((mi->mStrContractBlock != nullptr) && (mi->mStrContractBlock[0] != '\0')) {
         builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
-                EscapeQuotes(mi->mStrContractBlock).string());
+                EscapeForJson(mi->mStrContractBlock).string());
     }
     if (mi->mBaseInterfaceIndex != -1) {
         builder.Append(prefix + Properties::INDENT).AppendFormat("\"BaseInterface\":\"%s\",\n",
@@ -373,7 +415,7 @@ String MetadataDumper::DumpMetaMethod(
                                     "\"mSignature\":\"%s\",\n", mm->mSignature);
     if ((mm->mStrContractBlock != nullptr) && (mm->mStrContractBlock[0] != '\0')) {
         builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
-                EscapeQuotes(mm->mStrContractBlock).string());
+                EscapeForJson(mm->mStrContractBlock).string());
     }
     como::MetaType* type = mComponent->mTypes[mm->mReturnTypeIndex];
     builder.Append(prefix + Properties::INDENT).AppendFormat(

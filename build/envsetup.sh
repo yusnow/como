@@ -553,6 +553,14 @@ function build()
 
     echo "Building $BUILD with -j$jobs"
 
+    # The host build hands out the tools alone (cdlc and the like): there is no
+    # runtime for the rest of a tree to be built against, so no ordering is
+    # needed and everything can be made in one go.
+    if [ "$PRODUCT" == "comotools" ]; then
+        make -j"$jobs" "${args[@]}"
+        return
+    fi
+
     # Three steps rather than one, because the rest of the tree is built against
     # what the first two hand out, and a job that starts before they are done
     # stops on what it cannot find:
