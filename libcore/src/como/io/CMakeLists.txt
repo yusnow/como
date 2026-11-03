@@ -74,6 +74,10 @@ set(SOURCES
     LongBuffer.cpp
     MappedByteBuffer.cpp
     OutputStream.cpp
+    PipedInputStream.cpp
+    PipedOutputStream.cpp
+    PipedReader.cpp
+    PipedWriter.cpp
     OutputStreamWriter.cpp
     PrintStream.cpp
     PrintWriter.cpp

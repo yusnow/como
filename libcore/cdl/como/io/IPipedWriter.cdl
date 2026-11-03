@@ -1,0 +1,64 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+interface IPipedReader;
+
+/**
+ * The writing half of a pipe of chars, the counterpart of java.io.PipedWriter,
+ * see libcore/luni java/io/PipedWriter.java. What is written here is handed
+ * over to the piped reader this stream is connected to: the write waits while
+ * the circular buffer of the reading half is full, so the two ends may stand
+ * in different threads.
+ *
+ * The writer is asked through IWriter; this interface adds the only thing a
+ * pipe needs beyond writing, the Connect that ties it to a reading half.
+ * Either end may do the tying: Connect on this writer is what
+ * IPipedReader::Connect on the reader does, and both fail with
+ * E_IO_EXCEPTION when one of the two is tied to something else already.
+ *
+ * Where java.io raises IOException this contract answers E_IO_EXCEPTION.
+ */
+/*
+ * @Involve interface como::io::IWriter;
+ * @Involve interface como::io::IAppendable;
+ * @Involve interface como::io::IFlushable;
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface IPipedWriter
+{
+    /**
+     * Ties this writer to the piped reader snk, so that what is written
+     * here can be read there. The call is what IPipedReader::Connect of
+     * snk does when it is given this writer, and the two have the same
+     * effect.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when snk is not there, and
+     * E_IO_EXCEPTION when this writer or snk is tied to something else
+     * already, or when one of the two was closed.
+     */
+    Connect(
+        [in] IPipedReader* snk);
+}
+
+}  // namespace io
+}  // namespace como

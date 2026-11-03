@@ -1,0 +1,63 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+namespace como {
+namespace io {
+
+interface IPipedOutputStream;
+
+/**
+ * The reading half of a pipe, the counterpart of java.io.PipedInputStream,
+ * see libcore/luni java/io/PipedInputStream.java. What a writer puts into the
+ * piped output stream it is connected to is handed over through a circular
+ * buffer that this stream holds: the writer waits while the buffer is full and
+ * a reader waits while it is empty, so the two ends may stand in different
+ * threads.
+ *
+ * The stream is asked through IInputStream; this interface adds the only
+ * thing a pipe needs beyond reading, the Connect that ties it to a writing
+ * half. Either end may do the tying: Connect on this stream is what
+ * IPipedOutputStream::Connect on the writer does, and both fail with
+ * E_IO_EXCEPTION when one of the two is tied to something else already.
+ *
+ * Where java.io raises IOException this contract answers E_IO_EXCEPTION.
+ */
+/*
+ * @Involve interface como::io::IInputStream;
+ * @Involve interface como::io::ICloseable;
+ * @Involve interface como::core::IAutoCloseable
+ */
+[
+    version(0.1.0)
+]
+interface IPipedInputStream
+{
+    /**
+     * Ties this stream to the piped output stream src, so that what src
+     * writes can be read here. The call is what
+     * IPipedOutputStream::Connect of src does when it is given this
+     * stream, and the two have the same effect.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION when src is not there, and
+     * E_IO_EXCEPTION when this stream or src is tied to something else
+     * already.
+     */
+    Connect(
+        [in] IPipedOutputStream* src);
+}
+
+}  // namespace io
+}  // namespace como

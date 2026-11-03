@@ -64,6 +64,10 @@ include "como/io/ILineNumberReader.cdl"
 include "como/io/IPushbackReader.cdl"
 include "como/io/IRandomAccessFile.cdl"
 include "como/io/ILineNumberInputStream.cdl"
+include "como/io/IPipedReader.cdl"
+include "como/io/IPipedInputStream.cdl"
+include "como/io/IPipedOutputStream.cdl"
+include "como/io/IPipedWriter.cdl"
 include "como/io/IWriter.cdl"
 include "como/io/channels/IDirectBuffer.cdl"
 include "como/io/channels/IFileChannel.cdl"
@@ -1705,6 +1709,200 @@ coclass CLineNumberInputStream
     interface ILineNumberInputStream;
     interface IInputStream;
 }
+
+
+/**
+ * The reading half of a pipe of bytes, the counterpart of
+ * java.io.PipedInputStream. The bytes a writer puts into the piped output
+ * stream it is tied to land in a circular buffer this stream holds; a write
+ * waits while the buffer is full and a read waits while it is empty, so the
+ * two halves may stand in different threads. The end of the stream is
+ * answered once the writing half was closed and what is inside was read out.
+ *
+ * A size of zero or less is refused with an ECode, where java.io raises
+ * IllegalArgumentException, and what java.io makes throw IOException is
+ * answered as E_IO_EXCEPTION.
+ */
+[
+    version(0.1.0)
+]
+coclass CPipedInputStream
+{
+    /**
+     * Creates a stream whose circular buffer holds the default 1024
+     * bytes, tied to no writing half yet.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
+    //@CPipedInputStream_1#
+    Constructor();
+
+    /**
+     * Creates a stream whose circular buffer holds pipeSize bytes, tied
+     * to no writing half yet.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when pipeSize is zero or less,
+     * and E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
+    //@CPipedInputStream_2#
+    Constructor(
+        [in] Integer pipeSize);
+
+    /**
+     * Creates a stream of the default size, tied to src at once.
+     *
+     * Returns what Connect answers; see IPipedInputStream::Connect.
+     */
+    //@CPipedInputStream_3#
+    Constructor(
+        [in] IPipedOutputStream* src);
+
+    /**
+     * Creates a stream whose circular buffer holds pipeSize bytes, tied
+     * to src at once.
+     *
+     * Returns what InitPipe and Connect answer.
+     */
+    //@CPipedInputStream_4#
+    Constructor(
+        [in] IPipedOutputStream* src,
+        [in] Integer pipeSize);
+
+    interface IPipedInputStream;
+    interface IInputStream;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+/**
+ * The writing half of a pipe of bytes, the counterpart of
+ * java.io.PipedOutputStream. What is written here lands in the circular
+ * buffer of the piped input stream this stream is tied to, and the write
+ * waits while that buffer is full.
+ */
+[
+    version(0.1.0)
+]
+coclass CPipedOutputStream
+{
+    /**
+     * Creates a stream tied to no reading half yet.
+     *
+     * Always answers NOERROR.
+     */
+    //@CPipedOutputStream_1#
+    Constructor();
+
+    /**
+     * Creates a stream tied to snk at once.
+     *
+     * Returns what Connect answers; see IPipedOutputStream::Connect.
+     */
+    //@CPipedOutputStream_2#
+    Constructor(
+        [in] IPipedInputStream* snk);
+
+    interface IPipedOutputStream;
+    interface IOutputStream;
+    interface IFlushable;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+/**
+ * The reading half of a pipe of chars, the counterpart of
+ * java.io.PipedReader. The chars a writer puts into the piped writer it is
+ * tied to land in a circular buffer this reader holds; the two halves may
+ * stand in different threads. IsReady answers whether a char is inside.
+ */
+[
+    version(0.1.0)
+]
+coclass CPipedReader
+{
+    /**
+     * Creates a reader whose circular buffer holds the default 1024
+     * chars, tied to no writing half yet.
+     *
+     * Returns E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
+    //@CPipedReader_1#
+    Constructor();
+
+    /**
+     * Creates a reader whose circular buffer holds pipeSize chars, tied
+     * to no writing half yet.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION when pipeSize is zero or less,
+     * and E_OUT_OF_MEMORY_ERROR when the buffer cannot be allocated.
+     */
+    //@CPipedReader_2#
+    Constructor(
+        [in] Integer pipeSize);
+
+    /**
+     * Creates a reader of the default size, tied to src at once.
+     *
+     * Returns what Connect answers; see IPipedReader::Connect.
+     */
+    //@CPipedReader_3#
+    Constructor(
+        [in] IPipedWriter* src);
+
+    /**
+     * Creates a reader whose circular buffer holds pipeSize chars, tied
+     * to src at once.
+     *
+     * Returns what InitPipe and Connect answer.
+     */
+    //@CPipedReader_4#
+    Constructor(
+        [in] IPipedWriter* src,
+        [in] Integer pipeSize);
+
+    interface IPipedReader;
+    interface IReader;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
+/**
+ * The writing half of a pipe of chars, the counterpart of
+ * java.io.PipedWriter. What is written here lands in the circular buffer of
+ * the piped reader this stream is tied to, and the write waits while that
+ * buffer is full. The tying refuses a reading half or a writing half that
+ * was closed, and so does the Flush.
+ */
+[
+    version(0.1.0)
+]
+coclass CPipedWriter
+{
+    /**
+     * Creates a writer tied to no reading half yet.
+     *
+     * Always answers NOERROR.
+     */
+    //@CPipedWriter_1#
+    Constructor();
+
+    /**
+     * Creates a writer tied to snk at once.
+     *
+     * Returns what Connect answers; see IPipedWriter::Connect.
+     */
+    //@CPipedWriter_2#
+    Constructor(
+        [in] IPipedReader* snk);
+
+    interface IPipedWriter;
+    interface IWriter;
+    interface IAppendable;
+    interface IFlushable;
+    interface ICloseable;
+    interface IAutoCloseable;
+}
+
 
 }
 }

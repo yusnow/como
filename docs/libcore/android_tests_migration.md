@@ -5874,6 +5874,53 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.199 管道流一族：`PipedInputStream` / `PipedOutputStream` / `PipedReader` / `PipedWriter`（2026-11-03，新目录 16 例）
+
+io 里一直没有管道：一个线程写、另一个线程读、经一个环形缓冲交接。这一批照
+libcore/ojluni java/io 的四个管道类补齐——两个接口（每端一个，只加 `Connect`）加四个
+coclass，字节与字符两对。
+
+判据全部来自本机 JVM 探针（`/home/xilong/hd8t/tmp/jprobe/PP.java`）量出的真值，几处
+不对称都是 java.io 自己的形状，逐条钉住：
+
+- **从没绑过线的管**：读答 E_IO_EXCEPTION（"Pipe not connected"）；写字节那对先看绑没绑
+  再看窗口，所以 `write(b, 0, 0)` 也被拒，而读那边**先看窗口**，`read(b, 0, 0)` 答 0；
+  字符那对正相反（状态检查在前，`read(c, 0, 0)` 也被拒）。
+- **available 不看状态**：从没绑过、关了的管都答 0 且 NOERROR，这是 java.io 的写法。
+- **写端关闭**：里面的先读出来，然后一次又一次答「到头了」（-1）；之后写答 "Pipe closed"。
+  **读端关闭**：之后写、读都被拒；`read(b, 0, 0)` 仍是 0（窗口检查在前）；
+  `Flush` 字节对不拒（它只叫醒人，java.io 没查），**字符对拒**（PipedWriter 的 Flush 查
+  closed）——两对在这里不同。
+- **绑线的拒绝**：两端中任何一个已经绑了，双向的 Connect 都答 E_IO_EXCEPTION
+  （"Already connected"）；**字符对**还拒「读端已关」与「写端已关」（"Pipe closed"），
+  **字节对**照绑（关是第一次写时才发现的）——java.io 就是这么写的。
+- **死端**：写端线程写了一个字节就走、不关——里面的照常读出来，然后答
+  "Write end dead"；读端线程读了一个就走、不关——之后写答 "Read end dead"；等待中的读端
+  遇到写端死掉，等满两轮（各一秒）答 "Pipe broken"，**不永远等**。端线程是经
+  `IThread::IsAlive` 认的，跟 java 的 `Thread.isAlive()` 同一问法。
+
+两处如实记档的偏离：java 的等待可被 `interrupt` 打断（Android 那份答
+InterruptedIOException），这一边的等待不被 `IThread::Interrupt` 叫醒，也没有对应 ECode，
+所以等待循环里没有中断那一问；java.io 那六种 IOException 文本在这边都是同一个
+E_IO_EXCEPTION，文本写在注释里。
+
+实现照 java 的结构：状态（环形缓冲、in/out、四个旗子、两端线程）全在**读端**，写端握着
+读端的接口引用（AutoPtr 保活）走它的内部方法（`Receive` / `ReceivedLast` / `KickWaiters`，
+不在 CDL 上）；等待用 `std::condition_variable_any` + 一秒一片，notify_all 对应
+java 的 notifyAll；锁是 `std::recursive_mutex`（读窗口要先问 `Read()` 一个）。
+
+16 例（新目录 `test/libcore/como/io/piped`，`PipedTest.*`）：从没绑过的管、构造器拒
+0/负数、双向绑线与四个拒绝、字节往返与 EOF、读端关闭的善后、窗口越界、字符对的同一批
+形状、三个死端（含「等待旁边死掉」那一条，4 秒）。多线程用例用的都是 `como::core::Thread`
+子类（**造完先 `Constructor()` 再 `Start()`**，忘了这个 Start 当场挂住，白跑一轮）。
+
+变异 8 组（`/home/xilong/hd8t/tmp/gb200/mut199.py`）全部转红：不拒没绑的读、写端关闭
+不生效、读端关闭不生效、环形缓冲不回绕、重复绑线放行、字符对绑已关的读端放行、
+"Pipe broken" 检测摘掉（靠最后那个用例转红，摘掉后是「跑到永远」）、available 数反。
+有一组第一版是绿的——「等待中的死端」在入口检查就命中了，等待循环里那句没人走到，
+补了 `AReaderWaitingBesideAWriterThatDiesIsLetOut` 才转红（第三十四批「一条 spec 就能把
+一组变异从绿变红」的又一次印证）。
+
 ### 6.198 分配审计收尾：9 → 0（2026-11-02/03）
 
 §6.197 停在 9 处（数值返回）。这一批把最后 9 处处理完，**审计计数归零**——但「归零」的含义不是「都加了
