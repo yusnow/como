@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como.core.CRuntimePermission.h"
+#include "como.security.IPermission.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -22,6 +23,7 @@
 
 using namespace como;
 using namespace como::core;
+using namespace como::security;
 
 /**
  * CRuntimePermission is created through the factory the code generator
@@ -103,6 +105,61 @@ TEST(RuntimePermissionTest, TestMetadataDescribesTheCoclass)
         interfaces[i]->GetName(interfaceName);
         EXPECT_TRUE(interfaceName.GetLength() > 0);
     }
+}
+
+/**
+ * A permission is its name: the one asked for at the construction is the
+ * one answered by GetName(), the empty name included - java's Permission
+ * refuses only a name that is not there at all.
+ */
+TEST(RuntimePermissionTest, TestTheNameAskedForIsTheNameAnswered)
+{
+    static const char* NAMES[] = {
+        "accessClassInPackage.como.core", "createClassLoader", "a", ""
+    };
+    static const Integer NAME_NUMBER =
+            sizeof(NAMES) / sizeof(NAMES[0]);
+
+    for (Integer i = 0; i < NAME_NUMBER; i++) {
+        AutoPtr<IInterface> permission;
+        EXPECT_EQ(NOERROR, CRuntimePermission::New(String(NAMES[i]),
+                IID_IInterface, (IInterface**)&permission))
+                << "name: " << NAMES[i];
+        ASSERT_NE(nullptr, permission.Get()) << "name: " << NAMES[i];
+
+        String name;
+        EXPECT_EQ(NOERROR, IPermission::Probe(permission)->GetName(name))
+                << "name: " << NAMES[i];
+        EXPECT_FALSE(name.IsNull()) << "name: " << NAMES[i];
+        EXPECT_STREQ(NAMES[i], name.string()) << "name: " << NAMES[i];
+
+        AutoPtr<IInterface> withActions;
+        EXPECT_EQ(NOERROR, CRuntimePermission::New(String(NAMES[i]),
+                String("read"), IID_IInterface, (IInterface**)&withActions))
+                << "name: " << NAMES[i];
+        ASSERT_NE(nullptr, withActions.Get()) << "name: " << NAMES[i];
+
+        EXPECT_EQ(NOERROR, IPermission::Probe(withActions)->GetName(name))
+                << "name: " << NAMES[i];
+        EXPECT_STREQ(NAMES[i], name.string()) << "name: " << NAMES[i];
+    }
+}
+
+/**
+ * No name at all is not a name: java's Permission and BasicPermission
+ * answer a NullPointerException for it, at the construction.
+ */
+TEST(RuntimePermissionTest, TestNoNameIsRefused)
+{
+    AutoPtr<IInterface> permission;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, CRuntimePermission::New(String(),
+            IID_IInterface, (IInterface**)&permission));
+    EXPECT_EQ(nullptr, permission.Get());
+
+    AutoPtr<IInterface> withActions;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, CRuntimePermission::New(String(),
+            String("read"), IID_IInterface, (IInterface**)&withActions));
+    EXPECT_EQ(nullptr, withActions.Get());
 }
 
 int main(int argc, char** argv)

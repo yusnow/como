@@ -272,7 +272,6 @@ ECode AbstractStringBuilder::GetChars(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (srcStart > srcEnd) {
-        Logger::E("AbstractStringBuilder", "start > end.");
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     /**
@@ -284,8 +283,6 @@ ECode AbstractStringBuilder::GetChars(
      */
     if ((dstStart < 0) ||
             ((Long)(srcEnd - srcStart) > (Long)dst.GetLength() - (Long)dstStart)) {
-        Logger::E("AbstractStringBuilder", "dstStart %d, count %d, dst.length %d",
-                  dstStart, srcEnd - srcStart, dst.GetLength());
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 

@@ -30,10 +30,26 @@ ECode Permission::CheckGuard(
     return NOERROR;
 }
 
+/**
+ * A permission is its name: java's Permission refuses a null name at the
+ * construction and answers the very name back from getName(), and this is
+ * what every concrete permission (BasicPermission and the ones built on it)
+ * hands its name down to.
+ */
+ECode Permission::Constructor(
+    /* [in] */ const String& name)
+{
+    if (name.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    mName = name;
+    return NOERROR;
+}
+
 ECode Permission::GetName(
     /* [out] */ String& name)
 {
-    name = nullptr;
+    name = mName;
     return NOERROR;
 }
 

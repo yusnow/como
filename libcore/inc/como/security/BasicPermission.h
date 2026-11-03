@@ -44,15 +44,21 @@ public:
         /* [out] */ String& actions) override;
 };
 
+/**
+ * The name given at the construction is the permission: it is handed down
+ * unchanged - java's BasicPermission keeps it and answers it back from
+ * getName(). The actions are a list this class does not keep, same as in
+ * java, whose getActions() answers the empty string either way.
+ */
 inline ECode BasicPermission::Constructor(
     /* [in] */ const String& name) {
-    return Permission::Constructor(String(""));
+    return Permission::Constructor(name);
 }
 
 inline ECode BasicPermission::Constructor(
     /* [in] */ const String& name,
     /* [in] */ const String& actions) {
-    return Permission::Constructor(String(""));
+    return Permission::Constructor(name);
 }
 
 }  // namespace security

@@ -56,12 +56,10 @@ public:
 
     ECode NewPermissionCollection(
         /* [out] */ AutoPtr<IPermissionCollection>& permissions) override;
-};
 
-inline ECode Permission::Constructor(
-    /* [in] */ const String& name) {
-    return NOERROR;
-}
+protected:
+    String mName;
+};
 
 }  // namespace security
 }  // namespace como

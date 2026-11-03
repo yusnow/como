@@ -92,7 +92,7 @@ LD_LIBRARY_PATH=. ./testXXX
 | G-07 | 缺少 `java.lang.Throwable` / `Exception` / `Error` 层次契约 | 改动前 `libcore/cdl/como/core/` 仅有 `Errors.cdl`（错误码常量）与 `Exceptions.cdl`，无 `IThrowable` / `IException` / `IError` | `Error / Result` 是 P0；失败对象无法作为一等公民跨边界传递 | **已回退（本轮）**：COMO 构件级没有异常机制——错误只经返回值 `ECode` 传递，跨边界不传异常对象，所以这一层的契约与实现全部删除（见第 7 节）。`Errors.cdl` / `Exceptions.cdl` 的错误码常量保留：它们是返回值的取值域；`IStackTrace` / `CStackTrace` / `IStackTraceElement` 也保留：描述的是栈信息，与异常机制无关。跨边界表达失败的方式是“返回码 + 需要时的上下文对象”，不是抛出对象 |
 | G-08 | `Character.UnicodeBlock` / `Character.Subset` 未契约化 | 本轮 `ICharacter` 只覆盖字符分类与转换；嵌套类型（`UnicodeBlock`）未纳入 | `UnicodeBlock.of()`、块枚举能力缺失 | OPEN |
 | G-09 | `ICharacter` 只按**码点**建模，UTF-16 代理对相关 API（`charCount`、`toChars`、`codePointAt`）未纳入 | `libcore/cdl/como/core/ICharacter.cdl` 保留代理常量但无相关方法 | 单/多码点转换需在 `String` 层补齐 | OPEN |
-| G-92 | 逐成员核对实现时发现的**越界 / 未初始化 / 空指针**缺陷（写用户注释的副产品，只记录未改） | 4 处，见第 10.4 节 A 组：`CArray::Get` / `Set` 的边界判定写成 `>`（应为 `>=`），`index == length` 能读写数组末尾之外一格；`AbstractStringBuilder::IndexOf` / `LastIndexOf` 在空序列或 `fromIndex` 越界时**不给 `idx` 出参赋值**；`IReadable::Read` 不校验 `target`；`CThread` / `CThreadGroup` / `CStringBuffer(ICharSequence*)` 的构造函数不校验 null 入参 | 用户按契约使用即可越界访问、读到未初始化的出参或段错误，且这些都不经 `ECode` 表达 | OPEN |
+| G-92 | 逐成员核对实现时发现的**越界 / 未初始化 / 空指针**缺陷（写用户注释的副产品，只记录未改） | 4 处，见第 10.4 节 A 组：`CArray::Get` / `Set` 的边界判定写成 `>`（应为 `>=`），`index == length` 能读写数组末尾之外一格；`AbstractStringBuilder::IndexOf` / `LastIndexOf` 在空序列或 `fromIndex` 越界时**不给 `idx` 出参赋值**；`IReadable::Read` 不校验 `target`；`CThread` / `CThreadGroup` / `CStringBuffer(ICharSequence*)` 的构造函数不校验 null 入参 | 用户按契约使用即可越界访问、读到未初始化的出参或段错误，且这些都不经 `ECode` 表达 | **DONE（2026-11-03 逐处核实）**：4 处全部已在后续批次修掉——`CArray::Get` / `Set` 现为 `index >= mLength` 拒绝；`IndexOf` / `LastIndexOf` 先给 `idx` 赋 -1 再走查；`CharBuffer::Read` 有 `target` 空检查；`CThread` / `CThreadGroup` / `CStringBuffer(ICharSequence*)` / `CStringBuilder(ICharSequence*)` 构造器均拒绝 null |
 
 ### P1
 
@@ -103,7 +103,7 @@ LD_LIBRARY_PATH=. ./testXXX
 | G-12 | 缺少 `java.nio.file`（`Path` / `Files` / `PathMatcher` 等） | `libcore/cdl/como/io/` 下只有 `IFile` / `IFileInputStream` / `channels` 等 | 现代文件 API 缺失 | OPEN |
 | G-13 | `java.util.Timer` / `TimerTask`、`Scanner` 未见契约 | `libcore/cdl/como/util/` 中无对应文件 | 定时与文本扫描能力缺失 | OPEN |
 | G-16 | `java.lang.StrictMath` 未契约化 | `libcore/inc/como/core/StrictMath.h` 只接出 `Log` / `Sqrt` 两个入口；`IMath` 已闭环，但“严格可重现”的 fdlibm 语义没有独立契约 | 依赖严格浮点结果的调用方无契约可用 | OPEN |
-| G-93 | 契约与实现的**语义偏差** 16 处（同一批核对发现；实现按 C++ 语义走，与 Java 文档不符） | 清单见第 10.4 节 B 组：浮点包装的 `CompareTo` / `Equals` / `GetHashCode` / `ToString` / 收窄转换、`Thread.setName("")`、`ThreadGroup.Stop/Suspend/Resume` 吞掉成员拒绝、`ParkFor` 是实例成员、`IThreadLocal` 静默丢值、`SubSequence` 拒绝 `start == end`、`DeleteCharAt(index == length)`、`IndexOf` 按字节匹配、`PrintStackTrace()` 空实现、`CStringBuilder(capacity)` 忽略入参、`CArray` 负数长度与元素类型错误的错误码、`CStackTrace(message)` 的消息取不回来 | 照 Java 文档理解契约会得到不同结果；注释已按**实现的实际行为**写明，并在类型块点出差异 | OPEN |
+| G-93 | 契约与实现的**语义偏差** 16 处（同一批核对发现；实现按 C++ 语义走，与 Java 文档不符） | 清单见第 10.4 节 B 组：浮点包装的 `CompareTo` / `Equals` / `GetHashCode` / `ToString` / 收窄转换、`Thread.setName("")`、`ThreadGroup.Stop/Suspend/Resume` 吞掉成员拒绝、`ParkFor` 是实例成员、`IThreadLocal` 静默丢值、`SubSequence` 拒绝 `start == end`、`DeleteCharAt(index == length)`、`IndexOf` 按字节匹配、`PrintStackTrace()` 空实现、`CStringBuilder(capacity)` 忽略入参、`CArray` 负数长度与元素类型错误的错误码、`CStackTrace(message)` 的消息取不回来 | 照 Java 文档理解契约会得到不同结果；注释已按**实现的实际行为**写明，并在类型块点出差异 | **大半已修（2026-11-03 逐处核实）**：浮点包装五项（`NarrowToInteger94` 收窄、按位哈希、`StringUtils::ToString`）、`SetName("")`、`SubSequence(start == end)`、`DeleteCharAt(index == length)`、`Append` 越界窗口、`StringBuilder(capacity)`、`PrintStackTrace()`（B124）均已在后续批次对齐 java。**本轮修掉**：`Permission` / `BasicPermission` 构造器把名字换成空串（`GetName` 恒答 null）——现存储构造时的名字、拒绝 null，判据在 `testRuntimePermission`。**仍以偏差保留**：`ThreadGroup.Stop/Suspend/Resume` 吞成员拒绝（该方法一族 java 已废弃、转发尽力而为）；`ParkFor` 是实例成员（cdl 已注明设计差异）；`CStackTrace(message)` 的消息无契约出口（`IStackTrace` 上没有 `GetMessage`，加接口须整树重编，待后续批次）；`CArray` 两处错误码名字与 java 不同（本库无 `ArrayStoreException` / `NegativeArraySizeException`，模型差异） |
 | G-94 | 契约缺少**给使用者的注释**：`libcore/cdl` 3160 个成员里只有 908 个有注释，409 个类型里 213 个有 | `python3 tools/libcore_inventory.py --comments`：本轮前 555/3160（17.6%）、167/409（40.8%）；本轮后 908/3160（28.7%）、213/409（52.1%） | `.cdl` 是使用者读契约的唯一入口（注释不进代码生成），缺注释就只能去读实现 | **DONE（本轮：`como::core` 命名空间 100%，39 个文件 / 353 个成员块 / 46 个类型块）**；其余命名空间清单见第 10.3 节 |
 
 ### P2
@@ -491,9 +491,14 @@ jing + jing/system + jing/icu/text      35 / 102            31 / 32
 
 建议按命名空间切工作单元，顺序 `como/io` → `como/util` → `como/util/calendar` → `como/text` → `como/math` → ……；`como` 根目录下的 `util.cdl` / `io.cdl` / `text.cdl` / `math.cdl` 是 coclass 聚合文件，写类型块时对照 `libcore/src/como/<ns>/*.cpp` 与 `libcore/inc/como/<ns>/*.h`。
 
-### 10.4 核对实现时发现的契约/实现不一致（只记录，未改）
+### 10.4 核对实现时发现的契约/实现不一致（2026-11-03 逐处核实：A 组全部已修；B 组大半已修，残余见各条）
 
-**A 组：越界 / 未初始化 / 空指针（G-92，P0）**
+**A 组：越界 / 未初始化 / 空指针（G-92，P0）——已全部修复**
+
+1. `CArray::Get` / `CArray::Set`（`libcore/src/como/core/CArray.cpp:49`、`:61`）：边界判定写成 `index < 0 || index > mElements.GetLength()`，应为 `>=`。`index == length` 通过校验后读写底层数组末尾之外一格。【已修：现为 `>=` 判定】
+2. `AbstractStringBuilder::IndexOf` / `LastIndexOf`（`libcore/src/como/core/AbstractStringBuilder.cpp:772-830`）：空序列或 `fromIndex > length` 时循环一次都不执行，`idx` 出参从不赋值，调用方读到未初始化的值（Java 返回 -1）；另有 `strstr` 按字节匹配，首次字节命中若落在多字节字符中间，会漏掉后面本应对齐的命中。【已修：`idx` 先赋 -1，匹配不再走 `strstr`】
+3. `IReadable::Read`（`libcore/src/como/core/CharBuffer.cpp:110-139`）：不校验 `target`，null 的 `ICharBuffer` 直接解引用（Java 抛 NullPointerException）。【已修：有 `target` 空检查】
+4. 构造函数不校验 null 入参：`CThread::Constructor(group, ...)`（`Thread.cpp:185-208`）、`CThreadGroup::Constructor(parent, ...)`（`ThreadGroup.cpp`）、`CStringBuffer` / `CStringBuilder` 的 `Constructor(ICharSequence*)`（`CStringBuffer.cpp:47-53`）直接解引用 `group` / `parent` / `seq`。【已修：三个构造器均拒绝 null】
 
 1. `CArray::Get` / `CArray::Set`（`libcore/src/como/core/CArray.cpp:49`、`:61`）：边界判定写成 `index < 0 || index > mElements.GetLength()`，应为 `>=`。`index == length` 通过校验后读写底层数组末尾之外一格。
 2. `AbstractStringBuilder::IndexOf` / `LastIndexOf`（`libcore/src/como/core/AbstractStringBuilder.cpp:772-830`）：空序列或 `fromIndex > length` 时循环一次都不执行，`idx` 出参从不赋值，调用方读到未初始化的值（Java 返回 -1）；另有 `strstr` 按字节匹配，首次字节命中若落在多字节字符中间，会漏掉后面本应对齐的命中。
@@ -502,22 +507,22 @@ jing + jing/system + jing/icu/text      35 / 102            31 / 32
 
 **B 组：与 Java 语义不符（G-93，P1）**
 
-5. 浮点包装的 `CompareTo` 用 `==` / `>` / `<`，不是 `Double.compare` / `Float.compare`（`CDouble.cpp:110`、`CFloat.cpp:110`）：NaN 与 NaN 比得 -1（Java 0）、NaN 比任何值得 -1（Java 排最后）、`+0.0` 与 `-0.0` 得 0（Java 1）。
-6. 六个包装类的 `CompareTo` 对 null / 异类参数返回 -1 且 `NOERROR`（`CDouble.cpp:102-106` 等），Java 抛 NullPointerException / ClassCastException。
-7. 浮点包装的 `Equals` 用 `==`（`CDouble.cpp:126`、`CFloat.cpp:126`）：Java 比位模式（NaN 等于 NaN、`+0.0` 不等于 `-0.0`），这里恰好相反。
-8. 浮点包装 `GetHashCode` 是 `static_cast<Integer>(mValue)`（`CDouble.cpp:133`、`CFloat.cpp:133`），Java 是位模式 XOR；`CLong::GetHashCode` 取低 32 位（`CLong.cpp:119`），Java 是 `(int)(value ^ (value >>> 32))`。
-9. 浮点包装 `ToString` 用 `String::Format("%f")`（`CDouble.cpp:140`、`CFloat.cpp:140`），不是 `Double.toString` / `Float.toString`：位数、指数形式、`NaN` / `Infinity` 的拼写都不同。`IStringBuilder` / `IStringBuffer` 追加浮点同理。
-10. `double` / `float` → 整数的收窄用 C++ `static_cast`（`CDouble.cpp:38/45/52/59`、`CFloat.cpp:38/45/52/59`）：Java 由 JLS 5.1.3 明确规定（NaN → 0、越界取类型边界），C++ 里 NaN / 越界的转换是未定义行为。
-11. `IThread::SetName`（`Thread.cpp`）：空串也返回 `E_NULL_POINTER_EXCEPTION`，Java 只拒绝 null。
-12. `IThreadGroup::Stop` / `Suspend` / `Resume`（`ThreadGroup.cpp`）：忽略成员线程的返回值，`Resume` 永远 `NOERROR`；Java 只要有一个成员线程就会让整组抛出 UnsupportedOperationException。
-13. `IThread::ParkFor` / `ParkUntil` 是实例成员（Java 的 `park` / `parkNanos` / `parkUntil` 是静态、作用于当前线程）。
-14. `IStackTrace::PrintStackTrace()` 是空实现（`StackTrace.cpp:44-47`），Java 写到 `System.err`。
-15. `SubSequence`（`CString.cpp:58`）拒绝 `start == end`，且吞掉内层 `Substring` 的错误码（`AbstractStringBuilder.cpp:719`）：越界区间得到空串且 `NOERROR`；Java 允许空子序列、越界抛异常。
-16. `DeleteCharAt` 接受 `index == length` 且什么都不做（`AbstractStringBuilder.cpp:455-470`），Java 抛 StringIndexOutOfBoundsException。
-17. `Append(Array<Char>, offset, len)` 拒绝 `offset == length && len == 0`（`AbstractStringBuilder.cpp`），Java 接受。
-18. `GetChars` 把字符写进调用方给的数组、不校验长度，而 CDL 把它声明为 `[out] Array<Char>&`（`AbstractStringBuilder.cpp`）。
-19. `CStringBuilder(Integer)` / `CStringBuffer(Integer)` 忽略容量入参、固定按 16 申请（`CStringBuffer.cpp:34-38`）；Java 采纳容量并对负数抛 IllegalArgumentException。
-20. `CArray`：负数长度返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 NegativeArraySizeException），`Set` 的元素类型不符返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 ArrayStoreException）；`CStackTrace::Constructor(String)` 存入的消息没有任何成员能取回（Java 有 `getMessage`）；`CRuntimePermission` 既不保留名字也不保留 actions（`BasicPermission::Constructor` 把 `""` 转给 `Permission` 并丢弃 actions）。
+5. 浮点包装的 `CompareTo` 用 `==` / `>` / `<`，不是 `Double.compare` / `Float.compare`（`CDouble.cpp:110`、`CFloat.cpp:110`）：NaN 与 NaN 比得 -1（Java 0）、NaN 比任何值得 -1（Java 排最后）、`+0.0` 与 `-0.0` 得 0（Java 1）。【已修：现按 `Math::Compare` 位序】
+6. 六个包装类的 `CompareTo` 对 null / 异类参数返回 -1 且 `NOERROR`（`CDouble.cpp:102-106` 等），Java 抛 NullPointerException / ClassCastException。【保留：包装类跨类比较的合同已按 COMO 项目层面约定（见 android_tests_migration.md §8.1 七个包装类共同契约差异），java 抛出而这里以 CCE/NPE 以外的合同回答属既定记录，不单独改】
+7. 浮点包装的 `Equals` 用 `==`（`CDouble.cpp:126`、`CFloat.cpp:126`）：Java 比位模式（NaN 等于 NaN、`+0.0` 不等于 `-0.0`），这里恰好相反。【已修：按位比较】
+8. 浮点包装 `GetHashCode` 是 `static_cast<Integer>(mValue)`（`CDouble.cpp:133`、`CFloat.cpp:133`），Java 是位模式 XOR；`CLong::GetHashCode` 取低 32 位（`CLong.cpp:119`），Java 是 `(int)(value ^ (value >>> 32))`。【已修：按位哈希】
+9. 浮点包装 `ToString` 用 `String::Format("%f")`（`CDouble.cpp:140`、`CFloat.cpp:140`），不是 `Double.toString` / `Float.toString`：位数、指数形式、`NaN` / `Infinity` 的拼写都不同。`IStringBuilder` / `IStringBuffer` 追加浮点同理。【已修：走 `StringUtils::ToString`】
+10. `double` / `float` → 整数的收窄用 C++ `static_cast`（`CDouble.cpp:38/45/52/59`、`CFloat.cpp:38/45/52/59`）：Java 由 JLS 5.1.3 明确规定（NaN → 0、越界取类型边界），C++ 里 NaN / 越界的转换是未定义行为。【已修：`NarrowToInteger94` 按 JLS】
+11. `IThread::SetName`（`Thread.cpp`）：空串也返回 `E_NULL_POINTER_EXCEPTION`，Java 只拒绝 null。【已修：空串接受】
+12. `IThreadGroup::Stop` / `Suspend` / `Resume`（`ThreadGroup.cpp`）：忽略成员线程的返回值，`Resume` 永远 `NOERROR`；Java 只要有一个成员线程就会让整组抛出 UnsupportedOperationException。【保留：`stop` / `suspend` / `resume` 在 java 里已废弃，这一边保留尽力转发；自己人不一致的形状已写进注释】
+13. `IThread::ParkFor` / `ParkUntil` 是实例成员（Java 的 `park` / `parkNanos` / `parkUntil` 是静态、作用于当前线程）。【保留：设计差异，cdl 注释已写明】
+14. `IStackTrace::PrintStackTrace()` 是空实现（`StackTrace.cpp:44-47`），Java 写到 `System.err`。【已修（B124）】
+15. `SubSequence`（`CString.cpp:58`）拒绝 `start == end`，且吞掉内层 `Substring` 的错误码（`AbstractStringBuilder.cpp:719`）：越界区间得到空串且 `NOERROR`；Java 允许空子序列、越界抛异常。【已修】
+16. `DeleteCharAt` 接受 `index == length` 且什么都不做（`AbstractStringBuilder.cpp:455-470`），Java 抛 StringIndexOutOfBoundsException。【已修】
+17. `Append(Array<Char>, offset, len)` 拒绝 `offset == length && len == 0`（`AbstractStringBuilder.cpp`），Java 接受。【已修】
+18. `GetChars` 把字符写进调用方给的数组、不校验长度，而 CDL 把它声明为 `[out] Array<Char>&`（`AbstractStringBuilder.cpp`）。【已修复窗口校验（含目标数组长度）；cdl 声明形状保持既有合同。另：两处契约内拒绝不再写 `Logger::E`（2026-11-03，契约拒绝不进错误日志的既定规矩）】
+19. `CStringBuilder(Integer)` / `CStringBuffer(Integer)` 忽略容量入参、固定按 16 申请（`CStringBuffer.cpp:34-38`）；Java 采纳容量并对负数抛 IllegalArgumentException。【已修：采纳容量】
+20. `CArray`：负数长度返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 NegativeArraySizeException），`Set` 的元素类型不符返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`（Java 是 ArrayStoreException）——【保留：本库错误码域无这两个名字，模型差异】；`CStackTrace::Constructor(String)` 存入的消息没有任何成员能取回（Java 有 `getMessage`）——【保留：`IStackTrace` 上没有 `GetMessage`，加接口须整树重编（cdl 改动会触发全树生成物刷新），待后续批次单独做】；`CRuntimePermission` 既不保留名字也不保留 actions（`BasicPermission::Constructor` 把 `""` 转给 `Permission` 并丢弃 actions）——【已修（2026-11-03）：`Permission` 存储构造时的名字、拒绝 null，`BasicPermission` 原样转交；actions 不保存与 java 的 `getActions()` 恒答空串一致，判据在 `testRuntimePermission`】。
 
 **已确认属于设计差异、已写进注释（不算缺陷）**：包装类没有静态成员、也没有 `valueOf` 缓存；`IModifier` 暴露了 Java 未公开的 `SYNTHETIC` / `ANNOTATION` / `ENUM`；`IArrayHolder::TYPE_INTERFACE_ARRAY` 是 COMO 内部类型编码；`IAutoCloseable` 与 `io::ICloseable` 因 CDL 无接口继承而并存；`ICloneable` 声明了拷贝操作（Java 里只是标记接口）；`CStackTraceElement` 装的是 native 帧信息（index / pc / soname / symbol / 偏移 / this 指针），与 `java.lang.StackTraceElement` 同名不同内容。
 
