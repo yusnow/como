@@ -2973,3 +2973,34 @@ DelayQueue）是同一族：**先问哪一件事**。
 
 **账目**：§4.13 的 6 条里补上 5 条（中断前后 4 条 + 带时间等待被打断），只剩
 `testPhaseIncrement1` 的回绕不做（要走上 21 亿轮）；38 条于是 **37 迁 + 1 不做**。
+
+**2026-11-04（soak 扩到此前零覆盖的并发类，第一跑就抓到 LinkedTransferQueue 丢东西；B190，
+见 known-issues）**：`comoConcurrentSoak` 原有 11 类轮次，其中 12 个并发类从未进过长跑：
+SynchronousQueue、LinkedTransferQueue、ArrayBlockingQueue、LinkedBlockingDeque、
+CopyOnWriteArraySet、DelayQueue、DoubleAdder、AtomicLongArray、AtomicReferenceArray、
+StampedReference、MarkableReference、ThreadLocalRandom。这一批补上三类轮次：
+`RoundOverTheHandoffs`（SynchronousQueue 公平/不公平各半，put 与带时间 offer 混合；
+LinkedTransferQueue 的 `Transfer` 阻塞交与 `TryTransfer(50ms)` 超时后 `Offer` 兜底混合，
+6+6 线程对账）、`RoundOverTheBoundedDeques`（ArrayBlockingQueue(8) 的 put/poll 挤兑 +
+LinkedBlockingDeque 两端各半，结束要求空）、`RoundOverTheSetsAndTheCounters`
+（CopyOnWriteArraySet 并发增删对账、AtomicLongArray 各 cell 总和、DoubleAdder 总和）。
+**第一跑（4 分钟、seed 111）就现形**：`transfers lost 210`——API 调用零失败、队列留空、
+每轮稳定丢 8–18 个，独立复现程序（30/60 轮）逐步定界到 `TakeOut` 的两半（B190，修复见
+known-issues）。修复后 aubsan soak 5 种子 × 10 分钟。**三条测试侧教训记档**：
+(1) soak 里等东西的线程一律**带时间地问**（无界的 `Take` 在对账已齐后仍有一个停在里面，
+轮次结束销毁队列就是 UAF——ASan 当场抓到过一次）；taker 的放弃用**墙钟截止**（15 s），
+要短于轮次收线程的 `Join(20s)`；
+(2) CopyOnWriteArraySet 的接口不站在 ICollection 上（没有那个面），大小只能问它自己；
+(3) 判丢的期望值要按「每线程带来的不同东西数」算：`j/2` 在奇数个里是 `(number+1)/2` 个
+不同值，第一版按 `number/2` 算、34 次假红。
+
+**2026-11-04（soak 第二跑又抓到一个：SynchronousQueue 的截止与握手同刻；B191，见 known-issues）**：
+B190 修复后重跑，`transfers lost` 归零，但 `handoffs lost` 在 seed 111/424242 各现 1 与 3
+（~34000 次交付）。`sq_repro.cpp`（6+6 线程、40 小轮对账）复现出同样的形状：offer 重试预算
+耗尽为 0、队列不可能存东西、生产者全部答成功而消费者少拿一个——握手本身丢失。定位到
+`SynchronousQueue::Meet` 的 deadline 分支：taker 的 `wait_until` 到期与重新拿锁的空当里
+giver 完成握手（`Transfer` 已答成功），taker 拿回锁后**不查 `mine.mMet`** 按没人来返回。
+同族检查 LTQ 的 `TakeOut` 超时分支有、SQ 没有。修复：deadline 与中断分支先查 `mMet`
+（matched 优先，java 同）。修复后 `sq_repro` 210 轮 0 丢。**如实记档**：丢失窗口
+~0.02%/交付，套件用例（40 小轮）与 150 轮变异在统计上抓不住单次——判据是长跑对账
+（soak 改前 2/4 种子丢 1–3、修复后 5 种子全 0），套件里的用例守结构与常规路径。
