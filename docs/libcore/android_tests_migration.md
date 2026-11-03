@@ -5874,6 +5874,40 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.203 `RandomAccessFile` 整段对照 java：撞出 `WriteUTF` 的 65535（B184，2026-11-03）
+
+这个类有 640 行实现、此前只有 10 个用例，而且没有一条与 java 逐条对照过。这一批把整段跑法与
+边界都取真值来比（`/home/xilong/hd8t/tmp/jprobe/RAF.java` 30 行、`RAF2.java` 15 行），
+`testRandomAccessFile` 10 → **13 例**。
+
+**整段跑法**（`WhatJavaAnswersOfARunOverAFileAtAPlace`）覆盖：读文件头位置、`length` 在写之后与
+收缩/放大之后、读到末尾答 -1、`read(b,0,0)` 答 0、放大之后读到的 0 字节、`readInt` 在放大部分上
+读出 `0x41000000`、七种基本类型的写读往返（大端、二进制补码）、`writeBytes`/`writeChars`/`writeUTF`
+与它们的读法、`skipBytes` 过了末尾停在末尾、`readFully` 到末尾答 `EOFException` 且位置停在末尾、
+关掉之后再问答 `IOException`。**30 行全部与 java 相同。**
+
+**边界跑法**（`WhatJavaAnswersOfTheEdgesOfAFileAtAPlace`）覆盖：`read` 的四个越界窗口、`write` 的
+越界窗口、`readFully` 的越界窗口（一律 `IndexOutOfBoundsException`，**且先于 EOF 判**）、
+除零以外任何字节都读作 true 的布尔、在末尾之后写字节时前面补 0、`writeUTF` 超长、二次 `close`。
+15 行里 **14 行相同，1 行不同 —— 就是下面这个缺陷**。
+
+**B184：`WriteUTF` 不看 65535**。文本的 modified UTF-8 超过 65535 字节时，长度只往两个字节里塞
+`(count >> 8) & 0xFF` 与 `count & 0xFF`，高出的位被截掉，却照写、照答 NOERROR —— 文件头说一个
+短得多的长度，读回来的不是写进去的东西。java 抛 `UTFDataFormatException`，而**同一棵树里的
+`DataOutputStream::EncodeUTF` 早就判了这一句**，`RandomAccessFile::WriteUTF` 是照它抄的一份却没有。
+修法：算出 `count` 之后补同一条判据，超了答 `E_UTF_DATA_FORMAT_EXCEPTION` 且一个字节也不写；
+cdl 的注释补上「不写半个」。判据里还钉了长度的边界：**65535 字节照写并原样读回**，拒了之后
+`Length` 仍是 0、位置没动。改前对照：只有 `writeUTF.too.long` 一行红（答 `!0`）。
+
+**两处已知差异，如实记着、不进表**（单独问、单独断言，注释里写明 java 的答案）：
+
+- **往回跳**：`SkipBytes(-1)` java 答 0（`DataInput.skipBytes`：负数一个字节也不跳），这一边按
+  `IRandomAccessFile.cdl` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION` 且不动。
+- **负的位置与负的长度**：`Seek(-1)` 与 `SetLength(-1)` java 都答 `IOException`（"Negative seek offset"），
+  这一边按契约答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，并断言「被拒之后位置/长度没变」。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3841 例零失败**。
+
 ### 6.202 `File.delete` 不问「删了没有」也得删（B183，2026-11-03）
 
 B182 修完 `AbstractMap::Remove` 与 `Hashtable` 的两个视图之后，把「可选出参被当成必填」这条规则

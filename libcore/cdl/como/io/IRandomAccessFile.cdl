@@ -245,6 +245,10 @@ interface IRandomAccessFile
     /**
      * Writes a text as the number of its bytes and then the bytes of the
      * modified UTF-8 java writes, which is what ReadUTF reads back.
+     *
+     * Returns E_UTF_DATA_FORMAT_EXCEPTION when the run is longer than 65535
+     * bytes, which is all the two bytes in front of it can say, and nothing
+     * is written then; E_NULL_POINTER_EXCEPTION when the text is null.
      */
     WriteUTF(
         [in] String value);

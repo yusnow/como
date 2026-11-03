@@ -587,6 +587,17 @@ ECode RandomAccessFile::WriteUTF(
             count += 1;
         }
     }
+    /**
+     * The run of bytes goes in front of the text as two bytes of length, so a
+     * run longer than 65535 of them cannot be written at all: java answers
+     * UTFDataFormatException, and DataOutputStream::EncodeUTF in this tree
+     * refuses it the same way. Writing it anyway hides the length behind the
+     * low two bytes of it, and what is read back is not what was written.
+     */
+    if (count > 65535) {
+        return E_UTF_DATA_FORMAT_EXCEPTION;
+    }
+
     Array<Byte> made(count + 2);
     if (made.IsNull()) {
         return E_OUT_OF_MEMORY_ERROR;
