@@ -20,6 +20,7 @@
 #include "como.core.IDouble.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include <como/core/StringUtils.h>
 #include <gtest/gtest.h>
 #include <cmath>
 #include <limits>
@@ -878,3 +879,83 @@ TEST(DoubleTest, WhatJavaAnswersOfEachBoxAndOfEachPair)
     }
 }
 
+/**
+ * The exponent of a hexadecimal literal is a number of its own, and java
+ * answers zero for one so small that the value underflows and infinity for one
+ * so large that it overflows. Neither is a place for a shift by a count that
+ * is not a width: what java answered of these, printed by HEX.java:
+ *
+ *   0x1p-2000000000            -> 0x0.0p0
+ *   0x1p-999999999999999999    -> 0x0.0p0
+ *   0x1p2147483647             -> Infinity
+ *   0x1p-1074                  -> 0x0.0000000000001p-1022
+ *   0x1p-1075                  -> 0x0.0p0
+ *   0x1p-1023                  -> 0x0.8p-1022
+ */
+TEST(DoubleTest, AHexadecimalLiteralWithAnExponentAtTheEnds)
+{
+    AutoPtr<DoubleStatic::Class> cls = GetDoubleClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    static const struct {
+        const char* literal;
+        Double value;
+    } ROWS[] = {
+        { "0x1p-2000000000",             0.0 },
+        { "0x1p-999999999999999999",     0.0 },
+        { "0x1p-1075",                   0.0 },
+        { "0x1p2147483647",              static_cast<Double>(1.0 / 0.0) },
+        { "0x1p-1074",                   4.9406564584124654e-324 },
+        { "0x1p-1023",                   1.1125369292536007e-308 },
+    };
+    static const Integer ROW_NUMBER = sizeof(ROWS) / sizeof(ROWS[0]);
+
+    for (Integer i = 0;  i < ROW_NUMBER;  i++) {
+        Double value = -1.0;
+        EXPECT_EQ(NOERROR, cls->ParseDouble(String(ROWS[i].literal), value))
+                << "the literal: " << ROWS[i].literal;
+        EXPECT_EQ(ROWS[i].value, value) << "the literal: " << ROWS[i].literal;
+    }
+}
+
+
+/**
+ * A significand of nothing is zero however large the exponent is: 0 * 10^n is
+ * 0 for every n, and java answers a zero (signed, when the text is) for all of
+ * these. ZERO.java printed the right hand side.
+ *
+ * The last two are the internal boundary this used to step at: the exponent
+ * shortcut in InitialParse answers infinity above 1024 and zero below it
+ * without looking at the digits, so a zero significand used to come out as
+ * infinity from 1025 up.
+ */
+TEST(DoubleTest, AZeroSignificandIsZeroWhateverTheExponentSays)
+{
+    static const struct {
+        const char* literal;
+        unsigned long long bits;
+    } ROWS[] = {
+        { "0e400",                  0x0000000000000000ULL },
+        { "0e309",                  0x0000000000000000ULL },
+        { "0e1024",                 0x0000000000000000ULL },
+        { "0e1025",                 0x0000000000000000ULL },
+        { "0e2147483647",           0x0000000000000000ULL },
+        { "0.0e999999",             0x0000000000000000ULL },
+        { "0.000e309",              0x0000000000000000ULL },
+        { "0e-2147483647",          0x0000000000000000ULL },
+        { "0e999999999999999999",   0x0000000000000000ULL },
+        { "0x0p2147483647",         0x0000000000000000ULL },
+        { "-0e999999",              0x8000000000000000ULL },
+        { "-0e1025",                0x8000000000000000ULL },
+    };
+    static const Integer ROW_NUMBER = sizeof(ROWS) / sizeof(ROWS[0]);
+
+    for (Integer i = 0;  i < ROW_NUMBER;  i++) {
+        Double value = 1.0;
+        EXPECT_EQ(NOERROR, StringUtils::ParseDouble(String(ROWS[i].literal), value))
+                << "the literal: " << ROWS[i].literal;
+        EXPECT_EQ(ROWS[i].bits,
+                  (unsigned long long)Math::DoubleToRawLongBits(value))
+                << "the literal: " << ROWS[i].literal;
+    }
+}

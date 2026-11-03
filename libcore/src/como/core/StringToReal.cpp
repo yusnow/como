@@ -941,6 +941,31 @@ ECode StringToReal::InitialParse(
         return E_NUMBER_FORMAT_EXCEPTION;
     }
 
+    /**
+     * A significand of nothing is zero whatever the exponent says: 0 * 10^n is
+     * 0 for every n, and java answers a zero (signed when the text is) for
+     * "0e2147483647" as much as for "0e400". The two shortcuts below decide
+     * zero against infinity from the exponent alone and know nothing about the
+     * digits: one of them takes the exponent that does not even fit an int,
+     * the other steps at 1024. Without this, "0e1025" answered infinity while
+     * "0e1024" answered zero, and "0e999999999999999999" answered infinity.
+     */
+    Boolean noDigitsButZero = true;
+    for (Integer i = 0;  i < length;  i++) {
+        if (s.GetChar(i) != U'0') {
+            noDigitsButZero = false;
+            break;
+        }
+    }
+    if (noDigitsButZero) {
+        pair.mZero = true;
+        // The exponent that did not fit an int has already said infinity; a
+        // significand of nothing says otherwise, and SpecialValue asks the
+        // infinity first.
+        pair.mInfinity = false;
+        return NOERROR;
+    }
+
     // All syntactic checks that might throw an exception are above. If we have established
     // one of the non-exception error conditions we can stop here.
     if (pair.mInfinity || pair.mZero) {
