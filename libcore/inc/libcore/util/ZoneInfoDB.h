@@ -116,7 +116,8 @@ public:
             /* [in] */ Integer indexOffset,
             /* [in] */ Integer dataOffset);
 
-        Array<Integer> GetRawUtcOffsets();
+        ECode GetRawUtcOffsets(
+            /* [out] */ Array<Integer>& offsets);
 
         ECode CheckNotClosed();
 

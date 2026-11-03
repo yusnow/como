@@ -325,7 +325,7 @@ ECode ZoneInfoDB::TzData::MakeTimeZoneUncached(
     /* [out] */ IZoneInfo** zoneInfo)
 {
     AutoPtr<IBufferIterator> it;
-    GetBufferIterator(id, &it);
+    FAIL_RETURN(GetBufferIterator(id, &it));
     if (nullptr == it) {
         *zoneInfo = nullptr;
         return NOERROR;
@@ -353,7 +353,8 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
     FAIL_RETURN(CheckNotClosed());
     AutoPtr<IList> matches;
     CArrayList::New(IID_IList, (IInterface**)&matches);
-    Array<Integer> rawUtcOffsets = GetRawUtcOffsets();
+    Array<Integer> rawUtcOffsets;
+    FAIL_RETURN(GetRawUtcOffsets(rawUtcOffsets));
     for (Integer i = 0; i < rawUtcOffsets.GetLength(); ++i) {
         if (rawUtcOffsets[i] == rawUtcOffset) {
             matches->Add(CoreUtils::Box(mIds[i]));
@@ -367,27 +368,40 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
     return NOERROR;
 }
 
-Array<Integer> ZoneInfoDB::TzData::GetRawUtcOffsets()
+ECode ZoneInfoDB::TzData::GetRawUtcOffsets(
+    /* [out] */ Array<Integer>& offsets)
 {
     AutoLock lock(this);
 
     if (!mRawUtcOffsetsCache.IsNull()) {
-        return mRawUtcOffsetsCache;
+        offsets = mRawUtcOffsetsCache;
+        return NOERROR;
     }
-    mRawUtcOffsetsCache = Array<Integer>(mIds.GetLength());
+    Array<Integer> cache(mIds.GetLength());
     for (Integer i = 0; i < mIds.GetLength(); ++i) {
         // This creates a TimeZone, which is quite expensive. Hence the cache.
         // Note that icu4c does the same (without the cache), so if you're
         // switching this code over to icu4j you should check its performance.
         // Telephony shouldn't care, but someone converting a bunch of calendar
         // events might.
+        //
+        // A zone that cannot be built is answered as what it is: the file is
+        // part of it is no good. Android's create says IllegalStateException
+        // here; the failure travels instead of a dereference of the nothing
+        // that came back, and the offsets are not cached half made.
         AutoPtr<IInterface> value;
-        mCache->Get(CoreUtils::Box(mIds[i]), value);
+        FAIL_RETURN(mCache->Get(CoreUtils::Box(mIds[i]), value));
+        if (nullptr == value) {
+            Logger::E("ZoneInfoDB", "Unable to find data for ID=%s", mIds[i].string());
+            return E_IO_EXCEPTION;
+        }
         Integer offset;
-        ITimeZone::Probe(value)->GetRawOffset(offset);
-        mRawUtcOffsetsCache[i] = offset;
+        FAIL_RETURN(ITimeZone::Probe(value)->GetRawOffset(offset));
+        cache[i] = offset;
     }
-    return mRawUtcOffsetsCache;
+    mRawUtcOffsetsCache = cache;
+    offsets = cache;
+    return NOERROR;
 }
 
 ECode ZoneInfoDB::TzData::GetVersion(

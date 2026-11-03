@@ -50,10 +50,18 @@ ECode ZoneInfo::ReadTimeZone(
     /* [out] */ IZoneInfo** zoneInfo)
 {
     // Variable names beginning tzh_ correspond to those in "tzfile.h".
+    //
+    // Every field below is read before the one after it is known to be there,
+    // so a read that ran off the end of the file is answered as what it is: a
+    // file that stops in the middle. Reading past the end leaves the out
+    // parameter alone, and a zone built out of a value nobody wrote into the
+    // file answers an offset that is nowhere in it. Android's BufferIterator
+    // throws for such a read, and the database treats the file as invalid;
+    // answering E_IO_EXCEPTION is how that is said here.
 
     // Check tzh_magic.
     Integer tzh_magic;
-    it->ReadInteger(&tzh_magic);
+    FAIL_RETURN(it->ReadInteger(&tzh_magic));
     if (tzh_magic != 0x545a6966) {
         // "TZif"
         Logger::E("ZoneInfo", "Timezone id=%s has an invalid header=0x%08x", id.string(),
@@ -66,7 +74,7 @@ ECode ZoneInfo::ReadTimeZone(
 
     // Read the sizes of the arrays we're about to read.
     Integer tzh_timecnt;
-    it->ReadInteger(&tzh_timecnt);
+    FAIL_RETURN(it->ReadInteger(&tzh_timecnt));
     // Arbitrary ceiling to prevent allocating memory for corrupt data.
     // 2 per year with 2^32 seconds would give ~272 transitions.
     constexpr Integer MAX_TRANSITIONS = 2000;
@@ -77,7 +85,7 @@ ECode ZoneInfo::ReadTimeZone(
     }
 
     Integer tzh_typecnt;
-    it->ReadInteger(&tzh_typecnt);
+    FAIL_RETURN(it->ReadInteger(&tzh_typecnt));
     constexpr Integer MAX_TYPES = 256;
     if (tzh_typecnt < 1) {
         Logger::E("ZoneInfo",
@@ -105,7 +113,7 @@ ECode ZoneInfo::ReadTimeZone(
     if (transitions32.IsNull()) {
         return E_OUT_OF_MEMORY_ERROR;
     }
-    it->ReadIntegerArray(transitions32, 0, transitions32.GetLength());
+    FAIL_RETURN(it->ReadIntegerArray(transitions32, 0, transitions32.GetLength()));
 
     Array<Long> transitions64(tzh_timecnt);
 
@@ -127,7 +135,7 @@ ECode ZoneInfo::ReadTimeZone(
     if (type.IsNull()) {
         return E_OUT_OF_MEMORY_ERROR;
     }
-    it->ReadByteArray(type, 0, type.GetLength());
+    FAIL_RETURN(it->ReadByteArray(type, 0, type.GetLength()));
     for (Integer i = 0; i < type.GetLength(); i++) {
         Integer typeIndex = type[i] & 0xff;
         if (typeIndex >= tzh_typecnt) {
@@ -145,10 +153,10 @@ ECode ZoneInfo::ReadTimeZone(
     Array<Byte> isDsts(tzh_typecnt);
     for (Integer i = 0; i < tzh_typecnt; ++i) {
         Integer offset;
-        it->ReadInteger(&offset);
+        FAIL_RETURN(it->ReadInteger(&offset));
         gmtOffsets[i] = offset;
         Byte isDst;
-        it->ReadByte(&isDst);
+        FAIL_RETURN(it->ReadByte(&isDst));
         if (isDst != 0 && isDst != 1) {
             Logger::E("ZoneInfo", "%s dst at %d is not 0 or 1, is %d", id.string(), i, isDst);
             return E_IO_EXCEPTION;
