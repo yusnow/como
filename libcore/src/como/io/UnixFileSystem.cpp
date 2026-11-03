@@ -606,14 +606,18 @@ ECode UnixFileSystem::Delete(
     /* [in] */ IFile* f,
     /* [out] */ Boolean* succeeded)
 {
-    VALIDATE_NOT_NULL(succeeded);
-
+    // The flag is optional in the contract; a caller that wants only the file
+    // gone is answered with the work done, not with a refusal.
     mCache.Clear();
     mCcmHomePrefixCache.Clear();
     AutoPtr<IBlockGuardPolicy> policy;
     BlockGuard::GetThreadPolicy(&policy);
     FAIL_RETURN(policy->OnReadFromDisk());
-    *succeeded = Delete0(f);
+
+    Boolean removed = Delete0(f);
+    if (nullptr != succeeded) {
+        *succeeded = removed;
+    }
     return NOERROR;
 }
 

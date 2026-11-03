@@ -1143,6 +1143,37 @@ TEST(FileTest, AFileOfNothingIsRefused)
     EXPECT_STREQ("/tmp", canon.string());
 }
 
+// A caller that only wants the file gone passes nothing for the answer: the
+// flag has a null default in the contract, and java's delete() answers a
+// boolean that a caller may drop. Whether anybody asked must not decide
+// whether the file is removed.
+TEST(FileTest, AFileIsDeletedWithoutAskingWhetherItWas)
+{
+    char path[64];
+    snprintf(path, sizeof(path), "/tmp/como-was-it-deleted-%d.tmp", (int)getpid());
+
+    AutoPtr<IFile> f;
+    ASSERT_EQ(NOERROR, CFile::New(String(path), IID_IFile, (IInterface**)&f));
+    ASSERT_NE(nullptr, f.Get());
+
+    Boolean made = false;
+    ASSERT_EQ(NOERROR, f->CreateNewFile(made));
+    ASSERT_TRUE(made) << "the case needs a file of its own: " << path;
+
+    Boolean here = false;
+    ASSERT_EQ(NOERROR, f->Exists(here));
+    ASSERT_TRUE(here) << path;
+
+    EXPECT_EQ(NOERROR, f->Delete(nullptr));
+
+    EXPECT_EQ(NOERROR, f->Exists(here));
+    EXPECT_FALSE(here) << "the file is still there: it was not deleted because "
+                          "nobody asked whether it had been";
+
+    // A file that is not there any more is answered too, not refused.
+    EXPECT_EQ(NOERROR, f->Delete(nullptr));
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

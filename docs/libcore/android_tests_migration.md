@@ -5874,6 +5874,31 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.202 `File.delete` 不问「删了没有」也得删（B183，2026-11-03）
+
+B182 修完 `AbstractMap::Remove` 与 `Hashtable` 的两个视图之后，把「可选出参被当成必填」这条规则
+在契约里过了一遍：凡是 `[out] ... = nullptr` 的问法，逐个查实现里有没有 `VALIDATE_NOT_NULL`。
+剩下两处都在 `Delete` 上，而且是**同一条链上的两层**：`File::Delete` 与它底下的
+`UnixFileSystem::Delete`。
+
+`IFile::Delete([out] Boolean* succeeded = nullptr)` 的默认值就是「可以不问」，实现却一进门
+`VALIDATE_NOT_NULL(succeeded)` 答 `E_POINTER_NULL_EXCEPTION`（0x80000012）—— **文件也就没删**。
+只想要「删掉」、不想要那个布尔的调用方，得到的是「没删」。
+
+比缺陷本身更值得记的是 cdl 里的那段注释：它当时把这件事写成了契约的一部分 ——
+「The declaration gives succeeded a null default, but the implementation refuses a null out
+parameter, so the answer must always be collected」。**契约与实现不一致，被写成了实现的说明书**，
+于是后来读契约的人看到的是一句「必须收答案」，而不是「这里有个洞」。
+
+**修法**：两处都改成先算进局部 `Boolean removed`、再按需写回；cdl 的注释改成「问不问不影响删除发生」。
+
+**判据**：`testFile` 19 → **20 例**（`AFileIsDeletedWithoutAskingWhetherItWas`：建一个 `getpid()`
+命名的临时文件，`Delete(nullptr)` 答 NOERROR，之后 `Exists` 假；再删一次同样答 NOERROR —— 不在了
+也是「答了」，不是「拒了」）。**改前对照**：三处红（0x80000012、文件仍在、第二次同样被拒）。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3838 例零失败**。这一批动了公共
+`.cdl`（只动注释），所以是带整树重建跑的 —— 用来确认注释不会改变元数据与 ABI。
+
 ### 6.201 可选的出参被当成必填：`AbstractMap::Remove` 与 `Hashtable` 的两个视图（B182，2026-11-03）
 
 顺着 B181（`AbstractCollection` 里丢掉「拿走被拒」的回答）往同一条线上摸，摸到的是另一种形状：

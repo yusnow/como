@@ -107,10 +107,11 @@ interface IFile
      * false.
      *
      * Returns the code of the security check when a security manager is
-     * installed and CheckDelete denies the deletion, and
-     * E_POINTER_NULL_EXCEPTION when succeeded is null. The declaration
-     * gives succeeded a null default, but the implementation refuses a
-     * null out parameter, so the answer must always be collected.
+     * installed and CheckDelete denies the deletion. Whether it was removed
+     * is answered through succeeded only when it is asked for: the null
+     * default is what it says, and java's delete() answers a boolean that a
+     * caller may drop. Asking for the answer is never a condition of the
+     * deletion happening.
      */
     Delete(
         [out] Boolean* succeeded = nullptr);

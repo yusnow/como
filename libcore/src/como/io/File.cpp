@@ -599,17 +599,29 @@ ECode File::CreateNewFile(
 ECode File::Delete(
     /* [out] */ Boolean* succeeded)
 {
-    VALIDATE_NOT_NULL(succeeded);
-
+    /**
+     * Whether it was removed is only answered when it is asked for: the
+     * contract gives succeeded a null default, and java's delete() answers a
+     * boolean the caller may drop. A caller that only wants the file gone
+     * must get it gone.
+     */
     AutoPtr<ISecurityManager> security = System::GetSecurityManager();
     if (nullptr != security) {
         FAIL_RETURN(security->CheckDelete(mPath));
     }
+    Boolean removed = false;
     if (IsInvalid()) {
-        *succeeded = false;
+        if (nullptr != succeeded) {
+            *succeeded = false;
+        }
         return NOERROR;
     }
-    return GetFS()->Delete(this, succeeded);
+    FAIL_RETURN(GetFS()->Delete(this, &removed));
+
+    if (nullptr != succeeded) {
+        *succeeded = removed;
+    }
+    return NOERROR;
 }
 
 ECode File::DeleteOnExit()
