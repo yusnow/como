@@ -161,7 +161,7 @@ String MetadataDumper::DumpMetaNamespace(
 
     if (mn->mCoclassNumber > 0) {
         builder.Append(",\n");
-        builder.Append(prefix + Properties::INDENT).Append("\"mCoclasss\":[\n");
+        builder.Append(prefix + Properties::INDENT).Append("\"mCoclasses\":[\n");
         for (int i = 0;  i < mn->mCoclassNumber;  i++) {
             como::MetaCoclass* klass = mComponent->mCoclasses[mn->mCoclassIndexes[i]];
             String klassInfo = DumpMetaCoclass(klass, prefix + Properties::INDENT + Properties::INDENT);

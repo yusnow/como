@@ -241,6 +241,18 @@ int main(int argc, char** argv)
         }
     }
 
+    // cdlc -ComoMetadataReader
+    // The dump must stand BEFORE the code generation: the generation of a
+    // component ends in MetadataSerializer::Serialize, which turns the
+    // pointers of the metadata into offsets of the block IN PLACE, so that
+    // a dump taken afterwards dereferences an offset as a pointer and the
+    // process dies. What the dump answers is the metadata as it was read,
+    // which is what -ComoMetadataReader of a .so answers as well.
+    if (options.DoComoMetadataReader()) {
+        MetadataDumper dumper(component.get());
+        printf("%s", dumper.Dump("").string());
+    }
+
     // cdlc -gen
     if (options.DoGenerateCode()) {
         if (options.GetCodegenDirectory().IsEmpty()) {
@@ -254,12 +266,6 @@ int main(int argc, char** argv)
         generator.SetMode(Properties::Get().GetMode());
         generator.SetDirectory(options.GetCodegenDirectory());
         generator.Generate();
-    }
-
-    // cdlc -ComoMetadataReader
-    if (options.DoComoMetadataReader()) {
-        MetadataDumper dumper(component.get());
-        printf("%s", dumper.Dump("").string());
     }
 
     return 0;
