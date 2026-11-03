@@ -5874,6 +5874,39 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.201 可选的出参被当成必填：`AbstractMap::Remove` 与 `Hashtable` 的两个视图（B182，2026-11-03）
+
+顺着 B181（`AbstractCollection` 里丢掉「拿走被拒」的回答）往同一条线上摸，摸到的是另一种形状：
+**契约里写着可选的出参，实现里一进门就要它**。
+
+`IMap::Remove` 声明 `[out] IInterface** prevValue = nullptr`、`ICollection::Remove` 声明
+`[out] Boolean* changed = nullptr` —— 默认值就是「可以不问」。三处不这么看：
+
+- `AbstractMap::Remove` 一进门 `VALIDATE_NOT_NULL(prevValue)`，答 `E_POINTER_NULL_EXCEPTION`
+  （0x80000012，比 NPE 还低一层）。只想要「删掉」、不想要那个值的调用方被整个拒掉，**而且东西也没删**。
+  可这个文件里紧接着就有 `if (nullptr != prevValue)` 的分支，本来就是按可选写的（那句检查是死代码）。
+- `Hashtable::KeySet::Remove` 同形（`VALIDATE_NOT_NULL(contained)`），并且把
+  `mOwner->Remove(obj, &prevValue)` 的 ECode 丢掉、拿 `prevValue != nullptr` 当答案 —— 空键因此答
+  false，而 java 的 `Hashtable.keySet().remove(null)` 答 `NullPointerException`。
+- `Hashtable::EntrySet::Remove` 也是 `VALIDATE_NOT_NULL(changed)`，三个分支都无条件写 `*changed`。
+
+树里其余实现都是 `if (nullptr != prevValue)` / `if (nullptr != contained)`
+（`HashMap::Remove`、`HashMap::KeySet::Remove` 就是）—— 「自己人不一致」又一次是最快的线索。
+
+**真值机**（本机 JDK 17）：`EM.java` —— `Collections.emptyMap().remove("A")` 答 null 不抛、`clear` 通过、
+`put` 答 UOE；`HT.java` —— `keySet().remove(k)` 真、缺失的键 false、`null` 答 NPE；
+`entrySet().remove(null)` 答 **false 不抛**、`remove(entry)` 答 true、`remove("k")` 答 false。
+
+**判据**：`testCollections` 71 → **72 例**（`TestRemovingFromTheEmptyMapIsAnswered`）、
+`testHashtable` 36 → **37 例**（`WhatTakingAPairOutThroughAViewIsAnswered`，把上面六条 java 事实都钉住）。
+**改前对照**：Collections 那条红在 `Remove(key, nullptr)`（答 0x80000012、表没动）；Hashtable 那条
+**四处红**（旗子为空被拒、size 仍是 1、空键答的不是 NPE、成对删除同样被拒）。恢复后 72/72 与 37/37。
+
+**同批收掉**：`AbstractMap::Remove` 里 `it->Remove()` 的回答也接住了（与 B181 同族：一条不肯拿走的走法
+应当让整个 `remove` 失败，而不是答「删了」）。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3837 例零失败**。
+
 ### 6.200 `AbstractCollection` 的 `removeAll` / `retainAll`：丢掉「拿走」的回答（B181，2026-11-03）
 
 这一批没有再去挑一个窄类，而是从**共享基类**下手：`AbstractCollection` 撑着十几个集合与队列，

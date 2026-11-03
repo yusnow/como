@@ -203,7 +203,15 @@ ECode AbstractMap::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
-    VALIDATE_NOT_NULL(prevValue);
+    /**
+     * The value that was there is answered back through prevValue only when
+     * the caller asked for it: IMap::Remove declares it with a default of
+     * nullptr, and every other map in the tree guards it the same way. Asking
+     * for it up front refused a caller that only wanted the removal, and a
+     * removal is a removal whether or not anybody wants to read what it took
+     * out - java's empty map answers null for a key it does not hold, and
+     * never refuses the question.
+     */
 
     AutoPtr<IMapEntry> correctEntry;
     AutoPtr<ISet> entries;
@@ -238,7 +246,9 @@ ECode AbstractMap::Remove(
             correctEntry->GetValue(v);
             v.MoveTo(prevValue);
         }
-        it->Remove();
+        // A walk that will not take the entry out refuses the whole removal,
+        // as it does in Remove and Clear of AbstractCollection.
+        FAIL_RETURN(it->Remove());
     } else {
         if (nullptr != prevValue) {
             *prevValue = nullptr;

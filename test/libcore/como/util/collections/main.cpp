@@ -573,6 +573,31 @@ TEST(CollectionsTest, TestTheEmptySetTheEmptyListAndTheEmptyMapHoldNothing)
 }
 
 /**
+ * Removing from the empty map is answered, not refused: java's
+ * Collections.emptyMap() takes the key and answers null for it, the way any
+ * map answers for a key it does not hold. What is left behind is nothing.
+ *
+ * A caller that does not want the value passes nothing for it - the contract
+ * of IMap::Remove says so - and that is the caller this case is about: the
+ * answer it must get is the same one.
+ */
+TEST(CollectionsTest, TestRemovingFromTheEmptyMapIsAnswered)
+{
+    AutoPtr<IMap> emptyMap = Collections::GetEmptyMap();
+    ASSERT_NE(nullptr, emptyMap.Get());
+
+    AutoPtr<IInterface> prev;
+    EXPECT_EQ(NOERROR, emptyMap->Remove(BoxStr(String("A")), &prev));
+    EXPECT_EQ(nullptr, prev.Get());
+
+    EXPECT_EQ(NOERROR, emptyMap->Remove(BoxStr(String("A")), nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, emptyMap->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
+/**
  * A map of one pair is made of the pair it is given: it is asked for what is
  * under the key of the pair, and for nothing else.
  */

@@ -987,6 +987,60 @@ TEST(HashtableTest, AWalkThatHasTakenNothingOutCannotTakeOneOut)
             << "what was taken out once cannot be taken out again";
 }
 
+/**
+ * What taking a pair out through a view is answered: the flag that says
+ * whether there was one is optional - a caller that only wants it gone passes
+ * nothing for it - and a key that is not there at all is the table's
+ * NullPointerException, not a "no" of the view.
+ */
+TEST(HashtableTest, WhatTakingAPairOutThroughAViewIsAnswered)
+{
+    AutoPtr<IHashtable> table = NewHashtable();
+    ASSERT_NE(nullptr, table.Get());
+    EXPECT_EQ(NOERROR, table->Put(BoxInt(1), BoxInt(10)));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, table->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+
+    // A caller that wants no flag at all still gets the key taken out.
+    EXPECT_EQ(NOERROR, keys->Remove(BoxInt(1), nullptr));
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+
+    // A key that is not there at all: java's table refuses the question.
+    Boolean contained = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            keys->Remove(nullptr, &contained));
+
+    // The set of pairs takes one out the same way, and a thing that is not a
+    // pair is no pair of it (java answers false for it).
+    EXPECT_EQ(NOERROR, table->Put(BoxInt(1), BoxInt(10)));
+    AutoPtr<ISet> entries;
+    EXPECT_EQ(NOERROR, table->GetEntrySet(entries));
+    ASSERT_NE(nullptr, entries.Get());
+
+    AutoPtr<IIterator> it;
+    EXPECT_EQ(NOERROR, entries->GetIterator(it));
+    ASSERT_NE(nullptr, it.Get());
+    AutoPtr<IInterface> pair;
+    EXPECT_EQ(NOERROR, it->Next(pair));
+    ASSERT_NE(nullptr, pair.Get());
+
+    EXPECT_EQ(NOERROR, entries->Remove(BoxInt(1), nullptr))
+            << "a thing that is not a pair is no pair of it, and no refusal";
+
+    Integer still = -1;
+    EXPECT_EQ(NOERROR, table->GetSize(still));
+    EXPECT_EQ(1, still);
+
+    EXPECT_EQ(NOERROR, entries->Remove(pair, nullptr));
+    EXPECT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

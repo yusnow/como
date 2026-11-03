@@ -673,12 +673,19 @@ ECode Hashtable::KeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    VALIDATE_NOT_NULL(contained);
-
+    /**
+     * Two things of java's: whether there was one is only answered when it is
+     * asked for (the flag is optional in ICollection::Remove, the way
+     * HashMap::KeySet::Remove guards it), and what the table says of the key
+     * is said back - a key that is not there at all is a NullPointerException
+     * from the table, not a "no" of this view.
+     */
     AutoPtr<IInterface> prevValue;
-    mOwner->Remove(obj, &prevValue);
-    *contained = nullptr != prevValue;
+    FAIL_RETURN(mOwner->Remove(obj, &prevValue));
 
+    if (nullptr != contained) {
+        *contained = nullptr != prevValue;
+    }
     return NOERROR;
 }
 
@@ -740,10 +747,15 @@ ECode Hashtable::EntrySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* changed)
 {
-    VALIDATE_NOT_NULL(changed);
-
+    /**
+     * Whether there was such an entry is answered only when it is asked for:
+     * the flag is optional in ICollection::Remove, and a caller that only
+     * wants the pair gone passes nothing.
+     */
     if (nullptr == IMapEntry::Probe(obj)) {
-        *changed = false;
+        if (nullptr != changed) {
+            *changed = false;
+        }
         return NOERROR;
     }
 
@@ -765,11 +777,15 @@ ECode Hashtable::EntrySet::Remove(
 
             mOwner->mCount--;
             e = nullptr;
-            *changed = true;
+            if (nullptr != changed) {
+                *changed = true;
+            }
             return NOERROR;
         }
     }
-    *changed = false;
+    if (nullptr != changed) {
+        *changed = false;
+    }
     return NOERROR;
 }
 
