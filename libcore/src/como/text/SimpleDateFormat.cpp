@@ -1897,10 +1897,10 @@ Integer SimpleDateFormat::ParseWeekday(
             return index;
         }
     } else {
-        Array<Integer> styles(2);
-        styles[0] = ICalendar::LONG;
-        styles[1] = ICalendar::SHORT;
-        for (Integer i = 0; i < styles.GetLength(); i++) {
+        // The two styles are constants: they stand on the stack, and nothing is
+        // made that could fail to be made.
+        const Integer styles[2] = { ICalendar::LONG, ICalendar::SHORT };
+        for (Integer i = 0; i < 2; i++) {
             Integer style = styles[i];
             AutoPtr<IMap> map;
             mCalendar->GetDisplayNames(field, style, mLocale, map);

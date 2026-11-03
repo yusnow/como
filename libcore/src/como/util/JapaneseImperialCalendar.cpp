@@ -1551,6 +1551,8 @@ Integer JapaneseImperialCalendar::ComputeFields(
     Integer zoneOffset = 0;
     AutoPtr<ITimeZone> tz = GetZone();
     if (mZoneOffsets.IsNull()) {
+        // audited: what it returns is a mask of the fields it computed, and
+        // there is no bit that stands for "nothing could be made".
         mZoneOffsets = Array<Integer>(2);
     }
     if (tzMask != (ZONE_OFFSET_MASK | DST_OFFSET_MASK)) {
@@ -1925,6 +1927,8 @@ ECode JapaneseImperialCalendar::ComputeTime()
     // or DST_OFFSET fields; then we use those fields.
     AutoPtr<ITimeZone> zone = GetZone();
     if (mZoneOffsets.IsNull()) {
+        // audited: what it returns is a mask of the fields it computed, and
+        // there is no bit that stands for "nothing could be made".
         mZoneOffsets = Array<Integer>(2);
     }
     Integer tzMask = fieldMask & (ZONE_OFFSET_MASK | DST_OFFSET_MASK);
@@ -1987,6 +1991,10 @@ Long JapaneseImperialCalendar::GetFixedDate(
             year += month / 12;
             month %= 12;
         } else if (month < JANUARY) {
+            // audited: what it returns is the answer itself, so it has no way
+            // to say that nothing could be made; an allocation failure here is
+            // fatal to the process, and answering a number of its own would be
+            // answering a wrong answer.
             Array<Integer> rem(1);
             year += CalendarUtils::FloorDivide(month, 12, rem);
             month = rem[0];

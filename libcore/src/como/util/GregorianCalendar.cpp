@@ -2243,6 +2243,10 @@ Long GregorianCalendar::GetFixedDate(
             year += month / 12;
             month %= 12;
         } else if (month < JANUARY) {
+            // audited: what it returns is the answer itself, so it has no way
+            // to say that nothing could be made; an allocation failure here is
+            // fatal to the process, and answering a number of its own would be
+            // answering a wrong answer.
             Array<Integer> rem(1);
             year += CalendarUtils::FloorDivide(month, 12, rem);
             month = rem[0];

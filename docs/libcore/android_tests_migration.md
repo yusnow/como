@@ -5874,6 +5874,34 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.198 分配审计收尾：9 → 0（2026-11-02/03）
+
+§6.197 停在 9 处（数值返回）。这一批把最后 9 处处理完，**审计计数归零**——但「归零」的含义不是「都加了
+检查」，而是「**每一处要么查了、要么写明为什么不查**」。做法：给「写明」的站点加一段
+`// audited: …` 注释，**审计脚本跳过带这个标记的站点**，所以计数现在的意思是「**还没人看过的**」。
+
+**一处把分配彻底消掉（比加检查更好）**：`SimpleDateFormat::ParseWeekday` 里的 `Array<Integer> styles(2)`
+装的是**两个常量**。改成栈上数组 `const Integer styles[2] = { LONG, SHORT };` 之后**根本没有分配**，
+也就没有「造不出来」这回事。**这是这一批最干净的一处**。
+
+**一处返回的是数据不是错误码**：`JapaneseImperialCalendar::ComputeFields` 的 `Integer` 返回是**已算出的
+字段掩码**，没有哪一位表示「什么都没算出来」——所以它不能答 `E_OUT_OF_MEMORY_ERROR`（那会被当成掩码），
+就地写明。
+
+**七处没有失败通道**（`SecureRandom::Next`、`AttributedString::EnsureRunBreak` 的三块数组、两个
+`GetFixedDate` 的 `rem(1)`、`FDBigInteger::MultDiffMe` 的 `rd`）：它们的返回值**就是答案本身**（随机数、
+运行下标、日数、差）。**编一个数出来比崩更糟**——随机数编成 0 是安全漏洞，日数编成 -1 是一个合法日期。
+所以每一处都就地写了注释：*「what it returns is the answer itself, so it has no way to say that nothing
+could be made; an allocation failure here is fatal to the process, and answering a number of its own would
+be answering a wrong answer.」*
+
+**审计口径的这次改动本身值得记**：一个**永远归零**的审计是没用的审计；加一个「已审」标记、让脚本只报
+**没看过的**，计数才对得上事实。同理，之前那几处「为了让计数变小而随便答一个值」的做法是**假的收尾**。
+
+**一处抖动的记档**：这一批第一次跑全套时 `bug_hunting/zeromq/testBugHuntZeroMQ` 报了 10 passed / 2 failed；
+**单跑两次都是 11/11**，**重跑全套全绿**——是 ZeroMQ 用例的**时序抖动**，与本批改动无关。**记下来免得
+下次把抖动当回归**。
+
 ### 6.197 分配审计第三批：42 → 9（2026-11-02）
 
 §6.196 停在 42 处，理由是「返回类型不是 `ECode` 的要先定语义」。这一批把**能定的都定了**，做到 **9 处**：

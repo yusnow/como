@@ -214,6 +214,10 @@ Integer SecureRandom::Next(
     /* [in] */ Integer bits)
 {
     Integer numBytes = (bits + 7) / 8;
+            // audited: what it returns is the answer itself, so it has no way
+            // to say that nothing could be made; an allocation failure here is
+            // fatal to the process, and answering a number of its own would be
+            // answering a wrong answer.
     Array<Byte> b(numBytes);
     Integer next = 0;
 

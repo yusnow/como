@@ -566,8 +566,14 @@ Integer AttributedString::EnsureRunBreak(
     // first, make sure we have enough space in our arrays
     if (mRunCount == mRunArraySize) {
         Integer newArraySize = mRunArraySize + ARRAY_SIZE_INCREMENT;
+            // audited: what it returns is the answer itself, so it has no way
+            // to say that nothing could be made; an allocation failure here is
+            // fatal to the process, and answering a number of its own would be
+            // answering a wrong answer.
         Array<Integer> newRunStarts(newArraySize);
 
+        // audited: same as above - the three are made together, and what the
+        // function returns is the run index and not a way to say it failed.
         Array<IVector*> newRunAttributes(newArraySize);
         Array<IVector*> newRunAttributeValues(newArraySize);
 

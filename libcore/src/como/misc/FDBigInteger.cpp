@@ -1097,6 +1097,10 @@ Long FDBigInteger::MultDiffMe(
             }
         } else {
             deltaSize = -deltaSize;
+            // audited: what it returns is the answer itself, so it has no way
+            // to say that nothing could be made; an allocation failure here is
+            // fatal to the process, and answering a number of its own would be
+            // answering a wrong answer.
             Array<Integer> rd(mNWords + deltaSize);
             Integer sIndex = 0;
             Integer rIndex = 0;
