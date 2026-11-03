@@ -91,6 +91,22 @@ The answers themselves are preserved in the two test files, so nothing is lost e
 convenience of re-deriving them; rebuilding either probe means writing back the row list
 from the table it feeds.
 
+| `core/double/DEC.java` | twenty nasty decimal literals, answered as raw bits (subnormal boundaries, overflow, a huge mantissa, negative zero) | `test/libcore/como/core/double (differential rows)` | 20 | `docs/libcore/android_tests_migration.md` §6.205 |
+| `core/double/HEX.java` | hexadecimal literals whose exponent stands at the ends: underflow to zero, overflow to infinity, the smallest subnormal | `test/libcore/como/core/double (AHexadecimalLiteralWithAnExponentAtTheEnds)` | 10 | `docs/libcore/android_tests_migration.md` §6.204 |
+| `core/double/ZERO.java` | a significand of nothing with an exponent that is not: 0e1025, 0e2147483647, -0e999999 and friends | `test/libcore/como/core/double (AZeroSignificandIsZeroWhateverTheExponentSays)` | 9 | `docs/libcore/android_tests_migration.md` §6.205 |
+| `io/piped/PP.java` | the piped stream pairs unconnected, of a bad size, already joined, or closed out of order | `test/libcore/como/io/piped` | 79 | `docs/libcore/android_tests_migration.md` §(none yet) |
+| `io/randomaccessfile/RAF.java` | one scripted run over a RandomAccessFile: place, length, every primitive read back, skip, readFully, a second close | `test/libcore/como/io/randomaccessfile (WhatJavaAnswersOfARunOverAFileAtAPlace)` | 31 | `docs/libcore/android_tests_migration.md` §6.203 |
+| `io/randomaccessfile/RAF2.java` | the edges of a RandomAccessFile: windows that are not inside the array, a boolean from a byte of 2, writing past the end, a text too long for writeUTF | `test/libcore/como/io/randomaccessfile (WhatJavaAnswersOfTheEdgesOfAFileAtAPlace)` | 14 | `docs/libcore/android_tests_migration.md` §6.203 |
+| `util/arrays/RA.java` | removeAll, retainAll and remove on the fixed size list that Arrays.asList gives | `test/libcore/como/util/arrays` | 4 | `docs/libcore/android_tests_migration.md` §6.200 |
+| `util/arrays/RA2.java` | the same question over more shapes of list and collection | `test/libcore/como/util/arrays` | 10 | `docs/libcore/android_tests_migration.md` §6.200 |
+| `util/collections/EM.java` | what Collections.emptyMap() answers of remove, clear and put | `test/libcore/como/util/collections (TestRemovingFromTheEmptyMapIsAnswered)` | 5 | `docs/libcore/android_tests_migration.md` §6.201 |
+| `util/concurrent/CLQ66.java` | a ConcurrentLinkedQueue walked one single-threaded specification at a time | `(none yet)` | 52 | (none yet) |
+| `util/hashtable/HT.java` | removing through a Hashtable key and entry set: the flag that is not asked for, a key that is not there at all, a thing that is not a pair | `test/libcore/como/util/hashtable (WhatTakingAPairOutThroughAViewIsAnswered)` | 6 | `docs/libcore/android_tests_migration.md` §6.201 |
+
+The probes of the later batches mostly print one `tag|answer` line to a row instead of
+the `Q` rows described above; the comment at the top of each one says which shape it
+prints and which table holds its answers.
+
 ## Asking android's own code instead of the JDK
 
 Two of the classes under test are ports of `libcore/ojluni` sources rather than of the
