@@ -57,7 +57,19 @@
 #include "como.util.concurrent.locks.IReadWriteLock.h"
 #include "como.util.concurrent.locks.IStampedLock.h"
 #include "como.util.concurrent.CLinkedBlockingQueue.h"
+#include "como.util.concurrent.CSynchronousQueue.h"
+#include "como.util.concurrent.CLinkedTransferQueue.h"
+#include "como.util.concurrent.ITransferQueue.h"
+#include "como.util.concurrent.CArrayBlockingQueue.h"
+#include "como.util.concurrent.CLinkedBlockingDeque.h"
+#include "como.util.concurrent.IBlockingDeque.h"
+#include "como.util.concurrent.CCopyOnWriteArraySet.h"
+#include "como.util.concurrent.ICopyOnWriteArraySet.h"
 #include "como.util.concurrent.atomic.CLongAdder.h"
+#include "como.util.concurrent.atomic.CAtomicLongArray.h"
+#include "como.util.concurrent.atomic.IAtomicLongArray.h"
+#include "como.util.concurrent.atomic.CDoubleAdder.h"
+#include "como.util.concurrent.atomic.IDoubleAdder.h"
 #include "como.util.concurrent.locks.CReentrantLock.h"
 #include "como.util.concurrent.CSemaphore.h"
 #include "como.util.concurrent.CTimeUnit.h"
@@ -113,6 +125,23 @@ using como::core::Runnable;
 using como::core::Thread;
 using como::util::concurrent::atomic::CAtomicReference;
 using como::util::concurrent::CCopyOnWriteArrayList;
+using como::util::concurrent::CSynchronousQueue;
+using como::util::concurrent::CLinkedTransferQueue;
+using como::util::concurrent::CArrayBlockingQueue;
+using como::util::concurrent::CLinkedBlockingDeque;
+using como::util::concurrent::CCopyOnWriteArraySet;
+using como::util::concurrent::ITransferQueue;
+using como::util::concurrent::IID_ITransferQueue;
+using como::util::concurrent::IBlockingDeque;
+using como::util::concurrent::IID_IBlockingDeque;
+using como::util::concurrent::ICopyOnWriteArraySet;
+using como::util::concurrent::IID_ICopyOnWriteArraySet;
+using como::util::concurrent::atomic::CAtomicLongArray;
+using como::util::concurrent::atomic::CDoubleAdder;
+using como::util::concurrent::atomic::IID_IAtomicLongArray;
+using como::util::concurrent::atomic::IID_IDoubleAdder;
+using como::util::concurrent::atomic::IAtomicLongArray;
+using como::util::concurrent::atomic::IDoubleAdder;
 using como::util::concurrent::CCountDownLatch;
 using como::util::concurrent::CCyclicBarrier;
 using como::util::concurrent::CExchanger;
@@ -174,6 +203,7 @@ using como::util::concurrent::locks::CReentrantLock;
 using como::util::concurrent::locks::ILock;
 using como::util::concurrent::locks::IID_ILock;
 using como::util::IQueue;
+using como::util::IID_IQueue;
 
 //-------------------------------------------------------------------------
 // What the run is told
@@ -384,6 +414,15 @@ struct WhatWasFound
     std::atomic<Long> handedTwice;
     std::atomic<Long> sizeSaidOtherwise;
     std::atomic<Long> outOfOrder;
+    // The three rounds over the classes that had none of this before: what is
+    // handed from hand to hand without ever standing in a queue (B189 soak),
+    // what stands in the two bounded queues at both ends, and what the set of
+    // copies and the counters of many slots and cells are asked to hold.
+    std::atomic<Long> lostFromHandoffs;
+    std::atomic<Long> lostFromTransfers;
+    std::atomic<Long> lostFromDeques;
+    std::atomic<Long> setSizeSaidOtherwise;
+    std::atomic<Long> countersSaidOtherwise;
 
     WhatWasFound()
         : putInQueues(0)
@@ -410,6 +449,11 @@ struct WhatWasFound
         , handedTwice(0)
         , sizeSaidOtherwise(0)
         , outOfOrder(0)
+        , lostFromHandoffs(0)
+        , lostFromTransfers(0)
+        , lostFromDeques(0)
+        , setSizeSaidOtherwise(0)
+        , countersSaidOtherwise(0)
     {}
 };
 
@@ -1804,6 +1848,505 @@ static void RoundOverThePoolsAndTheirEnds(
 
 //-------------------------------------------------------------------------
 
+/**
+ * A round over the two queues that never stand still: the SynchronousQueue,
+ * where nothing is put without a hand to take it, and the
+ * LinkedTransferQueue, where a Transfer waits for the taker to come. What
+ * every hand passed to another has to be taken, and taken once: what was
+ * handed less what was taken is what was lost. Half of the games are fair
+ * and half are not, by the coin of the seed.
+ */
+static void RoundOverTheHandoffs(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in] */ Boolean fair,
+    /* [in, out] */ WhatWasFound& found)
+{
+    AutoPtr<ITimeUnit> millis;
+    if (FAILED(CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+            (IInterface**)&millis)) || nullptr == millis) {
+        found.callsRefused++;
+        return;
+    }
+
+    // The SynchronousQueue: what is put stands in no queue at all, it goes
+    // from the hand of one thread straight into the hand of another.
+    {
+        AutoPtr<IBlockingQueue> queue;
+        if (FAILED(CSynchronousQueue::New(fair, IID_IBlockingQueue,
+                (IInterface**)&queue)) || nullptr == queue) {
+            found.callsRefused++;
+            return;
+        }
+        const Integer PRODUCERS = threads;
+        const Integer CONSUMERS = threads;
+        const Long expected = (Long)PRODUCERS * number;
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < PRODUCERS; i++) {
+            const Boolean withATime = (i % 2) == 0;
+            all.push_back(StartedOne([&queue, number, millis, withATime] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(j, IID_IInteger, (IInterface**)&thing);
+                    if (withATime) {
+                        // Asked with a time, and asked again when nobody was
+                        // there to take it, so the thread never stands for
+                        // ever: a hand that is not there yet may still come.
+                        Integer tries = 0;
+                        while (tries < 200) {
+                            Boolean went = false;
+                            if (FAILED(queue->Offer(thing, 5, millis, &went))) {
+                                break;
+                            }
+                            if (went) {
+                                break;
+                            }
+                            tries++;
+                        }
+                    }
+                    else if (FAILED(queue->Put(thing))) {
+                        break;
+                    }
+                }
+            }));
+        }
+        for (Integer i = 0; i < CONSUMERS; i++) {
+            all.push_back(StartedOne([&queue, &taken, expected, millis] {
+                // Every ask is asked with a time, for the reason the run above
+                // knows: a hand that waits without a time stands in the queue
+                // for ever once the last thing has been taken, and a queue
+                // that is let go of while a hand stands in it is what ASan
+                // would call a use after free. The take-that-never-returns is
+                // the taker's own doing, not the queue's.
+                // The taker asks until everything is taken or until the
+                // wall clock says to stop - a stop that stands before the
+                // Join after the round, so a taker is never left standing in
+                // a queue that is about to be let go of.
+                Integer idle = 0;
+                std::chrono::steady_clock::time_point giveUpAt =
+                        std::chrono::steady_clock::now()
+                        + std::chrono::seconds(15);
+                while (taken.load() < expected
+                        && std::chrono::steady_clock::now() < giveUpAt) {
+                    AutoPtr<IInterface> head;
+                    ECode ec = queue->Poll(2, millis, head);
+                    if (FAILED(ec)) {
+                        break;
+                    }
+                    if (nullptr == head.Get()) {
+                        idle++;
+                        continue;
+                    }
+                    idle = 0;
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        found.putInQueues += expected;
+        found.lostFromHandoffs += (expected - taken.load());
+    }
+
+    // The LinkedTransferQueue: a Transfer waits for the taker to come, which
+    // is the handover the queue exists for, and what waited has to be taken
+    // by exactly one taker.
+    {
+        AutoPtr<ITransferQueue> queue;
+        if (FAILED(CLinkedTransferQueue::New(
+                IID_ITransferQueue, (IInterface**)&queue)) || nullptr == queue) {
+            found.callsRefused++;
+            return;
+        }
+        AutoPtr<IQueue> asQueue = IQueue::Probe(queue.Get());
+        AutoPtr<IBlockingQueue> asBlockingQueue = IBlockingQueue::Probe(queue.Get());
+        const Integer GIVERS = threads;
+        const Integer TAKERS = threads;
+        const Long expected = (Long)GIVERS * number;
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < GIVERS; i++) {
+            const Boolean withATime = (i % 2) == 1;
+            all.push_back(StartedOne([&queue, asQueue, number, millis, withATime] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(j, IID_IInteger, (IInterface**)&thing);
+                    if (withATime) {
+                        Boolean went = false;
+                        if (FAILED(queue->TryTransfer(thing, 50, millis, &went))) {
+                            break;
+                        }
+                        if (!went) {
+                            // Nobody came: the thing stays in the queue and
+                            // is taken off it later, which is not a loss.
+                            asQueue->Offer(thing, nullptr);
+                        }
+                    }
+                    else if (FAILED(queue->Transfer(thing))) {
+                        break;
+                    }
+                }
+            }));
+        }
+        for (Integer i = 0; i < TAKERS; i++) {
+            all.push_back(StartedOne([&asBlockingQueue, &taken, expected, millis] {
+                // The taker asks until everything is taken or until the
+                // wall clock says to stop - a stop that stands before the
+                // Join after the round, so a taker is never left standing in
+                // a queue that is about to be let go of.
+                Integer idle = 0;
+                std::chrono::steady_clock::time_point giveUpAt =
+                        std::chrono::steady_clock::now()
+                        + std::chrono::seconds(15);
+                while (taken.load() < expected
+                        && std::chrono::steady_clock::now() < giveUpAt) {
+                    AutoPtr<IInterface> head;
+                    ECode ec = asBlockingQueue->Poll(2, millis, head);
+                    if (FAILED(ec)) {
+                        break;
+                    }
+                    if (nullptr == head.Get()) {
+                        idle++;
+                        continue;
+                    }
+                    idle = 0;
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        found.putInQueues += expected;
+        found.lostFromTransfers += (expected - taken.load());
+    }
+}
+
+/**
+ * A round over the two bounded queues: the ArrayBlockingQueue, which stands
+ * on an array of a fixed size, and the LinkedBlockingDeque, whose two ends
+ * are both doors. What goes in comes out, the room between never loses
+ * anything, and the deque stands empty when every hand is done.
+ */
+static void RoundOverTheBoundedDeques(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    AutoPtr<ITimeUnit> millis;
+    if (FAILED(CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit,
+            (IInterface**)&millis)) || nullptr == millis) {
+        found.callsRefused++;
+        return;
+    }
+
+    // The ArrayBlockingQueue: more is handed in than the room holds at once,
+    // so the producers stand waiting for room and the consumers for things,
+    // which is the crowd the fixed room is made for.
+    {
+        AutoPtr<IQueue> queue;
+        if (FAILED(CArrayBlockingQueue::New(
+                8, IID_IQueue, (IInterface**)&queue)) || nullptr == queue) {
+            found.callsRefused++;
+            return;
+        }
+        AutoPtr<IBlockingQueue> asBlocking = IBlockingQueue::Probe(queue.Get());
+        const Integer PRODUCERS = threads;
+        const Integer CONSUMERS = threads;
+        const Long expected = (Long)PRODUCERS * number;
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < PRODUCERS; i++) {
+            all.push_back(StartedOne([&asBlocking, number, millis] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(j, IID_IInteger, (IInterface**)&thing);
+                    // A wait for room, so the thread never stands for ever
+                    // even if the other side were gone; it is asked again.
+                    Integer tries = 0;
+                    while (tries < 4000) {
+                        Boolean went = false;
+                        if (FAILED(asBlocking->Offer(thing, 5, millis, &went))) {
+                            return;
+                        }
+                        if (went) {
+                            break;
+                        }
+                        tries++;
+                    }
+                }
+            }));
+        }
+        for (Integer i = 0; i < CONSUMERS; i++) {
+            all.push_back(StartedOne([&asBlocking, &taken, expected, millis] {
+                // The taker asks until everything is taken or until the
+                // wall clock says to stop - a stop that stands before the
+                // Join after the round, so a taker is never left standing in
+                // a queue that is about to be let go of.
+                Integer idle = 0;
+                std::chrono::steady_clock::time_point giveUpAt =
+                        std::chrono::steady_clock::now()
+                        + std::chrono::seconds(15);
+                while (taken.load() < expected
+                        && std::chrono::steady_clock::now() < giveUpAt) {
+                    AutoPtr<IInterface> head;
+                    ECode ec = asBlocking->Poll(2, millis, head);
+                    if (FAILED(ec)) {
+                        break;
+                    }
+                    if (nullptr == head.Get()) {
+                        idle++;
+                        continue;
+                    }
+                    idle = 0;
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        found.putInQueues += expected;
+        found.lostFromDeques += (expected - taken.load());
+    }
+
+    // The LinkedBlockingDeque: producers come in at both ends, consumers take
+    // from both ends, and what comes out of the two ends together is exactly
+    // what went in at the two ends together.
+    {
+        AutoPtr<IBlockingDeque> deque;
+        if (FAILED(CLinkedBlockingDeque::New(
+                IID_IBlockingDeque, (IInterface**)&deque)) || nullptr == deque) {
+            found.callsRefused++;
+            return;
+        }
+        const Integer PRODUCERS = threads;
+        const Integer CONSUMERS = threads;
+        const Long expected = (Long)PRODUCERS * number;
+        std::atomic<Long> taken(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < PRODUCERS; i++) {
+            const Boolean atTheHead = (i % 2) == 0;
+            all.push_back(StartedOne([&deque, number, atTheHead] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(j, IID_IInteger, (IInterface**)&thing);
+                    ECode ec = atTheHead
+                            ? deque->PutFirst(thing)
+                            : deque->PutLast(thing);
+                    if (FAILED(ec)) {
+                        return;
+                    }
+                }
+            }));
+        }
+        for (Integer i = 0; i < CONSUMERS; i++) {
+            const Boolean atTheHead = (i % 2) == 1;
+            all.push_back(StartedOne([&deque, &taken, expected, millis, atTheHead] {
+                // The taker asks until everything is taken or until the
+                // wall clock says to stop - a stop that stands before the
+                // Join after the round, so a taker is never left standing in
+                // a queue that is about to be let go of.
+                Integer idle = 0;
+                std::chrono::steady_clock::time_point giveUpAt =
+                        std::chrono::steady_clock::now()
+                        + std::chrono::seconds(15);
+                while (taken.load() < expected
+                        && std::chrono::steady_clock::now() < giveUpAt) {
+                    AutoPtr<IInterface> head;
+                    ECode ec = atTheHead
+                            ? deque->PollFirst(2, millis, head)
+                            : deque->PollLast(2, millis, head);
+                    if (FAILED(ec)) {
+                        break;
+                    }
+                    if (nullptr == head.Get()) {
+                        idle++;
+                        continue;
+                    }
+                    idle = 0;
+                    taken++;
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        Integer size = -1;
+        if (FAILED(ICollection::Probe(deque.Get())->GetSize(size)) || 0 != size) {
+            found.sizeSaidOtherwise++;
+        }
+        found.putInQueues += expected;
+        found.lostFromDeques += (expected - taken.load());
+    }
+}
+
+/**
+ * A round over the set of copies and the counters of many slots and cells:
+ * the CopyOnWriteArraySet, whose every change stands on a copy of the whole
+ * thing, the AtomicLongArray, whose cells are changed by many hands at once,
+ * and the DoubleAdder, whose sum is carried in pieces by many hands. What
+ * each of them says at the end has to be what went into it.
+ */
+static void RoundOverTheSetsAndTheCounters(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer number,
+    /* [in, out] */ WhatWasFound& found)
+{
+    // The CopyOnWriteArraySet: every thread brings things of its own, the
+    // same thing brought twice lands once, and the set stands at exactly the
+    // count of the different things it was brought.
+    {
+        AutoPtr<ICopyOnWriteArraySet> set;
+        if (FAILED(CCopyOnWriteArraySet::New(
+                IID_ICopyOnWriteArraySet, (IInterface**)&set)) || nullptr == set) {
+            found.callsRefused++;
+            return;
+        }
+        // The set is asked about its size on its own face: the interface does
+        // not stand on ICollection, so there is no other face to ask.
+        // What stands in the set at the most is what was brought once: each
+        // thread brings number things of its own, every one of them twice
+        // (j/2 pairs), so the different things are threads * (number + 1) / 2
+        // - j runs over number things and j/2 reaches (number - 1) / 2, which
+        // is (number + 1) / 2 different values when number is odd.
+        const Long expected = (Long)threads * ((number + 1) / 2);
+        std::atomic<Long> refused(0);
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&set, &refused, i, number] {
+                for (Integer j = 0; j < number; j++) {
+                    AutoPtr<IInterface> thing;
+                    // Each thread brings its own numbers, and every thread
+                    // brings one number another thread brings as well, so
+                    // the copies are changed while others read them.
+                    CInteger::New(i * number + j / 2, IID_IInteger,
+                            (IInterface**)&thing);
+                    Boolean went = false;
+                    if (FAILED(set->Add(thing, &went))) {
+                        refused++;
+                    }
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        Integer size = -1;
+        if (FAILED(set->GetSize(size)) || size != expected) {
+            found.setSizeSaidOtherwise++;
+        }
+
+        // Everything each thread brought is taken out again, by many hands at
+        // once: what a thread brought it brought twice, so the first take of
+        // a thing takes it and the second takes nothing - and the set stands
+        // at nothing when every hand is done.
+        std::atomic<Long> takenOut(0);
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&set, &takenOut, i, number] {
+                for (Integer j = 0; j < number / 2; j++) {
+                    AutoPtr<IInterface> thing;
+                    CInteger::New(i * number + j, IID_IInteger,
+                            (IInterface**)&thing);
+                    Boolean went = false;
+                    if (FAILED(set->Remove(thing, &went))) {
+                        continue;
+                    }
+                    if (went) {
+                        takenOut++;
+                    }
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        if (FAILED(set->GetSize(size))) {
+            found.setSizeSaidOtherwise++;
+        }
+        else if (size != expected - takenOut.load()) {
+            found.setSizeSaidOtherwise++;
+        }
+        found.putInQueues += expected;
+        found.lostFromHandoffs += refused.load();
+    }
+
+    // The AtomicLongArray: every hand adds to every cell, and the cells
+    // together stand at exactly what was added, not one less.
+    {
+        AutoPtr<IAtomicLongArray> cells;
+        if (FAILED(CAtomicLongArray::New(
+                4, IID_IAtomicLongArray, (IInterface**)&cells))
+                || nullptr == cells) {
+            found.callsRefused++;
+            return;
+        }
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&cells, number] {
+                for (Integer j = 0; j < number; j++) {
+                    Long value = 0;
+                    if (FAILED(cells->AddAndGet(j % 4, 1, value))) {
+                        return;
+                    }
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        Long total = 0;
+        for (Integer c = 0; c < 4; c++) {
+            Long value = 0;
+            if (FAILED(cells->Get(c, value))) {
+                found.callsRefused++;
+                return;
+            }
+            total += value;
+        }
+        if (total != (Long)threads * number) {
+            found.countersSaidOtherwise++;
+        }
+        found.addedToTotals += (Long)threads * number;
+    }
+
+    // The DoubleAdder: the sum is carried in pieces, and the pieces together
+    // stand at what was added to them.
+    {
+        AutoPtr<IDoubleAdder> adder;
+        if (FAILED(CDoubleAdder::New(
+                IID_IDoubleAdder, (IInterface**)&adder)) || nullptr == adder) {
+            found.callsRefused++;
+            return;
+        }
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer i = 0; i < threads; i++) {
+            all.push_back(StartedOne([&adder, number] {
+                for (Integer j = 0; j < number; j++) {
+                    adder->Add(1.0);
+                }
+            }));
+        }
+        for (AutoPtr<Thread>& one : all) {
+            WaitForOne(one);
+        }
+        Double sum = 0.0;
+        if (FAILED(adder->Sum(sum)) || sum != (Double)((Long)threads * number)) {
+            found.countersSaidOtherwise++;
+        }
+        found.addedToTotals += (Long)threads * number;
+    }
+}
+
+//-------------------------------------------------------------------------
+
 ECode Main(Array<String>& args)
 {
     // What this program is asked is asked of a plain main, so it is taken out
@@ -1851,6 +2394,10 @@ ECode Main(Array<String>& args)
         RoundOverTheMaps(asked.threads, number, found);
         RoundOverTheWaysInAndDown(asked.threads, number, found);
         RoundOverThePoolsAndTheirEnds(asked.threads, number / 4 + 1, found);
+        RoundOverTheHandoffs(asked.threads, number / 4 + 1,
+                (chance() % 2) == 0, found);
+        RoundOverTheBoundedDeques(asked.threads, number / 2 + 1, found);
+        RoundOverTheSetsAndTheCounters(asked.threads, number / 2 + 1, found);
         found.rounds++;
 
         std::chrono::steady_clock::time_point now =
@@ -1881,6 +2428,14 @@ ECode Main(Array<String>& args)
                     found.lostExchanger.load(), found.lostFromChains.load(),
                     found.handedTwice.load(), found.sizeSaidOtherwise.load(),
                     found.outOfOrder.load());
+            fprintf(stderr,
+                    "    new: handoffs (lost %lld)  transfers (lost %lld)"
+                    "  deques (lost %lld)  set size said otherwise %lld"
+                    "  counters said otherwise %lld\n",
+                    found.lostFromHandoffs.load(),
+                    found.lostFromTransfers.load(), found.lostFromDeques.load(),
+                    found.setSizeSaidOtherwise.load(),
+                    found.countersSaidOtherwise.load());
             fflush(stderr);
             nextSay = now + std::chrono::seconds(10);
         }
@@ -1893,6 +2448,10 @@ ECode Main(Array<String>& args)
             + found.bodiesNotRun.load()
             + found.lostFromChains.load() + found.handedTwice.load()
             + found.sizeSaidOtherwise.load() + found.outOfOrder.load()
+            + found.lostFromHandoffs.load() + found.lostFromTransfers.load()
+            + found.lostFromDeques.load()
+            + found.setSizeSaidOtherwise.load()
+            + found.countersSaidOtherwise.load()
             + found.callsRefused.load();
 
     fprintf(stderr, "\ncomoConcurrentSoak: over\n");
@@ -1920,6 +2479,13 @@ ECode Main(Array<String>& args)
             " count said otherwise %lld, out of order %lld\n",
             found.lostFromChains.load(), found.handedTwice.load(),
             found.sizeSaidOtherwise.load(), found.outOfOrder.load());
+    fprintf(stderr, "  lost from handoffs %lld, lost from transfers %lld,"
+            " lost from the bounded deques %lld, set size said otherwise %lld,"
+            " counters said otherwise %lld\n",
+            found.lostFromHandoffs.load(), found.lostFromTransfers.load(),
+            found.lostFromDeques.load(),
+            found.setSizeSaidOtherwise.load(),
+            found.countersSaidOtherwise.load());
     fprintf(stderr, "  threads left running %lld\n", gThreadsLeftRunning.load());
     fprintf(stderr, "  %s\n", 0 == broken ? "nothing was lost"
             : "something came back other than it had to");

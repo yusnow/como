@@ -54,10 +54,12 @@
 #include <comotypes.h>
 #include <test/gtest.h>
 
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
+#include <vector>
 #include <string>
 
 using namespace como;
@@ -1862,4 +1864,151 @@ TEST(CLinkedTransferQueueTest, AThreadHandingOneOverIsNoWaitingConsumer)
     ASSERT_EQ(NOERROR, giver->Join(10000));
     EXPECT_EQ(NOERROR, sOutcome) << "it was handed over, so there was no error";
     EXPECT_TRUE(sBack) << "its call came back";
+}
+
+//---- B190: a name that stayed in the list of those who wait -------------
+//
+// A taker that asks with a time stands its name in the list of those who
+// wait. When it then took a thing out of the queue, its name stayed behind
+// in that list, though the thread was gone: a hand that came later gave its
+// thing to the name, answered Transfer with success, and the thing stood in
+// nobody's keeping. And a thing that a hand had already put in the keeping
+// of a taker was lost the other way round, when the taker woke and took a
+// thing out of the queue instead of the one it had been given. Each of the
+// two halves of this is asked for here, both at once, by many hands.
+
+namespace {
+
+constexpr Integer B190_GIVERS = 6;
+constexpr Integer B190_TAKERS = 6;
+constexpr Integer B190_EACH = 30;
+constexpr Integer B190_ROUNDS = 3;
+
+std::atomic<Long> sProduced190(0);
+std::atomic<Long> sTaken190(0);
+std::atomic<Long> sFailed190(0);
+
+AutoPtr<ITransferQueue> sQueue190;
+AutoPtr<IQueue> sFall190;
+AutoPtr<ITimeUnit> sMillis190;
+
+class Giver190
+    : public Thread
+{
+public:
+    Giver190(
+        /* [in] */ Integer which)
+        : mWhich(which) {}
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < B190_EACH; i++) {
+            char text[32];
+            snprintf(text, sizeof(text), "g%d-%d", (int)mWhich, (int)i);
+            AutoPtr<IInterface> thing = Box(text);
+            ECode ec;
+            if ((mWhich % 2) == 0) {
+                // The wait of a Transfer ends only when a taker has the thing.
+                ec = sQueue190->Transfer(thing);
+            }
+            else {
+                Boolean went = false;
+                ec = sQueue190->TryTransfer(thing, 50, sMillis190, &went);
+                if (SUCCEEDED(ec) && !went) {
+                    // Nobody came: the thing stands in the queue, where a
+                    // taker asks for it later.
+                    ec = sFall190->Offer(thing, nullptr);
+                }
+            }
+            if (FAILED(ec)) {
+                sFailed190++;
+                return ec;
+            }
+            sProduced190++;
+        }
+        return NOERROR;
+    }
+
+private:
+    Integer mWhich;
+};
+
+class Poller190
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        AutoPtr<IBlockingQueue> waits = IBlockingQueue::Probe(sQueue190);
+        std::chrono::steady_clock::time_point giveUpAt =
+                std::chrono::steady_clock::now()
+                + std::chrono::seconds(20);
+        while (sTaken190.load() < (Long)B190_GIVERS * B190_EACH
+                && std::chrono::steady_clock::now() < giveUpAt) {
+            AutoPtr<IInterface> got;
+            ECode ec = waits->Poll(2, sMillis190, got);
+            if (FAILED(ec)) {
+                sFailed190++;
+                return ec;
+            }
+            if (nullptr == got.Get()) {
+                continue;
+            }
+            sTaken190++;
+        }
+        return NOERROR;
+    }
+};
+
+}  // namespace
+
+TEST(CLinkedTransferQueueTest, AThingHandedStraightOverIsNotLostWhenTheQueueIsAlsoRead)
+{
+    // Three rounds over fresh queues: one round asked for the loss and did
+    // not always come upon it, for the stack the gone taker left its name on
+    // is sometimes taken up by a taker that stands there still, and what is
+    // handed to the name lands in its keeping after all.
+    for (Integer round = 0; round < B190_ROUNDS; round++) {
+    AutoPtr<ITransferQueue> queue;
+    ASSERT_EQ(NOERROR, CLinkedTransferQueue::New(
+            IID_ITransferQueue, (IInterface**)&queue));
+    ASSERT_TRUE(nullptr != queue.Get());
+
+    sQueue190 = queue;
+    sFall190 = IQueue::Probe(queue);
+    sMillis190 = NewMilliseconds();
+    ASSERT_TRUE(nullptr != sFall190.Get());
+    ASSERT_TRUE(nullptr != sMillis190.Get());
+    sProduced190 = 0;
+    sTaken190 = 0;
+    sFailed190 = 0;
+
+    std::vector<AutoPtr<Thread>> all;
+    for (Integer t = 0; t < B190_GIVERS; t++) {
+        AutoPtr<Giver190> one = new Giver190(t);
+        ASSERT_EQ(NOERROR, one->Constructor());
+        all.push_back(one);
+    }
+    for (Integer t = 0; t < B190_TAKERS; t++) {
+        AutoPtr<Poller190> one = new Poller190();
+        ASSERT_EQ(NOERROR, one->Constructor());
+        all.push_back(one);
+    }
+    for (AutoPtr<Thread>& one : all) {
+        ASSERT_EQ(NOERROR, one->Start());
+    }
+    for (AutoPtr<Thread>& one : all) {
+        ASSERT_EQ(NOERROR, one->Join(60000));
+    }
+
+    EXPECT_EQ(0L, sFailed190.load());
+    EXPECT_EQ((Long)B190_GIVERS * B190_EACH, sProduced190.load())
+            << "every ask of a giver went through";
+    EXPECT_EQ(sProduced190.load(), sTaken190.load())
+            << "what the hands handed over is what the takers took";
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue)->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing stands in the queue at the end";
+    }
 }

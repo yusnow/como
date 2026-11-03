@@ -1724,3 +1724,119 @@ TEST(SynchronousQueueTest, APollThatComesToAThreadHandingOverIsAnsweredAtOnce)
     ASSERT_EQ(NOERROR, putter->Join(10000));
     EXPECT_EQ(NOERROR, putter->mAnswered);
 }
+
+//---- B191: a hand that met its taker at the deadline was still a hand ----
+//
+// A taker that asks with a time and a hand that comes to meet it in the very
+// moment the taker's time runs out: the hand wrote its thing into the taker's
+// keeping and went away answered, and the taker came back from its wait,
+// read that its time had run out, and returned without looking at what it
+// had been handed. The thing stood in nobody's keeping. Many small rounds of
+// hands and takers, each asked to have come out even.
+
+namespace {
+
+constexpr Integer B191_ROUNDS = 40;
+constexpr Integer B191_SIDES = 3;
+constexpr Integer B191_EACH = 10;
+
+std::atomic<Long> sProduced191(0);
+std::atomic<Long> sTaken191(0);
+std::atomic<Long> sFailed191(0);
+
+AutoPtr<IBlockingQueue> sQueue191;
+AutoPtr<ITimeUnit> sMillis191;
+
+class Hand191
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        for (Integer i = 0; i < B191_EACH; i++) {
+            AutoPtr<IInterface> thing = NewIntegerObject(i);
+            ECode ec;
+            if ((i % 2) == 0) {
+                ec = sQueue191->Put(thing);
+            }
+            else {
+                Boolean went = false;
+                ec = sQueue191->Offer(thing, 100, sMillis191, &went);
+                if (SUCCEEDED(ec) && !went) {
+                    // Nobody came within the stretch: asked again, for the
+                    // hand has nowhere else to put what it brought.
+                    ec = sQueue191->Put(thing);
+                }
+            }
+            if (FAILED(ec)) {
+                sFailed191++;
+                return ec;
+            }
+            sProduced191++;
+        }
+        return NOERROR;
+    }
+};
+
+class Taker191
+    : public Thread
+{
+public:
+    ECode Run() override
+    {
+        const Long expected = (Long)B191_SIDES * B191_EACH;
+        while (sTaken191.load() < expected) {
+            AutoPtr<IInterface> head;
+            ECode ec = sQueue191->Poll(2, sMillis191, head);
+            if (FAILED(ec)) {
+                sFailed191++;
+                return ec;
+            }
+            if (nullptr == head.Get()) {
+                continue;
+            }
+            sTaken191++;
+        }
+        return NOERROR;
+    }
+};
+
+}  // namespace
+
+TEST(SynchronousQueueTest, AHandThatMetItsTakerAtTheDeadlineWasStillAHand)
+{
+    sMillis191 = Millis();
+    ASSERT_TRUE(nullptr != sMillis191.Get());
+
+    for (Integer round = 0; round < B191_ROUNDS; round++) {
+        sQueue191 = NewQueue((round % 2) == 0);
+        ASSERT_TRUE(nullptr != sQueue191.Get());
+        sProduced191 = 0;
+        sTaken191 = 0;
+        sFailed191 = 0;
+
+        std::vector<AutoPtr<Thread>> all;
+        for (Integer t = 0; t < B191_SIDES; t++) {
+            AutoPtr<Hand191> one = new Hand191();
+            ASSERT_EQ(NOERROR, one->Constructor());
+            all.push_back(one);
+        }
+        for (Integer t = 0; t < B191_SIDES; t++) {
+            AutoPtr<Taker191> one = new Taker191();
+            ASSERT_EQ(NOERROR, one->Constructor());
+            all.push_back(one);
+        }
+        for (AutoPtr<Thread>& one : all) {
+            ASSERT_EQ(NOERROR, one->Start());
+        }
+        for (AutoPtr<Thread>& one : all) {
+            ASSERT_EQ(NOERROR, one->Join(30000));
+        }
+
+        EXPECT_EQ(0L, sFailed191.load()) << "round " << round;
+        EXPECT_EQ((Long)B191_SIDES * B191_EACH, sProduced191.load())
+                << "round " << round << ": every hand went through";
+        EXPECT_EQ(sProduced191.load(), sTaken191.load())
+                << "round " << round << ": what the hands gave, the takers took";
+    }
+}

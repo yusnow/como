@@ -553,7 +553,26 @@ ECode LinkedTransferQueue::TakeOut(
     Waiter mine;
     Boolean waiting = false;
     while (true) {
+        if (mine.mMet) {
+            // Handed straight over by a thread that came and met this one.
+            // This has to be asked before the queue is looked at: the thing
+            // handed straight over stands in no queue, and a taker that took
+            // one thing out of the queue while a hand had already put another
+            // one in this waiter's keeping would take the one and lose the
+            // other - the hand would have gone with its Transfer answered
+            // and the thing handed to nobody (B190).
+            head = std::move(mine.mBrought);
+            taken = true;
+            return NOERROR;
+        }
         if (!mElements.empty()) {
+            // The wait of this thread is over, but its name may still stand
+            // in the list of those who wait: a hand that came later would
+            // give its thing to a name of a thread that has gone, and the
+            // thing would be handed to nobody.
+            if (waiting) {
+                StopWaiting(mine);
+            }
             Entry entry = std::move(mElements.front());
             mElements.pop_front();
             if (nullptr != entry.mHanding) {
@@ -563,12 +582,6 @@ ECode LinkedTransferQueue::TakeOut(
                 mMightChange.notify_all();
             }
             head = std::move(entry.mElement);
-            taken = true;
-            return NOERROR;
-        }
-        if (mine.mMet) {
-            // Handed straight over by a thread that came and met this one.
-            head = std::move(mine.mBrought);
             taken = true;
             return NOERROR;
         }

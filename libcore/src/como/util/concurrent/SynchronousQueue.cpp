@@ -145,6 +145,14 @@ ECode SynchronousQueue::Meet(
 
     while (!mine.mMet) {
         if (interruptible && Thread::Interrupted()) {
+            // The hand of the other side may have met this one while the
+            // interrupt stood waiting to be seen: what was handed over is
+            // what comes out of here, and the interrupt is left unheard of,
+            // which is what java answers - a thing that was matched was
+            // matched, whatever came for the thread beside it (B191).
+            if (mine.mMet) {
+                break;
+            }
             // Nothing is handed over: this thread is taken out of the queue of
             // waiters, and the next two threads are none the wiser.
             for (size_t i = 0; i < mWaiting.size(); i++) {
@@ -175,6 +183,13 @@ ECode SynchronousQueue::Meet(
                 // A slice ending is not the wait ending: only the deadline is.
                 if (!timed || until < deadline) {
                     continue;
+                }
+                // The deadline fell while this thread stood waiting for the
+                // lock back, and the hand of the other side met it in that
+                // gap: what was handed over is read out first, and only a
+                // wait that nobody met ends unmet (B191).
+                if (mine.mMet) {
+                    break;
                 }
                 for (size_t i = 0; i < mWaiting.size(); i++) {
                     if (mWaiting[i] == &mine) {
