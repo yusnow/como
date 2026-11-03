@@ -4023,6 +4023,11 @@ ECode Collections::ReverseComparator2::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& isEqual)
 {
+    // java/lang/Object.java:162: equals(null) is false, not a crash.
+    if (nullptr == obj) {
+        isEqual = false;
+        return NOERROR;
+    }
     if (nullptr == obj->Probe(IID_ReverseComparator2)) {
         isEqual = false;
         return NOERROR;

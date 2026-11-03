@@ -565,6 +565,11 @@ ECode BigDecimal::Add(
     /* [in] */ IBigDecimal* augend,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    // java/math/BigDecimal.java:519 reads augend first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == augend) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* augendObj = From(augend);
     Integer diffScale = mScale - augendObj->mScale;
     // Fast return when some operand is zero
@@ -605,6 +610,11 @@ ECode BigDecimal::AddAndMult10(
     /* [in] */ Integer diffScale,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    // java/math/BigDecimal.java:566 reads both operands first thing, so a null
+    // is a NullPointerException and not a crash.
+    if (nullptr == thisValue || nullptr == augend) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
         Math::Max(thisValue->mBitLength,
                   augend->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale]) +
@@ -614,11 +624,19 @@ ECode BigDecimal::AddAndMult10(
             thisValue->mSmallValue + augend->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale],
             thisValue->mScale, result);
     } else {
+        // The unscaled values are asked of the operands: they are made on
+        // demand, and a demand that could not be met is not a pointer to
+        // follow.
+        AutoPtr<IBigInteger> augendUnscaled = augend->GetUnscaledValue();
+        AutoPtr<IBigInteger> thisUnscaled = thisValue->GetUnscaledValue();
+        if (nullptr == augendUnscaled || nullptr == thisUnscaled) {
+            return E_OUT_OF_MEMORY_ERROR;
+        }
         AutoPtr<BigInt> b =
             CBigInteger::From(Multiplication::MultiplyByTenPow(
-                                  CBigInteger::From(augend->GetUnscaledValue()), diffScale))
+                                  CBigInteger::From(augendUnscaled), diffScale))
                 ->GetBigInt();
-        b->Add(CBigInteger::From(thisValue->GetUnscaledValue())->GetBigInt());
+        b->Add(CBigInteger::From(thisUnscaled)->GetBigInt());
         AutoPtr<IBigInteger> bi;
         FAIL_RETURN(CBigInteger::New(b, IID_IBigInteger, (IInterface**)&bi));
         result = nullptr;
@@ -631,6 +649,11 @@ ECode BigDecimal::Add(
     /* [in] */ IMathContext* mc,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
+    // java/math/BigDecimal.java:555 reads augend and mc first thing, so a null
+    // is a NullPointerException and not a crash.
+    if (nullptr == augend || nullptr == mc) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     BigDecimal* augendObj = From(augend);
 
     AutoPtr<BigDecimal> larger;

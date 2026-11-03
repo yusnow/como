@@ -67,6 +67,12 @@ ECode TreeSet::Constructor(
 ECode TreeSet::Constructor(
     /* [in] */ ISortedSet* s)
 {
+    // java/util/TreeSet.java:229 reads s first thing, so a null is a
+    // NullPointerException and not a crash. A null collection still comes
+    // round to AddAll, which refuses it the same way.
+    if (nullptr == s) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     AutoPtr<IComparator> comparator;
     s->Comparator(comparator);
     FAIL_RETURN(Constructor(comparator));

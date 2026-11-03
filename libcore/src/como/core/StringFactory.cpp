@@ -42,6 +42,11 @@ ECode StringFactory::NewStringFromBytes(
 {
     VALIDATE_NOT_NULL(str);
 
+    // java/lang/String.java:424 reads the charset first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == cs) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (offset < 0 || byteCount < 0 || byteCount > (data.GetLength() - offset)) {
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }

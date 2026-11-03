@@ -489,6 +489,12 @@ ECode ZoneInfo::InDaylightTime(
     /* [in] */ IDate* time,
     /* [out] */ Boolean& daylight)
 {
+    // java/util/TimeZone.java:1218 reads time first thing, so a null is a
+    // NullPointerException and not a crash - SimpleTimeZone, the other one of
+    // the pair, refuses it the same way.
+    if (nullptr == time) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Long date;
     time->GetTime(date);
     Integer offsetIndex = FindOffsetIndexForTimeInMilliseconds(date);

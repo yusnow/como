@@ -397,6 +397,11 @@ AutoPtr<ILocale> Locale::InitDefault(
 ECode Locale::SetDefault(
     /* [in] */ ILocale* newLocale)
 {
+    // java/util/Locale.java:1599 reads newLocale first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == newLocale) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     AutoLock lock(GetClassLock());
 
     FAIL_RETURN(SetDefault(Category::GetDISPLAY(), newLocale));
@@ -1210,6 +1215,11 @@ ECode Locale::LocaleKey::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
+    // java/lang/Object.java:162: equals(null) is false, not a crash.
+    if (nullptr == obj) {
+        same = false;
+        return NOERROR;
+    }
     if (IInterface::Equals((IObject*)this, obj)) {
         same = true;
         return NOERROR;

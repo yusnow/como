@@ -182,6 +182,11 @@ ECode File::Constructor(
 ECode File::Constructor(
     /* [in] */ IURI* uri)
 {
+    // java/io/File.java:432 reads the uri first thing, so a null is a
+    // NullPointerException and not a crash.
+    if (nullptr == uri) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Boolean absolute;
     if (uri->IsAbsolute(absolute), !absolute) {
         Logger::E("File", "URI is not absolute");

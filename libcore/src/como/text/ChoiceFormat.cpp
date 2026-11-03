@@ -289,6 +289,12 @@ ECode ChoiceFormat::Parse(
     /* [in] */ IParsePosition* status,
     /* [out] */ AutoPtr<INumber>& number)
 {
+    // java reads status.index first thing, so a null is a NullPointerException
+    // and not a crash - SimpleDateFormat, DecimalFormat and MessageFormat, the
+    // other three of the family, refuse it the same way.
+    if (nullptr == status) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     // find the best number (defined as the one with the longest parse)
     Integer start;
     status->GetIndex(start);

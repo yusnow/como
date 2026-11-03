@@ -305,6 +305,11 @@ ECode LocaleExtensions::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& same)
 {
+    // java/lang/Object.java:162: equals(null) is false, not a crash.
+    if (nullptr == obj) {
+        same = false;
+        return NOERROR;
+    }
     if (IInterface::Equals((IObject*)this, obj)) {
         same = true;
         return NOERROR;

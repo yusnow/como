@@ -59,8 +59,23 @@
 #include "como.util.CHashtable.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.CProperties.h"
+#include "como.math.CBigDecimal.h"
+#include "como.math.IBigDecimal.h"
+#include "como.text.CChoiceFormat.h"
+#include "como.text.IChoiceFormat.h"
+#include "como.text.INumberFormat.h"
+#include "como.core.INumber.h"
+#include "como.util.CLocale.h"
+#include <como/util/LocaleFactory.h>
 #include "como.util.CTreeMap.h"
 #include "como.util.CTreeSet.h"
+#include "como.io.CFile.h"
+#include "como.io.IFile.h"
+#include "como.net.IURI.h"
+#include "como.util.IComparator.h"
+#include "como.util.ILocale.h"
+#include <como/util/Collections.h>
+#include <como/util/TimeZone.h>
 #include "como.util.CVector.h"
 #include "como.util.IArrayList.h"
 #include "como.util.ICollection.h"
@@ -88,12 +103,32 @@ using como::core::IStringBuffer;
 using como::text::CMessageFormat;
 using como::text::IID_IMessageFormat;
 using como::text::IMessageFormat;
+using como::text::CChoiceFormat;
+using como::text::IID_IChoiceFormat;
+using como::text::IChoiceFormat;
+using como::text::INumberFormat;
+using como::core::INumber;
 using como::util::CSimpleTimeZone;
 using como::util::IID_ISimpleTimeZone;
 using como::util::ITimeZone;
 using como::math::CBigInteger;
 using como::math::IID_IBigInteger;
 using como::math::IBigInteger;
+using como::math::CBigDecimal;
+using como::math::IID_IBigDecimal;
+using como::math::IBigDecimal;
+using como::util::Collections;
+using como::util::TimeZone;
+using como::util::CLocale;
+using como::util::LocaleFactory;
+using como::util::IID_ILocale;
+using como::util::ILocale;
+using como::util::IComparator;
+using como::util::ISortedSet;
+using como::util::IID_ISortedSet;
+using como::io::CFile;
+using como::io::IID_IFile;
+using como::net::IURI;
 using como::util::CLinkedList;
 using como::util::IID_ILinkedList;
 using como::util::ILinkedList;
@@ -515,7 +550,7 @@ TEST(MessageFormatNullArgument, ParseObjectNeedsAPosition)
 static AutoPtr<ITimeZone> ATimeZone()
 {
     AutoPtr<IInterface> o;
-    CSimpleTimeZone::New(0, String("GMT"), IID_ISimpleTimeZone, (IInterface**)&o);
+    CSimpleTimeZone::New(0, String("Asia/Shanghai"), IID_ISimpleTimeZone, (IInterface**)&o);
     return ITimeZone::Probe(o);
 }
 
@@ -955,4 +990,141 @@ TEST(TreeMapNullKey, TailMapTakesAKeyThatIsThere)
     Integer size;
     ASSERT_EQ(NOERROR, IMap::Probe(tail)->GetSize(size));
     EXPECT_EQ(3, size) << "a tail map of {1..5} from 3 onwards";
+}
+
+//-------------------------------------------------------------------------
+// Public entries handed a null where java reads an operand first thing: the
+// JVM answers a NullPointerException (probes NP.java, test/libcore/probes),
+// and equals(null) is false. Before these were written, BigDecimal::Add
+// answered a crash, File(URI) dereferenced the null, TreeSet(SortedSet)
+// dereferenced the null, and the comparator Equals family dereferenced it.
+//-------------------------------------------------------------------------
+
+TEST(PublicEntryNullArgument, BigDecimalAddNull)
+{
+    AutoPtr<IBigDecimal> a;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("1.5"), IID_IBigDecimal,
+            (IInterface**)&a));
+    AutoPtr<IBigDecimal> result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, a->Add(nullptr, result));
+    EXPECT_TRUE(result == nullptr);
+}
+
+TEST(PublicEntryNullArgument, BigDecimalAddNullWithContext)
+{
+    AutoPtr<IBigDecimal> a;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("1.5"), IID_IBigDecimal,
+            (IInterface**)&a));
+    AutoPtr<IBigDecimal> result;
+    // java reads augend and mc before either is used: both are refused.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            a->Add(nullptr, nullptr, result));
+    EXPECT_TRUE(result == nullptr);
+}
+
+TEST(PublicEntryNullArgument, BigDecimalAddContextOfNothing)
+{
+    AutoPtr<IBigDecimal> a;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("1.5"), IID_IBigDecimal,
+            (IInterface**)&a));
+    AutoPtr<IBigDecimal> b;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("2.5"), IID_IBigDecimal,
+            (IInterface**)&b));
+    AutoPtr<IBigDecimal> result;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            a->Add(b, nullptr, result));
+    EXPECT_TRUE(result == nullptr);
+}
+
+TEST(PublicEntryNullArgument, BigDecimalAddStillAdds)
+{
+    // The guard asks before it refuses: the real sum still comes out.
+    AutoPtr<IBigDecimal> a;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("1.5"), IID_IBigDecimal,
+            (IInterface**)&a));
+    AutoPtr<IBigDecimal> b;
+    EXPECT_EQ(NOERROR, CBigDecimal::New(String("2.5"), IID_IBigDecimal,
+            (IInterface**)&b));
+    AutoPtr<IBigDecimal> result;
+    EXPECT_EQ(NOERROR, a->Add(b, result));
+    ASSERT_TRUE(result != nullptr);
+    String s;
+    EXPECT_EQ(NOERROR, result->ToPlainString(s));
+    EXPECT_TRUE(s.Equals("4.0")) << "the sum stands as: " << s.string();
+}
+
+TEST(PublicEntryNullArgument, AFileOfANullUriIsRefused)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CFile::New((IURI*)nullptr, IID_IFile, (IInterface**)&o));
+    EXPECT_TRUE(o == nullptr);
+}
+
+TEST(PublicEntryNullArgument, ATreeSetOfANullSortedSetIsRefused)
+{
+    AutoPtr<IInterface> o;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            CTreeSet::New((ISortedSet*)nullptr, IID_ITreeSet,
+                    (IInterface**)&o));
+    EXPECT_TRUE(o == nullptr);
+}
+
+// The zone that comes from the tzdata is a ZoneInfo, not a SimpleTimeZone:
+// the same question asked of the other one of the pair.
+TEST(PublicEntryNullArgument, AZoneInfoNeedsADateToo)
+{
+    AutoPtr<ITimeZone> zone;
+    ASSERT_EQ(NOERROR, TimeZone::GetTimeZone(String("Asia/Shanghai"), &zone));
+    {
+        CoclassID cid;
+        IObject::Probe(zone.Get())->GetCoclassID(cid);
+        fprintf(stderr, "ZONE-CID: ");
+        for (int i = 0; i < 16; i++) fprintf(stderr, "%02x", ((unsigned char*)&cid)[i]);
+        fprintf(stderr, "\n");
+    }
+    ASSERT_TRUE(zone != nullptr);
+    Boolean b = true;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            zone->InDaylightTime(nullptr, b));
+}
+
+TEST(PublicEntryNullArgument, AReverseComparatorEqualsNothing)
+{
+    AutoPtr<IComparator> reversed = Collections::ReverseOrder();
+    ASSERT_TRUE(reversed != nullptr);
+    AutoPtr<IComparator> twice = Collections::ReverseOrder(reversed);
+    ASSERT_TRUE(twice != nullptr);
+    Boolean same = true;
+    // Equals is asked on the IObject face, where the virtual lives.
+    EXPECT_EQ(NOERROR, IObject::Probe(twice)->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+}
+
+TEST(PublicEntryNullArgument, ALocaleKeyEqualsNothing)
+{
+    // Locale::Equals walks its BaseLocale with the same question.
+    AutoPtr<ILocale> locale;
+    ASSERT_EQ(NOERROR, LocaleFactory::GetENGLISH(&locale));
+    ASSERT_TRUE(locale != nullptr);
+    Boolean same = true;
+    // Equals is asked on the IObject face, where the virtual lives.
+    EXPECT_EQ(NOERROR, IObject::Probe(locale)->Equals(nullptr, same));
+    EXPECT_FALSE(same);
+}
+
+// ChoiceFormat::Parse was the one of the four formats that dereferenced a
+// null ParsePosition instead of refusing it; the other three already did.
+TEST(PublicEntryNullArgument, ChoiceFormatParseNeedsAPosition)
+{
+    AutoPtr<IChoiceFormat> format;
+    ASSERT_EQ(NOERROR, CChoiceFormat::New(String("-1#minus|0#zero|1#one"),
+            IID_IChoiceFormat, (IInterface**)&format));
+    ASSERT_TRUE(format != nullptr);
+    AutoPtr<INumberFormat> byNumber = INumberFormat::Probe(format);
+    ASSERT_TRUE(byNumber != nullptr);
+    AutoPtr<INumber> number;
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            byNumber->Parse(String("zero"), nullptr, number));
+    EXPECT_TRUE(number == nullptr);
 }
