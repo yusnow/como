@@ -5874,6 +5874,111 @@ char 表顺手写就会写错**的那些字符。
 Byte/Short/Float/单字符）的文本形状。**变异三组全部转红**（`/home/xilong/hd8t/tmp/gb140/mut160.py`）：
 逗号后不加空格、`null` 数组写成 `[]`、深哈希引导从 1 改 0。还原基线全绿（55/55）。
 
+### 6.206 `ZoneInfoDB` 的索引与时区块：损坏的 tzdata 让 `GetAvailableIDs(offset)` 段错误（B187，2026-11-03）
+
+B185 把「截断的 TZif 被当成时区」修掉之后，**同一台攻击机的下一层**露了出来：现在坏区块会诚实地
+构建失败，而 `ZoneInfoDB` 的另一半没打算接这个失败。
+
+装载路径只看头（`LoadData` → `ReadHeader`，与 Android 的 `loadTzData` 一致，`validate()` 不在
+装载路径上），所以一个「头合法、时区块损坏」的文件会**正常装载**。此后：
+
+- `MakeTimeZone(id)` → 缓存未命中 → `Create` → `MakeTimeZoneUncached` → `ReadTimeZone` 失败 →
+  ECode 经 `BasicLruCache::Get` 原样上抛（响亮，可接受）；
+- **`GetRawUtcOffsets()`**：逐个 id 问缓存，`mCache->Get` 的 ECode **被丢掉**，失败时 `value` 为空，
+  接着 `ITimeZone::Probe(value)->GetRawOffset(offset)` —— **对空调方法，段错误**。而它就在
+  `TimeZone::GetAvailableIDs(rawOffset)` 这条公开路径上。
+
+**最小复现**（`testZoneInfo` 新用例，23 例里的第 23 个）：用 `TzDataBuilder` 造一份合法 tzdata
+（一个区，raw offset 3600 秒），把时区块前四个字节的 "TZif" 魔数清零，写入临时文件后
+`TzData::LoadTzData(path)` —— 装载成功（头是好的），随后 `GetAvailableIDs(3600000, &ids)`
+**rc=139，core dumped**。改后：不崩，坏区既不是区（`MakeTimeZone`/`HasTimeZone`）、也不匹配任何
+偏移（`GetAvailableIDs`），好文件那一半是控件（1 个 id、3600000 匹配）。
+
+**修法**（`GetRawUtcOffsets` 改为返回 ECode）：
+
+- `FAIL_RETURN(mCache->Get(...))`；`nullptr == value` 时记日志并答 `E_IO_EXCEPTION`；
+- 失败时**不把半成品写进 `mRawUtcOffsetsCache`**（下次重算，不把毒缓存住）；
+- `GetAvailableIDs(rawOffset, ids)` 原样上抛；`TimeZone::GetAvailableIDs(rawOffset)` 那个签名带不出
+  错误码的静态，失败时答空数组（与「构建不出的区不匹配任何偏移」同一句话）；
+- 顺手补上 `MakeTimeZoneUncached` 里丢掉的 `FAIL_RETURN(GetBufferIterator(...))` —— 关闭后的文件
+  此前会答「没有这个区」加 NOERROR。
+
+**Android 对照**：`ZoneInfoDB.java` 的 `create` 把 IOException 包成 IllegalStateException 抛出 ——
+同一个失败在那边是响亮的异常，在这边成了对空值的解引用。修法选的是「失败 travels」，不是
+「失败时答 0」：答 0 会把坏区伪装成格林尼治，污染按偏移查询的结果。
+
+**测试设施**：`libcore/inc/libcore/util/CMakeLists.txt` 此前不部署 `ZoneInfoDB.h`，补了一行 COPY。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3845 例零失败**。
+
+**这轮还没扫到的**：`io/IoUtils` 全文件审完（`FileReader` 的 stat 容量/增长/截断与 Android 一致，
+只有 `Boolean valid` 一处「理论上」的未初始化，记低危）；`net` 的地址文本解析走 libc `getaddrinfo`
+（与 Android/bionic 同源），COMO 没有手写解析面，`CURI` 已在第二十二批与 Android 源码差分过。
+
+### 6.205 十进制解析的台阶：尾数为零时 `0e1025` 答成了无穷（B186，2026-11-03）
+
+顺着「挑读外部字节/手写解析的组件去攻」这条线，第二处是 `StringToReal`（`Double.parseDouble` /
+`Float.parseFloat` 的全部实现，800 多行）。攻击方式是**差分**：拿本机 JDK 当参考，喂一批十进制
+边角料（非规格化边界、溢出、超长尾数、负零），逐条比 `doubleToRawLongBits`。
+
+**结果：20 条里 19 条相同，1 条不同 —— 而且它带着一个能一眼看出的台阶。**
+`0e1024` 答 0，`0e1025` 答 **Infinity**；`0e2147483647`、`0.0e999999`、`0e999999999999999999`
+同样答 Infinity，`-0e999999` 答 `-Infinity`。java 全部答 0（负数答 -0.0）——`0 * 10^n` 对任何 n
+都是 0。
+
+根因是 `InitialParse` 里**两条只看指数、不看数字的捷径**：
+
+- 指数装不进 int 时（`ParseInteger` 失败）直接 `pair.mInfinity = true`；
+- `pair.mE > 1024` 时直接 `mInfinity`（注释写着这是 HARMONY-6641 的实验性常数）。
+
+两条都在尾数被看清楚之前就下了结论。配套还有一处：`SpecialValue()` 先问 `mInfinity` 再问 `mZero`，
+所以只把 `mZero` 置上不够，还得把已经置起来的无穷撤掉。
+
+修法：数字串确定之后、两条捷径之前，逐字符看尾数是不是全为 `'0'` —— 是则 `mZero = true`、
+`mInfinity = false` 直接返回。**这是「把判据放在信息齐全的地方」，不是加一层防御。**
+
+判据：`testDouble` 21 → 22 例（12 行 java 真值，比位模式，含 `0e1024`/`0e1025` 这对边界与负零的符号）。
+改前对照：12 行里 6 行红。真值机 `/home/xilong/hd8t/tmp/jprobe/DEC.java`（20 条十进制边角料，
+其中 19 条本来就对，留作下次的基线）与 `ZERO.java`（零尾数那一族）。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3844 例零失败**。
+
+### 6.204 攻击二进制解析器：截断的 `TZif` 被当成了时区（B185，2026-11-03）
+
+这一轮换打法：不再挑「用例少」的类，而是挑**读外部字节**的组件，用截断、越界、未初始化去攻。
+第一处是 `ZoneInfo::ReadTimeZone` —— tzdata 里每个时区是一段 TZif 二进制，字段一个接一个，
+**每个字段都在前一个字段还没确认存在时就被读了**，而六处 `it->Read*` 的返回码全被丢掉。
+
+`NioBufferIterator::CheckReadBounds` 在读越过末尾时直接返回 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
+**且不写出参**，于是 `tzh_timecnt` / `offset` / `isDst` 都是栈上的旧值。攻击方式很直接：拿一份合法
+TZif（50 字节），逐字节截断成 0..49 字节各投一次。
+
+结果：**截断到 45/46/47 字节的块被当成合法时区收下**，`GetRawOffset` 答 `971331584 ms`。同一输入
+第二次跑答 `40448000 ms` —— **同一个输入两次不同答案**，这就是「读的是没人写过的内存」的证据。
+（44 字节时恰好被 `isDst` 的 0/1 检查挡住，49 字节时只缺 abbr index 那一字节，而它是 `skip` 不是读，
+java 也一样收下。）
+
+修法：六处读改 `FAIL_RETURN`，读不到位答 `E_IO_EXCEPTION`，走「这个 tzdata 文件 invalid」那条路
+（与 Android 抛 `IndexOutOfBoundsException` 之后 `ZoneInfoDB` 判 invalid 等价）。
+
+**判据**：`testZoneInfo` 19 → 20 例。攻击用例把每一种截断都投一遍，并写明唯一允许通过的边界
+（只缺被 skip 的那一字节），这样实现以后若再退回「不看返回码」，红的是 45..48 这几种。
+
+**两条被否掉的猜想（记下来，省下次的时间）**：
+
+- **十六进制浮点的移位**：`DiscardTrailingBits` 里 `(1LL << num) - 1` 与 `FitMantissaInDesiredWidth`
+  里 `mMantissa <<= desiredWidth - bitLength`，`num` 由指数推出，看着能到 10 亿级（负数移位是 UB，
+  x86 上按 mod 64 生效 → 会掩出一个非零尾数）。**实际代码有守卫**：`ParseMantissa` 里
+  `mExponent <= MIN_EXPONENT`（-1022）提前 `SetZero()`、`>= MAX_EXPONENT` 提前 `SetInfinity()`，
+  所以进到那两个函数时移位量只可能是几十。用 9 种尾数 × 64 个极端指数扫过，**没有一个错值**。
+  留下的判据是 `testDouble` 20 → 21 例（`AHexadecimalLiteralWithAnExponentAtTheEnds`，6 行 java 真值：
+  下溢答 0、上溢答 Infinity、`0x1p-1074` 是最小非规格化数）。
+- **tzdata 索引的负偏移**：`mByteOffsets[i] = value + dataOffset` 会溢出/为负，但下游
+  `CheckReadBounds` 明确拒绝 `position < 0` 与 `position + byteCount < 0`（溢出回绕到负数也被挡），
+  所以读不到映射区外面。**不是缺陷**，只把 `ReadIndex` 里 `idBytes[len]` 的先读后判记成低危。
+
+**回归**：全套 243 二进制 / 242 passed / 0 failed / 8 skipped / **3843 例零失败**。
+
 ### 6.203 `RandomAccessFile` 整段对照 java：撞出 `WriteUTF` 的 65535（B184，2026-11-03）
 
 这个类有 640 行实现、此前只有 10 个用例，而且没有一条与 java 逐条对照过。这一批把整段跑法与
@@ -10368,3 +10473,6 @@ testHashMap 61/61（上一轮 60）。**没有抓到缺陷**：3640 行真值逐
 **2026-11-02（RandomAccessFile 的基元类型族：22 问补齐；testRandomAccessFile 6 → 10 例，见 §6.191）**：release 全套 **251 二进制 / 249 passed / 0 failed / 2 skipped / 3874 例（+4）**；aubsan testRandomAccessFile 10/10 零报告。大端序读写；`Float`/`Double` 按**字节**回放（NaN/-0.0 也原样）；`WriteChar` 只写两字节（与 java 的 char 同，写明）；**`WriteUTF` 手写**（这一侧的 `IDataOutputStream` 没有`WriteUTF`，它只在 `DataOutputStream` 类上）、**`ReadUTF` 复用**既有的 `IDataInputStream`（把长度+字节重拼成内存流交过去）；整值读不齐答 `E_EOF_EXCEPTION` 且已读到的照样算。变异三组红。**工具链记档**：给接口加方法后**测试目录的生成桩不自动重生成**——先报「没有 WriteInt」，旧二进制配新库又报看不懂的 `Close` 失败；删掉测试目录的生成文件再 make 即可。
 **2026-11-02（FileWriter/FileReader；并按指出的一处真问题把 libcore 的数组分配全查了一遍；全集 252 二进制 / 3880 例）**：release 全套 **252 二进制（+1）/ 250 passed / 0 failed / 2 skipped / 3880 例（+6）**；aubsan 七个受影响二进制**111 例全绿**（randomaccessfile 10、collections 71、filetextstreams 6、inhandreaders 8、pushbackreader 5、linenumberreader 6、chararraywriter 5）。**新增 `FileWriter`/`FileReader`**（§6.192）：按 java 的构成 —— 文件流 + 默认字符集的转码器，**没有一行自己的读写逻辑**；四个/两个构造，不收裸 `FileDescriptor`（写明）。**`Array<T>(n)` 的致命点被指出后横扫全库**（§6.193/§6.194）：全库 **330 处数组构造，其中 124 处「造完往里写、却没问成没成」**（41 个文件，`math/Logical.cpp` 19、`util/Formatter.cpp` 10 最密）。这一批修了 **`como/util` 的九处**（ArrayList/LinkedList 的 ToArray、Collections::Sort、BitSet 两处、Properties、Objects 两处、Arrays 的`ACharAsText`）+ **`RandomAccessFile` 五处**（`ReadWhole` 顺带改成「分配一次、逐段填」，不再每轮向分配器要一段）+ `IdentityHashMap`/`CharArrayWriter`/`PushbackReader`/`LineNumberReader` 各自的分配点；扩容失败时**容器保持原状**。**如实记**：这条路**没有变异可做**（要分配器真失败），靠读代码保证；**剩下 115 处**（core 14、io 13、math 26、text 13、util 21、其它 8）留作下一批，其中 `math/Logical.cpp` 与 `util/Formatter.cpp` 要逐个看上下文。
 **2026-11-02（LineNumberInputStream：字节流上的行计数；新目录 6 例，见 §6.195）**：release 全套 **253 二进制（+1）/ 251 passed / 0 failed / 2 skipped / 3886 例（+6）**；aubsan testLineNumberInputStream 6/6 零报告。**判据同样来自 JVM 探针，而它与 `LineNumberReader` 不同**：`a\nb\nc` 在这一侧答 **2**（末尾不补）、`\r` 算一次、`\r\n` 两半只算一次；而 §6.188 的 reader 对同一文本答 **3**（末尾补最后一行）、孤立 `\r` 不算。**同名不同物，两条契约各自钉住、各自写明**。`setLineNumber` 替换、`mark`/`reset` 带回「计数 + 上一个字节是不是 `\r`」两个状态（否则 `\r` 之后 reset 再读 `\n` 会重复计）。**实现记档**：`FilterInputStream` 的构造是 C++ 构造而后调的 `Constructor` 是方法，所以给了无参 C++ 构造（`FilterInputStream(nullptr)`）+ 在 `Constructor` 里赋 `mIn`；它没有 `mLock`，用自己的 `recursive_mutex`（`Skip` 会调 `Read`）。`Constructor(nullptr)` 答 NPE。变异三组红。
+### 6.207 真值探针已收进 test/libcore/probes（2026-11-03）
+
+历批真值表的来源探针已按 `probes/<区域>/<测试主体>/Probe.java` 的惯例收进仓库（提交 60ccd172），README 的登记表逐一列了「探针 / 问什么 / 喂哪个测试 / 行数 / 写在哪一节」。此后新写真值机时直接放进该目录并登记，不要再留在临时目录；本文件早前各节里写的 /home/xilong/hd8t/tmp/jprobe/ 路径，以 `test/libcore/probes/` 下的同名文件为准。
