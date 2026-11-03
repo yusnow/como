@@ -20,6 +20,12 @@
 
 namespace cdlc {
 
+static String EscapeQuotes(
+    /* [in] */ const char* str)
+{
+    return String(str).Replace("\"", "\\\"");
+}
+
 String MetadataDumper::Dump(
     /* [in] */ const String& prefix)
 {
@@ -236,6 +242,10 @@ String MetadataDumper::DumpMetaCoclass(
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mUuid\":\"%s\",\n", DumpUUID(mk->mUuid).string());
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mName\":\"%s\",\n", mk->mName);
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mNamespace\":\"%s\",\n", mk->mNamespace);
+    if ((mk->mStrContractBlock != nullptr) && (mk->mStrContractBlock[0] != '\0')) {
+        builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
+                EscapeQuotes(mk->mStrContractBlock).string());
+    }
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mInterfaceNumber\":%d", mk->mInterfaceNumber);
     if (mk->mInterfaceNumber > 0) {
         builder.Append(",\n");
@@ -276,6 +286,10 @@ String MetadataDumper::DumpMetaInterface(
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mUuid\":\"%s\",\n", DumpUUID(mi->mUuid).string());
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mName\":\"%s\",\n", mi->mName);
     builder.Append(prefix + Properties::INDENT).AppendFormat("\"mNamespace\":\"%s\",\n", mi->mNamespace);
+    if ((mi->mStrContractBlock != nullptr) && (mi->mStrContractBlock[0] != '\0')) {
+        builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
+                EscapeQuotes(mi->mStrContractBlock).string());
+    }
     if (mi->mBaseInterfaceIndex != -1) {
         builder.Append(prefix + Properties::INDENT).AppendFormat("\"BaseInterface\":\"%s\",\n",
                 mComponent->mInterfaces[mi->mBaseInterfaceIndex]->mName);
@@ -357,6 +371,10 @@ String MetadataDumper::DumpMetaMethod(
                                               "\"mName\":\"%s\",\n", mm->mName);
     builder.Append(prefix + Properties::INDENT).AppendFormat(
                                     "\"mSignature\":\"%s\",\n", mm->mSignature);
+    if ((mm->mStrContractBlock != nullptr) && (mm->mStrContractBlock[0] != '\0')) {
+        builder.Append(prefix + Properties::INDENT).AppendFormat("\"mStrContractBlock\":\"%s\",\n",
+                EscapeQuotes(mm->mStrContractBlock).string());
+    }
     como::MetaType* type = mComponent->mTypes[mm->mReturnTypeIndex];
     builder.Append(prefix + Properties::INDENT).AppendFormat(
                        "\"ReturnType\":\"%s\",\n", DumpMetaType(type).string());
