@@ -3158,3 +3158,22 @@ SynchronizedList 覆盖了这两者并委托内层的**虚** equals/hashCode（�
 最省（不必造拒答 walk）。回归：release 全套 243 二进制 / 242 passed /
 0 failed / 8 skipped / 3876 例零失败（+1 即本批判据；上批的 obj 侧注入两
 判据本次首次计入套件）。
+
+**2026-11-04（元素自己的 equals/hash 的拒答穿透集合的问话；B199，见 known-issues）**：
+B198 的委托链清完后，剩最大的一面：**元素比较**。runtime 的静态
+`Object::Equals(x, y)`/`Object::GetHashCode(x)` 取值不传播——java 里
+`o.equals(other)` 拒即向外抛，集合的 contains/remove/hash 全线被吞成
+「不是它 / 算了 0」。新建 `libcore/inc/como/util/ElementEquals.h`
+（`ElementEquals`/`ElementHashCode`，inline）：保留静态 helper 的全部语义
+（同身即同、非 runtime 对象退回地址、null 配 null），只把「虚调用被拒」
+改为传播。应用到 Abstract 四兄弟：`AbstractCollection::Contains/Remove`、
+`AbstractList::Equals`（元素比对）/`GetHashCode`、`AbstractSet::GetHashCode`、
+`AbstractMap::ContainsValue/ContainsKey/Remove/Get`（四处**双吞**：entry 的
+GetValue/GetKey 回答与元素比较一起丢，顺手补上）、`AbstractMap::Equals`、
+`SimpleEntry::Equals`、两处 `Map.hashCode` 的 entry 哈希。判据 +2
+（`WhatAnElementRefusesComesOutOfContains/ItsHash`：**同底双武装窗口**作真元素
+——B33 形状的真类注入，改前 rc=1 两处答案非 CME、改后穿透）。
+**范围如实记档**：PriorityQueue::WhereIs、HashMap/TreeMap 内部的 key 比较
+仍是静态吞码，留下一批。**测试侧记档**：判据的 holder 要用**没有 Contains
+覆盖的类**（窗口/Sublist 走 AbstractCollection），CArrayList/LinkedList 都
+有自己的静态吞码实现；恢复文件时的 cp 一律用绝对路径（相对路径随 cwd 漂）。
