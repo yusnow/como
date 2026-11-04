@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/PriorityQueue.h"
+#include <como/util/ElementEquals.h>
 
 #include "como.core.IComparable.h"
 #include "como.util.ICollection.h"
@@ -232,8 +233,10 @@ ECode PriorityQueue::TakeOut(
 size_t PriorityQueue::WhereIs(
     /* [in] */ IInterface* obj)
 {
+    Boolean same = false;
     for (size_t i = 0;  i < mHeap.size();  i++) {
-        if (Object::Equals(obj, mHeap[i])) {
+        FAIL_RETURN(ElementEquals(obj, mHeap[i], same));
+        if (same) {
             return i;
         }
     }
