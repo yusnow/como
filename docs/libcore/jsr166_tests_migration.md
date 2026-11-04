@@ -3113,3 +3113,20 @@ void 函数（ExpiringCache::Cleanup、DeleteOnExitHook::RunHooks、Charset::Put
 基类有防护不代表每个覆盖它的子类都继承了正确的入口（PBQ 自己实现了 DrainTo 而
 非走基类）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3872 例零失败。
+
+**2026-11-04（List 契约的算术与双 walk；B197，见 known-issues）**：白盒核对
+`AbstractList::Equals/GetHashCode`——java 的 List 契约：两表同序同元素即相等（跨实现）、
+哈希是 31 规约（从 1 起、31*hash+元素）。`Equals` 里抓到 **B195 的漏网形态**：**双 walk
+逗号链**（`e1->HasNext(hasNext1), e2->HasNext(hasNext2), hasNext1 && hasNext2`——B195 的
+单 walk 正则抓不到）与裸 `Next`；`GetHashCode` 的 31 规约正确但裸 `Next` 吞码（e 空 →
+hash += 0 且 NOERROR）。修法同族：进前/每圈底/收尾各 `FAIL_RETURN` 两问，收尾按 java
+的 `!(e1.hasNext() || e2.hasNext())` 保留。同族顺带修 `AbstractSet::Equals` 的
+`c->GetSize(...), GetSize(...)`（回答被丢、`othSize` 未初始化即比）与 `GetHashCode`
+的裸 `Next`。判据：testCollections 78 → **79 例**
+（`ListsOfDifferentMakesAgreeOnEqualsAndHash`：ArrayList 与 Vector 跨实现互等、哈希
+同值、算术 29824 锁死 31 规约、长度不同即不等）。**变异**：把 31 改 37 判据红（公式
+锁定力证实）；Equals 吞码的变异与 B194 同形（单线程不触发、stub 判据已证修法语义）。
+**自纠记档**：变异后用 `git checkout -- <文件>` 恢复，把未提交的 B197 修复一并回退
+——重新应用；**变异验证的恢复必须用 cp 备份，不能用 git checkout**（会连带回退未
+提交的修复）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3873 例零失败（+1 即本批判据）。
