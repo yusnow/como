@@ -3081,3 +3081,23 @@ Contains 的 rc=124 死循环是实锤。**测试侧记档**：`AbstractCollecti
 `COMO_INTERFACE_IMPL_2(Stub, como::util::AbstractCollection, ICollection, IIterable)`
 （基类是双面），`IID_IIterable` 在 `como::core`；`IIterator.cdl` 的 `HasNext` 注释写着
 「Always answers NOERROR」与 java 语义（comod 时 hasNext 抛）冲突，契约注释已改。
+
+**2026-11-04（B194 的同族清尾：全库 57 处逗号 walk；B195，见 known-issues）**：B194 只修了
+AbstractCollection 一个文件，全库 grep（宽形态 `HasNext(\w+), ?!?\w+`）还有 **57 处**分布
+16 个文件（AbstractMap 13、Collections 7、AbstractList 5、AttributedString 5、Charset 5、
+LanguageTag 4、IdentityHashMap 3、AbstractSet 3 等）。统一改法升级为**「体首重问」**：
+`while (true) { FAIL_RETURN(X->HasNext(hasNext)); if (!hasNext) break; <原体> }`——对循环
+体内含 `continue` 的也语义正确（原逗号每圈都问，拒答吞成残值；新式每圈重问且拒答传播）。
+57 处里 51 处 while 自动改、4 处 if 形态（`HasNext(...), !hasNext`）手工改、2 处在
+**UnicodeLocaleExtension 的构造器**里无法传播（构造器无返回值，FAIL_RETURN 的 return
+非法）——**如实恢复原样记档**。另有 5 处不在 void 也非普通返回的上下文逐个按语义处理：
+void 函数（ExpiringCache::Cleanup、DeleteOnExitHook::RunHooks、Charset::Put）改为
+**拒答即终止循环**（`if (FAILED(...)) break;`，无法传播但消除死循环与继续驱动已拒 walk）；
+`LanguageTag::ParseLocale`（返回 AutoPtr<ILanguageTag>）拒答即 **return nullptr**（tag
+未建成，调用方按没有 tag 读）。判据：testHashMap 63 → **64 例**
+（`MapHashCodeIsTheSumOfTheEntryHashes`：Map.hashCode = Σ(entry.hashCode) =
+Σ(key^value)，锁住 AbstractMap::GetHashCode 的正常路径语义——它的拒答传播与 Equals
+同构，无法用真类注入 walk，判据记档为「正常路径锁定」）。修复过程自纠：第一版头行
+保留了原逗号条件（只插了体首重问、条件还在）——恢复 16 文件重跑；构造器/void/非整型
+返回三类上下文是这批的边界，逐个按语义处理。**测试侧记档**：testHashMap 里造整数
+用 `CoreUtils::Box`（CInteger 在 core2.cdl 的独立命名空间，别写 como::core::CInteger）。

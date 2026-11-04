@@ -5909,3 +5909,27 @@ TEST(HashMapTest, WhatTheBaseClassDoesWithAMapThatHandsOverNothing)
 
     EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, odd->Clear());
 }
+
+//---- B195: what the text of a whole map is built from ---------------------
+//
+// java's Map.hashCode() adds up the hash of every entry, and an entry's hash
+// is the key's hash turned against the value's hash. The integers here hash
+// to themselves, so two pairs stand for an arithmetical answer the test can
+// spell out.
+TEST(HashMapTest, MapHashCodeIsTheSumOfTheEntryHashes)
+{
+    AutoPtr<IHashMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&map));
+    AutoPtr<IInterface> k1 = CoreUtils::Box(1);
+    AutoPtr<IInterface> v1 = CoreUtils::Box(10);
+    AutoPtr<IInterface> k2 = CoreUtils::Box(2);
+    AutoPtr<IInterface> v2 = CoreUtils::Box(20);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(k1.Get(), v1.Get(), &gone));
+    ASSERT_EQ(NOERROR, map->Put(k2.Get(), v2.Get(), &gone));
+
+    Long hash = -1;
+    ASSERT_EQ(NOERROR, map->GetHashCode(hash));
+    // (1 ^ 10) + (2 ^ 20) = 11 + 22
+    EXPECT_EQ(33L, hash);
+}
