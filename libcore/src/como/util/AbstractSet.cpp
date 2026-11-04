@@ -81,7 +81,11 @@ ECode AbstractSet::GetHashCode(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> obj;
         it->Next(obj);
         if (nullptr != obj) {
@@ -107,7 +111,11 @@ ECode AbstractSet::RemoveAll(
         AutoPtr<IIterator> it;
         FAIL_RETURN(IteratorToWalk(c, it));
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> obj;
             it->Next(obj);
             Boolean changed;
@@ -118,7 +126,11 @@ ECode AbstractSet::RemoveAll(
         AutoPtr<IIterator> it;
         FAIL_RETURN(IteratorToWalk(this, it));
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> obj;
             it->Next(obj);
             Boolean contains;

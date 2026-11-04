@@ -2349,7 +2349,11 @@ ECode TreeMap::NavigableSubMap::EntrySetView::GetSize(
         AutoPtr<IIterator> i;
         GetIterator(i);
         Boolean hasNext;
-        while (i->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(i->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             mSize++;
             AutoPtr<IInterface> obj;
             i->Next(obj);

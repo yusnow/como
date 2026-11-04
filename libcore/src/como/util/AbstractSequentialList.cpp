@@ -110,7 +110,11 @@ ECode AbstractSequentialList::AddAll(
     AutoPtr<IIterator> it2;
     c->GetIterator(it2);
     Boolean hasNext;
-    while (it2->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it2->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> obj;
         it2->Next(obj);
         it1->Add(obj);

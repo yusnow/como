@@ -249,7 +249,16 @@ ECode AttributedString::Constructor(
         AutoPtr<IIterator> it;
         entrySet->GetIterator(it);
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            // A void body cannot hand a refusal upward: the walk that was
+            // refused ends the loop here, rather than being read as "yes"
+            // and driven past its answer (B195).
+            if (FAILED(it->HasNext(hasNext))) {
+                break;
+            }
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IMapEntry> entry;
             it->Next(entry);
             AutoPtr<IInterface> key, value;
@@ -361,7 +370,11 @@ ECode AttributedString::Constructor(
     AutoPtr<IIterator> itr;
     keys->GetIterator(itr);
     Boolean hasNext;
-    while (itr->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(itr->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IAttributedCharacterIterator::IAttribute> attributeKey;
         itr->Next(attributeKey);
         textAlias->SetIndex(textBeginIndex);
@@ -491,7 +504,11 @@ ECode AttributedString::AddAttributes(
     AutoPtr<IIterator> it;
     entrySet->GetIterator(it);
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IMapEntry> entry;
         it->Next(entry);
         AutoPtr<IInterface> key, value;
@@ -761,7 +778,11 @@ Boolean AttributedString::AttributeValuesMatch(
     AutoPtr<IIterator> it;
     attributes->GetIterator(it);
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IAttributedCharacterIterator::IAttribute> key;
         it->Next(key);
         if (!ValuesMatch(GetAttribute(key, runIndex1), GetAttribute(key, runIndex2))) {
@@ -814,7 +835,16 @@ void AttributedString::SetAttributes(
         entrySet->GetIterator(it);
 
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            // A void body cannot hand a refusal upward: the walk that was
+            // refused ends the loop here, rather than being read as "yes"
+            // and driven past its answer (B195).
+            if (FAILED(it->HasNext(hasNext))) {
+                break;
+            }
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IMapEntry> entry;
             it->Next(entry);
             AutoPtr<IInterface> key, value;

@@ -462,9 +462,20 @@ AutoPtr<ILanguageTag> LanguageTag::ParseLocale(
         AutoPtr<IIterator> it;
         locextKeys->GetIterator(it);
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            // This body hands back a built tag, and the walk of the
+            // extensions is one of its inputs: a walk that refuses leaves
+            // the tag unbuilt, and the caller reads that as no tag (B195).
+            if (FAILED(it->HasNext(hasNext))) {
+                return nullptr;
+            }
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IChar> locextKey;
-            it->Next(locextKey);
+            if (FAILED(it->Next(locextKey))) {
+                return nullptr;
+            }
             AutoPtr<Extension> ext = localeExtensions->GetExtension(CoreUtils::Unbox(locextKey));
             if (IsPrivateusePrefixChar(CoreUtils::Unbox(locextKey))) {
                 privateuse = ext->GetValue();
@@ -686,7 +697,11 @@ ECode LanguageTag::ToString(
         AutoPtr<IIterator> it;
         mExtlangs->GetIterator(it);
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<ICharSequence> extlang;
             it->Next(extlang);
             sb->Append(SEP);
@@ -704,7 +719,11 @@ ECode LanguageTag::ToString(
         }
 
         mVariants->GetIterator(it);
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<ICharSequence> variant;
             it->Next(variant);
             sb->Append(SEP);
@@ -712,7 +731,11 @@ ECode LanguageTag::ToString(
         }
 
         mExtensions->GetIterator(it);
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<ICharSequence> extension;
             it->Next(extension);
             sb->Append(SEP);

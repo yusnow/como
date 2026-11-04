@@ -777,7 +777,8 @@ ECode LinkedList::ListItr::Next(
 {
     FAIL_RETURN(CheckForComodification());
     Boolean hasNext;
-    if (HasNext(hasNext), !hasNext) {
+    FAIL_RETURN(HasNext(hasNext));
+    if (!hasNext) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
 

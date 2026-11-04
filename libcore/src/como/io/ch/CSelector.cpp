@@ -397,7 +397,11 @@ public:
         AutoPtr<IIterator> it;
         FAIL_RETURN(c->GetIterator(it));
         Boolean hasNext = false;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> one;
             FAIL_RETURN(it->Next(one));
             if (!mOwner->Holds(ISelectionKey::Probe(one.Get()), mOnlyReady)) {

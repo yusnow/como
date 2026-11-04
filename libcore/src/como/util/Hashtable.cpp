@@ -368,7 +368,11 @@ ECode Hashtable::PutAll(
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> obj;
         it->Next(obj);
         AutoPtr<IInterface> key, value;
@@ -533,7 +537,11 @@ ECode Hashtable::Equals(
     AutoPtr<IIterator> it;
     entries->GetIterator(it);
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> o;
         it->Next(o);
         IMapEntry* e = IMapEntry::Probe(o);

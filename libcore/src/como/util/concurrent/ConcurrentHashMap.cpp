@@ -3730,7 +3730,8 @@ ECode ConcurrentHashMap::CollectionView::ToString(
         } else {
             sb->Append(Object::ToString(e));
         }
-        if (it->HasNext(hasNext), !hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
             break;
         }
         sb->Append(U',');

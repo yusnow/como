@@ -276,7 +276,8 @@ AutoPtr<IIterator> Charset::GetProviders()
                     hasNext = false;
                     return NOERROR;
                 }
-                if (mI->HasNext(hasNext), !hasNext) {
+                FAIL_RETURN(mI->HasNext(hasNext));
+                if (!hasNext) {
                     return NOERROR;
                 }
                 FAIL_RETURN(mI->Next(mNext));
@@ -354,7 +355,11 @@ ECode Charset::LookupViaProviders(
         {
             AutoPtr<IIterator> i = GetProviders();
             Boolean hasNext;
-            while (i->HasNext(hasNext), hasNext) {
+            while (true) {
+                FAIL_RETURN(i->HasNext(hasNext));
+                if (!hasNext) {
+                    break;
+                }
                 AutoPtr<ICharsetProvider> cp;
                 i->Next(cp);
                 AutoPtr<ICharset> cs;
@@ -486,7 +491,13 @@ void Charset::Put(
     /* [in] */ IMap* m)
 {
     Boolean hasNext;
-    while (i->HasNext(hasNext), hasNext) {
+    while (true) {
+        if (FAILED(i->HasNext(hasNext))) {
+            break;
+        }
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<ICharset> cs;
         i->Next(cs);
         String canonicalName;
@@ -566,7 +577,11 @@ ECode Charset::AvailableCharsets(
             }
             AutoPtr<IIterator> i = GetProviders();
             Boolean hasNext;
-            while (i->HasNext(hasNext), hasNext) {
+            while (true) {
+                FAIL_RETURN(i->HasNext(hasNext));
+                if (!hasNext) {
+                    break;
+                }
                 AutoPtr<ICharsetProvider> cp;
                 i->Next(cp);
                 AutoPtr<IIterator> it;

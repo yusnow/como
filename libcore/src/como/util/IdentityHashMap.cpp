@@ -249,7 +249,11 @@ ECode IdentityHashMap::AnEntrySet::ContainsAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(c->GetIterator(it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
         Boolean there = false;
@@ -342,7 +346,11 @@ ECode IdentityHashMap::AnEntrySet::RemoveAll(
         AutoPtr<IIterator> it;
         FAIL_RETURN(c->GetIterator(it));
         Boolean hasNext = false;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> element;
             FAIL_RETURN(it->Next(element));
             FAIL_RETURN(Remove(element.Get(), &one));
@@ -395,7 +403,11 @@ ECode IdentityHashMap::AnEntrySet::ToArray(
     FAIL_RETURN(GetIterator(it));
     Integer at = 0;
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
         all.Set(at, one.Get());

@@ -334,7 +334,11 @@ ECode ExtremeOf(
 
     AutoPtr<IInterface> candidate;
     FAIL_RETURN(it->Next(candidate));
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
 
@@ -439,7 +443,11 @@ ECode Collections::Frequency(
     AutoPtr<IIterator> it;
     FAIL_RETURN(c->GetIterator(it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
         if (Object::Equals(obj, one.Get())) {
@@ -480,7 +488,11 @@ ECode Collections::Disjoint(
     AutoPtr<IIterator> it;
     FAIL_RETURN(walked->GetIterator(it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
 
@@ -952,7 +964,11 @@ ECode Collections::SetFromMap::AddAll(
     if (c != nullptr) {
         FAIL_RETURN(c->GetIterator(it));
         Boolean hasNext = false;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> element;
             FAIL_RETURN(it->Next(element));
             FAIL_RETURN(Add(element.Get(), &one));
@@ -994,7 +1010,11 @@ ECode Collections::SetFromMap::ContainsAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(c->GetIterator(it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> element;
         FAIL_RETURN(it->Next(element));
         Boolean there = false;
@@ -1035,7 +1055,11 @@ ECode Collections::SetFromMap::RemoveAll(
         AutoPtr<IIterator> it;
         FAIL_RETURN(c->GetIterator(it));
         Boolean hasNext = false;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> element;
             FAIL_RETURN(it->Next(element));
             FAIL_RETURN(Remove(element.Get(), &one));
@@ -1793,7 +1817,11 @@ ECode Collections::CheckedMap::PutAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(entries->GetIterator(it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> one;
         FAIL_RETURN(it->Next(one));
         AutoPtr<IMapEntry> entry = IMapEntry::Probe(one.Get());

@@ -98,7 +98,11 @@ ECode AbstractMap::ContainsValue(
 
     if (nullptr == value) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
@@ -109,7 +113,11 @@ ECode AbstractMap::ContainsValue(
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
@@ -133,7 +141,11 @@ ECode AbstractMap::ContainsKey(
     FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -144,7 +156,11 @@ ECode AbstractMap::ContainsKey(
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -168,7 +184,11 @@ ECode AbstractMap::Get(
     FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -178,7 +198,11 @@ ECode AbstractMap::Get(
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -220,7 +244,11 @@ ECode AbstractMap::Remove(
     FAIL_RETURN(IteratorToWalk(entries, it));
     if (nullptr == key) {
         Boolean hasNext;
-        while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -230,7 +258,11 @@ ECode AbstractMap::Remove(
         }
     } else {
         Boolean hasNext;
-        while ((nullptr == correctEntry) && (it->HasNext(hasNext), hasNext)) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
@@ -265,7 +297,11 @@ ECode AbstractMap::PutAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> e;
         it->Next(e);
         AutoPtr<IInterface> k, v;
@@ -572,7 +608,11 @@ ECode AbstractMap::Equals(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
         AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
@@ -620,7 +660,11 @@ ECode AbstractMap::GetHashCode(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> e;
         it->Next(e);
         hashCode += (unsigned int)(Integer)Object::GetHashCode(e);
@@ -637,7 +681,8 @@ ECode AbstractMap::ToString(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(entries, it));
     Boolean hasNext;
-    if (it->HasNext(hasNext), !hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    if (!hasNext) {
         str = "{}";
         return NOERROR;
     }
@@ -663,7 +708,8 @@ ECode AbstractMap::ToString(
         } else {
             FAIL_RETURN(sb->Append(value));
         }
-        if (it->HasNext(hasNext), !hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
             FAIL_RETURN(sb->Append(U'}'));
             return sb->ToString(str);
         }

@@ -189,7 +189,11 @@ ECode AbstractList::IndexOf(
 
     if (nullptr == obj) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> next;
             if (it->Next(next), nullptr == next) {
                 return it->GetPreviousIndex(index);
@@ -197,7 +201,11 @@ ECode AbstractList::IndexOf(
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        while (true) {
+            FAIL_RETURN(it->HasNext(hasNext));
+            if (!hasNext) {
+                break;
+            }
             AutoPtr<IInterface> next;
             if (it->Next(next), Object::Equals(obj, next)) {
                 return it->GetPreviousIndex(index);
@@ -262,7 +270,11 @@ ECode AbstractList::AddAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> e;
         it->Next(e);
         Add(index++, e);
@@ -369,7 +381,11 @@ ECode AbstractList::GetHashCode(
     FAIL_RETURN(GetIterator(it));
 
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> e;
         it->Next(e);
         hashCode = 31u * hashCode + (unsigned int)(Integer)(nullptr == e ? 0 : Object::GetHashCode(e));
@@ -844,7 +860,8 @@ ECode Sublist::GetListIterator(
             /* [out] */ AutoPtr<IInterface>& object) override
         {
             Boolean hasNext;
-            if (HasNext(hasNext), hasNext) {
+            FAIL_RETURN(HasNext(hasNext));
+            if (hasNext) {
                 return mIt->Next(object);
             }
             return E_NO_SUCH_ELEMENT_EXCEPTION;

@@ -100,7 +100,13 @@ void DeleteOnExitHook::RunHooks()
     AutoPtr<IIterator> it;
     toBeDeleted->GetIterator(it);
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    while (true) {
+        if (FAILED(it->HasNext(hasNext))) {
+            break;
+        }
+        if (!hasNext) {
+            break;
+        }
         AutoPtr<IInterface> obj;
         it->Next(obj);
         String filename = CoreUtils::Unbox(ICharSequence::Probe(obj));
