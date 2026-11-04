@@ -151,7 +151,18 @@ ECode StringFactory::NewStringFromBytes(
         AutoPtr<IByteBuffer> bb;
         ByteBuffer::Wrap(data, offset, byteCount, &bb);
         AutoPtr<ICharBuffer> cb;
-        cs->Decode(bb, cb);
+        // The charset answers the text it read, or an error: an error read
+        // past is how a failure comes to look like a text that is not there,
+        // and the buffer that is then asked for its length is a null one
+        // (B192).
+        FAIL_RETURN(cs->Decode(bb, cb));
+        // Nor does an answer of success stand for a buffer that is not
+        // there: a charset that says it worked without saying where the
+        // text stands has broken its contract, and that is refused rather
+        // than read through.
+        if (nullptr == cb) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         ICharSequence::Probe(cb)->GetLength(length);
         if (length > 0) {
             value = Array<Char>(length);

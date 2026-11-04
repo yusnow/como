@@ -19,6 +19,8 @@
 #include "como/io/charset/CoderResult.h"
 #include "como.io.IBuffer.h"
 
+#include <limits>
+
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 
@@ -288,7 +290,18 @@ ECode CharsetDecoder::Decode(
     Float averageCharsPerByte;
     IBuffer::Probe(bb)->Remaining(remaining);
     GetAverageCharsPerByte(averageCharsPerByte);
-    Integer n = remaining * averageCharsPerByte;
+    /**
+     * java turns the float product into an int by saturating (JLS 5.1.3),
+     * and C++ leaves a value that does not fit undefined: only a buffer of
+     * some thousand million bytes asks for room past the top of an Integer,
+     * and the room asked for here is room nobody answers, so the ask stops
+     * at the largest an Integer holds (B192). The growth below keeps to the
+     * same rule, for the same reason.
+     */
+    Double wanted = (Double)remaining * (Double)averageCharsPerByte;
+    Integer n = (wanted >= (Double)std::numeric_limits<Integer>::max())
+            ? std::numeric_limits<Integer>::max()
+            : (wanted < 0.0 ? 0 : (Integer)wanted);
     CharBuffer::Allocate(n, &cb);
 
     if ((n == 0) && (remaining == 0)) {
@@ -306,14 +319,16 @@ ECode CharsetDecoder::Decode(
          */
         FAIL_RETURN(Decode(bb, cb, true, cr));
         if (cr->IsUnderflow(result), result) {
-            Flush(cb, cr);
+            FAIL_RETURN(Flush(cb, cr));
         }
 
         if (cr->IsUnderflow(result), result) {
             break;
         }
         if (cr->IsOverflow(result), result) {
-            n = 2 * n + 1;
+            n = (n > (std::numeric_limits<Integer>::max() - 1) / 2)
+                    ? std::numeric_limits<Integer>::max()
+                    : (2 * n + 1);
             AutoPtr<ICharBuffer> o;
             CharBuffer::Allocate(n, &o);
             IBuffer::Probe(cb)->Flip();

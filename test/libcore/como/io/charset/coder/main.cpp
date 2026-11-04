@@ -46,9 +46,11 @@
 #include "como.io.charset.ICoderResult.h"
 #include "como.io.charset.ICodingErrorAction.h"
 #include "como.io.charset.ICharset.h"
+#include "como/io/charset/Charset.h"
 #include "como.io.charset.ICharsetDecoder.h"
 #include "como.io.charset.ICharsetEncoder.h"
 #include <comosp.h>
+#include <como/core/StringFactory.h>
 #include <gtest/gtest.h>
 
 #include <cstdio>
@@ -67,10 +69,13 @@ using como::io::charset::CharsetDecoder;
 using como::io::charset::CharsetEncoder;
 using como::io::charset::CoderResult;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::io::E_IO_EXCEPTION;
+using como::core::StringFactory;
 using como::io::E_READ_ONLY_BUFFER_EXCEPTION;
 using como::io::charset::IID_ICharsetDecoder;
 using como::io::charset::IID_ICharsetEncoder;
 using como::io::charset::ICharset;
+using como::io::charset::IID_ICharset;
 using como::io::charset::ICharsetDecoder;
 using como::io::charset::ICharsetEncoder;
 using como::io::charset::ICoderResult;
@@ -2466,4 +2471,105 @@ TEST(CharsetEncoderTest, AnEncoderRefusesToWriteIntoAReadOnlyBuffer)
 
     ASSERT_EQ(NOERROR, encoder->Encode(in, writable.Get(), true, result));
     EXPECT_EQ(E_READ_ONLY_BUFFER_EXCEPTION, encoder->Flush(readOnly.Get(), result));
+}
+
+//---- B192: a charset that breaks its contract is refused, not read through
+//
+// The String constructor that is not inlined asks the charset itself to
+// turn the bytes into text. A charset that answers success without saying
+// where the text stands, or one that refuses, used to be read past: the
+// error was dropped and the buffer that was not there was asked for its
+// length, which is how a crash is made of a failure.
+
+namespace {
+
+class StubCharset
+    : public como::io::charset::Charset
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    StubCharset(
+        /* [in] */ Boolean answersNothing,
+        /* [in] */ ECode answer)
+        : mAnswersNothing(answersNothing)
+        , mAnswer(answer)
+    {}
+
+    ECode Constructor()
+    {
+        Array<String> noAliases(0);
+        return como::io::charset::Charset::Constructor(String("X-STUB"), noAliases);
+    }
+
+    ECode Decode(
+        /* [in] */ IByteBuffer* bb,
+        /* [out] */ AutoPtr<ICharBuffer>& cb) override
+    {
+        if (mAnswersNothing) {
+            cb = nullptr;
+            return NOERROR;
+        }
+        return mAnswer;
+    }
+
+    // The two the base class leaves to the charsets that stand on it: they
+    // are never asked of this one, so they answer the least they can say.
+    ECode Contains(
+        /* [in] */ ICharset* cs,
+        /* [out] */ Boolean& contains) override
+    {
+        contains = false;
+        return NOERROR;
+    }
+
+    ECode NewDecoder(
+        /* [out] */ AutoPtr<ICharsetDecoder>& decoder) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode NewEncoder(
+        /* [out] */ AutoPtr<ICharsetEncoder>& encoder) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    Boolean mAnswersNothing;
+    ECode mAnswer;
+};
+
+COMO_INTERFACE_IMPL_1(StubCharset, como::io::charset::Charset, ICharset);
+
+}  // namespace
+
+TEST(CharsetTest, ACharsetThatAnswersNoBufferIsRefusedNotReadThrough)
+{
+    // The name is none of the three the String constructor inlines, so the
+    // ask goes the way of the charset itself.
+    StubCharset* stub = new StubCharset(true, NOERROR);
+    ASSERT_EQ(NOERROR, stub->Constructor());
+    AutoPtr<ICharset> asCharset = static_cast<ICharset*>(stub);
+    ASSERT_TRUE(nullptr != asCharset.Get());
+
+    Array<Byte> bytes(4);
+    String str;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+            StringFactory::NewStringFromBytes(bytes, 0, bytes.GetLength(),
+                    asCharset.Get(), &str));
+}
+
+TEST(CharsetTest, WhatACharsetThatRefusesAnswersComesBack)
+{
+    StubCharset* stub = new StubCharset(false, E_IO_EXCEPTION);
+    ASSERT_EQ(NOERROR, stub->Constructor());
+    AutoPtr<ICharset> asCharset = static_cast<ICharset*>(stub);
+    ASSERT_TRUE(nullptr != asCharset.Get());
+
+    Array<Byte> bytes(4);
+    String str;
+    EXPECT_EQ(E_IO_EXCEPTION,
+            StringFactory::NewStringFromBytes(bytes, 0, bytes.GetLength(),
+                    asCharset.Get(), &str));
 }
