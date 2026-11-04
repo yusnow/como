@@ -3177,3 +3177,13 @@ GetValue/GetKey 回答与元素比较一起丢，顺手补上）、`AbstractMap:
 仍是静态吞码，留下一批。**测试侧记档**：判据的 holder 要用**没有 Contains
 覆盖的类**（窗口/Sublist 走 AbstractCollection），CArrayList/LinkedList 都
 有自己的静态吞码实现；恢复文件时的 cp 一律用绝对路径（相对路径随 cwd 漂）。
+
+**2026-11-04（B199 收尾第一批：TreeMap 的两处裸 CompareTo；B200，见 known-issues）**：
+B199 点名的残留逐个对表：`PriorityBlockingQueue::WhereIs` 核对为**无吞码**（回答已检查）
+——但它用 comparator 序判等与 java 的 `PBQ.remove`（equals 语义）有差异，**记档不修、
+留真值探针批**；`TreeMap` 的 `Find`/`putIfAbsent` 两处 `Integer cmp; k->CompareTo(..., cmp);`
+裸调——拒答时 `cmp` 未初始化、树导航按栈上垃圾走分支——而同文件的 `compare` helper
+早已是「拒答即 0」的刻意取舍（自己人不一致再立功），两处统一改走 helper。
+**判据如实记档为无**：改前是未初始化读的 UB，无稳定可断言的改前形状。
+`HashMap/Hashtable/ConcurrentHashMap` 的 38 处内联 key 比较（逐处拆 if 嵌套）留下批。
+**文档侧记档**：known-issues 的 B199 行尾曾混入字面 `\n`（heredoc 笔误），本轮一并修复。

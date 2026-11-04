@@ -199,8 +199,7 @@ ECode TreeMap::GetEntry(
     }
     TreeMapEntry* p = mRoot;
     while (nullptr != p) {
-        Integer cmp;
-        k->CompareTo(p->mKey, cmp);
+        Integer cmp = Compare(k, p->mKey);
         if (cmp < 0) {
             p = p->mLeft;
         } else if (cmp > 0) {
@@ -504,7 +503,7 @@ ECode TreeMap::Put(
         }
         do {
             parent = t;
-            k->CompareTo(t->mKey, cmp);
+            cmp = Compare(k, t->mKey);
             if (cmp < 0) {
                 t = t->mLeft;
             } else if (cmp > 0) {
