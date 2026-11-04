@@ -3101,3 +3101,15 @@ void 函数（ExpiringCache::Cleanup、DeleteOnExitHook::RunHooks、Charset::Put
 保留了原逗号条件（只插了体首重问、条件还在）——恢复 16 文件重跑；构造器/void/非整型
 返回三类上下文是这批的边界，逐个按语义处理。**测试侧记档**：testHashMap 里造整数
 用 `CoreUtils::Box`（CInteger 在 core2.cdl 的独立命名空间，别写 como::core::CInteger）。
+
+**2026-11-04（drainTo 的自倾倒检查漏了一个队列；B196，见 known-issues）**：白盒核对
+`DrainTo` 家族的自倾倒防护——java 的 `BlockingQueue.drainTo` 规定 `c == this` 抛
+`IllegalArgumentException`（出队即入队、倾倒永不结束）。全库逐个对：`BlockingQueue`
+共享基类、`LinkedBlockingDeque`、`DelayQueue`、`SynchronousQueue` 都有
+`c == (ICollection*)this → IAE`，**唯独 `PriorityBlockingQueue` 缺**——改前
+`queue.DrainTo(queue)` 以 MAX_VALUE 为上限跑 poll+add 循环（判据用例改前 rc=124：
+30 秒跑不完）。修复补上同式检查；判据 +2（自倾倒拒绝、`maxElements=0` 拿 0 件且
+队列原样）。**核对方法记档**：这类「防护一致性」的检查要点名比较所有实现——共享
+基类有防护不代表每个覆盖它的子类都继承了正确的入口（PBQ 自己实现了 DrainTo 而
+非走基类）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3872 例零失败。
