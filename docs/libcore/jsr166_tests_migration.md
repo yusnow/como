@@ -3018,3 +3018,18 @@ DelayQueue 的元素类是 `SyncObject + IDelayed` 双面，往 `IInterface` 的
 哪一面**（`static_cast<IDelayed*>`，照 delayqueue 用例的写法），否则 `IInterface` 是歧义基；
 soak 此前没有 `NowNanos`，这一批补了。至此 `java.util.concurrent` 的实现类除
 ThreadLocalRandom（静态类用法，已有 4 例专项）外全部进过长跑。
+
+**2026-11-04（String 的字符集 fallback 与解码器容量估算；B192，见 known-issues）**：审计
+「错误码被丢弃 + 对可能不在的结果取长」这一族时扫到 `NewStringFromBytes` 的非内联路径：
+`cs->Decode(bb, cb)` 的 ECode 被丢、紧接着 `ICharSequence::Probe(cb)->GetLength` ——
+调用方自带的 `ICharset`（答成功不写 cb）或 `ThreadLocalCoders::DecoderFor` 失败
+（`Charset::Decode` 答 NPE）都能走到，改前两例 rc=139。同函数族里两参
+`CharsetDecoder::Decode` 的容量估算 `Integer n = remaining * averageCharsPerByte`
+是 float 乘后转 Integer——java 按 JLS 饱和、C++ 是 UB——改走 Double 并按 JLS 饱和，
+增长式同规则，`Flush` 的回答补上。判据：`testCharsetCoder` 41 → 43 例（测试自带
+`StubCharset` 桩：`Charset` 基类有意把 Contains/NewDecoder/NewEncoder 留给子类、桩必须
+补齐；该目录生成头陈旧，删 `libcore.cpp` 与 `_cdlc_generated_all.*` 重编才对上——
+这条已写进 testing.md 的坑单，本批又一次踩实）。**StringFactory.h 此前不部署到
+inc，补了一行 COPY**（测试要用 StringFactory 的静态入口）。变异两组红；
+release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped / 3865 例零失败；
+aubsan testCharsetCoder 43/43 零报告。饱和守卫无直接判据（需 GB 级输入），如实记档。
