@@ -3668,3 +3668,89 @@ TEST(CollectionTest, WhatItsOwnWalkRefusesComesOutOfItsHash)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             IObject::Probe(asList.Get())->GetHashCode(hash));
 }
+
+//---- B198: what the wrapped list refuses comes through the wrapper ---------
+//
+// A synchronized list answers equals and hash with its wrapped list's own
+// answers. The wrapper used to ask for them through the runtime's static
+// helpers, which take the text and drop the refusal: a wrapped list whose
+// walk was changed behind its back answered equals with a plain "no" and
+// hash with nothing said. Here the wrapped list is one that refuses on
+// purpose, so the refusal is built in.
+
+namespace {
+
+class RefusingContents197
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 2;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::CInteger::New(index, como::core::IID_IInteger,
+                (IInterface**)&element);
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingContents197, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheWrappedListRefusesComesThroughTheWrapper)
+{
+    AutoPtr<RefusingContents197> inner = new RefusingContents197();
+    AutoPtr<IList> asList = static_cast<IList*>(inner);
+    AutoPtr<IList> wrapper = Collections::CreateSynchronizedList(asList.Get(), nullptr);
+    ASSERT_TRUE(nullptr != wrapper.Get());
+
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(wrapper.Get())->Equals(CoreUtils::Box(1), same));
+
+    Long hash = -1;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(wrapper.Get())->GetHashCode(hash));
+}

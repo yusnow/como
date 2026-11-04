@@ -3141,3 +3141,20 @@ GetHashCode 的拒答传播——该循环 B194 已修、改前即绿，判据�
 testCollections 78 → 80 例。**对照方法记档**：改前对照要点名修复前的提交
 （`git show <修复前提交>^:<path>`），`git show HEAD:` 在提交之后取到的是修复版自身，
 比了等于没比。
+
+**2026-11-04（同步包装的委托链也走静态 helper；B198，见 known-issues）**：核对
+Collections 包装族的相等语义——`SynchronizedMap` 虚委托（带 self 短路与锁）✓、
+`SynchronizedSet` 指针语义与 java 一致（`SynchronizedCollection` 不继承
+`AbstractCollection`，Object.equals 指针语义）✓、`Checked*` 虚委托 ✓——
+**唯独 `SynchronizedList::Equals/GetHashCode` 走 runtime 静态
+`Object::Equals(mList, obj)`/`Object::GetHashCode(mList)`**：java 的
+SynchronizedList 覆盖了这两者并委托内层的**虚** equals/hashCode（内层拒绝即
+向外抛），静态 helper 取值不传播——内层拒答被吞成「不等/hash 未说」。修为
+`IObject::Probe(mList)` 虚调用 + FAIL_RETURN。判据 +1
+（`WhatTheWrappedListRefusesComesThroughTheWrapper`：恒拒的内层包进
+`CreateSynchronizedList`，改前 rc=1 两处 0 对 CME、改后穿透）。
+**测试侧记档**：`CreateSynchronizedList(list, mutex)` 的 mutex 传 nullptr 时
+包装用自己当锁（构造器注释即契约）；恒拒的桩直接覆盖 Equals/GetHashCode
+最省（不必造拒答 walk）。回归：release 全套 243 二进制 / 242 passed /
+0 failed / 8 skipped / 3876 例零失败（+1 即本批判据；上批的 obj 侧注入两
+判据本次首次计入套件）。

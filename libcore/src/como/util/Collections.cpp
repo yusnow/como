@@ -3417,7 +3417,15 @@ ECode Collections::SynchronizedList::Equals(
         return NOERROR;
     }
     AutoLock lock(mMutex);
-    result = Object::Equals(mList, obj);
+    // The answer is the wrapped list's own: it is asked through its virtual
+    // Equals so that what it refuses - a walk behind it changed, say - comes
+    // out of here, rather than the refusal being swallowed into a "no" by the
+    // static helper (B198).
+    AutoPtr<IObject> inner = IObject::Probe(mList);
+    if (nullptr == inner.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(inner->Equals(obj, result));
     return NOERROR;
 }
 
@@ -3425,7 +3433,13 @@ ECode Collections::SynchronizedList::GetHashCode(
     /* [out] */ Long& hash)
 {
     AutoLock lock(mMutex);
-    hash = Object::GetHashCode(mList);
+    // Same delegation, same rule: what the wrapped list's own hash refuses
+    // comes out of here (B198).
+    AutoPtr<IObject> inner = IObject::Probe(mList);
+    if (nullptr == inner.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    FAIL_RETURN(inner->GetHashCode(hash));
     return NOERROR;
 }
 
