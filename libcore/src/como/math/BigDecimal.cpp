@@ -113,7 +113,7 @@ static Array<Integer> CreateLONG_FIVE_POW_BIT_LENGTH(
     /* [in] */ BitLengthFunc func)
 {
     Array<Integer> long_five_pow_bit_length(long_five_pow.GetLength());
-    for (Integer i = 0; i < long_five_pow_bit_length.GetLength(); ++i) {
+    for (Integer i = 0;  i < long_five_pow_bit_length.GetLength();  i++) {
         long_five_pow_bit_length[i] = func(long_five_pow[i]);
     }
     return long_five_pow_bit_length;
@@ -130,7 +130,7 @@ static Array<Integer> CreateLONG_POWERS_OF_TEN_BIT_LENGTH(
     /* [in] */ BitLengthFunc func)
 {
     Array<Integer> long_powers_of_ten_bit_length(MathUtils::LONG_POWERS_OF_TEN.GetLength());
-    for (Integer i = 0; i < long_powers_of_ten_bit_length.GetLength(); ++i) {
+    for (Integer i = 0;  i < long_powers_of_ten_bit_length.GetLength();  i++) {
         long_powers_of_ten_bit_length[i] = func(MathUtils::LONG_POWERS_OF_TEN[i]);
     }
     return long_powers_of_ten_bit_length;
@@ -151,7 +151,7 @@ static Array<IBigDecimal*> CreateBI_SCALED_BY_ZERO(
     if (bi_scaled_by_zero.IsNull()) {
         return bi_scaled_by_zero;
     }
-    for (Integer i = 0; i < bi_scaled_by_zero_length; ++i) {
+    for (Integer i = 0;  i < bi_scaled_by_zero_length;  i++) {
         AutoPtr<IBigDecimal> tempBD;
         FAIL_RETURN(CBigDecimal::New(i, 0, IID_IBigDecimal, (IInterface**)&tempBD));
         bi_scaled_by_zero.Set(i, tempBD);
@@ -173,7 +173,7 @@ static Array<IBigDecimal*> CreateZERO_SCALED_BY()
     if (zero_scaled_by.IsNull()) {
         return zero_scaled_by;
     }
-    for (Integer i = 0; i < zero_scaled_by.GetLength(); ++i) {
+    for (Integer i = 0;  i < zero_scaled_by.GetLength();  i++) {
         AutoPtr<IBigDecimal> tempBD;
         FAIL_RETURN(CBigDecimal::New(0, i, IID_IBigDecimal, (IInterface**)&tempBD));
         zero_scaled_by.Set(i, tempBD);
@@ -282,7 +282,8 @@ ECode BigDecimal::Constructor(
         if (!wasNonZero) {
             if (in[offset] == U'0') {
                 counter++;
-            } else {
+            }
+            else {
                 wasNonZero = true;
             }
         }
@@ -298,7 +299,8 @@ ECode BigDecimal::Constructor(
             if (!wasNonZero) {
                 if (in[offset] == U'0') {
                     counter++;
-                } else {
+                }
+                else {
                     wasNonZero = true;
                 }
             }
@@ -337,7 +339,8 @@ ECode BigDecimal::Constructor(
         unscaledBuffer->ToString(str);
         FAIL_RETURN(StringUtils::ParseLong(str, mSmallValue));
         mBitLength = BitLength(mSmallValue);
-    } else {
+    }
+    else {
         String str;
         unscaledBuffer->ToString(str);
         AutoPtr<IBigInteger> bi;
@@ -399,7 +402,8 @@ ECode BigDecimal::Constructor(
     // Extracting the 52 bits of the mantissa.
     mantissa = (mScale == 1075) ? (bits & 0xFFFFFFFFFFFFFLL) << 1
                                 : (bits & 0xFFFFFFFFFFFFFLL) | 0x10000000000000LL;
-    if (mantissa == 0) {
+                                         // 5432187654321         5432187654321
+    if (0 == mantissa) {
         mScale = 0;
         mPrecision = 1;
     }
@@ -420,31 +424,37 @@ ECode BigDecimal::Constructor(
             // The mantissa of a negative double is negative, and shifting a
             // negative value is undefined: the shift is done unsigned.
             mSmallValue = static_cast<Long>((ULong)mantissa << (-mScale));
-        } else {
+        }
+        else {
             AutoPtr<BigInt> bi = new BigInt();
-            if (nullptr == bi)
+            if (nullptr == bi) {
                 return E_OUT_OF_MEMORY_ERROR;
+            }
 
             bi->PutLongInt(mantissa);
             bi->Shift(-mScale);
             ECode ec = CBigInteger::New(bi, IID_IBigInteger, (IInterface**)&mIntegerValue);
-            if (FAILED(ec))
+            if (FAILED(ec)) {
                 return E_OUT_OF_MEMORY_ERROR;
+            }
         }
         mScale = 0;
-    } else if (mScale > 0) {
+    }
+    else if (mScale > 0) {
         if (mScale < GetLONG_FIVE_POW().GetLength() &&
             mantissaBits + GetLONG_FIVE_POW_BIT_LENGTH()[mScale] < 64) {
             mSmallValue = mantissa * GetLONG_FIVE_POW()[mScale];
             mBitLength = BitLength(mSmallValue);
-        } else {
+        }
+        else {
             AutoPtr<IBigInteger> bi;
             CBigInteger::ValueOf(mantissa, bi);
             AutoPtr<IBigInteger> resBi =
                 Multiplication::MultiplyByFivePow(CBigInteger::From(bi), mScale);
             SetUnscaledValue(resBi);
         }
-    } else {
+    }
+    else {
         mSmallValue = mantissa;
         mBitLength = mantissaBits;
     }
@@ -527,10 +537,10 @@ ECode BigDecimal::ValueOf(
     /* [in] */ Integer scale,
     /* [out] */ AutoPtr<IBigDecimal>& result)
 {
-    if (scale == 0) {
+    if (0 == scale) {
         return ValueOf(unscaledValue, result);
     }
-    if ((unscaledValue == 0) && (scale >= 0) && (scale < GetZERO_SCALED_BY().GetLength())) {
+    if ((0 == unscaledValue) && (scale >= 0) && (scale < GetZERO_SCALED_BY().GetLength())) {
         result = GetZERO_SCALED_BY()[scale];
         return NOERROR;
     }
@@ -582,14 +592,15 @@ ECode BigDecimal::Add(
             result = this;
             return NOERROR;
         }
-    } else if (augendObj->IsZero()) {
+    }
+    else if (augendObj->IsZero()) {
         if (diffScale >= 0) {
             result = this;
             return NOERROR;
         }
     }
     // Let be:  this = [u1,s1]  and  augend = [u2,s2]
-    if (diffScale == 0) {
+    if (0 == diffScale) {
         if (Math::Max(mBitLength, augendObj->mBitLength) + 1 < 64) {
             return ValueOf(mSmallValue + augendObj->mSmallValue, mScale, result);
         }
@@ -597,9 +608,11 @@ ECode BigDecimal::Add(
         GetUnscaledValue()->Add(augendObj->GetUnscaledValue(), bi);
         result = nullptr;
         return CBigDecimal::New(bi, mScale, IID_IBigDecimal, (IInterface**)&result);
-    } else if (diffScale > 0) {
+    }
+    else if (diffScale > 0) {
         return AddAndMult10(this, augendObj, diffScale, result);
-    } else {
+    }
+    else {
         return AddAndMult10(augendObj, this, -diffScale, result);
     }
 }
@@ -612,24 +625,23 @@ ECode BigDecimal::AddAndMult10(
 {
     // java/math/BigDecimal.java:566 reads both operands first thing, so a null
     // is a NullPointerException and not a crash.
-    if (nullptr == thisValue || nullptr == augend) {
+    if ((nullptr == thisValue) || (nullptr == augend)) {
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
-        Math::Max(thisValue->mBitLength,
-                  augend->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale]) +
-                1 <
-            64) {
+        (Math::Max(thisValue->mBitLength,
+                  augend->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale]) + 1) < 64) {
         return ValueOf(
             thisValue->mSmallValue + augend->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale],
             thisValue->mScale, result);
-    } else {
+    }
+    else {
         // The unscaled values are asked of the operands: they are made on
         // demand, and a demand that could not be met is not a pointer to
         // follow.
         AutoPtr<IBigInteger> augendUnscaled = augend->GetUnscaledValue();
         AutoPtr<IBigInteger> thisUnscaled = thisValue->GetUnscaledValue();
-        if (nullptr == augendUnscaled || nullptr == thisUnscaled) {
+        if ((nullptr == augendUnscaled) || (nullptr == thisUnscaled)) {
             return E_OUT_OF_MEMORY_ERROR;
         }
         AutoPtr<BigInt> b =
@@ -672,10 +684,12 @@ ECode BigDecimal::Add(
     if (ApproxPrecision() < diffScale - 1) {
         larger = augendObj;
         smaller = this;
-    } else if (augendObj->ApproxPrecision() < -diffScale - 1) {
+    }
+    else if (augendObj->ApproxPrecision() < -diffScale - 1) {
         larger = this;
         smaller = augendObj;
-    } else {
+    }
+    else {
         AutoPtr<IBigDecimal> addedBD;
         Add(augend, addedBD);
         return addedBD->Round(mc, result);
@@ -693,7 +707,8 @@ ECode BigDecimal::Add(
         CBigInteger::ValueOf(largerSignum, bi1);
         Multiplication::MultiplyByPositiveInteger(BigInteger::From(larger->GetUnscaledValue()), 10)
             ->Add(bi1, tempBI);
-    } else {
+    }
+    else {
         AutoPtr<IBigInteger> bi1, bi2, bi3;
         CBigInteger::ValueOf(largerSignum, bi1);
         larger->GetUnscaledValue()->Subtract(bi1, bi2);
@@ -726,7 +741,8 @@ ECode BigDecimal::Subtract(
             result = this;
             return NOERROR;
         }
-    } else if (subtrahendObj->IsZero()) {
+    }
+    else if (subtrahendObj->IsZero()) {
         if (diffScale >= 0) {
             result = this;
             return NOERROR;
@@ -735,20 +751,20 @@ ECode BigDecimal::Subtract(
     // Let be: this = [u1,s1] and subtrahend = [u2,s2] so:
     if (diffScale == 0) {
         // case s1 = s2 : [u1 - u2 , s1]
-        if (Math::Max(mBitLength, subtrahendObj->mBitLength) + 1 < 64) {
+        if ((Math::Max(mBitLength, subtrahendObj->mBitLength) + 1) < 64) {
             return ValueOf(mSmallValue - subtrahendObj->mSmallValue, mScale, result);
         }
         AutoPtr<IBigInteger> bi;
         GetUnscaledValue()->Subtract(subtrahendObj->GetUnscaledValue(), bi);
         result = nullptr;
         return CBigDecimal::New(bi, mScale, IID_IBigDecimal, (IInterface**)&result);
-    } else if (diffScale > 0) {
+    }
+    else if (diffScale > 0) {
         // case s1 > s2 : [ u1 - u2 * 10 ^ (s1 - s2) , s1 ]
         if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
-            Math::Max(mBitLength,
-                      subtrahendObj->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale]) +
-                    1 <
-                64) {
+            (Math::Max(mBitLength,
+                      subtrahendObj->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale])
+            + 1) < 64) {
             return ValueOf(
                 mSmallValue - subtrahendObj->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale],
                 mScale, result);
@@ -760,14 +776,13 @@ ECode BigDecimal::Subtract(
             bi1);
         result = nullptr;
         return CBigDecimal::New(bi1, mScale, IID_IBigDecimal, (IInterface**)&result);
-    } else {
+    }
+    else {
         // case s2 > s1 : [ u1 * 10 ^ (s2 - s1) - u2 , s2 ]
         diffScale = -diffScale;
         if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
-            Math::Max(mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale],
-                      subtrahendObj->mBitLength) +
-                    1 <
-                64) {
+            (Math::Max(mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[diffScale],
+                      subtrahendObj->mBitLength) + 1) < 64) {
             return ValueOf(
                 mSmallValue * MathUtils::LONG_POWERS_OF_TEN[diffScale] - subtrahendObj->mSmallValue,
                 subtrahendObj->mScale, result);
@@ -815,7 +830,8 @@ ECode BigDecimal::Subtract(
                 CBigInteger::ValueOf(thisSignum, bi1);
                 Multiplication::MultiplyByPositiveInteger(CBigInteger::From(GetUnscaledValue()), 10)
                     ->Add(bi1, tempBI);
-            } else {
+            }
+            else {
                 AutoPtr<IBigInteger> bi1, bi2, bi3;
                 CBigInteger::ValueOf(thisSignum, bi1);
                 GetUnscaledValue()->Subtract(bi1, bi2);
@@ -824,7 +840,7 @@ ECode BigDecimal::Subtract(
                     ->Add(bi3, tempBI);
             }
             // Rounding the improved subtracting
-            CBigDecimal::New(tempBI, mScale + 1, IID_IBigDecimal, (IInterface**)&leftOperand);
+            FAIL_RETURN(CBigDecimal::New(tempBI, mScale + 1, IID_IBigDecimal, (IInterface**)&leftOperand));
             return leftOperand->Round(mc, result);
         }
     }
@@ -920,16 +936,17 @@ ECode BigDecimal::Divide(
                 return DividePrimitiveLongs(mSmallValue, divisorObj->mSmallValue, scale,
                                             roundingMode, result);
             }
-        } else if (diffScale > 0) {
+        }
+        else if (diffScale > 0) {
             if (diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
-                divisorObj->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[(Integer)diffScale] <
-                    64) {
+                (divisorObj->mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[(Integer)diffScale]) < 64) {
                 return DividePrimitiveLongs(
                     mSmallValue,
                     divisorObj->mSmallValue * MathUtils::LONG_POWERS_OF_TEN[(Integer)diffScale],
                     scale, roundingMode, result);
             }
-        } else {
+        }
+        else {
             if (-diffScale < MathUtils::LONG_POWERS_OF_TEN.GetLength() &&
                 mBitLength + GetLONG_POWERS_OF_TEN_BIT_LENGTH()[(Integer)-diffScale] < 64) {
                 return DividePrimitiveLongs(
@@ -945,7 +962,8 @@ ECode BigDecimal::Divide(
         // Multiply 'u2'  by:  10^((s1 - s2) - scale)
         scaledDivisor =
             Multiplication::MultiplyByTenPow(CBigInteger::From(scaledDivisor), (Integer)diffScale);
-    } else if (diffScale < 0) {
+    }
+    else if (diffScale < 0) {
         // Multiply 'u1'  by:  10^(scale - (s1 - s2))
         scaledDividend = Multiplication::MultiplyByTenPow(CBigInteger::From(scaledDividend),
                                                           (Integer)-diffScale);
@@ -963,7 +981,10 @@ ECode BigDecimal::DivideBigIntegers(
     Array<IBigInteger*> quotAndRem;
     Array<IBigInteger*>* quotAndRemHeld = nullptr;
     scaledDividend->DivideAndRemainder(scaledDivisor, &quotAndRemHeld);
-    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+    if (nullptr != quotAndRemHeld) {
+        quotAndRem = *quotAndRemHeld;
+        delete quotAndRemHeld;
+    }
     // If after division there is a remainder...
     AutoPtr<IBigInteger> quotient = quotAndRem[0];
     AutoPtr<IBigInteger> remainder = quotAndRem[1];
@@ -988,7 +1009,8 @@ ECode BigDecimal::DivideBigIntegers(
         Boolean set;
         FAIL_RETURN(RoundingBehavior((quotient->TestBit(0, set), set ? 1 : 0), sign * (5 + compRem),
                                      roundingMode, &compRem));
-    } else {
+    }
+    else {
         // Checking if:  remainder * 2 >= scaledDivisor
         AutoPtr<IBigInteger> bi1, bi2;
         remainder->Abs(bi1);
@@ -1098,7 +1120,8 @@ ECode BigDecimal::Divide(
                 i++;
             }
             q = quotAndRem[0];
-        } else {
+        }
+        else {
             if (i == 1) {
                 break;
             }
@@ -1122,7 +1145,8 @@ ECode BigDecimal::Divide(
 
     if (i > 0) {
         tempBI = Multiplication::MultiplyByFivePow(CBigInteger::From(p), i);
-    } else {
+    }
+    else {
         p->ShiftLeft(-i, tempBI);
     }
     result = nullptr;
@@ -1167,7 +1191,10 @@ ECode BigDecimal::Divide(
         newScale += trailingZeros;
     }
     quotAndRem[0]->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRemHeld);
-    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+    if (nullptr != quotAndRemHeld) {
+        quotAndRem = *quotAndRemHeld;
+        delete quotAndRemHeld;
+    }
     integerQuot = quotAndRem[0];
     // Calculating the exact quotient with at least 'mc.precision()' digits
     Integer sign;
@@ -1183,12 +1210,16 @@ ECode BigDecimal::Divide(
         bi1->Add(bi2, bi3);
         integerQuot = std::move(bi3);
         newScale++;
-    } else {
+    }
+    else {
         // To strip trailing zeros until the preferred scale is reached
         Boolean set;
         while (integerQuot->TestBit(0, set), !set) {
             integerQuot->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
-            if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+            if (nullptr != quotAndRemHeld) {
+                quotAndRem = *quotAndRemHeld;
+                delete quotAndRemHeld;
+            }
             Integer sign;
             if ((quotAndRem[1]->Signum(sign), sign == 0) && (newScale - i >= diffScale)) {
                 newScale -= i;
@@ -1196,7 +1227,8 @@ ECode BigDecimal::Divide(
                     i++;
                 }
                 integerQuot = quotAndRem[0];
-            } else {
+            }
+            else {
                 if (i == 1) {
                     break;
                 }
@@ -1232,15 +1264,18 @@ ECode BigDecimal::DivideToIntegralValue(
         /* If the divisor's integer part is greater than this's integer part,
          * the result must be zero with the appropriate scale */
         integralValue = CBigInteger::GetZERO();
-    } else if (newScale == 0) {
+    }
+    else if (0 == newScale) {
         GetUnscaledValue()->Divide(divisorObj->GetUnscaledValue(), integralValue);
-    } else if (newScale > 0) {
+    }
+    else if (newScale > 0) {
         powerOfTen = Multiplication::PowerOf10(newScale);
         AutoPtr<IBigInteger> bi1, bi2;
         divisorObj->GetUnscaledValue()->Multiply(powerOfTen, bi1);
         GetUnscaledValue()->Divide(bi1, bi2);
         bi2->Multiply(powerOfTen, integralValue);
-    } else {
+    }
+    else {
         powerOfTen = Multiplication::PowerOf10(-newScale);
         AutoPtr<IBigInteger> bi1;
         GetUnscaledValue()->Multiply(powerOfTen, bi1);
@@ -1259,7 +1294,8 @@ ECode BigDecimal::DivideToIntegralValue(
                     i++;
                 }
                 integralValue = quotAndRem[0];
-            } else {
+            }
+            else {
                 if (i == 1) {
                     break;
                 }
@@ -1271,7 +1307,8 @@ ECode BigDecimal::DivideToIntegralValue(
     Integer sign;
     if (integralValue->Signum(sign), sign == 0) {
         return ZeroScaledBy(newScale, result);
-    } else {
+    }
+    else {
         Integer intScale;
         FAIL_RETURN(SafeLongToInteger(newScale, intScale));
         result = nullptr;
@@ -1311,12 +1348,14 @@ ECode BigDecimal::DivideToIntegralValue(
     // Let be:   this = [u1,s1]   and   divisor = [u2,s2]
     if (quotPrecision <= 0) {
         quotAndRem.Set(0, CBigInteger::GetZERO());
-    } else if (diffScale == 0) {
+    }
+    else if (0 == diffScale) {
         // CASE s1 == s2:  to calculate   u1 / u2
         AutoPtr<IBigInteger> bi;
         GetUnscaledValue()->Divide(divisorObj->GetUnscaledValue(), bi);
         quotAndRem.Set(0, bi);
-    } else if (diffScale > 0) {
+    }
+    else if (diffScale > 0) {
         // CASE s1 >= s2:  to calculate   u1 / (u2 * 10^(s1-s2)
         AutoPtr<IBigInteger> bi1, bi2;
         divisorObj->GetUnscaledValue()->Multiply(Multiplication::PowerOf10(diffScale), bi1);
@@ -1327,7 +1366,8 @@ ECode BigDecimal::DivideToIntegralValue(
         // To calculate: (u1 / (u2 * 10^(s1-s2)) * 10^newScale
         quotAndRem[0]->Multiply(Multiplication::PowerOf10(newScale), bi1);
         quotAndRem.Set(0, bi1);
-    } else {
+    }
+    else {
         /* To calculate the minimum power of ten, such that the quotient
          *   (u1 * 10^exp) / u2   has at least 'mc.precision()' digits. */
         Long exp = Math::Min(-diffScale, Math::Max((Long)mcPrecision - diffPrecision, 0LL));
@@ -1336,7 +1376,10 @@ ECode BigDecimal::DivideToIntegralValue(
         AutoPtr<IBigInteger> bi1, bi2;
         GetUnscaledValue()->Multiply(Multiplication::PowerOf10(exp), bi1);
         bi1->DivideAndRemainder(divisorObj->GetUnscaledValue(), &quotAndRemHeld);
-        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+        if (nullptr != quotAndRemHeld) {
+            quotAndRem = *quotAndRemHeld;
+            delete quotAndRemHeld;
+        }
         newScale += exp;  // To fix the scale
         exp = -newScale;  // The remaining power of ten
         // If after division there is a remainder...
@@ -1349,7 +1392,7 @@ ECode BigDecimal::DivideToIntegralValue(
             bd->Precision(quotAndRemPrecision);
             divisorObj->Precision(divisorPrecision);
             compRemDiv = quotAndRemPrecision + exp - divisorPrecision;
-            if (compRemDiv == 0) {
+            if (0 == compRemDiv) {
                 // To calculate:  (r * 10^exp2) / u2
                 quotAndRem[1]->Multiply(Multiplication::PowerOf10(exp), bi1);
                 bi1->Divide(divisorObj->GetUnscaledValue(), bi2);
@@ -1364,19 +1407,21 @@ ECode BigDecimal::DivideToIntegralValue(
     }
     // Fast return if the quotient is zero
     Integer sign;
-    if (quotAndRem[0]->Signum(sign), sign == 0) {
+    quotAndRem[0]->Signum(sign);
+    if (0 == sign) {
         return ZeroScaledBy(diffScale, result);
     }
     AutoPtr<IBigInteger> strippedBI = quotAndRem[0];
     AutoPtr<IBigDecimal> integralValue;
-    CBigDecimal::New(quotAndRem[0], IID_IBigDecimal, (IInterface**)&integralValue);
+    FAIL_RETURN(CBigDecimal::New(quotAndRem[0], IID_IBigDecimal, (IInterface**)&integralValue));
     Integer precision;
     integralValue->Precision(precision);
     Long resultPrecision = precision;
     Integer i = 1;
     // To strip trailing zeros until the specified precision is reached
     Boolean set;
-    while (strippedBI->TestBit(0, set), !set) {
+    strippedBI->TestBit(0, set);
+    while (!set) {
         strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
         if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
         if ((quotAndRem[1]->Signum(sign), sign == 0) &&
@@ -1387,7 +1432,8 @@ ECode BigDecimal::DivideToIntegralValue(
                 i++;
             }
             strippedBI = quotAndRem[0];
-        } else {
+        }
+        else {
             if (i == 1) {
                 break;
             }
@@ -1413,7 +1459,10 @@ ECode BigDecimal::Remainder(
     Array<IBigDecimal*> quotAndRem;
     Array<IBigDecimal*>* quotAndRemHeld = nullptr;
     FAIL_RETURN(DivideAndRemainder(divisor, &quotAndRemHeld));
-    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+    if (nullptr != quotAndRemHeld) {
+        quotAndRem = *quotAndRemHeld;
+        delete quotAndRemHeld;
+    }
     result = quotAndRem[1];
     return NOERROR;
 }
@@ -1426,7 +1475,10 @@ ECode BigDecimal::Remainder(
     Array<IBigDecimal*> quotAndRem;
     Array<IBigDecimal*>* quotAndRemHeld = nullptr;
     FAIL_RETURN(DivideAndRemainder(divisor, mc, &quotAndRemHeld));
-    if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+    if (nullptr != quotAndRemHeld) {
+        quotAndRem = *quotAndRemHeld;
+        delete quotAndRemHeld;
+    }
     result = quotAndRem[1];
     return NOERROR;
 }
@@ -1481,7 +1533,8 @@ ECode BigDecimal::Pow(
     // Let be: this = [u,s]   so:  this^n = [u^n, s*n]
     if (IsZero()) {
         return ZeroScaledBy(newScale, value);
-    } else {
+    }
+    else {
         AutoPtr<IBigInteger> bi;
         FAIL_RETURN(GetUnscaledValue()->Pow(n, bi));
         Integer intScale;
@@ -1550,7 +1603,8 @@ ECode BigDecimal::Abs(
     Integer sign;
     if (Signum(sign), sign < 0) {
         return Negate(value);
-    } else {
+    }
+    else {
         value = this;
         return NOERROR;
     }
@@ -1563,7 +1617,8 @@ ECode BigDecimal::Abs(
     Integer sign;
     if (Signum(sign), sign < 0) {
         FAIL_RETURN(Negate(result));
-    } else {
+    }
+    else {
         result = nullptr;
         FAIL_RETURN(CBigDecimal::New(GetUnscaledValue(), mScale, IID_IBigDecimal,
                                      (IInterface**)&result));
@@ -1637,9 +1692,11 @@ ECode BigDecimal::Precision(
 
     if (mBitLength == 0) {
         mPrecision = 1;
-    } else if (mBitLength < 64) {
+    }
+    else if (mBitLength < 64) {
         mPrecision = DecimalDigitsInLong(mSmallValue);
-    } else {
+    }
+    else {
         Integer decimalDigits = 1 + (Integer)((mBitLength - 1) * LOG10_2);
         // If after division the number isn't zero, there exists an additional digit
         AutoPtr<IBigInteger> tempBI;
@@ -1659,7 +1716,8 @@ Integer BigDecimal::DecimalDigitsInLong(
 {
     if (value == ILong::MIN_VALUE) {
         return 19;  // special case required because abs(MIN_VALUE) == MIN_VALUE
-    } else {
+    }
+    else {
         Integer index = Arrays::BinarySearch(MathUtils::LONG_POWERS_OF_TEN, Math::Abs(value));
         return (index < 0) ? (-index - 1) : (index + 1);
     }
@@ -1750,7 +1808,7 @@ ECode BigDecimal::MovePointLeft(
      * move of a number that carries a negative scale brings the digits out and
      * leaves a scale of zero.
      */
-    if (n == 0) {
+    if (0 == n) {
         value = (IBigDecimal*)this;
         return NOERROR;
     }
@@ -1801,7 +1859,7 @@ ECode BigDecimal::MovePointRight(
     /* [in] */ Integer n,
     /* [out] */ AutoPtr<IBigDecimal>& value)
 {
-    if (n == 0) {
+    if (0 == n) {
         value = (IBigDecimal*)this;
         return NOERROR;
     }
@@ -1815,7 +1873,7 @@ ECode BigDecimal::ScaleByPowerOfTen(
     Long newScale = mScale - (Long)n;
     if (mBitLength < 64) {
         // Taking care when a 0 is to be scaled
-        if (mSmallValue == 0) {
+        if (0 == mSmallValue) {
             return ZeroScaledBy(newScale, value);
         }
         Integer intScale;
@@ -1850,7 +1908,10 @@ ECode BigDecimal::StripTrailingZeros(
     while (strippedBI->TestBit(0, set), !set) {
         // To divide by 10^i
         strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
-        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+        if (nullptr != quotAndRemHeld) {
+            quotAndRem = *quotAndRemHeld;
+            delete quotAndRemHeld;
+        }
         // To look the remainder
         Integer sign;
         if (quotAndRem[1]->Signum(sign), sign == 0) {
@@ -1861,8 +1922,9 @@ ECode BigDecimal::StripTrailingZeros(
                 i++;
             }
             strippedBI = quotAndRem[0];
-        } else {
-            if (i == 1) {
+        }
+        else {
+            if (1 == i) {
                 // 'this' has no more trailing zeros
                 break;
             }
@@ -1901,10 +1963,12 @@ ECode BigDecimal::CompareTo(
         if (diffPrecision > diffScale + 1) {
             result = thisSign;
             return NOERROR;
-        } else if (diffPrecision < diffScale - 1) {
+        }
+        else if (diffPrecision < diffScale - 1) {
             result = -thisSign;
             return NOERROR;
-        } else {
+        }
+        else {
             AutoPtr<IBigInteger> thisUnscaled = GetUnscaledValue();
             AutoPtr<IBigInteger> otherUnscaled = otherObj->GetUnscaledValue();
             // If any of both precision is bigger, append zeros to the shorter one
@@ -1912,17 +1976,20 @@ ECode BigDecimal::CompareTo(
                 AutoPtr<IBigInteger> tempBI;
                 thisUnscaled->Multiply(Multiplication::PowerOf10(-diffScale), tempBI);
                 thisUnscaled = std::move(tempBI);
-            } else if (diffScale > 0) {
+            }
+            else if (diffScale > 0) {
                 AutoPtr<IBigInteger> tempBI;
                 otherUnscaled->Multiply(Multiplication::PowerOf10(diffScale), tempBI);
                 otherUnscaled = std::move(tempBI);
             }
             return IComparable::Probe(thisUnscaled)->CompareTo(otherUnscaled, result);
         }
-    } else if (thisSign < otherSign) {
+    }
+    else if (thisSign < otherSign) {
         result = -1;
         return NOERROR;
-    } else {
+    }
+    else {
         result = 1;
         return NOERROR;
     }
@@ -1963,7 +2030,8 @@ ECode BigDecimal::Min(
     if (CompareTo(value, comp), comp <= 0) {
         result = this;
         return NOERROR;
-    } else {
+    }
+    else {
         result = value;
         return NOERROR;
     }
@@ -1977,7 +2045,8 @@ ECode BigDecimal::Max(
     if (CompareTo(value, comp), comp >= 0) {
         result = this;
         return NOERROR;
-    } else {
+    }
+    else {
         result = value;
         return NOERROR;
     }
@@ -2031,11 +2100,13 @@ ECode BigDecimal::ToString(
     if ((mScale > 0) && (exponent >= -6)) {
         if (exponent >= 0) {
             result->Insert(end - mScale, U'.');
-        } else {
+        }
+        else {
             result->Insert(begin - 1, String("0."));
             result->Insert(begin + 1, GetCH_ZEROS(), 0, -(Integer)exponent - 1);
         }
-    } else {
+    }
+    else {
         if (end - begin >= 1) {
             result->Insert(begin, U'.');
             end++;
@@ -2080,11 +2151,13 @@ ECode BigDecimal::ToEngineeringString(
     if ((mScale > 0) && (exponent >= -6)) {
         if (exponent >= 0) {
             result->Insert(end - mScale, U'.');
-        } else {
+        }
+        else {
             result->Insert(begin - 1, String("0."));
             result->Insert(begin + 1, GetCH_ZEROS(), 0, -(Integer)exponent - 1);
         }
-    } else {
+    }
+    else {
         Integer delta = end - begin;
         Integer rem = (Integer)(exponent % 3);
 
@@ -2096,7 +2169,8 @@ ECode BigDecimal::ToEngineeringString(
                 // zero value
                 rem = (rem < 0) ? -rem : 3 - rem;
                 exponent += rem;
-            } else {
+            }
+            else {
                 // nonzero value
                 rem = (rem < 0) ? rem + 3 : rem;
                 exponent -= rem;
@@ -2156,16 +2230,18 @@ ECode BigDecimal::ToPlainString(
             }
             result->Append(GetCH_ZEROS(), 0, delta);
             result->Append(intString.Substring(begin));
-        } else {
+        }
+        else {
             delta = begin - delta;
             result->Append(intString.Substring(begin, delta));
             result->Append(U'.');
             result->Append(intString.Substring(delta));
         }
-    } else {
+    }
+    else {
         result->Append(intString.Substring(begin));
         // To append trailing zeros
-        for (; delta < -GetCH_ZEROS().GetLength(); delta += GetCH_ZEROS().GetLength()) {
+        for (;  delta < -GetCH_ZEROS().GetLength();  delta += GetCH_ZEROS().GetLength()) {
             result->Append(GetCH_ZEROS());
         }
         result->Append(GetCH_ZEROS(), 0, -delta);
@@ -2179,9 +2255,11 @@ ECode BigDecimal::ToBigInteger(
     if ((mScale == 0) || IsZero()) {
         value = GetUnscaledValue();
         return NOERROR;
-    } else if (mScale < 0) {
+    }
+    else if (mScale < 0) {
         return GetUnscaledValue()->Multiply(Multiplication::PowerOf10(-(Long)mScale), value);
-    } else {
+    }
+    else {
         return GetUnscaledValue()->Divide(Multiplication::PowerOf10(mScale), value);
     }
 }
@@ -2192,9 +2270,11 @@ ECode BigDecimal::ToBigIntegerExact(
     if ((mScale == 0) || IsZero()) {
         value = GetUnscaledValue();
         return NOERROR;
-    } else if (mScale < 0) {
+    }
+    else if (mScale < 0) {
         return GetUnscaledValue()->Multiply(Multiplication::PowerOf10(-(Long)mScale), value);
-    } else {
+    }
+    else {
         Array<IBigInteger*> integerAndFraction;
         Array<IBigInteger*>* integerAndFractionHeld = nullptr;
         // An optimization before do a heavy division
@@ -2208,7 +2288,10 @@ ECode BigDecimal::ToBigIntegerExact(
         }
         GetUnscaledValue()->DivideAndRemainder(Multiplication::PowerOf10(mScale),
                                                &integerAndFractionHeld);
-                                               if (nullptr != integerAndFractionHeld) { integerAndFraction = *integerAndFractionHeld; delete integerAndFractionHeld; }
+        if (nullptr != integerAndFractionHeld) {
+            integerAndFraction = *integerAndFractionHeld;
+            delete integerAndFractionHeld;
+        }
         Integer sign;
         if (integerAndFraction[1]->Signum(sign), sign != 0) {
             // It exists a non-zero fractional part
@@ -2230,7 +2313,8 @@ ECode BigDecimal::LongValue(
     if ((mScale <= -64) || (mScale > ApproxPrecision())) {
         value = 0;
         return NOERROR;
-    } else {
+    }
+    else {
         AutoPtr<IBigInteger> tempBI;
         ToBigInteger(tempBI);
         return INumber::Probe(tempBI)->LongValue(value);
@@ -2254,7 +2338,8 @@ ECode BigDecimal::IntegerValue(
     if ((mScale <= -32) || (mScale > ApproxPrecision())) {
         value = 0;
         return NOERROR;
-    } else {
+    }
+    else {
         AutoPtr<IBigInteger> tempBI;
         ToBigInteger(tempBI);
         return INumber::Probe(tempBI)->IntegerValue(value);
@@ -2298,10 +2383,12 @@ ECode BigDecimal::FloatValue(
     if ((powerOfTwo < -149) || (floatResult == 0.0f)) {
         // Cases which 'this' is very small
         floatResult *= 0.0f;
-    } else if (powerOfTwo > 129) {
+    }
+    else if (powerOfTwo > 129) {
         // Cases which 'this' is very large
         floatResult *= IFloat::POSITIVE_INFINITY;
-    } else {
+    }
+    else {
         Double dv;
         DoubleValue(dv);
         floatResult = (Float)dv;
@@ -2323,11 +2410,12 @@ ECode BigDecimal::DoubleValue(
     Long tempBits;  // for temporal calculations
     AutoPtr<IBigInteger> mantissa;
 
-    if ((powerOfTwo < -1074) || (sign == 0)) {
+    if ((powerOfTwo < -1074) || (0 == sign)) {
         // Cases which 'this' is very small
         value = sign * 0.0;
         return NOERROR;
-    } else if (powerOfTwo > 1025) {
+    }
+    else if (powerOfTwo > 1025) {
         // Cases which 'this' is very large
         value = sign * IDouble::POSITIVE_INFINITY;
         return NOERROR;
@@ -2339,7 +2427,8 @@ ECode BigDecimal::DoubleValue(
         AutoPtr<IBigInteger> tempBI;
         mantissa->Multiply(Multiplication::PowerOf10(-mScale), tempBI);
         mantissa = std::move(tempBI);
-    } else {
+    }
+    else {
         Array<IBigInteger*> quotAndRem;
         Array<IBigInteger*>* quotAndRemHeld = nullptr;
         AutoPtr<IBigInteger> powerOfTen = Multiplication::PowerOf10(mScale);
@@ -2356,7 +2445,10 @@ ECode BigDecimal::DoubleValue(
         }
         // Computing (mantissa * 2^k) / 10^s
         mantissa->DivideAndRemainder(powerOfTen, &quotAndRemHeld);
-        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+        if (nullptr != quotAndRemHeld) {
+            quotAndRem = *quotAndRemHeld;
+            delete quotAndRemHeld;
+        }
 
         // To check if the fractional part >= 0.5
         // The shifted value is a new object, it must be kept by an AutoPtr.
@@ -2385,7 +2477,8 @@ ECode BigDecimal::DoubleValue(
         if ((((bits & 1) == 1) && (lowestSetBit < discardedSize)) || ((bits & 3) == 3)) {
             bits += 2;
         }
-    } else {
+    }
+    else {
         // mantissa = (abs(u) * 10^s) << (54 - n)
         INumber::Probe(mantissa)->LongValue(bits);
         bits = bits << -discardedSize;
@@ -2401,7 +2494,8 @@ ECode BigDecimal::DoubleValue(
         bits >>= 1;
         // exponent = 2^(s-n+53+bias)
         exponent += discardedSize;
-    } else {
+    }
+    else {
         bits >>= 2;
         exponent += discardedSize + 1;
     }
@@ -2409,7 +2503,8 @@ ECode BigDecimal::DoubleValue(
     if (exponent > 2046) {
         value = sign * IDouble::POSITIVE_INFINITY;
         return NOERROR;
-    } else if (exponent <= 0) {
+    }
+    else if (exponent <= 0) {
         // Denormalized numbers (having exponent == 0)
         if (exponent < -53) {
             value = sign * 0.0;
@@ -2430,6 +2525,7 @@ ECode BigDecimal::DoubleValue(
     }
     // Construct the 64 double bits: [sign(1), exponent(11), mantissa(52)]
     bits = (sign & 0x8000000000000000LL) | ((long)exponent << 52) | (bits & 0xFFFFFFFFFFFFFLL);
+                  // 8765432187654321                                         5432187654321
     value = Math::LongBitsToDouble(bits);
     return NOERROR;
 }
@@ -2464,7 +2560,10 @@ ECode BigDecimal::InplaceRound(
     Array<IBigInteger*> integerAndFraction;
     Array<IBigInteger*>* integerAndFractionHeld = nullptr;
     GetUnscaledValue()->DivideAndRemainder(sizeOfFraction, &integerAndFractionHeld);
-    if (nullptr != integerAndFractionHeld) { integerAndFraction = *integerAndFractionHeld; delete integerAndFractionHeld; }
+    if (nullptr != integerAndFractionHeld) {
+        integerAndFraction = *integerAndFractionHeld;
+        delete integerAndFractionHeld;
+    }
     Long newScale = (Long)mScale - discardedPrecision;
     Integer compRem;
     AutoPtr<IBigDecimal> tempBD;
@@ -2540,7 +2639,8 @@ Integer BigDecimal::CompareForRounding(
         // negative odd values of d.
         Integer lsb = (Integer)d & 1;
         return -lsb;  // returns 0 or -1
-    } else {
+    }
+    else {
         // In absolute terms, either 2 * n + 1 < d (in the case of n < halfD),
         // or 2 * n > d (in the case of n > halfD).
         // In either case, comparing n against halfD gets the right result

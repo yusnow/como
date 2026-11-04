@@ -53,9 +53,9 @@ BigInt::~BigInt()
 
 void BigInt::MakeValid()
 {
-    if (mBignum == 0) {
+    if (0 == mBignum) {
         mBignum = static_cast<Long>(reinterpret_cast<uintptr_t>(BN_new()));
-        if (mBignum == 0) {
+        if (0 == mBignum) {
             CHECK(0);
         }
     }
@@ -64,11 +64,12 @@ void BigInt::MakeValid()
 AutoPtr<BigInt> BigInt::NewBigInt()
 {
     AutoPtr<BigInt> bi = new BigInt();
-    if (nullptr == bi)
+    if (nullptr == bi) {
         return nullptr;
+    }
 
     bi->mBignum = static_cast<Long>(reinterpret_cast<uintptr_t>(BN_new()));
-    if (bi->mBignum == 0) {
+    if (0 == bi->mBignum) {
         CHECK(0);
         return nullptr;
     }
@@ -97,7 +98,8 @@ void BigInt::PutLongInt(
     MakeValid();
     if (val >= 0) {
         PutULongInt(val, false);
-    } else {
+    }
+    else {
         /**
          * PutULongInt() takes the value as unsigned, so the smallest Long
          * negates to 2^63 there, which is what gives -2^63: negating it is not
@@ -178,15 +180,15 @@ ECode BigInt::CheckString(
             s = s.Substring(1);
             --charCount;
         } else if (ch == U'-') {
-            ++i;
+            i++;
         }
     }
-    if (charCount - i == 0) {
+    if ((charCount - i) == 0) {
         Logger::E("BigInt", "Invalid BigInteger");
         return E_NUMBER_FORMAT_EXCEPTION;
     }
     Boolean nonAscii = false;
-    for (; i < charCount; ++i) {
+    for (;  i < charCount;  i++) {
         Char ch = s.GetChar(i);
         if (Character::Digit(ch, base) == -1) {
             Logger::E("BigInt", "Invalid BigInteger");
@@ -210,10 +212,10 @@ String BigInt::ToAscii(
     if (FAILED(ec)) {
         return nullptr;
     }
-    for (Integer i = 0; i < length; ++i) {
+    for (Integer i = 0;  i < length;  i++) {
         Char ch = s.GetChar(i);
         Integer value = Character::Digit(ch, base);
-        if (value >= 0 && value <= 9) {
+        if ((value >= 0) && (value <= 9)) {
             ch = (Char)(U'0' + value);
         }
         result->Append(ch);
@@ -275,7 +277,7 @@ void BigInt::PutBigEndianTwosComplement(
     BIGNUM* bn = toBigNum(mBignum);
     int bytesLen = a.GetLength();
 
-    if (bytesLen == 0) {
+    if (0 == bytesLen) {
         BN_zero(bn);
         return;
     }
@@ -316,7 +318,8 @@ Long BigInt::LongInt()
          * defined, and comes back as itself.
          */
         return BN_is_negative(a) ? static_cast<Long>(-word) : static_cast<Long>(word);
-    } else {
+    }
+    else {
         // This should be unreachable if our caller checks BigInt::twosCompFitsIntoBytes(8)
         CHECK(0);
         return 0;
@@ -333,7 +336,8 @@ static char* leadingZerosTrimmed(char* s)
         }
         p--;
         *p = '-';
-    } else {
+    }
+    else {
         while ((*p == '0') && (*(p + 1) != 0)) {
             p++;
         }
@@ -403,7 +407,8 @@ Integer BigInt::Sign()
     BIGNUM* a = toBigNum(mBignum);
     if (BN_is_zero(a)) {
         return 0;
-    } else if (BN_is_negative(a)) {
+    }
+    else if (BN_is_negative(a)) {
         return -1;
     }
     return 1;
@@ -415,7 +420,8 @@ void BigInt::SetSign(
     BIGNUM* a = toBigNum(mBignum);
     if (val > 0) {
         BN_set_negative(a, 0);
-    } else if (val < 0) {
+    }
+    else if (val < 0) {
         BN_set_negative(a, 1);
     }
 }
@@ -469,7 +475,8 @@ AutoPtr<BigInt> BigInt::Shift(
     int ok;
     if (n >= 0) {
         ok = BN_lshift(bnR, bnA, n);
-    } else {
+    }
+    else {
         ok = BN_rshift(bnR, bnA, -n);
     }
     if (!ok) {
@@ -486,7 +493,8 @@ void BigInt::Shift(
     int ok;
     if (n >= 0) {
         ok = BN_lshift(bnR, bnA, n);
-    } else {
+    }
+    else {
         ok = BN_rshift(bnR, bnA, -n);
     }
     if (!ok) {
@@ -634,8 +642,9 @@ AutoPtr<BigInt> BigInt::Exp(
 {
     // Sign of p is ignored!
     AutoPtr<BigInt> power = new BigInt();
-    if (nullptr == power)
+    if (nullptr == power) {
         return nullptr;
+    }
 
     power->PutLongInt(p);
     return BigExp(a, power);
@@ -651,13 +660,15 @@ void BigInt::Division(
     if (nullptr != quotient) {
         quotient->MakeValid();
         quot = quotient->mBignum;
-    } else {
+    }
+    else {
         quot = 0;
     }
     if (nullptr != remainder) {
         remainder->MakeValid();
         rem = remainder->mBignum;
-    } else {
+    }
+    else {
         rem = 0;
     }
 
