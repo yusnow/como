@@ -3043,3 +3043,17 @@ aubsan testCharsetCoder 43/43 零报告。饱和守卫无直接判据（需 GB �
 走 cdlc 生成路径、cca 的 InstanceFactory 与 IoUtils/MathUtils/LocaleUtils/MemUtils
 属内部）。**测试侧记档**：往测试里 include 一个源码头之前，先查它部署了没有——
 目标没有 `-I libcore/inc` 时编译错误是「No such file」，根因在部署清单不在 include。
+
+**2026-11-04（嵌套集合的文本：内层的拒答要传出来；B193，见 known-issues）**：顺着 B33 的
+形状往渲染链上查——`AbstractCollection::ToString` 的元素经 runtime 的 `Object::ToString`
+helper（吞码）、`CStringBuilder::Append(IInterface*)` 同样、`Append(ICharSequence*)` 裸调
+`seq->ToString`、`AbstractMap::ToString` 的 `Next`/`GetKey`/`GetValue` 全裸——内层集合的
+拒答（被改到背后的窗口，B33 武装的形状）被吞成空文本 + NOERROR。修四层（Append 两式改走
+元素自己的虚 ToString 并传播；Collection/Map 的 walk 补回答与守卫），同族把 B33 留档点名
+的 `AbstractSequentialList::GetIterator` 与 `HashSet::GetIterator` 两处裸调一并修掉
+（`Collections.cpp:709` 核对已修）。判据：testVector 27 → 28 例（武装窗口作元素、外层
+文本、StringBuilder 三处同一答），变异两层各自转红；Append(ICharSequence*) 与 Map walk
+的守卫在该用例调度下不可达，如实记档。**测试侧记档**：`ToString` 在 `IObject` 面不在
+ICollection/IList 上；`IStringBuilder` 在 `como::core`（不是 como::util）；测试里造
+CStringBuilder 需全限定。release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3866 例零失败。
