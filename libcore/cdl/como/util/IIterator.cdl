@@ -47,7 +47,9 @@ interface IIterator
      * Tells whether the walk has another element to answer, which is what
      * a caller asks before every Next.
      *
-     * Always answers NOERROR.
+     * Usually answers NOERROR. When the walk stands on a collection that
+     * was changed behind its back, what java answers from the same ask is
+     * the concurrent modification, and so is what this answers (B194).
      */
     HasNext(
         [out] Boolean& result);

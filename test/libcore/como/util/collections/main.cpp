@@ -15,6 +15,8 @@
 //=========================================================================
 
 #include <como/core/CoreUtils.h>
+#include "como.core.CInteger.h"
+#include <como/core/Thread.h>
 #include <como/core/StringUtils.h>
 #include <como/util/AbstractSet.h>
 #include <como/util/IdentityHashMap.h>
@@ -33,6 +35,10 @@
 #include "como.util.CRandom.h"
 #include "como.util.IRandom.h"
 #include "como.util.CArrayList.h"
+#include <como/util/AbstractCollection.h>
+#include "como.util.CVector.h"
+#include "como.util.IVector.h"
+#include "como.util.IArrayList.h"
 #include "como.util.CLinkedList.h"
 #include "como.util.CTreeMap.h"
 #include "como.util.ISortedSet.h"
@@ -54,6 +60,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <atomic>
+#include <thread>
 #include <chrono>
 #include <gtest/gtest.h>
 #include <vector>
@@ -88,6 +95,8 @@ using como::util::IID_ICollection;
 using como::util::IID_IList;
 using como::util::IID_ISet;
 using como::util::IIterator;
+using como::util::IID_IIterator;
+using como::core::IID_IIterable;
 using como::util::IList;
 using como::util::CHashMap;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
@@ -3305,4 +3314,130 @@ TEST(CollectionsTest, WhatJavaAnswersToEachOfTheseRunsOverAListThatCannotBeChang
                 << "the run: "
                 << JAVA_ANSWERED_OF_A_LIST_THAT_CANNOT_BE_CHANGED[i].spec;
     }
+}
+
+//---- B194: what a walk refuses is what the whole call answers -------------
+//
+// The walks behind Contains, ToArray and RemoveAll ask the walk whether
+// there is more at every step, and take what each step refuses with them.
+// A walk that stands on a window whose list was changed behind its back is
+// refused from a step on - the B33 shape - and that refusal used to be read
+// as "no": the answer came back short, or came back as "not there", and the
+// call said it had gone well. The walk here is one of the caller's own, so
+// the refusal is built in and the ask is answered the way java answers it:
+// with the refusal itself.
+
+namespace {
+
+/** A walk that answers its first two steps and refuses from the third on. */
+class RefusingIterator194
+    : public SyncObject
+    , public IIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        if (mAsked >= 2) {
+            return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+        }
+        result = true;
+        mAsked++;
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        if (mGiven >= 2) {
+            return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+        }
+        mGiven++;
+        como::core::CInteger::New(mGiven, como::core::IID_IInteger,
+                (IInterface**)&object);
+        return NOERROR;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    Integer mAsked = 0;
+    Integer mGiven = 0;
+};
+
+COMO_INTERFACE_IMPL_1(RefusingIterator194, SyncObject, IIterator);
+
+/**
+ * A collection whose walk refuses from the third step on. What the size
+ * says and what the walk says do not agree - which is exactly what a
+ * collection changed behind a walk's back looks like from inside.
+ */
+class StubCollection194
+    : public como::util::AbstractCollection
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        AutoPtr<RefusingIterator194> walk = new RefusingIterator194();
+        it = static_cast<IIterator*>(walk.Get());
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubCollection194, como::util::AbstractCollection, ICollection,
+        IIterable);
+
+AutoPtr<ICollection> StubbedB194()
+{
+    StubCollection194* stub = new StubCollection194();
+    return static_cast<ICollection*>(stub);
+}
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatToArrayAnswers)
+{
+    AutoPtr<ICollection> stubbed = StubbedB194();
+    ASSERT_TRUE(nullptr != stubbed.Get());
+    Array<IInterface*>* got = nullptr;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stubbed->ToArray(&got));
+}
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatContainsAnswers)
+{
+    AutoPtr<ICollection> stubbed = StubbedB194();
+    ASSERT_TRUE(nullptr != stubbed.Get());
+    AutoPtr<IInterface> wanted = CoreUtils::Box(99);
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stubbed->Contains(wanted.Get(), there));
+}
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatRemoveAllAnswers)
+{
+    AutoPtr<ICollection> stubbed = StubbedB194();
+    ASSERT_TRUE(nullptr != stubbed.Get());
+    AutoPtr<como::util::IArrayList> named;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&named));
+    ASSERT_EQ(NOERROR, named->Add(CoreUtils::Box(99)));
+    Boolean changed = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stubbed->RemoveAll(ICollection::Probe(named.Get()), &changed));
 }

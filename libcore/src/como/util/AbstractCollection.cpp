@@ -74,23 +74,27 @@ ECode AbstractCollection::Contains(
     FAIL_RETURN(IteratorToWalk(this, it));
     if (nullptr == obj) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        while (hasNext) {
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             if (nullptr == e) {
                 result = true;
                 return NOERROR;
             }
+            FAIL_RETURN(it->HasNext(hasNext));
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        while (hasNext) {
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             if (Object::Equals(obj, e)) {
                 result = true;
                 return NOERROR;
             }
+            FAIL_RETURN(it->HasNext(hasNext));
         }
     }
     result = false;
@@ -167,7 +171,8 @@ ECode AbstractCollection::FinishToArray(
 {
     Integer i = r.GetLength();
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         Integer cap = r.GetLength();
         if (i == cap) {
             Integer newCap = cap + (cap >> 1) + 1;
@@ -184,6 +189,7 @@ ECode AbstractCollection::FinishToArray(
         AutoPtr<IInterface> obj;
         FAIL_RETURN(it->Next(obj));
         r.Set(i++, obj);
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     // trim if overallocated
     if (i == r.GetLength()) {
@@ -202,7 +208,8 @@ ECode AbstractCollection::FinishToArray(
 {
     Integer i = r.GetLength();
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         Integer cap = r.GetLength();
         if (i == cap) {
             Integer newCap = cap + (cap >> 1) + 1;
@@ -224,6 +231,7 @@ ECode AbstractCollection::FinishToArray(
          * such an element back as it came, and so does this one.
          */
         r.Set(i++, (nullptr == obj) ? nullptr : obj->Probe(iid));
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     // trim if overallocated
     if (i == r.GetLength()) {
@@ -261,9 +269,10 @@ ECode AbstractCollection::Remove(
     FAIL_RETURN(IteratorToWalk(this, it));
     if (nullptr == obj) {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        while (hasNext) {
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             if (nullptr == e) {
                 /**
                  * A walk that will not take the element out refuses the whole
@@ -275,18 +284,21 @@ ECode AbstractCollection::Remove(
                     *changed = true;
                 return NOERROR;
             }
+            FAIL_RETURN(it->HasNext(hasNext));
         }
     } else {
         Boolean hasNext;
-        while (it->HasNext(hasNext), hasNext) {
+        FAIL_RETURN(it->HasNext(hasNext));
+        while (hasNext) {
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             if (Object::Equals(obj, e)) {
                 FAIL_RETURN(it->Remove());
                 if (nullptr != changed)
                     *changed = true;
                 return NOERROR;
             }
+            FAIL_RETURN(it->HasNext(hasNext));
         }
     }
     if (nullptr != changed)
@@ -304,7 +316,8 @@ ECode AbstractCollection::ContainsAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
         Boolean contains = false;
@@ -313,6 +326,7 @@ ECode AbstractCollection::ContainsAll(
             result = false;
             return NOERROR;
         }
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     result = true;
     return NOERROR;
@@ -329,9 +343,10 @@ ECode AbstractCollection::AddAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(c, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
         /**
          * What putting in one of them says is what putting in all of them
          * says. A window that will not take one of them refuses the whole
@@ -346,6 +361,7 @@ ECode AbstractCollection::AddAll(
         if (result) {
             modified = true;
         }
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     if (nullptr != changed)
         *changed = modified;
@@ -363,7 +379,8 @@ ECode AbstractCollection::RemoveAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
         Boolean result = false;
@@ -380,6 +397,7 @@ ECode AbstractCollection::RemoveAll(
             FAIL_RETURN(it->Remove());
             modified = true;
         }
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     if (nullptr != changed)
         *changed = modified;
@@ -397,7 +415,8 @@ ECode AbstractCollection::RetainAll(
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext = false;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
         Boolean result = false;
@@ -407,6 +426,7 @@ ECode AbstractCollection::RetainAll(
             FAIL_RETURN(it->Remove());
             modified = true;
         }
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     if (nullptr != changed)
         *changed = modified;
@@ -418,15 +438,17 @@ ECode AbstractCollection::Clear()
     AutoPtr<IIterator> it;
     FAIL_RETURN(IteratorToWalk(this, it));
     Boolean hasNext;
-    while (it->HasNext(hasNext), hasNext) {
+    FAIL_RETURN(it->HasNext(hasNext));
+    while (hasNext) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
         /**
          * A list that will not have its elements taken out does not clear
          * itself: java's own clear asks the walk to remove each of them, and
          * what that refuses is the answer of the call.
          */
         FAIL_RETURN(it->Remove());
+        FAIL_RETURN(it->HasNext(hasNext));
     }
     return NOERROR;
 }
