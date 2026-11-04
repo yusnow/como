@@ -58,7 +58,9 @@ private:
             /* [in] */ IPrintStream* printStream)
             : mPrintStream(printStream) {}
 
-        AutoPtr<ISynchronize> Lock() override { return ISynchronize::Probe(mPrintStream); }
+        AutoPtr<ISynchronize> Lock() override {
+            return ISynchronize::Probe(mPrintStream);
+        }
 
         ECode Println(
             /* [in] */ IInterface* o) override {
@@ -77,7 +79,9 @@ private:
             /* [in] */ IPrintWriter* printWriter)
             : mPrintWriter(printWriter) {}
 
-        AutoPtr<ISynchronize> Lock() override { return ISynchronize::Probe(mPrintWriter); }
+        AutoPtr<ISynchronize> Lock() override {
+            return ISynchronize::Probe(mPrintWriter);
+        }
 
         ECode Println(
             /* [in] */ IInterface* o) override {

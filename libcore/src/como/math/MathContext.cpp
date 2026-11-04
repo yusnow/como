@@ -156,15 +156,33 @@ static String NameOfTheRoundingMode(
     /* [in] */ RoundingMode mode)
 {
     switch (mode) {
-        case RoundingMode::UP: { return String("UP"); }
-        case RoundingMode::DOWN: { return String("DOWN"); }
-        case RoundingMode::CEILING: { return String("CEILING"); }
-        case RoundingMode::FLOOR: { return String("FLOOR"); }
-        case RoundingMode::HALF_UP: { return String("HALF_UP"); }
-        case RoundingMode::HALF_DOWN: { return String("HALF_DOWN"); }
-        case RoundingMode::HALF_EVEN: { return String("HALF_EVEN"); }
-        case RoundingMode::UNNECESSARY: { return String("UNNECESSARY"); }
-        default: { return String::Format("%d", (Integer)mode); }
+        case RoundingMode::UP: {
+            return String("UP");
+        }
+        case RoundingMode::DOWN: {
+            return String("DOWN");
+        }
+        case RoundingMode::CEILING: {
+            return String("CEILING");
+        }
+        case RoundingMode::FLOOR: {
+            return String("FLOOR");
+        }
+        case RoundingMode::HALF_UP: {
+            return String("HALF_UP");
+        }
+        case RoundingMode::HALF_DOWN: {
+            return String("HALF_DOWN");
+        }
+        case RoundingMode::HALF_EVEN: {
+            return String("HALF_EVEN");
+        }
+        case RoundingMode::UNNECESSARY: {
+            return String("UNNECESSARY");
+        }
+        default: {
+            return String::Format("%d", (Integer)mode);
+        }
     }
 }
 

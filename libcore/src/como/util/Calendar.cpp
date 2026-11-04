@@ -207,7 +207,10 @@ Array<ILocale*> Calendar::GetAvailableLocales()
     Array<ILocale*> locales;
     Array<ILocale*>* localesHeld = nullptr;
     DateFormat::GetAvailableLocales(&localesHeld);
-    if (nullptr != localesHeld) { locales = *localesHeld; delete localesHeld; }
+    if (nullptr != localesHeld) {
+        locales = *localesHeld;
+        delete localesHeld;
+    }
     return locales;
 }
 
@@ -534,13 +537,19 @@ Array<String> Calendar::GetFieldStrings(
     switch (field) {
         case ERA:
             symbols->GetEras(&stringsHeld);
-            if (nullptr != stringsHeld) { strings = *stringsHeld; delete stringsHeld; }
+            if (nullptr != stringsHeld) {
+                strings = *stringsHeld;
+                delete stringsHeld;
+            }
             break;
 
         case MONTH: {
             ECode ecOfNames = baseStyle == LONG ? symbols->GetMonths(&stringsHeld)
                                                 : symbols->GetShortMonths(&stringsHeld);
-            if (nullptr != stringsHeld) { strings = *stringsHeld; delete stringsHeld; }
+            if (nullptr != stringsHeld) {
+                strings = *stringsHeld;
+                delete stringsHeld;
+            }
             (void)ecOfNames;
             break;
         }
@@ -548,14 +557,20 @@ Array<String> Calendar::GetFieldStrings(
         case DAY_OF_WEEK: {
             ECode ecOfNames = baseStyle == LONG ? symbols->GetWeekdays(&stringsHeld)
                                                 : symbols->GetShortWeekdays(&stringsHeld);
-            if (nullptr != stringsHeld) { strings = *stringsHeld; delete stringsHeld; }
+            if (nullptr != stringsHeld) {
+                strings = *stringsHeld;
+                delete stringsHeld;
+            }
             (void)ecOfNames;
             break;
         }
 
         case AM_PM:
             symbols->GetAmPmStrings(&stringsHeld);
-            if (nullptr != stringsHeld) { strings = *stringsHeld; delete stringsHeld; }
+            if (nullptr != stringsHeld) {
+                strings = *stringsHeld;
+                delete stringsHeld;
+            }
             break;
     }
     return strings;

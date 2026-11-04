@@ -123,7 +123,10 @@ ECode CharsetEncoder::ReplaceWith(
     }
     Array<Byte>* mReplacementHeld = nullptr;
     Arrays::CopyOf(newReplacement, newReplacement.GetLength(), &mReplacementHeld);
-    if (nullptr != mReplacementHeld) { mReplacement = *mReplacementHeld; delete mReplacementHeld; }
+    if (nullptr != mReplacementHeld) {
+        mReplacement = *mReplacementHeld;
+        delete mReplacementHeld;
+    }
     ImplReplaceWith(mReplacement);
     return NOERROR;
 }

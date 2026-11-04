@@ -103,7 +103,10 @@ ECode Observable::NotifyObservers(
             return NOERROR;
         }
         FAIL_RETURN(mObs->ToArray(&arrLocalHeld));
-        if (nullptr != arrLocalHeld) { arrLocal = *arrLocalHeld; delete arrLocalHeld; }
+        if (nullptr != arrLocalHeld) {
+            arrLocal = *arrLocalHeld;
+            delete arrLocalHeld;
+        }
         // clearChanged()
         ClearChanged();
     }

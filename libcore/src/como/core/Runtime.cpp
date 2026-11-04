@@ -75,7 +75,10 @@ ECode Runtime::Exit(
         {
             AutoLock lock(ISynchronize::Probe(mShutdownHooks));
             mShutdownHooks->ToArray((Array<IInterface*>**)&hooksHeld);
-            if (nullptr != hooksHeld) { hooks = *hooksHeld; delete hooksHeld; }
+            if (nullptr != hooksHeld) {
+                hooks = *hooksHeld;
+                delete hooksHeld;
+            }
         }
 
         for (Integer i = 0; i < hooks.GetLength(); i++) {

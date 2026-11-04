@@ -769,7 +769,10 @@ Array<ILocale*> ICU::LocalesFromStrings(
     Array<ILocale*> locales;
     Array<ILocale*>* localesHeld = nullptr;
     set->ToArray(IID_ILocale, (Array<IInterface*>**)&localesHeld);
-    if (nullptr != localesHeld) { locales = *localesHeld; delete localesHeld; }
+    if (nullptr != localesHeld) {
+        locales = *localesHeld;
+        delete localesHeld;
+    }
     return locales;
 }
 

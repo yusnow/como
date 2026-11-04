@@ -183,7 +183,10 @@ ECode AbstractCollection::FinishToArray(
             Array<IInterface*> newArray;
             Array<IInterface*>* newArrayHeld = nullptr;
             Arrays::CopyOf(r, newCap, &newArrayHeld);
-            if (nullptr != newArrayHeld) { newArray = *newArrayHeld; delete newArrayHeld; }
+            if (nullptr != newArrayHeld) {
+                newArray = *newArrayHeld;
+                delete newArrayHeld;
+            }
             r = newArray;
         }
         AutoPtr<IInterface> obj;
@@ -220,7 +223,10 @@ ECode AbstractCollection::FinishToArray(
             Array<IInterface*> newArray;
             Array<IInterface*>* newArrayHeld = nullptr;
             Arrays::CopyOf(r, newCap, &newArrayHeld);
-            if (nullptr != newArrayHeld) { newArray = *newArrayHeld; delete newArrayHeld; }
+            if (nullptr != newArrayHeld) {
+                newArray = *newArrayHeld;
+                delete newArrayHeld;
+            }
             r = newArray;
         }
         AutoPtr<IInterface> obj;

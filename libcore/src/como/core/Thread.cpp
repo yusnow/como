@@ -682,7 +682,10 @@ ECode Thread::CountStackFrames(
     Array<IStackTraceElement*> frames;
     Array<IStackTraceElement*>* framesHeld = nullptr;
     GetStackTrace(&framesHeld);
-    if (nullptr != framesHeld) { frames = *framesHeld; delete framesHeld; }
+    if (nullptr != framesHeld) {
+        frames = *framesHeld;
+        delete framesHeld;
+    }
     frameNum = frames.GetLength();
     return NOERROR;
 }
@@ -751,7 +754,10 @@ ECode Thread::DumpStack()
     Array<IStackTraceElement*> frames;
     Array<IStackTraceElement*>* framesHeld = nullptr;
     t->GetStackTrace(&framesHeld);
-    if (nullptr != framesHeld) { frames = *framesHeld; delete framesHeld; }
+    if (nullptr != framesHeld) {
+        frames = *framesHeld;
+        delete framesHeld;
+    }
     for (Integer i = 0; i < frames.GetLength(); i++) {
         Logger::D("Thread", "Frame[%d] %s", i, Object::ToString(frames[i]).string());
     }

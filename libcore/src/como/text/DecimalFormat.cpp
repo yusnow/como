@@ -201,7 +201,10 @@ ECode DecimalFormat::Format(
     Array<Char> result;
     Array<Char>* resultHeld = nullptr;
     FAIL_RETURN(ndf->FormatDouble(number, pos, &resultHeld));
-    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+    if (nullptr != resultHeld) {
+        result = *resultHeld;
+        delete resultHeld;
+    }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -216,7 +219,10 @@ ECode DecimalFormat::Format(
     Array<Char> result;
     Array<Char>* resultHeld = nullptr;
     FAIL_RETURN(ndf->FormatLong(number, pos, &resultHeld));
-    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+    if (nullptr != resultHeld) {
+        result = *resultHeld;
+        delete resultHeld;
+    }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -231,7 +237,10 @@ ECode DecimalFormat::Format(
     Array<Char> result;
     Array<Char>* resultHeld = nullptr;
     FAIL_RETURN(ndf->FormatBigDecimal(number, pos, &resultHeld));
-    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+    if (nullptr != resultHeld) {
+        result = *resultHeld;
+        delete resultHeld;
+    }
     toAppendTo->Append(result);
     return NOERROR;
 }
@@ -252,7 +261,10 @@ ECode DecimalFormat::Format(
         FAIL_RETURN(ndf->FormatLong(lv, pos, &resultHeld));
     } else {
         FAIL_RETURN(ndf->FormatBigInteger(number, pos, &resultHeld));
-        if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+        if (nullptr != resultHeld) {
+            result = *resultHeld;
+            delete resultHeld;
+        }
     }
     toAppendTo->Append(result);
     return NOERROR;

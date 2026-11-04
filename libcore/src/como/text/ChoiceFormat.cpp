@@ -218,10 +218,16 @@ ECode ChoiceFormat::SetChoices(
     }
     Array<Double>* mChoiceLimitsHeld = nullptr;
     Arrays::CopyOf(limits, limits.GetLength(), &mChoiceLimitsHeld);
-    if (nullptr != mChoiceLimitsHeld) { mChoiceLimits = *mChoiceLimitsHeld; delete mChoiceLimitsHeld; }
+    if (nullptr != mChoiceLimitsHeld) {
+        mChoiceLimits = *mChoiceLimitsHeld;
+        delete mChoiceLimitsHeld;
+    }
     Array<String>* mChoiceFormatsHeld = nullptr;
     Arrays::CopyOf(formats, formats.GetLength(), &mChoiceFormatsHeld);
-    if (nullptr != mChoiceFormatsHeld) { mChoiceFormats = *mChoiceFormatsHeld; delete mChoiceFormatsHeld; }
+    if (nullptr != mChoiceFormatsHeld) {
+        mChoiceFormats = *mChoiceFormatsHeld;
+        delete mChoiceFormatsHeld;
+    }
     return NOERROR;
 }
 

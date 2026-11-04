@@ -614,7 +614,10 @@ ECode NativeConverter::SetCallbackEncode(
     Array<Byte> replacement;
     Array<Byte>* replacementHeld = nullptr;
     encoder->GetReplacement(&replacementHeld);
-    if (nullptr != replacementHeld) { replacement = *replacementHeld; delete replacementHeld; }
+    if (nullptr != replacementHeld) {
+        replacement = *replacementHeld;
+        delete replacementHeld;
+    }
     return SetCallbackEncode(handle, TranslateCodingErrorAction(action1),
                              TranslateCodingErrorAction(action2), replacement);
 }

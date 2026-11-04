@@ -249,7 +249,10 @@ ECode SimpleDateFormat::Initialize(
 {
     Array<Char>* mCompiledPatternHeld = nullptr;
     FAIL_RETURN(Compile(mPattern, &mCompiledPatternHeld));
-    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
+    if (nullptr != mCompiledPatternHeld) {
+        mCompiledPattern = *mCompiledPatternHeld;
+        delete mCompiledPatternHeld;
+    }
 
     AutoPtr<IInterface> v;
     IMap::Probe(GetCachedNumberFormatData())->Get(locale, v);
@@ -596,7 +599,10 @@ ECode SimpleDateFormat::SubFormat(
                 Array<String> eras;
                 Array<String>* erasHeld = nullptr;
                 mFormatData->GetEras(&erasHeld);
-                if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
+                if (nullptr != erasHeld) {
+                    eras = *erasHeld;
+                    delete erasHeld;
+                }
                 if (value < eras.GetLength()) {
                     current = eras[value];
                 }
@@ -670,7 +676,10 @@ ECode SimpleDateFormat::SubFormat(
                 Array<String> ampm;
                 Array<String>* ampmHeld = nullptr;
                 mFormatData->GetAmPmStrings(&ampmHeld);
-                if (nullptr != ampmHeld) { ampm = *ampmHeld; delete ampmHeld; }
+                if (nullptr != ampmHeld) {
+                    ampm = *ampmHeld;
+                    delete ampmHeld;
+                }
                 current = ampm[value];
             }
             break;
@@ -835,7 +844,10 @@ String SimpleDateFormat::FormatWeekday(
                 weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
             } else {
                 mFormatData->GetWeekdays(&weekdaysHeld);
-                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+                if (nullptr != weekdaysHeld) {
+                    weekdays = *weekdaysHeld;
+                    delete weekdaysHeld;
+                }
             }
         } else if (count == 5) {
             if (standalone) {
@@ -848,7 +860,10 @@ String SimpleDateFormat::FormatWeekday(
                 weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
             } else {
                 mFormatData->GetShortWeekdays(&weekdaysHeld);
-                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+                if (nullptr != weekdaysHeld) {
+                    weekdays = *weekdaysHeld;
+                    delete weekdaysHeld;
+                }
             }
         }
 
@@ -875,7 +890,10 @@ String SimpleDateFormat::FormatMonth(
                 months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
             } else {
                 mFormatData->GetMonths(&monthsHeld);
-                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+                if (nullptr != monthsHeld) {
+                    months = *monthsHeld;
+                    delete monthsHeld;
+                }
             }
         } else if (count == 5) {
             if (standalone) {
@@ -888,7 +906,10 @@ String SimpleDateFormat::FormatMonth(
                 months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
             } else {
                 mFormatData->GetShortMonths(&monthsHeld);
-                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+                if (nullptr != monthsHeld) {
+                    months = *monthsHeld;
+                    delete monthsHeld;
+                }
             }
         } else {
             months.Clear();
@@ -1474,7 +1495,10 @@ Integer SimpleDateFormat::SubParse(
                     Array<String> eras;
                     Array<String>* erasHeld = nullptr;
                     mFormatData->GetEras(&erasHeld);
-                    if (nullptr != erasHeld) { eras = *erasHeld; delete erasHeld; }
+                    if (nullptr != erasHeld) {
+                        eras = *erasHeld;
+                        delete erasHeld;
+                    }
                     if ((index = MatchString(text, start, ICalendar::ERA, eras, calb)) > 0) {
                         return index;
                     }
@@ -1606,7 +1630,10 @@ Integer SimpleDateFormat::SubParse(
                     Array<String> ampm;
                     Array<String>* ampmHeld = nullptr;
                     mFormatData->GetAmPmStrings(&ampmHeld);
-                    if (nullptr != ampmHeld) { ampm = *ampmHeld; delete ampmHeld; }
+                    if (nullptr != ampmHeld) {
+                        ampm = *ampmHeld;
+                        delete ampmHeld;
+                    }
                     if ((index = MatchString(text, start, ICalendar::AM_PM, ampm, calb)) > 0) {
                         return index;
                     }
@@ -1836,7 +1863,10 @@ Integer SimpleDateFormat::ParseMonth(
             months = DateFormatSymbols::From(mFormatData)->GetStandAloneMonths();
         } else {
             mFormatData->GetMonths(&monthsHeld);
-            if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+            if (nullptr != monthsHeld) {
+                months = *monthsHeld;
+                delete monthsHeld;
+            }
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
@@ -1846,7 +1876,10 @@ Integer SimpleDateFormat::ParseMonth(
             months = DateFormatSymbols::From(mFormatData)->GetShortStandAloneMonths();
         } else {
             mFormatData->GetShortMonths(&monthsHeld);
-            if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+            if (nullptr != monthsHeld) {
+                months = *monthsHeld;
+                delete monthsHeld;
+            }
         }
         if ((index = MatchString(text, start, ICalendar::MONTH, months, out)) > 0) {
             return index;
@@ -1880,7 +1913,10 @@ Integer SimpleDateFormat::ParseWeekday(
             weekdays = DateFormatSymbols::From(mFormatData)->GetStandAloneWeekdays();
         } else {
             mFormatData->GetWeekdays(&weekdaysHeld);
-            if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+            if (nullptr != weekdaysHeld) {
+                weekdays = *weekdaysHeld;
+                delete weekdaysHeld;
+            }
         }
         if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
@@ -1891,7 +1927,10 @@ Integer SimpleDateFormat::ParseWeekday(
             weekdays = DateFormatSymbols::From(mFormatData)->GetShortStandAloneWeekdays();
         } else {
             mFormatData->GetShortWeekdays(&weekdaysHeld);
-            if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+            if (nullptr != weekdaysHeld) {
+                weekdays = *weekdaysHeld;
+                delete weekdaysHeld;
+            }
         }
         if ((index = MatchString(text, start, ICalendar::DAY_OF_WEEK, weekdays, out)) > 0) {
             return index;
@@ -1994,7 +2033,10 @@ ECode SimpleDateFormat::ApplyPattern(
 {
     Array<Char>* mCompiledPatternHeld = nullptr;
     FAIL_RETURN(Compile(pattern, &mCompiledPatternHeld));
-    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
+    if (nullptr != mCompiledPatternHeld) {
+        mCompiledPattern = *mCompiledPatternHeld;
+        delete mCompiledPatternHeld;
+    }
     mPattern = pattern;
     return NOERROR;
 }
@@ -2008,7 +2050,10 @@ ECode SimpleDateFormat::ApplyLocalizedPattern(
     FAIL_RETURN(TranslatePattern(pattern, localPatternChars, DateFormatSymbols::sPatternChars, p));
     Array<Char>* mCompiledPatternHeld = nullptr;
     FAIL_RETURN(Compile(p, &mCompiledPatternHeld));
-    if (nullptr != mCompiledPatternHeld) { mCompiledPattern = *mCompiledPatternHeld; delete mCompiledPatternHeld; }
+    if (nullptr != mCompiledPatternHeld) {
+        mCompiledPattern = *mCompiledPatternHeld;
+        delete mCompiledPatternHeld;
+    }
     mPattern = p;
     return NOERROR;
 }

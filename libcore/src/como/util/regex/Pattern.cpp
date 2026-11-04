@@ -166,7 +166,10 @@ ECode Pattern::Split(
     Array<String> fast;
     Array<String>* fastHeld = nullptr;
     FastSplit(mPattern, inputStr, limit, &fastHeld);
-    if (nullptr != fastHeld) { fast = *fastHeld; delete fastHeld; }
+    if (nullptr != fastHeld) {
+        fast = *fastHeld;
+        delete fastHeld;
+    }
     if (!fast.IsEmpty()) {
         *strArray = new Array<String>(fast);
         return NOERROR;
@@ -241,7 +244,10 @@ ECode Pattern::Split(
     Array<ICharSequence*> seqArray;
     Array<ICharSequence*>* seqArrayHeld = nullptr;
     subList->ToArray(IID_ICharSequence, (Array<IInterface*>**)&seqArrayHeld);
-    if (nullptr != seqArrayHeld) { seqArray = *seqArrayHeld; delete seqArrayHeld; }
+    if (nullptr != seqArrayHeld) {
+        seqArray = *seqArrayHeld;
+        delete seqArrayHeld;
+    }
     *strArray = new Array<String>(CoreUtils::Unbox(seqArray));
     return NOERROR;
 }

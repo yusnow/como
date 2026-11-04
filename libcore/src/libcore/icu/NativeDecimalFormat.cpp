@@ -336,7 +336,10 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
         Array<Char> out;
         Array<Char>* outHeld = nullptr;
         FAIL_RETURN(FormatDigitList(mAddress, Object::ToString(number), fpIter, &outHeld));
-        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
+        if (nullptr != outHeld) {
+            out = *outHeld;
+            delete outHeld;
+        }
         text = String::ValueOf(out);
     } else if (nullptr != IDouble::Probe(number) || nullptr != IFloat::Probe(number)) {
         Double dv;
@@ -344,7 +347,10 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
         Array<Char> out;
         Array<Char>* outHeld = nullptr;
         FAIL_RETURN(FormatDouble(mAddress, dv, fpIter, &outHeld));
-        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
+        if (nullptr != outHeld) {
+            out = *outHeld;
+            delete outHeld;
+        }
         text = String::ValueOf(out);
     } else {
         Long lv;
@@ -352,7 +358,10 @@ ECode NativeDecimalFormat::FormatToCharacterIterator(
         Array<Char> out;
         Array<Char>* outHeld = nullptr;
         FAIL_RETURN(FormatLong(mAddress, lv, fpIter, &outHeld));
-        if (nullptr != outHeld) { out = *outHeld; delete outHeld; }
+        if (nullptr != outHeld) {
+            out = *outHeld;
+            delete outHeld;
+        }
         text = String::ValueOf(out);
     }
 

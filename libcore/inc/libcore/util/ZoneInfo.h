@@ -177,13 +177,25 @@ private:
                    wallTimeSeconds < mEndWallTimeSeconds;
         }
 
-        inline Integer GetIsDst() { return mIsDst; }
+        inline Integer GetIsDst()
+        {
+            return mIsDst;
+        }
 
-        inline Integer GetTotalOffsetSeconds() { return mTotalOffsetSeconds; }
+        inline Integer GetTotalOffsetSeconds()
+        {
+            return mTotalOffsetSeconds;
+        }
 
-        inline Long GetEndWallTimeSeconds() { return mEndWallTimeSeconds; }
+        inline Long GetEndWallTimeSeconds()
+        {
+            return mEndWallTimeSeconds;
+        }
 
-        inline Long GetStartWallTimeSeconds() { return mStartWallTimeSeconds; }
+        inline Long GetStartWallTimeSeconds()
+        {
+            return mStartWallTimeSeconds;
+        }
 
     private:
         inline OffsetInterval(

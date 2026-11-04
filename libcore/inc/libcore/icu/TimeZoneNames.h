@@ -35,7 +35,10 @@ public:
         : public BasicLruCache
     {
     public:
-        inline ECode Constructor() { return BasicLruCache::Constructor(5); }
+        inline ECode Constructor()
+        {
+            return BasicLruCache::Constructor(5);
+        }
 
     protected:
         ECode Create(

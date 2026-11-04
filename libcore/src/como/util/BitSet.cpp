@@ -708,7 +708,10 @@ ECode BitSet::ToLongArray(
     Array<Long> result;
     Array<Long>* resultHeld = nullptr;
     FAIL_RETURN(Arrays::CopyOf(mWords, mWordsInUse, &resultHeld));
-    if (nullptr != resultHeld) { result = *resultHeld; delete resultHeld; }
+    if (nullptr != resultHeld) {
+        result = *resultHeld;
+        delete resultHeld;
+    }
     *longs = new Array<Long>(result);
     return NOERROR;
 }
@@ -881,7 +884,10 @@ void BitSet::EnsureCapacity(
         Array<Long> words;
         Array<Long>* wordsHeld = nullptr;
         Arrays::CopyOf(mWords, request, &wordsHeld);
-        if (nullptr != wordsHeld) { words = *wordsHeld; delete wordsHeld; }
+        if (nullptr != wordsHeld) {
+            words = *wordsHeld;
+            delete wordsHeld;
+        }
         mWords = words;
         mSizeIsSticky = false;
     }
@@ -915,7 +921,10 @@ void BitSet::TrimToSize()
         Array<Long> words;
         Array<Long>* wordsHeld = nullptr;
         Arrays::CopyOf(mWords, mWordsInUse, &wordsHeld);
-        if (nullptr != wordsHeld) { words = *wordsHeld; delete wordsHeld; }
+        if (nullptr != wordsHeld) {
+            words = *wordsHeld;
+            delete wordsHeld;
+        }
         mWords = words;
         mSizeIsSticky = false;
     }

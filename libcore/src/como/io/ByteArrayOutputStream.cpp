@@ -76,7 +76,10 @@ ECode ByteArrayOutputStream::Grow(
     Array<Byte> newBuf;
     Array<Byte>* newBufHeld = nullptr;
     FAIL_RETURN(Arrays::CopyOf(mBuf, (Integer)newCapacity, &newBufHeld));
-    if (nullptr != newBufHeld) { newBuf = *newBufHeld; delete newBufHeld; }
+    if (nullptr != newBufHeld) {
+        newBuf = *newBufHeld;
+        delete newBufHeld;
+    }
     mBuf = newBuf;
     return NOERROR;
 }

@@ -42,7 +42,10 @@ public:
         CaseInsensitiveString(
             /* [in] */ const String& s);
 
-        inline String Value() { return mStr; }
+        inline String Value()
+        {
+            return mStr;
+        }
 
         ECode GetHashCode(
             /* [out] */ Long& hash) override;
@@ -69,7 +72,10 @@ public:
         CaseInsensitiveChar(
             /* [in] */ Char c);
 
-        inline Char Value() { return mCh; }
+        inline Char Value()
+        {
+            return mCh;
+        }
 
         ECode GetHashCode(
             /* [out] */ Long& hash) override;

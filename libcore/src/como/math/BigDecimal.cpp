@@ -1113,7 +1113,10 @@ ECode BigDecimal::Divide(
     // To simplify all "5" factors of q, dividing by 5^l
     do {
         q->DivideAndRemainder(GetFIVE_POW()[i], &quotAndRemHeld);
-        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+        if (nullptr != quotAndRemHeld) {
+            quotAndRem = *quotAndRemHeld;
+            delete quotAndRemHeld;
+        }
         if (quotAndRem[1]->Signum(sign), sign == 0) {
             l += i;
             if (i < lastPow) {
@@ -1286,7 +1289,10 @@ ECode BigDecimal::DivideToIntegralValue(
             Array<IBigInteger*> quotAndRem;
             Array<IBigInteger*>* quotAndRemHeld = nullptr;
             integralValue->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
-            if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+            if (nullptr != quotAndRemHeld) {
+                quotAndRem = *quotAndRemHeld;
+                delete quotAndRemHeld;
+            }
             Integer sign;
             if ((quotAndRem[1]->Signum(sign), sign == 0) && (tempScale - i >= newScale)) {
                 tempScale -= i;
@@ -1423,7 +1429,10 @@ ECode BigDecimal::DivideToIntegralValue(
     strippedBI->TestBit(0, set);
     while (!set) {
         strippedBI->DivideAndRemainder(GetTEN_POW()[i], &quotAndRemHeld);
-        if (nullptr != quotAndRemHeld) { quotAndRem = *quotAndRemHeld; delete quotAndRemHeld; }
+        if (nullptr != quotAndRemHeld) {
+            quotAndRem = *quotAndRemHeld;
+            delete quotAndRemHeld;
+        }
         if ((quotAndRem[1]->Signum(sign), sign == 0) &&
             ((resultPrecision - i >= mcPrecision) || (newScale - i >= diffScale))) {
             resultPrecision -= i;

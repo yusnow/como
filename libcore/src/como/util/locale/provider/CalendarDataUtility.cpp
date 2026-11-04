@@ -181,7 +181,10 @@ ECode CalendarDataUtility::GetNames(
                 {
                     Array<String>* namesHeld = nullptr;
                     ECode ec = symbols->GetMonths(&namesHeld);
-                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    if (nullptr != namesHeld) {
+                        *names = *namesHeld;
+                        delete namesHeld;
+                    }
                     return ec;
                 }
             }
@@ -189,7 +192,10 @@ ECode CalendarDataUtility::GetNames(
                 {
                     Array<String>* namesHeld = nullptr;
                     ECode ec = symbols->GetShortMonths(&namesHeld);
-                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    if (nullptr != namesHeld) {
+                        *names = *namesHeld;
+                        delete namesHeld;
+                    }
                     return ec;
                 }
             }
@@ -200,7 +206,10 @@ ECode CalendarDataUtility::GetNames(
                 {
                     Array<String>* namesHeld = nullptr;
                     ECode ec = symbols->GetWeekdays(&namesHeld);
-                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    if (nullptr != namesHeld) {
+                        *names = *namesHeld;
+                        delete namesHeld;
+                    }
                     return ec;
                 }
             }
@@ -208,7 +217,10 @@ ECode CalendarDataUtility::GetNames(
                 {
                     Array<String>* namesHeld = nullptr;
                     ECode ec = symbols->GetShortWeekdays(&namesHeld);
-                    if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                    if (nullptr != namesHeld) {
+                        *names = *namesHeld;
+                        delete namesHeld;
+                    }
                     return ec;
                 }
             }
@@ -218,7 +230,10 @@ ECode CalendarDataUtility::GetNames(
             {
                 Array<String>* namesHeld = nullptr;
                 ECode ec = symbols->GetEras(&namesHeld);
-                if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                if (nullptr != namesHeld) {
+                    *names = *namesHeld;
+                    delete namesHeld;
+                }
                 return ec;
             }
 
@@ -226,7 +241,10 @@ ECode CalendarDataUtility::GetNames(
             {
                 Array<String>* namesHeld = nullptr;
                 ECode ec = symbols->GetAmPmStrings(&namesHeld);
-                if (nullptr != namesHeld) { *names = *namesHeld; delete namesHeld; }
+                if (nullptr != namesHeld) {
+                    *names = *namesHeld;
+                    delete namesHeld;
+                }
                 return ec;
             }
 

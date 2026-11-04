@@ -1163,12 +1163,27 @@ public:
         return *this;
     }
 
-    operator Array<ConcurrentHashMap::Node*>&() { return mHeld; }
+    operator Array<ConcurrentHashMap::Node*>&()
+    {
+        return mHeld;
+    }
 
-    Boolean IsNull() const { return mHeld.IsNull(); }
-    Array<ConcurrentHashMap::Node*>& Get() { return mHeld; }
-    Integer GetLength() const { return mHeld.GetLength(); }
-    ConcurrentHashMap::Node*& operator[](Integer i) { return mHeld[i]; }
+    Boolean IsNull() const
+    {
+        return mHeld.IsNull();
+    }
+    Array<ConcurrentHashMap::Node*>& Get()
+    {
+        return mHeld;
+    }
+    Integer GetLength() const
+    {
+        return mHeld.GetLength();
+    }
+    ConcurrentHashMap::Node*& operator[](Integer i)
+    {
+        return mHeld[i];
+    }
 
 private:
     Array<ConcurrentHashMap::Node*> mHeld;
@@ -3645,7 +3660,10 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
                 n += (((UInteger)n) >> 1) + 1;
             }
             Arrays::CopyOf(r, n, &rHeld);
-            if (nullptr != rHeld) { r = *rHeld; delete rHeld; }
+            if (nullptr != rHeld) {
+                r = *rHeld;
+                delete rHeld;
+            }
         }
         r.Set(i++, e);
     }
@@ -3683,7 +3701,10 @@ ECode ConcurrentHashMap::CollectionView::ToArray(
                 n += (((UInteger)n) >> 1) + 1;
             }
             Arrays::CopyOf(r, n, &rHeld);
-            if (nullptr != rHeld) { r = *rHeld; delete rHeld; }
+            if (nullptr != rHeld) {
+                r = *rHeld;
+                delete rHeld;
+            }
         }
         r.Set(i++, e->Probe(iid));
     }

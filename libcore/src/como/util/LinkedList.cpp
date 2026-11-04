@@ -298,7 +298,10 @@ ECode LinkedList::AddAll(
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     FAIL_RETURN(c->ToArray(&aHeld));
-    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+    if (nullptr != aHeld) {
+        a = *aHeld;
+        delete aHeld;
+    }
     Integer numNew = a.GetLength();
     if (numNew == 0) {
         if (nullptr != result) {

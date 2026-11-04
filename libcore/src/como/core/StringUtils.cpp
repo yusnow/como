@@ -743,7 +743,10 @@ Array<String> StringUtils::Split(
     Array<String> strArr;
     Array<String>* strArrHeld = nullptr;
     Pattern::FastSplit(regex, input, limit, &strArrHeld);
-    if (nullptr != strArrHeld) { strArr = *strArrHeld; delete strArrHeld; }
+    if (nullptr != strArrHeld) {
+        strArr = *strArrHeld;
+        delete strArrHeld;
+    }
     if (!strArr.IsNull()) {
         return strArr;
     }
@@ -751,7 +754,10 @@ Array<String> StringUtils::Split(
     AutoPtr<IPattern> p;
     FAIL_RETURN(Pattern::Compile(regex, p));
     p->Split(CoreUtils::Box(input), limit, &strArrHeld);
-    if (nullptr != strArrHeld) { strArr = *strArrHeld; delete strArrHeld; }
+    if (nullptr != strArrHeld) {
+        strArr = *strArrHeld;
+        delete strArrHeld;
+    }
     return strArr;
 }
 

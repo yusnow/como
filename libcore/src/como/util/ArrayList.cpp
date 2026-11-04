@@ -68,7 +68,10 @@ ECode ArrayList::Constructor(
     }
     Array<IInterface*>* elementDataHeld = nullptr;
     FAIL_RETURN(c->ToArray(&elementDataHeld));
-    if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
+    if (nullptr != elementDataHeld) {
+        mElementData = *elementDataHeld;
+        delete elementDataHeld;
+    }
     if (mSize = mElementData.GetLength(), mSize == 0) {
         mElementData = GetEMPTY_ELEMENTDATA();
     }
@@ -82,7 +85,10 @@ ECode ArrayList::TrimToSize()
         if (mSize != 0) {
             Array<IInterface*>* elementDataHeld = nullptr;
             Arrays::CopyOf(mElementData, mSize, &elementDataHeld);
-            if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
+            if (nullptr != elementDataHeld) {
+                mElementData = *elementDataHeld;
+                delete elementDataHeld;
+            }
         } else {
             mElementData = GetEMPTY_ELEMENTDATA();
         }
@@ -157,7 +163,10 @@ ECode ArrayList::Grow(
      */
     Array<IInterface*>* elementDataHeld = nullptr;
     ECode ecOfCopy = Arrays::CopyOf(mElementData, newCapacity, &elementDataHeld);
-    if (nullptr != elementDataHeld) { mElementData = *elementDataHeld; delete elementDataHeld; }
+    if (nullptr != elementDataHeld) {
+        mElementData = *elementDataHeld;
+        delete elementDataHeld;
+    }
     return ecOfCopy;
 }
 
@@ -244,7 +253,10 @@ ECode ArrayList::CloneImpl(
     v->mSize = mSize;
     Array<IInterface*>* elementDataHeld = nullptr;
     Arrays::CopyOf(mElementData, mSize, &elementDataHeld);
-    if (nullptr != elementDataHeld) { v->mElementData = *elementDataHeld; delete elementDataHeld; }
+    if (nullptr != elementDataHeld) {
+        v->mElementData = *elementDataHeld;
+        delete elementDataHeld;
+    }
     v->mModCount = 0;
     return NOERROR;
 }
@@ -434,7 +446,10 @@ ECode ArrayList::AddAll(
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     c->ToArray(&aHeld);
-    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+    if (nullptr != aHeld) {
+        a = *aHeld;
+        delete aHeld;
+    }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
     mElementData.Copy(mSize, a, 0, numNew);
@@ -459,7 +474,10 @@ ECode ArrayList::AddAll(
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
     c->ToArray(&aHeld);
-    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+    if (nullptr != aHeld) {
+        a = *aHeld;
+        delete aHeld;
+    }
     Integer numNew = a.GetLength();
     FAIL_RETURN(EnsureCapacityInternal(mSize + numNew));
 

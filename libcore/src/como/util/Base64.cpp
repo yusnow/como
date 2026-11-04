@@ -222,7 +222,10 @@ ECode Base64::Encoder::Encode(
     // Java: Arrays.copyOf(dst, ret)
     Array<Byte>* dstHeld = nullptr;
     ECode ecOfCopy = Arrays::CopyOf(buffer, number, &dstHeld);
-    if (nullptr != dstHeld) { dst = *dstHeld; delete dstHeld; }
+    if (nullptr != dstHeld) {
+        dst = *dstHeld;
+        delete dstHeld;
+    }
     return ecOfCopy;
 }
 
@@ -589,7 +592,10 @@ ECode Base64::Decoder::Decode(
     // Java: Arrays.copyOf(dst, ret)
     Array<Byte>* dstHeld = nullptr;
     ECode ecOfCopy = Arrays::CopyOf(buffer, number, &dstHeld);
-    if (nullptr != dstHeld) { dst = *dstHeld; delete dstHeld; }
+    if (nullptr != dstHeld) {
+        dst = *dstHeld;
+        delete dstHeld;
+    }
     return ecOfCopy;
 }
 

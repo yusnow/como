@@ -168,7 +168,10 @@ ECode DateFormatSymbols::SetEras(
 
     Array<String>* mErasHeld = nullptr;
     Arrays::CopyOf(newEras, newEras.GetLength(), &mErasHeld);
-    if (nullptr != mErasHeld) { mEras = *mErasHeld; delete mErasHeld; }
+    if (nullptr != mErasHeld) {
+        mEras = *mErasHeld;
+        delete mErasHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -189,7 +192,10 @@ ECode DateFormatSymbols::SetMonths(
 
     Array<String>* mMonthsHeld = nullptr;
     Arrays::CopyOf(newMonths, newMonths.GetLength(), &mMonthsHeld);
-    if (nullptr != mMonthsHeld) { mMonths = *mMonthsHeld; delete mMonthsHeld; }
+    if (nullptr != mMonthsHeld) {
+        mMonths = *mMonthsHeld;
+        delete mMonthsHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -208,7 +214,10 @@ ECode DateFormatSymbols::SetShortMonths(
 
     Array<String>* mShortMonthsHeld = nullptr;
     Arrays::CopyOf(newShortMonths, newShortMonths.GetLength(), &mShortMonthsHeld);
-    if (nullptr != mShortMonthsHeld) { mShortMonths = *mShortMonthsHeld; delete mShortMonthsHeld; }
+    if (nullptr != mShortMonthsHeld) {
+        mShortMonths = *mShortMonthsHeld;
+        delete mShortMonthsHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -227,7 +236,10 @@ ECode DateFormatSymbols::SetWeekdays(
 
     Array<String>* mWeekdaysHeld = nullptr;
     Arrays::CopyOf(newWeekdays, newWeekdays.GetLength(), &mWeekdaysHeld);
-    if (nullptr != mWeekdaysHeld) { mWeekdays = *mWeekdaysHeld; delete mWeekdaysHeld; }
+    if (nullptr != mWeekdaysHeld) {
+        mWeekdays = *mWeekdaysHeld;
+        delete mWeekdaysHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -246,7 +258,10 @@ ECode DateFormatSymbols::SetShortWeekdays(
 
     Array<String>* mShortWeekdaysHeld = nullptr;
     Arrays::CopyOf(newShortWeekdays, newShortWeekdays.GetLength(), &mShortWeekdaysHeld);
-    if (nullptr != mShortWeekdaysHeld) { mShortWeekdays = *mShortWeekdaysHeld; delete mShortWeekdaysHeld; }
+    if (nullptr != mShortWeekdaysHeld) {
+        mShortWeekdays = *mShortWeekdaysHeld;
+        delete mShortWeekdaysHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -264,7 +279,10 @@ ECode DateFormatSymbols::SetAmPmStrings(
 {
     Array<String>* mAmpmsHeld = nullptr;
     Arrays::CopyOf(newAmpms, newAmpms.GetLength(), &mAmpmsHeld);
-    if (nullptr != mAmpmsHeld) { mAmpms = *mAmpmsHeld; delete mAmpmsHeld; }
+    if (nullptr != mAmpmsHeld) {
+        mAmpms = *mAmpmsHeld;
+        delete mAmpmsHeld;
+    }
     VOLATILE_SET(mCachedHashCode, 0);
     return NOERROR;
 }
@@ -289,7 +307,10 @@ ECode DateFormatSymbols::SetZoneStrings(
         }
         Array<String>* aCopyHeld = nullptr;
         Arrays::CopyOf(newZoneStrings[i], len, &aCopyHeld);
-        if (nullptr != aCopyHeld) { aCopy[i] = *aCopyHeld; delete aCopyHeld; }
+        if (nullptr != aCopyHeld) {
+            aCopy[i] = *aCopyHeld;
+            delete aCopyHeld;
+        }
     }
     mZoneStrings = aCopy;
     mIsZoneStringsSet = true;
@@ -435,26 +456,44 @@ void DateFormatSymbols::InitializeData(
 
     Array<String>* mErasHeld = nullptr;
     localeData->GetEras(&mErasHeld);
-    if (nullptr != mErasHeld) { mEras = *mErasHeld; delete mErasHeld; }
+    if (nullptr != mErasHeld) {
+        mEras = *mErasHeld;
+        delete mErasHeld;
+    }
 
     Array<String>* mMonthsHeld = nullptr;
     localeData->GetLongMonthNames(&mMonthsHeld);
-    if (nullptr != mMonthsHeld) { mMonths = WithPlaces(13, *mMonthsHeld); delete mMonthsHeld; }
+    if (nullptr != mMonthsHeld) {
+        mMonths = WithPlaces(13, *mMonthsHeld);
+        delete mMonthsHeld;
+    }
     Array<String>* mShortMonthsHeld = nullptr;
     localeData->GetShortMonthNames(&mShortMonthsHeld);
-    if (nullptr != mShortMonthsHeld) { mShortMonths = WithPlaces(13, *mShortMonthsHeld); delete mShortMonthsHeld; }
+    if (nullptr != mShortMonthsHeld) {
+        mShortMonths = WithPlaces(13, *mShortMonthsHeld);
+        delete mShortMonthsHeld;
+    }
 
     Array<String>* mAmpmsHeld = nullptr;
     localeData->GetAmPm(&mAmpmsHeld);
-    if (nullptr != mAmpmsHeld) { mAmpms = *mAmpmsHeld; delete mAmpmsHeld; }
+    if (nullptr != mAmpmsHeld) {
+        mAmpms = *mAmpmsHeld;
+        delete mAmpmsHeld;
+    }
     mLocalPatternChars = sPatternChars;
 
     Array<String>* mWeekdaysHeld = nullptr;
     localeData->GetLongWeekdayNames(&mWeekdaysHeld);
-    if (nullptr != mWeekdaysHeld) { mWeekdays = *mWeekdaysHeld; delete mWeekdaysHeld; }
+    if (nullptr != mWeekdaysHeld) {
+        mWeekdays = *mWeekdaysHeld;
+        delete mWeekdaysHeld;
+    }
     Array<String>* mShortWeekdaysHeld = nullptr;
     localeData->GetShortWeekdayNames(&mShortWeekdaysHeld);
-    if (nullptr != mShortWeekdaysHeld) { mShortWeekdays = *mShortWeekdaysHeld; delete mShortWeekdaysHeld; }
+    if (nullptr != mShortWeekdaysHeld) {
+        mShortWeekdays = *mShortWeekdaysHeld;
+        delete mShortWeekdaysHeld;
+    }
 
     InitializeSupplementaryData(localeData);
 }
@@ -464,30 +503,54 @@ void DateFormatSymbols::InitializeSupplementaryData(
 {
     Array<String>* mTinyMonthsHeld = nullptr;
     localeData->GetTinyMonthNames(&mTinyMonthsHeld);
-    if (nullptr != mTinyMonthsHeld) { mTinyMonths = *mTinyMonthsHeld; delete mTinyMonthsHeld; }
+    if (nullptr != mTinyMonthsHeld) {
+        mTinyMonths = *mTinyMonthsHeld;
+        delete mTinyMonthsHeld;
+    }
     Array<String>* mTinyWeekdaysHeld = nullptr;
     localeData->GetTinyWeekdayNames(&mTinyWeekdaysHeld);
-    if (nullptr != mTinyWeekdaysHeld) { mTinyWeekdays = *mTinyWeekdaysHeld; delete mTinyWeekdaysHeld; }
+    if (nullptr != mTinyWeekdaysHeld) {
+        mTinyWeekdays = *mTinyWeekdaysHeld;
+        delete mTinyWeekdaysHeld;
+    }
 
     Array<String>* mStandAloneMonthsHeld = nullptr;
     localeData->GetLongStandAloneMonthNames(&mStandAloneMonthsHeld);
-    if (nullptr != mStandAloneMonthsHeld) { mStandAloneMonths = *mStandAloneMonthsHeld; delete mStandAloneMonthsHeld; }
+    if (nullptr != mStandAloneMonthsHeld) {
+        mStandAloneMonths = *mStandAloneMonthsHeld;
+        delete mStandAloneMonthsHeld;
+    }
     Array<String>* mShortStandAloneMonthsHeld = nullptr;
     localeData->GetShortStandAloneMonthNames(&mShortStandAloneMonthsHeld);
-    if (nullptr != mShortStandAloneMonthsHeld) { mShortStandAloneMonths = *mShortStandAloneMonthsHeld; delete mShortStandAloneMonthsHeld; }
+    if (nullptr != mShortStandAloneMonthsHeld) {
+        mShortStandAloneMonths = *mShortStandAloneMonthsHeld;
+        delete mShortStandAloneMonthsHeld;
+    }
     Array<String>* mTinyStandAloneMonthsHeld = nullptr;
     localeData->GetTinyStandAloneMonthNames(&mTinyStandAloneMonthsHeld);
-    if (nullptr != mTinyStandAloneMonthsHeld) { mTinyStandAloneMonths = *mTinyStandAloneMonthsHeld; delete mTinyStandAloneMonthsHeld; }
+    if (nullptr != mTinyStandAloneMonthsHeld) {
+        mTinyStandAloneMonths = *mTinyStandAloneMonthsHeld;
+        delete mTinyStandAloneMonthsHeld;
+    }
 
     Array<String>* mStandAloneWeekdaysHeld = nullptr;
     localeData->GetLongStandAloneWeekdayNames(&mStandAloneWeekdaysHeld);
-    if (nullptr != mStandAloneWeekdaysHeld) { mStandAloneWeekdays = *mStandAloneWeekdaysHeld; delete mStandAloneWeekdaysHeld; }
+    if (nullptr != mStandAloneWeekdaysHeld) {
+        mStandAloneWeekdays = *mStandAloneWeekdaysHeld;
+        delete mStandAloneWeekdaysHeld;
+    }
     Array<String>* mShortStandAloneWeekdaysHeld = nullptr;
     localeData->GetShortStandAloneWeekdayNames(&mShortStandAloneWeekdaysHeld);
-    if (nullptr != mShortStandAloneWeekdaysHeld) { mShortStandAloneWeekdays = *mShortStandAloneWeekdaysHeld; delete mShortStandAloneWeekdaysHeld; }
+    if (nullptr != mShortStandAloneWeekdaysHeld) {
+        mShortStandAloneWeekdays = *mShortStandAloneWeekdaysHeld;
+        delete mShortStandAloneWeekdaysHeld;
+    }
     Array<String>* mTinyStandAloneWeekdaysHeld = nullptr;
     localeData->GetTinyStandAloneWeekdayNames(&mTinyStandAloneWeekdaysHeld);
-    if (nullptr != mTinyStandAloneWeekdaysHeld) { mTinyStandAloneWeekdays = *mTinyStandAloneWeekdaysHeld; delete mTinyStandAloneWeekdaysHeld; }
+    if (nullptr != mTinyStandAloneWeekdaysHeld) {
+        mTinyStandAloneWeekdays = *mTinyStandAloneWeekdaysHeld;
+        delete mTinyStandAloneWeekdaysHeld;
+    }
 }
 
 Integer DateFormatSymbols::GetZoneIndex(
@@ -517,7 +580,10 @@ Array<Array<String>> DateFormatSymbols::GetZoneStringsWrapper()
         Array<Array<String>> zoneStrings;
         Array<Array<String>>* zoneStringsHeld = nullptr;
         GetZoneStrings(&zoneStringsHeld);
-        if (nullptr != zoneStringsHeld) { zoneStrings = *zoneStringsHeld; delete zoneStringsHeld; }
+        if (nullptr != zoneStringsHeld) {
+            zoneStrings = *zoneStringsHeld;
+            delete zoneStringsHeld;
+        }
         return zoneStrings;
     } else {
         return GetZoneStringsImpl(false);
@@ -530,7 +596,10 @@ Array<Array<String>> DateFormatSymbols::InternalZoneStrings()
     if (mZoneStrings.IsNull()) {
         Array<Array<String>>* mZoneStringsHeld = nullptr;
         TimeZoneNames::GetZoneStrings(mLocale, &mZoneStringsHeld);
-        if (nullptr != mZoneStringsHeld) { mZoneStrings = *mZoneStringsHeld; delete mZoneStringsHeld; }
+        if (nullptr != mZoneStringsHeld) {
+            mZoneStrings = *mZoneStringsHeld;
+            delete mZoneStringsHeld;
+        }
         for (Array<String> zone : mZoneStrings) {
             String id = zone[0];
             if (zone[1].IsNull()) {
@@ -572,7 +641,10 @@ Array<Array<String>> DateFormatSymbols::GetZoneStringsImpl(
     for (Integer i = 0; i < len; i++) {
         Array<String>* aCopyHeld = nullptr;
         Arrays::CopyOf(zoneStrings[i], zoneStrings[i].GetLength(), &aCopyHeld);
-        if (nullptr != aCopyHeld) { aCopy[i] = *aCopyHeld; delete aCopyHeld; }
+        if (nullptr != aCopyHeld) {
+            aCopy[i] = *aCopyHeld;
+            delete aCopyHeld;
+        }
     }
     return aCopy;
 }
@@ -589,32 +661,50 @@ void DateFormatSymbols::CopyMembers(
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mEras, src->mEras.GetLength(), &held);
-        if (nullptr != held) { dst->mEras = *held; delete held; }
+        if (nullptr != held) {
+            dst->mEras = *held;
+            delete held;
+        }
     }
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mMonths, src->mMonths.GetLength(), &held);
-        if (nullptr != held) { dst->mMonths = *held; delete held; }
+        if (nullptr != held) {
+            dst->mMonths = *held;
+            delete held;
+        }
     }
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mShortMonths, src->mShortMonths.GetLength(), &held);
-        if (nullptr != held) { dst->mShortMonths = *held; delete held; }
+        if (nullptr != held) {
+            dst->mShortMonths = *held;
+            delete held;
+        }
     }
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mWeekdays, src->mWeekdays.GetLength(), &held);
-        if (nullptr != held) { dst->mWeekdays = *held; delete held; }
+        if (nullptr != held) {
+            dst->mWeekdays = *held;
+            delete held;
+        }
     }
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mShortWeekdays, src->mShortWeekdays.GetLength(), &held);
-        if (nullptr != held) { dst->mShortWeekdays = *held; delete held; }
+        if (nullptr != held) {
+            dst->mShortWeekdays = *held;
+            delete held;
+        }
     }
     {
         Array<String>* held = nullptr;
         Arrays::CopyOf(src->mAmpms, src->mAmpms.GetLength(), &held);
-        if (nullptr != held) { dst->mAmpms = *held; delete held; }
+        if (nullptr != held) {
+            dst->mAmpms = *held;
+            delete held;
+        }
     }
     if (!src->mZoneStrings.IsNull()) {
         dst->mZoneStrings = src->GetZoneStringsImpl(true);

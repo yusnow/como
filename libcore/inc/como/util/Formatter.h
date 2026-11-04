@@ -74,14 +74,20 @@ private:
         static AutoPtr<Flags> GetPARENTHESES();
         static AutoPtr<Flags> GetPREVIOUS();
 
-        inline Integer ValueOf() { return mFlags; }
+        inline Integer ValueOf()
+        {
+            return mFlags;
+        }
 
         inline Boolean Contains(
             /* [in] */ Flags* f) {
             return (mFlags & f->ValueOf()) == f->ValueOf();
         }
 
-        inline AutoPtr<Flags> Dup() { return new Flags(mFlags); }
+        inline AutoPtr<Flags> Dup()
+        {
+            return new Flags(mFlags);
+        }
 
         inline void Add(
             /* [in] */ Flags* f) {
@@ -184,11 +190,20 @@ private:
         ECode GetIndex(
             /* [out] */ Integer* idx) override;
 
-        inline AutoPtr<Flags> GetFlags() { return mF; }
+        inline AutoPtr<Flags> GetFlags()
+        {
+            return mF;
+        }
 
-        inline Integer Width() { return mWidth; }
+        inline Integer Width()
+        {
+            return mWidth;
+        }
 
-        inline Integer Precision() { return mPrecision; }
+        inline Integer Precision()
+        {
+            return mPrecision;
+        }
 
         ECode Print(
             /* [in] */ IInterface* arg,
@@ -213,7 +228,10 @@ private:
         ECode Conversion(
             /* [in] */ const String& s);
 
-        inline Char Conversion() { return mC; }
+        inline Char Conversion()
+        {
+            return mC;
+        }
 
         ECode PrintInteger(
             /* [in] */ IInterface* arg,
@@ -356,7 +374,10 @@ private:
             /* [in] */ Flags* f,
             /* [in] */ Char c);
 
-        inline ECode FailConversion() { return E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION; }
+        inline ECode FailConversion()
+        {
+            return E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION;
+        }
 
         Char GetZero(
             /* [in] */ ILocale* l);
@@ -398,9 +419,15 @@ private:
 
         Boolean NextIsInt();
 
-        inline AutoPtr<FormatSpecifier> GetFormatSpecifier() { return mFs; }
+        inline AutoPtr<FormatSpecifier> GetFormatSpecifier()
+        {
+            return mFs;
+        }
 
-        inline Integer GetEndIdx() { return mCursor; }
+        inline Integer GetEndIdx()
+        {
+            return mCursor;
+        }
 
     private:
         static String GetFLAGS();
@@ -416,7 +443,10 @@ private:
             mCursor -= len;
         }
 
-        inline Boolean IsEnd() { return mCursor == mFormat.GetLength(); }
+        inline Boolean IsEnd()
+        {
+            return mCursor == mFormat.GetLength();
+        }
 
     private:
         String mFormat;
@@ -438,15 +468,27 @@ private:
             /* [in] */ Integer scale,
             /* [in] */ FormatterBigDecimalLayoutForm form);
 
-        inline Boolean HasDot() { return mDot; }
+        inline Boolean HasDot()
+        {
+            return mDot;
+        }
 
-        inline Integer Scale() { return mScale; }
+        inline Integer Scale()
+        {
+            return mScale;
+        }
 
         Array<Char> LayoutChars();
 
-        inline Array<Char> Mantissa() { return ToCharArray(mMant); }
+        inline Array<Char> Mantissa()
+        {
+            return ToCharArray(mMant);
+        }
 
-        inline Array<Char> Exponent() { return ToCharArray(mExp); }
+        inline Array<Char> Exponent()
+        {
+            return ToCharArray(mExp);
+        }
 
     private:
         Array<Char> ToCharArray(

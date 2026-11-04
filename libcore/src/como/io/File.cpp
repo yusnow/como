@@ -667,7 +667,10 @@ ECode File::List(
     Array<String> names;
     Array<String>* namesHeld = nullptr;
     FAIL_RETURN(List(&namesHeld));
-    if (nullptr != namesHeld) { names = *namesHeld; delete namesHeld; }
+    if (nullptr != namesHeld) {
+        names = *namesHeld;
+        delete namesHeld;
+    }
     if (names.IsNull() || nullptr == filter) {
         *files = new Array<String>(names);
         return NOERROR;
@@ -683,7 +686,10 @@ ECode File::List(
     Array<ICharSequence*> seqs;
     Array<ICharSequence*>* seqsHeld = nullptr;
     v->ToArray(IID_ICharSequence, (Array<IInterface*>**)&seqsHeld);
-    if (nullptr != seqsHeld) { seqs = *seqsHeld; delete seqsHeld; }
+    if (nullptr != seqsHeld) {
+        seqs = *seqsHeld;
+        delete seqsHeld;
+    }
     *files = new Array<String>(CoreUtils::Unbox(seqs));
     return NOERROR;
 }
@@ -696,7 +702,10 @@ ECode File::ListFiles(
     Array<String> ss;
     Array<String>* ssHeld = nullptr;
     FAIL_RETURN(List(&ssHeld));
-    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
+    if (nullptr != ssHeld) {
+        ss = *ssHeld;
+        delete ssHeld;
+    }
     if (ss.IsNull()) {
         *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;
@@ -725,7 +734,10 @@ ECode File::ListFiles(
     Array<String> ss;
     Array<String>* ssHeld = nullptr;
     FAIL_RETURN(List(&ssHeld));
-    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
+    if (nullptr != ssHeld) {
+        ss = *ssHeld;
+        delete ssHeld;
+    }
     if (ss.IsNull()) {
         *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;
@@ -752,7 +764,10 @@ ECode File::ListFiles(
     Array<String> ss;
     Array<String>* ssHeld = nullptr;
     FAIL_RETURN(List(&ssHeld));
-    if (nullptr != ssHeld) { ss = *ssHeld; delete ssHeld; }
+    if (nullptr != ssHeld) {
+        ss = *ssHeld;
+        delete ssHeld;
+    }
     if (ss.IsNull()) {
         *files = new Array<IFile*>(Array<IFile*>::Null());
         return NOERROR;

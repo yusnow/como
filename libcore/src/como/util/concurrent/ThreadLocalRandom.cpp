@@ -177,7 +177,10 @@ void ThreadLocalRandom::StaticInitialize()
         Array<Byte> seedBytes;
         Array<Byte>* seedBytesHeld = nullptr;
         CSecureRandom::GetSeed(8, &seedBytesHeld);
-        if (nullptr != seedBytesHeld) { seedBytes = *seedBytesHeld; delete seedBytesHeld; }
+        if (nullptr != seedBytesHeld) {
+            seedBytes = *seedBytesHeld;
+            delete seedBytesHeld;
+        }
         Long s = (Long)seedBytes[0] & 0xffll;
         for (Integer i = 1; i < 8; ++i) {
             s = (s << 8) | ((Long)seedBytes[i] & 0xffll);

@@ -41,7 +41,10 @@ protected:
         return NOERROR;
     }
 
-    ECode CheckSetIndex(Integer index) const { return CheckGetIndex(index); }
+    ECode CheckSetIndex(Integer index) const
+    {
+        return CheckGetIndex(index);
+    }
 
     ECode CheckInsertIndex(Integer index) const {
         if (index < 0 || static_cast<size_t>(index) > mVector.size()) {

@@ -43,14 +43,20 @@ protected:
 
         COMO_INTERFACE_DECL();
 
-        inline Long GetTimestamp() { return mTimestamp; }
+        inline Long GetTimestamp()
+        {
+            return mTimestamp;
+        }
 
         inline void SetTimestamp(
             /* [in] */ Long timestamp) {
             mTimestamp = timestamp;
         }
 
-        inline String GetVal() { return mVal; }
+        inline String GetVal()
+        {
+            return mVal;
+        }
 
         inline void SetVal(
             /* [in] */ const String& val) {

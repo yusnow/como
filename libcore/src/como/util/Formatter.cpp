@@ -418,7 +418,10 @@ ECode Formatter::Format(
     Array<IFormatString*> fsa;
     Array<IFormatString*>* fsaHeld = nullptr;
     FAIL_RETURN(Parse(format, &fsaHeld));
-    if (nullptr != fsaHeld) { fsa = *fsaHeld; delete fsaHeld; }
+    if (nullptr != fsaHeld) {
+        fsa = *fsaHeld;
+        delete fsaHeld;
+    }
     for (Integer i = 0; i < fsa.GetLength(); i++) {
         IFormatString* fs = fsa[i];
         Integer index;
@@ -1597,7 +1600,10 @@ ECode Formatter::FormatSpecifier::Print(
         Array<Char> mantissa;
         Array<Char>* mantissaHeld = nullptr;
         fd->GetMantissa(&mantissaHeld);
-        if (nullptr != mantissaHeld) { mantissa = *mantissaHeld; delete mantissaHeld; }
+        if (nullptr != mantissaHeld) {
+            mantissa = *mantissaHeld;
+            delete mantissaHeld;
+        }
         Array<Char> mant = AddZeros(mantissa, prec);
 
         // If the precision is zero and the '#' flag is set, add the
@@ -1612,7 +1618,10 @@ ECode Formatter::FormatSpecifier::Print(
             exp = {U'+', U'0', U'0'};
         } else {
             fd->GetExponent(&expHeld);
-            if (nullptr != expHeld) { exp = *expHeld; delete expHeld; }
+            if (nullptr != expHeld) {
+                exp = *expHeld;
+                delete expHeld;
+            }
         }
 
         Integer newW = mWidth;
@@ -1650,7 +1659,10 @@ ECode Formatter::FormatSpecifier::Print(
         Array<Char> mantissa;
         Array<Char>* mantissaHeld = nullptr;
         fd->GetMantissa(&mantissaHeld);
-        if (nullptr != mantissaHeld) { mantissa = *mantissaHeld; delete mantissaHeld; }
+        if (nullptr != mantissaHeld) {
+            mantissa = *mantissaHeld;
+            delete mantissaHeld;
+        }
         Array<Char> mant = AddZeros(mantissa, prec);
 
         // If the precision is zero and the '#' flag is set, add the
@@ -1686,9 +1698,15 @@ ECode Formatter::FormatSpecifier::Print(
                                               &fd);
             Array<Char>* expHeld = nullptr;
             fd->GetExponent(&expHeld);
-            if (nullptr != expHeld) { exp = *expHeld; delete expHeld; }
+            if (nullptr != expHeld) {
+                exp = *expHeld;
+                delete expHeld;
+            }
             fd->GetMantissa(&mantHeld);
-            if (nullptr != mantHeld) { mant = *mantHeld; delete mantHeld; }
+            if (nullptr != mantHeld) {
+                mant = *mantHeld;
+                delete mantHeld;
+            }
             fd->GetExponentRounded(expRounded);
         }
 
@@ -2190,7 +2208,10 @@ ECode Formatter::FormatSpecifier::Print(
             if (nullptr != l && l != Locale::GetUS()) {
                 AutoPtr<IDateFormatSymbols> dfs = DateFormatSymbols::GetInstance(l);
                 dfs->GetAmPmStrings(&ampmHeld);
-                if (nullptr != ampmHeld) { ampm = *ampmHeld; delete ampmHeld; }
+                if (nullptr != ampmHeld) {
+                    ampm = *ampmHeld;
+                    delete ampmHeld;
+                }
             }
             Integer i;
             t->Get(ICalendar::AM_PM, i);
@@ -2253,13 +2274,19 @@ ECode Formatter::FormatSpecifier::Print(
                 Array<String> weekdays;
                 Array<String>* weekdaysHeld = nullptr;
                 dfs->GetWeekdays(&weekdaysHeld);
-                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+                if (nullptr != weekdaysHeld) {
+                    weekdays = *weekdaysHeld;
+                    delete weekdaysHeld;
+                }
                 sb->Append(weekdays[i]);
             } else {
                 Array<String> weekdays;
                 Array<String>* weekdaysHeld = nullptr;
                 dfs->GetShortWeekdays(&weekdaysHeld);
-                if (nullptr != weekdaysHeld) { weekdays = *weekdaysHeld; delete weekdaysHeld; }
+                if (nullptr != weekdaysHeld) {
+                    weekdays = *weekdaysHeld;
+                    delete weekdaysHeld;
+                }
                 sb->Append(weekdays[i]);
             }
             break;
@@ -2275,13 +2302,19 @@ ECode Formatter::FormatSpecifier::Print(
                 Array<String> months;
                 Array<String>* monthsHeld = nullptr;
                 dfs->GetMonths(&monthsHeld);
-                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+                if (nullptr != monthsHeld) {
+                    months = *monthsHeld;
+                    delete monthsHeld;
+                }
                 sb->Append(months[i]);
             } else {
                 Array<String> months;
                 Array<String>* monthsHeld = nullptr;
                 dfs->GetShortMonths(&monthsHeld);
-                if (nullptr != monthsHeld) { months = *monthsHeld; delete monthsHeld; }
+                if (nullptr != monthsHeld) {
+                    months = *monthsHeld;
+                    delete monthsHeld;
+                }
                 sb->Append(months[i]);
             }
             break;

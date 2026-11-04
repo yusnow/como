@@ -775,7 +775,10 @@ RESTART_FROM_HEAD:
                     }
                 } else if (size == a.GetLength()) {
                     Arrays::CopyOf(a, 2 * size, &aHeld);
-                    if (nullptr != aHeld) { a = *aHeld; delete aHeld; }
+                    if (nullptr != aHeld) {
+                        a = *aHeld;
+                        delete aHeld;
+                    }
                 }
                 String s = Object::ToString(item);
                 a[size++] = s;
@@ -816,7 +819,10 @@ RESTART_FROM_HEAD:
                     }
                 } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
-                    if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
+                    if (nullptr != xHeld) {
+                        x = *xHeld;
+                        delete xHeld;
+                    }
                 }
                 x.Set(size++, item);
             }
@@ -833,7 +839,10 @@ RESTART_FROM_HEAD:
             return x;
         } else {
             Arrays::CopyOf(x, size, &xHeld);
-            if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
+            if (nullptr != xHeld) {
+                x = *xHeld;
+                delete xHeld;
+            }
             return x;
         }
     }
@@ -858,7 +867,10 @@ RESTART_FROM_HEAD:
                     }
                 } else if (size == x.GetLength()) {
                     Arrays::CopyOf(x, 2 * (size + 4), &xHeld);
-                    if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
+                    if (nullptr != xHeld) {
+                        x = *xHeld;
+                        delete xHeld;
+                    }
                 }
                 x.Set(size++, item->Probe(iid));
             }
@@ -875,7 +887,10 @@ RESTART_FROM_HEAD:
             return x;
         } else {
             Arrays::CopyOf(x, size, &xHeld);
-            if (nullptr != xHeld) { x = *xHeld; delete xHeld; }
+            if (nullptr != xHeld) {
+                x = *xHeld;
+                delete xHeld;
+            }
             return x;
         }
     }

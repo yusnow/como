@@ -308,7 +308,10 @@ ECode ZoneInfoDB::TzData::Validate()
     Array<String> ids;
     Array<String>* idsHeld = nullptr;
     GetAvailableIDs(&idsHeld);
-    if (nullptr != idsHeld) { ids = *idsHeld; delete idsHeld; }
+    if (nullptr != idsHeld) {
+        ids = *idsHeld;
+        delete idsHeld;
+    }
     for (String id : ids) {
         AutoPtr<IZoneInfo> zoneInfo;
         FAIL_RETURN(MakeTimeZoneUncached(id, &zoneInfo));
@@ -363,7 +366,10 @@ ECode ZoneInfoDB::TzData::GetAvailableIDs(
     Array<ICharSequence*> idObjs;
     Array<ICharSequence*>* idObjsHeld = nullptr;
     matches->ToArray(IID_ICharSequence, (Array<IInterface*>**)&idObjsHeld);
-    if (nullptr != idObjsHeld) { idObjs = *idObjsHeld; delete idObjsHeld; }
+    if (nullptr != idObjsHeld) {
+        idObjs = *idObjsHeld;
+        delete idObjsHeld;
+    }
     *ids = new Array<String>(CoreUtils::Unbox(idObjs));
     return NOERROR;
 }

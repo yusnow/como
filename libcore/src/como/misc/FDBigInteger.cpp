@@ -421,7 +421,10 @@ ECode FDBigInteger::LeftShift(
             Array<Integer> data;
             Array<Integer>* dataHeld = nullptr;
             Arrays::CopyOf(mData, mNWords, &dataHeld);
-            if (nullptr != dataHeld) { data = *dataHeld; delete dataHeld; }
+            if (nullptr != dataHeld) {
+                data = *dataHeld;
+                delete dataHeld;
+            }
             value = nullptr;
             return CFDBigInteger::New(data, mOffset + wordcount, IID_IFDBigInteger,
                                       (IInterface**)&value);
@@ -590,7 +593,10 @@ ECode FDBigInteger::MultBy10(
                     Array<Integer> newData;
                     Array<Integer>* newDataHeld = nullptr;
                     Arrays::CopyOf(mData, mData.GetLength() + 1, &newDataHeld);
-                    if (nullptr != newDataHeld) { newData = *newDataHeld; delete newDataHeld; }
+                    if (nullptr != newDataHeld) {
+                        newData = *newDataHeld;
+                        delete newDataHeld;
+                    }
                     mData = newData;
                 }
             }
@@ -766,7 +772,10 @@ ECode FDBigInteger::RightInplaceSub(
         Integer rLen = minLen + offsetDiff;
         if (rLen >= subData.GetLength()) {
             Arrays::CopyOf(subData, rLen, &subDataHeld);
-            if (nullptr != subDataHeld) { subData = *subDataHeld; delete subDataHeld; }
+            if (nullptr != subDataHeld) {
+                subData = *subDataHeld;
+                delete subDataHeld;
+            }
             From(newSubtrahend)->mData = subData;
         }
     }

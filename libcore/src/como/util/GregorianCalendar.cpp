@@ -2386,7 +2386,10 @@ AutoPtr<IBaseCalendar> GregorianCalendar::GetJulianCalendarSystem()
         sJcal = IJulianCalendar::Probe(cs);
         Array<IEra*>* sJerasHeld = nullptr;
         cs->GetEras(&sJerasHeld);
-        if (nullptr != sJerasHeld) { sJeras = *sJerasHeld; delete sJerasHeld; }
+        if (nullptr != sJerasHeld) {
+            sJeras = *sJerasHeld;
+            delete sJerasHeld;
+        }
     }
     return IBaseCalendar::Probe(sJcal);
 }

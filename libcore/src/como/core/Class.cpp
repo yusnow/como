@@ -536,7 +536,10 @@ ECode Class::NewInstance(
     Array<IConstructor*> constructors;
     Array<IConstructor*>* constructorsHeld = nullptr;
     ECode ecOfCtors = GetConstructors(&constructorsHeld);
-    if (nullptr != constructorsHeld) { constructors = *constructorsHeld; delete constructorsHeld; }
+    if (nullptr != constructorsHeld) {
+        constructors = *constructorsHeld;
+        delete constructorsHeld;
+    }
     FAIL_RETURN(ecOfCtors);
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
@@ -768,7 +771,10 @@ ECode Class::GetGenericInterfaces(
     Array<IClass*> classes;
     Array<IClass*>* classesHeld = nullptr;
     FAIL_RETURN(GetInterfaces(&classesHeld));
-    if (nullptr != classesHeld) { classes = *classesHeld; delete classesHeld; }
+    if (nullptr != classesHeld) {
+        classes = *classesHeld;
+        delete classesHeld;
+    }
 
     Integer number = classes.GetLength();
     Array<IType*> types(number);
@@ -1022,7 +1028,10 @@ ECode Class::GetDeclaredMethods(
             /* the interfaces a coclass serves declare all of its methods */
             Array<IMethod*>* mDeclaredMethodsHeld = nullptr;
             FAIL_RETURN(GetMethods(&mDeclaredMethodsHeld));
-            if (nullptr != mDeclaredMethodsHeld) { mDeclaredMethods = *mDeclaredMethodsHeld; delete mDeclaredMethodsHeld; }
+            if (nullptr != mDeclaredMethodsHeld) {
+                mDeclaredMethods = *mDeclaredMethodsHeld;
+                delete mDeclaredMethodsHeld;
+            }
         } else if (nullptr != mInterface) {
             Integer size = 0;
             FAIL_RETURN(mInterface->GetDeclaredMethodNumber(size));
@@ -1072,7 +1081,10 @@ ECode Class::GetMethod(
     Array<IMethod*> methods;
     Array<IMethod*>* methodsHeld = nullptr;
     FAIL_RETURN(GetMethods(&methodsHeld));
-    if (nullptr != methodsHeld) { methods = *methodsHeld; delete methodsHeld; }
+    if (nullptr != methodsHeld) {
+        methods = *methodsHeld;
+        delete methodsHeld;
+    }
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
         IMethod* candidate = methods[i];
@@ -1165,7 +1177,10 @@ ECode Class::GetDeclaredMethod(
     Array<IMethod*> methods;
     Array<IMethod*>* methodsHeld = nullptr;
     ECode ecOfMethods = GetDeclaredMethods(&methodsHeld);
-    if (nullptr != methodsHeld) { methods = *methodsHeld; delete methodsHeld; }
+    if (nullptr != methodsHeld) {
+        methods = *methodsHeld;
+        delete methodsHeld;
+    }
     FAIL_RETURN(ecOfMethods);
 
     for (Integer i = 0; i < methods.GetLength(); i++) {
@@ -1249,7 +1264,10 @@ ECode Class::GetDeclaredConstructors(
            is one it declares */
         Array<IConstructor*>* mDeclaredConstructorsHeld = nullptr;
         FAIL_RETURN(GetConstructors(&mDeclaredConstructorsHeld));
-        if (nullptr != mDeclaredConstructorsHeld) { mDeclaredConstructors = *mDeclaredConstructorsHeld; delete mDeclaredConstructorsHeld; }
+        if (nullptr != mDeclaredConstructorsHeld) {
+            mDeclaredConstructors = *mDeclaredConstructorsHeld;
+            delete mDeclaredConstructorsHeld;
+        }
         mDeclaredConstructorsBuilt = true;
     }
 
@@ -1329,7 +1347,10 @@ ECode Class::GetConstructor(
     Array<IConstructor*> constructors;
     Array<IConstructor*>* constructorsHeld = nullptr;
     ECode ecOfCtors = GetConstructors(&constructorsHeld);
-    if (nullptr != constructorsHeld) { constructors = *constructorsHeld; delete constructorsHeld; }
+    if (nullptr != constructorsHeld) {
+        constructors = *constructorsHeld;
+        delete constructorsHeld;
+    }
     FAIL_RETURN(ecOfCtors);
 
     for (Integer i = 0; i < constructors.GetLength(); i++) {
@@ -1341,7 +1362,10 @@ ECode Class::GetConstructor(
         Array<IClass*> parameterTypes;
         Array<IClass*>* parameterTypesHeld = nullptr;
         ECode ecOfParameterTypes = candidate->GetParameterTypes(&parameterTypesHeld);
-        if (nullptr != parameterTypesHeld) { parameterTypes = *parameterTypesHeld; delete parameterTypesHeld; }
+        if (nullptr != parameterTypesHeld) {
+            parameterTypes = *parameterTypesHeld;
+            delete parameterTypesHeld;
+        }
         /**
          * A constructor whose parameters name a type of another component is
          * one whose types cannot be worked out here: it is not the one asked
@@ -1467,7 +1491,10 @@ ECode Class::GetDeclaredFields(
             /* the constants a coclass declares are the ones it holds */
             Array<IField*>* mDeclaredFieldsHeld = nullptr;
             FAIL_RETURN(GetFields(&mDeclaredFieldsHeld));
-            if (nullptr != mDeclaredFieldsHeld) { mDeclaredFields = *mDeclaredFieldsHeld; delete mDeclaredFieldsHeld; }
+            if (nullptr != mDeclaredFieldsHeld) {
+                mDeclaredFields = *mDeclaredFieldsHeld;
+                delete mDeclaredFieldsHeld;
+            }
         } else if (nullptr != mInterface) {
             /*
              * The metadata of an interface holds the constants of its base

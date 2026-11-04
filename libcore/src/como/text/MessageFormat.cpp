@@ -470,7 +470,10 @@ ECode MessageFormat::FormatToCharacterIterator(
     Array<IAttributedCharacterIterator*> its;
     Array<IAttributedCharacterIterator*>* itsHeld = nullptr;
     iterators->ToArray(IID_IAttributedCharacterIterator, (Array<IInterface*>**)&itsHeld);
-    if (nullptr != itsHeld) { its = *itsHeld; delete itsHeld; }
+    if (nullptr != itsHeld) {
+        its = *itsHeld;
+        delete itsHeld;
+    }
     return CreateAttributedCharacterIterator(its, cit);
 }
 
@@ -594,7 +597,10 @@ ECode MessageFormat::ParseObject(
     Array<IInterface*> resultArray;
     Array<IInterface*>* resultArrayHeld = nullptr;
     FAIL_RETURN(Parse(source, pos, &resultArrayHeld));
-    if (nullptr != resultArrayHeld) { resultArray = *resultArrayHeld; delete resultArrayHeld; }
+    if (nullptr != resultArrayHeld) {
+        resultArray = *resultArrayHeld;
+        delete resultArrayHeld;
+    }
     result = nullptr;
     if (resultArray.IsNull()) {
         return NOERROR;
