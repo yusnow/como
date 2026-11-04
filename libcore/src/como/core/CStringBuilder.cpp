@@ -56,14 +56,33 @@ ECode CStringBuilder::Constructor(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     String str;
-    seq->ToString(str);
+    // The text of the sequence is what the sequence's own ToString says,
+    // and what it refuses is refused here as well: a wrapper whose walk was
+    // changed behind its back reports that through the one who asks for its
+    // text, instead of the refusal being swallowed into a text of nothing
+    // (B193).
+    FAIL_RETURN(seq->ToString(str));
     return Constructor(str);
 }
 
 ECode CStringBuilder::Append(
     /* [in] */ IInterface* obj)
 {
-    return Append(Object::ToString(obj));
+    // java's StringBuilder.append(Object) is String.valueOf(obj): what the
+    // object's own ToString says is what this says, and what it refuses is
+    // refused here - the refusal of a collection standing inside another is
+    // not swallowed into a text of nothing (B193). What is not an object of
+    // the runtime at all still goes the old way, for it has nothing to say.
+    if (nullptr == obj) {
+        return Append(String("null"));
+    }
+    AutoPtr<IObject> asObject = IObject::Probe(obj);
+    if (nullptr == asObject.Get()) {
+        return Append(Object::ToString(obj));
+    }
+    String info;
+    FAIL_RETURN(asObject->ToString(info));
+    return Append(info);
 }
 
 ECode CStringBuilder::Append(

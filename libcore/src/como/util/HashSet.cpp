@@ -80,7 +80,7 @@ ECode HashSet::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     AutoPtr<ISet> keys;
-    mMap->GetKeySet(keys);
+    FAIL_RETURN(mMap->GetKeySet(keys));
     return keys->GetIterator(it);
 }
 

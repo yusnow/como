@@ -126,7 +126,11 @@ ECode AbstractSequentialList::GetIterator(
     /* [out] */ AutoPtr<IIterator>& it)
 {
     AutoPtr<IListIterator> lit;
-    GetListIterator(lit);
+    // The walk of the list behind is what answers here: a list that
+    // refuses its walk is refused, not answered with a walk that is not
+    // there for the caller to read through (B33 left this one behind, B193
+    // picks it up).
+    FAIL_RETURN(GetListIterator(lit));
     it = std::move(lit);
     return NOERROR;
 }

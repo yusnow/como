@@ -574,10 +574,19 @@ ECode AbstractMap::Equals(
     Boolean hasNext;
     while (it->HasNext(hasNext), hasNext) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+        // An entry that is not there is not renderable: the walk said it
+        // went on, so a pair that cannot be asked for its two halves is the
+        // walk having been changed behind this one's back, and that is what
+        // the caller is told rather than a read through a name of nothing
+        // (B193).
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> key, value;
-        IMapEntry::Probe(e)->GetKey(key);
-        IMapEntry::Probe(e)->GetValue(value);
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
         if (nullptr == value) {
             AutoPtr<IInterface> othValue;
             Boolean constains;

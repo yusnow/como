@@ -456,8 +456,16 @@ ECode AbstractCollection::ToString(
     for (;;) {
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
-        sb->Append(IInterface::Equals(e, (ICollection*)this) ? String("(this Collection)")
-                                                             : Object::ToString(e));
+        if (IInterface::Equals(e, (ICollection*)this)) {
+            sb->Append(String("(this Collection)"));
+        }
+        else {
+            // The text of the element is what the element's own ToString
+            // says, and what it refuses is refused here: the refusal of a
+            // collection standing inside another is not swallowed into a
+            // text of nothing (B193).
+            FAIL_RETURN(sb->Append(e));
+        }
         FAIL_RETURN(it->HasNext(hasNext));
         if (!hasNext) {
             sb->Append(U']');

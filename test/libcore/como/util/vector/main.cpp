@@ -20,6 +20,8 @@
 #include "como.core.IInteger.h"
 #include "como/core/CoreUtils.h"
 #include "como.util.CArrayList.h"
+#include "como.core.CStringBuilder.h"
+#include "como.core.IStringBuilder.h"
 #include "como.util.CVector.h"
 #include "como.util.ICollection.h"
 #include "como.util.IEnumeration.h"
@@ -42,6 +44,8 @@ using como::core::IID_IInteger;
 using como::core::IInteger;
 using como::test::Support_ListTest;
 using como::util::CArrayList;
+using como::core::IStringBuilder;
+using como::core::IID_IStringBuilder;
 using como::util::CVector;
 using como::util::IArrayList;
 using como::util::ICollection;
@@ -2503,4 +2507,59 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//---- B193: what a collection inside another says is what the outside says
+//
+// The text of a collection is the walk over its elements, and the text of an
+// element that is a collection itself is the walk over that one. When the
+// inner walk refuses - a window whose list was changed behind its back, the
+// very window the B33 test arms - the refusal used to be swallowed on the way
+// out: the outer text came back with nothing to say and told the caller it
+// had gone well. java answers with the refusal, and so does this now.
+
+namespace {
+
+/** Boxes a text, the way the tests here box their things. */
+AutoPtr<IInterface> BoxedB193(
+    /* [in] */ const char* text)
+{
+    AutoPtr<IInterface> held = CoreUtils::Box(String(text));
+    return held;
+}
+
+}  // namespace
+
+TEST(VectorTest, ARefusalInsideIsWhatTheWholeSays)
+{
+    AutoPtr<IVector> tv;
+    ASSERT_EQ(NOERROR, CVector::New(IID_IVector, (IInterface**)&tv));
+    ASSERT_EQ(NOERROR, tv->AddElement(BoxedB193("a")));
+    AutoPtr<IList> window;
+    ASSERT_EQ(NOERROR, tv->SubList(0, 1, window));
+    // The list is changed behind the window's back: the window's walk is
+    // refused from here on, and with it the window's text.
+    ASSERT_EQ(NOERROR, tv->AddElement(BoxedB193("b")));
+
+    // The text of the window itself is refused, the way B33 armed it.
+    String windowText;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(window.Get())->ToString(windowText));
+
+    // The window stands as an element of another list: the outer text is
+    // refused with the very same answer, not told that all went well.
+    AutoPtr<IArrayList> outer;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&outer));
+    AutoPtr<IInterface> element = static_cast<IInterface*>(window.Get());
+    ASSERT_EQ(NOERROR, outer->Add(element));
+    String outerText;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(outer.Get())->ToString(outerText));
+
+    // And the builder a text is walked into refuses the same way.
+    AutoPtr<IStringBuilder> sb;
+    ASSERT_EQ(NOERROR, como::core::CStringBuilder::New(IID_IStringBuilder,
+            (IInterface**)&sb));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            sb->Append(element));
 }
