@@ -3065,3 +3065,19 @@ CStringBuilder 需全限定。release 全套 243 二进制 / 242 passed / 0 fail
 `contains`/`newDecoder`/`newEncoder` 三个 abstract（790–807 行）、
 `canEncode()` 基类有体（822 行）、`name()`/`aliases()` 是 final——COMO 的
 `Charset` 基类镜像一致（`CanEncode` 默认 `true`），实现者只有 CharsetICU。
+
+**2026-11-04（walk 的拒答在 AbstractCollection 的八个循环里被吞；B194，见 known-issues）**：
+白盒扫出 `AbstractCollection.cpp` 里 8 处 `while (it->HasNext(hasNext), hasNext)` 逗号写法与
+多处裸 `it->Next(e)`——B33 只修了 ToString 的一处，Contains/Remove/ContainsAll/AddAll/
+RemoveAll/RetainAll/FinishToArray×2 全裸。吞掉的是「walk 建立后集合被改」的 CME：改前
+实证一条**死循环**（`HasNext` 拒答不写 `hasNext` → 残值 true → Contains 无限循环，
+rc=124）与「短数组/不在 + NOERROR」的形状。修复：8 处循环全部改为**进循环前与每圈底部
+`FAIL_RETURN(it->HasNext(hasNext))`、`while (hasNext)`**，循环内裸 Next 补 FAIL_RETURN。
+判据（collections 目录 +3 例）：自造 `StubCollection194 : AbstractCollection` +
+`RefusingIterator194`（前两步真、之后答 CME 的 walk）——**确定性地**把拒答喂进生产循环，
+ToArray/Contains/RemoveAll 三问各答 CME。**变异如实记档**：摘掉 Contains 的守卫后判据
+反而全绿（原因待查——变异后的行为与死循环推理不符，留作下一批的题目）；改前对照里
+Contains 的 rc=124 死循环是实锤。**测试侧记档**：`AbstractCollection` 子类的测试桩要
+`COMO_INTERFACE_IMPL_2(Stub, como::util::AbstractCollection, ICollection, IIterable)`
+（基类是双面），`IID_IIterable` 在 `como::core`；`IIterator.cdl` 的 `HasNext` 注释写着
+「Always answers NOERROR」与 java 语义（comod 时 hasNext 抛）冲突，契约注释已改。
