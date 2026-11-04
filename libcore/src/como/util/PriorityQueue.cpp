@@ -230,18 +230,23 @@ ECode PriorityQueue::TakeOut(
     return NOERROR;
 }
 
-size_t PriorityQueue::WhereIs(
-    /* [in] */ IInterface* obj)
+ECode PriorityQueue::WhereIs(
+    /* [in] */ IInterface* obj,
+    /* [out] */ size_t& at)
 {
+    // What the element's own equals refuses comes out of here (B201): the
+    // place is answered with the refusal, never with a place made of it.
     Boolean same = false;
     for (size_t i = 0;  i < mHeap.size();  i++) {
         FAIL_RETURN(ElementEquals(obj, mHeap[i], same));
         if (same) {
-            return i;
+            at = i;
+            return NOERROR;
         }
     }
 
-    return mHeap.size();
+    at = mHeap.size();
+    return NOERROR;
 }
 
 ECode PriorityQueue::RemoveAt(
@@ -367,7 +372,9 @@ ECode PriorityQueue::Contains(
         return NOERROR;
     }
 
-    result = (WhereIs(obj) != mHeap.size());
+    size_t at = 0;
+    FAIL_RETURN(WhereIs(obj, at));
+    result = (at != mHeap.size());
 
     return NOERROR;
 }
@@ -384,7 +391,8 @@ ECode PriorityQueue::Remove(
         return NOERROR;
     }
 
-    size_t at = WhereIs(obj);
+    size_t at = 0;
+    FAIL_RETURN(WhereIs(obj, at));
     if (at == mHeap.size()) {
         return NOERROR;
     }

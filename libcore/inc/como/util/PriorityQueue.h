@@ -234,8 +234,9 @@ private:
      * Where in the heap an element that is equal to obj stands, or the size of
      * the heap when there is none.
      */
-    size_t WhereIs(
-        /* [in] */ IInterface* obj);
+    ECode WhereIs(
+        /* [in] */ IInterface* obj,
+        /* [out] */ size_t& at);
 
     /**
      * Takes the element standing at at out of the heap. What is handed back
