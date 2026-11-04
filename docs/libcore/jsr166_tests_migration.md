@@ -3057,3 +3057,11 @@ helper（吞码）、`CStringBuilder::Append(IInterface*)` 同样、`Append(ICha
 ICollection/IList 上；`IStringBuilder` 在 `como::core`（不是 como::util）；测试里造
 CStringBuilder 需全限定。release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3866 例零失败。
+**勘误（同日，B192 的桩）**：`StubCharset` 的 `NewDecoder`/`NewEncoder` 原答
+`E_UNSUPPORTED_OPERATION_EXCEPTION`——**违反 `ICharset.cdl` 的契约
+「Always answers NOERROR」**，测试桩自己成了坏样本。改为委托真 UTF-8
+（`CharsetFactory::ForName("UTF-8")` 的解码/编码器，答 NOERROR 且给出真物）。
+顺带把「有意留给子类」核对到源：Android 的 `java.nio.charset.Charset` 里
+`contains`/`newDecoder`/`newEncoder` 三个 abstract（790–807 行）、
+`canEncode()` 基类有体（822 行）、`name()`/`aliases()` 是 final——COMO 的
+`Charset` 基类镜像一致（`CanEncode` 默认 `true`），实现者只有 CharsetICU。

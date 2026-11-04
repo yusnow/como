@@ -2513,8 +2513,10 @@ public:
         return mAnswer;
     }
 
-    // The two the base class leaves to the charsets that stand on it: they
-    // are never asked of this one, so they answer the least they can say.
+    // The base leaves these three to the charsets that stand on it, the way
+    // java keeps contains/newDecoder/newEncoder abstract and gives canEncode
+    // a body. This one has no converter of its own, so the two asks go to a
+    // real charset - and per the contract they are answered, never refused.
     ECode Contains(
         /* [in] */ ICharset* cs,
         /* [out] */ Boolean& contains) override
@@ -2526,13 +2528,17 @@ public:
     ECode NewDecoder(
         /* [out] */ AutoPtr<ICharsetDecoder>& decoder) override
     {
-        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+        AutoPtr<ICharset> utf8;
+        FAIL_RETURN(CharsetFactory::ForName(String("UTF-8"), utf8));
+        return utf8->NewDecoder(decoder);
     }
 
     ECode NewEncoder(
         /* [out] */ AutoPtr<ICharsetEncoder>& encoder) override
     {
-        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+        AutoPtr<ICharset> utf8;
+        FAIL_RETURN(CharsetFactory::ForName(String("UTF-8"), utf8));
+        return utf8->NewEncoder(encoder);
     }
 
 private:
