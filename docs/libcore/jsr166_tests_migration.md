@@ -3033,3 +3033,13 @@ ThreadLocalRandom（静态类用法，已有 4 例专项）外全部进过长跑
 inc，补了一行 COPY**（测试要用 StringFactory 的静态入口）。变异两组红；
 release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped / 3865 例零失败；
 aubsan testCharsetCoder 43/43 零报告。饱和守卫无直接判据（需 GB 级输入），如实记档。
+**部署核对（本批后续）**：`libcore/inc` 下 556 个头与 `bin/target/<配置>/inc` 逐一比对，
+未部署的非协作类头 275 个里被测试实际引用的有 21 个（RealToString/System/ByteOrder/
+各 Buffer/BigInteger/FDBigInteger/DateFormat 族等）——它们编译得过，是因为 260 个测试
+目标里有 **36 个**的 `include_directories` 带着源码 `-I libcore/inc`，其余 224 个只看
+部署目录：**部署目录才是对外契约**，36 个是够得着内部头的例外。所以 `StringFactory.h`
+补部署是对的修法（与 StringUtils.h/Math.h/CoreUtils.h 同列），其余缺失头里该补的只有
+`Factory/Utils` 一族里真正对外的（核对后均已部署或属内部有意不部署：Native*、C* 协作类
+走 cdlc 生成路径、cca 的 InstanceFactory 与 IoUtils/MathUtils/LocaleUtils/MemUtils
+属内部）。**测试侧记档**：往测试里 include 一个源码头之前，先查它部署了没有——
+目标没有 `-I libcore/inc` 时编译错误是「No such file」，根因在部署清单不在 include。
