@@ -3004,3 +3004,17 @@ giver 完成握手（`Transfer` 已答成功），taker 拿回锁后**不查 `mi
 （matched 优先，java 同）。修复后 `sq_repro` 210 轮 0 丢。**如实记档**：丢失窗口
 ~0.02%/交付，套件用例（40 小轮）与 150 轮变异在统计上抓不住单次——判据是长跑对账
 （soak 改前 2/4 种子丢 1–3、修复后 5 种子全 0），套件里的用例守结构与常规路径。
+
+**2026-11-04（soak 第三批扩展：带戳/带标记的盒子与按期到点的队列；未抓到缺陷，判据经变异
+验证有效）**：`comoConcurrentSoak` 再补两类轮次，覆盖此前零长跑的最后一批并发类：
+`RoundOverTheStampedBoxes`（AtomicReferenceArray 的 CAS 循环加计数、各 cell 总和 == 各线程
+成功次数之和且 `GetLength` 守约；AtomicStampedReference 的 stamp 就是成功移动的次数、终值
+对账；AtomicMarkableReference 并发 CAS 后盒中必有物）与 `RoundOverTheDelays`（DelayQueue：
+IDelayed 元素带 1–41 ms 的到期时间，多生产者投、多消费者按 2 ms 轮询收，判据三笔——全部
+元素恰好交付一次、队列终时空、**没有一件在到期前被交出**）。**5 种子 × 10 分钟全绿、零
+ASan 报告**。判据有效性由变异验证：把 `SoakDelay::GetDelay` 改成恒答 0（元素即到即放行），
+3 分钟内 `handed before they were due 7620`、rc=1 —— 转红后恢复基线绿。**测试侧记档**：
+DelayQueue 的元素类是 `SyncObject + IDelayed` 双面，往 `IInterface` 的转换必须**显式指明
+哪一面**（`static_cast<IDelayed*>`，照 delayqueue 用例的写法），否则 `IInterface` 是歧义基；
+soak 此前没有 `NowNanos`，这一批补了。至此 `java.util.concurrent` 的实现类除
+ThreadLocalRandom（静态类用法，已有 4 例专项）外全部进过长跑。
