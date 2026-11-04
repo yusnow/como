@@ -3130,3 +3130,14 @@ hash += 0 且 NOERROR）。修法同族：进前/每圈底/收尾各 `FAIL_RETUR
 ——重新应用；**变异验证的恢复必须用 cp 备份，不能用 git checkout**（会连带回退未
 提交的修复）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3873 例零失败（+1 即本批判据）。
+
+**勘误与补全（同日，B197）**：上一条说「真类无法注入拒答 walk」——**论断错了**：
+`AbstractList::Equals` 的 `obj` 侧是接口参数，`GetListIterator` 是虚调用，**拒答 walk
+可以注入**（`StubList197 : AbstractList` 覆盖 `GetListIterator`/`GetIterator`），而且
+用的是 B194 留下的精化形态——**HasNext 拒而 Next 永有货**（`RefusingListIterator197`），
+使拒答只能从 HasNext 的守卫走。判据 +2（`WhatTheComparedWalkRefusesComesOutOfEquals`：
+真 ArrayList 比对拒答桩，改前 rc=1 答非 CME、改后 CME；`WhatItsOwnWalkRefusesComesOutOfItsHash`：
+GetHashCode 的拒答传播——该循环 B194 已修、改前即绿，判据价值为正常路径锁定）。
+testCollections 78 → 80 例。**对照方法记档**：改前对照要点名修复前的提交
+（`git show <修复前提交>^:<path>`），`git show HEAD:` 在提交之后取到的是修复版自身，
+比了等于没比。

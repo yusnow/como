@@ -36,6 +36,8 @@
 #include "como.util.IRandom.h"
 #include "como.util.CArrayList.h"
 #include <como/util/AbstractCollection.h>
+#include "como.util.IListIterator.h"
+#include <como/util/AbstractList.h>
 #include "como.util.CVector.h"
 #include "como.util.IVector.h"
 #include "como.util.IArrayList.h"
@@ -97,6 +99,7 @@ using como::util::IID_ISet;
 using como::util::IIterator;
 using como::util::IID_IIterator;
 using como::core::IID_IIterable;
+using como::util::IID_IListIterator;
 using como::util::IList;
 using como::util::CHashMap;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
@@ -3481,4 +3484,187 @@ TEST(CollectionTest, ListsOfDifferentMakesAgreeOnEqualsAndHash)
     ASSERT_EQ(NOERROR, IObject::Probe(fromArrayList.Get())->Equals(
             fromVector.Get(), same));
     EXPECT_FALSE(same) << "sizes differ";
+}
+
+//---- B197-2: what the compared walk refuses is what equals answers ---------
+//
+// B194 armed a walk on the collection being asked; here the refusal stands on
+// the other side - the list that equals is called with - and the walk is one
+// of the caller's own making, so the refusal can be built in and handed to
+// AbstractList::Equals exactly where it asks. Its HasNext refuses from the
+// third ask on, while its Next keeps answering: the refusal has to travel by
+// itself, not by way of a next that refuses too (the refinement B194 left
+// undone).
+
+namespace {
+
+/**
+ * A list walk that answers its first two asks and refuses from the third on,
+ * while its Next keeps answering whatever it is asked for.
+ */
+class RefusingListIterator197
+    : public SyncObject
+    , public IListIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        fprintf(stderr, "DEBUG: LI HasNext mAsked=%d\n", (int)mAsked);
+        if (mAsked >= 2) {
+            fprintf(stderr, "DEBUG: LI -> CME\n");
+            return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+        }
+        result = true;
+        mAsked++;
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        fprintf(stderr, "DEBUG: LI Next mGiven=%d\n", (int)mGiven);
+        // The elements answer the same ones the other list holds - 0, 1 -
+        // so that the comparison walks together, and the refusal of HasNext
+        // is the only thing that can part the two.
+        como::core::CInteger::New(mGiven, como::core::IID_IInteger,
+                (IInterface**)&object);
+        mGiven++;
+        return NOERROR;
+    }
+
+    ECode HasPrevious(
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Previous(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+
+    ECode GetNextIndex(
+        /* [out] */ Integer& index) override
+    {
+        index = mGiven;
+        return NOERROR;
+    }
+
+    ECode GetPreviousIndex(
+        /* [out] */ Integer& index) override
+    {
+        index = -1;
+        return NOERROR;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Set(
+        /* [in] */ IInterface* object) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Add(
+        /* [in] */ IInterface* object) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    Integer mAsked = 0;
+    Integer mGiven = 0;
+};
+
+COMO_INTERFACE_IMPL_1(RefusingListIterator197, SyncObject, IListIterator);
+
+/**
+ * A list whose walk refuses from the third ask on, while Next keeps
+ * answering: what AbstractList::Equals compares against is exactly this.
+ */
+class StubList197
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        // The plain walk of B194 - HasNext refuses from the third ask on,
+        // Next keeps answering - is what GetHashCode walks with.
+        AutoPtr<IIterator> walk = static_cast<IIterator*>(new RefusingIterator194());
+        it = walk;
+        return NOERROR;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        AutoPtr<RefusingListIterator197> walk = new RefusingListIterator197();
+        it = static_cast<IListIterator*>(walk.Get());
+        return NOERROR;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return GetListIterator(it);
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 2;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::CInteger::New(index, como::core::IID_IInteger,
+                (IInterface**)&element);
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubList197, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheComparedWalkRefusesComesOutOfEquals)
+{
+    AutoPtr<como::util::IArrayList> real;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&real));
+    for (Integer i = 0; i < 2; i++) {
+        ASSERT_EQ(NOERROR, real->Add(CoreUtils::Box(i)));
+    }
+
+    AutoPtr<StubList197> stub = new StubList197();
+    AutoPtr<IList> asList = static_cast<IList*>(stub);
+
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(real.Get())->Equals(asList.Get(), same));
+}
+
+TEST(CollectionTest, WhatItsOwnWalkRefusesComesOutOfItsHash)
+{
+    AutoPtr<StubList197> stub = new StubList197();
+    AutoPtr<IList> asList = static_cast<IList*>(stub);
+
+    Long hash = -1;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(asList.Get())->GetHashCode(hash));
 }
