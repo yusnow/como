@@ -21,6 +21,9 @@
 #include "como.util.ICollection.h"
 #include "como.util.IComparator.h"
 #include "como.util.IIterator.h"
+#include "como.core.IComparable.h"
+#include <como/core/SyncObject.h>
+#include <como/util/AbstractList.h>
 #include "como.util.IQueue.h"
 #include "libcore.h"
 #include "como/core/CoreUtils.h"
@@ -48,6 +51,10 @@ using como::util::IID_ICollection;
 using como::util::IID_IQueue;
 using como::util::IIterator;
 using como::util::IQueue;
+using como::core::IComparable;
+using como::util::IID_IList;
+using como::core::IID_IIterable;
+using como::core::IID_IComparable;
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 
@@ -558,4 +565,91 @@ TEST(PriorityQueueTest, TestWhatTheWalkKeptTillLastCanBeTakenOutToo)
     EXPECT_FALSE(more);
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, it->Remove());
     EXPECT_EQ((std::vector<Integer>{1, 2, 2, 3, 9, 10}), DrainAll(queue.Get()));
+}
+
+//---- B201: what the key's own equals refuses comes out of the ask ----------
+//
+// The place an element stands in is asked with the element's own equals: a
+// key whose equals refuses makes the whole ask refuse. The key here refuses
+// on purpose, and its compare is a standing order (so the queue itself can
+// hold it); only the equals is armed.
+
+namespace {
+
+class RefusingKey201
+    : public como::util::AbstractList
+    , public como::core::IComparable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    // Only the equals is armed: the compare is a standing order, so the
+    // queue itself can hold the key and keep it in order.
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode CompareTo(
+        /* [in] */ IInterface* other,
+        /* [out] */ Integer& result) override
+    {
+        result = -1;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_3(RefusingKey201, como::util::AbstractList, IList,
+        IIterable, IComparable);
+
+}  // namespace
+
+TEST(PriorityQueueTest, WhatTheKeysOwnEqualsRefusesComesOutOfContains)
+{
+    AutoPtr<IQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    AutoPtr<IInterface> in = static_cast<IInterface*>(static_cast<como::util::IList*>(new RefusingKey201()));
+    AutoPtr<IInterface> other = static_cast<IInterface*>(static_cast<como::util::IList*>(new RefusingKey201()));
+    Boolean changed = false;
+    ASSERT_EQ(NOERROR, queue->Offer(in.Get(), &changed));
+    ASSERT_TRUE(changed);
+
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            ICollection::Probe(queue.Get())->Contains(other.Get(), there));
 }

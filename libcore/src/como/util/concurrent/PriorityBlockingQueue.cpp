@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/concurrent/PriorityBlockingQueue.h"
+#include <como/util/ElementEquals.h>
 
 #include "como.core.IComparable.h"
 #include "como.util.ICollection.h"
@@ -249,16 +250,25 @@ ECode PriorityBlockingQueue::TakeOut(
     return NOERROR;
 }
 
-size_t PriorityBlockingQueue::WhereIs(
-    /* [in] */ IInterface* obj)
+ECode PriorityBlockingQueue::WhereIs(
+    /* [in] */ IInterface* obj,
+    /* [out] */ size_t& at)
 {
+    // java asks this with equals, not with the order: two elements the
+    // comparator cannot tell apart are still two elements, and remove takes
+    // the one that equals the one named (B201 - java probe: a comparator that
+    // calls "ab" and "cd" the same answers remove("cd") with false and keeps
+    // "ab"). What the element's own equals refuses comes out of here.
+    Boolean same = false;
     for (size_t i = 0; i < mHeap.size(); i++) {
-        Integer order = 0;
-        if (NOERROR == Compare(mHeap[i], obj, order) && (0 == order)) {
-            return i;
+        FAIL_RETURN(ElementEquals(obj, mHeap[i], same));
+        if (same) {
+            at = i;
+            return NOERROR;
         }
     }
-    return mHeap.size();
+    at = mHeap.size();
+    return NOERROR;
 }
 
 //---- IBlockingQueue ------------------------------------------------------
@@ -458,7 +468,8 @@ ECode PriorityBlockingQueue::Remove(
 
     std::lock_guard<std::mutex> guard(mMutex);
 
-    size_t at = WhereIs(obj);
+    size_t at = 0;
+    FAIL_RETURN(WhereIs(obj, at));
     if (at == mHeap.size()) {
         return NOERROR;
     }
@@ -486,7 +497,9 @@ ECode PriorityBlockingQueue::Contains(
     }
 
     std::lock_guard<std::mutex> guard(mMutex);
-    result = (WhereIs(obj) != mHeap.size());
+    size_t at = 0;
+    FAIL_RETURN(WhereIs(obj, at));
+    result = (at != mHeap.size());
     return NOERROR;
 }
 

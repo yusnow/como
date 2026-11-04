@@ -3187,3 +3187,21 @@ B199 点名的残留逐个对表：`PriorityBlockingQueue::WhereIs` 核对为**�
 **判据如实记档为无**：改前是未初始化读的 UB，无稳定可断言的改前形状。
 `HashMap/Hashtable/ConcurrentHashMap` 的 38 处内联 key 比较（逐处拆 if 嵌套）留下批。
 **文档侧记档**：known-issues 的 B199 行尾曾混入字面 `\n`（heredoc 笔误），本轮一并修复。
+
+**2026-11-04（WhereIs 的语义与传播两案齐修；B201，见 known-issues）**：B200 批遗留闭环。
+①`PriorityQueue::WhereIs` 的 B200 批中间版把 `FAIL_RETURN` 写进了返回 `size_t` 的函数
+（拒答时 ECode 被当索引、Contains 答「在」）——改 ECode 版（`WhereIs(obj, at)`，调用点
+同步）；②`PriorityBlockingQueue::WhereIs` 用 comparator 序判等——JVM 探针证实 java 的
+`PBQ.remove/contains` 是 **equals 语义**（comparator 认为 "ab"/"cd" 同序时
+`remove("cd")` 答 false 且 "ab" 保留）——改 equals 语义（ElementEquals 传播式）。
+判据 +2（pq 的拒答 key：`RefusingKey201`——**AbstractList 子类**、Equals 恒拒、
+CompareTo 稳定；pbq 的 `ARemoveAsksEqualsNotTheOrder`：comparator 同序而 equals 不同的
+元素 remove 不删）。**修复过程自纠记档**：中间版曾提交（`49ba9110`）且 ECode 版 cpp
+未保存，导致恢复时出现「头是 ECode 版、cpp 是中间版」的不匹配——**改签名类修复必须
+头/实现/调用点一次成套提交**。**测试侧记档**：`AbstractList` 子类桩可行而
+`SyncObject+IComparable` 双面桩在该 TU 编不过（原因未深究）；错误码符号不齐时 gcc 的
+报错定位会失真到 base-list（`libcore.h` 带着常量与前置声明，include 链不齐要警惕）。
+回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped / 3880 例零失败
+（实测，+2 即 pq/pbq 两条判据）。pbq 判据的桩换了两版：`SyncObject+
+IComparable` 双面桩两次编不过（原因未深究，见 known-issues B201），换
+`AbstractList` 子类桩成功——与 pq 的 `RefusingKey201` 同款。

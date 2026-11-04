@@ -188,8 +188,9 @@ private:
      * Where in the heap an element the order says is equal to obj stands, or
      * the size of the heap when there is none. The mutex is the caller's.
      */
-    size_t WhereIs(
-        /* [in] */ IInterface* obj);
+    ECode WhereIs(
+        /* [in] */ IInterface* obj,
+        /* [out] */ size_t& at);
 
 private:
     /**

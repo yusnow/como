@@ -31,6 +31,8 @@
 #include "como.core.IInteger.h"
 #include "como.util.CArrayList.h"
 #include "como.util.ICollection.h"
+#include <como/util/AbstractList.h>
+#include "como.core.IComparable.h"
 #include "como.util.IList.h"
 #include "como.util.IIterator.h"
 #include "como.util.IQueue.h"
@@ -53,6 +55,9 @@ using namespace como;
 using como::E_UNSUPPORTED_OPERATION_EXCEPTION;
 using como::core::CInteger;
 using como::core::E_CLASS_CAST_EXCEPTION;
+using como::core::IComparable;
+using como::core::IID_IComparable;
+using como::core::IID_IIterable;
 using como::core::E_INTERRUPTED_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::core::IID_IInteger;
@@ -1469,4 +1474,145 @@ ECode Main(Array<String>& args)
     testing::InitGoogleTest(args);
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
+}
+
+//---- B201: remove asks equals, not the order -------------------------------
+//
+// java's PriorityBlockingQueue.remove/contains ask the element's own equals,
+// not the order: with a comparator that calls "ab" and "cd" the same,
+// remove("cd") answers false and "ab" stays. WhereIs used to ask the order
+// instead, and took "ab" out.
+
+namespace {
+
+/** A text element whose order is its length, and whose equals is strict. */
+class SameLength201
+    : public como::util::AbstractList
+    , public IComparable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    SameLength201(
+        /* [in] */ const char* text)
+        : mValue(text) {}
+
+    ECode CompareTo(
+        /* [in] */ IInterface* other,
+        /* [out] */ Integer& result) override
+    {
+        SameLength201* that = (SameLength201*)IComparable::Probe(other);
+        if (nullptr == that) {
+            return E_CLASS_CAST_EXCEPTION;
+        }
+        Integer mine = mValue.GetLength();
+        Integer theirs = that->mValue.GetLength();
+        result = (mine < theirs) ? -1 : ((mine == theirs) ? 0 : 1);
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        SameLength201* that = (SameLength201*)IComparable::Probe(obj);
+        if (nullptr == that) {
+            result = false;
+            return NOERROR;
+        }
+        // String 的 == 不可靠（B189 批记过），比较走值 Equals。
+        result = mValue.Equals(that->mValue);
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = mValue.GetLength();
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& desc) override
+    {
+        desc = mValue;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+private:
+    String mValue;
+};
+
+COMO_INTERFACE_IMPL_3(SameLength201, como::util::AbstractList, IList,
+        IIterable, IComparable);
+
+static AutoPtr<IInterface> NewSameLength201(
+    /* [in] */ const char* text)
+{
+    return static_cast<IInterface*>(static_cast<IComparable*>(
+            new SameLength201(text)));
+}
+
+}  // namespace
+
+TEST(PriorityBlockingQueueTest, ARemoveAsksEqualsNotTheOrder)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    fprintf(stderr, "DEBUG: before put\n");
+    ASSERT_EQ(NOERROR, queue->Put(NewSameLength201("ab")));
+    fprintf(stderr, "DEBUG: put ok\n");
+
+    // The comparator holds "ab" and "cd" as the same order, but equals says
+    // they are different: remove("cd") takes nothing out.
+    Boolean changed = true;
+    fprintf(stderr, "DEBUG: before remove cd\n");
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue.Get())->Remove(NewSameLength201("cd"), &changed));
+    fprintf(stderr, "DEBUG: remove cd done, changed=%d\n", (int)changed);
+    EXPECT_FALSE(changed) << "equals, not the order, is what remove asks";
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(1, size) << "ab stays";
+
+    // And remove("ab") takes the one that equals the one named.
+    fprintf(stderr, "DEBUG: before remove ab\n");
+    EXPECT_EQ(NOERROR, ICollection::Probe(queue.Get())->Remove(NewSameLength201("ab"), &changed));
+    fprintf(stderr, "DEBUG: remove ab done, changed=%d\n", (int)changed);
+    EXPECT_TRUE(changed);
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(0, size);
 }
