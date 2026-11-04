@@ -17,6 +17,7 @@
 #include "como/core/CStringBuilder.h"
 #include "como/util/AbstractCollection.h"
 #include "como/util/AbstractMap.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/AbstractSet.h"
 #include "como.util.IIterator.h"
 #include "como.util.IMapEntry.h"
@@ -90,6 +91,7 @@ ECode AbstractMap::ContainsValue(
     /* [in] */ IInterface* value,
     /* [out] */ Boolean& result)
 {
+    Boolean same = false;
     AutoPtr<ISet> entries;
     FAIL_RETURN(EntrySetToWalk(this, entries));
 
@@ -121,7 +123,13 @@ ECode AbstractMap::ContainsValue(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> v;
-            if (IMapEntry::Probe(e)->GetValue(v), Object::Equals(value, v)) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetValue(v));
+            FAIL_RETURN(ElementEquals(value, v, same));
+            if (same) {
                 result = true;
                 return NOERROR;
             }
@@ -135,6 +143,7 @@ ECode AbstractMap::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
+    Boolean same = false;
     AutoPtr<ISet> entries;
     FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
@@ -164,7 +173,13 @@ ECode AbstractMap::ContainsKey(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetKey(k));
+            FAIL_RETURN(ElementEquals(key, k, same));
+            if (same) {
                 result = true;
                 return NOERROR;
             }
@@ -178,6 +193,7 @@ ECode AbstractMap::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
+    Boolean same = false;
     AutoPtr<ISet> entries;
     FAIL_RETURN(EntrySetToWalk(this, entries));
     AutoPtr<IIterator> it;
@@ -206,7 +222,13 @@ ECode AbstractMap::Get(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetKey(k));
+            FAIL_RETURN(ElementEquals(key, k, same));
+            if (same) {
                 return IMapEntry::Probe(e)->GetValue(value);
             }
         }
@@ -227,6 +249,7 @@ ECode AbstractMap::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
+    Boolean same = false;
     /**
      * The value that was there is answered back through prevValue only when
      * the caller asked for it: IMap::Remove declares it with a default of
@@ -266,7 +289,13 @@ ECode AbstractMap::Remove(
             AutoPtr<IInterface> e;
             it->Next(e);
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k), Object::Equals(key, k)) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetKey(k));
+            FAIL_RETURN(ElementEquals(key, k, same));
+            if (same) {
                 correctEntry = IMapEntry::Probe(e);
             }
         }
@@ -587,6 +616,7 @@ ECode AbstractMap::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
+    Boolean same = false;
     if (IInterface::Equals(obj, (IMap*)this)) {
         result = true;
         return NOERROR;
@@ -637,7 +667,9 @@ ECode AbstractMap::Equals(
             }
         } else {
             AutoPtr<IInterface> othValue;
-            if (m->Get(key, othValue), !Object::Equals(value, othValue)) {
+            FAIL_RETURN(m->Get(key, othValue));
+            FAIL_RETURN(ElementEquals(value, othValue, same));
+            if (!same) {
                 result = false;
                 return NOERROR;
             }
@@ -666,8 +698,10 @@ ECode AbstractMap::GetHashCode(
             break;
         }
         AutoPtr<IInterface> e;
-        it->Next(e);
-        hashCode += (unsigned int)(Integer)Object::GetHashCode(e);
+        FAIL_RETURN(it->Next(e));
+        Long entryHash = 0;
+        FAIL_RETURN(ElementHashCode(e, entryHash));
+        hashCode += (unsigned int)(Integer)entryHash;
     }
     hash = static_cast<Integer>(hashCode);
     return NOERROR;
@@ -788,7 +822,10 @@ ECode AbstractMap::SimpleEntry::Equals(
     AutoPtr<IInterface> key, value;
     e->GetKey(key);
     e->GetValue(value);
-    result = Object::Equals(mKey, key) && Object::Equals(mValue, value);
+    Boolean keySame = false, valueSame = false;
+    FAIL_RETURN(ElementEquals(mKey, key, keySame));
+    FAIL_RETURN(ElementEquals(mValue, value, valueSame));
+    result = keySame && valueSame;
     return NOERROR;
 }
 

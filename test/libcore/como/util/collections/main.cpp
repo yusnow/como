@@ -3754,3 +3754,84 @@ TEST(CollectionTest, WhatTheWrappedListRefusesComesThroughTheWrapper)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             IObject::Probe(wrapper.Get())->GetHashCode(hash));
 }
+
+//---- B199: what an element's own equals refuses comes out of the ask -------
+//
+// java's collections ask each element's own equals, and what it refuses
+// comes out of the ask - contains says so, hash says so. The runtime's
+// static helper takes the answer and drops the refusal, so every ask used
+// to come back "not the same" no matter what the element said. The element
+// here is a window over a list whose list was changed behind its back - the
+// B33 shape - and two windows over the same list refuse the same way, so
+// the asks below have a real, refusing element to work with.
+
+namespace {
+
+/**
+ * A list with two windows over the same list, both armed: each refuses the
+ * way a walk refuses when the list behind it was changed, and each is a
+ * real element that a collection can hold.
+ */
+class ArmedElementPair
+{
+public:
+    ArmedElementPair()
+    {
+        CArrayList::New(como::util::IID_IArrayList, (IInterface**)&mBase);
+        AutoPtr<IInterface> e = CoreUtils::Box(1);
+        mBase->Add(e);
+        mBase->SubList(0, 1, mFirst);
+        mBase->Add(e);
+        mBase->SubList(0, 1, mSecond);
+    }
+
+    AutoPtr<IInterface> First()
+    {
+        return static_cast<IInterface*>(mFirst.Get());
+    }
+
+    AutoPtr<IInterface> Second()
+    {
+        return static_cast<IInterface*>(mSecond.Get());
+    }
+
+private:
+    AutoPtr<como::util::IArrayList> mBase;
+    AutoPtr<como::util::IList> mFirst;
+    AutoPtr<como::util::IList> mSecond;
+};
+
+}  // namespace
+
+TEST(CollectionTest, WhatAnElementRefusesComesOutOfContains)
+{
+    ArmedElementPair pair;
+    // The holder is a window over a list that already holds the first armed
+    // window: the holder has no Contains of its own, so the ask goes the way
+    // of the AbstractCollection, and its walk is not armed - the refusal the
+    // ask meets is the element's own.
+    AutoPtr<como::util::IArrayList> base;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&base));
+    ASSERT_EQ(NOERROR, base->Add(pair.First()));
+    AutoPtr<como::util::IList> holder;
+    ASSERT_EQ(NOERROR, base->SubList(0, 1, holder));
+    ASSERT_TRUE(nullptr != holder.Get());
+
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            holder->Contains(pair.Second(), there));
+}
+
+TEST(CollectionTest, WhatAnElementRefusesComesOutOfItsHash)
+{
+    ArmedElementPair pair;
+    AutoPtr<como::util::IArrayList> holder;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&holder));
+    ASSERT_EQ(NOERROR, holder->Add(pair.First()));
+
+    Long hash = -1;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            IObject::Probe(holder.Get())->GetHashCode(hash));
+}

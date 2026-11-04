@@ -19,6 +19,7 @@
 #include "como/util/Arrays.h"
 #include "como.core.IStringBuilder.h"
 #include "como.util.IIterator.h"
+#include <como/util/ElementEquals.h>
 #include <comosp.h>
 #include <comolog.h>
 
@@ -86,11 +87,13 @@ ECode AbstractCollection::Contains(
         }
     } else {
         Boolean hasNext;
+        Boolean same = false;
         FAIL_RETURN(it->HasNext(hasNext));
         while (hasNext) {
             AutoPtr<IInterface> e;
             FAIL_RETURN(it->Next(e));
-            if (Object::Equals(obj, e)) {
+            FAIL_RETURN(ElementEquals(obj, e, same));
+            if (same) {
                 result = true;
                 return NOERROR;
             }
@@ -294,11 +297,13 @@ ECode AbstractCollection::Remove(
         }
     } else {
         Boolean hasNext;
+        Boolean same = false;
         FAIL_RETURN(it->HasNext(hasNext));
         while (hasNext) {
             AutoPtr<IInterface> e;
             FAIL_RETURN(it->Next(e));
-            if (Object::Equals(obj, e)) {
+            FAIL_RETURN(ElementEquals(obj, e, same));
+            if (same) {
                 FAIL_RETURN(it->Remove());
                 if (nullptr != changed)
                     *changed = true;

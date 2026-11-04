@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/AbstractSet.h"
+#include <como/util/ElementEquals.h>
 #include "como.util.ICollection.h"
 #include "como.util.IIterator.h"
 #include <comosp.h>
@@ -94,7 +95,9 @@ ECode AbstractSet::GetHashCode(
         AutoPtr<IInterface> obj;
         FAIL_RETURN(it->Next(obj));
         if (nullptr != obj) {
-            hashCode += (unsigned int)(Integer)Object::GetHashCode(obj);
+            Long elementHash = 0;
+            FAIL_RETURN(ElementHashCode(obj, elementHash));
+            hashCode += (unsigned int)(Integer)elementHash;
         }
     }
     hash = static_cast<Integer>(hashCode);

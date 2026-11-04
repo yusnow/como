@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/AbstractList.h"
+#include <como/util/ElementEquals.h>
 #include "como.util.IRandomAccess.h"
 #include <comosp.h>
 #include <comolog.h>
@@ -363,11 +364,13 @@ ECode AbstractList::Equals(
     Boolean hasNext1 = false, hasNext2 = false;
     FAIL_RETURN(e1->HasNext(hasNext1));
     FAIL_RETURN(e2->HasNext(hasNext2));
+    Boolean same = false;
     while (hasNext1 && hasNext2) {
         AutoPtr<IInterface> o1, o2;
         FAIL_RETURN(e1->Next(o1));
         FAIL_RETURN(e2->Next(o2));
-        if (!(nullptr == o1 ? nullptr == o2 : Object::Equals(o1, o2))) {
+        FAIL_RETURN(ElementEquals(o1, o2, same));
+        if (!same) {
             result = false;
             return NOERROR;
         }
@@ -398,7 +401,9 @@ ECode AbstractList::GetHashCode(
         }
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
-        hashCode = 31u * hashCode + (unsigned int)(Integer)(nullptr == e ? 0 : Object::GetHashCode(e));
+        Long elementHash = 0;
+        FAIL_RETURN(ElementHashCode(e, elementHash));
+        hashCode = 31u * hashCode + (unsigned int)(Integer)elementHash;
     }
     hash = static_cast<Integer>(hashCode);
     return NOERROR;
