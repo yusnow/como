@@ -3441,3 +3441,44 @@ TEST(CollectionTest, WhatTheWalkRefusesIsWhatRemoveAllAnswers)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             stubbed->RemoveAll(ICollection::Probe(named.Get()), &changed));
 }
+
+//---- B197: what lists of different makes owe each other -------------------
+//
+// java's List contract: two lists are equal when they hold the same elements
+// in the same order, whatever make they are; and a list's hash is the same
+// arithmetic over its elements for every make - one to start, thirty-one
+// times the hash so far plus the element's own, over and over.
+
+TEST(CollectionTest, ListsOfDifferentMakesAgreeOnEqualsAndHash)
+{
+    AutoPtr<como::util::IArrayList> fromArrayList;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&fromArrayList));
+    AutoPtr<como::util::IVector> fromVector;
+    ASSERT_EQ(NOERROR, como::util::CVector::New(como::util::IID_IVector,
+            (IInterface**)&fromVector));
+    for (Integer i = 0; i < 3; i++) {
+        AutoPtr<IInterface> e = CoreUtils::Box(i);
+        ASSERT_EQ(NOERROR, fromArrayList->Add(e));
+        ASSERT_EQ(NOERROR, fromVector->AddElement(e));
+    }
+
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(fromArrayList.Get())->Equals(
+            fromVector.Get(), same));
+    EXPECT_TRUE(same) << "an ArrayList equals a Vector holding the same";
+
+    Long hashOfArrayList = -1, hashOfVector = -1;
+    ASSERT_EQ(NOERROR, IObject::Probe(fromArrayList.Get())->GetHashCode(hashOfArrayList));
+    ASSERT_EQ(NOERROR, IObject::Probe(fromVector.Get())->GetHashCode(hashOfVector));
+    EXPECT_EQ(hashOfArrayList, hashOfVector) << "the same arithmetic for both";
+
+    // Spelled out: one to start; 31*1+0=31; 31*31+1=962; 31*962+2=29824.
+    EXPECT_EQ(29824L, hashOfVector);
+
+    // A list one longer is a different list.
+    ASSERT_EQ(NOERROR, fromVector->AddElement(CoreUtils::Box(3)));
+    ASSERT_EQ(NOERROR, IObject::Probe(fromArrayList.Get())->Equals(
+            fromVector.Get(), same));
+    EXPECT_FALSE(same) << "sizes differ";
+}

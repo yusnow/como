@@ -63,8 +63,13 @@ ECode AbstractSet::Equals(
         return NOERROR;
     }
     ICollection* c = ICollection::Probe(obj);
-    Integer othSize, thisSize;
-    if (c->GetSize(othSize), GetSize(thisSize), othSize != thisSize) {
+    // The counts are asked with their answers taken: a size that refuses
+    // says so, rather than leaving a name with nothing in it to be compared
+    // (B197).
+    Integer othSize = 0, thisSize = 0;
+    FAIL_RETURN(c->GetSize(othSize));
+    FAIL_RETURN(GetSize(thisSize));
+    if (othSize != thisSize) {
         result = false;
         return NOERROR;
     }
@@ -87,7 +92,7 @@ ECode AbstractSet::GetHashCode(
             break;
         }
         AutoPtr<IInterface> obj;
-        it->Next(obj);
+        FAIL_RETURN(it->Next(obj));
         if (nullptr != obj) {
             hashCode += (unsigned int)(Integer)Object::GetHashCode(obj);
         }

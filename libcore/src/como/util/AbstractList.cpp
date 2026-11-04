@@ -356,17 +356,27 @@ ECode AbstractList::Equals(
 
     FAIL_RETURN(IList::Probe(obj)->GetListIterator(e2));
 
-    Boolean hasNext1, hasNext2;
-    while (e1->HasNext(hasNext1), e2->HasNext(hasNext2), hasNext1 && hasNext2) {
+    // Each walk is asked before the comparison starts, at the foot of every
+    // pass, and once more when the passes stop agreeing - and what any ask
+    // refuses with is what the whole equals answers (B195 left the two-walk
+    // shape behind; B197 picks it up).
+    Boolean hasNext1 = false, hasNext2 = false;
+    FAIL_RETURN(e1->HasNext(hasNext1));
+    FAIL_RETURN(e2->HasNext(hasNext2));
+    while (hasNext1 && hasNext2) {
         AutoPtr<IInterface> o1, o2;
-        e1->Next(o1);
-        e2->Next(o2);
+        FAIL_RETURN(e1->Next(o1));
+        FAIL_RETURN(e2->Next(o2));
         if (!(nullptr == o1 ? nullptr == o2 : Object::Equals(o1, o2))) {
             result = false;
             return NOERROR;
         }
+        FAIL_RETURN(e1->HasNext(hasNext1));
+        FAIL_RETURN(e2->HasNext(hasNext2));
     }
-    result = (e1->HasNext(hasNext1), e2->HasNext(hasNext2), !(hasNext1 || hasNext2));
+    FAIL_RETURN(e1->HasNext(hasNext1));
+    FAIL_RETURN(e2->HasNext(hasNext2));
+    result = !(hasNext1 || hasNext2);
     return NOERROR;
 }
 
@@ -387,7 +397,7 @@ ECode AbstractList::GetHashCode(
             break;
         }
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
         hashCode = 31u * hashCode + (unsigned int)(Integer)(nullptr == e ? 0 : Object::GetHashCode(e));
     }
     hash = static_cast<Integer>(hashCode);
