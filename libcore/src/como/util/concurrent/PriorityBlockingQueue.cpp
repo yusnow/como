@@ -349,9 +349,14 @@ ECode PriorityBlockingQueue::DrainTo(
     if (nullptr == c) {
         return E_NULL_POINTER_EXCEPTION;
     }
-
     // Poured out in the order things come out of it, which is the whole of what
-    // java promises about draining one of these.
+    // java promises about draining one of these - and what java refuses is a
+    // queue poured into itself: what comes out goes back in, and the pouring
+    // never ends. Every other queue here says the same (B196).
+    if (c == (ICollection*)this) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     std::unique_lock<std::mutex> guard(mMutex);
     while (! mHeap.empty() && (*number < maxElements)) {
         AutoPtr<IInterface> head = mHeap[0];

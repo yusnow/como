@@ -575,6 +575,47 @@ TEST(PriorityBlockingQueueTest, SeveralThreadsAtOnceLoseNothingAndKeepTheOrder)
  * Pouring it into another collection is answered with what was in it, least
  * first, which is the whole of what java promises about draining one of these.
  */
+TEST(PriorityBlockingQueueTest, ADrainIntoItselfIsRefused)
+{
+    // java refuses a queue poured into itself: what comes out goes straight
+    // back in, and the pouring would never end. Every other queue here says
+    // the same; this one used to pour for as long as the asker could count.
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(3)));
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(1)));
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(2)));
+
+    Integer number = -1;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
+            queue->DrainTo(ICollection::Probe(queue.Get()), &number));
+
+    // Nothing was taken out: the refusal stands before any pouring.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+}
+
+TEST(PriorityBlockingQueueTest, ADrainThatPoursNothingSaysSo)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(3)));
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(1)));
+
+    AutoPtr<IList> into;
+    CArrayList::New(IID_IList, (IInterface**)&into);
+    ASSERT_TRUE(nullptr != into.Get());
+
+    // A drain with no room to pour into takes nothing and says so.
+    Integer number = -1;
+    EXPECT_EQ(NOERROR, queue->DrainTo(ICollection::Probe(into), 0, &number));
+    EXPECT_EQ(0, number);
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+}
+
 TEST(PriorityBlockingQueueTest, PouringItOutTakesWhatWasInItInOrder)
 {
     AutoPtr<IBlockingQueue> queue = NewQueue();
