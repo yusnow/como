@@ -1235,7 +1235,10 @@ TEST(CharsetEncoderTest, WhatTheSingleByteEncodersWriteForEveryChar)
             ASSERT_TRUE(in != nullptr);
             AutoPtr<IByteBuffer> out;
             ECode ec = encoder->Encode(in, out);
-            char expected[8];
+            // The buffer holds the widest an unsigned int renders in hex, so
+            // that a code point beyond what these charsets hold is spelled
+            // out in full (and so fails the comparison) instead of being cut.
+            char expected[16];
             snprintf(expected, sizeof(expected), "%02x", (unsigned int)i);
             if (NOERROR != ec || nullptr == out || HexOfBytes(out) != std::string(expected)) {
                 allAsTheCodePoint = false;
