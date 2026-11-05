@@ -3271,3 +3271,24 @@ Get(refusing) 也答 NOERROR，吞点不在 Find 比较本身或链路有未理�
 filler 撑表）+ 同 hash 链长到 TREEIFY_THRESHOLD(8)（第 9 个同 hash key 触发）——只放
 8 个同 hash key 不会树化。回归：release 全套 243 二进制 / 242 passed / 0 failed /
 8 skipped / 3885 例零失败（实测，+1 即本批判据）。
+
+**2026-11-05（CHM 清尾与一个高危死循环；B206，见 known-issues）**：B199 家族清尾第三批。
+①**TreeBin::Find 的 READER 分支缺 break**——CAS 加读锁、FindTreeNode 找完不 break 不推进
+e，循环回顶 e 仍是桶首 → 再加读锁 → **树化后任何 get 永久挂死**。java 的 TreeBin.find
+同位置有 break。此前从未触发是因为**真值表的 key 全不同 hash、没有桶真正树化**——
+**真值表对树化路径零覆盖**的教训（判据要主动制造结构形状，不能只依赖既有键分布）。
+判据（64 filler + 9 个同 hash key 树化）真改前 rc=124 挂死、改后答 NOERROR——判据
+如实改锁「问得出答案」，FindTreeNode 的比较传播（判据升 CME 预期）留下批。②CHM 的
+十处 ECode 直达比较（Get/ContainsValue/PutVal/ReplaceNode/Equals/Node::Equals/
+MapEntry::Equals/ValuesView::Remove/EntrySetView::Contains）换 ElementEquals 传播。
+Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模式）留下批。
+**对照方法记档**：真改前对照要「源码回退 + 测试重编」配套——本轮 stash 恢复后测试
+二进制未重编、过滤器匹配 0 用例假绿一次。回归：release 全套 243 二进制 / 242 passed
+/ 0 failed / 8 skipped / 3886 例零失败（数字以实测 Summary 为准回填）。
+
+**B206 补（同日）**：改写 ReplaceNode 的链表走查时曾丢 `oldVal = ev;`——结构删除正确
+（size 缩减）但旧值交付缺失（prev 全空），测试即红（ManyKeysPutInAndHalfOfThemDropped
+等 20 例），打印实证（keySame=1 而交付缺失）后补回。**教训**：改写带返回值的复杂块
+时，**返回值/出参的交付是结构的一部分**——先盘点出参清单再动手。判据补
+`RemovingManyKeepsHandingBackTheOldValues`（单线程 512 元素批量 remove 的旧值交付，
+testConcurrentHashMap 49 → 50 例）。

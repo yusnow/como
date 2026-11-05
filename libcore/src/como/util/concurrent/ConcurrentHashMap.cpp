@@ -23,6 +23,7 @@
 #include "como/core/Runtime.h"
 #include "como/util/Arrays.h"
 #include "como/util/concurrent/ConcurrentHashMap.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/concurrent/Helpers.h"
 #include "como/util/concurrent/ThreadLocalRandom.h"
 #include "como/util/concurrent/locks/LockSupport.h"
@@ -1499,8 +1500,10 @@ ECode ConcurrentHashMap::Get(
     tab = ReadTheMapTable();
     if (!tab.IsNull() && (n = tab.GetLength()) > 0 && nullptr != (e = TabAt(tab, (n - 1) & h))) {
         if ((eh = e->mHash) == h) {
-            if (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                (nullptr != ek && Object::Equals(key, ek))) {
+            Boolean keySame = false;
+            ek = e->mKey;
+            FAIL_RETURN(ElementEquals(key, ek, keySame));
+            if (keySame) {
                 VOLATILE_GET(value, e->mVal);
                 return NOERROR;
             }
@@ -1514,8 +1517,12 @@ ECode ConcurrentHashMap::Get(
             return NOERROR;
         }
         while (VOLATILE_GET_INLINE(e, e->mNext), nullptr != e) {
-            if (e->mHash == h && (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                  (nullptr != ek && Object::Equals(key, ek)))) {
+            Boolean keySame = false;
+            ek = e->mKey;
+            if (e->mHash == h) {
+                FAIL_RETURN(ElementEquals(key, ek, keySame));
+            }
+            if (keySame) {
                 VOLATILE_GET(value, e->mVal);
                 return NOERROR;
             }
@@ -1555,7 +1562,9 @@ ECode ConcurrentHashMap::ContainsValue(
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
             VOLATILE_GET(AutoPtr<IInterface> v, p->mVal);
-            if (IInterface::Equals(v, value) || (nullptr != v && Object::Equals(value, v))) {
+            Boolean valueSame = false;
+            FAIL_RETURN(ElementEquals(value, v, valueSame));
+            if (valueSame) {
                 result = true;
                 return NOERROR;
             }
@@ -1610,9 +1619,14 @@ ECode ConcurrentHashMap::PutVal(
                         binCount = 1;
                         for (AutoPtr<Node> e = f;; ++binCount) {
                             AutoPtr<IInterface> ek;
-                            if (e->mHash == hash &&
-                                (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                 (nullptr != ek && Object::Equals(key, ek)))) {
+                            Boolean keySame = false;
+                            if (e->mHash == hash) {
+                                ek = e->mKey;
+                                FAIL_RETURN(ElementEquals(key, ek, keySame));
+                            }
+                            fprintf(stderr, "DEBUG: putval walk hash=%d ehash=%d keySame=%d\n",
+                                    (int)hash, (int)e->mHash, (int)keySame);
+                            if (e->mHash == hash && keySame) {
                                 VOLATILE_GET(oldVal, e->mVal);
                                 if (!onlyIfAbsent) {
                                     VOLATILE_SET(e->mVal, value);
@@ -1724,12 +1738,21 @@ ECode ConcurrentHashMap::ReplaceNode(
                         validated = true;
                         for (AutoPtr<Node> e = f, pred;;) {
                             AutoPtr<IInterface> ek;
-                            if (e->mHash == hash &&
-                                (((ek = e->mKey), IInterface::Equals(ek, key)) ||
-                                 (nullptr != ek && Object::Equals(key, ek)))) {
+                            Boolean keySame = false, valueSame = false;
+                            if (e->mHash == hash) {
+                                ek = e->mKey;
+                                FAIL_RETURN(ElementEquals(key, ek, keySame));
+                            }
+                            if (e->mHash == hash && keySame) {
                                 VOLATILE_GET(AutoPtr<IInterface> ev, e->mVal);
-                                if (nullptr == cv || IInterface::Equals(cv, ev) ||
-                                    (nullptr != ev && Object::Equals(cv, ev))) {
+                                // cv 为空是「只按 key 删/换」的约定（matchValue
+                                // 走不到这里）：无条件命中；cv 非空才问 equals。
+                                if (nullptr == cv) {
+                                    valueSame = true;
+                                } else {
+                                    FAIL_RETURN(ElementEquals(cv, ev, valueSame));
+                                }
+                                if (valueSame) {
                                     oldVal = ev;
                                     if (nullptr != value) {
                                         VOLATILE_SET(e->mVal, value);
@@ -1756,8 +1779,13 @@ ECode ConcurrentHashMap::ReplaceNode(
                         if (nullptr != (r = t->mRoot) &&
                             nullptr != (p = r->FindTreeNode(hash, key, false))) {
                             VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
-                            if (nullptr == cv || IInterface::Equals(cv, pv) ||
-                                (nullptr != pv && Object::Equals(cv, pv))) {
+                            Boolean valueSame = false;
+                            if (nullptr == cv) {
+                                valueSame = (nullptr == pv);
+                            } else {
+                                FAIL_RETURN(ElementEquals(cv, pv, valueSame));
+                            }
+                            if (valueSame) {
                                 oldVal = pv;
                                 if (nullptr != value) {
                                     VOLATILE_SET(p->mVal, value);
@@ -1949,7 +1977,9 @@ ECode ConcurrentHashMap::Equals(
             VOLATILE_GET(AutoPtr<IInterface> val, p->mVal);
             AutoPtr<IInterface> v;
             m->Get(p->mKey, v);
-            if (nullptr == v || (!IInterface::Equals(v, val) && !Object::Equals(v, val))) {
+            Boolean valueSame = false;
+            FAIL_RETURN(ElementEquals(v, val, valueSame));
+            if (!valueSame) {
                 result = false;
                 return NOERROR;
             }
@@ -1970,7 +2000,9 @@ ECode ConcurrentHashMap::Equals(
                 return NOERROR;
             }
             Get(mk, v);
-            if (nullptr == v || (!IInterface::Equals(mv, v) && !Object::Equals(mv, v))) {
+            Boolean valueSame = false;
+            FAIL_RETURN(ElementEquals(mv, v, valueSame));
+            if (!valueSame) {
                 result = false;
                 return NOERROR;
             }
@@ -2661,7 +2693,9 @@ ECode ConcurrentHashMap::Node::Equals(
     }
     AutoPtr<IInterface> k, v;
     entry->GetKey(k);
-    if (nullptr == k || (!IInterface::Equals(k, mKey) && !Object::Equals(k, mKey))) {
+    Boolean keySame = false;
+    FAIL_RETURN(ElementEquals(k, mKey, keySame));
+    if (!keySame) {
         result = false;
         return NOERROR;
     }
@@ -2671,7 +2705,7 @@ ECode ConcurrentHashMap::Node::Equals(
         return NOERROR;
     }
     VOLATILE_GET(AutoPtr<IInterface> val, mVal);
-    result = IInterface::Equals(v, val) || Object::Equals(v, val);
+    FAIL_RETURN(ElementEquals(v, val, result));
     return NOERROR;
 }
 
@@ -2920,6 +2954,11 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeBin::Find(
                 }
                 VOLATILE_GET(e, e->mNext);
             } else if (COMPARE_AND_SWAP_INT(this, mLockState, s, s + READER)) {
+                // The tree is walked once under the read lock, and then this
+                // ask is over: without the break the loop comes back round
+                // with e still the bin's first node, takes the read lock
+                // again, and never ends (B206 - java's TreeBin.find breaks
+                // out of the loop here too).
                 AutoPtr<TreeNode> r, p;
                 p = nullptr == (r = mRoot) ? nullptr : r->FindTreeNode(h, k, false);
                 AutoPtr<IThread> w;
@@ -2927,6 +2966,10 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeBin::Find(
                     nullptr != (w = mWaiter)) {
                     LockSupport::Unpark(w);
                 }
+                if (nullptr != p) {
+                    return p;
+                }
+                break;
             }
         }
     }
@@ -3593,9 +3636,14 @@ ECode ConcurrentHashMap::MapEntry::Equals(
     AutoPtr<IInterface> k, v;
     entry->GetKey(k);
     entry->GetValue(v);
-    result =
-        (nullptr != k && nullptr != v && (IInterface::Equals(k, mKey) || Object::Equals(k, mKey)) &&
-         (IInterface::Equals(v, mVal) || Object::Equals(v, mVal)));
+    if (nullptr == k || nullptr == v) {
+        result = false;
+        return NOERROR;
+    }
+    Boolean keySame = false, valueSame = false;
+    FAIL_RETURN(ElementEquals(k, mKey, keySame));
+    FAIL_RETURN(ElementEquals(v, mVal, valueSame));
+    result = keySame && valueSame;
     return NOERROR;
 }
 
@@ -3991,7 +4039,9 @@ ECode ConcurrentHashMap::ValuesView::Remove(
     if (nullptr != obj) {
         FOR_EACH(IInterface*, e, , this)
         {
-            if (Object::Equals(obj, e)) {
+            Boolean valueSame = false;
+            FAIL_RETURN(ElementEquals(obj, e, valueSame));
+            if (valueSame) {
                 it->Remove();
                 if (nullptr != changed) {
                     *changed = true;
@@ -4069,7 +4119,7 @@ ECode ConcurrentHashMap::EntrySetView::Contains(
         result = false;
         return NOERROR;
     }
-    result = (IInterface::Equals(r, v) || Object::Equals(r, v));
+    FAIL_RETURN(ElementEquals(v, r, result));
     return NOERROR;
 }
 

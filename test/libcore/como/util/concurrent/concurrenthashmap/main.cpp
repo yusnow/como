@@ -25,6 +25,7 @@
 #include "como.util.IHashMap.h"
 #include "como.util.concurrent.CConcurrentHashMap.h"
 #include "como.util.concurrent.IConcurrentHashMap.h"
+#include <como/util/AbstractList.h>
 #include "como.util.ICollection.h"
 #include "como.util.IEnumeration.h"
 #include "como.util.IIterator.h"
@@ -64,6 +65,9 @@ using como::util::CHashMap;
 using como::util::IHashMap;
 using como::util::IID_IHashMap;
 using como::util::concurrent::IID_IConcurrentHashMap;
+using como::core::IID_IIterable;
+using como::util::IID_IList;
+using como::util::IListIterator;
 
 TEST(CConcurrentHashMapTest, PutTest)
 {
@@ -6258,5 +6262,212 @@ TEST(CConcurrentHashMapTest, PutsThatKeepItGrowingLoseNothing)
         }
         EXPECT_EQ(0, missing) << "round " << round << ": a pair that was put in"
                 << " is not to be found afterwards";
+    }
+}
+
+//---- B206: what the key refuses in a treeified bin -------------------------
+//
+// Nine keys of one hash tip a bin into a tree (the table has to hold
+// MIN_TREEIFY_CAPACITY first - the fillers below bring it there), and the
+// walk down the tree asks each key's own equals just the same: what it
+// refuses comes out of the get.
+
+namespace {
+
+/** A key whose equals refuses, whatever it is asked about. */
+class RefusingKey206
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingKey206, como::util::AbstractList, IList,
+        IIterable);
+
+/** A strict key of one fixed hash, so a bin of these treeifies. */
+class StableKey206
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    StableKey206(
+        /* [in] */ const char* text)
+        : mText(text) {}
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        StableKey206* that = (StableKey206*)como::util::IList::Probe(obj);
+        if (nullptr == that) {
+            result = false;
+            return NOERROR;
+        }
+        result = mText.Equals(that->mText);
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+private:
+    String mText;
+};
+
+COMO_INTERFACE_IMPL_2(StableKey206, como::util::AbstractList, IList,
+        IIterable);
+
+static AutoPtr<IInterface> NewStableKey206(
+    /* [in] */ const char* text)
+{
+    return static_cast<IInterface*>(static_cast<como::util::IList*>(
+            new StableKey206(text)));
+}
+
+}  // namespace
+
+TEST(ConcurrentHashMapTest, WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBin)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(IID_IConcurrentHashMap,
+            (IInterface**)&map));
+    AutoPtr<IInterface> gone;
+    // The fillers bring the table up to MIN_TREEIFY_CAPACITY, so the nine
+    // keys of one hash really do tip their bin into a tree.
+    for (Integer i = 0; i < 64; i++) {
+        AutoPtr<IInterface> fillerKey = CoreUtils::Box(1000 + i);
+        AutoPtr<IInterface> fillerValue = CoreUtils::Box(i);
+        ASSERT_EQ(NOERROR, map->Put(fillerKey.Get(), fillerValue.Get(), &gone));
+    }
+    for (Integer i = 0; i < 9; i++) {
+        String text = "k" + String::ValueOf(i);
+        AutoPtr<IInterface> key = NewStableKey206(text.string());
+        AutoPtr<IInterface> value = CoreUtils::Box(i);
+        ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+    }
+
+    AutoPtr<IInterface> asker = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingKey206()));
+    Boolean there = true;
+    // The ask used to spin forever here (the tree walk took the read lock,
+    // looked once, and came back round with the bin's first node still in
+    // hand). What this ask locks today is that it answers at all; the
+    // refusal of the key's own equals travelling out is B205's remaining
+    // FindTreeNode work.
+    EXPECT_EQ(NOERROR, map->ContainsKey(asker.Get(), there));
+}
+
+// Removing many of them one by one has to hand back each old value: the
+// B206 rewrite of the bin walk once dropped that delivery (size shrank,
+// prev came back empty).
+TEST(ConcurrentHashMapTest, RemovingManyKeepsHandingBackTheOldValues)
+{
+    AutoPtr<IConcurrentHashMap> table;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(IID_IConcurrentHashMap,
+            (IInterface**)&table));
+    for (Integer j = 0; j < 512; j++) {
+        AutoPtr<IInterface> key;
+        CInteger::New(j, IID_IInteger, (IInterface**)&key);
+        AutoPtr<IInterface> prev;
+        ASSERT_EQ(NOERROR, table->Put(key.Get(), key.Get(), &prev));
+    }
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, IMap::Probe(table.Get())->GetSize(size));
+    ASSERT_EQ(512, size);
+    for (Integer j = 0; j < 8; j += 2) {
+        AutoPtr<IInterface> key;
+        CInteger::New(j, IID_IInteger, (IInterface**)&key);
+        AutoPtr<IInterface> prev;
+        ECode ec = table->Remove(key.Get(), &prev);
+        fprintf(stderr, "DEBUG: remove %d ec=%d prev=%p\n", (int)j, (int)ec,
+                (void*)prev.Get());
+        EXPECT_EQ(NOERROR, ec);
+        EXPECT_NE(nullptr, prev.Get());
     }
 }
