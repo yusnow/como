@@ -130,7 +130,8 @@ private:
         AutoPtr<ICollection> mC;
     };
 
-    class UnmodifiableSet
+
+    public:    class UnmodifiableSet
         : public UnmodifiableCollection
         , public ISet
     {
@@ -193,6 +194,220 @@ private:
         ECode ToArray(
             /* [in] */ const InterfaceID& iid,
             /* [out, callee] */ Array<IInterface*>** objs) override;
+    };
+
+    /**
+     * The entry as it is handed out of an unmodifiable map's entry set: every
+     * query goes to the entry behind it, and SetValue refuses (java wraps
+     * these so that a value cannot be changed through the view).
+     */
+    class UnmodifiableEntry
+        : public SyncObject
+        , public IMapEntry
+    {
+    public:
+        UnmodifiableEntry(
+            /* [in] */ IMapEntry* entry)
+            : mEntry(entry) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode GetKey(
+            /* [out] */ AutoPtr<IInterface>& key) override;
+
+        ECode GetValue(
+            /* [out] */ AutoPtr<IInterface>& value) override;
+
+        ECode SetValue(
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+    private:
+        AutoPtr<IMapEntry> mEntry;
+    };
+
+    /**
+     * The iterator over an unmodifiable map's entry set: Next hands out
+     * wrapped entries and Remove refuses.
+     */
+
+    class UnmodifiableEntryIterator
+        : public SyncObject
+        , public IIterator
+    {
+    public:
+        UnmodifiableEntryIterator(
+            /* [in] */ IIterator* it)
+            : mIt(it) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode HasNext(
+            /* [out] */ Boolean& result) override;
+
+        ECode Next(
+            /* [out] */ AutoPtr<IInterface>& object) override;
+
+        ECode Remove() override;
+
+    private:
+        AutoPtr<IIterator> mIt;
+    };
+
+    /**
+     * The entry set of an unmodifiable map: every query goes to the set
+     * behind it, the iterator hands out wrapped entries, and everything that
+     * would change the map refuses (java's UnmodifiableEntrySet).
+     */
+
+    public:    class UnmodifiableEntrySet
+        : public SyncObject
+        , public ISet
+    {
+    public:
+        UnmodifiableEntrySet(
+            /* [in] */ ISet* set)
+            : mSet(set) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode GetIterator(
+            /* [out] */ AutoPtr<IIterator>& it) override;
+
+        ECode Add(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* modified = nullptr) override;
+
+        ECode AddAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode Clear() override;
+
+        ECode Contains(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean& result) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& result) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean* contained = nullptr) override;
+
+        ECode RemoveAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode RetainAll(
+            /* [in] */ ICollection* c,
+            /* [out] */ Boolean* changed = nullptr) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode ToArray(
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+        ECode ToArray(
+            /* [in] */ const InterfaceID& iid,
+            /* [out, callee] */ Array<IInterface*>** objs) override;
+
+    private:
+        AutoPtr<ISet> mSet;
+    };
+
+    /**
+     * The map as java's unmodifiableMap hands it out: every query goes to
+     * the map behind it, Equals/GetHashCode/ToString delegate as well (java
+     * overrides those on UnmodifiableMap), and everything that would change
+     * the map refuses.
+     */
+
+    public:    class UnmodifiableMap
+        : public SyncObject
+        , public IMap
+    {
+    public:
+        UnmodifiableMap(
+            /* [in] */ IMap* map)
+            : mMap(map) {}
+
+        COMO_INTERFACE_DECL();
+
+        ECode Clear() override;
+
+        ECode ContainsKey(
+            /* [in] */ IInterface* key,
+            /* [out] */ Boolean& result) override;
+
+        ECode ContainsValue(
+            /* [in] */ IInterface* value,
+            /* [out] */ Boolean& result) override;
+
+        ECode Equals(
+            /* [in] */ IInterface* obj,
+            /* [out] */ Boolean& result) override;
+
+        ECode Get(
+            /* [in] */ IInterface* key,
+            /* [out] */ AutoPtr<IInterface>& value) override;
+
+        ECode GetEntrySet(
+            /* [out] */ AutoPtr<ISet>& entries) override;
+
+        ECode GetHashCode(
+            /* [out] */ Long& hash) override;
+
+        ECode GetKeySet(
+            /* [out] */ AutoPtr<ISet>& keys) override;
+
+        ECode GetSize(
+            /* [out] */ Integer& size) override;
+
+        ECode GetValues(
+            /* [out] */ AutoPtr<ICollection>& values) override;
+
+        ECode IsEmpty(
+            /* [out] */ Boolean& result) override;
+
+        ECode Put(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode PutAll(
+            /* [in] */ IMap* m) override;
+
+        ECode PutIfAbsent(
+            /* [in] */ IInterface* key,
+            /* [in] */ IInterface* value,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+        ECode Remove(
+            /* [in] */ IInterface* key,
+            /* [out] */ IInterface** prevValue = nullptr) override;
+
+    private:
+        AutoPtr<IMap> mMap;
     };
 
     class UnmodifiableList
@@ -1962,6 +2177,9 @@ public:
 
     static AutoPtr<ISortedMap> CreateUnmodifiableSortedMap(
         /* [in] */ ISortedMap* m);
+
+    static AutoPtr<IMap> CreateUnmodifiableMap(
+        /* [in] */ IMap* m);
 
     static AutoPtr<ICollection> CreateSynchronizedCollection(
         /* [in] */ ICollection* c,

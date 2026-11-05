@@ -798,6 +798,330 @@ AutoPtr<ISortedMap> Collections::CreateUnmodifiableSortedMap(
     return new UnmodifiableSortedMap(m);
 }
 
+//----------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_1(Collections::UnmodifiableEntry, SyncObject, IMapEntry);
+
+ECode Collections::UnmodifiableEntry::GetKey(
+    /* [out] */ AutoPtr<IInterface>& key)
+{
+    return mEntry->GetKey(key);
+}
+
+ECode Collections::UnmodifiableEntry::GetValue(
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    return mEntry->GetValue(value);
+}
+
+ECode Collections::UnmodifiableEntry::SetValue(
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    if (nullptr != prevValue) {
+        *prevValue = nullptr;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntry::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    result = (IObject::Probe(obj) == (IObject*)this);
+    if (result) {
+        return NOERROR;
+    }
+    return mEntry->Equals(obj, result);
+}
+
+ECode Collections::UnmodifiableEntry::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mEntry->GetHashCode(hash);
+}
+
+//----------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_1(Collections::UnmodifiableEntryIterator, SyncObject, IIterator);
+
+ECode Collections::UnmodifiableEntryIterator::HasNext(
+    /* [out] */ Boolean& result)
+{
+    return mIt->HasNext(result);
+}
+
+ECode Collections::UnmodifiableEntryIterator::Next(
+    /* [out] */ AutoPtr<IInterface>& object)
+{
+    FAIL_RETURN(mIt->Next(object));
+    AutoPtr<IMapEntry> entry = IMapEntry::Probe(object.Get());
+    if (nullptr == entry.Get()) {
+        return como::core::E_CLASS_CAST_EXCEPTION;
+    }
+    object = static_cast<IMapEntry*>(new UnmodifiableEntry(entry));
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableEntryIterator::Remove()
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+//----------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_1(Collections::UnmodifiableEntrySet, SyncObject, ISet);
+
+ECode Collections::UnmodifiableEntrySet::GetIterator(
+    /* [out] */ AutoPtr<IIterator>& it)
+{
+    AutoPtr<IIterator> inner;
+    FAIL_RETURN(mSet->GetIterator(inner));
+    it = static_cast<IIterator*>(new UnmodifiableEntryIterator(inner));
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableEntrySet::Add(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* modified)
+{
+    if (nullptr != modified) {
+        *modified = false;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::AddAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::Clear()
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::Contains(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    return mSet->Contains(obj, result);
+}
+
+ECode Collections::UnmodifiableEntrySet::ContainsAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean& result)
+{
+    return mSet->ContainsAll(c, result);
+}
+
+ECode Collections::UnmodifiableEntrySet::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    result = (IObject::Probe(obj) == (IObject*)this);
+    if (result) {
+        return NOERROR;
+    }
+    return mSet->Equals(obj, result);
+}
+
+ECode Collections::UnmodifiableEntrySet::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mSet->GetHashCode(hash);
+}
+
+ECode Collections::UnmodifiableEntrySet::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    return mSet->IsEmpty(result);
+}
+
+ECode Collections::UnmodifiableEntrySet::Remove(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean* contained)
+{
+    if (nullptr != contained) {
+        *contained = false;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::RemoveAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::RetainAll(
+    /* [in] */ ICollection* c,
+    /* [out] */ Boolean* changed)
+{
+    if (nullptr != changed) {
+        *changed = false;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableEntrySet::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mSet->GetSize(size);
+}
+
+ECode Collections::UnmodifiableEntrySet::ToArray(
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mSet->ToArray(objs);
+}
+
+ECode Collections::UnmodifiableEntrySet::ToArray(
+    /* [in] */ const InterfaceID& iid,
+    /* [out, callee] */ Array<IInterface*>** objs)
+{
+    return mSet->ToArray(iid, objs);
+}
+
+//----------------------------------------------------------------
+
+COMO_INTERFACE_IMPL_1(Collections::UnmodifiableMap, SyncObject, IMap);
+
+ECode Collections::UnmodifiableMap::Clear()
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableMap::ContainsKey(
+    /* [in] */ IInterface* key,
+    /* [out] */ Boolean& result)
+{
+    return mMap->ContainsKey(key, result);
+}
+
+ECode Collections::UnmodifiableMap::ContainsValue(
+    /* [in] */ IInterface* value,
+    /* [out] */ Boolean& result)
+{
+    return mMap->ContainsValue(value, result);
+}
+
+ECode Collections::UnmodifiableMap::Equals(
+    /* [in] */ IInterface* obj,
+    /* [out] */ Boolean& result)
+{
+    result = (IObject::Probe(obj) == (IObject*)this);
+    if (result) {
+        return NOERROR;
+    }
+    return mMap->Equals(obj, result);
+}
+
+ECode Collections::UnmodifiableMap::Get(
+    /* [in] */ IInterface* key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    return mMap->Get(key, value);
+}
+
+ECode Collections::UnmodifiableMap::GetEntrySet(
+    /* [out] */ AutoPtr<ISet>& entries)
+{
+    AutoPtr<ISet> set;
+    FAIL_RETURN(mMap->GetEntrySet(set));
+    entries = static_cast<ISet*>(new UnmodifiableEntrySet(set));
+    return NOERROR;
+}
+
+ECode Collections::UnmodifiableMap::GetHashCode(
+    /* [out] */ Long& hash)
+{
+    return mMap->GetHashCode(hash);
+}
+
+ECode Collections::UnmodifiableMap::GetKeySet(
+    /* [out] */ AutoPtr<ISet>& keys)
+{
+    return mMap->GetKeySet(keys);
+}
+
+ECode Collections::UnmodifiableMap::GetSize(
+    /* [out] */ Integer& size)
+{
+    return mMap->GetSize(size);
+}
+
+ECode Collections::UnmodifiableMap::GetValues(
+    /* [out] */ AutoPtr<ICollection>& values)
+{
+    return mMap->GetValues(values);
+}
+
+ECode Collections::UnmodifiableMap::IsEmpty(
+    /* [out] */ Boolean& result)
+{
+    return mMap->IsEmpty(result);
+}
+
+ECode Collections::UnmodifiableMap::Put(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    if (nullptr != prevValue) {
+        *prevValue = nullptr;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableMap::PutAll(
+    /* [in] */ IMap* m)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableMap::PutIfAbsent(
+    /* [in] */ IInterface* key,
+    /* [in] */ IInterface* value,
+    /* [out] */ IInterface** prevValue)
+{
+    if (nullptr != prevValue) {
+        *prevValue = nullptr;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+ECode Collections::UnmodifiableMap::Remove(
+    /* [in] */ IInterface* key,
+    /* [out] */ IInterface** prevValue)
+{
+    if (nullptr != prevValue) {
+        *prevValue = nullptr;
+    }
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+}
+
+AutoPtr<IMap> Collections::CreateUnmodifiableMap(
+    /* [in] */ IMap* m)
+{
+    // A map that is not there is not one to wrap: what is wrapped is asked
+    // about, and asking nothing is not answered.
+    if (nullptr == m) {
+        return nullptr;
+    }
+
+    return static_cast<IMap*>(new UnmodifiableMap(m));
+}
+
 AutoPtr<ICollection> Collections::CreateSynchronizedCollection(
     /* [in] */ ICollection* c,
     /* [in] */ ISynchronize* mutex)
@@ -2356,6 +2680,7 @@ AutoPtr<IMap> Collections::CreateSingletonMap(
     if (FAILED(map->Put(key, value))) {
         return nullptr;
     }
+    return CreateUnmodifiableMap(map);
     return map;
 }
 

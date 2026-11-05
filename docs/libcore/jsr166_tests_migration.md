@@ -3315,3 +3315,14 @@ hashCode=97 即身后集合的）。COMO 的 UnmodifiableCollection 却委托 mC
 **记档**：CreateUnmodifiableMap 未实现（代码注释自认，调用方拿到普通 map）——未实现
 API。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3888 例零失败（实测，+1 即本批判据）。
+
+**2026-11-05（CreateUnmodifiableMap 落地；B209，见 known-issues）**：B208 批记档的未实现
+API 落地——`UnmodifiableMap`（查询/相等三件套委托、修改全拒绝）+ `UnmodifiableEntrySet`
+（迭代器交出包装 entry：`SetValue` 拒绝；set 的增删拒绝）+ `UnmodifiableEntry` +
+`UnmodifiableEntryIterator` + `CreateUnmodifiableMap` 工厂；`CreateSingletonMap` 改走
+工厂（java 的 singletonMap 本就不可变；两处调用方核实全只读）。判据 +2（查询委托/修改
+拒绝/entry 包装/迭代器 Remove）。**记档**：包装类的出参形式要照接口生成头写
+（`AutoPtr<IInterface>&`，不是 `IInterface**`）——两次编译错都是写错形式；嵌套类的
+访问段（public:）要显式，Collections 类中段的 private 段会吞掉后面声明的类。
+回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3890 例零失败（实测，+2 即本批两判据）。

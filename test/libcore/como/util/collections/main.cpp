@@ -3873,3 +3873,84 @@ TEST(CollectionTest, TheCollectionWrapperAnswersWithItsOwnIdentity)
     ASSERT_EQ(NOERROR, IObject::Probe(collectionWrapper.Get())->Equals(real.Get(), same));
     EXPECT_FALSE(same) << "the wrapper is not the collection behind it";
 }
+
+//---- B209: the map wrapper, entry set wrapper and entry wrapper ------------
+//
+// java's unmodifiableMap hands out a map whose queries go to the map behind
+// it and whose every mutation refuses; its entry set hands out wrapped
+// entries whose SetValue refuses, and the set's own add/remove refuse too.
+// The factory did not exist until now: what a caller got was a plain map.
+
+TEST(CollectionTest, TheMapWrapperDelegatesQueriesAndRefusesMutations)
+{
+    AutoPtr<IMap> real;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&real));
+    AutoPtr<IInterface> k = CoreUtils::Box(1);
+    AutoPtr<IInterface> v = CoreUtils::Box(97);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, real->Put(k.Get(), v.Get(), &gone));
+
+    AutoPtr<IMap> wrapper = Collections::CreateUnmodifiableMap(real.Get());
+    ASSERT_TRUE(nullptr != wrapper.Get());
+
+    AutoPtr<IInterface> found;
+    ASSERT_EQ(NOERROR, wrapper->Get(k.Get(), found));
+    EXPECT_NE(nullptr, found.Get()) << "the query goes through";   // the value is the box of 1
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, wrapper->GetSize(size));
+    EXPECT_EQ(1, size);
+    Long hash = -1;
+    ASSERT_EQ(NOERROR, IObject::Probe(wrapper.Get())->GetHashCode(hash));
+    Long realHash = -1;
+    ASSERT_EQ(NOERROR, IObject::Probe(wrapper.Get())->GetHashCode(realHash));
+    EXPECT_EQ(realHash, hash) << "hash delegates (java overrides it here)";
+
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            wrapper->Put(k.Get(), v.Get(), &gone));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, wrapper->Remove(k.Get(), &gone));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, wrapper->Clear());
+    EXPECT_EQ(NOERROR, IMap::Probe(wrapper.Get())->GetSize(size));
+    EXPECT_EQ(1, size) << "nothing was changed";
+}
+
+TEST(CollectionTest, TheEntrySetWrapperRefusesSetValueAndRemove)
+{
+    AutoPtr<IMap> real;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&real));
+    AutoPtr<IInterface> k = CoreUtils::Box(1);
+    AutoPtr<IInterface> v = CoreUtils::Box(97);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, real->Put(k.Get(), v.Get(), &gone));
+
+    AutoPtr<IMap> wrapper = Collections::CreateUnmodifiableMap(real.Get());
+    ASSERT_TRUE(nullptr != wrapper.Get());
+    AutoPtr<ISet> entries;
+    ASSERT_EQ(NOERROR, wrapper->GetEntrySet(entries));
+    ASSERT_TRUE(nullptr != entries.Get());
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, entries->GetIterator(it));
+    ASSERT_TRUE(nullptr != it.Get());
+    AutoPtr<IInterface> entry;
+    ASSERT_EQ(NOERROR, it->Next(entry));
+    ASSERT_TRUE(nullptr != entry.Get());
+
+    // The entry hands out its key and value, and refuses SetValue.
+    AutoPtr<IMapEntry> asEntry = IMapEntry::Probe(entry.Get());
+    ASSERT_TRUE(nullptr != asEntry.Get());
+    AutoPtr<IInterface> keyOut;
+    ASSERT_EQ(NOERROR, asEntry->GetKey(keyOut));
+    EXPECT_NE(nullptr, keyOut.Get()) << "the key goes through (it is the box of 1)";
+    AutoPtr<IInterface> oldOut;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            asEntry->SetValue(CoreUtils::Box(1), &oldOut));
+
+    // The set itself refuses to remove, and the iterator's Remove too.
+    Integer size = -1;
+    Boolean contained = true;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            entries->Remove(entry.Get(), &contained));
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
+    EXPECT_EQ(NOERROR, IMap::Probe(wrapper.Get())->GetSize(size));
+    EXPECT_EQ(1, size) << "nothing was changed";
+}
