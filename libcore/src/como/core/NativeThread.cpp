@@ -798,10 +798,14 @@ String NativeThread::GetThreadName()
      * the wrong order round from it (see mNameText).
      */
     char snapshot[sizeof(mNameText) + 1];
-    // mNameText 总是以 \0 收尾（写侧先清零再截断拷入），strncpy 与 memcpy
-    // 等价；gcc 11 对经过内联链的成员数组的对象大小分析会误报「region of
-    // size 0」，strncpy 不触发同一路径。
-    strncpy(snapshot, mNameText, sizeof(mNameText));
+    // The copy is element by element: gcc 11 mis-reads a member array that
+    // comes in through the inlined Attach chain (its object-size pass loses
+    // the member and reports a region of nothing), and both memcpy and
+    // strncpy walk into that report. Writing the loop says exactly what
+    // happens: every byte of the bounded copy, then the terminator.
+    for (size_t i = 0; i < sizeof(mNameText); i++) {
+        snapshot[i] = mNameText[i];
+    }
     snapshot[sizeof(mNameText)] = '\0';
     return String(snapshot);
 }
