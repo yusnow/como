@@ -67,10 +67,11 @@ public:
 
     Boolean Make(Byte first, Byte second)
     {
-        mPageSize = (Integer)sysconf(_SC_PAGESIZE);
-        // sysconf 失败会答 -1：一页的大小必须是正数，否则后面的 write 会把
-        // 它当作一个巨大的无符号长度。校验之后一路用这个局部值（成员变量要
-        // 经内存往返，gcc 的值域分析接不上，会再报一次符号扩展）。
+        // sysconf fails with -1: a page size has to be positive, or the
+        // write below would hand it a huge unsigned length. The check and
+        // every later use go through this local value - a member variable
+        // round-trips through memory, which is where gcc's range analysis
+        // loses the thread and cries sign-extension again.
         Integer pageSize = (Integer)sysconf(_SC_PAGESIZE);
         if (pageSize <= 0) {
             return false;
