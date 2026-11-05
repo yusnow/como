@@ -1643,9 +1643,12 @@ int main(int argc, char **argv)
 #include <limits>
 #include <string.h>
 #include "como.util.CArrayList.h"
+#include <como/util/AbstractList.h>
 #include <comoobj.h>
 
 using como::util::CArrayList;
+using como::util::IID_IList;
+using como::core::IID_IIterable;
 using como::util::IID_ICollection;
 
 namespace {
@@ -5932,4 +5935,82 @@ TEST(HashMapTest, MapHashCodeIsTheSumOfTheEntryHashes)
     ASSERT_EQ(NOERROR, map->GetHashCode(hash));
     // (1 ^ 10) + (2 ^ 20) = 11 + 22
     EXPECT_EQ(33L, hash);
+}
+
+//---- B202: what the named value's own equals refuses comes out of the ask --
+//
+// containsValue asks the value the caller names with its own equals, and
+// what it refuses comes out of the ask. The value here is one that refuses
+// on purpose.
+
+namespace {
+
+/** A list value whose equals refuses, whatever it is asked about. */
+class RefusingValue202
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingValue202, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(HashMapTest, WhatTheNamedValueRefusesComesOutOfContainsValue)
+{
+    AutoPtr<IHashMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&map));
+    AutoPtr<IInterface> k = CoreUtils::Box(1);
+    AutoPtr<IInterface> in = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingValue202()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(k.Get(), in.Get(), &gone));
+
+    AutoPtr<IInterface> named = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingValue202()));
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->ContainsValue(named.Get(), there));
 }

@@ -17,6 +17,7 @@
 #include "innerdef.h"
 #include "como/core/Math.h"
 #include "como/util/HashMap.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/TreeNode.h"
 #include "como.core.IInteger.h"
 #include "como.util.IIterator.h"
@@ -583,7 +584,7 @@ ECode HashMap::Clear()
     ++mModCount;
     if (!mTable.IsNull() && mSize > 0) {
         mSize = 0;
-        for (Integer i = 0; i < mTable.GetLength(); ++i) {
+        for (Integer i = 0;  i < mTable.GetLength();  i++) {
             mTable.Set(i, nullptr);
         }
     }
@@ -595,11 +596,12 @@ ECode HashMap::ContainsValue(
     /* [out] */ Boolean& result)
 {
     if (!mTable.IsNull() && mSize > 0) {
-        for (Integer i = 0; i < mTable.GetLength(); ++i) {
+        for (Integer i = 0;  i < mTable.GetLength();  i++) {
             for (AutoPtr<Node> e = mTable[i]; nullptr != e; e = e->mNext) {
                 AutoPtr<IInterface> v = e->mValue;
-                if (IInterface::Equals(v, value) ||
-                    (nullptr != value && Object::Equals(value, v))) {
+                Boolean valueSame = false;
+                FAIL_RETURN(ElementEquals(value, v, valueSame));
+                if (valueSame) {
                     result = true;
                     return NOERROR;
                 }
@@ -823,7 +825,11 @@ ECode HashMap::Node::Equals(
         AutoPtr<IInterface> value;
         e->GetKey(key);
         e->GetValue(value);
-        if (Object::Equals(mKey, key) && Object::Equals(mValue, value)) {
+        Boolean keySame = false;
+        Boolean valueSame = false;
+        FAIL_RETURN(ElementEquals(mKey, key, keySame));
+        FAIL_RETURN(ElementEquals(mValue, value, valueSame));
+        if (keySame && valueSame) {
             result = true;
             return NOERROR;
         }

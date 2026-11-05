@@ -3205,3 +3205,16 @@ CompareTo 稳定；pbq 的 `ARemoveAsksEqualsNotTheOrder`：comparator 同序而
 （实测，+2 即 pq/pbq 两条判据）。pbq 判据的桩换了两版：`SyncObject+
 IComparable` 双面桩两次编不过（原因未深究，见 known-issues B201），换
 `AbstractList` 子类桩成功——与 pq 的 `RefusingKey201` 同款。
+
+**2026-11-05（HashMap 家族的 key/value 比较清尾——ECode 层先行；B202，见 known-issues）**：
+B199 遗留的 HashMap/Hashtable/CHM 内联比较开工。**范围核实的意外**：HashMap 的比较藏在
+**两条返回 `AutoPtr<Node>` 的内层 helper**（getNode/putVal/removeNode）里——`FAIL_RETURN`
+落在它们身上是「ECode 当 AutoPtr 返回」的编译错——**传播需要先改 helper 签名**（ECode
+出参），涉及 Get/ContainsKey/Remove 等全部调用点，**留下一批成套做**。本轮先收 **ECode 层
+可达的** `ContainsValue`（公开入口，直接可比对）：静态双快捷换 `ElementEquals(value, v)`
+传播。判据 +1（`WhatTheNamedValueRefusesComesOutOfContainsValue`：恒拒 value 桩包进
+map，containsValue 应 CME——改前 rc=1 答 NOERROR）。**测试侧记档**：恒拒桩两次踩
+`IInterface` 歧义（`COMO_INTERFACE_IMPL` 的接口参数不能是 IInterface 根、static_cast
+要经 `como::util::IList` 面单跳）；**桩类继承 `AbstractList` 是这三批反复验证的最稳
+形态**。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3881 例零失败（实测，+1 即本批判据）。
