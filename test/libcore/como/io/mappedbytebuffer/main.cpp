@@ -68,6 +68,11 @@ public:
     Boolean Make(Byte first, Byte second)
     {
         mPageSize = (Integer)sysconf(_SC_PAGESIZE);
+        // sysconf 失败会答 -1：一页的大小必须是正数，否则后面的 write 会把
+        // 它当作一个巨大的无符号长度。
+        if (mPageSize <= 0) {
+            return false;
+        }
         snprintf(mName, sizeof(mName), "/home/xilong/hd8t/tmp/gb140/mbbXXXXXX");
         mFd = mkstemp(mName);
         if (mFd < 0) {
@@ -79,7 +84,8 @@ public:
             for (Integer j = 0; j < mPageSize; j++) {
                 whole[j] = page[i];
             }
-            if (mPageSize != write(mFd, &whole[0], mPageSize)) {
+            ssize_t written = write(mFd, &whole[0], (size_t)mPageSize);
+            if (written != (ssize_t)mPageSize) {
                 return false;
             }
         }
@@ -92,7 +98,12 @@ public:
     Byte WhatTheFileHolds(Long offset)
     {
         Byte b = 0;
-        pread(mFd, &b, 1, offset);
+        // A read that does not hand a whole byte back (a truncated file, say)
+        // reads as zero, rather than leaving the previous call's value in b.
+        ssize_t got = pread(mFd, &b, 1, offset);
+        if (got != 1) {
+            return 0;
+        }
         return b;
     }
 
