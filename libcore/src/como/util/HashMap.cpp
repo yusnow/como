@@ -183,7 +183,8 @@ ECode HashMap::PutMapEntries(
         AutoPtr<IInterface> value;
         e->GetKey(key);
         e->GetValue(value);
-        PutVal(Hash(key), key, value, false, evict);
+        AutoPtr<IInterface> gone;
+        FAIL_RETURN(PutVal(Hash(key), key, value, false, evict, gone));
     }
     return NOERROR;
 }
@@ -206,58 +207,76 @@ ECode HashMap::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    AutoPtr<Node> e = GetNode(Hash(key), key);
+    AutoPtr<Node> e;
+    FAIL_RETURN(GetNode(Hash(key), key, e));
     value = (nullptr == e) ? nullptr : e->mValue;
     return NOERROR;
 }
 
-AutoPtr<HashMap::Node> HashMap::GetNode(
+ECode HashMap::GetNode(
     /* [in] */ Integer hash,
-    /* [in] */ IInterface* key)
+    /* [in] */ IInterface* key,
+    /* [out] */ AutoPtr<Node>& node)
 {
+    node = nullptr;
+
     Array<Node*>& tab = mTable;
     Integer n = tab.IsNull() ? 0 : tab.GetLength();
     if (n == 0) {
-        return nullptr;
+        return NOERROR;
     }
 
     AutoPtr<Node> first = tab[(n - 1) & hash];
     if (nullptr == first) {
-        return nullptr;
+        return NOERROR;
     }
 
-    // Always check the first node.
+    // Always check the first node. What the key's own equals refuses comes
+    // out of here (B203), not read as "not this one".
     AutoPtr<IInterface> k = first->mKey;
-    if ((first->mHash == hash) &&
-        (IInterface::Equals(k, key) || (nullptr != key && Object::Equals(key, k)))) {
-        return first;
+    Boolean keySame = false;
+    if (first->mHash == hash) {
+        FAIL_RETURN(ElementEquals(key, k, keySame));
+        if (keySame) {
+            node = first;
+            return NOERROR;
+        }
     }
 
     AutoPtr<Node> e = first->mNext;
     if (nullptr == e) {
-        return nullptr;
+        return NOERROR;
     }
     if (TreeNode::IsTreeNode(first)) {
-        return static_cast<TreeNode*>(first.Get())->GetTreeNode(hash, key);
+        // A treeified bucket keeps its own swallow for now (its helper does
+        // not answer with an ECode either); the list walk below propagates.
+        node = static_cast<TreeNode*>(first.Get())->GetTreeNode(hash, key);
+        return NOERROR;
     }
 
     do {
         k = e->mKey;
-        if ((e->mHash == hash) &&
-            (IInterface::Equals(k, key) || (nullptr != key && Object::Equals(key, k)))) {
-            return e;
+        Boolean same = false;
+        if (e->mHash == hash) {
+            FAIL_RETURN(ElementEquals(key, k, same));
+            if (same) {
+                node = e;
+                return NOERROR;
+            }
         }
         e = e->mNext;
     } while (nullptr != e);
 
-    return nullptr;
+    return NOERROR;
 }
 
 ECode HashMap::ContainsKey(
     /* [in] */ IInterface* key,
     /* [out] */ Boolean& result)
 {
-    result = (nullptr != GetNode(Hash(key), key));
+    AutoPtr<Node> node;
+    FAIL_RETURN(GetNode(Hash(key), key, node));
+    result = (nullptr != node);
     return NOERROR;
 }
 
@@ -266,20 +285,24 @@ ECode HashMap::Put(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    AutoPtr<IInterface> v = PutVal(Hash(key), key, value, false, true);
+    AutoPtr<IInterface> v;
+    FAIL_RETURN(PutVal(Hash(key), key, value, false, true, v));
     if (nullptr != prevValue) {
         v.MoveTo(prevValue);
     }
     return NOERROR;
 }
 
-AutoPtr<IInterface> HashMap::PutVal(
+ECode HashMap::PutVal(
     /* [in] */ Integer hash,
     /* [in] */ IInterface* key,
     /* [in] */ IInterface* value,
     /* [in] */ Boolean onlyIfAbsent,
-    /* [in] */ Boolean evict)
+    /* [in] */ Boolean evict,
+    /* [out] */ AutoPtr<IInterface>& oldValue)
 {
+    oldValue = nullptr;
+
     Array<Node*>& tab = mTable;
     if (tab.IsNull() || tab.GetLength() == 0) {
         tab = Resize();
@@ -289,7 +312,7 @@ AutoPtr<IInterface> HashMap::PutVal(
              * the place in it is worked out from: with no width there is no
              * place. Nothing is put in, and nothing is said to have been.
              */
-            return nullptr;
+            return NOERROR;
         }
     }
 
@@ -301,40 +324,52 @@ AutoPtr<IInterface> HashMap::PutVal(
     } else {
         AutoPtr<Node> e;
         AutoPtr<IInterface> k = p->mKey;
-        if ((p->mHash == hash) &&
-            (IInterface::Equals(k, key) || (nullptr != key && Object::Equals(key, k)))) {
-            e = p;
-        } else if (TreeNode::IsTreeNode(p)) {
-            e = static_cast<TreeNode*>(p.Get())->PutTreeVal(this, tab, hash, key, value);
-        } else {
-            Integer binCount = 0;
-            while (true) {
-                e = p->mNext;
-                if (nullptr == e) {
-                    p->mNext = NewNode(hash, key, value, nullptr);
-                    if (binCount >= TREEIFY_THRESHOLD - 1) {
-                        TreeifyBin(tab, hash);
+        Boolean keySame = false;
+        if (p->mHash == hash) {
+            FAIL_RETURN(ElementEquals(key, k, keySame));
+            if (keySame) {
+                e = p;
+            }
+        }
+        if (nullptr == e) {
+            if (TreeNode::IsTreeNode(p)) {
+                // A treeified bucket keeps its own swallow for now: its
+                // helper does not answer with an ECode either (B203 记档).
+                e = static_cast<TreeNode*>(p.Get())->PutTreeVal(this, tab, hash, key, value);
+            } else {
+                Integer binCount = 0;
+                while (true) {
+                    e = p->mNext;
+                    if (nullptr == e) {
+                        p->mNext = NewNode(hash, key, value, nullptr);
+                        if (binCount >= TREEIFY_THRESHOLD - 1) {
+                            TreeifyBin(tab, hash);
+                        }
+                        break;
                     }
-                    break;
-                }
 
-                k = e->mKey;
-                if ((e->mHash == hash) &&
-                    (IInterface::Equals(k, key) || (nullptr != key && Object::Equals(key, k)))) {
-                    break;
+                    k = e->mKey;
+                    Boolean same = false;
+                    if (e->mHash == hash) {
+                        FAIL_RETURN(ElementEquals(key, k, same));
+                        if (same) {
+                            break;
+                        }
+                    }
+                    p = e;
+                    ++binCount;
                 }
-                p = e;
-                ++binCount;
             }
         }
 
         if (nullptr != e) {
-            AutoPtr<IInterface> oldValue = e->mValue;
-            if (!onlyIfAbsent || nullptr == oldValue) {
+            AutoPtr<IInterface> previous = e->mValue;
+            if (!onlyIfAbsent || nullptr == previous) {
                 e->mValue = value;
             }
             AfterNodeAccess(e);
-            return oldValue;
+            oldValue = previous;
+            return NOERROR;
         }
     }
 
@@ -343,7 +378,7 @@ AutoPtr<IInterface> HashMap::PutVal(
         Resize();
     }
     AfterNodeInsertion(evict);
-    return nullptr;
+    return NOERROR;
 }
 
 Array<HashMap::Node*> HashMap::Resize()
@@ -503,7 +538,8 @@ ECode HashMap::Remove(
     /* [in] */ IInterface* key,
     /* [out] */ IInterface** prevValue)
 {
-    AutoPtr<Node> e = RemoveNode(Hash(key), key, nullptr, false, true);
+    AutoPtr<Node> e;
+    FAIL_RETURN(RemoveNode(Hash(key), key, nullptr, false, true, e));
     if (nullptr != prevValue) {
         *prevValue = (nullptr == e) ? nullptr : e->mValue;
         REFCOUNT_ADD(*prevValue);
@@ -511,42 +547,53 @@ ECode HashMap::Remove(
     return NOERROR;
 }
 
-AutoPtr<HashMap::Node> HashMap::RemoveNode(
+ECode HashMap::RemoveNode(
     /* [in] */ Integer hash,
     /* [in] */ IInterface* key,
     /* [in] */ IInterface* value,
     /* [in] */ Boolean matchValue,
-    /* [in] */ Boolean movable)
+    /* [in] */ Boolean movable,
+    /* [out] */ AutoPtr<Node>& node)
 {
+    node = nullptr;
+
     Array<Node*>& tab = mTable;
     Integer n = tab.IsNull() ? 0 : tab.GetLength();
     if (n == 0) {
-        return nullptr;
+        return NOERROR;
     }
 
     Integer index = (n - 1) & hash;
     AutoPtr<Node> p = tab[index];
     if (nullptr == p) {
-        return nullptr;
+        return NOERROR;
     }
 
-    AutoPtr<Node> node;
+    AutoPtr<Node> found;
     AutoPtr<IInterface> k = p->mKey;
-    if ((p->mHash == hash) &&
-        (IInterface::Equals(k, key) || (nullptr != key && Object::Equals(key, k)))) {
-        node = p;
-    } else {
+    Boolean keySame = false;
+    if (p->mHash == hash) {
+        FAIL_RETURN(ElementEquals(key, k, keySame));
+        if (keySame) {
+            found = p;
+        }
+    }
+    if (nullptr == found) {
         AutoPtr<Node> e = p->mNext;
         if (nullptr != e) {
             if (TreeNode::IsTreeNode(p)) {
-                node = static_cast<TreeNode*>(p.Get())->GetTreeNode(hash, key);
+                // A treeified bucket keeps its own swallow for now (B203).
+                found = static_cast<TreeNode*>(p.Get())->GetTreeNode(hash, key);
             } else {
                 do {
                     k = e->mKey;
-                    if ((e->mHash == hash) && (IInterface::Equals(k, key) ||
-                                               (nullptr != key && Object::Equals(key, k)))) {
-                        node = e;
-                        break;
+                    Boolean same = false;
+                    if (e->mHash == hash) {
+                        FAIL_RETURN(ElementEquals(key, k, same));
+                        if (same) {
+                            found = e;
+                            break;
+                        }
                     }
                     p = e;
                     e = e->mNext;
@@ -555,28 +602,30 @@ AutoPtr<HashMap::Node> HashMap::RemoveNode(
         }
     }
 
-    if (nullptr == node) {
-        return nullptr;
+    if (nullptr == found) {
+        return NOERROR;
     }
     if (matchValue) {
-        AutoPtr<IInterface> v = node->mValue;
+        AutoPtr<IInterface> v = found->mValue;
         if (!IInterface::Equals(v, value) && (nullptr == value || !Object::Equals(value, v))) {
-            return nullptr;
+            return NOERROR;
         }
     }
 
-    if (TreeNode::IsTreeNode(node)) {
-        static_cast<TreeNode*>(node.Get())->RemoveTreeNode(this, tab, movable);
-    } else if (node == p) {
-        tab.Set(index, node->mNext);
+    if (TreeNode::IsTreeNode(found)) {
+        static_cast<TreeNode*>(found.Get())->RemoveTreeNode(this, tab, movable);
+    } else if (found == p) {
+        tab.Set(index, found->mNext);
     } else {
-        p->mNext = node->mNext;
+        p->mNext = found->mNext;
     }
 
     ++mModCount;
     --mSize;
-    AfterNodeRemoval(node);
-    return node;
+    AfterNodeRemoval(found);
+    node = found;
+
+    return NOERROR;
 }
 
 ECode HashMap::Clear()
@@ -663,7 +712,8 @@ ECode HashMap::PutIfAbsent(
     /* [in] */ IInterface* value,
     /* [out] */ IInterface** prevValue)
 {
-    AutoPtr<IInterface> v = PutVal(Hash(key), key, value, true, true);
+    AutoPtr<IInterface> v;
+    FAIL_RETURN(PutVal(Hash(key), key, value, true, true, v));
     if (nullptr != prevValue) {
         v.MoveTo(prevValue);
     }
@@ -875,7 +925,8 @@ ECode HashMap::KeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<Node> e = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
+    AutoPtr<Node> e;
+    FAIL_RETURN(mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true, e));
     if (nullptr != contained) {
         *contained = (nullptr != e);
     }
@@ -951,7 +1002,8 @@ ECode HashMap::EntrySet::Contains(
 
     AutoPtr<IInterface> key;
     e->GetKey(key);
-    AutoPtr<Node> candidate = mOwner->GetNode(Hash(key), key);
+    AutoPtr<Node> candidate;
+    FAIL_RETURN(mOwner->GetNode(Hash(key), key, candidate));
     if (nullptr == candidate) {
         result = false;
         return NOERROR;
@@ -969,7 +1021,8 @@ ECode HashMap::EntrySet::Remove(
         AutoPtr<IInterface> value;
         e->GetKey(key);
         e->GetValue(value);
-        AutoPtr<Node> node = mOwner->RemoveNode(Hash(key), key, value, true, true);
+        AutoPtr<Node> node;
+        FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, value, true, true, node));
         if (nullptr != contained) {
             *contained = (nullptr != node);
         }
@@ -1051,7 +1104,8 @@ ECode HashMap::HashIterator::Remove()
 
     mCurrent = nullptr;
     AutoPtr<IInterface> key = p->mKey;
-    mOwner->RemoveNode(Hash(key), key, nullptr, false, false);
+    AutoPtr<Node> taken;
+    FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, nullptr, false, false, taken));
     mExpectedModCount = mOwner->mModCount;
     return NOERROR;
 }

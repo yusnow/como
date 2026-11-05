@@ -193,7 +193,8 @@ ECode LinkedHashMap::AfterNodeInsertion(
     LinkedHashMapEntry* first;
     if (evict && (first = mHead, nullptr != first) && RemoveEldestEntry(first)) {
         IInterface* key = first->mKey;
-        RemoveNode(Hash(key), key, nullptr, false, true);
+        AutoPtr<Node> taken;
+        FAIL_RETURN(RemoveNode(Hash(key), key, nullptr, false, true, taken));
     }
     return NOERROR;
 }
@@ -248,7 +249,8 @@ ECode LinkedHashMap::Get(
     /* [in] */ IInterface* key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    AutoPtr<Node> e = GetNode(Hash(key), key);
+    AutoPtr<Node> e;
+    FAIL_RETURN(GetNode(Hash(key), key, e));
     if (nullptr == e) {
         value = nullptr;
         return NOERROR;
@@ -372,7 +374,8 @@ ECode LinkedHashMap::LinkedKeySet::Remove(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean* contained)
 {
-    AutoPtr<Node> node = mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true);
+    AutoPtr<Node> node;
+    FAIL_RETURN(mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true, node));
     if (nullptr != contained)
         *contained = nullptr != node;
     return NOERROR;
@@ -438,7 +441,8 @@ ECode LinkedHashMap::LinkedEntrySet::Contains(
     IMapEntry* e = IMapEntry::Probe(obj);
     AutoPtr<IInterface> key;
     e->GetKey(key);
-    AutoPtr<Node> candiate = mOwner->GetNode(Hash(key), key);
+    AutoPtr<Node> candiate;
+    FAIL_RETURN(mOwner->GetNode(Hash(key), key, candiate));
     result = nullptr != candiate && Object::Equals((IMapEntry*)candiate.Get(), e);
     return NOERROR;
 }
@@ -460,7 +464,8 @@ ECode LinkedHashMap::LinkedEntrySet::Remove(
     AutoPtr<IInterface> key, value;
     FAIL_RETURN(entry->GetKey(key));
     FAIL_RETURN(entry->GetValue(value));
-    AutoPtr<Node> node = mOwner->RemoveNode(Hash(key), key, value, true, true);
+    AutoPtr<Node> node;
+    FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, value, true, true, node));
     if (nullptr != contained)
         *contained = nullptr != node;
     return NOERROR;
@@ -504,7 +509,8 @@ ECode LinkedHashMap::LinkedHashIterator::Remove()
     }
     mCurrent = nullptr;
     IInterface* key = p->mKey;
-    mOwner->RemoveNode(Hash(key), key, nullptr, false, false);
+    AutoPtr<Node> taken;
+    FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, nullptr, false, false, taken));
     mExpectedModCount = mOwner->mModCount;
     return NOERROR;
 }

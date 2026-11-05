@@ -317,16 +317,18 @@ protected:
         /* [in] */ IMap* m,
         /* [in] */ Boolean evict);
 
-    AutoPtr<Node> GetNode(
+    ECode GetNode(
         /* [in] */ Integer hash,
-        /* [in] */ IInterface* key);
+        /* [in] */ IInterface* key,
+        /* [out] */ AutoPtr<Node>& node);
 
-    AutoPtr<IInterface> PutVal(
+    ECode PutVal(
         /* [in] */ Integer hash,
         /* [in] */ IInterface* key,
         /* [in] */ IInterface* value,
         /* [in] */ Boolean onlyIfAbsent,
-        /* [in] */ Boolean evict);
+        /* [in] */ Boolean evict,
+        /* [out] */ AutoPtr<IInterface>& oldValue);
 
     Array<Node*> Resize();
 
@@ -334,12 +336,13 @@ protected:
         /* [in] */ Array<Node*>& tab,
         /* [in] */ Integer hash);
 
-    AutoPtr<Node> RemoveNode(
+    ECode RemoveNode(
         /* [in] */ Integer hash,
         /* [in] */ IInterface* key,
         /* [in] */ IInterface* value,
         /* [in] */ Boolean matchValue,
-        /* [in] */ Boolean movable);
+        /* [in] */ Boolean movable,
+        /* [out] */ AutoPtr<Node>& node);
 
     ECode CloneImpl(
         /* [in] */ IHashMap* newObj);

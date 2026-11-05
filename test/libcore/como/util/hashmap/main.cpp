@@ -6014,3 +6014,210 @@ TEST(HashMapTest, WhatTheNamedValueRefusesComesOutOfContainsValue)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             map->ContainsValue(named.Get(), there));
 }
+
+//---- B203: what a key refuses, and what a chain loses ----------------------
+//
+// Two asks here. One: the map asks each key's own equals when it looks one
+// up, and what it refuses comes out of the ask. Two: when several keys land
+// in one bucket, the walk down the chain has to keep hold of the link before
+// the one taken out, or the rest of the chain is cut off the map.
+
+namespace {
+
+/**
+ * A key whose hash is always the same (so every one of these lands in one
+ * bucket) and whose equals is strict: two of these are the same only when
+ * their texts are.
+ */
+class StableKey203
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    StableKey203(
+        /* [in] */ const char* text)
+        : mText(text) {}
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        StableKey203* that = (StableKey203*)como::util::IList::Probe(obj);
+        if (nullptr == that) {
+            result = false;
+            return NOERROR;
+        }
+        result = mText.Equals(that->mText);
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& desc) override
+    {
+        desc = mText;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+private:
+    String mText;
+};
+
+COMO_INTERFACE_IMPL_2(StableKey203, como::util::AbstractList, IList,
+        IIterable);
+
+static AutoPtr<IInterface> NewStableKey203(
+    /* [in] */ const char* text)
+{
+    return static_cast<IInterface*>(static_cast<como::util::IList*>(
+            new StableKey203(text)));
+}
+
+/** A key whose equals refuses, whatever it is asked about. */
+class RefusingKey203
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<como::util::IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingKey203, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(HashMapTest, WhatTheKeysOwnEqualsRefusesComesOutOfGet)
+{
+    AutoPtr<IHashMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = NewStableKey203("one");
+    AutoPtr<IInterface> in = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingKey203()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), in.Get(), &gone));
+
+    AutoPtr<IInterface> asker = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingKey203()));
+    AutoPtr<IInterface> out;
+    out = nullptr;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->Get(asker.Get(), out));
+}
+
+TEST(HashMapTest, TakingTheMiddleOfAChainKeepsTheRest)
+{
+    AutoPtr<IHashMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&map));
+    AutoPtr<IInterface> ka = NewStableKey203("a");
+    AutoPtr<IInterface> kb = NewStableKey203("b");
+    AutoPtr<IInterface> kc = NewStableKey203("c");
+    AutoPtr<IInterface> va = CoreUtils::Box(1);
+    AutoPtr<IInterface> vb = CoreUtils::Box(2);
+    AutoPtr<IInterface> vc = CoreUtils::Box(3);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(ka.Get(), va.Get(), &gone));
+    ASSERT_EQ(NOERROR, map->Put(kb.Get(), vb.Get(), &gone));
+    ASSERT_EQ(NOERROR, map->Put(kc.Get(), vc.Get(), &gone));
+
+    // c stands two links behind a: taking the tail out walks the chain with
+    // the head held as the link before it, and the walk has to keep step - or
+    // the link before c still points at it, and b is cut off the map with it.
+    EXPECT_EQ(NOERROR, map->Remove(kc.Get(), &gone));
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, IMap::Probe(map.Get())->GetSize(size));
+    EXPECT_EQ(2, size);
+
+    AutoPtr<IInterface> found;
+    ASSERT_EQ(NOERROR, map->Get(ka.Get(), found));
+    EXPECT_NE(nullptr, found.Get()) << "a survives";
+    ASSERT_EQ(NOERROR, map->Get(kb.Get(), found));
+    EXPECT_NE(nullptr, found.Get()) << "b survives the tail taken out";
+}

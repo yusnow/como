@@ -3231,3 +3231,17 @@ IComparable 双基挂、与成员数组同链）。处置：memcpy 改 **strncpy
 testThreadCli 20/20 绿（无行为变化）。**记档**：对 gcc 11 的对象大小分析误报，
 改写读取方式优于 pragma 压制；同族告警的核对顺序——先证成员是定长数组、再证写侧
 界内、再证读侧全量，三者齐备才可断言误报。
+
+**2026-11-05（HashMap 的内层 helper 签名改造；B203，见 known-issues）**：B202 的遗留
+成套闭环——GetNode/PutVal 改 ECode 出参版（GetNode(hash, key, node)、PutVal(...,
+oldValue)），比较换 ElementEquals 传播，11 个调用点（Get/ContainsKey/Put/
+PutIfAbsent/Remove/CloneImpl/KeySet/EntrySet/两迭代器/LinkedHashMap 六处）全部
+FAIL_RETURN——拒答从桶比较一路传播到公开入口。判据 +2：拒答 key 的 Get 应 CME
+（真改前 rc=1）、同桶链删尾的行为锁定（a/b 存活）。**如实记档两笔**：①改写 PutVal
+时 if/else-if 链丢了 PutTreeVal 分支（treeified 桶会静默不 put）——当场补回、
+testHashMap 真值表锁定；②曾推断 RemoveNode 的链表走查缺前驱推进——看走眼
+（do-while 里有 p = e;），判据改前绿是正确结果。**传染记档**：改签名会传染
+LinkedHashMap（六处调用点）与两个集合视图/迭代器——**备份必须一次覆盖全部受改
+文件**（本轮 HashMap pair 先恢复时 LHM.cpp 没配套，编不过又重做一轮）。遗留：
+TreeNode 的树化桶比较、Hashtable/CHM 同模式。回归：release 全套 243 二进制 /
+242 passed / 0 failed / 8 skipped / 3883 例零失败（实测，+2 即两条判据）。
