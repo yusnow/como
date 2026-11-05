@@ -2245,7 +2245,7 @@ null**，而 `Hashtable::Put` 明明有那句检查、既有用例 `TestNothingI
 
 **第六十二台真值机**：`java.util.concurrent.ConcurrentHashMap` 本机 JDK 直接当真值
 （java.util.concurrent 那批都没有 Android-changed，照第四十一批以来的老规矩）。探针
-`/home/xilong/hd8t/tmp/jprobe/CHM62.java` → `chm62.txt`（**4268** 行，全部进表）。生成
+`/home/xilong/hd8t/tmp/jprobe/ConcurrentHashMap62.java` → `chm62.txt`（**4268** 行，全部进表）。生成
 器 `/home/xilong/hd8t/tmp/append_chm62.py`，变异 `/home/xilong/hd8t/tmp/mut62.py`
 （17 组，支持子串），文档 `/home/xilong/hd8t/tmp/doc62.py`。
 
@@ -2852,7 +2852,7 @@ exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）�
 | `CDelayQueue` | 中断结束等待之后**元素仍在队列里**（`size` 不回退）、`same`（未到期）时 `Poll` 答空、`Peek` 取出最早到期的那个（不等到期）、到期后才出队、`GetDelay` 每次重问 | 已足（真值表 60 余行，含 `offer` 带时间、`drainTo`、迭代器、移除、到期顺序） |
 | `CStampedLock` | 非自己持有的戳 `Unlock*` 答 false、乐观读在别人写之后 `Validate` 答 false、`TryConvertTo*` 的成功/失败两面、可打断与不可打断的两类等待、同一线程重复拿要重复放 | 已足 |
 
-**顺带更正一处**：此前记着「`CConcurrentSkipListMap` 没有独立测试二进制，只能经 CHM/soak 问」
+**顺带更正一处**：此前记着「`CConcurrentSkipListMap` 没有独立测试二进制，只能经 ConcurrentHashMap/soak 问」
 ——不对，它在 `test/libcore/como/util/concurrent/skiplist/` 里，二进制叫 `testSkipList`（10 例，
 含 Map 与 Set 两张真值表、多线程 put 不丢、多线程 add 同一个只有一条被告诉进去了、null 键/值
 一律 NPE）。这一轮把它、`testCopyOnWrite`（12 例）、`testBlockingQueue`（13 例）一起过了 TSan
@@ -3207,7 +3207,7 @@ IComparable` 双面桩两次编不过（原因未深究，见 known-issues B201�
 `AbstractList` 子类桩成功——与 pq 的 `RefusingKey201` 同款。
 
 **2026-11-05（HashMap 家族的 key/value 比较清尾——ECode 层先行；B202，见 known-issues）**：
-B199 遗留的 HashMap/Hashtable/CHM 内联比较开工。**范围核实的意外**：HashMap 的比较藏在
+B199 遗留的 HashMap/Hashtable/ConcurrentHashMap 内联比较开工。**范围核实的意外**：HashMap 的比较藏在
 **两条返回 `AutoPtr<Node>` 的内层 helper**（getNode/putVal/removeNode）里——`FAIL_RETURN`
 落在它们身上是「ECode 当 AutoPtr 返回」的编译错——**传播需要先改 helper 签名**（ECode
 出参），涉及 Get/ContainsKey/Remove 等全部调用点，**留下一批成套做**。本轮先收 **ECode 层
@@ -3243,7 +3243,7 @@ testHashMap 真值表锁定；②曾推断 RemoveNode 的链表走查缺前驱�
 （do-while 里有 p = e;），判据改前绿是正确结果。**传染记档**：改签名会传染
 LinkedHashMap（六处调用点）与两个集合视图/迭代器——**备份必须一次覆盖全部受改
 文件**（本轮 HashMap pair 先恢复时 LHM.cpp 没配套，编不过又重做一轮）。遗留：
-TreeNode 的树化桶比较、Hashtable/CHM 同模式。回归：release 全套 243 二进制 /
+TreeNode 的树化桶比较、Hashtable/ConcurrentHashMap 同模式。回归：release 全套 243 二进制 /
 242 passed / 0 failed / 8 skipped / 3883 例零失败（实测，+2 即两条判据）。
 
 **2026-11-05（Hashtable 的十处比较清尾——形态红利；B204，见 known-issues）**：B199 家族
@@ -3254,7 +3254,7 @@ putIfAbsent 的 key、EntrySet 的两处 **entry 对象比较**（比较的是 e
 Entry::Equals 的 key/value 双比较。判据 +1（`WhatTheKeysOwnEqualsRefusesComesOutOf
 ContainsKey`：恒拒 key 桩——真改前 rc=1）。**记档**：java Hashtable 与 HashMap 的
 比较方向不同（前者 `e.key.equals(key)`、后者 `key.equals(k)`）——历史遗留，COMO 两边
-都保持各自方向。遗留：CHM 20 处（含独立 TreeNode）、HashMap 的 TreeNode::Find 链。
+都保持各自方向。遗留：ConcurrentHashMap 20 处（含独立 TreeNode）、HashMap 的 TreeNode::Find 链。
 回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3884 例零失败（实测，+1 即本批判据）。
 
@@ -3272,13 +3272,13 @@ filler 撑表）+ 同 hash 链长到 TREEIFY_THRESHOLD(8)（第 9 个同 hash ke
 8 个同 hash key 不会树化。回归：release 全套 243 二进制 / 242 passed / 0 failed /
 8 skipped / 3885 例零失败（实测，+1 即本批判据）。
 
-**2026-11-05（CHM 清尾与一个高危死循环；B206，见 known-issues）**：B199 家族清尾第三批。
+**2026-11-05（ConcurrentHashMap 清尾与一个高危死循环；B206，见 known-issues）**：B199 家族清尾第三批。
 ①**TreeBin::Find 的 READER 分支缺 break**——CAS 加读锁、FindTreeNode 找完不 break 不推进
 e，循环回顶 e 仍是桶首 → 再加读锁 → **树化后任何 get 永久挂死**。java 的 TreeBin.find
 同位置有 break。此前从未触发是因为**真值表的 key 全不同 hash、没有桶真正树化**——
 **真值表对树化路径零覆盖**的教训（判据要主动制造结构形状，不能只依赖既有键分布）。
 判据（64 filler + 9 个同 hash key 树化）真改前 rc=124 挂死、改后答 NOERROR——判据
-如实改锁「问得出答案」，FindTreeNode 的比较传播（判据升 CME 预期）留下批。②CHM 的
+如实改锁「问得出答案」，FindTreeNode 的比较传播（判据升 CME 预期）留下批。②ConcurrentHashMap 的
 十处 ECode 直达比较（Get/ContainsValue/PutVal/ReplaceNode/Equals/Node::Equals/
 MapEntry::Equals/ValuesView::Remove/EntrySetView::Contains）换 ElementEquals 传播。
 Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模式）留下批。
@@ -3293,14 +3293,14 @@ Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模
 `RemovingManyKeepsHandingBackTheOldValues`（单线程 512 元素批量 remove 的旧值交付，
 testConcurrentHashMap 49 → 50 例）。
 
-**2026-11-05（CHM 树化链全签名改造；B207，见 known-issues）**：B206 的遗留闭环——
-CHM 的 FindTreeNode/TreeNode::Find/TreeBin::Find/TreeBin::PutTreeVal/GetTreeNode 全链
+**2026-11-05（ConcurrentHashMap 树化链全签名改造；B207，见 known-issues）**：B206 的遗留闭环——
+ConcurrentHashMap 的 FindTreeNode/TreeNode::Find/TreeBin::Find/TreeBin::PutTreeVal/GetTreeNode 全链
 ECode 出参化（基类虚 `Node::Find(h, k, node)` + ForwardingNode/ReservationNode 两个
 override 同步，递归传播），Get/PutVal/ReplaceNode 的调用点全部 FAIL_RETURN。判据升级：
 TreeifiedBin 的预期从 NOERROR **升 CME**（B206 批「如实改锁 NOERROR」的升级闭环，
 testConcurrentHashMap 50/50 绿）。**记档**：PutTreeVal 的 compare 块改写丢一个闭合
 `}`（编译器定位后补回）——make -j16 的错误输出乱序曾误导定位，**单文件编译的
-第一条错误**才是准星。至此 CHM 家族全部闭环。回归：release 全套 243 二进制 /
+第一条错误**才是准星。至此 ConcurrentHashMap 家族全部闭环。回归：release 全套 243 二进制 /
 242 passed / 0 failed / 8 skipped / 3887 例零失败（数字以实测 Summary 为准回填）。
 
 **2026-11-05（UnmodifiableCollection 的 equals/hashCode 与 java 方向相反；B208，见 known-issues）**：
