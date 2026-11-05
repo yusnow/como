@@ -3835,3 +3835,41 @@ TEST(CollectionTest, WhatAnElementRefusesComesOutOfItsHash)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             IObject::Probe(holder.Get())->GetHashCode(hash));
 }
+
+//---- B208: the wrapper is not the collection it stands in front of ---------
+//
+// java's unmodifiableCollection wrapper does not override equals or hashCode:
+// the wrapper's own identity is the answer (JVM probe: a wrapper over a list
+// answers false when asked about the very list behind it, and its hash is
+// not the list's). Its UnmodifiableSet/List/Map heirs do override both and
+// delegate - the set here answers true and hashes as the set it stands in
+// front of (hash of "a" is 97).
+
+TEST(CollectionTest, TheCollectionWrapperAnswersWithItsOwnIdentity)
+{
+    AutoPtr<como::util::IArrayList> real;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&real));
+    ASSERT_EQ(NOERROR, real->Add(CoreUtils::Box(1)));
+
+    AutoPtr<IList> listWrapper = Collections::CreateUnmodifiableList(
+            IList::Probe(real.Get()));
+    ASSERT_TRUE(nullptr != listWrapper.Get());
+
+    AutoPtr<ICollection> collectionWrapper = Collections::CreateUnmodifiableCollection(
+            ICollection::Probe(real.Get()));
+    ASSERT_TRUE(nullptr != collectionWrapper.Get());
+
+    // The list wrapper delegates (java's UnmodifiableList overrides both).
+    Boolean same = false;
+    ASSERT_EQ(NOERROR, IObject::Probe(listWrapper.Get())->Equals(real.Get(), same));
+    EXPECT_TRUE(same) << "the list wrapper answers as the list behind it";
+    Long hash = -1;
+    ASSERT_EQ(NOERROR, IObject::Probe(listWrapper.Get())->GetHashCode(hash));
+    EXPECT_EQ(32L, hash) << "one element: 31*1+1, the hash of the list behind";
+
+    // The collection wrapper answers with its own identity (java's
+    // UnmodifiableCollection does not override either).
+    ASSERT_EQ(NOERROR, IObject::Probe(collectionWrapper.Get())->Equals(real.Get(), same));
+    EXPECT_FALSE(same) << "the wrapper is not the collection behind it";
+}

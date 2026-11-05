@@ -3302,3 +3302,16 @@ testConcurrentHashMap 50/50 绿）。**记档**：PutTreeVal 的 compare 块改�
 `}`（编译器定位后补回）——make -j16 的错误输出乱序曾误导定位，**单文件编译的
 第一条错误**才是准星。至此 CHM 家族全部闭环。回归：release 全套 243 二进制 /
 242 passed / 0 failed / 8 skipped / 3887 例零失败（数字以实测 Summary 为准回填）。
+
+**2026-11-05（UnmodifiableCollection 的 equals/hashCode 与 java 方向相反；B208，见 known-issues）**：
+B198 批查 Synchronized 系时的同族遗漏——java 的包装类语义**分层**：`UnmodifiableCollection`
+不覆盖 equals/hashCode（**包装自身身份**即答案，JVM 探针：包装对身后的同一个 list 答
+false）；而它的三个继承者 **UnmodifiableSet/List/Map 都覆盖并委托**（Set 探针：true、
+hashCode=97 即身后集合的）。COMO 的 UnmodifiableCollection 却委托 mC——方向反了。
+修：Equals 改身份语义、GetHashCode 改 SyncObject::GetHashCode（identity）。判据 +1
+（`TheCollectionWrapperAnswersWithItsOwnIdentity`：list 包装委托 true、hash 32=31*1+1
+（B197 算术同款）、collection 包装身份 false——真改前 rc=1）。**对照方法记档**：stash
+对照会把判据一起收走（过滤器 0 用例假绿），**只回退生产文件、判据留工作区**。
+**记档**：CreateUnmodifiableMap 未实现（代码注释自认，调用方拿到普通 map）——未实现
+API。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3888 例零失败（实测，+1 即本批判据）。

@@ -2405,13 +2405,19 @@ ECode Collections::UnmodifiableCollection::Equals(
     /* [in] */ IInterface* obj,
     /* [out] */ Boolean& result)
 {
-    return mC->Equals(obj, result);
+    // java's UnmodifiableCollection does not override equals (only its
+    // UnmodifiableSet/List/Map heirs do - JVM probe: a collection wrapper
+    // over the very list that holds the same elements answers false). The
+    // identity of the wrapper is the answer here, and the heirs that do
+    // delegate override this again (B208).
+    result = (IObject::Probe(obj) == (IObject*)this);
+    return NOERROR;
 }
 
 ECode Collections::UnmodifiableCollection::GetHashCode(
     /* [out] */ Long& hash)
 {
-    return mC->GetHashCode(hash);
+    return SyncObject::GetHashCode(hash);
 }
 
 ECode Collections::UnmodifiableCollection::ToArray(
