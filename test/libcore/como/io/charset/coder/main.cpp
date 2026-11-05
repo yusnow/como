@@ -1235,7 +1235,7 @@ TEST(CharsetEncoderTest, WhatTheSingleByteEncodersWriteForEveryChar)
             ASSERT_TRUE(in != nullptr);
             AutoPtr<IByteBuffer> out;
             ECode ec = encoder->Encode(in, out);
-            char expected[3];
+            char expected[8];
             snprintf(expected, sizeof(expected), "%02x", (unsigned int)i);
             if (NOERROR != ec || nullptr == out || HexOfBytes(out) != std::string(expected)) {
                 allAsTheCodePoint = false;
