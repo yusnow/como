@@ -69,10 +69,13 @@ public:
     {
         mPageSize = (Integer)sysconf(_SC_PAGESIZE);
         // sysconf 失败会答 -1：一页的大小必须是正数，否则后面的 write 会把
-        // 它当作一个巨大的无符号长度。
-        if (mPageSize <= 0) {
+        // 它当作一个巨大的无符号长度。校验之后一路用这个局部值（成员变量要
+        // 经内存往返，gcc 的值域分析接不上，会再报一次符号扩展）。
+        Integer pageSize = (Integer)sysconf(_SC_PAGESIZE);
+        if (pageSize <= 0) {
             return false;
         }
+        mPageSize = pageSize;
         snprintf(mName, sizeof(mName), "/home/xilong/hd8t/tmp/gb140/mbbXXXXXX");
         mFd = mkstemp(mName);
         if (mFd < 0) {
@@ -80,16 +83,16 @@ public:
         }
         Byte page[2] = {first, second};
         for (Integer i = 0; i < 2; i++) {
-            Array<Byte> whole(mPageSize);
-            for (Integer j = 0; j < mPageSize; j++) {
+            Array<Byte> whole(pageSize);
+            for (Integer j = 0; j < pageSize; j++) {
                 whole[j] = page[i];
             }
-            ssize_t written = write(mFd, &whole[0], (size_t)mPageSize);
-            if (written != (ssize_t)mPageSize) {
+            ssize_t written = write(mFd, &whole[0], (size_t)pageSize);
+            if (written != (ssize_t)pageSize) {
                 return false;
             }
         }
-        mAddress = mmap(nullptr, 2 * mPageSize, PROT_READ | PROT_WRITE,
+        mAddress = mmap(nullptr, 2 * (size_t)pageSize, PROT_READ | PROT_WRITE,
                         MAP_SHARED, mFd, 0);
         return nullptr != mAddress;
     }
