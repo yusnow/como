@@ -19,6 +19,7 @@
 #include "como.core.IInteger.h"
 #include "como.util.CHashMap.h"
 #include "como.util.CHashtable.h"
+#include <como/util/AbstractList.h>
 #include "como.util.ICollection.h"
 #include "como.util.IDictionary.h"
 #include "como.util.IEnumeration.h"
@@ -50,6 +51,9 @@ using como::util::IHashMap;
 using como::util::IHashtable;
 using como::util::IID_IHashMap;
 using como::util::IID_IHashtable;
+using como::core::IID_IIterable;
+using como::util::IID_IList;
+using como::util::IListIterator;
 using como::util::IIterator;
 using como::util::IMap;
 using como::util::IMapEntry;
@@ -4359,3 +4363,91 @@ TEST(HashtableTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes)
     }
 }
 
+
+//---- B204: what the key's own equals refuses comes out of the ask ----------
+//
+// containsKey/get/put/remove each ask the key in a bucket with its own
+// equals, and what it refuses comes out of the ask.
+
+namespace {
+
+/** A key whose equals refuses, whatever it is asked about. */
+class RefusingKey204
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingKey204, como::util::AbstractList, IList,
+        IIterable);
+
+static AutoPtr<IInterface> NewRefusingKey204()
+{
+    return static_cast<IInterface*>(static_cast<como::util::IList*>(
+            new RefusingKey204()));
+}
+
+}  // namespace
+
+TEST(HashtableTest, WhatTheKeysOwnEqualsRefusesComesOutOfContainsKey)
+{
+    AutoPtr<IHashtable> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IHashtable, (IInterface**)&table));
+    AutoPtr<IInterface> key = NewRefusingKey204();
+    AutoPtr<IInterface> value = CoreUtils::Box(1);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, table->Put(key.Get(), value.Get(), &gone));
+
+    AutoPtr<IInterface> asker = NewRefusingKey204();
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            table->ContainsKey(asker.Get(), there));
+}

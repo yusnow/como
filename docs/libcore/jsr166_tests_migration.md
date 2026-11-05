@@ -3245,3 +3245,15 @@ LinkedHashMap（六处调用点）与两个集合视图/迭代器——**备份�
 文件**（本轮 HashMap pair 先恢复时 LHM.cpp 没配套，编不过又重做一轮）。遗留：
 TreeNode 的树化桶比较、Hashtable/CHM 同模式。回归：release 全套 243 二进制 /
 242 passed / 0 failed / 8 skipped / 3883 例零失败（实测，+2 即两条判据）。
+
+**2026-11-05（Hashtable 的十处比较清尾——形态红利；B204，见 known-issues）**：B199 家族
+清尾第二批。Hashtable 的十处元素/entry 比较**全在 ECode 函数里**（无 HashMap 的
+AutoPtr 内层 helper 拦路）——ElementEquals + FAIL_RETURN 直上：五处 key 比较（保持
+java Hashtable 的 `e.key.equals(key)` 方向）、Contains 的 value、Equals 的 value 委托、
+putIfAbsent 的 key、EntrySet 的两处 **entry 对象比较**（比较的是 entry 本身，非 key）、
+Entry::Equals 的 key/value 双比较。判据 +1（`WhatTheKeysOwnEqualsRefusesComesOutOf
+ContainsKey`：恒拒 key 桩——真改前 rc=1）。**记档**：java Hashtable 与 HashMap 的
+比较方向不同（前者 `e.key.equals(key)`、后者 `key.equals(k)`）——历史遗留，COMO 两边
+都保持各自方向。遗留：CHM 20 处（含独立 TreeNode）、HashMap 的 TreeNode::Find 链。
+回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
+3884 例零失败（实测，+1 即本批判据）。

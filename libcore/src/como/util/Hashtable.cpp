@@ -19,6 +19,7 @@
 #include "como/core/Math.h"
 #include "como/util/Collections.h"
 #include "como/util/Hashtable.h"
+#include <como/util/ElementEquals.h>
 #include "como.core.IStringBuilder.h"
 #include "como.util.ISet.h"
 #include <comolog.h>
@@ -149,7 +150,9 @@ ECode Hashtable::Contains(
 
     for (Integer i = mTable.GetLength() - 1; i >= 0; i--) {
         for (HashtableEntry* e = mTable[i]; nullptr != e; e = e->mNext) {
-            if (Object::Equals(e->mValue, value)) {
+            Boolean valueSame = false;
+            FAIL_RETURN(ElementEquals(e->mValue, value, valueSame));
+            if (valueSame) {
                 result = true;
                 return NOERROR;
             }
@@ -179,7 +182,11 @@ ECode Hashtable::ContainsKey(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
-        if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
+        Boolean keySame = false;
+        if (e->mHash == hash) {
+            FAIL_RETURN(ElementEquals(e->mKey, key, keySame));
+        }
+        if (keySame) {
             result = true;
             return NOERROR;
         }
@@ -201,7 +208,11 @@ ECode Hashtable::Get(
     Integer hash = Object::GetHashCode(key);
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
-        if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
+        Boolean keySame = false;
+        if (e->mHash == hash) {
+            FAIL_RETURN(ElementEquals(e->mKey, key, keySame));
+        }
+        if (keySame) {
             value = e->mValue;
             return NOERROR;
         }
@@ -299,7 +310,11 @@ ECode Hashtable::Put(
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
     for (; nullptr != entry; entry = entry->mNext) {
-        if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
+        Boolean keySame = false;
+        if (entry->mHash == hash) {
+            FAIL_RETURN(ElementEquals(entry->mKey, key, keySame));
+        }
+        if (keySame) {
             if (nullptr != prevValue) {
                 *prevValue = entry->mValue;
                 REFCOUNT_ADD(*prevValue);
@@ -332,7 +347,11 @@ ECode Hashtable::Remove(
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     AutoPtr<HashtableEntry> e = mTable[index];
     for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
-        if ((e->mHash == hash) && Object::Equals(e->mKey, key)) {
+        Boolean keySame = false;
+        if (e->mHash == hash) {
+            FAIL_RETURN(ElementEquals(e->mKey, key, keySame));
+        }
+        if (keySame) {
             mModCount++;
             if (nullptr != prev) {
                 prev->mNext = e->mNext;
@@ -548,6 +567,7 @@ ECode Hashtable::Equals(
         AutoPtr<IInterface> key, value;
         e->GetKey(key);
         e->GetValue(value);
+        Boolean valueSame = false;
         if (nullptr == value) {
             AutoPtr<IInterface> v1;
             Boolean contains;
@@ -558,7 +578,8 @@ ECode Hashtable::Equals(
         } else {
             AutoPtr<IInterface> v1;
             t->Get(key, v1);
-            if (!Object::Equals(value, v1)) {
+            FAIL_RETURN(ElementEquals(value, v1, valueSame));
+            if (!valueSame) {
                 result = false;
                 return NOERROR;
             }
@@ -627,7 +648,11 @@ ECode Hashtable::PutIfAbsent(
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
     for (; nullptr != entry; entry = entry->mNext) {
-        if ((entry->mHash == hash) && Object::Equals(entry->mKey, key)) {
+        Boolean keySame = false;
+        if (entry->mHash == hash) {
+            FAIL_RETURN(ElementEquals(entry->mKey, key, keySame));
+        }
+        if (keySame) {
             IInterface* old = entry->mValue;
             if (nullptr == old) {
                 entry->mValue = value;
@@ -742,7 +767,9 @@ ECode Hashtable::EntrySet::Contains(
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
     for (HashtableEntry* e = mOwner->mTable[index]; nullptr != e; e = e->mNext) {
-        if (e->mHash == hash && Object::Equals(e, entry)) {
+        Boolean entrySame = false;
+        FAIL_RETURN(ElementEquals(e, entry, entrySame));
+        if (e->mHash == hash && entrySame) {
             result = true;
             return NOERROR;
         }
@@ -775,7 +802,9 @@ ECode Hashtable::EntrySet::Remove(
 
     AutoPtr<HashtableEntry> e = mOwner->mTable[index];
     for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
-        if (e->mHash == hash && Object::Equals(e, entry)) {
+        Boolean entrySame = false;
+        FAIL_RETURN(ElementEquals(e, entry, entrySame));
+        if (e->mHash == hash && entrySame) {
             mOwner->mModCount++;
             if (nullptr != prev) {
                 prev->mNext = e->mNext;
@@ -893,8 +922,10 @@ ECode Hashtable::HashtableEntry::Equals(
     AutoPtr<IInterface> key, value;
     e->GetKey(key);
     e->GetValue(value);
-    result = (nullptr == mKey ? nullptr == key : Object::Equals(mKey, key)) &&
-             (nullptr == mValue ? nullptr == value : Object::Equals(mValue, value));
+    Boolean keySame = false, valueSame = false;
+    FAIL_RETURN(ElementEquals(mKey, key, keySame));
+    FAIL_RETURN(ElementEquals(mValue, value, valueSame));
+    result = keySame && valueSame;
     return NOERROR;
 }
 
