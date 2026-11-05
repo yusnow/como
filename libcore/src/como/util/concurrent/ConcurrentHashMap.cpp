@@ -1508,7 +1508,7 @@ ECode ConcurrentHashMap::Get(
                 return NOERROR;
             }
         } else if (eh < 0) {
-            p = e->Find(h, key);
+            FAIL_RETURN(e->Find(h, key, p));
             if (nullptr != p) {
                 VOLATILE_GET(value, p->mVal);
             } else {
@@ -1643,7 +1643,9 @@ ECode ConcurrentHashMap::PutVal(
                     } else if (nullptr != f->Probe(IID_TreeBin)) {
                         AutoPtr<Node> p;
                         binCount = 2;
-                        if (nullptr != (p = TreeBin::From(f)->PutTreeVal(hash, key, value))) {
+                        AutoPtr<TreeNode> treeNode;
+                        FAIL_RETURN(TreeBin::From(f)->PutTreeVal(hash, key, value, treeNode));
+                        if (nullptr != (p = treeNode)) {
                             VOLATILE_GET(oldVal, p->mVal);
                             if (!onlyIfAbsent) {
                                 VOLATILE_SET(p->mVal, value);
@@ -1776,8 +1778,12 @@ ECode ConcurrentHashMap::ReplaceNode(
                         validated = true;
                         TreeBin* t = TreeBin::From(f);
                         AutoPtr<TreeNode> r, p;
-                        if (nullptr != (r = t->mRoot) &&
-                            nullptr != (p = r->FindTreeNode(hash, key, false))) {
+                        AutoPtr<TreeNode> treeNode;
+                        if (nullptr != (r = t->mRoot)) {
+                            FAIL_RETURN(r->FindTreeNode(hash, key, false, treeNode));
+                            p = treeNode;
+                        }
+                        if (nullptr != p) {
                             VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
                             Boolean valueSame = false;
                             if (nullptr == cv) {
@@ -1785,15 +1791,15 @@ ECode ConcurrentHashMap::ReplaceNode(
                             } else {
                                 FAIL_RETURN(ElementEquals(cv, pv, valueSame));
                             }
-                            if (valueSame) {
-                                oldVal = pv;
-                                if (nullptr != value) {
-                                    VOLATILE_SET(p->mVal, value);
-                                } else if (t->RemoveTreeNode(p)) {
-                                    VOLATILE_GET(AutoPtr<TreeNode> node, t->mFirst);
-                                    SetTabAt(tab, i, Untreeify(node));
-                                }
+                        if (valueSame) {
+                            oldVal = pv;
+                            if (nullptr != value) {
+                                VOLATILE_SET(p->mVal, value);
+                            } else if (t->RemoveTreeNode(p)) {
+                                VOLATILE_GET(AutoPtr<TreeNode> node, t->mFirst);
+                                SetTabAt(tab, i, Untreeify(node));
                             }
+                        }
                         }
                     } else if (nullptr != f->Probe(IID_ReservationNode)) {
                         Logger::E("ConcurrentHashMap", "Recursive update");
@@ -2709,21 +2715,28 @@ ECode ConcurrentHashMap::Node::Equals(
     return NOERROR;
 }
 
-AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::Node::Find(
+ECode ConcurrentHashMap::Node::Find(
     /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
+    /* [in] */ IInterface* k,
+    /* [out] */ AutoPtr<Node>& node)
 {
+    node = nullptr;
     AutoPtr<Node> e = this;
     if (nullptr != k) {
         do {
             AutoPtr<IInterface> ek;
-            if (e->mHash == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                                  (nullptr != ek && Object::Equals(k, ek)))) {
-                return e;
+            Boolean keySame = false;
+            if (e->mHash == h) {
+                ek = e->mKey;
+                FAIL_RETURN(ElementEquals(k, ek, keySame));
+            }
+            if (e->mHash == h && keySame) {
+                node = e;
+                return NOERROR;
             }
         } while (VOLATILE_GET_INLINE(e, e->mNext), nullptr != e);
     }
-    return nullptr;
+    return NOERROR;
 }
 
 //-------------------------------------------------------------------------
@@ -2737,9 +2750,10 @@ IInterface* ConcurrentHashMap::ForwardingNode::Probe(
     return Node::Probe(iid);
 }
 
-AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::ForwardingNode::Find(
+ECode ConcurrentHashMap::ForwardingNode::Find(
     /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
+    /* [in] */ IInterface* k,
+    /* [out] */ AutoPtr<Node>& node)
 {
     // loop to avoid arbitrarily deep recursion on forwarding nodes
     TableInHand tab(ReadTheTable(mNextTable));
@@ -2749,25 +2763,30 @@ OUTER:
         Integer n;
         if (nullptr == k || tab.IsNull() || (n = tab.GetLength()) == 0 ||
             nullptr == (e = TabAt(tab, (n - 1) & h))) {
-            return nullptr;
+            return NOERROR;
         }
         for (;;) {
             Integer eh;
             AutoPtr<IInterface> ek;
-            if ((eh = e->mHash) == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                                         (nullptr != ek && Object::Equals(k, ek)))) {
-                return e;
+            Boolean keySame = false;
+            if ((eh = e->mHash) == h) {
+                ek = e->mKey;
+                FAIL_RETURN(ElementEquals(k, ek, keySame));
+            }
+            if ((eh = e->mHash) == h && keySame) {
+                node = e;
+                return NOERROR;
             }
             if (eh < 0) {
                 if (nullptr != e->Probe(IID_ForwardingNode)) {
                     tab = ReadTheNextTableOf((ForwardingNode*)e.Get());
                     goto OUTER;
                 } else {
-                    return e->Find(h, k);
+                    return e->Find(h, k, node);
                 }
             }
             if (VOLATILE_GET_INLINE(e, e->mNext), nullptr == e) {
-                return nullptr;
+                return NOERROR;
             }
         }
     }
@@ -2784,55 +2803,76 @@ IInterface* ConcurrentHashMap::ReservationNode::Probe(
     return Node::Probe(iid);
 }
 
-AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::ReservationNode::Find(
+ECode ConcurrentHashMap::ReservationNode::Find(
     /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
+    /* [in] */ IInterface* k,
+    /* [out] */ AutoPtr<Node>& node)
 {
-    return nullptr;
+    node = nullptr;
+    return NOERROR;
 }
 
 //-------------------------------------------------------------------------
 
-AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeNode::Find(
-    /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
-{
-    return (Node*)FindTreeNode(h, k, false).Get();
-}
-
-AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeNode::FindTreeNode(
+ECode ConcurrentHashMap::TreeNode::Find(
     /* [in] */ Integer h,
     /* [in] */ IInterface* k,
-    /* [in] */ Boolean compare)
+    /* [out] */ AutoPtr<Node>& node)
 {
-    if (nullptr != k) {
-        AutoPtr<TreeNode> p = this;
-        do {
-            Integer ph, dir;
-            AutoPtr<IInterface> pk;
-            AutoPtr<TreeNode> q, pl = p->mLeft, pr = p->mRight;
-            if ((ph = p->mHash) > h) {
-                p = pl;
-            } else if (ph < h) {
-                p = pr;
-            } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                       (nullptr != pk && Object::Equals(k, pk))) {
-                return p;
-            } else if (nullptr == pl) {
+    AutoPtr<TreeNode> treeNode;
+    FAIL_RETURN(FindTreeNode(h, k, false, treeNode));
+    if (nullptr != treeNode) {
+        node = treeNode;
+    }
+    return NOERROR;
+}
+
+ECode ConcurrentHashMap::TreeNode::FindTreeNode(
+    /* [in] */ Integer h,
+    /* [in] */ IInterface* k,
+    /* [in] */ Boolean compare,
+    /* [out] */ AutoPtr<TreeNode>& node)
+{
+    node = nullptr;
+    if (nullptr == k) {
+        return NOERROR;
+    }
+    AutoPtr<TreeNode> p = this;
+    do {
+        Integer ph, dir;
+        AutoPtr<IInterface> pk;
+        AutoPtr<TreeNode> q, pl = p->mLeft, pr = p->mRight;
+        if ((ph = p->mHash) > h) {
+            p = pl;
+        } else if (ph < h) {
+            p = pr;
+        } else {
+            // What the key's own equals refuses comes out of the walk (B207).
+            pk = p->mKey;
+            Boolean keySame = false;
+            FAIL_RETURN(ElementEquals(k, pk, keySame));
+            if (keySame) {
+                node = p;
+                return NOERROR;
+            }
+            if (nullptr == pl) {
                 p = pr;
             } else if (nullptr == pr) {
                 p = pl;
             } else if ((compare || nullptr != IComparable::Probe(k)) &&
                        (dir = CompareComparables(k, pk)) != 0) {
                 p = (dir < 0) ? pl : pr;
-            } else if (nullptr != (q = pr->FindTreeNode(h, k, compare))) {
-                return q;
             } else {
+                FAIL_RETURN(pr->FindTreeNode(h, k, compare, q));
+                if (nullptr != q) {
+                    node = q;
+                    return NOERROR;
+                }
                 p = pl;
             }
-        } while (nullptr != p);
-    }
-    return nullptr;
+        }
+    } while (nullptr != p);
+    return NOERROR;
 }
 
 //-------------------------------------------------------------------------
@@ -2938,19 +2978,26 @@ void ConcurrentHashMap::TreeBin::ContendedLock()
     }
 }
 
-AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeBin::Find(
+ECode ConcurrentHashMap::TreeBin::Find(
     /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
+    /* [in] */ IInterface* k,
+    /* [out] */ AutoPtr<Node>& node)
 {
+    node = nullptr;
     if (nullptr != k) {
         for (AutoPtr<Node> e = mFirst.Get(); nullptr != e;) {
             Integer s;
             AutoPtr<IInterface> ek;
             VOLATILE_GET(s, mLockState);
             if ((s & (WAITER | WRITER)) != 0) {
-                if (e->mHash == h && ((ek = e->mKey, IInterface::Equals(ek, k)) ||
-                                      (nullptr != ek && Object::Equals(k, ek)))) {
-                    return e;
+                Boolean keySame = false;
+                if (e->mHash == h) {
+                    ek = e->mKey;
+                    FAIL_RETURN(ElementEquals(k, ek, keySame));
+                }
+                if (e->mHash == h && keySame) {
+                    node = e;
+                    return NOERROR;
                 }
                 VOLATILE_GET(e, e->mNext);
             } else if (COMPARE_AND_SWAP_INT(this, mLockState, s, s + READER)) {
@@ -2960,27 +3007,32 @@ AutoPtr<ConcurrentHashMap::Node> ConcurrentHashMap::TreeBin::Find(
                 // again, and never ends (B206 - java's TreeBin.find breaks
                 // out of the loop here too).
                 AutoPtr<TreeNode> r, p;
-                p = nullptr == (r = mRoot) ? nullptr : r->FindTreeNode(h, k, false);
+                if (nullptr != mRoot) {
+                    FAIL_RETURN(mRoot->FindTreeNode(h, k, false, p));
+                }
                 AutoPtr<IThread> w;
                 if (GET_AND_ADD_INT(this, mLockState, -READER) == (READER | WAITER) &&
                     nullptr != (w = mWaiter)) {
                     LockSupport::Unpark(w);
                 }
                 if (nullptr != p) {
-                    return p;
+                    node = p;
+                    return NOERROR;
                 }
                 break;
             }
         }
     }
-    return nullptr;
+    return NOERROR;
 }
 
-AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::PutTreeVal(
+ECode ConcurrentHashMap::TreeBin::PutTreeVal(
     /* [in] */ Integer h,
     /* [in] */ IInterface* k,
-    /* [in] */ IInterface* v)
+    /* [in] */ IInterface* v,
+    /* [out] */ AutoPtr<TreeNode>& node)
 {
+    node = nullptr;
     Boolean compare = false;
     Boolean searched = false;
     for (AutoPtr<TreeNode> p = mRoot;;) {
@@ -2993,22 +3045,33 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::PutTreeVal(
             dir = -1;
         } else if (ph < h) {
             dir = 1;
-        } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                   (nullptr != pk && Object::Equals(k, pk))) {
-            return p;
-        } else if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
-                   (dir = CompareComparables(k, pk)) == 0) {
-            if (!searched) {
-                AutoPtr<TreeNode> q, ch;
-                searched = true;
-                if ((nullptr != (ch = p->mLeft) &&
-                     nullptr != (q = ch->FindTreeNode(h, k, compare))) ||
-                    (nullptr != (ch = p->mRight) &&
-                     nullptr != (q = ch->FindTreeNode(h, k, compare)))) {
-                    return q;
-                }
+        } else {
+            Boolean keySame = false;
+            pk = p->mKey;
+            FAIL_RETURN(ElementEquals(k, pk, keySame));
+            if (keySame) {
+                node = p;
+                return NOERROR;
             }
-            dir = TieBreakOrder(k, pk);
+            if ((!compare && (compare = nullptr != IComparable::Probe(k), !compare)) ||
+                   (dir = CompareComparables(k, pk)) == 0) {
+                if (!searched) {
+                    AutoPtr<TreeNode> ch;
+                    AutoPtr<TreeNode> q;
+                    searched = true;
+                    if (nullptr != (ch = p->mLeft)) {
+                        FAIL_RETURN(ch->FindTreeNode(h, k, compare, q));
+                    }
+                    if (nullptr == q && nullptr != (ch = p->mRight)) {
+                        FAIL_RETURN(ch->FindTreeNode(h, k, compare, q));
+                    }
+                    if (nullptr != q) {
+                        node = q;
+                        return NOERROR;
+                    }
+                }
+                dir = TieBreakOrder(k, pk);
+            }
         }
 
         AutoPtr<TreeNode> xp = p;
@@ -3034,7 +3097,7 @@ AutoPtr<ConcurrentHashMap::TreeNode> ConcurrentHashMap::TreeBin::PutTreeVal(
         }
     }
     CHECK(CheckInvariants(mRoot));
-    return nullptr;
+    return NOERROR;
 }
 
 Boolean ConcurrentHashMap::TreeBin::RemoveTreeNode(

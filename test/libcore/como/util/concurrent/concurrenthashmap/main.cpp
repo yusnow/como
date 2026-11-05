@@ -6437,10 +6437,11 @@ TEST(ConcurrentHashMapTest, WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBin)
     Boolean there = true;
     // The ask used to spin forever here (the tree walk took the read lock,
     // looked once, and came back round with the bin's first node still in
-    // hand). What this ask locks today is that it answers at all; the
-    // refusal of the key's own equals travelling out is B205's remaining
-    // FindTreeNode work.
-    EXPECT_EQ(NOERROR, map->ContainsKey(asker.Get(), there));
+    // hand) and, once that was fixed, the key's own refusal was swallowed
+    // into a plain "not there". Both are answered now: the ask comes back
+    // with the refusal.
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->ContainsKey(asker.Get(), there));
 }
 
 // Removing many of them one by one has to hand back each old value: the

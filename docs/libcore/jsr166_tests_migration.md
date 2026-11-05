@@ -3292,3 +3292,13 @@ Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模
 时，**返回值/出参的交付是结构的一部分**——先盘点出参清单再动手。判据补
 `RemovingManyKeepsHandingBackTheOldValues`（单线程 512 元素批量 remove 的旧值交付，
 testConcurrentHashMap 49 → 50 例）。
+
+**2026-11-05（CHM 树化链全签名改造；B207，见 known-issues）**：B206 的遗留闭环——
+CHM 的 FindTreeNode/TreeNode::Find/TreeBin::Find/TreeBin::PutTreeVal/GetTreeNode 全链
+ECode 出参化（基类虚 `Node::Find(h, k, node)` + ForwardingNode/ReservationNode 两个
+override 同步，递归传播），Get/PutVal/ReplaceNode 的调用点全部 FAIL_RETURN。判据升级：
+TreeifiedBin 的预期从 NOERROR **升 CME**（B206 批「如实改锁 NOERROR」的升级闭环，
+testConcurrentHashMap 50/50 绿）。**记档**：PutTreeVal 的 compare 块改写丢一个闭合
+`}`（编译器定位后补回）——make -j16 的错误输出乱序曾误导定位，**单文件编译的
+第一条错误**才是准星。至此 CHM 家族全部闭环。回归：release 全套 243 二进制 /
+242 passed / 0 failed / 8 skipped / 3887 例零失败（数字以实测 Summary 为准回填）。

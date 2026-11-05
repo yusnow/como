@@ -87,9 +87,10 @@ public:
             /* [in] */ IInterface* obj,
             /* [out] */ Boolean& result) override;
 
-        virtual AutoPtr<Node> Find(
+        virtual ECode Find(
             /* [in] */ Integer h,
-            /* [in] */ IInterface* k);
+            /* [in] */ IInterface* k,
+            /* [out] */ AutoPtr<Node>& node);
 
     public:
         Integer mHash;
@@ -116,9 +117,10 @@ public:
         IInterface* Probe(
             /* [in] */ const InterfaceID& iid) override;
 
-        AutoPtr<Node> Find(
+        ECode Find(
             /* [in] */ Integer h,
-            /* [in] */ IInterface* k) override;
+            /* [in] */ IInterface* k,
+            /* [out] */ AutoPtr<Node>& node) override;
 
     public:
         Array<Node*> mNextTable;
@@ -133,9 +135,10 @@ public:
         IInterface* Probe(
             /* [in] */ const InterfaceID& iid) override;
 
-        AutoPtr<Node> Find(
+        ECode Find(
             /* [in] */ Integer h,
-            /* [in] */ IInterface* k) override;
+            /* [in] */ IInterface* k,
+            /* [out] */ AutoPtr<Node>& node) override;
     };
 
     class CounterCell
@@ -163,14 +166,16 @@ public:
             /* [in] */ TreeNode* parent)
             : Node(hash, key, val, next), mParent(parent) {}
 
-        AutoPtr<Node> Find(
-            /* [in] */ Integer h,
-            /* [in] */ IInterface* k) override;
-
-        AutoPtr<TreeNode> FindTreeNode(
+        ECode Find(
             /* [in] */ Integer h,
             /* [in] */ IInterface* k,
-            /* [in] */ Boolean compare);
+            /* [out] */ AutoPtr<Node>& node) override;
+
+        ECode FindTreeNode(
+            /* [in] */ Integer h,
+            /* [in] */ IInterface* k,
+            /* [in] */ Boolean compare,
+            /* [out] */ AutoPtr<TreeNode>& node);
 
     public:
         TreeNode* mParent = nullptr;
@@ -201,14 +206,16 @@ public:
             /* [in] */ IInterface* a,
             /* [in] */ IInterface* b);
 
-        AutoPtr<Node> Find(
-            /* [in] */ Integer h,
-            /* [in] */ IInterface* k) override;
-
-        AutoPtr<TreeNode> PutTreeVal(
+        ECode Find(
             /* [in] */ Integer h,
             /* [in] */ IInterface* k,
-            /* [in] */ IInterface* v);
+            /* [out] */ AutoPtr<Node>& node) override;
+
+        ECode PutTreeVal(
+            /* [in] */ Integer h,
+            /* [in] */ IInterface* k,
+            /* [in] */ IInterface* v,
+            /* [out] */ AutoPtr<TreeNode>& node);
 
         Boolean RemoveTreeNode(
             /* [in] */ TreeNode* p);
