@@ -798,7 +798,10 @@ String NativeThread::GetThreadName()
      * the wrong order round from it (see mNameText).
      */
     char snapshot[sizeof(mNameText) + 1];
-    memcpy(snapshot, mNameText, sizeof(mNameText));
+    // mNameText 总是以 \0 收尾（写侧先清零再截断拷入），strncpy 与 memcpy
+    // 等价；gcc 11 对经过内联链的成员数组的对象大小分析会误报「region of
+    // size 0」，strncpy 不触发同一路径。
+    strncpy(snapshot, mNameText, sizeof(mNameText));
     snapshot[sizeof(mNameText)] = '\0';
     return String(snapshot);
 }

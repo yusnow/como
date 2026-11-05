@@ -3218,3 +3218,16 @@ map，containsValue 应 CME——改前 rc=1 答 NOERROR）。**测试侧记档*
 要经 `como::util::IList` 面单跳）；**桩类继承 `AbstractList` 是这三批反复验证的最稳
 形态**。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3881 例零失败（实测，+1 即本批判据）。
+
+**2026-11-05（NativeThread::GetThreadName 的 memcpy 改 strncpy——gcc 误报的正当处置）**：
+编译告警 `-Wstringop-overread`（「reading 64 bytes from a region of size 0」）落在
+`GetThreadName` 的 `memcpy(snapshot, mNameText, sizeof(mNameText))`——白盒核对为
+**gcc 11 的误报**：`mNameText` 是 `char[64]` 定长成员数组（NativeThread.h:450），写侧
+先 memset 全量再按长度截断拷入（保证 \0 结尾）、读侧 memcpy 取数组全量——界内无误。
+误报来自 gcc 11 的 `__builtin_object_size` 对「成员数组 + 多层内联（Attach 的 lambda）
++ lambda 捕获」的对象大小分析失效（最小探针证实：单基 IComparable 过、SyncObject+
+IComparable 双基挂、与成员数组同链）。处置：memcpy 改 **strncpy**（mNameText 保证
+\0 收尾，语义等价；snapshot[64] 兜底），避开误报路径。testThreadGroup 10/10、
+testThreadCli 20/20 绿（无行为变化）。**记档**：对 gcc 11 的对象大小分析误报，
+改写读取方式优于 pragma 压制；同族告警的核对顺序——先证成员是定长数组、再证写侧
+界内、再证读侧全量，三者齐备才可断言误报。
