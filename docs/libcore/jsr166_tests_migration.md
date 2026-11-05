@@ -3257,3 +3257,17 @@ ContainsKey`：恒拒 key 桩——真改前 rc=1）。**记档**：java Hashtab
 都保持各自方向。遗留：CHM 20 处（含独立 TreeNode）、HashMap 的 TreeNode::Find 链。
 回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3884 例零失败（实测，+1 即本批判据）。
+
+**2026-11-05（树化桶的三函数签名改造；B205，见 known-issues）**：B203 的遗留闭环——
+TreeNode 的 Find/PutTreeVal/GetTreeNode 改 ECode 出参版，比较换 ElementEquals，递归与
+HashMap 三调用点（GetNode/PutVal/RemoveNode 的树化分支）全部 FAIL_RETURN（AutoPtr
+类型差用局部转换：GetNode 的出参是 Node、树查找给的是 TreeNode）。判据 +1
+（`WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBucket`：64 个 filler 撑表过
+MIN_TREEIFY_CAPACITY + 9 个同 hash key（第 9 个触发树化）后 Get 拒答 key——改后 CME、
+Find 打印确证树化路径被走）。**对照如实记档**：树化路径的真改前对照未转红（改前
+Get(refusing) 也答 NOERROR，吞点不在 Find 比较本身或链路有未理解的传播）——判据保留
+为修复后行为锁定；三步核实的教训（定长数组/写侧界内/读侧全量）在此不适用，待深究。
+**判据构造记档**：树化要两个条件同时满足——表 ≥ MIN_TREEIFY_CAPACITY(64)（64 个
+filler 撑表）+ 同 hash 链长到 TREEIFY_THRESHOLD(8)（第 9 个同 hash key 触发）——只放
+8 个同 hash key 不会树化。回归：release 全套 243 二进制 / 242 passed / 0 failed /
+8 skipped / 3885 例零失败（实测，+1 即本批判据）。

@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/TreeNode.h"
+#include <como/util/ElementEquals.h>
 
 namespace como {
 namespace util {
@@ -71,50 +72,64 @@ void TreeNode::MoveRootToFront(
     }
 }
 
-AutoPtr<TreeNode> TreeNode::Find(
+ECode TreeNode::Find(
     /* [in] */ Integer h,
     /* [in] */ IInterface* k,
-    /* [in] */ Boolean compare)
+    /* [in] */ Boolean compare,
+    /* [out] */ AutoPtr<TreeNode>& node)
 {
+    node = nullptr;
+
     TreeNode* p = this;
     do {
         Integer ph, dir;
         IInterface* pk;
         TreeNode* pl = p->mLeft;
         TreeNode* pr = p->mRight;
-        TreeNode* q = nullptr;
+        AutoPtr<TreeNode> q;
 
         if (ph = p->mHash, ph > h) {
             p = pl;
         } else if (ph < h) {
             p = pr;
-        } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                   (nullptr != k && Object::Equals(k, pk))) {
-            return p;
-        } else if (nullptr == pl) {
-            p = pr;
-        } else if (nullptr == pr) {
-            p = pl;
-        } else if (compare && (dir = HashMap::CompareComparables(k, pk), dir != 0)) {
-            p = dir < 0 ? pl : pr;
-        } else if (q = pr->Find(h, k, compare), nullptr != q) {
-            return q;
         } else {
-            p = pl;
+            // What the key's own equals refuses comes out of the walk (B205).
+            pk = p->mKey;
+            Boolean keySame = false;
+            FAIL_RETURN(ElementEquals(k, pk, keySame));
+            if (keySame) {
+                node = p;
+                return NOERROR;
+            }
+            if (nullptr == pl) {
+                p = pr;
+            } else if (nullptr == pr) {
+                p = pl;
+            } else if (compare && (dir = HashMap::CompareComparables(k, pk), dir != 0)) {
+                p = dir < 0 ? pl : pr;
+            } else {
+                FAIL_RETURN(pr->Find(h, k, compare, q));
+                if (nullptr != q) {
+                    node = q;
+                    return NOERROR;
+                }
+                p = pl;
+            }
         }
     } while (nullptr != p);
-    return nullptr;
+    return NOERROR;
 }
 
-AutoPtr<TreeNode> TreeNode::GetTreeNode(
+ECode TreeNode::GetTreeNode(
     /* [in] */ Integer h,
-    /* [in] */ IInterface* k)
+    /* [in] */ IInterface* k,
+    /* [out] */ AutoPtr<TreeNode>& node)
 {
-    AutoPtr<TreeNode> node = nullptr != mParent ? Root() : AutoPtr<TreeNode>(this);
+    AutoPtr<TreeNode> root = nullptr != mParent ? Root() : AutoPtr<TreeNode>(this);
     // `compare` asks Find() to order the keys with IComparable. Without it
     // every lookup in a bin that holds several keys of one hash walks the
     // whole right subtree before it answers, which makes the bin a list.
-    return node->Find(h, k, true);
+    return root->Find(h, k, true, node);
 }
 
 Integer TreeNode::TieBreakOrder(
@@ -192,13 +207,16 @@ AutoPtr<HashMap::Node> TreeNode::Untreeify(
     return hd;
 }
 
-AutoPtr<TreeNode> TreeNode::PutTreeVal(
+ECode TreeNode::PutTreeVal(
     /* [in] */ HashMap* map,
     /* [in] */ Array<Node*>& tab,
     /* [in] */ Integer h,
     /* [in] */ IInterface* k,
-    /* [in] */ IInterface* v)
+    /* [in] */ IInterface* v,
+    /* [out] */ AutoPtr<TreeNode>& node)
 {
+    node = nullptr;
+
     IComparable* kc = nullptr;
     Boolean searched = false;
     AutoPtr<TreeNode> root = (nullptr != mParent) ? Root() : AutoPtr<TreeNode>(this);
@@ -209,20 +227,34 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
             dir = -1;
         } else if (ph < h) {
             dir = 1;
-        } else if ((pk = p->mKey, IInterface::Equals(pk, k)) ||
-                   (nullptr != k && Object::Equals(k, pk))) {
-            return p;
-        } else if ((nullptr == kc && (kc = IComparable::Probe(k), nullptr == kc)) ||
-                   (dir = HashMap::CompareComparables(k, pk), dir == 0)) {
-            if (!searched) {
-                TreeNode *q, *ch;
-                searched = true;
-                if (((ch = p->mLeft, nullptr != ch) && (q = ch->Find(h, k, kc), nullptr != q)) ||
-                    ((ch = p->mRight, nullptr != ch) && (q = ch->Find(h, k, kc), nullptr != q))) {
-                    return q;
-                }
+        } else {
+            // What the key's own equals refuses comes out of the walk (B205).
+            pk = p->mKey;
+            Boolean keySame = false;
+            FAIL_RETURN(ElementEquals(k, pk, keySame));
+            if (keySame) {
+                node = p;
+                return NOERROR;
             }
-            dir = TieBreakOrder(k, pk);
+            if ((nullptr == kc && (kc = IComparable::Probe(k), nullptr == kc)) ||
+                (dir = HashMap::CompareComparables(k, pk), dir == 0)) {
+                if (!searched) {
+                    TreeNode* ch;
+                    AutoPtr<TreeNode> q;
+                    searched = true;
+                    if (ch = p->mLeft, nullptr != ch) {
+                        FAIL_RETURN(ch->Find(h, k, kc, q));
+                    }
+                    if (nullptr == q && (ch = p->mRight, nullptr != ch)) {
+                        FAIL_RETURN(ch->Find(h, k, kc, q));
+                    }
+                    if (nullptr != q) {
+                        node = q;
+                        return NOERROR;
+                    }
+                }
+                dir = TieBreakOrder(k, pk);
+            }
         }
 
         TreeNode* xp = p;
@@ -240,11 +272,11 @@ AutoPtr<TreeNode> TreeNode::PutTreeVal(
                 ((TreeNode*)xpn)->mPrev = x;
             }
             MoveRootToFront(tab, BalanceInsertion(root, x));
-            return nullptr;
+            return NOERROR;
         }
     }
 
-    return nullptr;
+    return NOERROR;
 }
 
 void TreeNode::RemoveTreeNode(

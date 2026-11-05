@@ -6221,3 +6221,39 @@ TEST(HashMapTest, TakingTheMiddleOfAChainKeepsTheRest)
     ASSERT_EQ(NOERROR, map->Get(kb.Get(), found));
     EXPECT_NE(nullptr, found.Get()) << "b survives the tail taken out";
 }
+
+//---- B205: what the key refuses in a treeified bucket ----------------------
+//
+// Eight keys of one hash turn a bin into a tree, and the walk down the tree
+// asks each key's own equals just the same - what it refuses comes out of
+// the ask.
+
+TEST(HashMapTest, WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBucket)
+{
+    AutoPtr<IHashMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IHashMap, (IInterface**)&map));
+    AutoPtr<IInterface> gone;
+    // A bin only turns into a tree once the table itself holds
+    // MIN_TREEIFY_CAPACITY (64) slots: the filler keys below bring the table
+    // up to that, so the eight keys of one hash really do treeify.
+    for (Integer i = 0; i < 64; i++) {
+        AutoPtr<IInterface> fillerKey = CoreUtils::Box(1000 + i);
+        AutoPtr<IInterface> fillerValue = CoreUtils::Box(i);
+        ASSERT_EQ(NOERROR, map->Put(fillerKey.Get(), fillerValue.Get(), &gone));
+    }
+    // Nine keys of one hash: the bin holds eight before the ninth tips it
+    // into a tree (TREEIFY_THRESHOLD is the length the chain reaches).
+    for (Integer i = 0; i < 9; i++) {
+        String text = "k" + String::ValueOf(i);
+        AutoPtr<IInterface> key = static_cast<IInterface*>(
+                static_cast<como::util::IList*>(new StableKey203(text.string())));
+        AutoPtr<IInterface> value = CoreUtils::Box(i);
+        ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+    }
+
+    AutoPtr<IInterface> asker = static_cast<IInterface*>(
+            static_cast<como::util::IList*>(new RefusingKey203()));
+    AutoPtr<IInterface> out;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->Get(asker.Get(), out));
+}

@@ -248,9 +248,9 @@ ECode HashMap::GetNode(
         return NOERROR;
     }
     if (TreeNode::IsTreeNode(first)) {
-        // A treeified bucket keeps its own swallow for now (its helper does
-        // not answer with an ECode either); the list walk below propagates.
-        node = static_cast<TreeNode*>(first.Get())->GetTreeNode(hash, key);
+        AutoPtr<TreeNode> treeNode;
+        FAIL_RETURN(static_cast<TreeNode*>(first.Get())->GetTreeNode(hash, key, treeNode));
+        node = treeNode;
         return NOERROR;
     }
 
@@ -333,9 +333,9 @@ ECode HashMap::PutVal(
         }
         if (nullptr == e) {
             if (TreeNode::IsTreeNode(p)) {
-                // A treeified bucket keeps its own swallow for now: its
-                // helper does not answer with an ECode either (B203 记档).
-                e = static_cast<TreeNode*>(p.Get())->PutTreeVal(this, tab, hash, key, value);
+                AutoPtr<TreeNode> treeNode;
+                FAIL_RETURN(static_cast<TreeNode*>(p.Get())->PutTreeVal(this, tab, hash, key, value, treeNode));
+                e = treeNode;
             } else {
                 Integer binCount = 0;
                 while (true) {
@@ -582,8 +582,9 @@ ECode HashMap::RemoveNode(
         AutoPtr<Node> e = p->mNext;
         if (nullptr != e) {
             if (TreeNode::IsTreeNode(p)) {
-                // A treeified bucket keeps its own swallow for now (B203).
-                found = static_cast<TreeNode*>(p.Get())->GetTreeNode(hash, key);
+                AutoPtr<TreeNode> treeNode;
+                FAIL_RETURN(static_cast<TreeNode*>(p.Get())->GetTreeNode(hash, key, treeNode));
+                found = treeNode;
             } else {
                 do {
                     k = e->mKey;

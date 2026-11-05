@@ -56,14 +56,16 @@ public:
         /* [in] */ Array<Node*>& tab,
         /* [in] */ TreeNode* root);
 
-    AutoPtr<TreeNode> Find(
+    ECode Find(
         /* [in] */ Integer h,
         /* [in] */ IInterface* k,
-        /* [in] */ Boolean compare);
+        /* [in] */ Boolean compare,
+        /* [out] */ AutoPtr<TreeNode>& node);
 
-    AutoPtr<TreeNode> GetTreeNode(
+    ECode GetTreeNode(
         /* [in] */ Integer h,
-        /* [in] */ IInterface* k);
+        /* [in] */ IInterface* k,
+        /* [out] */ AutoPtr<TreeNode>& node);
 
     static Integer TieBreakOrder(
         /* [in] */ IInterface* a,
@@ -75,12 +77,13 @@ public:
     AutoPtr<Node> Untreeify(
         /* [in] */ HashMap* map);
 
-    AutoPtr<TreeNode> PutTreeVal(
+    ECode PutTreeVal(
         /* [in] */ HashMap* map,
         /* [in] */ Array<Node*>& tab,
         /* [in] */ Integer h,
         /* [in] */ IInterface* k,
-        /* [in] */ IInterface* v);
+        /* [in] */ IInterface* v,
+        /* [out] */ AutoPtr<TreeNode>& node);
 
     void RemoveTreeNode(
         /* [in] */ HashMap* map,
