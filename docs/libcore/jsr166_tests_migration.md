@@ -3326,3 +3326,13 @@ API 落地——`UnmodifiableMap`（查询/相等三件套委托、修改全拒�
 访问段（public:）要显式，Collections 类中段的 private 段会吞掉后面声明的类。
 回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
 3890 例零失败（实测，+2 即本批两判据）。
+
+**2026-11-05（ConcurrentSkipListMap 的首个测试工程；B210，见 known-issues）**：B199 家族
+清尾第四批 + 新测试工程落地——`ConcurrentSkipListMap` 此前**零测试**，新工程
+`test/libcore/como/util/concurrent/skiplistmap/`（三例：value 拒答穿透 ×2、次序与值）。
+走查记录：CSLM 实现质量良好（跳表走查/比较方向的 java 语义对齐清晰）；ContainsValue 的
+静态双比较换 ElementEquals 传播。**测试工程记档**：测试 main.cpp 的入口是
+`ECode Main(Array<String>&)` + `#include <test/gtest.h>`（COMO 包装版，带
+`InitGoogleTest(Array<String>&)`）；**dbg/aubsan 树与 rls 树的 libcore.so 严禁混拷**
+（dbg 版拷进 rls 的 bin 曾致全套 244 个测试大面积失败）。回归：release 全套 244 二
+进制 / 243 passed / 0 failed / 8 skipped / 3893 例零失败（实测，+3 即新工程三判据）。

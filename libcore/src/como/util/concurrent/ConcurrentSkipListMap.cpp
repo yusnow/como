@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/concurrent/ConcurrentSkipListMap.h"
+#include <como/util/ElementEquals.h>
 
 #include "como.core.IComparable.h"
 
@@ -284,8 +285,9 @@ ECode ConcurrentSkipListMap::ContainsValue(
         if (nullptr == at->mValue) {
             continue;
         }
-        if (IInterface::Equals(value, at->mValue) ||
-                Object::Equals(value, at->mValue)) {
+        Boolean valueSame = false;
+        FAIL_RETURN(ElementEquals(value, at->mValue, valueSame));
+        if (valueSame) {
             contains = true;
             return NOERROR;
         }
