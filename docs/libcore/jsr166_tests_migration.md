@@ -3555,3 +3555,22 @@ CString.cpp:490、StringUtils.cpp:773/786、Hashtable::ToString 两处、
 Thread/FieldPosition 的日志），Hashtable::ToString 整块的 sb->Append 裸调用
 亦未修（B215 记档）。回归：release 全套 244 二进制 / 243 passed / 0 failed /
 8 skipped / 3906 例零失败（实测，+2 即 B222 两判据）。
+
+**2026-11-06（B223：Hashtable::ToString 整块吞码收口）**：把 B215（循环内
+Next/GetKey/GetValue）、B220（value 侧身份判定）、B222（CStringBuffer 的
+append(Object)）三批分别记档的遗留一次收口。该函数的 `GetSize`、
+`GetEntrySet`、`entries->GetIterator` 与 6 处 `sb->Append(...)` 全是裸语句，
+key/value 的文本又走静态 `Object::ToString`，java 的 `toString()` 拒答被
+两层吞掉。**修**：整块改全链 `FAIL_RETURN`，key/value 改走
+`sb->Append(IInterface*)`——`sb` 是 `CStringBuilder`，其 `Append(IInterface*)`
+在 B193 已用 `IObject::Probe` 加 `FAIL_RETURN` 虚 ToString，拒答自然传播；
+`this Map` 身份判定与 B220 修复保留。**判据**：`RefusingToString223`
+（AbstractList 子类、ToString 恒拒答 CME）+ key/value 两例，改前 rc=1 双红
+（NOERROR），改后绿；**行为锁**：B220 三例仍 3/3 绿（equals 恒 true 的
+key/value 不写 `(this Map)`、key/value=self 仍写），testCollections
+91 -> **93 例全绿**，aubsan 五例 rc=0。**排除**：`AbstractMap::ToString`
+在 B214 已用 `FAIL_RETURN(sb->Append(key))`，同一传播路径，无需再改。
+**遗留**：其余 8 处 `Object::ToString` 调用点（AbstractStringBuilder::Insert、
+CString.cpp:490、StringUtils.cpp:773/786、Thread/FieldPosition 日志）待逐批审。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3908 例零失败（实测，+2 即 B223 两判据）。

@@ -4382,3 +4382,78 @@ TEST(CollectionTest, WhatToStringSaysOfAValueThatEqualsEverything)
     EXPECT_EQ(nullptr, strstr(tableText.string(), "(this Map)"))
             << "Hashtable: " << tableText.string();
 }
+
+//---- B223: a map's ToString must let a key's or a value's refusal out -------
+//
+// java's Hashtable.toString() asks key.toString() / value.toString() through
+// the builder; a refusal there is thrown out of toString. This one asked the
+// static Object::ToString helper (which answers with a String and cannot
+// carry a refusal) and then called sb->Append as a bare statement, so both
+// layers were swallowed. B215 and B220 repaired the walk and the identity
+// test; these two cases ask for the text itself.
+
+namespace {
+
+class RefusingToString223
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingToString223, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatAKeyRefusesToSayComesOutOfHashtableToString)
+{
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingToString223()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, table->Put(key.Get(), value.Get(), &gone));
+    String text;
+    AutoPtr<IObject> asObject = IObject::Probe(table.Get());
+    ASSERT_NE(nullptr, asObject.Get());
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->ToString(text));
+}
+
+TEST(CollectionTest, WhatAValueRefusesToSayComesOutOfHashtableToString)
+{
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    AutoPtr<IInterface> key = CoreUtils::Box(7);
+    AutoPtr<IInterface> value = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingToString223()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, table->Put(key.Get(), value.Get(), &gone));
+    String text;
+    AutoPtr<IObject> asObject = IObject::Probe(table.Get());
+    ASSERT_NE(nullptr, asObject.Get());
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->ToString(text));
+}

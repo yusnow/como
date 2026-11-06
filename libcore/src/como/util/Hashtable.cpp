@@ -447,7 +447,7 @@ ECode Hashtable::ToString(
     AutoLock lock(this);
 
     Integer max;
-    GetSize(max);
+    FAIL_RETURN(GetSize(max));
     max = max - 1;
     if (max == -1) {
         str = "{}";
@@ -458,14 +458,14 @@ ECode Hashtable::ToString(
     FAIL_RETURN(CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
 
     AutoPtr<ISet> entries;
-    GetEntrySet(entries);
+    FAIL_RETURN(GetEntrySet(entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(entries->GetIterator(it));
 
     // The braces and the mark between a key and its value are characters:
     // given as they are written here, they would be widened to the numbers
     // they stand for and written out as those instead.
-    sb->Append((Char)'{');
+    FAIL_RETURN(sb->Append((Char)'{'));
     for (Integer i = 0;; i++) {
         AutoPtr<IInterface> e;
         FAIL_RETURN(it->Next(e));
@@ -476,21 +476,28 @@ ECode Hashtable::ToString(
         AutoPtr<IInterface> key, value;
         FAIL_RETURN(entry->GetKey(key));
         FAIL_RETURN(entry->GetValue(value));
-        sb->Append(IInterface::Equals(key, (IHashtable*)this) ? String("(this Map)")
-                                                              : Object::ToString(key));
-        sb->Append((Char)'=');
-        // java asks value == this here, not value.equals(this): only the map
-        // itself is written as "(this Map)". Object::Equals asks the value's
-        // own equals, which both mistakes an agreeing value for the map and
-        // swallows a refusal from it (B220).
-        sb->Append(IInterface::Equals(value, (IHashtable*)this) ? String("(this Map)")
-                                                                : Object::ToString(value));
+        // java asks key == this here, and StringBuilder.append(Object) asks
+        // the object's own ToString: both a refusal from it and a refusal
+        // from the builder must travel out (B220, B223).
+        if (IInterface::Equals(key, (IHashtable*)this)) {
+            FAIL_RETURN(sb->Append(String("(this Map)")));
+        }
+        else {
+            FAIL_RETURN(sb->Append(key.Get()));
+        }
+        FAIL_RETURN(sb->Append((Char)'='));
+        if (IInterface::Equals(value, (IHashtable*)this)) {
+            FAIL_RETURN(sb->Append(String("(this Map)")));
+        }
+        else {
+            FAIL_RETURN(sb->Append(value.Get()));
+        }
 
         if (i == max) {
-            sb->Append((Char)'}');
+            FAIL_RETURN(sb->Append((Char)'}'));
             return sb->ToString(str);
         }
-        sb->Append(String(", "));
+        FAIL_RETURN(sb->Append(String(", ")));
     }
 
     return NOERROR;
