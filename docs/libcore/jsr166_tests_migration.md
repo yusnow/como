@@ -3366,3 +3366,14 @@ pos=4 lim=4 cap=4；(5,3)/(-1,2)/(0,5)/(MAX,1) 全部 IndexOutOfBoundsException�
 更正 known-issues 的 B211 行**。aubsan 树判据 rc=0、无 runtime error/ASan 报告。
 `testTypedBuffers` 24 → **25 例全绿**。回归：release 全套 244 二进制 /
 243 passed / 0 failed / 8 skipped / 3895 例零失败（实测，+1 即 B212 判据）。
+
+**2026-11-06（B59 账本探针的首次有效实测；并行线，非修复）**：aubsan 树
+`dbg.address-undefined` 的 16 线程 `comoConcurrentSoak`，30s 窗口、seed
+20261099 三轮 + 20261013 一轮 + 20261018 一轮，五轮全部 rc=0、
+`LEDGER-IMBALANCE` 0 条、无 ASan 报告、量具答 nothing was lost。**量具三坑已查清**：
+make 目标是 `comoConcurrentSoak`；aubsan 树路径是 `como.linux.x64.dbg.address-undefined`；
+`--duration` 的 `m` 后缀不被识别（`1m` 被当 1 小时，须写 `30s`/`60s`），
+且长窗口后台跑多次被长等待中断，改为短轮次前台跑才拿到有效结果。
+**结论边界**：短窗口五轮不能宣称 B59 已修——该 UAF 是概率性的、与负载强相关，
+原条目的「单种子 601 秒零报告」已被 seed 20261099 的崩溃证伪；风险等级仍为高，
+UAF 尾巴未闭环。下一步需无长等待干扰的 120s×6 轮统计或账本反查多减点。
