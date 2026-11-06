@@ -3592,3 +3592,23 @@ testStringBuilder 31 -> **33 例全绿**，aubsan rc=0。
 已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 的 Object::ToString
 仅用于日志文本，低风险。回归：release 全套 244 二进制 / 243 passed /
 0 failed / 8 skipped / 3910 例零失败（实测，+2 即 B224 两判据）。
+
+**2026-11-06（B225：Object::ToString 遗留面的可达性盘点，无代码改动）**：
+承接 B222/B223/B224 的静态 helper 吞码族，逐个判定剩余调用点：
+- `CString::ValueOf(IInterface*, String&)` 是同形 ECode 函数，但
+  `StringClass.cdl` 的 6 个 ValueOf 重载（Boolean/Char/Array<Char>/
+  Double/Float/Integer）里**没有 IInterface* 版本**，全库也无内部调用者，
+  属 CDL 未暴露的不可达实现方法。**按「不修没有判据的代码」不改，
+  风险排除**（B224 记档的待办至此结案）。
+- **新发现两处此前漏扫的调用点**：`AttributedString.cpp:142` 的
+  `AttributeEntry::ToString`（ECode）用 `Object::ToString(mKey) + "=" +
+  Object::ToString(mValue)`；同文件 `AttributeEntry::GetHashCode`（ECode）
+  用 `Object::GetHashCode(mKey) ^ Object::GetHashCode(mValue)`，两处都吞
+  key/value 的拒答（B199 家族）。`AttributeEntry` 是文件内类，但经
+  `AttributedString::GetIterator` 交出的 `IMapEntry` **可达**，下一批应
+  以拒答 ToString/GetHashCode 的 key 桩建判据后再修。
+- `DecimalFormat.cpp:329` 的 `Object::ToString(n)` 在数值格式化路径
+  （n 为 Number），需单独判据；`CStringBuilder.cpp:81` 是 B193 保留的
+  「非运行时对象」兜底路径；`StringUtils::Format` 返回 String（非 ECode）
+  属 B195 已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 仅日志文本。
+本批无生产代码、无测试数量变化。
