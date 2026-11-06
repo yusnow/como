@@ -125,7 +125,19 @@ ECode CStringBuffer::Append(
     /* [in] */ IInterface* obj)
 {
     AutoLock lock(this);
-    return AbstractStringBuilder::Append(Object::ToString(obj));
+    // java's append(Object) asks String.valueOf(obj), which asks
+    // obj.toString(): a refusal there is carried out of append. The static
+    // Object::ToString answers with a String and cannot carry one (B222).
+    if (nullptr == obj) {
+        return AbstractStringBuilder::Append(String("null"));
+    }
+    AutoPtr<IObject> asObject = IObject::Probe(obj);
+    if (nullptr == asObject.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    String text;
+    FAIL_RETURN(asObject->ToString(text));
+    return AbstractStringBuilder::Append(text);
 }
 
 ECode CStringBuffer::Append(

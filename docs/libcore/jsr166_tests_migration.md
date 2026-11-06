@@ -3538,3 +3538,20 @@ coclass；签名内容、参数类型与 IOAttribute 方向、ABI 布局、跨�
 差异、反射 Invoke 与直接调用的一致性仍未逐项比对，留后续批次。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3904 例零失败（实测，+1 即 B221 判据）。
+
+**2026-11-06（B222：CStringBuffer::Append(IInterface*) 的拒答吞码，B193 漏网）**：
+java 的 StringBuilder.append(Object) 走 String.valueOf(obj) 到 obj.toString()，
+拒答即向外抛；COMO 的 CStringBuffer 用静态 helper Object::ToString(obj)（返回
+String、无法携带 ECode），拒答被吞成普通文本。**关键对照**：姊妹类
+CStringBuilder::Append(IInterface*) 早在 B193 已改成 IObject::Probe(obj)->ToString
+加 FAIL_RETURN（注释在案），CStringBuffer 没跟上，两个 builder 行为分叉。
+修：改成与 CStringBuilder 同形（null 答 "null"、非运行时对象保留旧路径、
+其余 Probe 加 FAIL_RETURN 虚 ToString）。**判据**：
+`RefusingToString222`（AbstractList 子类、ToString 恒拒答 CME）+ 两例
+（改前 rc=1 实测 NOERROR 吞码、普通文本行为锁），改后全绿、
+testStringBuffer **16/16 绿**、aubsan rc=0。**遗留（如实）**：全库还有 8 处
+Object::ToString 调用点需逐个判据（AbstractStringBuilder::Insert、
+CString.cpp:490、StringUtils.cpp:773/786、Hashtable::ToString 两处、
+Thread/FieldPosition 的日志），Hashtable::ToString 整块的 sb->Append 裸调用
+亦未修（B215 记档）。回归：release 全套 244 二进制 / 243 passed / 0 failed /
+8 skipped / 3906 例零失败（实测，+2 即 B222 两判据）。

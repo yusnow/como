@@ -20,6 +20,7 @@
 #include "como.core.IStringBuffer.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include <como/util/AbstractList.h>
 #include <gtest/gtest.h>
 #include <initializer_list>
 #include <limits.h>
@@ -27,6 +28,8 @@
 
 using namespace como;
 using namespace como::core;
+using namespace como::util;
+using como::core::IID_IIterable;
 
 static AutoPtr<IStringBuffer> NewStringBuffer()
 {
@@ -833,4 +836,67 @@ TEST(StringBufferTest, NULsTheTextGrewByAreCharactersOfIt)
 
     EXPECT_EQ(como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, sb->DeleteCharAt(3));
     BufExpectChars(sb, BufCharsOf({ (Char)'a', (Char)'b', (Char)'X' }));
+}
+
+//---- B222: append(Object) must let an object's refusal out -----------------
+//
+// java's StringBuilder.append(Object) asks String.valueOf(obj), which asks
+// obj.toString(); an answer that is refused there is thrown out of append.
+// CStringBuffer::Append(IInterface*) asked Object::ToString(obj) instead,
+// a static helper that answers with a String and cannot carry a refusal,
+// so the refusal was swallowed and an ordinary text was appended.
+
+namespace {
+
+class RefusingToString222
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingToString222, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(StringBufferTest, WhatAnObjectRefusesToSayComesOutOfAppend)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    AutoPtr<IInterface> object = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingToString222()));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            sb->Append(object.Get()));
+}
+
+TEST(StringBufferTest, AnOrdinaryTextIsStillAppendedAfterTheFix)
+{
+    AutoPtr<IStringBuffer> sb = NewStringBuffer();
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->Append(String("abc")));
+    EXPECT_EQ(NOERROR, sb->Append((Char)'d'));
+    String text;
+    EXPECT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("abcd", text.string());
 }
