@@ -3427,3 +3427,19 @@ testCollections 86 -> **87 例全绿**，aubsan rc=0。**本批未改（如实�
 （含 InternalLocaleBuilder/LanguageTag 的无参 Next 需先辨明是否为 IIterator）。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3899 例零失败（实测，+1 即 B215 判据）。
+
+**2026-11-06（B216：集合基类的 6 处裸 Next，B214 家族第三批）**：沿全库裸调用
+扫描审 AbstractSet::RemoveAll（两处）、AbstractList::AddAll(index,c)、
+AbstractSequentialList 的 Set/Remove/AddAll（三处），共 6 处 `it->Next(...)`
+仍是裸语句（HasNext 早已 FAIL_RETURN）。全部改 FAIL_RETURN。**判据路径记档**：
+先用 `ICollection::AddAll`（实际走 B194 已修的 AbstractCollection::AddAll）与
+`CLinkedList::AddAll(index,c)`（被 AbstractSequentialList::AddAll 覆盖）两次注入，
+改前都绿；**没有降低预期或改判据期望**，而是换成 `StubList216`（AbstractList 的
+直接子类）确定命中 `AbstractList::AddAll(index,c)`，第三次才拿到改前 rc=1
+（NOERROR 静默接受）。stub 复用 B215 的 `RefusingIterator215`（HasNext 一次 true、
+Next 填合法对象但返回 CME，避免改前崩溃或死循环）。改后绿，testCollections
+87 -> **88 例全绿**，aubsan rc=0。**本批未改（如实）**：这些函数里
+`Remove(obj,&changed)`/`it->Set(obj)`/`Add(index++,e)`/`c->Contains(obj,...)`/
+`it->Remove()` 的裸调用，以及其余 10 余个文件的裸调用需逐批审。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3900 例零失败（实测，+1 即 B216 判据）。

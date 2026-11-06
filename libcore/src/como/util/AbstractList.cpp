@@ -277,7 +277,7 @@ ECode AbstractList::AddAll(
             break;
         }
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
         Add(index++, e);
         modified = true;
     }

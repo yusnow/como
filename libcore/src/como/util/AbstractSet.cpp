@@ -125,7 +125,7 @@ ECode AbstractSet::RemoveAll(
                 break;
             }
             AutoPtr<IInterface> obj;
-            it->Next(obj);
+            FAIL_RETURN(it->Next(obj));
             Boolean changed;
             Remove(obj, &changed);
             modified |= changed;
@@ -140,7 +140,7 @@ ECode AbstractSet::RemoveAll(
                 break;
             }
             AutoPtr<IInterface> obj;
-            it->Next(obj);
+            FAIL_RETURN(it->Next(obj));
             Boolean contains;
             if (c->Contains(obj, contains), contains) {
                 it->Remove();

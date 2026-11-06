@@ -4176,3 +4176,73 @@ TEST(CollectionTest, WhatTheEntryWalkRefusesIsWhatPutAllAnswers)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             table->PutAll(from.Get()));
 }
+
+//---- B216: the same refusal, in the collection base classes ----------------
+//
+// AbstractList::AddAll, AbstractSet::RemoveAll and the three walks in
+// AbstractSequentialList still call Next as a bare statement. The stub
+// collection hands out the B215 walk (one true HasNext, a well-formed
+// object, and a refusal at Next), so the old code quietly adds that object
+// and answers NOERROR instead of carrying the refusal out.
+
+namespace {
+
+class StubCollection216
+    : public como::util::AbstractCollection
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        AutoPtr<RefusingIterator215> walk = new RefusingIterator215();
+        it = static_cast<IIterator*>(walk.Get());
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubCollection216, como::util::AbstractCollection, ICollection,
+        IIterable);
+
+class StubList216
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubList216, como::util::AbstractList, IList, IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatAddAllAnswers)
+{
+    AutoPtr<IList> list = static_cast<IList*>(new StubList216());
+    AutoPtr<ICollection> from = static_cast<ICollection*>(new StubCollection216());
+    ASSERT_TRUE(nullptr != from.Get());
+    Boolean changed = false;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            list->AddAll((Integer)0, from.Get(), &changed));
+}

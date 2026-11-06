@@ -52,7 +52,7 @@ ECode AbstractSequentialList::Set(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     AutoPtr<IInterface> oldObj;
-    it->Next(oldObj);
+    FAIL_RETURN(it->Next(oldObj));
     it->Set(obj);
     if (nullptr != prevObj) {
         oldObj.MoveTo(prevObj);
@@ -84,7 +84,7 @@ ECode AbstractSequentialList::Remove(
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     AutoPtr<IInterface> oldObj;
-    it->Next(oldObj);
+    FAIL_RETURN(it->Next(oldObj));
     it->Remove();
     if (nullptr != obj) {
         oldObj.MoveTo(obj);
@@ -116,7 +116,7 @@ ECode AbstractSequentialList::AddAll(
             break;
         }
         AutoPtr<IInterface> obj;
-        it2->Next(obj);
+        FAIL_RETURN(it2->Next(obj));
         it1->Add(obj);
         modified = true;
     }
