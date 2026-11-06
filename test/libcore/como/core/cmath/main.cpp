@@ -539,3 +539,29 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * A floor division or remainder by nothing is refused in java with
+ * ArithmeticException (JVM probe FloorProbe.java: floorDiv(1,0) and
+ * floorMod(1,0) both answer !ArithmeticException). The four ECode methods
+ * are the places the refusal can be given: the arithmetic helpers behind
+ * them answer with a number, not with a question, and a C++ division by
+ * zero is not a thing the machine answers for at all.
+ */
+TEST(MathTest, WhatJavaAnswersOfAFloorDivisionByNothing)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    ASSERT_NE(nullptr, math.Get());
+
+    Integer intResult = 0;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+            math->FloorDiv((Integer)1, (Integer)0, intResult));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+            math->FloorMod((Integer)1, (Integer)0, intResult));
+
+    Long longResult = 0;
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+            math->FloorDiv((Long)1, (Long)0, longResult));
+    EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
+            math->FloorMod((Long)1, (Long)0, longResult));
+}

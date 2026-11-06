@@ -3377,3 +3377,19 @@ make 目标是 `comoConcurrentSoak`；aubsan 树路径是 `como.linux.x64.dbg.ad
 **结论边界**：短窗口五轮不能宣称 B59 已修——该 UAF 是概率性的、与负载强相关，
 原条目的「单种子 601 秒零报告」已被 seed 20261099 的崩溃证伪；风险等级仍为高，
 UAF 尾巴未闭环。下一步需无长等待干扰的 120s×6 轮统计或账本反查多减点。
+
+**2026-11-06（B213：java.lang.Math 的 FloorDiv/FloorMod/Round 差分走查，风险排除批）**：
+按任务书专项一选 java.lang 数值边界。逐方法对照 JDK：`Math.h` 的 inline
+FloorDiv/FloorMod 对 `MIN/-1` 提前特判（避免 C++ 有符号除零/溢出 UB）、用 `x % y`
+代替 `r*y` 避免乘积溢出；Max/Min 的 NaN 传播与 -0.0 特判、Signum 的无符号防溢出、
+Round 的 NaN/无穷/half 语义均与 java 一致。`CMath` 的四个 ECode 方法都已对
+`y==0` 返回 `E_ARITHMETIC_EXCEPTION`（java 的 ArithmeticException），且
+`Math::FloorDiv/Mod` 无其它直接调用方（直接 C++ 调用需调用方保证 y 非零，属
+错误码体系的有意设计差异，非迁移错误）。JVM 探针 `FloorProbe.java` 取真值：
+`(1,0)`→ArithmeticException、`(MIN,-1)`→div=MIN mod=0、`(-1,2)`→(-1,1)、
+`(1,-2)`→(-1,-1)。既有 `TestFloorDivisionAndRemainder` 与 `TestRounding` 已覆盖
+5 组差分、MIN/-1、Long 边界、NaN 与无穷，**唯一缺口是除零错误路径无判据**。
+本批追加 `WhatJavaAnswersOfAFloorDivisionByNothing`（四个 ECode 方法各一问），
+改后即绿、`testCMath` 10 -> **11 例全绿**。**结论：Math 模块未发现需修缺陷，
+风险排除**，不硬造 Bug。回归：release 全套 244 二进制 / 243 passed / 0 failed /
+8 skipped / 3896 例零失败（实测，+1 即 B213 判据）。
