@@ -17,6 +17,7 @@
 #include "como/core/AutoLock.h"
 #include "como/core/CStringBuffer.h"
 #include "como/text/AttributedString.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/CHashSet.h"
 #include "como/util/CHashtable.h"
 #include "como/util/CVector.h"
@@ -132,14 +133,38 @@ ECode AttributeEntry::SetValue(
 ECode AttributeEntry::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = Object::GetHashCode(mKey) ^ Object::GetHashCode(mValue);
+    // java's Map.Entry asks key.hashCode() ^ value.hashCode(); a refusal
+    // from either is carried out, not swallowed by a static helper (B226).
+    Long keyHash = 0;
+    Long valueHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(mKey.Get(), keyHash));
+    FAIL_RETURN(como::util::ElementHashCode(mValue.Get(), valueHash));
+    hash = keyHash ^ valueHash;
     return NOERROR;
 }
 
 ECode AttributeEntry::ToString(
     /* [out] */ String& str)
 {
-    str = Object::ToString(mKey) + "=" + Object::ToString(mValue);
+    // java's entry asks the key's and the value's own ToString; a refusal
+    // from either travels out (B226). java writes "null" for a null field.
+    String keyText;
+    AutoPtr<IObject> keyObject = IObject::Probe(mKey.Get());
+    if (nullptr != keyObject.Get()) {
+        FAIL_RETURN(keyObject->ToString(keyText));
+    }
+    else {
+        keyText = "null";
+    }
+    String valueText;
+    AutoPtr<IObject> valueObject = IObject::Probe(mValue.Get());
+    if (nullptr != valueObject.Get()) {
+        FAIL_RETURN(valueObject->ToString(valueText));
+    }
+    else {
+        valueText = "null";
+    }
+    str = keyText + "=" + valueText;
     return NOERROR;
 }
 

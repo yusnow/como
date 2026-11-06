@@ -29,9 +29,13 @@
 #include "como.util.CHashtable.h"
 #include "como.util.ISet.h"
 #include <comosp.h>
+#include <como/util/AbstractList.h>
 #include <gtest/gtest.h>
 
 using namespace como;
+using como::util::IID_IList;
+using como::core::IID_IIterable;
+using namespace como::util;
 using como::core::CoreUtils;
 using como::core::ICharSequence;
 using como::core::CStringBuffer;
@@ -1119,4 +1123,95 @@ TEST(AttributedStringTest, ACopyOfAPartKeepsTheRunsThatReachIntoIt)
         ASSERT_EQ(NOERROR, copied->GetAttribute(mark, held));
         EXPECT_EQ(kHolds[i], held != nullptr) << "at place " << i;
     }
+}
+
+//---- B226: an entry must let its key's or value's refusal out ---------------
+//
+// AttributeEntry is a private class, but AttributedString hands it out as
+// the IMapEntry of the map that GetAttributes answers. java's Map.Entry
+// asks key.hashCode()/value.hashCode() and key.toString()/value.toString();
+// both answers here went through static helpers that cannot carry a
+// refusal, so a refusing value was swallowed into an ordinary hash or text.
+
+namespace {
+
+class RefusingValue226
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingValue226, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(AttributedStringTest, WhatAValueRefusesComesOutOfTheEntry)
+{
+    String text("abc");
+    AutoPtr<IAttributedString> as;
+    ASSERT_EQ(NOERROR, CAttributedString::New(text, IID_IAttributedString,
+            (IInterface**)&as));
+    AutoPtr<IAttributedCharacterIterator::IAttribute> attr;
+    ASSERT_EQ(NOERROR, AttributedCharacterIteratorAttributeFactory::GetLANGUAGE(
+            (IAttributedCharacterIterator::IAttribute**)&attr));
+    AutoPtr<IInterface> value = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingValue226()));
+    ASSERT_EQ(NOERROR, as->AddAttribute(attr.Get(), value.Get()));
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    ASSERT_EQ(NOERROR, as->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    ASSERT_NE(nullptr, cit.Get());
+    Char ch;
+    cit->First(ch);
+
+    AutoPtr<IMap> attrs;
+    ASSERT_EQ(NOERROR, it->GetAttributes(attrs));
+    ASSERT_NE(nullptr, attrs.Get());
+    AutoPtr<ISet> entrySet;
+    ASSERT_EQ(NOERROR, attrs->GetEntrySet(entrySet));
+    AutoPtr<IIterator> entries;
+    ASSERT_EQ(NOERROR, entrySet->GetIterator(entries));
+    Boolean has = false;
+    ASSERT_EQ(NOERROR, entries->HasNext(has));
+    ASSERT_TRUE(has);
+    AutoPtr<IInterface> entry;
+    ASSERT_EQ(NOERROR, entries->Next(entry));
+    AutoPtr<IObject> asObject = IObject::Probe(entry);
+    ASSERT_NE(nullptr, asObject.Get());
+
+    String str;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->ToString(str));
+    Long hash = 0;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->GetHashCode(hash));
 }

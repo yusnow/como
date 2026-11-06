@@ -3612,3 +3612,23 @@ testStringBuilder 31 -> **33 例全绿**，aubsan rc=0。
   「非运行时对象」兜底路径；`StringUtils::Format` 返回 String（非 ECode）
   属 B195 已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 仅日志文本。
 本批无生产代码、无测试数量变化。
+
+**2026-11-06（B226：AttributeEntry 的 ToString/GetHashCode 吞拒答）**：
+承接 B225 盘点定位的可达缺陷。`AttributedString.cpp` 的文件内类
+`AttributeEntry`（IMapEntry）用静态 `Object::GetHashCode(mKey/mValue)` 与
+`Object::ToString(mKey/mValue)`，把 key/value 的拒答吞成普通 hash/文本；
+java 的 `Map.Entry` 会向外抛。**判据路径**（6 步公开链路）：
+`CAttributedString::New(text)` → `AttributedCharacterIteratorAttributeFactory::
+GetLANGUAGE` 取 IAttribute → `AddAttribute(attr, 拒答 value 桩)` →
+`GetIterator` → `ICharacterIterator::First` 推进到有效 run →
+`GetAttributes` → `GetEntrySet` → entry 的 `ToString`/`GetHashCode`。
+`RefusingValue226`（AbstractList 子类、ToString/GetHashCode 恒拒答 CME）
+置于 value 侧，因为 key 必须是 IAttribute 不便注入。改前 rc=1 双断言红
+（NOERROR），改后绿，testAttributedString 15 -> **16 例全绿**，aubsan rc=0。
+**修**：`GetHashCode` 改 `FAIL_RETURN(como::util::ElementHashCode(...))`
+两项后异或；`ToString` 改 `IObject::Probe` 加 FAIL_RETURN 虚 ToString
+（null 字段写 "null"）。**本批未修（如实）**：`AttributeEntry::Equals`
+仍用静态 `Object::Equals` 双比较，需两个 entry 的比较判据，按「不修没有
+判据的代码」留后续；`DecimalFormat.cpp:329` 的 `Object::ToString(n)` 亦待判据。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3911 例零失败（实测，+1 即 B226 判据）。
