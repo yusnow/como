@@ -175,7 +175,7 @@ ECode TreeSet::AddAll(
         set->Comparator(cc);
         map->Comparator(mc);
         if (cc == mc || (nullptr != cc && Object::Equals(cc, mc))) {
-            map->AddAllForTreeSet(set, GetPRESENT());
+            FAIL_RETURN(map->AddAllForTreeSet(set, GetPRESENT()));
             if (nullptr != changed) {
                 *changed = true;
             }

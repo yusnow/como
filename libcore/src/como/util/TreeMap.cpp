@@ -1294,19 +1294,27 @@ ECode TreeMap::BuildFromSorted(
     if (nullptr != it) {
         if (nullptr == defaultVal) {
             AutoPtr<IInterface> entry;
-            it->Next(entry);
-            IMapEntry::Probe(entry)->GetKey(key);
-            IMapEntry::Probe(entry)->GetValue(value);
+            FAIL_RETURN(it->Next(entry));
+            AutoPtr<IMapEntry> asEntry = IMapEntry::Probe(entry);
+            if (nullptr == asEntry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(asEntry->GetKey(key));
+            FAIL_RETURN(asEntry->GetValue(value));
         } else {
-            it->Next(key);
+            FAIL_RETURN(it->Next(key));
             value = defaultVal;
         }
     } else {
-        IObjectInput::Probe(str)->ReadObject(key);
+        AutoPtr<IObjectInput> input = IObjectInput::Probe(str);
+        if (nullptr == input.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
+        FAIL_RETURN(input->ReadObject(key));
         if (nullptr != defaultVal) {
             value = defaultVal;
         } else {
-            IObjectInput::Probe(str)->ReadObject(value);
+            FAIL_RETURN(input->ReadObject(value));
         }
     }
 
@@ -2346,7 +2354,7 @@ ECode TreeMap::NavigableSubMap::EntrySetView::GetSize(
         mSizeModCount = mOwner->mMap->mModCount;
         mSize = 0;
         AutoPtr<IIterator> i;
-        GetIterator(i);
+        FAIL_RETURN(GetIterator(i));
         Boolean hasNext;
         while (true) {
             FAIL_RETURN(i->HasNext(hasNext));
@@ -2355,7 +2363,7 @@ ECode TreeMap::NavigableSubMap::EntrySetView::GetSize(
             }
             mSize++;
             AutoPtr<IInterface> obj;
-            i->Next(obj);
+            FAIL_RETURN(i->Next(obj));
         }
     }
     size = mSize;

@@ -3443,3 +3443,19 @@ Next 填合法对象但返回 CME，避免改前崩溃或死循环）。改后�
 `it->Remove()` 的裸调用，以及其余 10 余个文件的裸调用需逐批审。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3900 例零失败（实测，+1 即 B216 判据）。
+
+**2026-11-06（B217：TreeMap/TreeSet 的裸调用，家族第四批；无独立判据如实记档）**：
+沿全库裸调用扫描审 TreeMap.cpp（BuildFromSorted 递归抽取块 5 处、
+NavigableSubMap::EntrySetView::GetSize 2 处）与 TreeSet.cpp（AddAll 快速路径
+调用 AddAllForTreeSet 1 处，第三层吞码）。共 7 处改 FAIL_RETURN，entry 与
+stream 的 Probe 结果先做空检查。**判据如实**：TreeMap 的迭代器来自内部实现
+或私有构造路径，注入需实现 ISortedSet 的 8 个纯虚且快速路径还要求 Comparator
+匹配，成本高且脆弱；按 B215 的 CloneImpl 先例，本批不做独立注入判据、
+不虚构覆盖，由同族 B214/B215/B216 的 stub 判据与 release 全套回归覆盖。
+**设计差异确认**：Collections::Reverse 本身是 void（java 的 reverse 也 void），
+在 ECode 体系下无法传播迭代器/Set 的拒答，属 B195 已识别的 void 上下文
+有意差异，不改公开契约，只记档。回归：release 全套 244 二进制 /
+243 passed / 0 failed / 8 skipped / 3900 例零失败
+（实测，本批无新增判据、总数不变）。**盘点更正**：InternalLocaleBuilder/
+LanguageTag 的 25 处无参 `itr->Next()` 是 `StringTokenIterator::Next()`
+（返回 String、非 ECode），属扫描误报，不是吞码，从遗留清单排除。
