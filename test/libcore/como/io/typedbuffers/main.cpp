@@ -23,6 +23,7 @@
 // Every case below runs once for each of the six kinds, and names the kind it
 // fails in.
 
+#include <como/io/ByteBuffer.h>
 #include <como/io/CharBuffer.h>
 #include <como/io/DoubleBuffer.h>
 #include <como/io/FloatBuffer.h>
@@ -56,6 +57,7 @@ using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::CoreUtils;
 using como::core::IComparable;
 using como::core::Math;
+using como::io::ByteBuffer;
 using como::io::CByteBufferFactory;
 using como::io::IByteBuffer;
 using como::io::IByteBufferFactory;
@@ -1809,4 +1811,48 @@ TEST(TypedBuffers, WhatTheMetadataMakesOfAByteBuffer)
     EXPECT_EQ(3, LimitOf(asBuffer));
     ASSERT_EQ(NOERROR, buffer->Get(2, read));
     EXPECT_EQ(9, read);
+}
+
+//---- B211: what java answers of a bad wrap window --------------------------
+//
+// java's ByteBuffer.wrap(array, offset, length) refuses a window that is not
+// inside the array with IndexOutOfBoundsException; a window that ends exactly
+// at the end is fine and keeps position at the offset. Buffer's constructor
+// asked limit() and position() to do that refusing, but their answers were
+// dropped here, so a bad window came back as a silently broken buffer. The
+// Java answers below were taken from a JVM probe of the same asks.
+
+TEST(TypedBuffersTest, WhatJavaAnswersOfABadWrapWindow)
+{
+    Array<Byte> bytes(4);
+
+    // The window that ends at the end is a legal one: java answers
+    // pos=4 lim=4 cap=4.
+    AutoPtr<IByteBuffer> legal;
+    ASSERT_EQ(NOERROR, ByteBuffer::Wrap(bytes, 4, 0, (IByteBuffer**)&legal));
+    ASSERT_TRUE(nullptr != legal.Get());
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(legal.Get());
+    ASSERT_TRUE(nullptr != asBuffer.Get());
+    Integer pos = -1;
+    Integer lim = -1;
+    Integer cap = -1;
+    ASSERT_EQ(NOERROR, asBuffer->GetPosition(pos));
+    ASSERT_EQ(NOERROR, asBuffer->GetLimit(lim));
+    ASSERT_EQ(NOERROR, asBuffer->GetCapacity(cap));
+    EXPECT_EQ(4, pos);
+    EXPECT_EQ(4, lim);
+    EXPECT_EQ(4, cap);
+
+    // Windows java refuses: past the end, a negative offset, a length that
+    // runs past the end, and an offset whose sum with the length overflows
+    // an Integer. Each of them answers !IndexOutOfBoundsException there.
+    const Integer badOffsets[] = { 5, -1, 0, 0x7fffffff };
+    const Integer badLengths[] = { 3,  2, 5, 1 };
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IByteBuffer> made;
+        EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                ByteBuffer::Wrap(bytes, badOffsets[i], badLengths[i],
+                        (IByteBuffer**)&made))
+                << "off=" << badOffsets[i] << " len=" << badLengths[i];
+    }
 }

@@ -3336,3 +3336,19 @@ API 落地——`UnmodifiableMap`（查询/相等三件套委托、修改全拒�
 `InitGoogleTest(Array<String>&)`）；**dbg/aubsan 树与 rls 树的 libcore.so 严禁混拷**
 （dbg 版拷进 rls 的 bin 曾致全套 244 个测试大面积失败）。回归：release 全套 244 二
 进制 / 243 passed / 0 failed / 8 skipped / 3893 例零失败（实测，+3 即新工程三判据）。
+
+**2026-11-06（全面审计批次一：Buffer 状态机 / Wrap 边界的 Java 差分；B211，见 known-issues）**：
+按「按模块逐步执行」先走查 ConcurrentSkipListSet（107 行薄包装、逐方法委托 CSLM，
+`Add`/`Remove` 判定与 java 的 putIfAbsent/remove 等价；`skiplist` 工程已有 23 条 Java
+差分序列覆盖空集合 NoSuchElementException、null 的 NPE、不可比较的 CCE）——**未发现
+需修缺陷，风险排除**，不硬造 Bug。转向 java.nio.Buffer 状态机，逐方法对照 JDK：
+SetPosition/SetLimit 的截断与清 mark、Reset 的 InvalidMarkException、CheckBounds 的
+Long 防溢出均一致；`mMark = -1` 有初值，未初始化风险排除。**发现并修复 B211（高）**：
+ByteBuffer::Wrap 的非法窗口被静默接受——Buffer::Constructor 丢弃 SetLimit/
+SetPosition 的 ECode、HeapByteBuffer 的 off+len 是 Integer 溢出 UB、Wrap 缺 java 的
+IAE→IOOBE 映射。JVM 探针（WrapProbe.java）取 6 问真值，判据含合法边界 wrap(4B,4,0)
+与 4 组非法窗口（含 MAX+1 溢出）；改前 rc=1（NOERROR 静默）、改后绿，typedbuffers
+24/24 绿，aubsan 树无 runtime error。**记档**：公共基类修复惠及 6 种 typed buffer，
+但其非法窗口的异常类型仍为 IAE（java 为 IOOBE），列为遗留；**B59 soak 长跑**（账本探针
+已就绪）本轮因长等待中断未取得有效结果，不冒充「无失衡」。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3894 例零失败（实测，+1 即 B211 判据）。

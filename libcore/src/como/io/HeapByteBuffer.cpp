@@ -64,7 +64,16 @@ ECode HeapByteBuffer::Constructor(
     /* [in] */ Integer len,
     /* [in] */ Boolean isReadOnly)
 {
-    FAIL_RETURN(ByteBuffer::Constructor(-1, off, off + len, buf.GetLength(), buf, 0));
+    // The end of the window is worked out in a Long: off + len asked of an
+    // Integer can overflow (undefined behaviour), and java refuses such a
+    // window with IndexOutOfBoundsException rather than wrapping the end
+    // around into something that looks like it fits.
+    Long end = (Long)off + (Long)len;
+    if ((off < 0) || (len < 0) || (end > buf.GetLength())) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+    FAIL_RETURN(ByteBuffer::Constructor(-1, off, (Integer)end,
+            buf.GetLength(), buf, 0));
     mIsReadOnly = isReadOnly;
     return NOERROR;
 }

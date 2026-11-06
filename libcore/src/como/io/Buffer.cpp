@@ -36,8 +36,13 @@ ECode Buffer::Constructor(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     mCapacity = cap;
-    SetLimit(lim);
-    SetPosition(pos);
+    // java's Buffer constructor calls limit() and position(), and either can
+    // refuse a bad window. Their answers used to be dropped here, which left
+    // a buffer whose capacity was set but whose limit and position were
+    // still the fields' initial values - a silently broken buffer handed
+    // back as NOERROR (B211).
+    FAIL_RETURN(SetLimit(lim));
+    FAIL_RETURN(SetPosition(pos));
     if (mark >= 0) {
         if (mark > pos) {
             Logger::E("Buffer", "mark > position: (%d > %d)", mark, pos);

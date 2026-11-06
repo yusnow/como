@@ -124,7 +124,16 @@ ECode ByteBuffer::Wrap(
     if (nullptr == hbb)
         return E_OUT_OF_MEMORY_ERROR;
 
-    FAIL_RETURN(hbb->Constructor(array, offset, length));
+    ECode ec = hbb->Constructor(array, offset, length);
+    if (FAILED(ec)) {
+        // java's wrap catches the constructor's IllegalArgumentException and
+        // answers IndexOutOfBoundsException: a window outside the array is
+        // the same refusal wherever along the chain it is noticed.
+        if (E_ILLEGAL_ARGUMENT_EXCEPTION == ec) {
+            return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+        }
+        return ec;
+    }
     *buffer = hbb;
     REFCOUNT_ADD(*buffer);
     return NOERROR;
