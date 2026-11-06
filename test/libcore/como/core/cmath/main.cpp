@@ -565,3 +565,68 @@ TEST(MathTest, WhatJavaAnswersOfAFloorDivisionByNothing)
     EXPECT_EQ(E_ARITHMETIC_EXCEPTION,
             math->FloorMod((Long)1, (Long)0, longResult));
 }
+
+/**
+ * B221: the metadata is also what an FFI, an ArkTS bridge and an RPC resolve
+ * a method against. The shallow check above asks only for a name and a
+ * namespace; this one walks every interface, every method and every
+ * parameter, and asks that the numbers, the order and the signatures agree
+ * with what the arrays actually hold. An out parameter whose index moved, a
+ * method whose count drifted, or a signature that is not there at all is a
+ * wrong call through one of those bridges.
+ */
+TEST(MathTest, MetadataKeepsTheNumberOfMethodsAndTheOrderOfParameters)
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CMath, nullptr, metaCoclass));
+    ASSERT_NE(nullptr, metaCoclass.Get());
+
+    Integer interfaceNumber = 0;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterfaceNumber(interfaceNumber));
+    EXPECT_GT(interfaceNumber, 0);
+
+    Array<IMetaInterface*> interfaces(interfaceNumber);
+    ASSERT_EQ(NOERROR, metaCoclass->GetAllInterfaces(interfaces));
+    EXPECT_EQ(interfaceNumber, interfaces.GetLength());
+
+    Integer methodsSeen = 0;
+    Integer parametersSeen = 0;
+    for (Integer i = 0; i < interfaces.GetLength(); i++) {
+        AutoPtr<IMetaInterface> intf = interfaces[i];
+        ASSERT_NE(nullptr, intf.Get()) << "interface " << i;
+
+        Integer methodNumber = 0;
+        ASSERT_EQ(NOERROR, intf->GetMethodNumber(methodNumber));
+        Array<IMetaMethod*> methods(methodNumber);
+        ASSERT_EQ(NOERROR, intf->GetAllMethods(methods));
+        EXPECT_EQ(methodNumber, methods.GetLength()) << "interface " << i;
+        methodsSeen += methodNumber;
+
+        for (Integer m = 0; m < methods.GetLength(); m++) {
+            AutoPtr<IMetaMethod> method = methods[m];
+            ASSERT_NE(nullptr, method.Get()) << "method " << m;
+
+            String signature;
+            ASSERT_EQ(NOERROR, method->GetSignature(signature));
+            EXPECT_FALSE(signature.IsNull()) << "method " << m;
+
+            Integer parameterNumber = 0;
+            ASSERT_EQ(NOERROR, method->GetParameterNumber(parameterNumber));
+            Array<IMetaParameter*> parameters(parameterNumber);
+            ASSERT_EQ(NOERROR, method->GetAllParameters(parameters));
+            EXPECT_EQ(parameterNumber, parameters.GetLength())
+                    << signature.string();
+            parametersSeen += parameterNumber;
+
+            for (Integer j = 0; j < parameters.GetLength(); j++) {
+                AutoPtr<IMetaParameter> parameter = parameters[j];
+                ASSERT_NE(nullptr, parameter.Get()) << signature.string();
+                Integer index = -1;
+                ASSERT_EQ(NOERROR, parameter->GetIndex(index));
+                EXPECT_EQ(j, index) << signature.string() << " parameter " << j;
+            }
+        }
+    }
+    EXPECT_GT(methodsSeen, 0);
+    EXPECT_GT(parametersSeen, 0);
+}

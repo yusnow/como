@@ -3517,3 +3517,24 @@ testCollections 88 -> **91 例全绿**，aubsan rc=0 无内存报告。**排除*
 `Object::ToString(value)` 静态 helper 与 `sb->Append` 裸调用（B215 已记档）。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3903 例零失败（实测，+3 即 B220 三判据）。
+
+**2026-11-06（B221：专项三首批深度元数据判据，风险排除批）**：任务书专项三
+此前只有 `TestMetadataDescribesTheCoclass` 查 Name/Namespace。本批盘点
+`como/runtime/reflection/` 的元数据面（`CMetaCoclass::GetInterfaceNumber/
+GetAllInterfaces`、`CMetaInterface::GetMethodNumber/GetAllMethods`、
+`CMetaMethod::GetParameterNumber/GetAllParameters/GetOutArgumentsNumber`、
+`CMetaParameter::GetIndex/GetIOAttribute/GetType`），先怀疑「Get*Number 未先
+BuildAll* 会返回 0」——**经源码核查排除**：`CMetaCoclass` 构造时
+`mInterfaces(mk->mInterfaceNumber - 1)` 已定长、`CMetaInterface` 构造时
+`mMethods(CalculateMethodNumber())` 已定长，懒构建只填元素不改长度；
+`GetOutArgumentsNumber` 返回 `mHasOutArguments`（CreateArgumentList 的
+分配计数），不是 out 参数个数，不可拿它做数量断言。**判据**：
+`test/libcore/como/core/cmath/main.cpp` 新增
+`MetadataKeepsTheNumberOfMethodsAndTheOrderOfParameters`，遍历 `CID_CMath`
+的每个接口、每个方法、每个参数，断言接口/方法/参数数量与数组一致、
+参数 `GetIndex` 等于下标、方法签名非空。改前即绿、`testCMath` 11 ->
+**12 例全绿**、aubsan rc=0。**覆盖边界（如实）**：仅覆盖 CMath 一个
+coclass；签名内容、参数类型与 IOAttribute 方向、ABI 布局、跨编译配置
+差异、反射 Invoke 与直接调用的一致性仍未逐项比对，留后续批次。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3904 例零失败（实测，+1 即 B221 判据）。
