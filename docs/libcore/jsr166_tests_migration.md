@@ -3459,3 +3459,26 @@ stream 的 Probe 结果先做空检查。**判据如实**：TreeMap 的迭代器
 （实测，本批无新增判据、总数不变）。**盘点更正**：InternalLocaleBuilder/
 LanguageTag 的 25 处无参 `itr->Next()` 是 `StringTokenIterator::Next()`
 （返回 String、非 ECode），属扫描误报，不是吞码，从遗留清单排除。
+
+**2026-11-06（B218：全库裸调用扫描的误报排查与遗留面收敛，无代码改动）**：
+继 B214-B217 后，对剩余两类形态做精确复核：
+- **FAIL_RETURN 续行误报**：初版正则把 6 个 `ByteBufferAsXxxBuffer::AsReadOnlyBuffer`
+  里跨行 `FAIL_RETURN(bb->Constructor(...))` 的参数行当成裸调用；按「未闭合的
+  FAIL_RETURN( 层」重扫后，真裸 `Constructor` 调用为 36 处（原 47）。
+- **非 ECode 的 Next 误报**：`InternalLocaleBuilder`/`LanguageTag` 的 25 处无参
+  `itr->Next()` 是 `StringTokenIterator::Next()`（返回 `String`、非 ECode），
+  与 IIterator 的吞码无关，从遗留清单排除。
+- **抽查 36 处的关键调用点**：`ArrayList::SubList` 与 `Sublist::SubList` 在构造前
+  已有 `FAIL_RETURN(SubListRangeCheck(...))`，且 `Sublist::Constructor` 恒返回
+  NOERROR；`Condition::Constructor`、`LockForReading::Constructor`、
+  `ReadLockView::Constructor`、`WriteLockView::Constructor` 均只赋值、恒 NOERROR。
+  这些裸调用不吞任何可达错误，属代码风格差异；按「不做无关重构」不改，
+  也不硬造 Bug。
+
+**剩余待审（如实）**：`CharsetDecoderICU`/`CharsetEncoderICU` 的 NewInstance、
+`CoderResult`、`CodingErrorAction`、`FormattedFloatingDecimal`、`Currency`、
+`ServiceLoader`、`TreeMap:920`、`ICU`/`TimeZoneNames`/`ZoneInfoDB` 的缓存构造、
+`MessageFormat`/`NumberFormat` 的字段构造、`BlockGuard` 的 ThreadLocal 构造，
+以及已修函数里 `Remove/Set/Add/Contains` 的逗号/裸调用、ToString 的
+`sb->Append` 与静态 Equals。这些需逐个确认「ECode 函数内 + 被调方法有非
+NOERROR 分支 + 可注入判据」后再动。本批无测试数量变化、无生产代码改动。
