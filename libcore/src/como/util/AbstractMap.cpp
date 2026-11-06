@@ -106,9 +106,14 @@ ECode AbstractMap::ContainsValue(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> v;
-            if (IMapEntry::Probe(e)->GetValue(v), nullptr == v) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetValue(v));
+            if (nullptr == v) {
                 result = true;
                 return NOERROR;
             }
@@ -121,7 +126,7 @@ ECode AbstractMap::ContainsValue(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> v;
             AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
             if (nullptr == entry.Get()) {
@@ -156,9 +161,14 @@ ECode AbstractMap::ContainsKey(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
-            if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
+            AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+            if (nullptr == entry.Get()) {
+                return como::core::E_NULL_POINTER_EXCEPTION;
+            }
+            FAIL_RETURN(entry->GetKey(k));
+            if (nullptr == k) {
                 result = true;
                 return NOERROR;
             }
@@ -171,7 +181,7 @@ ECode AbstractMap::ContainsKey(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
             AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
             if (nullptr == entry.Get()) {
@@ -206,7 +216,7 @@ ECode AbstractMap::Get(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
             if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
                 return IMapEntry::Probe(e)->GetValue(value);
@@ -220,7 +230,7 @@ ECode AbstractMap::Get(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
             AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
             if (nullptr == entry.Get()) {
@@ -273,7 +283,7 @@ ECode AbstractMap::Remove(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
             if (IMapEntry::Probe(e)->GetKey(k), nullptr == k) {
                 correctEntry = IMapEntry::Probe(e);
@@ -287,7 +297,7 @@ ECode AbstractMap::Remove(
                 break;
             }
             AutoPtr<IInterface> e;
-            it->Next(e);
+            FAIL_RETURN(it->Next(e));
             AutoPtr<IInterface> k;
             AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
             if (nullptr == entry.Get()) {
@@ -332,10 +342,14 @@ ECode AbstractMap::PutAll(
             break;
         }
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> k, v;
-        IMapEntry::Probe(e)->GetKey(k);
-        IMapEntry::Probe(e)->GetValue(v);
+        FAIL_RETURN(entry->GetKey(k));
+        FAIL_RETURN(entry->GetValue(v));
         FAIL_RETURN(Put(k, v));
     }
     return NOERROR;
@@ -727,10 +741,14 @@ ECode AbstractMap::ToString(
     FAIL_RETURN(sb->Append(U'{'));
     for (;;) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> key, value;
-        IMapEntry::Probe(e)->GetKey(key);
-        IMapEntry::Probe(e)->GetValue(value);
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
         if (IInterface::Equals(key, (IMap*)this)) {
             FAIL_RETURN(sb->Append(String("(this Map)")));
         } else {

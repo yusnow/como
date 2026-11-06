@@ -3393,3 +3393,21 @@ Round 的 NaN/无穷/half 语义均与 java 一致。`CMath` 的四个 ECode 方
 改后即绿、`testCMath` 10 -> **11 例全绿**。**结论：Math 模块未发现需修缺陷，
 风险排除**，不硬造 Bug。回归：release 全套 244 二进制 / 243 passed / 0 failed /
 8 skipped / 3896 例零失败（实测，+1 即 B213 判据）。
+
+**2026-11-06（B214：全库裸调用扫描发现的 B194 家族漏网吞码，真缺陷批）**：
+连续多模块（ConcurrentSkipListSet、Math、ThreadPoolExecutor、CountDownLatch、
+Collections 工具方法、6 种 typed buffer）走查均为「风险排除」后，改做按缺陷史的
+系统性扫描：全库 ECode 方法名 1982 个、裸调用语句 3229 处（399 个方法名），
+收窄到最危险的 `HasNext`/`Next` 裸调用 66 处，发现 **AbstractMap.cpp 与
+HashMap.cpp 是 B194/B195 的漏网**：AbstractMap 的 ContainsValue/ContainsKey/
+PutAll/ToString 里 `it->Next(e);` 仍是裸语句（10 处），`IMapEntry::Probe(e)->
+GetValue(v)`/`GetKey(k)` 在逗号表达式或裸语句里被丢弃（4 处、无 Probe 空检查）；
+HashMap::CloneImpl 连 `it->HasNext(hasNext);` 也裸调用（拒答时残值可致死循环）。
+修：全部改 FAIL_RETURN，Probe 结果先做空检查。**判据**：复用 B194 的 stub 模式，
+`RefusingIterator214`（Next 恒拒答 CME）+ `StubSet214`（AbstractSet 子类，需补
+ISet::Contains 纯虚）+ `StubMap214`（AbstractMap 子类，只需覆盖 GetEntrySet），
+注入 ContainsValue/ContainsKey 两例；改前 rc=1（答另一错误码而非 CME）、改后绿，
+testCollections 84 -> **86 例全绿**，aubsan rc=0 无内存报告。**记档**：B212/B213
+为风险排除批、不占 B 表缺陷行；全库其余 56 处 `HasNext`/`Next` 裸调用待逐批审；
+HashMap::CloneImpl 无注入判据（entrySet 为内部类）。回归：release 全套 244 二进制 /
+243 passed / 0 failed / 8 skipped / 3898 例零失败（实测，+2 即 B214 两判据）。
