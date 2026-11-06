@@ -873,7 +873,20 @@ ECode AbstractStringBuilder::Insert(
     /* [in] */ Integer offset,
     /* [in] */ IInterface* obj)
 {
-    return Insert(offset, Object::ToString(obj));
+    // java's insert(int, Object) asks String.valueOf(obj), which asks
+    // obj.toString(): a refusal there is carried out of insert. The static
+    // Object::ToString answers with a String and cannot carry one (B224).
+    // This is the base of both builders, so one repair covers both.
+    if (nullptr == obj) {
+        return Insert(offset, String("null"));
+    }
+    AutoPtr<IObject> asObject = IObject::Probe(obj);
+    if (nullptr == asObject.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    String text;
+    FAIL_RETURN(asObject->ToString(text));
+    return Insert(offset, text);
 }
 
 ECode AbstractStringBuilder::Insert(

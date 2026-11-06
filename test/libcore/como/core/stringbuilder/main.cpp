@@ -20,6 +20,7 @@
 #include "como.core.IStringBuilder.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include <como/util/AbstractList.h>
 #include <gtest/gtest.h>
 #include <initializer_list>
 #include <limits>
@@ -28,6 +29,8 @@
 
 using namespace como;
 using namespace como::core;
+using namespace como::util;
+using como::core::IID_IIterable;
 
 static AutoPtr<IStringBuilder> NewStringBuilder()
 {
@@ -1654,3 +1657,65 @@ TEST(StringBuilderTest, WhatJavaAnswersForEachOfTheseOperations)
     }
 }
 
+//---- B224: insert(Object) and valueOf(Object) must let a refusal out -------
+//
+// java asks obj.toString() in both places: a refusal there is carried out
+// of insert and out of valueOf. Both COMO implementations asked the static
+// Object::ToString helper, which answers with a String and cannot carry a
+// refusal. insert lives on AbstractStringBuilder, the base of both builders.
+
+namespace {
+
+class RefusingToString224
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingToString224, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(StringBuilderTest, WhatAnObjectRefusesToSayComesOutOfInsert)
+{
+    AutoPtr<IStringBuilder> sb = NewStringBuilder();
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->Append(String("abcd")));
+    AutoPtr<IInterface> object = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingToString224()));
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            sb->Insert(2, object.Get()));
+}
+
+TEST(StringBuilderTest, InsertOfNothingStillWritesNull)
+{
+    AutoPtr<IStringBuilder> sb = NewStringBuilder();
+    ASSERT_NE(nullptr, sb.Get());
+    EXPECT_EQ(NOERROR, sb->Append(String("abcd")));
+    EXPECT_EQ(NOERROR, sb->Insert(2, (IInterface*)nullptr));
+    String text;
+    EXPECT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("abnullcd", text.string());
+}

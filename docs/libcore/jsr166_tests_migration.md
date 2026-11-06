@@ -3574,3 +3574,21 @@ key/value 不写 `(this Map)`、key/value=self 仍写），testCollections
 CString.cpp:490、StringUtils.cpp:773/786、Thread/FieldPosition 日志）待逐批审。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3908 例零失败（实测，+2 即 B223 两判据）。
+
+**2026-11-06（B224：AbstractStringBuilder::Insert(Object) 的拒答吞码）**：
+沿 B222/B223 的 `Object::ToString` 遗留面查到基类 `AbstractStringBuilder::
+Insert(offset, IInterface*)`：`return Insert(offset, Object::ToString(obj))`，
+与 java 的 `insert(int, Object)`（走 String.valueOf 到 obj.toString()）不符，
+拒答被静态 helper 吞掉。**修**：改成与 B193 的 CStringBuilder::Append、
+B222 的 CStringBuffer::Append 同形（null 答 "null"、非运行时对象保留旧路径、
+其余 IObject::Probe 加 FAIL_RETURN 虚 ToString）；因实现在基类，
+CStringBuilder 与 CStringBuffer 两个 builder 同时受益。**判据**：
+`RefusingToString224`（AbstractList 子类、ToString 恒拒答 CME）+ 两例
+（改前 rc=1 实测 NOERROR、null 行为锁得 `abnullcd`），改后全绿，
+testStringBuilder 31 -> **33 例全绿**，aubsan rc=0。
+**本批未修（如实）**：`CString::ValueOf(IInterface*, String&)` 是同形 ECode
+函数，但公开入口在静态类接口上、判据未建立，按「不修没有判据的代码」
+留后续批先查清入口；`StringUtils::Format` 返回 String（非 ECode）属 B195
+已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 的 Object::ToString
+仅用于日志文本，低风险。回归：release 全套 244 二进制 / 243 passed /
+0 failed / 8 skipped / 3910 例零失败（实测，+2 即 B224 两判据）。
