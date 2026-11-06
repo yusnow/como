@@ -19,6 +19,7 @@
 #include <como/core/Thread.h>
 #include <como/core/StringUtils.h>
 #include <como/util/AbstractSet.h>
+#include <como/util/AbstractMap.h>
 #include <como/util/IdentityHashMap.h>
 #include <como/util/Timer.h>
 #include "como.io.CStringReader.h"
@@ -3953,4 +3954,115 @@ TEST(CollectionTest, TheEntrySetWrapperRefusesSetValueAndRemove)
     EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
     EXPECT_EQ(NOERROR, IMap::Probe(wrapper.Get())->GetSize(size));
     EXPECT_EQ(1, size) << "nothing was changed";
+}
+
+//---- B214: a map walk that refuses is still refused --------------------------
+//
+// B194 made HasNext's refusal travel out of AbstractCollection, but the
+// walks in AbstractMap still call Next (and the entry's GetValue/GetKey)
+// as bare statements: a refusal there is swallowed, and the answer becomes
+// "not there" or a null-pointer complaint instead of what the walk said.
+// The stub below hands out a walk whose Next refuses at once, and a map
+// whose entry set is that walk, so ContainsValue/ContainsKey have nowhere
+// else to get their answer from.
+
+namespace {
+
+class RefusingIterator214
+    : public SyncObject
+    , public IIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        result = true;
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingIterator214, SyncObject, IIterator);
+
+class StubSet214
+    : public AbstractSet
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        AutoPtr<RefusingIterator214> walk = new RefusingIterator214();
+        it = static_cast<IIterator*>(walk.Get());
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubSet214, AbstractSet, ISet, IIterable);
+
+class StubMap214
+    : public como::util::AbstractMap
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        StubSet214* set = new StubSet214();
+        entries = static_cast<ISet*>(set);
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(StubMap214, como::util::AbstractMap, IMap);
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatContainsValueAnswers)
+{
+    AutoPtr<IMap> stubbed = static_cast<IMap*>(new StubMap214());
+    ASSERT_TRUE(nullptr != stubbed.Get());
+    AutoPtr<IInterface> asked = CoreUtils::Box(1);
+    Boolean result = false;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stubbed->ContainsValue(asked.Get(), result));
+}
+
+TEST(CollectionTest, WhatTheWalkRefusesIsWhatContainsKeyAnswers)
+{
+    AutoPtr<IMap> stubbed = static_cast<IMap*>(new StubMap214());
+    ASSERT_TRUE(nullptr != stubbed.Get());
+    AutoPtr<IInterface> asked = CoreUtils::Box(1);
+    Boolean result = false;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            stubbed->ContainsKey(asked.Get(), result));
 }

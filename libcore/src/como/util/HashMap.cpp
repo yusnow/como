@@ -167,13 +167,13 @@ ECode HashMap::PutMapEntries(
 
     while (true) {
         Boolean hasNext = false;
-        it->HasNext(hasNext);
+        FAIL_RETURN(it->HasNext(hasNext));
         if (!hasNext) {
             break;
         }
 
         AutoPtr<IInterface> o;
-        it->Next(o);
+        FAIL_RETURN(it->Next(o));
         IMapEntry* e = IMapEntry::Probe(o);
         if (nullptr == e) {
             break;
