@@ -3348,7 +3348,21 @@ ByteBuffer::Wrap 的非法窗口被静默接受——Buffer::Constructor 丢弃 
 SetPosition 的 ECode、HeapByteBuffer 的 off+len 是 Integer 溢出 UB、Wrap 缺 java 的
 IAE→IOOBE 映射。JVM 探针（WrapProbe.java）取 6 问真值，判据含合法边界 wrap(4B,4,0)
 与 4 组非法窗口（含 MAX+1 溢出）；改前 rc=1（NOERROR 静默）、改后绿，typedbuffers
-24/24 绿，aubsan 树无 runtime error。**记档**：公共基类修复惠及 6 种 typed buffer，
-但其非法窗口的异常类型仍为 IAE（java 为 IOOBE），列为遗留；**B59 soak 长跑**（账本探针
+24/24 绿，aubsan 树无 runtime error。**记档**：公共基类修复惠及 6 种 typed buffer；
+其上批「异常类型仍为 IAE」的遗留判断已由 B212 的 Java 差分判据证伪并更正（6 种本就有 CheckBounds）；**B59 soak 长跑**（账本探针
 已就绪）本轮因长等待中断未取得有效结果，不冒充「无失衡」。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3894 例零失败（实测，+1 即 B211 判据）。
+
+**2026-11-06（B212：Java 差分证伪上批遗留判断，风险排除批）**：上批 B211 曾记
+「另 6 种 typed buffer 的 Wrap 非法窗口返回 IAE、与 java 的 IOOBE 有差异」。
+本批以 JVM 探针 `TypedWrapProbe.java` 取 6 种 × 5 问真值（合法 wrap(4,0) 得
+pos=4 lim=4 cap=4；(5,3)/(-1,2)/(0,5)/(MAX,1) 全部 IndexOutOfBoundsException），
+并在 typedbuffers 追加模板判据 `WhatJavaAnswersOfABadWrapWindowInEveryKind`
+（`RUN_EACH_KIND` 派发 6 种、共 30 个差分断言）。**改前即绿**：逐文件走查证实 6 个
+`Heap*Buffer::Constructor` 都先 `FAIL_RETURN(CheckBounds(off, len, size))`——
+该守卫用 Long 求和防溢出并返回 IOOBE，故后面的 `off + len` 在守卫通过后不可能
+溢出（off+len <= size <= INT_MAX）。**结论：6 种本来就与 java 一致，无需修复**；
+缺该守卫的从来只有 HeapByteBuffer，正是 B211 补上的。**上批遗留判断有误，已同步
+更正 known-issues 的 B211 行**。aubsan 树判据 rc=0、无 runtime error/ASan 报告。
+`testTypedBuffers` 24 → **25 例全绿**。回归：release 全套 244 二进制 /
+243 passed / 0 failed / 8 skipped / 3895 例零失败（实测，+1 即 B212 判据）。

@@ -1856,3 +1856,54 @@ TEST(TypedBuffersTest, WhatJavaAnswersOfABadWrapWindow)
                 << "off=" << badOffsets[i] << " len=" << badLengths[i];
     }
 }
+
+//---- B212: the same bad window, in every kind of typed buffer ---------------
+//
+// java's wrap(array, offset, length) answers IndexOutOfBoundsException for a
+// bad window in all six kinds, and the window that ends at the end is legal
+// with position left at the offset (JVM probe TypedWrapProbe.java). The
+// public constructor fix of B211 made the refusal travel, but each kind's
+// Wrap still answers IllegalArgumentException instead, and each Heap*Buffer
+// still works out off + len in an Integer, which can overflow.
+
+template<typename K>
+static void BadWrapWindowIsRefusedBody(
+    /* [in] */ const K& kind)
+{
+    using Ifc = typename K::Ifc;
+    using Elem = typename K::Elem;
+
+    Array<Elem> backing(4);
+
+    // The window that ends at the end is a legal one in every kind.
+    AutoPtr<Ifc> legal;
+    ASSERT_EQ(NOERROR, kind.WrapPart(backing, 4, 0, &legal))
+            << kind.Name();
+    ASSERT_NE(nullptr, legal.Get()) << kind.Name();
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(legal.Get());
+    ASSERT_NE(nullptr, asBuffer.Get()) << kind.Name();
+    Integer pos = -1;
+    Integer lim = -1;
+    Integer cap = -1;
+    ASSERT_EQ(NOERROR, asBuffer->GetPosition(pos));
+    ASSERT_EQ(NOERROR, asBuffer->GetLimit(lim));
+    ASSERT_EQ(NOERROR, asBuffer->GetCapacity(cap));
+    EXPECT_EQ(4, pos) << kind.Name();
+    EXPECT_EQ(4, lim) << kind.Name();
+    EXPECT_EQ(4, cap) << kind.Name();
+
+    const Integer badOffsets[] = { 5, -1, 0, 0x7fffffff };
+    const Integer badLengths[] = { 3,  2, 5, 1 };
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<Ifc> made;
+        ECode ec = kind.WrapPart(backing, badOffsets[i], badLengths[i], &made);
+        EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec)
+                << kind.Name() << " off=" << badOffsets[i]
+                << " len=" << badLengths[i];
+    }
+}
+
+TEST(TypedBuffers, WhatJavaAnswersOfABadWrapWindowInEveryKind)
+{
+    RUN_EACH_KIND(BadWrapWindowIsRefusedBody);
+}
