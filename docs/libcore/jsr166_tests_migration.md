@@ -3482,3 +3482,18 @@ LanguageTag 的 25 处无参 `itr->Next()` 是 `StringTokenIterator::Next()`
 以及已修函数里 `Remove/Set/Add/Contains` 的逗号/裸调用、ToString 的
 `sb->Append` 与静态 Equals。这些需逐个确认「ECode 函数内 + 被调方法有非
 NOERROR 分支 + 可注入判据」后再动。本批无测试数量变化、无生产代码改动。
+
+**2026-11-06（B219 续盘点：Currency/ServiceLoader 一类构造链，风险排除）**：
+按 B218 剩余清单抽查 `Currency::GetInstance(String)`：`IsCurrencyCode` 在构造前
+已拦截非法代码（返回 null），`Currency::Constructor(currencyCode)` 只赋值、恒
+返回 NOERROR，故 114 行的裸调用不吞任何可达错误；java 的
+`Currency.getInstance("INVALID")` 抛 IllegalArgumentException 由前置校验对应。
+**结论：剩余 36 处裸 Constructor 调用中，已抽查的 12 处（6 个视图、
+ArrayList 两处 SubList、四个锁的 Condition/视图构造、Currency）全部为
+「前置校验已有」或「被调方法恒 NOERROR」，未发现可达缺陷、未做无关重构。**
+下一批应转向任务书专项二（对象生命周期与并发交叉）与专项三（反射元数据、
+ABI、RPC 一致性），或继续核对其余未抽查的构造链（CharsetDecoderICU/
+CharsetEncoderICU 的 NewInstance、CoderResult、FormattedFloatingDecimal、
+ServiceLoader、TreeMap:920、ICU/TimeZoneNames/ZoneInfoDB 缓存、
+MessageFormat/NumberFormat 字段、BlockGuard ThreadLocal）。本批无代码、无
+测试数量变化。
