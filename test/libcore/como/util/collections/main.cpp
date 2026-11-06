@@ -4246,3 +4246,139 @@ TEST(CollectionTest, WhatTheWalkRefusesIsWhatAddAllAnswers)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             list->AddAll((Integer)0, from.Get(), &changed));
 }
+
+//---- B220: "(this Map)" is an identity, not an answer from equals -----------
+//
+// java's AbstractMap.toString and Hashtable.toString ask key == this and
+// value == this: only the map itself is written as "(this Map)". Four places
+// here asked IInterface::Equals/Object::Equals instead, so a key whose
+// equals answers true to everything is written as "(this Map)" (and a
+// refusal from equals is swallowed). The JVM answers {KEY=V} for such a key,
+// and {(this Map)=V} / {K=(this Map)} when the map holds itself.
+
+namespace {
+
+class AlwaysEqualKey220
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = true;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        str = "KEY";
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(AlwaysEqualKey220, como::util::AbstractList, IList,
+        IIterable);
+
+static String TextOf220(
+    /* [in] */ IInterface* object)
+{
+    AutoPtr<IObject> asObject = IObject::Probe(object);
+    String text;
+    if (nullptr != asObject.Get()) {
+        asObject->ToString(text);
+    }
+    return text;
+}
+
+}  // namespace
+
+TEST(CollectionTest, WhatToStringSaysOfAKeyThatEqualsEverything)
+{
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new AlwaysEqualKey220()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+    String hashText = TextOf220(map.Get());
+    EXPECT_EQ(nullptr, strstr(hashText.string(), "(this Map)"))
+            << "HashMap: " << hashText.string();
+
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    ASSERT_EQ(NOERROR, table->Put(key.Get(), value.Get(), &gone));
+    String tableText = TextOf220(table.Get());
+    EXPECT_EQ(nullptr, strstr(tableText.string(), "(this Map)"))
+            << "Hashtable: " << tableText.string();
+}
+
+TEST(CollectionTest, WhatToStringSaysOfTheMapItself)
+{
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> selfMap = static_cast<IInterface*>(static_cast<IMap*>(map.Get()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(selfMap.Get(), value.Get(), &gone));
+    String hashText = TextOf220(map.Get());
+    EXPECT_NE(nullptr, strstr(hashText.string(), "(this Map)"))
+            << "HashMap: " << hashText.string();
+
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    AutoPtr<IInterface> selfTable = static_cast<IInterface*>(static_cast<IMap*>(table.Get()));
+    ASSERT_EQ(NOERROR, table->Put(selfTable.Get(), value.Get(), &gone));
+    String tableText = TextOf220(table.Get());
+    EXPECT_NE(nullptr, strstr(tableText.string(), "(this Map)"))
+            << "Hashtable: " << tableText.string();
+}
+
+TEST(CollectionTest, WhatToStringSaysOfAValueThatEqualsEverything)
+{
+    AutoPtr<IInterface> key = CoreUtils::Box(7);
+    AutoPtr<IInterface> value = static_cast<IInterface*>(
+            static_cast<IList*>(new AlwaysEqualKey220()));
+
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+    String hashText = TextOf220(map.Get());
+    EXPECT_EQ(nullptr, strstr(hashText.string(), "(this Map)"))
+            << "HashMap: " << hashText.string();
+
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    ASSERT_EQ(NOERROR, table->Put(key.Get(), value.Get(), &gone));
+    String tableText = TextOf220(table.Get());
+    EXPECT_EQ(nullptr, strstr(tableText.string(), "(this Map)"))
+            << "Hashtable: " << tableText.string();
+}

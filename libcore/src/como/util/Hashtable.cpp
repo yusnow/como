@@ -479,8 +479,12 @@ ECode Hashtable::ToString(
         sb->Append(IInterface::Equals(key, (IHashtable*)this) ? String("(this Map)")
                                                               : Object::ToString(key));
         sb->Append((Char)'=');
-        sb->Append(Object::Equals(value, (IHashtable*)this) ? String("(this Map)")
-                                                            : Object::ToString(value));
+        // java asks value == this here, not value.equals(this): only the map
+        // itself is written as "(this Map)". Object::Equals asks the value's
+        // own equals, which both mistakes an agreeing value for the map and
+        // swallows a refusal from it (B220).
+        sb->Append(IInterface::Equals(value, (IHashtable*)this) ? String("(this Map)")
+                                                                : Object::ToString(value));
 
         if (i == max) {
             sb->Append((Char)'}');

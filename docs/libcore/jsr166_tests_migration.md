@@ -3497,3 +3497,23 @@ CharsetEncoderICU 的 NewInstance、CoderResult、FormattedFloatingDecimal、
 ServiceLoader、TreeMap:920、ICU/TimeZoneNames/ZoneInfoDB 缓存、
 MessageFormat/NumberFormat 字段、BlockGuard ThreadLocal）。本批无代码、无
 测试数量变化。
+
+**2026-11-06（B220：ToString 的 (this Map) 身份判定，Java 差分；真缺陷批）**：
+以 JVM 探针 `ToStringProbe.java`/`SelfMapProbe.java` 取真值：equals 恒 true 的
+key/value 在 Hashtable/HashMap/TreeMap 的 toString 里都得 `{KEY=V}`/`{K=KEY}`
+（java 用 `==`），而 key=self/value=self 得 `{(this Map)=V}`/`{K=(this Map)}`。
+全库扫到 4 处 `Equals(..., this)` 判 `(this Map)`：AbstractMap 的 key/value、
+Hashtable 的 key/value，其中 3 处用 `IInterface::Equals`、1 处（Hashtable 的
+value）用 `Object::Equals`。**自我更正**：key 侧判据改前即绿，证明
+`IInterface::Equals` 实为身份语义、那 3 处与 java 一致；按证据把缺陷收缩到
+`Object::Equals` 一处，不硬造 Bug。该处调 value 自己的 equals，把「对谁都答
+equal」的 value 误写成 `(this Map)`，并吞掉 equals 的拒答。**修**：换成
+`IInterface::Equals(value, (IHashtable*)this)`。**判据**：`AlwaysEqualKey220`
+（AbstractList 子类、Equals 恒 true、ToString 答 KEY）+ 三例（key 侧排除、
+value 侧改前 rc=1 实测 `Hashtable: {7=(this Map)}`、自引用行为锁），改后全绿，
+testCollections 88 -> **91 例全绿**，aubsan rc=0 无内存报告。**排除**：
+`DateFormat.cpp:301` 的 `Object::Equals(thisTz, otherTz)` 是两字段 equals 比较，
+非身份判定，java 语义正确。**遗留**：`Hashtable::ToString` 的
+`Object::ToString(value)` 静态 helper 与 `sb->Append` 裸调用（B215 已记档）。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3903 例零失败（实测，+3 即 B220 三判据）。
