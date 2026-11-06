@@ -383,9 +383,9 @@ ECode Hashtable::PutAll(
     AutoLock lock(this);
 
     AutoPtr<ISet> entries;
-    m->GetEntrySet(entries);
+    FAIL_RETURN(m->GetEntrySet(entries));
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(entries->GetIterator(it));
     Boolean hasNext;
     while (true) {
         FAIL_RETURN(it->HasNext(hasNext));
@@ -393,10 +393,14 @@ ECode Hashtable::PutAll(
             break;
         }
         AutoPtr<IInterface> obj;
-        it->Next(obj);
+        FAIL_RETURN(it->Next(obj));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(obj);
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> key, value;
-        IMapEntry::Probe(obj)->GetKey(key);
-        IMapEntry::Probe(obj)->GetValue(value);
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
 
         FAIL_RETURN(Put(key, value));
     }
@@ -464,10 +468,14 @@ ECode Hashtable::ToString(
     sb->Append((Char)'{');
     for (Integer i = 0;; i++) {
         AutoPtr<IInterface> e;
-        it->Next(e);
+        FAIL_RETURN(it->Next(e));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(e);
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> key, value;
-        IMapEntry::Probe(e)->GetKey(key);
-        IMapEntry::Probe(e)->GetValue(value);
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
         sb->Append(IInterface::Equals(key, (IHashtable*)this) ? String("(this Map)")
                                                               : Object::ToString(key));
         sb->Append((Char)'=');
@@ -554,7 +562,7 @@ ECode Hashtable::Equals(
     AutoPtr<ISet> entries;
     GetEntrySet(entries);
     AutoPtr<IIterator> it;
-    entries->GetIterator(it);
+    FAIL_RETURN(entries->GetIterator(it));
     Boolean hasNext;
     while (true) {
         FAIL_RETURN(it->HasNext(hasNext));
@@ -562,11 +570,14 @@ ECode Hashtable::Equals(
             break;
         }
         AutoPtr<IInterface> o;
-        it->Next(o);
-        IMapEntry* e = IMapEntry::Probe(o);
+        FAIL_RETURN(it->Next(o));
+        AutoPtr<IMapEntry> entry = IMapEntry::Probe(o);
+        if (nullptr == entry.Get()) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         AutoPtr<IInterface> key, value;
-        e->GetKey(key);
-        e->GetValue(value);
+        FAIL_RETURN(entry->GetKey(key));
+        FAIL_RETURN(entry->GetValue(value));
         Boolean valueSame = false;
         if (nullptr == value) {
             AutoPtr<IInterface> v1;

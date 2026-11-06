@@ -3411,3 +3411,19 @@ testCollections 84 -> **86 例全绿**，aubsan rc=0 无内存报告。**记档*
 为风险排除批、不占 B 表缺陷行；全库其余 56 处 `HasNext`/`Next` 裸调用待逐批审；
 HashMap::CloneImpl 无注入判据（entrySet 为内部类）。回归：release 全套 244 二进制 /
 243 passed / 0 failed / 8 skipped / 3898 例零失败（实测，+2 即 B214 两判据）。
+
+**2026-11-06（B215：B214 遗留的下一文件 Hashtable，真缺陷批）**：沿全库裸调用
+扫描结果审 Hashtable.cpp，发现与 B214 完全同形的 5 个块：PutAll 的
+`m->GetEntrySet(entries)`/`entries->GetIterator(it)`/`it->Next(obj)` 与
+`IMapEntry::Probe(obj)->GetKey/GetValue` 全为裸语句；ToString 与 Equals 的
+循环同样吞 Next 与 entry 的 key/value，且无 Probe 空检查。修：5 个块全部
+FAIL_RETURN + Probe 空检查。**判据设计记档**：`RefusingIterator215` 的 `HasNext`
+只答一次 true、`Next` 填入合法的 `AbstractMap::SimpleEntry` 但返回 CME——
+故意让改前「既不崩于空 entry、也不死循环」，而是稳定答 NOERROR（把拒答的
+entry 放进表里），比崩溃更清楚地暴露吞码；改前 rc=1（`Which is: 0`）、改后绿，
+testCollections 86 -> **87 例全绿**，aubsan rc=0。**本批未改（如实）**：ToString
+的 `sb->Append` 裸调用、静态 `IInterface::Equals`/`Object::Equals`、Equals 里
+逗号表达式的 `t->Get`/`t->ContainsKey` 吞码，以及其余 13 个文件的裸调用
+（含 InternalLocaleBuilder/LanguageTag 的无参 Next 需先辨明是否为 IIterator）。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3899 例零失败（实测，+1 即 B215 判据）。

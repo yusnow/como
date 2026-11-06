@@ -57,6 +57,7 @@
 #include "como.util.IDeque.h"
 #include "como.util.CArrayDeque.h"
 #include "como.util.IMap.h"
+#include "como.util.CHashtable.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include <comoobj.h>
@@ -131,6 +132,7 @@ using como::util::Scanner;
 using como::io::IID_IReader;
 using como::util::Timer;
 using como::util::IMap;
+using como::util::CHashtable;
 using como::util::IMapEntry;
 using como::util::IID_IMap;
 using como::util::ISet;
@@ -4065,4 +4067,112 @@ TEST(CollectionTest, WhatTheWalkRefusesIsWhatContainsKeyAnswers)
     Boolean result = false;
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             stubbed->ContainsKey(asked.Get(), result));
+}
+
+//---- B215: the same refusal, in a Hashtable's PutAll ------------------------
+//
+// B214 cleared AbstractMap and HashMap, but Hashtable has the same bare
+// calls: GetIterator, Next, and the entry's GetKey/GetValue. The stub walk
+// refuses at Next while still handing out a well-formed entry, so the old
+// code answers NOERROR (it carried on and put the entry in) instead of
+// the refusal. It is built that way so the pre-fix case neither crashes
+// on a null entry nor spins forever.
+
+namespace {
+
+class RefusingIterator215
+    : public SyncObject
+    , public IIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        result = (0 == mAsked);
+        mAsked++;
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        AutoPtr<como::util::AbstractMap::SimpleEntry> entry =
+                new como::util::AbstractMap::SimpleEntry();
+        FAIL_RETURN(entry->Constructor(CoreUtils::Box(1), CoreUtils::Box(2)));
+        object = static_cast<IMapEntry*>(entry.Get());
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+private:
+    Integer mAsked = 0;
+};
+
+COMO_INTERFACE_IMPL_1(RefusingIterator215, SyncObject, IIterator);
+
+class StubSet215
+    : public AbstractSet
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        AutoPtr<RefusingIterator215> walk = new RefusingIterator215();
+        it = static_cast<IIterator*>(walk.Get());
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(StubSet215, AbstractSet, ISet, IIterable);
+
+class StubMap215
+    : public como::util::AbstractMap
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        StubSet215* set = new StubSet215();
+        entries = static_cast<ISet*>(set);
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(StubMap215, como::util::AbstractMap, IMap);
+
+}  // namespace
+
+TEST(CollectionTest, WhatTheEntryWalkRefusesIsWhatPutAllAnswers)
+{
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    AutoPtr<IMap> from = static_cast<IMap*>(new StubMap215());
+    ASSERT_TRUE(nullptr != from.Get());
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            table->PutAll(from.Get()));
 }
