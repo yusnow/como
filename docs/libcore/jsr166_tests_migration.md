@@ -3803,3 +3803,19 @@ AttributedCharacterIteratorAttribute）**：各自 GetHashCode 均为 ECode 函�
 「不修没有判据的代码」暂不修，待找到注入路径后逐类做。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3922 例零失败（实测，+1 即 B235 判据）。
+
+**2026-11-07（B236：专项二首批判据，引用计数与并发交叉）**：任务书专项二的
+地基走查与首批判据。静态走查 `como/tools/cdlc/util/LightRefBase.h`：
+`std::atomic<int>` 的 `fetch_add/fetch_sub(relaxed)` 加删除前的
+`atomic_thread_fence(acquire)`，标准 aiken 模式，实现正确（曾怀疑 relaxed
+缺 release 语义，fence 在案排除）。**判据**：`test/libcore/como/core/
+constructor/main.cpp` 新增两例并发判据（8 线程 AutoPtr 拷贝/释放各 2 万次
++ 只读 GetSize；4+4 线程 REFCOUNT_ADD/RELEASE 各 2 万次），release 与
+tsan 双树绿，TSan rc=0、0 处 ThreadSanitizer 警告，testConstructor 6 ->
+**8 例全绿**。**量具记档**：TSAN 树是 como.linux.x64.dbg.thread
+（como_linux_x64_tsan）；本机内核 ASLR 与 TSan 不兼容（FATAL: unexpected
+memory mapping），须 setarch $(uname -m) -R 关地址随机化运行。
+**遗留（如实）**：TreeBin::TieBreakOrder 的 identityHashCode 语义差异；
+五类私有成员 GetHashCode 待注入路径；RPC/反射与对象生命周期的交叉
+（CProxy/CStub 的 AddRef）未覆盖；B59 UAF 未闭环。回归：release 全套
+244 二进制 / 243 passed / 0 failed / 8 skipped / 3924 例零失败（实测，+2 即 B236 两判据）。

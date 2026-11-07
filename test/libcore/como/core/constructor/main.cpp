@@ -21,12 +21,19 @@
 #include "como.core.IConstructor.h"
 #include "como.core.IMember.h"
 #include "como.core.IModifier.h"
+#include "como.util.CArrayList.h"
+#include "como.util.IArrayList.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
 #include <string.h>
+#include <thread>
+#include <vector>
 
 using namespace como;
+
+using como::util::IID_IArrayList;
+using como::util::IArrayList;
 using namespace como::core;
 
 /**
@@ -393,4 +400,74 @@ int main(int argc, char** argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+//---- B236: the reference count survives concurrent holders -----------------
+//
+// The runtime's AddRef/Release are the ground every object stands on: when
+// eight threads take their own AutoPtr copies of one live object and drop
+// them again, the count has to come back to what the owner holds and the
+// object has to be intact. The owner keeps its own reference the whole
+// time, so nothing here can free the object early; what the test watches
+// for is a miscounted pair that lets the object die or double free.
+
+TEST(ConstructorTest, ConcurrentAutoPtrCopiesKeepTheObjectAlive)
+{
+    AutoPtr<IArrayList> list;
+    ASSERT_EQ(NOERROR, como::util::CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&list));
+    IInterface* raw = list.Get();
+
+    std::vector<std::thread> threads;
+    for (Integer t = 0; t < 8; t++) {
+        threads.emplace_back([raw]() {
+            for (Integer i = 0; i < 20000; i++) {
+                AutoPtr<IArrayList> local = IArrayList::Probe(raw);
+                Integer size = -1;
+                if (nullptr != local.Get()) {
+                    local->GetSize(size);
+                }
+            }
+        });
+    }
+    for (auto& t : threads) {
+        t.join();
+    }
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(0, size) << "the object is still alive and intact";
+}
+
+TEST(ConstructorTest, ConcurrentHoldersOnTheSameObjectAgree)
+{
+    AutoPtr<IArrayList> list;
+    ASSERT_EQ(NOERROR, como::util::CArrayList::New(como::util::IID_IArrayList,
+            (IInterface**)&list));
+    IInterface* raw = list.Get();
+
+    std::vector<std::thread> takers;
+    std::vector<std::thread> droppers;
+    for (Integer t = 0; t < 4; t++) {
+        takers.emplace_back([raw]() {
+            for (Integer i = 0; i < 20000; i++) {
+                REFCOUNT_ADD(raw);
+            }
+        });
+        droppers.emplace_back([raw]() {
+            for (Integer i = 0; i < 20000; i++) {
+                REFCOUNT_RELEASE(raw);
+            }
+        });
+    }
+    for (auto& t : takers) {
+        t.join();
+    }
+    for (auto& t : droppers) {
+        t.join();
+    }
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(0, size) << "the object outlived every borrowed count";
 }
