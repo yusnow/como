@@ -3941,3 +3941,13 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   3934 例零失败**（实测；+2 即本批 testClass 的两例判据）；aubsan
   testClass 45/45 零报告（ASAN_OPTIONS 带 detect_leaks=0，元数据常驻
   泄漏既存）。
+
+**2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
+此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
+testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
+`LD_PRELOAD=libasan.so` 跑了一遍——普通调用/parcelable/远端对象/服务
+代理各 2 万次（代理 2 千），**客户端与服务端日志均零 AddressSanitizer
+报告**、四类对象堆增长全 0 字节、5/5 PASSED。即 RPC 对象交接的
+AddRef/Release 配平在 ASan 观察下也干净，补上了「只有堆增长、没有
+UAF 观察」这一半。跑完按基线流程清理（aubsan 树去开关重配 + 重编
+comort + 删 ZMQ 二进制）。
