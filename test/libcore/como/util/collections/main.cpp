@@ -4812,3 +4812,18 @@ TEST(CollectionTest, WhatAKeyRefusesComesOutOfLinkedEntrySetContains)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             entrySet->Contains(pair.Get(), there));
 }
+
+TEST(CollectionTest, WhatAKeyRefusesToBeHashedComesOutOfHashtablePut)
+{
+    AutoPtr<IMap> table;
+    ASSERT_EQ(NOERROR, CHashtable::New(IID_IMap, (IInterface**)&table));
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashCode231()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<IInterface> gone;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            table->Put(key.Get(), value.Get(), &gone));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, table->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing may be stored by a refused key";
+}

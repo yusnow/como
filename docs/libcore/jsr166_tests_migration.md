@@ -3743,3 +3743,23 @@ ContainsValue 用第二个桩作询问值，EntrySet::Contains 用第二个桩�
 的设计限制；约 30 处 Object::GetHashCode 非 ECode 上下文待筛。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3918 例零失败（实测，+2 即 B232 两判据）。
+
+**2026-11-07（B233：Hashtable 的 9 处 hash 吞码，全库静态 helper 扫描收尾）**：
+全库 `Object::GetHashCode` 的 36 处调用点里，Hashtable 占 9 处且全部在 ECode
+函数内：ContainsKey/Get/AddEntry 内 Rehash 重算/Put/Remove/PutIfAbsent/
+EntrySet::Contains/EntrySet::Remove 用 `Integer hash = Object::GetHashCode(key)`
+（java 的 Hashtable.hash(key) 拒答即向外抛），HashtableEntry::GetHashCode 用
+`Object::GetHashCode(mValue)`（B226/B230 同形）。**修**：新增文件级
+`static ECode HashtableHash(key, hash)`（ElementHashCode 传播），8 处改
+两行式（AddEntry 内 Rehash 重算同款），HashtableEntry::GetHashCode 改
+ElementHashCode 传播。**判据**：复用 B231 的 RefusingHashCode231，
+`WhatAKeyRefusesToBeHashedComesOutOfHashtablePut` 改前 rc=1（NOERROR 且
+size=1，拒答 key 被静默存入表）、改后绿；testCollections 99 -> **100 例
+全绿**、testHashtable 38/38。**遗留（如实）**：CHM 的 9 处同族（Get/
+PutVal/ReplaceNode/GetHashCode/Node/MapEntry/KeySetView/EntrySetView +
+TreeBin::TieBreakOrder 的 static Integer）是最大面，另批做；
+DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
+AttributedCharacterIteratorAttribute/Formatter 的各自 GetHashCode 待判据；
+Objects 与 Arrays::GetHashCode/TreeBin::TieBreakOrder 返回 Integer 非 ECode
+属设计限制。回归：release 全套 244 二进制 / 243 passed / 0 failed /
+8 skipped / 3919 例零失败（实测，+1 即 B233 判据）。

@@ -38,6 +38,19 @@ namespace util {
 COMO_INTERFACE_IMPL_5(Hashtable, SyncObject, IHashtable, IDictionary, IMap, ICloneable,
                       ISerializable);
 
+static ECode HashtableHash(
+    /* [in] */ IInterface* key,
+    /* [out] */ Integer& hash)
+{
+    // java's Hashtable.hash(key) asks key.hashCode(); a refusal travels out
+    // of put/get/remove/containsKey instead of being swallowed into a wrong
+    // bucket (B233).
+    Long raw = 0;
+    FAIL_RETURN(como::util::ElementHashCode(key, raw));
+    hash = static_cast<Integer>(raw);
+    return NOERROR;
+}
+
 ECode Hashtable::Constructor()
 {
     return Constructor(11, 0.75);
@@ -179,7 +192,8 @@ ECode Hashtable::ContainsKey(
 
     AutoLock lock(this);
 
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
         Boolean keySame = false;
@@ -205,7 +219,8 @@ ECode Hashtable::Get(
 
     AutoLock lock(this);
 
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     for (HashtableEntry* e = mTable[index]; nullptr != e; e = e->mNext) {
         Boolean keySame = false;
@@ -279,7 +294,7 @@ ECode Hashtable::AddEntry(
         // Rehash the table if the threshold is exceeded
         Rehash();
 
-        hash = Object::GetHashCode(key);
+        FAIL_RETURN(HashtableHash(key, hash));
         index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     }
 
@@ -306,7 +321,8 @@ ECode Hashtable::Put(
     AutoLock lock(this);
 
     // Makes sure the key is not already in the hashtable.
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
     for (; nullptr != entry; entry = entry->mNext) {
@@ -343,7 +359,8 @@ ECode Hashtable::Remove(
 
     AutoLock lock(this);
 
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     AutoPtr<HashtableEntry> e = mTable[index];
     for (HashtableEntry* prev = nullptr; nullptr != e; prev = e, e = e->mNext) {
@@ -666,7 +683,8 @@ ECode Hashtable::PutIfAbsent(
 
     AutoLock lock(this);
     // Makes sure the key is not already in the hashtable.
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mTable.GetLength();
     HashtableEntry* entry = mTable[index];
     for (; nullptr != entry; entry = entry->mNext) {
@@ -785,7 +803,8 @@ ECode Hashtable::EntrySet::Contains(
     IMapEntry* entry = IMapEntry::Probe(obj);
     AutoPtr<IInterface> key;
     entry->GetKey(key);
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
     for (HashtableEntry* e = mOwner->mTable[index]; nullptr != e; e = e->mNext) {
@@ -819,7 +838,8 @@ ECode Hashtable::EntrySet::Remove(
     IMapEntry* entry = IMapEntry::Probe(obj);
     AutoPtr<IInterface> key;
     entry->GetKey(key);
-    Integer hash = Object::GetHashCode(key);
+    Integer hash = 0;
+    FAIL_RETURN(HashtableHash(key, hash));
     Integer index = (hash & 0x7FFFFFFF) % mOwner->mTable.GetLength();
 
     AutoPtr<HashtableEntry> e = mOwner->mTable[index];
@@ -954,7 +974,9 @@ ECode Hashtable::HashtableEntry::Equals(
 ECode Hashtable::HashtableEntry::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = mHash ^ Object::GetHashCode(mValue);
+    Long valueHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(mValue, valueHash));
+    hash = mHash ^ valueHash;
     return NOERROR;
 }
 
