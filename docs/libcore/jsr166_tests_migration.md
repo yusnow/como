@@ -3832,3 +3832,31 @@ delete is what gives it back」一致（拥有者 CStub::~CStub 对 mInterfaces
 testRPCZmqCliObjectLeak/testRPCZmqSrv，ZMQ 本地会话），覆盖对象泄漏；
 但其构建链独立于 libcore 的 make（testRPCZmq 二进制不在 libcore 树产物
 中），量具运行的构建入口待查，本批未跑。无生产代码、无测试数量变化。
+
+**2026-11-07（B238：RPC 泄漏量具的构建与运行尝试，构建入口已解决、运行留待）**：
+B237 记档的量具运行：`test/runtime` 的构建入口已解决，rpc 目录的 ZMQ 子目录
+挂在 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` 环境开关下，带开关 cmake 后
+`make rpc` 产出 testRPCZmqSrv 与 testRPCZmqCliObjectLeak（test/runtime/rpc/
+{serviceZMQ,clientZMQObjectLeak}/）。**运行未成（如实）**：service 活着但
+消息线程持续 recv 超时，client 的 ServiceManager 请求报 REQ 状态机错
+（Operation cannot be accomplished in current state）后超时，无运行文档/
+脚本（目录无 README），会话调试（端口 8082/8085/8088 的时序与首用例）
+待 README 或先例，本批未跑、不虚构结果。无生产代码、无测试数量变化。
+
+**2026-11-07（B239：反射创建一致性判据绿；B240 新发现，Invoke 的静态方法缺陷未修）**：
+任务书专项三「通过反射创建对象与直接创建对象的行为是否一致」。**判据**：
+cmath 工程 `WhatNewInstanceBuildsAgreesWithTheDirectCreation`，经
+CoGetCoclassMetadata + CClass::New(metaCoclass, IID_IClass) + GetConstructors +
+IConstructor::NewInstance 反射创建 CMath，Probe(IID_IMath) 非空、对象存活、
+静态方法直调同商。**判据工程记档**：CClass::New 第一参是 IMetaCoclass*；
+静态方法在 MathStatic::Class（como::core::MathStatic::IID_Class），实例接口
+IMath 无 FloorDiv；AutoPtr<IMath> = IMath::Probe(...) 的拷贝构造要求不存在
+的 IMath::Probe(IMath*)，类型断言改 object->Probe(IID_IMath)；NewInstance
+出参是 AutoPtr<IInterface>&。**B240 新发现（未修）**：Invoke 判据（FloorDiv
+经 CreateArgumentList + Invoke）段错误——InvokeImpl 无条件把 thisObject 塞
+进参数槽首位，静态方法被按成员方法约定调用、参数错位；且 Invoke 拒绝
+thisObject=nullptr（java 反射对静态方法传 null 合法）；根因是元数据缺
+IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另批（CDL/
+元数据扩展 + InvokeImpl 的 static 分流）。回归：release 全套 244 二进制 /
+243 passed / 0 failed / 8 skipped / 3923 例零失败（数字以实测 Summary
+为准回填）。
