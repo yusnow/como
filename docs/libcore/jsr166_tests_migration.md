@@ -3857,6 +3857,7 @@ IMath 无 FloorDiv；AutoPtr<IMath> = IMath::Probe(...) 的拷贝构造要求不
 进参数槽首位，静态方法被按成员方法约定调用、参数错位；且 Invoke 拒绝
 thisObject=nullptr（java 反射对静态方法传 null 合法）；根因是元数据缺
 IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另批（CDL/
-元数据扩展 + InvokeImpl 的 static 分流）。回归：release 全套 244 二进制 /
-243 passed / 0 failed / 8 skipped / 3923 例零失败（数字以实测 Summary
-为准回填）。
+元数据扩展 + InvokeImpl 的 static 分流）。回归：release 全套 245 二进制 /
+244 passed / 0 failed / 8 skipped / 3930 例零失败（实测；+1 即本批判据，
+245 含 make rpc 产出的 localObject 等新通过测试，套件曾因 11 个 ZMQ 残留
+二进制短暂 75 例失败，删净后恢复）。

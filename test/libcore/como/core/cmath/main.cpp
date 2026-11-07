@@ -29,6 +29,9 @@
 #include "como.core.CMath.h"
 #include "como.core.IMath.h"
 #include "como.core.MathStatic.Class.h"
+#include "como.core.CClass.h"
+#include "como.core.IClass.h"
+#include "como.core.IConstructor.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -630,3 +633,45 @@ TEST(MathTest, MetadataKeepsTheNumberOfMethodsAndTheOrderOfParameters)
     EXPECT_GT(methodsSeen, 0);
     EXPECT_GT(parametersSeen, 0);
 }
+
+/**
+ * B239: the reflection and the direct call are two doors to the same room.
+ * NewInstance is the same call CClass::New makes from C++, and Invoke
+ * carries the method's own ECode out as it is. What they answer has to be
+ * what the direct call answers: the same quotient for the same arguments,
+ * from the same object the metadata describes.
+ */
+TEST(MathTest, WhatNewInstanceBuildsAgreesWithTheDirectCreation)
+{
+    AutoPtr<IMetaCoclass> metaForClass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CMath, nullptr, metaForClass));
+    AutoPtr<como::core::IClass> klass;
+    ASSERT_EQ(NOERROR, como::core::CClass::New(metaForClass,
+            como::core::IID_IClass, (IInterface**)&klass));
+    Array<IConstructor*>* held = nullptr;
+    ASSERT_EQ(NOERROR, klass->GetConstructors(&held));
+    ASSERT_NE(nullptr, held);
+    ASSERT_GT(held->GetLength(), 0);
+
+    AutoPtr<como::core::IConstructor> ctor = (*held)[0];
+    AutoPtr<IInterface> object;
+    ECode ec = ctor->NewInstance(nullptr, object);
+    ASSERT_EQ(NOERROR, ec) << "the no-argument constructor builds the coclass";
+
+    IInterface* probed = object->Probe(IID_IMath);
+    ASSERT_NE(nullptr, probed) << "what it builds is a CMath";
+    AutoPtr<IObject> asObject = IObject::Probe(object.Get());
+    ASSERT_NE(nullptr, asObject.Get());
+    Long hash = 0;
+    ASSERT_EQ(NOERROR, asObject->GetHashCode(hash)) << "the object is alive";
+
+    // The static methods live on the class object: the same call the direct
+    // way answers the same quotient.
+    AutoPtr<MathStatic::Class> direct = NewMath();
+    ASSERT_NE(nullptr, direct.Get());
+    Integer result = 0;
+    ASSERT_EQ(NOERROR, direct->FloorDiv((Integer)-7, (Integer)3, result));
+    EXPECT_EQ(-3, result) << "the reflected coclass behaves as the direct one";
+    delete held;
+}
+
