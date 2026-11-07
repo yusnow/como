@@ -17,6 +17,9 @@
 #include "como.core.ICharSequence.h"
 #include "como.core.ICloneable.h"
 #include "como.core.IInteger.h"
+#include "como/core/SyncObject.h"
+
+using como::core::SyncObject;
 #include "como/core/CoreUtils.h"
 #include "como.util.CArrayList.h"
 #include "como.util.CHashSet.h"
@@ -6934,4 +6937,173 @@ TEST(ArrayListTest, WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes) {
                 << " expected=" << AL_ROWS[i].answer
                 << " got=" << got.string();
     }
+}
+
+/**
+ * A collection that refuses to be copied out: the one thing addAll has to
+ * ask of it, and the one thing it will not answer.
+ */
+class RefusingCopy242
+    : public SyncObject
+    , public ICollection
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Add(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode AddAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Clear() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode ContainsAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        it = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& empty) override
+    {
+        empty = true;
+        return NOERROR;
+    }
+
+    ECode Remove(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode RemoveAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode RetainAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode ToArray(
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToArray(
+        /* [in] */ const InterfaceID& iid,
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingCopy242, SyncObject, ICollection);
+
+/**
+ * B242: java's addAll asks the collection it is given to hand over what it
+ * holds, and a collection that refuses to answer that has its refusal come
+ * out of the addAll. What it must never answer is "done, and nothing came
+ * in" - which is what this one answered while the answer of the copy was
+ * being dropped on the floor.
+ */
+TEST(ArrayListTest, WhatACopyThatIsRefusedComesOutOfAddAll)
+{
+    AutoPtr<IArrayList> list;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&list));
+    ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+
+    AutoPtr<ICollection> refusing = new RefusingCopy242();
+
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              list->AddAll(refusing))
+            << "the copy refuses and the addAll says so";
+
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(2, size) << "and the list is what it was";
+
+    String said = Object::ToString(list);
+    EXPECT_STREQ("[1, 2]", said.string()) << "and it holds what it held";
+}
+
+/**
+ * The one that takes a place as well: the place is asked for first, and
+ * then the copy. The refusal comes out all the same, and nothing moves.
+ */
+TEST(ArrayListTest, WhatACopyThatIsRefusedComesOutOfAddAllAtAPlace)
+{
+    AutoPtr<IArrayList> list;
+    ASSERT_EQ(NOERROR, CArrayList::New(IID_IArrayList, (IInterface**)&list));
+    ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+    ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(2)));
+
+    AutoPtr<ICollection> refusing = new RefusingCopy242();
+
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              list->AddAll(1, refusing))
+            << "the copy refuses and the addAll says so";
+
+    Integer size = 0;
+    EXPECT_EQ(NOERROR, list->GetSize(size));
+    EXPECT_EQ(2, size) << "and the list is what it was";
 }

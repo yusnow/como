@@ -62,7 +62,7 @@ ECode Vector::Constructor(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Array<IInterface*>* mElementDataHeld = nullptr;
-    c->ToArray(&mElementDataHeld);
+    FAIL_RETURN(c->ToArray(&mElementDataHeld));
     if (nullptr != mElementDataHeld) {
         mElementData = *mElementDataHeld;
         delete mElementDataHeld;

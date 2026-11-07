@@ -445,7 +445,7 @@ ECode ArrayList::AddAll(
     }
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
-    c->ToArray(&aHeld);
+    FAIL_RETURN(c->ToArray(&aHeld));
     if (nullptr != aHeld) {
         a = *aHeld;
         delete aHeld;
@@ -473,7 +473,7 @@ ECode ArrayList::AddAll(
 
     Array<IInterface*> a;
     Array<IInterface*>* aHeld = nullptr;
-    c->ToArray(&aHeld);
+    FAIL_RETURN(c->ToArray(&aHeld));
     if (nullptr != aHeld) {
         a = *aHeld;
         delete aHeld;

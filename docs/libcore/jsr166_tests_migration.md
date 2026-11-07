@@ -3942,6 +3942,33 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   testClass 45/45 零报告（ASAN_OPTIONS 带 detect_leaks=0，元数据常驻
   泄漏既存）。
 
+**2026-11-07（B242：「照集合拷贝」的 ToArray 回答被丢，三处已修）**：
+
+- **「自己人不一致」的线索**：`LinkedList::AddAll` 是
+  `FAIL_RETURN(c->ToArray(&aHeld))`，`ArrayList::AddAll` 两处与
+  `Vector::Constructor(ICollection*)` 却把回答丢在地上。全库扫同形状
+  共 4 处，第 4 处（`ThreadPoolExecutor::TakeOutWhatWasStopped`）查后
+  不改：内部自持队列不可能拒答、私有函数没有 ECode 通道，如实记档。
+- **偏离**：一个 `ToArray` 恒拒 CME 的集合（`RefusingCopy242` 桩）
+  落进来，java 的 `addAll`/`Vector(Collection)` 把拒答向外抛；这边
+  `ArrayList::AddAll` 答成功什么都不加、`Vector(Collection)` 造出空
+  向量答成功。修法三处 `FAIL_RETURN`，构造器失败由生成的 `New` 包装
+  传播（`made` 为空）。
+- **判据**：testArrayList 34→36（两例 AddAll：ECode=CME 且表原样）、
+  testVector 28→29（构造判据：ec=CME 且 `made` 为空）。**改前对照**：
+  三处 `FAIL_RETURN` 撤掉重编——arraylist 两例红、vector 一例红且
+  临时打印钉死 `ec=0x0`（吞码）+ 交出向量；恢复后全绿。aubsan
+  两二进制全绿零报告。
+- **工程记档（两条都要紧）**：(1) vector 测试文件 LF 为主夹游离 CRLF，
+  追加必须按字节进行，整篇重写会全删全加；(2) **testVector 编不过时
+  make 的错误被 tail 吞掉、陈旧二进制让我误判「绿」过一轮**——判据
+  用的 filter 必须能匹配到新用例名才说明新桩真的编进去了；`SyncObject`
+  在 `como::core`（要 using + include）、`IID_ICollection` 在宏里是
+  不带限定展开（文件里得有 `using como::util::IID_ICollection;`）。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3937 例零失败**（实测；+3 即本批三例判据）；aubsan 两二进制全绿
+  零报告。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带

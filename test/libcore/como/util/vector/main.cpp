@@ -31,6 +31,7 @@
 #include "como.util.IListIterator.h"
 #include "como.util.ISet.h"
 #include "como.util.IVector.h"
+#include "como/core/SyncObject.h"
 #include <comosp.h>
 #include <stdlib.h>
 #include "como.core.ICloneable.h"
@@ -49,6 +50,8 @@ using como::core::IID_IStringBuilder;
 using como::util::CVector;
 using como::util::IArrayList;
 using como::util::ICollection;
+using como::util::IID_ICollection;
+using como::core::SyncObject;
 using como::util::IEnumeration;
 using como::util::IID_IArrayList;
 using como::util::IID_ISet;
@@ -2562,4 +2565,118 @@ TEST(VectorTest, ARefusalInsideIsWhatTheWholeSays)
             (IInterface**)&sb));
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             sb->Append(element));
+}
+/**
+ * A collection that refuses the one thing a copy of it asks: to hand over
+ * what it holds.
+ */
+class RefusingCopy242
+    : public SyncObject
+    , public ICollection
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Add(IInterface* obj, Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode AddAll(ICollection* c, Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Clear() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Contains(IInterface* obj, Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode ContainsAll(ICollection* c, Boolean& result) override
+    {
+        result = false;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Equals(IInterface* obj, Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode GetIterator(AutoPtr<IIterator>& it) override
+    {
+        it = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode IsEmpty(Boolean& empty) override
+    {
+        empty = true;
+        return NOERROR;
+    }
+
+    ECode Remove(IInterface* obj, Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode RemoveAll(ICollection* c, Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode RetainAll(ICollection* c, Boolean* changed = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode ToArray(Array<IInterface*>** objs) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToArray(const InterfaceID& iid, Array<IInterface*>** objs) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingCopy242, SyncObject, ICollection);
+
+/**
+ * B242: java's Vector(Collection c) asks the collection it is given to hand
+ * over what it holds, and a collection that refuses has its refusal come out
+ * of the constructor. What it must never answer is a vector that is there
+ * and empty - which is what this one answered while the answer of the copy
+ * was being dropped on the floor.
+ */
+TEST(VectorTest, WhatACopyThatIsRefusedComesOutOfTheConstructor)
+{
+    AutoPtr<ICollection> refusing = new RefusingCopy242();
+
+    AutoPtr<IInterface> made;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              CVector::New(refusing, IID_IVector, (IInterface**)&made))
+            << "the copy refuses and the construction says so";
+    EXPECT_TRUE(made == nullptr)
+            << "and there is no vector to hand out either";
 }
