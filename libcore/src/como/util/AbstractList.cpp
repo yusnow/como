@@ -196,7 +196,8 @@ ECode AbstractList::IndexOf(
                 break;
             }
             AutoPtr<IInterface> next;
-            if (it->Next(next), nullptr == next) {
+            FAIL_RETURN(it->Next(next));
+            if (nullptr == next) {
                 return it->GetPreviousIndex(index);
             }
         }
@@ -208,7 +209,8 @@ ECode AbstractList::IndexOf(
                 break;
             }
             AutoPtr<IInterface> next;
-            if (it->Next(next), Object::Equals(obj, next)) {
+            FAIL_RETURN(it->Next(next));
+            if (Object::Equals(obj, next)) {
                 return it->GetPreviousIndex(index);
             }
         }
@@ -222,24 +224,39 @@ ECode AbstractList::LastIndexOf(
     /* [out] */ Integer& index)
 {
     Integer size;
-    GetSize(size);
+    FAIL_RETURN(GetSize(size));
 
+    /**
+     * The walk goes backward from the very end, which is where java starts
+     * it: listIterator(size()) - and not the one-arg listIterator(), which
+     * stands at the first place and has nothing before it.
+     */
     AutoPtr<IListIterator> it;
-    FAIL_RETURN(GetListIterator(it));
+    FAIL_RETURN(GetListIterator(size, it));
 
     if (nullptr == obj) {
         Boolean hasPrev;
-        while (it->HasPrevious(hasPrev), hasPrev) {
+        while (true) {
+            FAIL_RETURN(it->HasPrevious(hasPrev));
+            if (!hasPrev) {
+                break;
+            }
             AutoPtr<IInterface> prev;
-            if (it->Previous(prev), nullptr == prev) {
+            FAIL_RETURN(it->Previous(prev));
+            if (nullptr == prev) {
                 return it->GetNextIndex(index);
             }
         }
     } else {
         Boolean hasPrev;
-        while (it->HasPrevious(hasPrev), hasPrev) {
+        while (true) {
+            FAIL_RETURN(it->HasPrevious(hasPrev));
+            if (!hasPrev) {
+                break;
+            }
             AutoPtr<IInterface> prev;
-            if (it->Previous(prev), Object::Equals(obj, prev)) {
+            FAIL_RETURN(it->Previous(prev));
+            if (Object::Equals(obj, prev)) {
                 return it->GetNextIndex(index);
             }
         }

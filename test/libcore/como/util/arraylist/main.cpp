@@ -7107,3 +7107,85 @@ TEST(ArrayListTest, WhatACopyThatIsRefusedComesOutOfAddAllAtAPlace)
     EXPECT_EQ(NOERROR, list->GetSize(size));
     EXPECT_EQ(2, size) << "and the list is what it was";
 }
+
+/**
+ * A window whose walk refuses: the lookups that walk with a list iterator
+ * have to say so, whatever step of the walk it is that refuses. java's
+ * AbstractList.lastIndexOf asks the iterator at every step and lets every
+ * refusal come out of the lookup.
+ */
+TEST(ArrayListTest, WhatARefusingWalkComesOutOfTheWindowSLastIndexOf)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(5);
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IList> view;
+    ASSERT_EQ(NOERROR, list->SubList(1, 4, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    // The backing list changes, and the walk the window made refuses.
+    AutoPtr<IInterface> removed;
+    ASSERT_EQ(NOERROR, list->Remove(0, &removed));
+
+    Integer index = -7;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              view->LastIndexOf(BoxInt(2), index))
+            << "the walk refuses and the lastIndexOf says so";
+    EXPECT_EQ(-7, index) << "and no position was handed out either";
+}
+
+/**
+ * The lookup by the first place is the same question: the walk refuses and
+ * the indexOf says so.
+ */
+TEST(ArrayListTest, WhatARefusingWalkComesOutOfTheWindowSIndexOf)
+{
+    AutoPtr<IArrayList> list = NewListOfNumbers(5);
+    ASSERT_NE(nullptr, list.Get());
+
+    AutoPtr<IList> view;
+    ASSERT_EQ(NOERROR, list->SubList(1, 4, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    AutoPtr<IInterface> removed;
+    ASSERT_EQ(NOERROR, list->Remove(0, &removed));
+
+    Integer index = -7;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              view->IndexOf(BoxInt(2), index))
+            << "the walk refuses and the indexOf says so";
+    EXPECT_EQ(-7, index) << "and no position was handed out either";
+}
+
+/**
+ * On a healthy list the lookups answer where the thing stands, and where
+ * the nothing stands as well - the rewrite of the walk must keep that.
+ */
+TEST(ArrayListTest, WhatTheLookupsSayOnAHealthyList)
+{
+    AutoPtr<IArrayList> list = NewArrayList();
+    ASSERT_NE(nullptr, list.Get());
+    ASSERT_EQ(NOERROR, list->Add(BoxInt(1)));
+    ASSERT_EQ(NOERROR, list->Add(nullptr));
+    ASSERT_EQ(NOERROR, list->Add(BoxInt(3)));
+
+    AutoPtr<IList> view;
+    ASSERT_EQ(NOERROR, list->SubList(0, 3, view));
+    ASSERT_NE(nullptr, view.Get());
+
+    Integer index = -7;
+    EXPECT_EQ(NOERROR, view->IndexOf(nullptr, index));
+    EXPECT_EQ(1, index) << "the nothing stands at the second place";
+
+    index = -7;
+    EXPECT_EQ(NOERROR, view->LastIndexOf(nullptr, index));
+    EXPECT_EQ(1, index) << "and there is only one of it";
+
+    index = -7;
+    EXPECT_EQ(NOERROR, view->LastIndexOf(BoxInt(3), index));
+    EXPECT_EQ(2, index);
+
+    index = -7;
+    EXPECT_EQ(NOERROR, view->LastIndexOf(BoxInt(9), index));
+    EXPECT_EQ(-1, index) << "and what is not there is nowhere";
+}

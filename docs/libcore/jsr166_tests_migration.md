@@ -3969,6 +3969,28 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   3937 例零失败**（实测；+3 即本批三例判据）；aubsan 两二进制全绿
   零报告。
 
+**2026-11-07（B243：AbstractList 的窗口 lookup 丢回答 + LastIndexOf 方向错，已修）**：
+
+- **判据先行，先抓到的是方向错**：给 testArrayList 加健康窗口的
+  IndexOf/LastIndexOf 判据（含 null 元素各位置），当场红——
+  `subList(0,3).lastIndexOf(3)` 答 **-1** 应答 2。根因：
+  `AbstractList::LastIndexOf` 用**从头开始**的 listIterator 向后走
+  （`HasPrevious` 立刻假），java 是 `listIterator(size())` 从尾走；
+  ArrayList 自身有直接走数组的覆盖所以既有测试从没红过，受害者是
+  `ArrayList::Sublist` 这类继承者。
+- **同函数的两处丢回答一并修**：`HasPrevious`/`Previous`/`Next` 全是
+  逗号写法丢回答（`hasPrev` 未初始化直接进循环条件）；`GetSize` 的
+  回答也丢——失效窗口的 CME 被吞成垃圾 size，`GetListIterator(size)`
+  随之答 **IOOBE(0x80010105) 而不是 CME(0x80010901)**，实证链在改前
+  对照里钉死。修法：全部走查调用 `FAIL_RETURN`，walk 改
+  `GetListIterator(size, it)` 从尾走。
+- **判据**：testArrayList 36→39（健康表三处位置 + 失效窗口的两个
+  lookup 必须答 CME + 不交位置）。改前对照：方向错当场红（-1 vs 2），
+  IOOBE 链当场红（码不符）；修后全绿。aubsan testArrayList 39/39
+  零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3940 例零失败**（实测；+3 即本批三例判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
