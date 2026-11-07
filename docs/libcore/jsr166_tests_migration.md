@@ -3686,3 +3686,20 @@ FAIL_RETURN。**判据**：`RefusingHashText229`（三方法恒拒答）+ 两例
 Object::GetHashCode 调用点按「ECode 函数内」逐批筛。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3914 例零失败（实测，+2 即 B229 两判据）。
+
+**2026-11-07（B230：HashMap::Node 的三处吞码与裸调用）**：
+沿 B229 的静态 helper 扫描落到 HashMap::Node：ToString/GetHashCode 用静态
+Object::ToString/Object::GetHashCode（java：key + "=" + value、
+key.hashCode() ^ value.hashCode()），key/value 的拒答全被吞；Node::Equals
+的 e->GetKey/e->GetValue 是裸调用（ElementEquals 已在 B199 传播，B229 的
+SimpleEntry 同款漏网）。**修**（3 处）：ToString 改虚传播（null 写 "null"）、
+GetHashCode 改 ElementHashCode（null 计 0）、Equals 的 GetKey/GetValue 改
+FAIL_RETURN。**判据**：`RefusingHashText230`（GetHashCode/ToString 恒拒答
+CME）置于 **value 侧**，经 CHashMap::Put → GetEntrySet → entry 直接问，
+改前 rc=1 双断言红（NOERROR）、改后绿，testCollections 95 -> **96 例全绿**，
+aubsan rc=0。**遗留（如实）**：HashMap::Hash(key) 是 static Integer
+（HashMap/CHM 全部 hash 计算的入口，9 处调用），key 的 GetHashCode 拒答
+在此被吞，改 ECode 需动 9 个调用点，另批做（判据同本批：拒答 hashCode 的
+key 经 Put 注入）；LinkedHashMap.cpp:239/446 的 Object::Equals 同族待判据。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3915 例零失败（实测，+1 即 B230 判据）。

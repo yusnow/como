@@ -838,14 +838,42 @@ ECode HashMap::Node::GetValue(
 ECode HashMap::Node::ToString(
     /* [out] */ String& str)
 {
-    str = Object::ToString(mKey) + "=" + Object::ToString(mValue);
+    // java: key + "=" + value, with a null field written as "null"; a
+    // refusal from either one travels out (B230).
+    String keyText;
+    AutoPtr<IObject> keyObject = IObject::Probe(mKey);
+    if (nullptr != keyObject.Get()) {
+        FAIL_RETURN(keyObject->ToString(keyText));
+    }
+    else {
+        keyText = "null";
+    }
+    String valueText;
+    AutoPtr<IObject> valueObject = IObject::Probe(mValue);
+    if (nullptr != valueObject.Get()) {
+        FAIL_RETURN(valueObject->ToString(valueText));
+    }
+    else {
+        valueText = "null";
+    }
+    str = keyText + "=" + valueText;
     return NOERROR;
 }
 
 ECode HashMap::Node::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = Object::GetHashCode(mKey) ^ Object::GetHashCode(mValue);
+    // java: key.hashCode() ^ value.hashCode(); null counts as zero, and a
+    // refusal from either one travels out (B230).
+    Long keyHash = 0;
+    Long valueHash = 0;
+    if (nullptr != mKey.Get()) {
+        FAIL_RETURN(como::util::ElementHashCode(mKey, keyHash));
+    }
+    if (nullptr != mValue.Get()) {
+        FAIL_RETURN(como::util::ElementHashCode(mValue, valueHash));
+    }
+    hash = keyHash ^ valueHash;
     return NOERROR;
 }
 
@@ -874,8 +902,8 @@ ECode HashMap::Node::Equals(
     if (nullptr != e) {
         AutoPtr<IInterface> key;
         AutoPtr<IInterface> value;
-        e->GetKey(key);
-        e->GetValue(value);
+        FAIL_RETURN(e->GetKey(key));
+        FAIL_RETURN(e->GetValue(value));
         Boolean keySame = false;
         Boolean valueSame = false;
         FAIL_RETURN(ElementEquals(mKey, key, keySame));
