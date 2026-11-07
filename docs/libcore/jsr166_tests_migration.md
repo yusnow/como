@@ -3832,3 +3832,13 @@ delete is what gives it back」一致（拥有者 CStub::~CStub 对 mInterfaces
 testRPCZmqCliObjectLeak/testRPCZmqSrv，ZMQ 本地会话），覆盖对象泄漏；
 但其构建链独立于 libcore 的 make（testRPCZmq 二进制不在 libcore 树产物
 中），量具运行的构建入口待查，本批未跑。无生产代码、无测试数量变化。
+
+**2026-11-07（B238：RPC 泄漏量具的构建与运行尝试，构建入口已解决、运行留待）**：
+B237 记档的量具运行：`test/runtime` 的构建入口已解决，rpc 目录的 ZMQ 子目录
+挂在 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` 环境开关下，带开关 cmake 后
+`make rpc` 产出 testRPCZmqSrv 与 testRPCZmqCliObjectLeak（test/runtime/rpc/
+{serviceZMQ,clientZMQObjectLeak}/）。**运行未成（如实）**：service 活着但
+消息线程持续 recv 超时，client 的 ServiceManager 请求报 REQ 状态机错
+（Operation cannot be accomplished in current state）后超时，无运行文档/
+脚本（目录无 README），会话调试（端口 8082/8085/8088 的时序与首用例）
+待 README 或先例，本批未跑、不虚构结果。无生产代码、无测试数量变化。
