@@ -3703,3 +3703,24 @@ aubsan rc=0。**遗留（如实）**：HashMap::Hash(key) 是 static Integer
 key 经 Put 注入）；LinkedHashMap.cpp:239/446 的 Object::Equals 同族待判据。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3915 例零失败（实测，+1 即 B230 判据）。
+
+**2026-11-07（B231：HashMap::Hash 改 ECode，put/get/remove/containsKey 传播 key 的 hashCode 拒答）**：
+`HashMap::Hash(key)` 是 static Integer，经静态 Object::GetHashCode（调虚
+GetHashCode(Long&) 并丢弃 ECode）算 hash，java 的 hash(Object key) 拒答即
+从 put/get/remove/containsKey 向外抛。**修**：Hash 改
+`static ECode Hash(IInterface* key, Integer& hash)`（null 计 0 保留，其余
+ElementHashCode 传播后做 h ^ (h >>> 16)）；14 处调用点（HashMap 9 +
+LinkedHashMap 5）改三行式。**判据**：RefusingHashCode231（仅 GetHashCode
+恒拒答）经 CHashMap::Put 注入。**改前证据**（cp 备份 + git checkout 恢复法，
+不用 stash）：rc=1 且 size=1——拒答 key 被静默存入表。**连带修复**：AttributeMap::GetEntrySet 的set->Add(entry) 改 FAIL_RETURN（B226 让 AttributeEntry::GetHashCode 传播、本批让 Hash 传播后，复制 entry 的 Add 会收到拒答，java 的 HashSet.add 同样向外抛），B226 判据随之适配（拒答在 GetEntrySet 处透出）。**自纠（重要教训）**：
+14 处调用点用两轮 python 批量替换完成，第二轮的 replace(old, "", 1) 把
+第一轮未覆盖的 HashIterator::Remove 、LinkedHashIterator::Remove、EntrySet::Remove、LinkedKeySet::Remove、LinkedEntrySet::Remove 五处的
+RemoveNode(Hash(key), ...) 整行删掉，既有判据 WhatIsInTheMapIsInTheSet
+等三个抓住（it->Remove() 后 size 仍为 2 等），五处全部恢复。**教训：多点机械替换的
+每一轮之后，必须 grep 验证目标调用点的总数不减**；本轮靠既有判据兜底，
+若无判据此误删将静默通过。改后 testCollections 96 -> **97 例全绿**、testHashMap 68/68、testLinkedHashMap 26/26、
+testAttributedString 17/17，aubsan rc=0。**遗留（如实）**：Objects::GetHashCode/Equals 返回 Integer/
+Boolean（java 对齐签名）设计限制；LinkedHashMap.cpp:239/446 的
+Object::Equals 同族待判据；约 30 处 Object::GetHashCode 非 ECode 上下文
+待筛。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3916 例零失败（第一轮 3906 例 20 失败、五处恢复后重跑达成；+1 即本批判据）。

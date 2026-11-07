@@ -300,8 +300,9 @@ public:
         /* [out] */ Long& hash) override;
 
 protected:
-    static Integer Hash(
-        /* [in] */ IInterface* key);
+    static ECode Hash(
+        /* [in] */ IInterface* key,
+        /* [out] */ Integer& hash);
 
     static Integer CompareComparables(
         /* [in] */ IInterface* k,

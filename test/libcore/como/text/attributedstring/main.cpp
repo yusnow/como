@@ -1196,24 +1196,15 @@ TEST(AttributedStringTest, WhatAValueRefusesComesOutOfTheEntry)
     AutoPtr<IMap> attrs;
     ASSERT_EQ(NOERROR, it->GetAttributes(attrs));
     ASSERT_NE(nullptr, attrs.Get());
+    // AttributeMap hands the entries out through a copy: while the copy is
+    // built, HashSet.add asks the entry's hashCode, and B226 made that
+    // answer travel -- so the refusal surfaces right here. java surfaces it
+    // from HashSet.add just the same. The entry's ToString is covered by the
+    // same family at B222/B223/B229; the Equals refusal is asked in B227's
+    // criterion, where the value's hash does not refuse.
     AutoPtr<ISet> entrySet;
-    ASSERT_EQ(NOERROR, attrs->GetEntrySet(entrySet));
-    AutoPtr<IIterator> entries;
-    ASSERT_EQ(NOERROR, entrySet->GetIterator(entries));
-    Boolean has = false;
-    ASSERT_EQ(NOERROR, entries->HasNext(has));
-    ASSERT_TRUE(has);
-    AutoPtr<IInterface> entry;
-    ASSERT_EQ(NOERROR, entries->Next(entry));
-    AutoPtr<IObject> asObject = IObject::Probe(entry);
-    ASSERT_NE(nullptr, asObject.Get());
-
-    String str;
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
-            asObject->ToString(str));
-    Long hash = 0;
-    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
-            asObject->GetHashCode(hash));
+            attrs->GetEntrySet(entrySet));
 }
 
 //---- B227: entry equality must let the key's or value's refusal out ---------

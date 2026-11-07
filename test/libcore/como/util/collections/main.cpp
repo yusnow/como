@@ -4637,3 +4637,76 @@ TEST(CollectionTest, WhatAValueRefusesComesOutOfHashMapEntry)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             asObject->ToString(text));
 }
+
+//---- B231: put/get/remove must let a key's hashCode refusal out -------------
+//
+// java's HashMap.hash(Object key) asks key.hashCode(); a refusal there is
+// thrown out of put/get/remove/containsKey. HashMap::Hash answered with a
+// plain Integer by way of the static Object::GetHashCode helper, which
+// cannot carry a refusal, so a refusing key was silently placed in a wrong
+// bucket (or looked up in one).
+
+namespace {
+
+class RefusingHashCode231
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        str = "KEY";
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = (obj == static_cast<IInterface*>(
+                static_cast<IList*>(this)));
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingHashCode231, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatAKeyRefusesToBeHashedComesOutOfHashMapPut)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashCode231()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<IInterface> gone;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->Put(key.Get(), value.Get(), &gone));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing may be stored by a refused key";
+}

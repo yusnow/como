@@ -33,15 +33,23 @@ namespace util {
 
 COMO_INTERFACE_IMPL_3(HashMap, AbstractMap, IHashMap, ICloneable, ISerializable);
 
-Integer HashMap::Hash(
-    /* [in] */ IInterface* key)
+ECode HashMap::Hash(
+    /* [in] */ IInterface* key,
+    /* [out] */ Integer& hash)
 {
     if (nullptr == key) {
-        return 0;
+        hash = 0;
+        return NOERROR;
     }
 
-    Integer h = static_cast<Integer>(Object::GetHashCode(key));
-    return h ^ (static_cast<UInteger>(h) >> 16);
+    // java's hash(Object key) asks key.hashCode(); a refusal travels out
+    // of put/get/remove instead of being swallowed into a wrong bucket
+    // (B231).
+    Long raw = 0;
+    FAIL_RETURN(como::util::ElementHashCode(key, raw));
+    Integer h = static_cast<Integer>(raw);
+    hash = h ^ (static_cast<UInteger>(h) >> 16);
+    return NOERROR;
 }
 
 Integer HashMap::CompareComparables(
@@ -184,7 +192,9 @@ ECode HashMap::PutMapEntries(
         e->GetKey(key);
         e->GetValue(value);
         AutoPtr<IInterface> gone;
-        FAIL_RETURN(PutVal(Hash(key), key, value, false, evict, gone));
+        Integer keyHash = 0;
+        FAIL_RETURN(Hash(key, keyHash));
+        FAIL_RETURN(PutVal(keyHash, key, value, false, evict, gone));
     }
     return NOERROR;
 }
@@ -208,7 +218,9 @@ ECode HashMap::Get(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     AutoPtr<Node> e;
-    FAIL_RETURN(GetNode(Hash(key), key, e));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(GetNode(keyHash, key, e));
     value = (nullptr == e) ? nullptr : e->mValue;
     return NOERROR;
 }
@@ -275,7 +287,9 @@ ECode HashMap::ContainsKey(
     /* [out] */ Boolean& result)
 {
     AutoPtr<Node> node;
-    FAIL_RETURN(GetNode(Hash(key), key, node));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(GetNode(keyHash, key, node));
     result = (nullptr != node);
     return NOERROR;
 }
@@ -286,7 +300,9 @@ ECode HashMap::Put(
     /* [out] */ IInterface** prevValue)
 {
     AutoPtr<IInterface> v;
-    FAIL_RETURN(PutVal(Hash(key), key, value, false, true, v));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(PutVal(keyHash, key, value, false, true, v));
     if (nullptr != prevValue) {
         v.MoveTo(prevValue);
     }
@@ -539,7 +555,9 @@ ECode HashMap::Remove(
     /* [out] */ IInterface** prevValue)
 {
     AutoPtr<Node> e;
-    FAIL_RETURN(RemoveNode(Hash(key), key, nullptr, false, true, e));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(RemoveNode(keyHash, key, nullptr, false, true, e));
     if (nullptr != prevValue) {
         *prevValue = (nullptr == e) ? nullptr : e->mValue;
         REFCOUNT_ADD(*prevValue);
@@ -714,7 +732,9 @@ ECode HashMap::PutIfAbsent(
     /* [out] */ IInterface** prevValue)
 {
     AutoPtr<IInterface> v;
-    FAIL_RETURN(PutVal(Hash(key), key, value, true, true, v));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(PutVal(keyHash, key, value, true, true, v));
     if (nullptr != prevValue) {
         v.MoveTo(prevValue);
     }
@@ -955,7 +975,9 @@ ECode HashMap::KeySet::Remove(
     /* [out] */ Boolean* contained)
 {
     AutoPtr<Node> e;
-    FAIL_RETURN(mOwner->RemoveNode(Hash(obj), obj, nullptr, false, true, e));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(obj, keyHash));
+    FAIL_RETURN(mOwner->RemoveNode(keyHash, obj, nullptr, false, true, e));
     if (nullptr != contained) {
         *contained = (nullptr != e);
     }
@@ -1032,7 +1054,9 @@ ECode HashMap::EntrySet::Contains(
     AutoPtr<IInterface> key;
     e->GetKey(key);
     AutoPtr<Node> candidate;
-    FAIL_RETURN(mOwner->GetNode(Hash(key), key, candidate));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(mOwner->GetNode(keyHash, key, candidate));
     if (nullptr == candidate) {
         result = false;
         return NOERROR;
@@ -1048,10 +1072,13 @@ ECode HashMap::EntrySet::Remove(
     if (nullptr != e) {
         AutoPtr<IInterface> key;
         AutoPtr<IInterface> value;
-        e->GetKey(key);
-        e->GetValue(value);
+        FAIL_RETURN(e->GetKey(key));
+        FAIL_RETURN(e->GetValue(value));
         AutoPtr<Node> node;
-        FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, value, true, true, node));
+        Integer keyHash = 0;
+        FAIL_RETURN(Hash(key, keyHash));
+        FAIL_RETURN(mOwner->RemoveNode(keyHash, key, value, true, true, node));
+
         if (nullptr != contained) {
             *contained = (nullptr != node);
         }
@@ -1134,7 +1161,10 @@ ECode HashMap::HashIterator::Remove()
     mCurrent = nullptr;
     AutoPtr<IInterface> key = p->mKey;
     AutoPtr<Node> taken;
-    FAIL_RETURN(mOwner->RemoveNode(Hash(key), key, nullptr, false, false, taken));
+    Integer keyHash = 0;
+    FAIL_RETURN(Hash(key, keyHash));
+    FAIL_RETURN(mOwner->RemoveNode(keyHash, key, nullptr, false, false, taken));
+
     mExpectedModCount = mOwner->mModCount;
     return NOERROR;
 }

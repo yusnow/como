@@ -1333,7 +1333,11 @@ ECode AttributedString::AttributeMap::GetEntrySet(
             }
             AutoPtr<IMapEntry> entry =
                 new AttributeEntry(IAttributedCharacterIterator::IAttribute::Probe(key), value);
-            set->Add(entry);
+            // java hands the entries out as a view, so a refusal from an
+            // entry's hashCode is thrown at whoever asks; this copy answers
+            // it while building instead of swallowing it into a hole
+            // (B231, on the wake of B226's propagation).
+            FAIL_RETURN(set->Add(entry));
         }
     }
     entrySet = std::move(set);
