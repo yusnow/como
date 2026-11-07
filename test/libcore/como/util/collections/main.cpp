@@ -58,6 +58,7 @@
 #include "como.util.CArrayDeque.h"
 #include "como.util.IMap.h"
 #include "como.util.CHashtable.h"
+#include "como.util.concurrent.CConcurrentHashMap.h"
 #include "como.util.CSimpleEntry.h"
 #include "como.util.CLinkedHashMap.h"
 #include "como.util.ISet.h"
@@ -135,6 +136,7 @@ using como::io::IID_IReader;
 using como::util::Timer;
 using como::util::IMap;
 using como::util::CHashtable;
+using como::util::concurrent::CConcurrentHashMap;
 using como::util::IID_IMapEntry;
 using como::util::CSimpleEntry;
 using como::util::CLinkedHashMap;
@@ -4826,4 +4828,46 @@ TEST(CollectionTest, WhatAKeyRefusesToBeHashedComesOutOfHashtablePut)
     Integer size = -1;
     ASSERT_EQ(NOERROR, table->GetSize(size));
     EXPECT_EQ(0, size) << "nothing may be stored by a refused key";
+}
+
+TEST(CollectionTest, WhatAKeyRefusesToBeHashedComesOutOfConcurrentHashMapPut)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashCode231()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<IInterface> gone;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->Put(key.Get(), value.Get(), &gone));
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, map->GetSize(size));
+    EXPECT_EQ(0, size) << "nothing may be stored by a refused key";
+}
+
+TEST(CollectionTest, WhatAValueRefusesComesOutOfConcurrentHashMapEntry)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = CoreUtils::Box(1);
+    AutoPtr<IInterface> value = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashText230()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+
+    AutoPtr<ISet> entrySet;
+    ASSERT_EQ(NOERROR, map->GetEntrySet(entrySet));
+    AutoPtr<IIterator> entries;
+    ASSERT_EQ(NOERROR, entrySet->GetIterator(entries));
+    Boolean has = false;
+    ASSERT_EQ(NOERROR, entries->HasNext(has));
+    ASSERT_TRUE(has);
+    AutoPtr<IInterface> entry;
+    ASSERT_EQ(NOERROR, entries->Next(entry));
+    AutoPtr<IObject> asObject = IObject::Probe(entry);
+    ASSERT_NE(nullptr, asObject.Get());
+
+    Long hash = 0;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->GetHashCode(hash));
 }

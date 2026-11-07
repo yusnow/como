@@ -1496,7 +1496,9 @@ ECode ConcurrentHashMap::Get(
     AutoPtr<Node> e, p;
     Integer n, eh;
     AutoPtr<IInterface> ek;
-    Integer h = Spread(Object::GetHashCode(key));
+    Long rawHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(key, rawHash));
+    Integer h = Spread(static_cast<Integer>(rawHash));
     tab = ReadTheMapTable();
     if (!tab.IsNull() && (n = tab.GetLength()) > 0 && nullptr != (e = TabAt(tab, (n - 1) & h))) {
         if ((eh = e->mHash) == h) {
@@ -1592,7 +1594,9 @@ ECode ConcurrentHashMap::PutVal(
         return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
-    Integer hash = Spread(Object::GetHashCode(key));
+    Long rawHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(key, rawHash));
+    Integer hash = Spread(static_cast<Integer>(rawHash));
     Integer binCount = 0;
     TableInHand tab(ReadTheMapTable());
     while (true) {
@@ -1720,7 +1724,9 @@ ECode ConcurrentHashMap::ReplaceNode(
     /* [in] */ IInterface* cv,
     /* [out] */ IInterface** prevValue)
 {
-    Integer hash = Spread(Object::GetHashCode(key));
+    Long rawHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(key, rawHash));
+    Integer hash = Spread(static_cast<Integer>(rawHash));
     TableInHand tab(ReadTheMapTable());
     while (true) {
         AutoPtr<Node> f;
@@ -1924,7 +1930,11 @@ ECode ConcurrentHashMap::GetHashCode(
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
             VOLATILE_GET(IInterface * val, p->mVal);
-            hash += Object::GetHashCode(p->mKey) ^ Object::GetHashCode(val);
+            Long keyHash = 0;
+            Long valueHash = 0;
+            FAIL_RETURN(como::util::ElementHashCode(p->mKey, keyHash));
+            FAIL_RETURN(como::util::ElementHashCode(val, valueHash));
+            hash += keyHash ^ valueHash;
         }
     }
     return NOERROR;
@@ -2670,7 +2680,11 @@ ECode ConcurrentHashMap::Node::GetHashCode(
     /* [out] */ Long& hash)
 {
     VOLATILE_GET(IInterface * val, mVal);
-    hash = Object::GetHashCode(mKey) ^ Object::GetHashCode(val);
+    Long keyHash = 0;
+    Long valueHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(mKey, keyHash));
+    FAIL_RETURN(como::util::ElementHashCode(val, valueHash));
+    hash = keyHash ^ valueHash;
     return NOERROR;
 }
 
@@ -3676,7 +3690,11 @@ ECode ConcurrentHashMap::MapEntry::GetValue(
 ECode ConcurrentHashMap::MapEntry::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = Object::GetHashCode(mKey) ^ Object::GetHashCode(mVal);
+    Long keyHash = 0;
+    Long valueHash = 0;
+    FAIL_RETURN(como::util::ElementHashCode(mKey, keyHash));
+    FAIL_RETURN(como::util::ElementHashCode(mVal, valueHash));
+    hash = keyHash ^ valueHash;
     return NOERROR;
 }
 
@@ -4004,7 +4022,9 @@ ECode ConcurrentHashMap::KeySetView::GetHashCode(
     hash = 0;
     FOR_EACH(IInterface*, e, , this)
     {
-        hash += Object::GetHashCode(e);
+        Long one = 0;
+        FAIL_RETURN(como::util::ElementHashCode(e, one));
+        hash += one;
     }
     END_FOR_EACH();
     return NOERROR;
@@ -4266,7 +4286,9 @@ ECode ConcurrentHashMap::EntrySetView::GetHashCode(
     if (!t.IsNull()) {
         Traverser it(t, t.GetLength(), 0, t.GetLength());
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
-            hash += Object::GetHashCode((IObject*)p);
+            Long one = 0;
+            FAIL_RETURN(como::util::ElementHashCode((IObject*)p, one));
+            hash += one;
         }
     }
     return NOERROR;

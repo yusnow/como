@@ -3284,7 +3284,7 @@ MapEntry::Equals/ValuesView::Remove/EntrySetView::Contains）换 ElementEquals �
 Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模式）留下批。
 **对照方法记档**：真改前对照要「源码回退 + 测试重编」配套——本轮 stash 恢复后测试
 二进制未重编、过滤器匹配 0 用例假绿一次。回归：release 全套 243 二进制 / 242 passed
-/ 0 failed / 8 skipped / 3886 例零失败（数字以实测 Summary 为准回填）。
+/ 0 failed / 8 skipped / 3886 例零失败（实测）。
 
 **B206 补（同日）**：改写 ReplaceNode 的链表走查时曾丢 `oldVal = ev;`——结构删除正确
 （size 缩减）但旧值交付缺失（prev 全空），测试即红（ManyKeysPutInAndHalfOfThemDropped
@@ -3301,7 +3301,7 @@ TreeifiedBin 的预期从 NOERROR **升 CME**（B206 批「如实改锁 NOERROR�
 testConcurrentHashMap 50/50 绿）。**记档**：PutTreeVal 的 compare 块改写丢一个闭合
 `}`（编译器定位后补回）——make -j16 的错误输出乱序曾误导定位，**单文件编译的
 第一条错误**才是准星。至此 ConcurrentHashMap 家族全部闭环。回归：release 全套 243 二进制 /
-242 passed / 0 failed / 8 skipped / 3887 例零失败（数字以实测 Summary 为准回填）。
+242 passed / 0 failed / 8 skipped / 3887 例零失败（实测）。
 
 **2026-11-05（UnmodifiableCollection 的 equals/hashCode 与 java 方向相反；B208，见 known-issues）**：
 B198 批查 Synchronized 系时的同族遗漏——java 的包装类语义**分层**：`UnmodifiableCollection`
@@ -3763,3 +3763,26 @@ AttributedCharacterIteratorAttribute/Formatter 的各自 GetHashCode 待判据�
 Objects 与 Arrays::GetHashCode/TreeBin::TieBreakOrder 返回 Integer 非 ECode
 属设计限制。回归：release 全套 244 二进制 / 243 passed / 0 failed /
 8 skipped / 3919 例零失败（实测，+1 即 B233 判据）。
+
+**2026-11-07（B234：CHM 的 8 处 hash 吞码，B233 记档的最大面）**：
+全库静态 helper 扫描的最大面：ConcurrentHashMap 的 Get/PutVal/ReplaceNode
+三处定位（Spread(Object::GetHashCode(key))）、CHM::GetHashCode（遍历）、
+Node::GetHashCode、MapEntry::GetHashCode、KeySetView::GetHashCode、
+EntrySetView::GetHashCode 全走静态 Object::GetHashCode 吞 key/value 的
+hashCode 拒答；java 的 hash(Object key) 与 Map.Entry.hashCode() 拒答即向
+外抛。**修**：三处定位改三行式（ElementHashCode(key, rawHash) 后
+Spread(static_cast<Integer>(rawHash))），entry 五处改 ElementHashCode 传播
+（EntrySetView 处按原代码转 (IObject*)p，Node 多继承的 IInterface 歧义）。
+**TreeBin::TieBreakOrder 记语义差异**：java 用 System.identityHashCode
+（非用户 hashCode），COMO 用虚 hashCode，另批处理。**判据**：复用
+RefusingHashCode231/RefusingHashText230 与两例（Put 与 entry 的
+GetHashCode），改前 rc=1 双红（Put 吞码且 size 非 0，拒答 key 被静默
+存入；entry 的 GetHashCode 吞成 NOERROR）、改后绿；testCollections 100 ->
+**102 例全绿**、testConcurrentHashMap **50/50**，aubsan rc=0。
+**判据工程记档**：CHM 的 coclass 工厂头是
+como.util.concurrent.CConcurrentHashMap.h（concurrent 子目录），
+CConcurrentHashMap 在 como::util::concurrent 命名空间。
+**遗留（如实）**：TreeBin::TieBreakOrder 的 identityHashCode 语义差异；
+Objects/Arrays::GetHashCode 返回 Integer 非 ECode 的设计限制；text/
+calendar 六类的各自 GetHashCode 待判据。回归：release 全套 244 二进制 /
+243 passed / 0 failed / 8 skipped / 3921 例零失败（实测，+2 即 B234 两判据）。
