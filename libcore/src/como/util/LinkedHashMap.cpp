@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/util/LinkedHashMap.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/TreeNode.h"
 
 namespace como {
@@ -238,7 +239,11 @@ ECode LinkedHashMap::ContainsValue(
 {
     for (LinkedHashMapEntry* e = mHead; nullptr != e; e = e->mAfter) {
         IInterface* v = e->mValue;
-        if (IInterface::Equals(v, value) || (nullptr != value && Object::Equals(v, value))) {
+        // android asks value.equals(v); the static Object::Equals could not
+        // carry a refusal (B232).
+        Boolean same = false;
+        FAIL_RETURN(como::util::ElementEquals(value, v, same));
+        if (same) {
             result = true;
             return NOERROR;
         }
@@ -452,7 +457,13 @@ ECode LinkedHashMap::LinkedEntrySet::Contains(
     Integer keyHash = 0;
     FAIL_RETURN(Hash(key, keyHash));
     FAIL_RETURN(mOwner->GetNode(keyHash, key, candiate));
-    result = nullptr != candiate && Object::Equals((IMapEntry*)candiate.Get(), e);
+    if (nullptr == candiate.Get()) {
+        result = false;
+        return NOERROR;
+    }
+    // java: candiate.equals(o); the node's own Equals carries refusals since
+    // B230, and the static Object::Equals could not (B232).
+    FAIL_RETURN(como::util::ElementEquals((IMapEntry*)candiate.Get(), e, result));
     return NOERROR;
 }
 

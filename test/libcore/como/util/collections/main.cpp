@@ -58,6 +58,8 @@
 #include "como.util.CArrayDeque.h"
 #include "como.util.IMap.h"
 #include "como.util.CHashtable.h"
+#include "como.util.CSimpleEntry.h"
+#include "como.util.CLinkedHashMap.h"
 #include "como.util.ISet.h"
 #include "como.util.ISortedMap.h"
 #include <comoobj.h>
@@ -133,6 +135,9 @@ using como::io::IID_IReader;
 using como::util::Timer;
 using como::util::IMap;
 using como::util::CHashtable;
+using como::util::IID_IMapEntry;
+using como::util::CSimpleEntry;
+using como::util::CLinkedHashMap;
 using como::util::IMapEntry;
 using como::util::IID_IMap;
 using como::util::ISet;
@@ -4709,4 +4714,101 @@ TEST(CollectionTest, WhatAKeyRefusesToBeHashedComesOutOfHashMapPut)
     Integer size = -1;
     ASSERT_EQ(NOERROR, map->GetSize(size));
     EXPECT_EQ(0, size) << "nothing may be stored by a refused key";
+}
+
+//---- B232: LinkedHashMap's own equals answers must travel -------------------
+//
+// containsValue asks the stored value's equals (android: value.equals(v)),
+// and the linked entry set's contains asks the node's equals; both went
+// through the static Object::Equals helper, which answers with a Boolean
+// and cannot carry a refusal, so a refusing element was swallowed into a
+// plain "not there".
+
+namespace {
+
+class RefusingEquals232
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 42;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        str = "R";
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingEquals232, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatAValueRefusesComesOutOfLinkedContainsValue)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CLinkedHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = CoreUtils::Box(1);
+    AutoPtr<IInterface> value = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals232()));
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+    // A second instance: ElementEquals short-circuits on the very same
+    // pointer, so the refusal must be asked of another one.
+    AutoPtr<IInterface> asked = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals232()));
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            map->ContainsValue(asked.Get(), there));
+}
+
+TEST(CollectionTest, WhatAKeyRefusesComesOutOfLinkedEntrySetContains)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CLinkedHashMap::New(IID_IMap, (IInterface**)&map));
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals232()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<IInterface> gone;
+    ASSERT_EQ(NOERROR, map->Put(key.Get(), value.Get(), &gone));
+
+    AutoPtr<ISet> entrySet;
+    ASSERT_EQ(NOERROR, map->GetEntrySet(entrySet));
+    AutoPtr<IInterface> pairKey = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals232()));
+    AutoPtr<IMapEntry> pair;
+    CSimpleEntry::New(pairKey.Get(), value.Get(), IID_IMapEntry,
+            (IInterface**)&pair);
+    Boolean there = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entrySet->Contains(pair.Get(), there));
 }

@@ -3724,3 +3724,22 @@ Boolean（java 对齐签名）设计限制；LinkedHashMap.cpp:239/446 的
 Object::Equals 同族待判据；约 30 处 Object::GetHashCode 非 ECode 上下文
 待筛。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3916 例零失败（第一轮 3906 例 20 失败、五处恢复后重跑达成；+1 即本批判据）。
+
+**2026-11-07（B232：LinkedHashMap 的两处吞码，该族最后一个集合类）**：
+`LinkedHashMap::ContainsValue` 用 `IInterface::Equals(v, value) ||
+Object::Equals(v, value)` 双比较（身份短路之外走静态 helper 吞拒答，方向
+也与 android 的 value.equals(v) 相反）；`LinkedEntrySet::Contains` 用
+`Object::Equals((IMapEntry*)candiate, e)` 把 B230 已能传播的 Node::Equals
+拒答吞掉。**修**：两处改 `FAIL_RETURN(como::util::ElementEquals(...))`，
+ContainsValue 改 android 方向（ElementEquals 的指针短路使同对象身份判定
+等价，无需保留 IInterface::Equals 短路），LinkedEntrySet::Contains 保
+java 方向并加 null 判。**判据记档（B227 双桩教训的再现与推广）**：
+ElementEquals 对同一指针短路，拒答桩必须以另一个实例参与比较才触发——
+ContainsValue 用第二个桩作询问值，EntrySet::Contains 用第二个桩作 pair
+的 key。`RefusingEquals232`（Equals 恒拒答、GetHashCode/ToString 正常）
++ 两例，改前 rc=1 双红（NOERROR 吞码）、改后绿，testCollections 97 ->
+**99 例全绿**，aubsan rc=0。**遗留（如实）**：不对称 equals 的方向实证
+（需双类桩）本批未做；Objects::GetHashCode/Equals 返回 Integer/Boolean
+的设计限制；约 30 处 Object::GetHashCode 非 ECode 上下文待筛。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3918 例零失败（实测，+2 即 B232 两判据）。
