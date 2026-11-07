@@ -1215,3 +1215,129 @@ TEST(AttributedStringTest, WhatAValueRefusesComesOutOfTheEntry)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             asObject->GetHashCode(hash));
 }
+
+//---- B227: entry equality must let the key's or value's refusal out ---------
+//
+// java's Map.Entry.equals asks other.getKey().equals(getKey()) and then
+// other.getValue().equals(getValue()), short-circuiting between them; a
+// refusal from either is thrown out. AttributeEntry::Equals asked the
+// static Object::Equals helper instead, which cannot carry a refusal.
+//
+// Two distinct refusing values are needed: one shared instance would be
+// matched by the pointer-equality shortcut inside the static helper, and
+// its equals would never be asked.
+
+namespace {
+
+class RefusingEquals227
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        str = "V";
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 1;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingEquals227, como::util::AbstractList, IList,
+        IIterable);
+
+static ECode FirstEntryOf(
+    /* [in] */ IAttributedString* attributed,
+    /* [out] */ AutoPtr<IInterface>& entry)
+{
+    AutoPtr<IAttributedCharacterIterator> it;
+    FAIL_RETURN(attributed->GetIterator(it));
+    AutoPtr<ICharacterIterator> cit = ICharacterIterator::Probe(it);
+    if (nullptr == cit.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    Char ch;
+    FAIL_RETURN(cit->First(ch));
+    AutoPtr<IMap> attrs;
+    FAIL_RETURN(it->GetAttributes(attrs));
+    if (nullptr == attrs.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    AutoPtr<ISet> entrySet;
+    FAIL_RETURN(attrs->GetEntrySet(entrySet));
+    if (nullptr == entrySet.Get()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    AutoPtr<IIterator> entries;
+    FAIL_RETURN(entrySet->GetIterator(entries));
+    Boolean has = false;
+    FAIL_RETURN(entries->HasNext(has));
+    if (!has) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    return entries->Next(entry);
+}
+
+}  // namespace
+
+TEST(AttributedStringTest, WhatAValueRefusesToBeComparedComesOutOfEntryEquals)
+{
+    String text("abc");
+    AutoPtr<IAttributedString> first;
+    ASSERT_EQ(NOERROR, CAttributedString::New(text, IID_IAttributedString,
+            (IInterface**)&first));
+    AutoPtr<IAttributedString> second;
+    ASSERT_EQ(NOERROR, CAttributedString::New(text, IID_IAttributedString,
+            (IInterface**)&second));
+
+    AutoPtr<IAttributedCharacterIterator::IAttribute> attr;
+    ASSERT_EQ(NOERROR, AttributedCharacterIteratorAttributeFactory::GetLANGUAGE(
+            (IAttributedCharacterIterator::IAttribute**)&attr));
+
+    // Two distinct instances: one shared instance would be matched by the
+    // pointer-equality shortcut and its equals would never be asked.
+    AutoPtr<IInterface> value1 = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals227()));
+    AutoPtr<IInterface> value2 = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingEquals227()));
+    ASSERT_EQ(NOERROR, first->AddAttribute(attr.Get(), value1.Get()));
+    ASSERT_EQ(NOERROR, second->AddAttribute(attr.Get(), value2.Get()));
+
+    AutoPtr<IInterface> entry1;
+    ASSERT_EQ(NOERROR, FirstEntryOf(first.Get(), entry1));
+    AutoPtr<IInterface> entry2;
+    ASSERT_EQ(NOERROR, FirstEntryOf(second.Get(), entry2));
+    AutoPtr<IObject> asObject = IObject::Probe(entry1);
+    ASSERT_NE(nullptr, asObject.Get());
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            asObject->Equals(entry2.Get(), same));
+}

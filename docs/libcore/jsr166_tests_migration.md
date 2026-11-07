@@ -3632,3 +3632,21 @@ GetLANGUAGE` 取 IAttribute → `AddAttribute(attr, 拒答 value 桩)` →
 判据的代码」留后续；`DecimalFormat.cpp:329` 的 `Object::ToString(n)` 亦待判据。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3911 例零失败（实测，+1 即 B226 判据）。
+
+**2026-11-06（B227：AttributeEntry::Equals 的传播与方向双修）**：
+B226 记档的同类第三处。`AttributeEntry::Equals` 用静态
+`Object::Equals(other->mKey, mKey) && Object::Equals(other->mValue, mValue)`，
+两层问题：静态 helper 无法携带 ECode（拒答被吞成普通布尔），且比较方向
+与 java 相反——`Map.Entry.equals`（AbstractMap.SimpleEntry 与 Android
+同款）问 `key.equals(e.getKey())`（this 在前），COMO 把 other 放在了前面。
+**修**：`ElementEquals(mKey, other->mKey)` 后按 java 短路，再
+`ElementEquals(mValue, other->mValue)`，传播与方向同时对齐。**判据**：
+`RefusingEquals227`（Equals 恒拒答 CME）+ 双桩（两个不同实例——同一实例
+会被静态 helper 的指针相等短路，equals 根本不被问）+ 两次 GetAttributes
+取两个 entry，改前 rc=1（NOERROR 吞码）、改后绿；**行为锁**：B226 判据
+仍绿，testAttributedString 16 -> **17 例全绿**，aubsan rc=0。
+**遗留**：`DecimalFormat.cpp:329` 的 Object::ToString(n) 待判据；
+`StringUtils::Format` 返回 String（非 ECode）设计限制；
+`Thread.cpp`/`FieldPosition.cpp` 日志文本低风险。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3912 例零失败（实测，+1 即 B227 判据）。

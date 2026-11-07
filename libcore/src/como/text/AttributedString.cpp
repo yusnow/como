@@ -105,7 +105,17 @@ ECode AttributeEntry::Equals(
         return NOERROR;
     }
     AttributeEntry* other = (AttributeEntry*)IMapEntry::Probe(obj);
-    result = Object::Equals(other->mKey, mKey) && Object::Equals(other->mValue, mValue);
+    // java's Map.Entry asks key.equals(e.getKey()) and value.equals(e.getValue()),
+    // short-circuiting between them; a refusal from either travels out (B227).
+    Boolean keySame = false;
+    FAIL_RETURN(como::util::ElementEquals(mKey.Get(), other->mKey.Get(), keySame));
+    if (!keySame) {
+        result = false;
+        return NOERROR;
+    }
+    Boolean valueSame = false;
+    FAIL_RETURN(como::util::ElementEquals(mValue.Get(), other->mValue.Get(), valueSame));
+    result = valueSame;
     return NOERROR;
 }
 
