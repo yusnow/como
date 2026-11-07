@@ -3650,3 +3650,20 @@ B226 记档的同类第三处。`AttributeEntry::Equals` 用静态
 `Thread.cpp`/`FieldPosition.cpp` 日志文本低风险。
 回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
 3912 例零失败（实测，+1 即 B227 判据）。
+
+**2026-11-07（B228：Object::ToString 吞码族的遗留收口，无代码改动）**：
+对 B224/B225 记档的最后两项做可达性终判：
+- `DecimalFormat::Parse`（ECode）里的 `Object::ToString(n)`：`n` 由内部解析
+  产生（CLong/CDouble/CBigInteger），不是用户注入的对象，拒答桩无法注入，
+  按「不修没有判据的代码」不改（该处属防御性可留），结案。
+- `CString::ValueOf(IInterface*, String&)`：`StringClass.cdl` 的 6 个
+  ValueOf 重载无 IInterface* 版本，全库亦无调用点，属 CDL 未暴露的不可达
+  死方法，风险排除（B224 记档的待办至此结案）。
+**Object::ToString 静态 helper 吞码族至此全部收口**：可达缺陷四处已闭环
+（B222 CStringBuffer::Append、B223 Hashtable::ToString 整块、
+B224 AbstractStringBuilder::Insert、B226 AttributeEntry::ToString）；
+不可达项（CString::ValueOf、DecimalFormat 解析路径、Thread/FieldPosition
+日志文本）与设计限制（StringUtils::Format 返回 String）已全部判定并记档。
+同族的 GetHashCode/Equals 面：B226 修了 AttributeEntry::GetHashCode，
+B227 修了 AttributeEntry::Equals；其余 ElementEquals/ElementHashCode 的
+全库覆盖已由 B199-B207 各批完成。本批无生产代码、无测试数量变化。
