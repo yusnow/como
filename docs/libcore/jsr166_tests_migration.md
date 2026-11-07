@@ -3843,6 +3843,19 @@ B237 记档的量具运行：`test/runtime` 的构建入口已解决，rpc 目�
 脚本（目录无 README），会话调试（端口 8082/8085/8088 的时序与首用例）
 待 README 或先例，本批未跑、不虚构结果。无生产代码、无测试数量变化。
 
+**2026-11-07（B238 运行闭环：量具 5/5 全绿，服务端堆零增长；REQ 错的根因是残留进程）**：
+按套件 rpc 段的同一会话形状手工复刻（runAllTests.sh 的 RPC_PAIRS：servicemanager
+等 8088 就绪 → testRPCZmqSrv 等 "waiting" → 跑客户端）。**先清掉一个残留的
+testRPCZmqSrv（占着 8083/8082 一带的端点）之后，B238 的 REQ 状态机错不再
+出现**——上一轮「service 活着但 recv 超时」最可能就是残留服务进程占着端点
+（与记忆里「跑前先 pkill 残留 testRPCZmqSrv，端口被占会让 rpc 段全红并伪装
+成服务解析失败」同一条环境事实）。实测两轮：普通调用/parcelable/远端对象/
+服务代理各 2 万次（代理 2 千），服务端 mallinfo 增长**全为 0 字节**，5/5
+PASSED、rc=0；第二轮流具首轮多出的 416 字节是末个未放远的对象，第二轮归零。
+量具按基线流程用完即删（ZMQ 二进制不留在 245 基线树里，要跑时带开关
+`make rpc` 重建），`-s` 套件复核 245 二进制 / 244 passed / 0 failed /
+8 skipped / 3932 例零失败。B238 关闭。
+
 **2026-11-07（B239：反射创建一致性判据绿；B240 新发现，Invoke 的静态方法缺陷未修）**：
 任务书专项三「通过反射创建对象与直接创建对象的行为是否一致」。**判据**：
 cmath 工程 `WhatNewInstanceBuildsAgreesWithTheDirectCreation`，经
