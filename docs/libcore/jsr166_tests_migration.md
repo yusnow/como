@@ -3786,3 +3786,20 @@ CConcurrentHashMap 在 como::util::concurrent 命名空间。
 Objects/Arrays::GetHashCode 返回 Integer 非 ECode 的设计限制；text/
 calendar 六类的各自 GetHashCode 待判据。回归：release 全套 244 二进制 /
 243 passed / 0 failed / 8 skipped / 3921 例零失败（实测，+2 即 B234 两判据）。
+
+**2026-11-07（B235：Formatter 的 %h 吞拒答，text 类唯一可注入判据项）**：
+B234 记档的 text 类里，`Formatter::FormatSpecifier::PrintHashCode`（java 的
+`%h`）是唯一判据可达的：arg 是 format 参数（用户对象，拒答桩直接注入），
+经 `CFormatter::New` + `IFormatter::Format("%h", args)` 直调（ECode）。
+改前 rc=1（`Which is: 0`，静态 Object::GetHashCode 吞码），改后绿，
+testFormatter 19 -> **20 例全绿**，aubsan rc=0。修：ElementHashCode 传播
+后 ToString(static_cast<Integer>(raw), 16)（java 32 位 hex 口径）。
+**设计限制（如实）**：StringUtils::Format 返回 String 非 ECode，内部
+formatter->Format 的拒答被吞——java 的 String.format 同签名但抛异常，
+ECode 体系下无法从 String 返回传播，判据因此改走 IFormatter 直调。
+**其余五类（DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
+AttributedCharacterIteratorAttribute）**：各自 GetHashCode 均为 ECode 函数、
+模式同 B226/B230/B233，但成员是私有接口对象、公开链路不可注入判据，按
+「不修没有判据的代码」暂不修，待找到注入路径后逐类做。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3922 例零失败（实测，+1 即 B235 判据）。

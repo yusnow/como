@@ -36,6 +36,7 @@
 #include "como/util/Calendar.h"
 #include "como/util/CFormatter.h"
 #include "como/util/Formatter.h"
+#include <como/util/ElementEquals.h>
 #include "como/util/Locale.h"
 #include "libcore/icu/LocaleData.h"
 #include "como.core.IBoolean.h"
@@ -1048,7 +1049,12 @@ ECode Formatter::FormatSpecifier::PrintHashCode(
     if (nullptr == arg) {
         s = "null";
     } else {
-        s = StringUtils::ToString(Object::GetHashCode(arg), 16);
+        // java's %h asks Integer.toHexString(obj.hashCode()); a refusal
+        // travels out of the format instead of being swallowed into a hex
+        // text (B235).
+        Long raw = 0;
+        FAIL_RETURN(como::util::ElementHashCode(arg, raw));
+        s = StringUtils::ToString(static_cast<Integer>(raw), 16);
     }
     return Print(s);
 }

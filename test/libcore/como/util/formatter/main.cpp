@@ -17,6 +17,7 @@
 #include "como/core/CoreUtils.h"
 #include "como/core/Math.h"
 #include "como/core/StringUtils.h"
+#include <como/util/AbstractList.h>
 #include "como.util.CFormatter.h"
 #include "como.util.IFormatter.h"
 #include "como/text/NumberFormatFactory.h"
@@ -52,6 +53,11 @@ using como::text::NumberFormatFactory;
 using como::util::CalendarFactory;
 using como::util::CLocale;
 using como::util::CFormatter;
+
+using como::core::IID_IIterable;
+using como::util::IID_IList;
+using como::util::IList;
+using como::util::AbstractList;
 using como::util::IFormatter;
 using como::util::IID_IFormatter;
 using como::util::IID_ILocale;
@@ -1245,4 +1251,55 @@ int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+namespace {
+
+class RefusingHashCode235
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        str = "R";
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingHashCode235, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(FormatterTest, WhatAnArgumentRefusesComesOutOfTheHashMark)
+{
+    AutoPtr<IFormatter> formatter;
+    ASSERT_EQ(NOERROR, CFormatter::New(IID_IFormatter, (IInterface**)&formatter));
+    Array<IInterface*> args{ static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashCode235())) };
+    ECode ec = formatter->Format(String("%h"), &args);
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, ec);
 }
