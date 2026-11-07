@@ -2196,6 +2196,124 @@ TEST(ClassTest, TestANewInstanceIsMadeThroughItsDefaultConstructor)
 
 
 /**
+ * 专项三: the reflection door builds every coclass of the component, one
+ * after another. A coclass whose constructors all take something refuses
+ * with the answer that says so; so does one whose constructor is stated
+ * deleted (Constructor() = delete in the CDL - the marks of a text and of
+ * a date field are declared by their workings, and no caller outside may
+ * build one); one that has a constructor of no arguments is built, and
+ * what is built is alive and says which coclass it is. What no door may
+ * answer is success with nothing in hand.
+ */
+TEST(ClassTest, TestEveryCoclassIsBuiltByItsReflectedDefaultConstructor)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    Integer coclassNumber = 0;
+    ASSERT_EQ(NOERROR, component->GetCoclassNumber(coclassNumber));
+    ASSERT_GT(coclassNumber, 0);
+
+    Array<IMetaCoclass*> coclasses(coclassNumber);
+    ASSERT_EQ(NOERROR, component->GetAllCoclasses(coclasses));
+
+    Integer built = 0;
+    Integer takesSomething = 0;
+
+    for (Integer i = 0; i < coclassNumber; i++) {
+        if (coclasses[i] == nullptr) {
+            continue;
+        }
+
+        String name;
+        ASSERT_EQ(NOERROR, coclasses[i]->GetName(name)) << "coclass " << i;
+
+        AutoPtr<IClass> klass;
+        ASSERT_EQ(NOERROR, CClass::New(coclasses[i], IID_IClass,
+                (IInterface**)&klass)) << name.string();
+
+        AutoPtr<IInterface> made;
+        ECode ec = klass->NewInstance(made);
+        if (NOERROR == ec) {
+            ASSERT_TRUE(made != nullptr)
+                    << name.string() << " was made and is not there";
+            built++;
+
+            // what was made is alive: it answers the questions of an object
+            AutoPtr<IObject> asObject = IObject::Probe(made);
+            ASSERT_TRUE(asObject != nullptr)
+                    << name.string() << " does not answer as an object";
+            Long hash = 0;
+            EXPECT_EQ(NOERROR, asObject->GetHashCode(hash))
+                    << name.string() << " is not alive";
+
+            // and it says which coclass it is, and it says the same name
+            AutoPtr<IMetaCoclass> saidCoclass;
+            EXPECT_EQ(NOERROR, asObject->GetCoclass(saidCoclass))
+                    << name.string() << " does not say what it is";
+            String saidName;
+            if (saidCoclass != nullptr) {
+                EXPECT_EQ(NOERROR, saidCoclass->GetName(saidName));
+                EXPECT_STREQ(name.string(), saidName.string())
+                        << "what was built says another name than its metadata";
+            }
+        }
+        else if (E_UNSUPPORTED_OPERATION_EXCEPTION == ec) {
+            EXPECT_TRUE(made == nullptr)
+                    << name.string() << " refused and still hands something out";
+            takesSomething++;
+        }
+        else {
+            EXPECT_EQ(NOERROR, ec)
+                    << name.string() << " answered what belongs to neither door";
+        }
+    }
+
+    EXPECT_GT(built, 0) << "the component has coclasses a constructor builds";
+    EXPECT_GT(takesSomething, 0) << "and coclasses that take their value first";
+}
+
+/**
+ * B241: a constructor the CDL states deleted is one no caller outside may
+ * call, and the door that tries has to be told no. java answers
+ * InstantiationException when Class.newInstance meets a constructor it may
+ * not call; the family of "this construction is not supported here" is
+ * answered with the unsupported-operation code, the same one the coclass
+ * that declares no constructor of no arguments answers with. What the
+ * deleted one must never answer is success with nothing in hand - that is
+ * what it answered before the code generator said no.
+ */
+TEST(ClassTest, TestTheMarkCoclassesThatRefuseToBeBuilt)
+{
+    AutoPtr<IMetaComponent> component = ComponentOfTheCoclass();
+    ASSERT_TRUE(component != nullptr);
+
+    static const char* const MARKS[] = {
+        "como::text::CAttributedCharacterIteratorAttribute",
+        "como::text::CDateFormatField",
+    };
+    static const Integer MARK_NUMBER = sizeof(MARKS) / sizeof(MARKS[0]);
+
+    for (Integer i = 0; i < MARK_NUMBER; i++) {
+        AutoPtr<IMetaCoclass> metaCoclass;
+        ASSERT_EQ(NOERROR, component->GetCoclass(String(MARKS[i]), metaCoclass))
+                << MARKS[i];
+        ASSERT_TRUE(metaCoclass != nullptr);
+
+        AutoPtr<IClass> klass;
+        ASSERT_EQ(NOERROR, CClass::New(metaCoclass, IID_IClass,
+                (IInterface**)&klass)) << MARKS[i];
+
+        AutoPtr<IInterface> made;
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, klass->NewInstance(made))
+                << MARKS[i] << " is stated deleted and says so";
+        EXPECT_TRUE(made == nullptr)
+                << MARKS[i] << " refused and still hands something out";
+    }
+}
+
+
+/**
  * The class loader of each kind of type, and the three lookups that go over
  * what a type declares rather than over all it answers with.
  */

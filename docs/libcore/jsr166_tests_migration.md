@@ -3905,3 +3905,39 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3932 例零失败**（实测；+2 即 B240 复核的两例判据；testConstructor 的
   8 例重新计入）。
+
+**2026-11-07（B241：cdlc 对 `Constructor() = delete` 生成的类对象 CreateObject 答成功却不造物，已修）**：
+
+- **判据先行且当场抓到**：专项三把 B239 的「反射创建与直接创建一致」铺到
+  全构件（testClass 新增 `TestEveryCoclassIsBuiltByItsReflectedDefaultConstructor`：
+  逐 coclass 经 `CClass::New` + `NewInstance` 造，建成的必须存活且
+  `IObject::GetCoclass` 自报名号一致；构造器全带参的答 UOE 且不交物）。
+  首跑即红：`CAttributedCharacterIteratorAttribute` 答 NOERROR、对象为
+  null——「答成功即有物」的契约被生成代码打破。
+- **根因**：CDL `Constructor() = delete;`（libcore 全仓两处，text.cdl 的
+  CAttributedCharacterIteratorAttribute 与 CDateFormatField，都是有意不许
+  外部构造的标记类）经 cdlc 生成的类对象 `CreateObject` 只写
+  `*object = nullptr;` 就掉进公共尾部 `return NOERROR;`。元数据本身已记录
+  `COCLASS_CONSTRUCTOR_DELETED`，错只在发射分支；且不止反射门——任何
+  `CoCreateInstance` 直呼同样拿到 NOERROR + null。
+- **修法**：deleted 分支改答 `E_UNSUPPORTED_OPERATION_EXCEPTION`（与同族
+  两个既有先例同码：「没声明构造器」的生成默认体、「全是带参构造器」的
+  `Class::NewInstance` 循环穷尽）；`return NOERROR` 挪进 else 分支，生成物
+  不再带不可达的第二个 return。host cdlc 重建后覆盖 prebuilt
+  （tools/x64/cdlc，入库）。
+- **A/B 干净**：新旧 host cdlc 各生成一份、逐文件 diff，归一化嵌入路径后
+  `_cdlc_generated_all.{h,cpp}` 逐字相同——**元数据字节未动**（固定种子
+  元数据模糊测试判据不受扰），实质差异恰为两个 coclass 文件的
+  `return NOERROR → return E_UOE` 各一处。三棵树（rls/aubsan/tsan）
+  touch text.cdl 重生成重编。
+- **第二个判据**：`TestTheMarkCoclassesThatRefuseToBeBuilt` 把两个标记类
+  逐个钉死（UOE + 不交物；java 对应物是 `Class.newInstance` 的
+  `InstantiationException`，归「不支持此构造」一族同码）。
+- 工程记档：cdlc 的 `-gen` 要从组件 src 目录用绝对 `-i/-c` 跑（相对路径
+  报 "Load metadata from comort failed"）；test 目录的聚合生成文件只嵌
+  头与元数据、不含类对象实现，本次生成物波及面仅 libcore/src 的两个
+  `_como_*.cpp`，test 目录无需重生成。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3934 例零失败**（实测；+2 即本批 testClass 的两例判据）；aubsan
+  testClass 45/45 零报告（ASAN_OPTIONS 带 detect_leaks=0，元数据常驻
+  泄漏既存）。

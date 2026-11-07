@@ -640,6 +640,7 @@ String CodeGenerator::ComponentModeEmitter::EmitCoclassObject(
                            (!(mk->mProperties & COCLASS_CONSTRUCTOR_DEFAULT) &&
                            (mk->mProperties & COCLASS_CONSTRUCTOR_DELETED))) {
             builder.Append(Properties::INDENT).Append("*object = nullptr;\n");
+            builder.Append(Properties::INDENT).Append("return E_UNSUPPORTED_OPERATION_EXCEPTION;\n");
         }
         else {
             builder.Append(Properties::INDENT).AppendFormat("void* addr;\n", mk->mName);
@@ -727,8 +728,8 @@ builder.Append(
 "#endif\n");
 
             builder.Append(Properties::INDENT).Append("REFCOUNT_ADD(*object);\n");
+            builder.Append(Properties::INDENT).Append("return NOERROR;\n");
         }
-        builder.Append(Properties::INDENT).Append("return NOERROR;\n");
         builder.Append("}\n");
         builder.Append("\n");
     }
