@@ -3819,3 +3819,16 @@ memory mapping），须 setarch $(uname -m) -R 关地址随机化运行。
 五类私有成员 GetHashCode 待注入路径；RPC/反射与对象生命周期的交叉
 （CProxy/CStub 的 AddRef）未覆盖；B59 UAF 未闭环。回归：release 全套
 244 二进制 / 243 passed / 0 failed / 8 skipped / 3924 例零失败（实测，+2 即 B236 两判据）。
+
+**2026-11-07（B237：专项二第二批，CProxy/CStub 引用计数走查，无代码改动）**：
+任务书专项二/三点名的 RPC 交叉。静态走查 como/runtime/rpc 的引用计数链：
+`InterfaceProxy::AddRef/Release(id)` 与 `InterfaceStub::AddRef/Release(id)`
+恒返回 1，与其源码注释「An InterfaceStub is not reference counted ... so
+delete is what gives it back」一致（拥有者 CStub::~CStub 对 mInterfaces
+数组逐个 delete，数组起始清零故 CreateObject 失败安全）——有意设计；
+真正的远端引用计数走虚表 `sProxyVtable[0]/[1]` 的
+`S_AddRef/S_Release -> mOwner->AddRef/Release(id)`（Object 体系）正确。
+**既有量具在案**：test/runtime/rpc 的 clientZMQObjectLeak（target
+testRPCZmqCliObjectLeak/testRPCZmqSrv，ZMQ 本地会话），覆盖对象泄漏；
+但其构建链独立于 libcore 的 make（testRPCZmq 二进制不在 libcore 树产物
+中），量具运行的构建入口待查，本批未跑。无生产代码、无测试数量变化。
