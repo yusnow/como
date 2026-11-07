@@ -410,6 +410,21 @@ int main(int argc, char** argv)
 // object has to be intact. The owner keeps its own reference the whole
 // time, so nothing here can free the object early; what the test watches
 // for is a miscounted pair that lets the object die or double free.
+//
+// (2026-11-07 corrected) A reference may only be given back by the hand
+// that took it: the second case below used to have four threads release
+// 20000 references each that nobody had taken, while four others took
+// 20000 each - concurrently. The count is a random walk then, and a walk
+// that starts at one reaches zero: the object died the way the contract
+// says it must (release of a reference not held), and the calls that
+// followed were use after free. Measured 5/10 crashes standalone on the
+// release tree. The case now runs in two phases - every thread first
+// takes its own 20000 references, and only then do four threads give
+// them back, at the same time - so every release is of a reference its
+// own thread holds, and the racing reads and writes on the one word of
+// the count are still there: a count that lost an add comes up short in
+// the second phase and dies early, a count that lost a release never
+// comes back to one. What the case still watches for is the same.
 
 TEST(ConstructorTest, ConcurrentAutoPtrCopiesKeepTheObjectAlive)
 {
@@ -446,22 +461,30 @@ TEST(ConstructorTest, ConcurrentHoldersOnTheSameObjectAgree)
             (IInterface**)&list));
     IInterface* raw = list.Get();
 
+    // Phase one: every thread takes 20000 references of its own. The owner
+    // holds one the whole time, so the count only grows here.
     std::vector<std::thread> takers;
-    std::vector<std::thread> droppers;
     for (Integer t = 0; t < 4; t++) {
         takers.emplace_back([raw]() {
             for (Integer i = 0; i < 20000; i++) {
                 REFCOUNT_ADD(raw);
             }
         });
+    }
+    for (auto& t : takers) {
+        t.join();
+    }
+
+    // Phase two: four threads give their own references back at once. Every
+    // release is of a reference the thread itself took, so the count comes
+    // down to the one the owner holds and never below it.
+    std::vector<std::thread> droppers;
+    for (Integer t = 0; t < 4; t++) {
         droppers.emplace_back([raw]() {
             for (Integer i = 0; i < 20000; i++) {
                 REFCOUNT_RELEASE(raw);
             }
         });
-    }
-    for (auto& t : takers) {
-        t.join();
     }
     for (auto& t : droppers) {
         t.join();

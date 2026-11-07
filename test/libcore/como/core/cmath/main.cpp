@@ -32,6 +32,7 @@
 #include "como.core.CClass.h"
 #include "como.core.IClass.h"
 #include "como.core.IConstructor.h"
+#include "como.core.IMethod.h"
 #include "libcore.h"
 #include <comoapi.h>
 #include <gtest/gtest.h>
@@ -673,5 +674,91 @@ TEST(MathTest, WhatNewInstanceBuildsAgreesWithTheDirectCreation)
     ASSERT_EQ(NOERROR, direct->FloorDiv((Integer)-7, (Integer)3, result));
     EXPECT_EQ(-3, result) << "the reflected coclass behaves as the direct one";
     delete held;
+}
+
+/**
+ * B240: the reflection door to a static method. FloorDiv is a static member
+ * of java.lang.Math, so in this component it is declared on the
+ * MathStatic::Class interface the coclass serves; reflecting on it means
+ * asking the metadata for the method, making its argument list, and calling
+ * Invoke with the coclass object - the same call the direct way makes, and
+ * the same answer: the quotient of -7 and 3 is -3, read back out of the
+ * argument list the out parameter was bound to.
+ */
+TEST(MathTest, WhatInvokeAnswersIsWhatTheDirectCallAnswers)
+{
+    AutoPtr<IMetaCoclass> metaCoclass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CMath, nullptr, metaCoclass));
+    ASSERT_NE(nullptr, metaCoclass.Get());
+
+    AutoPtr<IMetaInterface> intf;
+    ASSERT_EQ(NOERROR, metaCoclass->GetInterface("como::core::MathStatic::Class", intf));
+    ASSERT_NE(nullptr, intf.Get()) << "the coclass serves the Class interface";
+
+    AutoPtr<IMetaMethod> method;
+    ASSERT_EQ(NOERROR, intf->GetMethod("FloorDiv", "(III&)E", method))
+            << "the Integer overload is told by its signature";
+    ASSERT_NE(nullptr, method.Get());
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CMath::New(IID_IInterface, (IInterface**)&object));
+    ASSERT_NE(nullptr, object.Get());
+
+    AutoPtr<IArgumentList> args;
+    ASSERT_EQ(NOERROR, method->CreateArgumentList(args));
+    ASSERT_NE(nullptr, args.Get());
+    ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, (Integer)-7));
+    ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, (Integer)3));
+    Integer result = 12345;
+    ASSERT_EQ(NOERROR,
+            args->SetOutputArgumentOfInteger(2, reinterpret_cast<HANDLE>(&result)));
+
+    ECode ec = method->Invoke(object, args);
+    EXPECT_EQ(NOERROR, ec) << "the call itself answers what the direct one does";
+    EXPECT_EQ(-3, result) << "the out parameter carries the quotient back";
+
+    /**
+     * Java answers Method.invoke(null, args) on a static method; here the
+     * call refuses a null receiver, because in the CDL model the static
+     * members are the instance methods of the Class interface the coclass
+     * serves, and the receiver is what the call is dispatched through.
+     */
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, method->Invoke(nullptr, args));
+    EXPECT_EQ(-3, result) << "the refused call writes nothing";
+}
+
+/**
+ * The same call through the IClass door: IClass::GetMethod hands a Method,
+ * and Method::Invoke carries the call to the metadata method it was built
+ * from. Two doors, one room.
+ */
+TEST(MathTest, WhatInvokeThroughTheClassDoorAnswers)
+{
+    AutoPtr<IMetaCoclass> metaForClass;
+    ASSERT_EQ(NOERROR, CoGetCoclassMetadata(CID_CMath, nullptr, metaForClass));
+    AutoPtr<como::core::IClass> klass;
+    ASSERT_EQ(NOERROR, como::core::CClass::New(metaForClass,
+            como::core::IID_IClass, (IInterface**)&klass));
+
+    AutoPtr<como::core::IMethod> method;
+    ASSERT_EQ(NOERROR, klass->GetMethod("FloorDiv", "(III&)E", method))
+            << "the Integer overload is told by its signature";
+    ASSERT_NE(nullptr, method.Get());
+
+    AutoPtr<IInterface> object;
+    ASSERT_EQ(NOERROR, CMath::New(IID_IInterface, (IInterface**)&object));
+    ASSERT_NE(nullptr, object.Get());
+
+    AutoPtr<IArgumentList> args;
+    ASSERT_EQ(NOERROR, method->CreateArgumentList(args));
+    ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(0, (Integer)-7));
+    ASSERT_EQ(NOERROR, args->SetInputArgumentOfInteger(1, (Integer)3));
+    Integer result = 12345;
+    ASSERT_EQ(NOERROR,
+            args->SetOutputArgumentOfInteger(2, reinterpret_cast<HANDLE>(&result)));
+
+    ECode ec = method->Invoke(object, args);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_EQ(-3, result);
 }
 

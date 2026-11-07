@@ -3861,3 +3861,34 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 244 passed / 0 failed / 8 skipped / 3930 例零失败（实测；+1 即本批判据，
 245 含 make rpc 产出的 localObject 等新通过测试，套件曾因 11 个 ZMQ 残留
 二进制短暂 75 例失败，删净后恢复）。
+
+**2026-11-07（B240 复核：崩溃不可复现、降级为模型差异判不修；B236 第二例判据更正）**：
+
+- **B240 复核（重要更正）**：重写静态方法 Invoke 判据并实测——`MathStatic::Class`
+  上的 FloorDiv 在 C++ 侧是 `override` 虚函数（有 this、在 vtable 里），
+  `InvokeImpl` 的 `params[0] = vobjHandle` 正是成员调用约定，**原记档的
+  「参数整体错位 → 段错误」机制不成立**。两道门全绿：`IMetaInterface::
+  GetMethod("FloorDiv","(III&)E")` 元数据门与 `IClass::GetMethod` →
+  `IMethod::Invoke` 类门，商 -3 经 `SetOutputArgumentOfInteger(2,&result)`
+  绑定的出参正确带回；`Invoke(nullptr)` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`
+  并写入一个字节不动。判据落 permanent：testCMath 13 → **15** 例
+  （`WhatInvokeAnswersIsWhatTheDirectCallAnswers` 含 null 拒收检查、
+  `WhatInvokeThroughTheClassDoorAnswers` 类门同答）。真实剩余一处与 java
+  的分歧（静态方法可传 null）在 CDL 模型下是模型差异不是缺陷——静态成员
+  就是 coclass 所服务 Class 接口的实例方法，接收者是分发必经之路；
+  `IsStatic` 元数据扩展（CDL + cdlc + 元数据格式 + 无 this 的 invoke 汇编
+  约定）成本远大于收益，**判不修**，known-issues B240 已按证据更正。
+- **B236 第二例判据更正（本轮意外收获）**：全套回归中 `testConstructor`
+  以 0 例失败（崩溃）出现，单跑复现 **5/10 崩**（Aborted/SIGSEGV）——
+  `ConcurrentHoldersOnTheSameObjectAgree` 初版让 4 条线程各 Release 2 万次
+  **从未持有**的引用、与 4 条加引用线程并发，计数是起点为 1 的随机游走、
+  以高概率瞬时踩到 0，对象按契约被正确删除、后续操作成 UAF；套件负载下
+  时序不同而侥幸绿（aubsan 12/12 绿，release 单跑 5/10 崩）。注释里
+  「owner 持着所以不可能提前死」的推理不成立。改为两段式（先并发加满
+  join、再并发放光），每次 Release 都是本线程先前 Add 的那份，同字并发
+  RMW 仍在；改后 release **20/20**、aubsan **8/8** 全绿。教训：**并发判据
+  也要先过一遍「这操作契约上允许吗」——释放别人的引用不是量具，是把
+  正确的实现拽进未定义行为**。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3932 例零失败**（实测；+2 即 B240 复核的两例判据；testConstructor 的
+  8 例重新计入）。
