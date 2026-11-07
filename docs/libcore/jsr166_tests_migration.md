@@ -3667,3 +3667,22 @@ B224 AbstractStringBuilder::Insert、B226 AttributeEntry::ToString）；
 同族的 GetHashCode/Equals 面：B226 修了 AttributeEntry::GetHashCode，
 B227 修了 AttributeEntry::Equals；其余 ElementEquals/ElementHashCode 的
 全库覆盖已由 B199-B207 各批完成。本批无生产代码、无测试数量变化。
+
+**2026-11-07（B229：SimpleEntry/SimpleImmutableEntry 的 6 处吞码与方向）**：
+全库静态 helper 扫描（Object::GetHashCode 42 处、Object::Equals 77 处）落到
+AbstractMap 的两个 entry 类：SimpleEntry 与 SimpleImmutableEntry 各自的
+GetHashCode/ToString 用静态 helper 吞 key/value 拒答；SimpleImmutableEntry::
+Equals 除静态双比较外方向也与 java 相反（other 在前），且 e->GetKey/
+GetValue 是裸调用；SimpleEntry::Equals 虽在 B199 已用 ElementEquals，
+其 e->GetKey/GetValue 两处裸调用漏网。**修**（6 处）：GetHashCode 改
+ElementHashCode（null 计 0）、ToString 改虚传播（null 写 "null"）、
+两个 Equals 改 ElementEquals 加 java 短路、四处 GetKey/GetValue 改
+FAIL_RETURN。**判据**：`RefusingHashText229`（三方法恒拒答）+ 两例
+（SimpleEntry 的 hash/text；SimpleImmutableEntry 的 hash/text/Equals，
+拒答来自 this 自己的 key，即 java 先问的那个），改前 rc=1 多断言红
+（NOERROR）、改后绿，testCollections 93 -> **95 例全绿**，aubsan rc=0。
+**设计限制（如实）**：Objects::GetHashCode/Equals 返回 Integer/Boolean
+（java 对齐签名），ECode 体系下无法传播，不改契约；其余约 30 处
+Object::GetHashCode 调用点按「ECode 函数内」逐批筛。
+回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
+3914 例零失败（实测，+2 即 B229 两判据）。

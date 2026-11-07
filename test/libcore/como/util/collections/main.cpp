@@ -4457,3 +4457,106 @@ TEST(CollectionTest, WhatAValueRefusesToSayComesOutOfHashtableToString)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             asObject->ToString(text));
 }
+
+//---- B229: SimpleEntry / SimpleImmutableEntry must let refusals out ---------
+//
+// java's SimpleEntry asks key.hashCode() ^ value.hashCode(), key.toString()
+// and value.toString(), and equals() short-circuits through
+// key.equals(e.getKey()); a refusal from any of them is thrown out. The
+// static Object::GetHashCode/Object::ToString/Object::Equals helpers here
+// answer with a Long, a String and a Boolean, none of which can carry a
+// refusal; the two Equals overrides also walked e->GetKey/e->GetValue as
+// bare statements. One refusing stub covers all of them.
+
+namespace {
+
+class RefusingHashText229
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingHashText229, como::util::AbstractList, IList,
+        IIterable);
+
+}  // namespace
+
+TEST(CollectionTest, WhatAnEntryRefusesComesOutOfSimpleEntryHashAndText)
+{
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashText229()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<como::util::AbstractMap::SimpleEntry> entry = new como::util::AbstractMap::SimpleEntry();
+    ASSERT_NE(nullptr, entry.Get());
+    ASSERT_EQ(NOERROR, entry->Constructor(key.Get(), value.Get()));
+
+    Long hash = 0;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entry->GetHashCode(hash));
+    String text;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entry->ToString(text));
+}
+
+TEST(CollectionTest, WhatAnEntryRefusesComesOutOfSimpleImmutableEntry)
+{
+    AutoPtr<IInterface> key = static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingHashText229()));
+    AutoPtr<IInterface> value = CoreUtils::Box(7);
+    AutoPtr<como::util::AbstractMap::SimpleImmutableEntry> entry =
+            new como::util::AbstractMap::SimpleImmutableEntry();
+    ASSERT_NE(nullptr, entry.Get());
+    ASSERT_EQ(NOERROR, entry->Constructor(key.Get(), value.Get()));
+
+    Long hash = 0;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entry->GetHashCode(hash));
+    String text;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entry->ToString(text));
+
+    // The other entry holds an ordinary key and value: the refusal comes
+    // from this one's own key, the one java asks first.
+    AutoPtr<como::util::AbstractMap::SimpleImmutableEntry> other =
+            new como::util::AbstractMap::SimpleImmutableEntry();
+    ASSERT_NE(nullptr, other.Get());
+    ASSERT_EQ(NOERROR, other->Constructor(CoreUtils::Box(1), CoreUtils::Box(2)));
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+            entry->Equals(static_cast<IInterface*>(
+                    static_cast<como::util::IMapEntry*>(other.Get())), same));
+}

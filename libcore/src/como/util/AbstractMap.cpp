@@ -838,8 +838,8 @@ ECode AbstractMap::SimpleEntry::Equals(
         return NOERROR;
     }
     AutoPtr<IInterface> key, value;
-    e->GetKey(key);
-    e->GetValue(value);
+    FAIL_RETURN(e->GetKey(key));
+    FAIL_RETURN(e->GetValue(value));
     Boolean keySame = false, valueSame = false;
     FAIL_RETURN(ElementEquals(mKey, key, keySame));
     FAIL_RETURN(ElementEquals(mValue, value, valueSame));
@@ -850,15 +850,41 @@ ECode AbstractMap::SimpleEntry::Equals(
 ECode AbstractMap::SimpleEntry::GetHashCode(
     /* [out] */ Long& hashCode)
 {
-    hashCode = (mKey == NULL ? 0 : Object::GetHashCode(mKey)) ^
-               (mValue == NULL ? 0 : Object::GetHashCode(mValue));
+    Long keyHash = 0;
+    Long valueHash = 0;
+    // java: key.hashCode() ^ value.hashCode(); null counts as zero.
+    if (NULL != mKey) {
+        FAIL_RETURN(como::util::ElementHashCode(mKey, keyHash));
+    }
+    if (NULL != mValue) {
+        FAIL_RETURN(como::util::ElementHashCode(mValue, valueHash));
+    }
+    hashCode = keyHash ^ valueHash;
     return NOERROR;
 }
 
 ECode AbstractMap::SimpleEntry::ToString(
     /* [out] */ String& str)
 {
-    str = Object::ToString(mKey) + "=" + Object::ToString(mValue);
+    // java: key + "=" + value, with a null field written as "null"; a
+    // refusal from either one travels out (B229).
+    String keyText;
+    AutoPtr<IObject> keyObject = IObject::Probe(mKey);
+    if (nullptr != keyObject.Get()) {
+        FAIL_RETURN(keyObject->ToString(keyText));
+    }
+    else {
+        keyText = "null";
+    }
+    String valueText;
+    AutoPtr<IObject> valueObject = IObject::Probe(mValue);
+    if (nullptr != valueObject.Get()) {
+        FAIL_RETURN(valueObject->ToString(valueText));
+    }
+    else {
+        valueText = "null";
+    }
+    str = keyText + "=" + valueText;
     return NOERROR;
 }
 
@@ -919,24 +945,58 @@ ECode AbstractMap::SimpleImmutableEntry::Equals(
         return NOERROR;
     }
     AutoPtr<IInterface> key, value;
-    e->GetKey(key);
-    e->GetValue(value);
-    result = Object::Equals(mKey, key) && Object::Equals(mValue, value);
+    FAIL_RETURN(e->GetKey(key));
+    FAIL_RETURN(e->GetValue(value));
+    // java asks key.equals(e.getKey()) and value.equals(e.getValue()),
+    // short-circuiting between them; a refusal from either travels out
+    // (B229).
+    Boolean keySame = false;
+    FAIL_RETURN(ElementEquals(mKey, key, keySame));
+    if (!keySame) {
+        result = false;
+        return NOERROR;
+    }
+    Boolean valueSame = false;
+    FAIL_RETURN(ElementEquals(mValue, value, valueSame));
+    result = valueSame;
     return NOERROR;
 }
 
 ECode AbstractMap::SimpleImmutableEntry::GetHashCode(
     /* [out] */ Long& hashCode)
 {
-    hashCode = (mKey == NULL ? 0 : Object::GetHashCode(mKey)) ^
-               (mValue == NULL ? 0 : Object::GetHashCode(mValue));
+    Long keyHash = 0;
+    Long valueHash = 0;
+    if (NULL != mKey) {
+        FAIL_RETURN(como::util::ElementHashCode(mKey, keyHash));
+    }
+    if (NULL != mValue) {
+        FAIL_RETURN(como::util::ElementHashCode(mValue, valueHash));
+    }
+    hashCode = keyHash ^ valueHash;
     return NOERROR;
 }
 
 ECode AbstractMap::SimpleImmutableEntry::ToString(
     /* [out] */ String& str)
 {
-    str = Object::ToString(mKey) + "=" + Object::ToString(mValue);
+    String keyText;
+    AutoPtr<IObject> keyObject = IObject::Probe(mKey);
+    if (nullptr != keyObject.Get()) {
+        FAIL_RETURN(keyObject->ToString(keyText));
+    }
+    else {
+        keyText = "null";
+    }
+    String valueText;
+    AutoPtr<IObject> valueObject = IObject::Probe(mValue);
+    if (nullptr != valueObject.Get()) {
+        FAIL_RETURN(valueObject->ToString(valueText));
+    }
+    else {
+        valueText = "null";
+    }
+    str = keyText + "=" + valueText;
     return NOERROR;
 }
 
