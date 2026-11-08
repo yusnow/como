@@ -4083,6 +4083,25 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（B253：Collections::Reverse 走查分支的拒答被吞后写垃圾，已修）**：
+
+- 审计第三模块（Collections.cpp 4425 行全库最大）的丢回答扫描：
+  `Reverse` 迭代分支的 `rev->Previous/fwd->Next/fwd->Set/rev->Set` 全不
+  接回答——size≥REVERSE_THRESHOLD(18) 且非 IRandomAccess 的表走迭代
+  分支，拒答走法落进来 `Set(垃圾)` 把表真实写坏（改前对照 walksets=18
+  实测红）；java 是 previous()/next() 抛则向外抛、任何 set 不发生。
+  `GetSize` 的丢回答一并修。
+- **审计过程教训（假阳性一轮）**：第一版判据用 3 元素表——
+  `REVERSE_THRESHOLD=18` 以下 java/COMO 都走 Swap 分支（java 的
+  `list instanceof RandomAccess` 短路同样不看迭代器），行为一致、假
+  红；诊断打印逐步钉到「走 Swap 而非迭代分支」，判据改成 19 元素才
+  真正踩进迭代分支。
+- **判据**：testCollections 103→104（全委托桩 + 只计数不拒的走法，
+  断言 19 元素表 Reverse 后内容原样且 walksets==0）。修后全绿，
+  aubsan 104/104 零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3953 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-08（B252：replaceAll/replaceFirst 不拒 null 替换文本，已修）**：
 
 - regex 模块走查（Pattern 474 行全读、Matcher 的

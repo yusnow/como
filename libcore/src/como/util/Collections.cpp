@@ -52,7 +52,10 @@ void Collections::Reverse(
     }
 
     Integer size = 0;
-    list->GetSize(size);
+    if (FAILED(list->GetSize(size))) {
+        // A size nobody answered is no size to walk by (B253).
+        return;
+    }
     if (size < REVERSE_THRESHOLD || nullptr != IRandomAccess::Probe(list)) {
         for (Integer i = 0, mid = size >> 1, j = size - 1;  i < mid;  i++, j--) {
             /**
@@ -77,10 +80,16 @@ void Collections::Reverse(
         }
         for (Integer i = 0, mid = size >> 1;  i < mid;  i++) {
             AutoPtr<IInterface> e1, e2;
-            rev->Previous(e1);
-            fwd->Next(e2);
-            fwd->Set(e1);
-            rev->Set(e2);
+            // What a walk refuses comes before anything is written: java
+            // walks the two iterators and what one of them refuses comes
+            // out of the reverse, so no place is set from a value nobody
+            // answered for (B253).
+            if (FAILED(rev->Previous(e1)) || FAILED(fwd->Next(e2))) {
+                return;
+            }
+            if (FAILED(fwd->Set(e1)) || FAILED(rev->Set(e2))) {
+                return;
+            }
         }
     }
 }

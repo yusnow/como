@@ -5017,3 +5017,307 @@ TEST(CollectionsTest, WhatARefusingMapComesOutOfEquals)
               map->Equals((IInterface*)(IMap*)refusing.Get(), same))
             << "the other map refuses and the equals says so";
 }
+
+/**
+ * A walk that refuses to hand out the elements it stands at, and counts how
+ * often it is asked to set one in.
+ */
+class RefusingWalk253
+    : public SyncObject
+    , public IListIterator
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode HasNext(
+        /* [out] */ Boolean& result) override
+    {
+        result = true;
+        return NOERROR;
+    }
+
+    ECode Next(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        object = nullptr;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode HasPrevious(
+        /* [out] */ Boolean& result) override
+    {
+        result = true;
+        return NOERROR;
+    }
+
+    ECode Previous(
+        /* [out] */ AutoPtr<IInterface>& object) override
+    {
+        object = nullptr;
+        fprintf(stderr, "DIAG walk Previous ec=%d\n",
+                (int)como::util::E_CONCURRENT_MODIFICATION_EXCEPTION);
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetNextIndex(
+        /* [out] */ Integer& index) override
+    {
+        index = 0;
+        return NOERROR;
+    }
+
+    ECode GetPreviousIndex(
+        /* [out] */ Integer& index) override
+    {
+        index = 0;
+        return NOERROR;
+    }
+
+    ECode Set(
+        /* [in] */ IInterface* obj) override
+    {
+        mSets++;
+        return NOERROR;
+    }
+
+    ECode Add(
+        /* [in] */ IInterface* obj) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Remove() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    Integer mSets = 0;
+};
+
+COMO_INTERFACE_IMPL_1(RefusingWalk253, SyncObject, IListIterator);
+
+/**
+ * A list that answers for its places the way a list does, and hands over
+ * walks that refuse.
+ */
+class AListWhoseWalksRefuse253
+    : public SyncObject
+    , public IList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Add(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->Add(obj, result);
+    }
+
+    ECode Add(
+        /* [in] */ Integer index,
+        /* [in] */ IInterface* obj) override
+    {
+        return mInner->Add(index, obj);
+    }
+
+    ECode AddAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->AddAll(c, result);
+    }
+
+    ECode AddAll(
+        /* [in] */ Integer index,
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->AddAll(index, c, result);
+    }
+
+    ECode Clear() override
+    {
+        return mInner->Clear();
+    }
+
+    ECode Contains(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        return mInner->Contains(obj, result);
+    }
+
+    ECode ContainsAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean& result) override
+    {
+        return mInner->ContainsAll(c, result);
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& obj) override
+    {
+        return mInner->Get(index, obj);
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        return mInner->GetIterator(it);
+    }
+
+    ECode GetListIterator(
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        fprintf(stderr, "DIAG stub GetListIterator() handed out\n");
+        it = mWalk;
+        return NOERROR;
+    }
+
+    ECode GetListIterator(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IListIterator>& it) override
+    {
+        fprintf(stderr, "DIAG stub GetListIterator(%d) handed out\n", (int)index);
+        it = mWalk;
+        return NOERROR;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        return mInner->GetSize(size);
+    }
+
+    ECode IndexOf(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Integer& index) override
+    {
+        return mInner->IndexOf(obj, index);
+    }
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& empty) override
+    {
+        return mInner->IsEmpty(empty);
+    }
+
+    ECode LastIndexOf(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Integer& index) override
+    {
+        return mInner->LastIndexOf(obj, index);
+    }
+
+    ECode Remove(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->Remove(obj, result);
+    }
+
+    ECode Remove(
+        /* [in] */ Integer index,
+        /* [out] */ IInterface** obj = nullptr) override
+    {
+        return mInner->Remove(index, obj);
+    }
+
+    ECode RemoveAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->RemoveAll(c, result);
+    }
+
+    ECode RetainAll(
+        /* [in] */ ICollection* c,
+        /* [out] */ Boolean* result = nullptr) override
+    {
+        return mInner->RetainAll(c, result);
+    }
+
+    ECode Set(
+        /* [in] */ Integer index,
+        /* [in] */ IInterface* obj,
+        /* [out] */ IInterface** prevObj = nullptr) override
+    {
+        return mInner->Set(index, obj, prevObj);
+    }
+
+    ECode ToArray(
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        return mInner->ToArray(objs);
+    }
+
+    ECode ToArray(
+        /* [in] */ const InterfaceID& iid,
+        /* [out, callee] */ Array<IInterface*>** objs) override
+    {
+        return mInner->ToArray(iid, objs);
+    }
+
+    ECode SubList(
+        /* [in] */ Integer fromIndex,
+        /* [in] */ Integer toIndex,
+        /* [out] */ AutoPtr<IList>& subList) override
+    {
+        return mInner->SubList(fromIndex, toIndex, subList);
+    }
+
+    AutoPtr<como::util::IArrayList> mInner;
+    AutoPtr<RefusingWalk253> mWalk = new RefusingWalk253();
+};
+
+COMO_INTERFACE_IMPL_1(AListWhoseWalksRefuse253, SyncObject, IList);
+
+/**
+ * B253: java's Collections.reverse walks the two iterators of the list it
+ * is given, and what one of them refuses comes out of the reverse before
+ * any place is set. This one is void, so it cannot say so - but what it
+ * must never do is go on setting places from values nobody answered for.
+ */
+TEST(CollectionsTest, AReverseWhoseWalkRefusesSetsNoPlace)
+{
+    AutoPtr<AListWhoseWalksRefuse253> list = new AListWhoseWalksRefuse253();
+    IInterface* inner = nullptr;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IArrayList, &inner));
+    list->mInner = como::util::IArrayList::Probe(inner);
+    ASSERT_NE(nullptr, list->mInner.Get());
+    // Nineteen places: the reverse of a list of no more than
+    // REVERSE_THRESHOLD places walks by the places themselves, and only a
+    // longer one is walked with the two iterators - this is the shape where
+    // what the walks refuse can come up at all.
+    for (Integer i = 1; i <= 19; i++) {
+        ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(i)));
+    }
+
+    Collections::Reverse(list);
+
+    String text;
+    ASSERT_EQ(NOERROR, IObject::Probe(list->mInner.Get())->ToString(text));
+    EXPECT_STREQ("[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]",
+                 text.string())
+            << "no place is set from a value nobody answered for";
+
+    Integer sets = list->mWalk->mSets;
+    EXPECT_EQ(0, sets) << "and no place was ever asked to be set";
+}
