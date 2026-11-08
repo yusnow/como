@@ -788,7 +788,15 @@ ECode ThreadPoolExecutor::SetCorePoolSize(
     // the kept number made four, java is left with two threads).
     if (delta > 0) {
         Integer waiting = 0;
-        ICollection::Probe(mWorkQueue)->GetSize(waiting);
+        // The queue is of the pool's own making and answers for its size; the
+        // answer is still asked for rather than read out of nobody's number
+        // (the same shape TakeOutWhatWasStopped was noted for, with a channel
+        // to answer through this time).
+        ICollection* held = ICollection::Probe(mWorkQueue);
+        if (nullptr == held) {
+            return como::core::E_ILLEGAL_STATE_EXCEPTION;
+        }
+        FAIL_RETURN(held->GetSize(waiting));
         Integer left = (delta < waiting) ? delta : waiting;
         while (left > 0) {
             // Counted against the number it keeps, and not against the most it

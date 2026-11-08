@@ -4123,6 +4123,19 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   非缺陷。该族（Char/Short/Int/Float/Long/Double 六视图）沿用 Android
   直译，测面由 probes/io/directbytebuffer 覆盖。
 
+**2026-11-08（审计走查：ThreadPoolExecutor 的 HandIn/SetCorePoolSize/SetMaximumPoolSize，一处防御性修正）**：
+
+- Execute/HandIn 的入队次序、SetCorePoolSize 的 Android-changed 语义
+  （不拒超过 max、预启动 min(delta, waiting) 且按 core 计数、缩核打断
+  闲置）与 SetMaximumPoolSize——逐一与 OpenJDK 17 实测注记对上（实现
+  内已带实测注记），无需改。
+- 一处防御性修正：SetCorePoolSize 的
+  `ICollection::Probe(mWorkQueue)->GetSize(waiting);` 不查 Probe 空且
+  丢回答（内部自持队列当前不可拒，无判据、披露记档；B242 的
+  TakeOutWhatWasStopped 同形状，但此处有 ECode 通道）。
+- 回归：testExecutor 51/51（rls/aubsan）；release 全套 246/245/0/
+  3965 零失败。
+
 **2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
 
 - regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
