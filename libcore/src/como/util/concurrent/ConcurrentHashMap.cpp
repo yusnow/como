@@ -1992,7 +1992,7 @@ ECode ConcurrentHashMap::Equals(
         for (AutoPtr<Node> p; nullptr != (p = it.Advance());) {
             VOLATILE_GET(AutoPtr<IInterface> val, p->mVal);
             AutoPtr<IInterface> v;
-            m->Get(p->mKey, v);
+            FAIL_RETURN(m->Get(p->mKey, v));
             Boolean valueSame = false;
             FAIL_RETURN(ElementEquals(v, val, valueSame));
             if (!valueSame) {
@@ -2001,7 +2001,7 @@ ECode ConcurrentHashMap::Equals(
             }
         }
         AutoPtr<ISet> entrySet;
-        m->GetEntrySet(entrySet);
+        FAIL_RETURN(m->GetEntrySet(entrySet));
         FOR_EACH(IMapEntry*, e, IMapEntry::Probe, entrySet)
         {
             AutoPtr<IInterface> mk, mv, v;

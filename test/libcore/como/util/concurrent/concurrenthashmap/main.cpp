@@ -6472,3 +6472,149 @@ TEST(ConcurrentHashMapTest, RemovingManyKeepsHandingBackTheOldValues)
         EXPECT_NE(nullptr, prev.Get());
     }
 }
+#include "como/core/SyncObject.h"
+
+using como::core::SyncObject;
+using como::util::IID_IMap;
+
+/**
+ * A map that refuses to say what stands at a key. How many pairs it holds
+ * it answers plainly, so that the walk gets as far as the question that
+ * refuses.
+ */
+class RefusingGetMap245
+    : public SyncObject
+    , public IMap
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Clear() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode ContainsKey(
+        /* [in] */ IInterface* key,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode ContainsValue(
+        /* [in] */ IInterface* value,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ IInterface* key,
+        /* [out] */ AutoPtr<IInterface>& value) override
+    {
+        value = nullptr;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        entries = nullptr;
+        return NOERROR;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode GetKeySet(
+        /* [out] */ AutoPtr<ISet>& keys) override
+    {
+        keys = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 1;
+        return NOERROR;
+    }
+
+    ECode GetValues(
+        /* [out] */ AutoPtr<ICollection>& values) override
+    {
+        values = nullptr;
+        return NOERROR;
+    }
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Put(
+        /* [in] */ IInterface* key,
+        /* [in] */ IInterface* value,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode PutAll(
+        /* [in] */ IMap* m) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode PutIfAbsent(
+        /* [in] */ IInterface* key,
+        /* [in] */ IInterface* value,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Remove(
+        /* [in] */ IInterface* key,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingGetMap245, SyncObject, IMap);
+
+/**
+ * B244: java's ConcurrentHashMap.equals asks the map it is given what
+ * stands at each key, and a map that refuses has its refusal come out of
+ * the equals. What this one answered was "not the same" out of a value
+ * nobody wrote.
+ */
+TEST(ConcurrentHashMapTest, WhatARefusingMapComesOutOfEquals)
+{
+    AutoPtr<IConcurrentHashMap> map = Map5();
+    ASSERT_NE(nullptr, map.Get());
+
+    AutoPtr<RefusingGetMap245> refusing = new RefusingGetMap245();
+
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              map->Equals((IInterface*)(IMap*)refusing.Get(), same))
+            << "the other map refuses and the equals says so";
+}

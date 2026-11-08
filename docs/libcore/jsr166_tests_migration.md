@@ -4013,6 +4013,20 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3942 例零失败**（实测；+2 即本批两例判据）。
 
+**2026-11-08（B245：CHM 的 equals 也丢参数 map 的回答，两处已修）**：
+
+- B244 的同族第三处：`ConcurrentHashMap::Equals` 的
+  `m->Get(p->mKey, v);` 与 `m->GetEntrySet(entrySet);` 都不接回答。
+  参数 map 的 `Get` 恒拒 CME 落进来，`v` 是没人写过的值、比较后答
+  「不同」+NOERROR；java 的 `m.get(key)` 抛则抛。修法两行
+  `FAIL_RETURN`。
+- **判据**：testConcurrentHashMap 50→51（`RefusingGetMap245` 桩：
+  `GetSize` 答 1/NOERROR、`Get` 恒拒 CME；改前 ec=0 实测红、修后绿）。
+  `GetEntrySet` 那处无独立判据（改前行为落在 FOR_EACH(null) 上、形状
+  不可控，如实记档）。aubsan testConcurrentHashMap 51/51 零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3943 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
