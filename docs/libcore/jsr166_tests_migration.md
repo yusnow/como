@@ -4076,6 +4076,17 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3947 例零失败**（实测；+2 即本批两例判据）。
 
+**2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
+
+- B234 收口时的遗留项闭账。java 在类名相同时用
+  `System.identityHashCode` 定序，COMO 用 `Object::GetHashCode`（用户
+  哈希）。三点定案：(1) 自洽性保住——同一对键的用户哈希是稳定值，
+  `Find` 走同一 TieBreakOrder，查得到建过的节点；值相等键退化左链是
+  形状怪癖不是正确性缺陷；(2) 运行时没有身份哈希原语，补它要动对象
+  头；(3) 拒答不可达——`GetHashCode` 恒拒的键在 `Put` 就被拒（B234），
+  进不了树，TieBreakOrder 里的吞码对一致拒答键不可达。
+- 结论：不改。若将来运行时引入身份哈希原语，此处与 `Find` 一起换。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
