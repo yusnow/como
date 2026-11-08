@@ -648,12 +648,17 @@ TEST(MatcherTest, ResetTakesANewInput)
     EXPECT_FALSE(matched);
 }
 
+/**
+ * B255: java's reset(null) answers NullPointerException, not the argument
+ * one - the assertion here said the argument one while the answer of the
+ * runtime was being brought in line with java.
+ */
 TEST(MatcherTest, ResetRejectsANullInput)
 {
     AutoPtr<IMatcher> matcher = MatcherOf(Compile("a"), "abc");
     ASSERT_TRUE(matcher != nullptr);
 
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, matcher->Reset(nullptr));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, matcher->Reset(nullptr));
 }
 
 TEST(MatcherTest, UsePatternSwapsThePattern)
@@ -1214,4 +1219,47 @@ TEST(MatcherTest, WhatTheShapesOfAReplacementAreAnsweredAs)
                     << "shape " << SHAPES[i].replacement;
         }
     }
+}
+
+/**
+ * B255: a group number that names no group is refused by every question
+ * that takes one, the way Group refuses it and the way java refuses it
+ * (IndexOutOfBoundsException) - Start and End were reading past the offsets
+ * of the match and answering whatever stood there.
+ */
+TEST(MatcherTest, WhatAGroupNumberThatNamesNothingIsRefusedEverywhere)
+{
+    AutoPtr<IMatcher> matcher = MatcherOf(Compile("(b)"), "abc");
+    ASSERT_TRUE(matcher != nullptr);
+    ASSERT_TRUE(Found(matcher));
+
+    Integer at = -7;
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->Start(5, at));
+    EXPECT_EQ(-7, at) << "and no place was handed out";
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->End(5, at));
+    EXPECT_EQ(-7, at);
+
+    String text = String("untouched");
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->Group(5, text));
+    EXPECT_STREQ("untouched", text.string());
+
+    // The group that is the whole match is group zero, and a negative one is
+    // refused the same way.
+    EXPECT_EQ(NOERROR, matcher->Start(0, at));
+    EXPECT_EQ(1, at);
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, matcher->Start(-1, at));
+}
+
+/**
+ * An input that is not there is refused the way java refuses it
+ * (NullPointerException), and not logged as if the matcher had erred.
+ */
+TEST(MatcherTest, WhatAnInputThatIsNotThereIsRefusedAsNull)
+{
+    AutoPtr<IMatcher> matcher = MatcherOf(Compile("b"), "abc");
+    ASSERT_TRUE(matcher != nullptr);
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION, matcher->Reset(nullptr));
+
+    Integer at = -7;
 }

@@ -216,6 +216,12 @@ ECode Matcher::End(
     /* [out] */ Integer& index)
 {
     FAIL_RETURN(EnsureMatch());
+    // The same number that names no group is refused (B255).
+    Integer count;
+    FAIL_RETURN(GroupCount(count));
+    if ((group < 0) || (group > count)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
     index = mMatchOffsets[(group * 2) + 1];
     return NOERROR;
 }
@@ -609,11 +615,12 @@ ECode Matcher::Reset(
     /* [in] */ ICharSequence* input)
 {
     if (nullptr == input) {
-        Logger::E("Matcher", "input == null");
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // java answers NullPointerException here; a fault of the caller is
+        // not one to write into the log either (B255).
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
     Integer len;
-    input->GetLength(len);
+    FAIL_RETURN(input->GetLength(len));
     return Reset(input, 0, len);
 }
 
@@ -623,12 +630,12 @@ ECode Matcher::Reset(
     /* [in] */ Integer end)
 {
     if (nullptr == input) {
-        Logger::E("Matcher", "input == null");
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // java answers NullPointerException here too (B255).
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
 
     Integer len;
-    input->GetLength(len);
+    FAIL_RETURN(input->GetLength(len));
     if (start < 0 || end < 0 || start > len || end > len || start > end) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
@@ -672,6 +679,15 @@ ECode Matcher::Start(
     /* [out] */ Integer& index)
 {
     FAIL_RETURN(EnsureMatch());
+    // A number that names no group is refused the way Group refuses it
+    // (B255): java answers IndexOutOfBoundsException, and reading past the
+    // offsets of the match would be answering about a group that was never
+    // asked about.
+    Integer count;
+    FAIL_RETURN(GroupCount(count));
+    if ((group < 0) || (group > count)) {
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
     index = mMatchOffsets[group * 2];
     return NOERROR;
 }

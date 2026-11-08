@@ -4083,6 +4083,22 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
+
+- regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
+  （java IOOBE），`Start(group)/End(group)` 却直接读
+  `mMatchOffsets[group*2]`——越界组号读越界内存、把垃圾偏移当组位置
+  交出去（release 下无 CHECK）。「自己人同一文件里已修、这两处没跟上」。
+  `Reset(null)` 答 IAE 且打调用方错误的日志；java 答 NPE。
+- 修法：`Start/End` 补与 `Group` 相同的守卫；两处 `Reset` 的 null 改
+  NPE、撤日志；`GetLength` 回答接上。
+- **判据**：testRegex 56→58（组号三处 IOOBE 且不交位置、组 0 照常、
+  负数同拒；Reset(null) 答 NPE）。改前对照：Start/End 四问 ec=0 实测
+  红。既有 `ResetRejectsANullInput` 的断言由 IAE 改 NPE（**改既有断言
+  披露**：锁的是偏离 java 的旧行为）。修后 58/58 全绿，aubsan 零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3956 例零失败**（实测；+2 即本批两例判据）。
+
 **2026-11-08（B254：replaceAll/indexOfSubList 的元素级相等吞拒答，两处已修）**：
 
 - Collections 剩余 utility 走查：Fill/Copy/Rotate/Shuffle/Frequency/
