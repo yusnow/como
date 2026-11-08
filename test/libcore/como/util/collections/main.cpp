@@ -5321,3 +5321,75 @@ TEST(CollectionsTest, AReverseWhoseWalkRefusesSetsNoPlace)
     Integer sets = list->mWalk->mSets;
     EXPECT_EQ(0, sets) << "and no place was ever asked to be set";
 }
+
+/**
+ * An element that refuses to be compared with another.
+ */
+class RefusingEqualsElement254
+    : public SyncObject
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingEqualsElement254, SyncObject, IObject);
+
+/**
+ * B254: java's Collections.replaceAll asks the old value what stands in its
+ * place element by element, and Collections.indexOfSubList walks the two
+ * lists asking element by element - and what an element refuses comes out
+ * of the call. What this one answered was "not there" while the answers
+ * were being dropped on the floor.
+ */
+TEST(CollectionsTest, WhatARefusingElementComesOutOfReplaceAllAndIndexOfSubList)
+{
+    AutoPtr<IList> list;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IList,
+            (IInterface**)&list));
+    AutoPtr<IInterface> refusingOne =
+            (IInterface*)(IObject*)new RefusingEqualsElement254();
+    AutoPtr<IInterface> refusingTwo =
+            (IInterface*)(IObject*)new RefusingEqualsElement254();
+    ASSERT_EQ(NOERROR, list->Add((IInterface*)(IObject*)refusingOne.Get()));
+    ASSERT_EQ(NOERROR, list->Add(CoreUtils::Box(1)));
+
+    AutoPtr<IInterface> replacement = CoreUtils::Box(9);
+    Boolean changed = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              Collections::ReplaceAll(list,
+                      (IInterface*)(IObject*)refusingTwo.Get(), replacement,
+                      changed))
+            << "the element refuses and the replaceAll says so";
+    EXPECT_FALSE(changed) << "and nothing was counted as replaced";
+
+    AutoPtr<IList> source;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IList,
+            (IInterface**)&source));
+    AutoPtr<IInterface> refusingThree =
+            (IInterface*)(IObject*)new RefusingEqualsElement254();
+    AutoPtr<IInterface> refusingFour =
+            (IInterface*)(IObject*)new RefusingEqualsElement254();
+    ASSERT_EQ(NOERROR, source->Add((IInterface*)(IObject*)refusingThree.Get()));
+    ASSERT_EQ(NOERROR, source->Add((IInterface*)(IObject*)refusingFour.Get()));
+    ASSERT_EQ(NOERROR, source->Add(CoreUtils::Box(1)));
+
+    AutoPtr<IList> target;
+    ASSERT_EQ(NOERROR, CArrayList::New(como::util::IID_IList,
+            (IInterface**)&target));
+    ASSERT_EQ(NOERROR, target->Add((IInterface*)(IObject*)refusingOne.Get()));
+    ASSERT_EQ(NOERROR, target->Add((IInterface*)(IObject*)refusingTwo.Get()));
+
+    Integer index = -7;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              Collections::IndexOfSubList(source, target, index))
+            << "the element refuses and the lookup says so";
+    EXPECT_EQ(-7, index) << "and no place was handed out either";
+}

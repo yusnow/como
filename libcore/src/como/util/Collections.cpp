@@ -15,6 +15,7 @@
 //=========================================================================
 
 #include "como/core/AutoLock.h"
+#include <como/util/ElementEquals.h>
 #include "como/core/CoreUtils.h"
 #include "como.core.IBoolean.h"
 #include "como.core.IComparable.h"
@@ -584,9 +585,11 @@ ECode Collections::ReplaceAll(
         AutoPtr<IInterface> one;
         FAIL_RETURN(list->Get(i, one));
 
-        Boolean same = (nullptr == oldValue)
-                ? (nullptr == one.Get())
-                : Object::Equals(oldValue, one.Get());
+        Boolean same = false;
+        // What the old value says of the element is what is asked here,
+        // and what it refuses comes out of the replaceAll (B254), the
+        // way java asks oldVal.equals(element) with nothing catching it.
+        FAIL_RETURN(ElementEquals(oldValue, one.Get(), same));
         if (!same) {
             continue;
         }
@@ -614,7 +617,12 @@ ECode StandsAt(
         AutoPtr<IInterface> fromTarget;
         FAIL_RETURN(source->Get(at + i, fromSource));
         FAIL_RETURN(target->Get(i, fromTarget));
-        if (!Object::Equals(fromSource.Get(), fromTarget.Get())) {
+        // What an element says of the one across is what is asked, and
+        // what it refuses comes out of the lookup (B254): java walks
+        // the sub lists of the two and asks element.equals(element).
+        Boolean same = false;
+        FAIL_RETURN(ElementEquals(fromSource.Get(), fromTarget.Get(), same));
+        if (!same) {
             stands = false;
             return NOERROR;
         }

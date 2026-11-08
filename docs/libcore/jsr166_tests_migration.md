@@ -4083,6 +4083,24 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（B254：replaceAll/indexOfSubList 的元素级相等吞拒答，两处已修）**：
+
+- Collections 剩余 utility 走查：Fill/Copy/Rotate/Shuffle/Frequency/
+  Disjoint/AddAll/Sort 族已全部 FAIL_RETURN、干净；`ReplaceAll` 的
+  `Object::Equals(oldValue, ...)` 与 `StandsAt`（indexOfSubList/
+  lastIndexOfSubList 共用）两处把元素拒答吞成「没替换」/「不在」——
+  java 的 `oldVal.equals(element)`/`AbstractList.equals` 抛则向外抛。
+  两处改 `ElementEquals`（null 语义/同指短路/传播一致）。
+- **判据**：testCollections 104→105（`RefusingEqualsElement254` 元素
+  桩，双实例过 B227——replaceAll 断言 CME 且 changed=false、
+  indexOfSubList 断言 CME 且不交位置；改前两处 ec=0 实测红）。修后
+  全绿，aubsan 105/105 零报告。
+- **环境记档**：本轮全套中 testBugHuntRPC 三例红（dbus 独有名
+  "was not provided by any .service files"），清残留单跑 11/11 全绿
+  ——负载下 dbus 连接被总线回收的环境性失败，与本批改动无涉（改动
+  为纯文本工具、不碰 RPC），与既有基线的环境性形状一致。
+- 回归：release 全套见下（实测回填）。
+
 **2026-11-08（B253：Collections::Reverse 走查分支的拒答被吞后写垃圾，已修）**：
 
 - 审计第三模块（Collections.cpp 4425 行全库最大）的丢回答扫描：
