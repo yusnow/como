@@ -4083,6 +4083,21 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（B252：replaceAll/replaceFirst 不拒 null 替换文本，已修）**：
+
+- regex 模块走查（Pattern 474 行全读、Matcher 的
+  appendReplacement/appendTail 白盒走查）：`ReplaceAll/ReplaceFirst` 的
+  `replacement.IsNull()` 无检查——null 被当空文本、答成功且**把匹配从
+  结果里删掉**（改前对照 `replaced` 实测变 `""`）；java 答 NPE。
+- `AppendEvaluated` 的替换形状与 JDK 17 探针逐一对上：`$x` 非数字、
+  `$` 结尾、`\\` 结尾、`${x` 未闭合四处 IAE；`\\q` 转义、`$12` 组-数字
+  边界（组不够时取第一组余下留作文本）、`${name}` 命名组、`$0`——
+  无需改。`Pattern::Split` 的 `Find/Start/End` 丢回答查为良性
+  （Find 恒 NOERROR；Start/End 走 EnsureMatch 且 Find 已真）。
+- **判据**：testRegex 54→56（null 拒收 + 八行替换形状 JDK 差分）。
+  改前对照实测红（ec=0 且结果被写空）。aubsan testRegex 56/56 零报告。
+- 回归：release 全套见下（实测回填）。
+
 **2026-11-08（B251：AbstractStringBuilder 的序列拒答被丢，且当场抓到数据损坏，四处已修）**：
 
 - 新任务（全面质量审计）第一批：Objects 模块 251 行实现仅 2 例测试，
@@ -4102,6 +4117,9 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   元素经 AppendNull 答 "null" 一致），未改。
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3950 例零失败**（实测；+2 即 B251 判据与 objects 边界例）。
+
+（B252 一批：**245 / 244 / 0 / 8 skipped / 3952 例零失败**，实测；+2 即
+  B252 两例判据。）
 
 **2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
 

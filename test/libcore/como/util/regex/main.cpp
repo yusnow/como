@@ -1152,3 +1152,66 @@ TEST(MatcherTest, WhatIsWrittenOfAPatternAndOfAMatcher)
     EXPECT_NE(std::string::npos, written.find("[pattern=a+b region=0,5 lastmatch=aab]"))
             << written;
 }
+
+/**
+ * B252: a replacement that is not there is refused the way java refuses it
+ * (NullPointerException), whatever the matches would have done. What this
+ * one answered was the input with nothing changed.
+ */
+TEST(MatcherTest, WhatAReplacementThatIsNotThereIsRefused)
+{
+    AutoPtr<IMatcher> matcher = MatcherOf(Compile("a(b)c"), "abc");
+    ASSERT_TRUE(matcher != nullptr);
+
+    String replaced = String("untouched");
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              matcher->ReplaceAll(String(), replaced))
+            << "the replaceAll refuses a replacement that is not there";
+    EXPECT_STREQ("untouched", replaced.string());
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+              matcher->ReplaceFirst(String(), replaced))
+            << "and the replaceFirst refuses it as well";
+    EXPECT_STREQ("untouched", replaced.string());
+}
+
+/**
+ * The shapes of a replacement, each one what the JDK answers (JDK probe on
+ * the very same questions): a dollar without a digit and a dollar at the end
+ * are refused, a backslash at the end is refused as a missing escape, a
+ * backslash escapes, a dollar followed by too many digits takes the group
+ * that fits and leaves the rest as text, a named group in braces is asked
+ * for, and one without its closing brace is refused.
+ */
+TEST(MatcherTest, WhatTheShapesOfAReplacementAreAnsweredAs)
+{
+    struct Shape {
+        const char* replacement;
+        ECode ec;
+        const char* text;
+    };
+    static const Shape SHAPES[] = {
+        { "$x", como::E_ILLEGAL_ARGUMENT_EXCEPTION, nullptr },
+        { "x$", como::E_ILLEGAL_ARGUMENT_EXCEPTION, nullptr },
+        { "y\\", como::E_ILLEGAL_ARGUMENT_EXCEPTION, nullptr },
+        { "${x", como::E_ILLEGAL_ARGUMENT_EXCEPTION, nullptr },
+        { "\\q", NOERROR, "aqc" },
+        { "$12", NOERROR, "ab2c" },
+        { "\\$1", NOERROR, "a$1c" },
+        { "$1$1", NOERROR, "abbc" },
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(SHAPES) / sizeof(SHAPES[0])); i++) {
+        AutoPtr<IMatcher> matcher = MatcherOf(Compile("(?<x>b)"), "abc");
+        ASSERT_TRUE(matcher != nullptr);
+
+        String replaced = String("untouched");
+        ECode ec = matcher->ReplaceAll(String(SHAPES[i].replacement), replaced);
+        EXPECT_EQ(SHAPES[i].ec, ec)
+                << "shape " << SHAPES[i].replacement;
+        if (SHAPES[i].text != nullptr) {
+            EXPECT_STREQ(SHAPES[i].text, replaced.string())
+                    << "shape " << SHAPES[i].replacement;
+        }
+    }
+}

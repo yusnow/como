@@ -462,6 +462,13 @@ ECode Matcher::ReplaceAll(
     /* [in] */ const String& replacement,
     /* [out] */ String& str)
 {
+    // A replacement that is not there is refused the way java refuses it
+    // (NullPointerException), rather than being taken for an empty one
+    // (B252).
+    if (replacement.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     FAIL_RETURN(Reset());
 
     AutoPtr<IStringBuffer> buffer;
@@ -478,6 +485,12 @@ ECode Matcher::ReplaceFirst(
     /* [in] */ const String& replacement,
     /* [out] */ String& str)
 {
+    // A replacement that is not there is refused (B252), the way java
+    // refuses it.
+    if (replacement.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     FAIL_RETURN(Reset());
 
     AutoPtr<IStringBuffer> buffer;
