@@ -4087,6 +4087,25 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   进不了树，TieBreakOrder 里的吞码对一致拒答键不可达。
 - 结论：不改。若将来运行时引入身份哈希原语，此处与 `Find` 一起换。
 
+**2026-11-08（B250：print(Object)/println(Object) 吞参数 ToString 的拒答，四处已修）**：
+
+- 吞码族最后一处公开注入点：`PrintWriter::Print/Println(IInterface*)` 与
+  `PrintStream` 同形两处——`Write(Object::ToString(obj))`。java 的
+  `print(Object)` 是 `String.valueOf(obj)`，**java 只把 write 的
+  IOException 吃进 trouble，`obj.toString()` 抛的 RuntimeException 会
+  穿出 print**——COMO 把它吞成垃圾文本。同库
+  `CStringBuilder::Append`（B193）与 `CString::ValueOf`（B246）已修，
+  「自己人已修、这处没跟上」。
+- 修法：四处照 B193/B246 形状；顺带补上 PrintWriter 的 null → "null"
+  （java 有）；`Println` 的取文本挪到锁外（java 在进入 print 的同步前
+  取文本）；`Print`/`Println` 的写入回答仍按 java 语义落 trouble。
+- **判据**：testPrintWriter 20→21（`RefusingText250` 桩：Print/Println
+  断言 CME 且**一个字都没写出去**、null 答 "null"；改前两处实测红）。
+  PrintStream 同修同形状、共用判据逻辑未单写（全套覆盖其 22 例）。
+  修后全绿，aubsan 两二进制零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3948 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带

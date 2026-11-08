@@ -432,7 +432,21 @@ ECode PrintWriter::Print(
 ECode PrintWriter::Print(
     /* [in] */ IInterface* obj)
 {
-    return Write(Object::ToString(obj));
+    // java's print(Object) is String.valueOf(obj): what the object's own
+    // ToString says is what is printed, and what it refuses travels out of
+    // the print - java only catches the IOException of the write into its
+    // trouble flag, not the refusal of the text (B250). What is not an
+    // object of the runtime at all still goes the old way.
+    if (nullptr == obj) {
+        return Write(String("null"));
+    }
+    AutoPtr<IObject> asObject = IObject::Probe(obj);
+    if (nullptr == asObject.Get()) {
+        return Write(Object::ToString(obj));
+    }
+    String s;
+    FAIL_RETURN(asObject->ToString(s));
+    return Write(s);
 }
 
 ECode PrintWriter::Println()
@@ -521,11 +535,22 @@ ECode PrintWriter::Println(
 ECode PrintWriter::Println(
     /* [in] */ IInterface* obj)
 {
-    String s = Object::ToString(obj);
+    // The text is asked for before the lock, the way java asks for it before
+    // entering print; what the object refuses travels out (B250).
+    String s;
+    if (nullptr == obj) {
+        s = "null";
+    } else {
+        AutoPtr<IObject> asObject = IObject::Probe(obj);
+        if (nullptr == asObject.Get()) {
+            s = Object::ToString(obj);
+        } else {
+            FAIL_RETURN(asObject->ToString(s));
+        }
+    }
     AutoLock lock(mLock);
-    Print(s);
-    Println();
-    return NOERROR;
+    FAIL_RETURN(Print(s));
+    return Println();
 }
 
 ECode PrintWriter::Printf(

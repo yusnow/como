@@ -1380,3 +1380,57 @@ TEST(PrintWriterTest, ABadFormatIsRefusedAndIsNotTrouble)
     ASSERT_EQ(NOERROR, sw->ToString(text));
     EXPECT_STREQ("ok", text.string());
 }
+#include "como/core/SyncObject.h"
+
+using como::core::SyncObject;
+
+/**
+ * An object that refuses to say what text it is.
+ */
+class RefusingText250
+    : public SyncObject
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode ToString(
+        /* [out] */ String& info) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingText250, SyncObject, IObject);
+
+/**
+ * B250: java's print(Object) is String.valueOf(obj) inside the writer, and
+ * java only catches the IOException of the write - what the object's own
+ * toString refuses travels out of the print. What this one answered was a
+ * text of nothing while the answer was being dropped on the floor. A place
+ * holding nothing is printed as "null".
+ */
+TEST(PrintWriterTest, WhatARefusingObjectComesOutOfPrintAndPrintln)
+{
+    Sink sink = MakeSink();
+    ASSERT_TRUE(sink.mWriter != nullptr);
+    UnderTest ut = MakeWriter(sink.mWriter);
+    ASSERT_TRUE(ut.mPw != nullptr);
+
+    AutoPtr<RefusingText250> refusing = new RefusingText250();
+    AutoPtr<RefusingText250> other = new RefusingText250();
+
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              ut.mPw->Print((IInterface*)(IObject*)refusing.Get()))
+            << "the object refuses its text and the print says so";
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              ut.mPw->Println((IInterface*)(IObject*)other.Get()))
+            << "and the println says so as well";
+
+    // And nothing was written on the way out.
+    EXPECT_STREQ("", Collected(sink).string());
+
+    // A place holding nothing is printed as "null", the way java does.
+    IInterface* nothing = nullptr;
+    EXPECT_EQ(NOERROR, ut.mPw->Print(nothing));
+    EXPECT_STREQ("null", Collected(sink).string());
+}
