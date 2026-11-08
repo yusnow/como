@@ -4098,6 +4098,23 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - **Arrays::GetHashCode(Object[])** 的 `Object::GetHashCode` 吞码——
   Integer 返回无通道，归并进 B234 已记的模型限制清单。
 
+**2026-11-08（testTimer：Timer 的首个测试目录，9 例全绿）**：
+
+- Timer 此前整体无测试。新建 test/libcore/como/util/timer（纯 C++
+  测试，无 cdlc 生成物；SyncObject 的生成头经
+  ${CMAKE_BINARY_DIR}/system/entrypoint 解决）——9 例：one-shot 跑一次
+  不再跑、repeating 两次以上、提前 Cancel 不跑且第二次 Cancel 答
+  false、Cancel 后 schedule 答 ISE、一任务不入两 Timer、delay/period
+  边界（负 delay/零 period/负 period/空任务四处 IAE+NPE）、Purge 取走
+  已取消的且第二次为 0、ScheduledExecutionTime 约等于 now+delay、跑完
+  后 Cancel 与再入新任务。
+- **差分教训**：第一版断言「跑完后 cancel() 答 true」——java 文档明写
+  one-shot 已运行后 cancel() 答 **false**（"scheduled for one-time
+  execution and has not yet run" 不再成立），是期望错不是实现错。
+- 回归：release 全套 **246 二进制 / 245 passed / 0 failed / 8 skipped /
+  3965 例零失败**（实测；+9 即 testTimer）；aubsan testTimer 9/9 零
+  报告。
+
 **2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
 
 - regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
