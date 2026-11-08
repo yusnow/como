@@ -4045,6 +4045,23 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3944 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-08（B247：FieldPosition 把 attribute 的拒答吞了，已修）**：
+
+- 静态 helper 剩余调用点归类的最后一处公开注入点：`FieldPosition::Equals`
+  的 `Object::Equals(mAttribute, ...)` 与 `ToString` 的
+  `Object::ToString(mAttribute)`——attribute 是公开构造参数，拒答
+  attribute 落进来 equals 答「不同」+NOERROR、toString 交垃圾文本答
+  成功；java 的 `attribute.equals/toString` 抛则抛。同文件 `MatchesField`
+  两处查后不改（Boolean 返回、内部 helper 无 ECode 通道，记档）。
+- 修法：`Equals` 改 `FAIL_RETURN(como::util::ElementEquals(...))`
+  （同指针短路语义与 java 一致）；`ToString` 照 B193/B246 形状。
+- **判据**：testFieldPosition 12→13（`RefusingAttribute247` 桩：
+  SyncObject+空标记接口 IFormatField，**双实例**过 B227 短路；改前
+  两处 ec=0 实测红、toString 交 `mAttribute=(null)` 垃圾文本）。修后
+  全绿，aubsan testFieldPosition 13/13 零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3945 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带

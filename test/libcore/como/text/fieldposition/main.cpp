@@ -401,3 +401,64 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+/**
+ * An attribute that refuses to be compared and refuses to say what text it
+ * is. Two of them: the same one would be answered "the same" without the
+ * question ever being asked (B227).
+ */
+class RefusingAttribute247
+    : public SyncObject
+    , public IFormatField
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& info) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingAttribute247, SyncObject, IFormatField);
+
+/**
+ * B247: java's FieldPosition.equals is attribute.equals(other.attribute)
+ * and its toString is attribute.toString(), with nothing catching what the
+ * attribute refuses. What this one answered was "not the same" and a text
+ * of nothing, while the answers were being dropped on the floor.
+ */
+TEST(FieldPositionTest, WhatARefusingAttributeComesOutOfEqualsAndText)
+{
+    AutoPtr<IFormatField> one = new RefusingAttribute247();
+    AutoPtr<IFormatField> other = new RefusingAttribute247();
+
+    AutoPtr<IFieldPosition> fp;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(one, IID_IFieldPosition,
+            (IInterface**)&fp));
+    AutoPtr<IFieldPosition> twin;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(other, IID_IFieldPosition,
+            (IInterface**)&twin));
+
+    AutoPtr<IObject> fpObject = IObject::Probe(fp);
+    ASSERT_NE(nullptr, fpObject.Get());
+
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              fpObject->Equals((IInterface*)(IFieldPosition*)twin.Get(), same))
+            << "the attribute refuses and the equals says so";
+
+    String text = String("untouched");
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, fpObject->ToString(text))
+            << "the attribute refuses and the toString says so";
+    EXPECT_STREQ("untouched", text.string())
+            << "and no text was handed out either";
+}

@@ -16,6 +16,8 @@
 
 #include "como/text/FieldPosition.h"
 
+#include <como/util/ElementEquals.h>
+
 namespace como {
 namespace text {
 
@@ -107,9 +109,16 @@ ECode FieldPosition::Equals(
             same = false;
             return NOERROR;
         }
-    } else if (!Object::Equals(mAttribute, other->mAttribute)) {
-        same = false;
-        return NOERROR;
+    } else {
+        /**
+         * What the attribute says about the other one is what this says, and
+         * what it refuses is refused here (B247) - java's FieldPosition.equals
+         * is attribute.equals(other.attribute) with nothing catching it.
+         */
+        FAIL_RETURN(como::util::ElementEquals(mAttribute, other->mAttribute, same));
+        if (!same) {
+            return NOERROR;
+        }
     }
     same = (mBeginIndex == other->mBeginIndex) && (mEndIndex == other->mEndIndex) &&
            (mField == other->mField);
@@ -126,9 +135,25 @@ ECode FieldPosition::GetHashCode(
 ECode FieldPosition::ToString(
     /* [out] */ String& desc)
 {
+    /**
+     * What the attribute says of itself is what is written here, and what it
+     * refuses is refused (B247) - java's FieldPosition.toString is
+     * attribute.toString() with nothing catching it.
+     */
+    String attributeText;
+    if (nullptr == mAttribute) {
+        attributeText = "null";
+    } else {
+        AutoPtr<IObject> asObject = IObject::Probe(mAttribute);
+        if (nullptr == asObject.Get()) {
+            attributeText = Object::ToString(mAttribute);
+        } else {
+            FAIL_RETURN(asObject->ToString(attributeText));
+        }
+    }
     desc = String::Format("%s[mField=%d,mAttribute=%s,mBeginIndex=%d,mEndIndex=%d]",
                           Object::GetCoclassName((IFieldPosition*)this).string(), mField,
-                          Object::ToString(mAttribute).string(), mBeginIndex, mEndIndex);
+                          attributeText.string(), mBeginIndex, mEndIndex);
     return NOERROR;
 }
 
