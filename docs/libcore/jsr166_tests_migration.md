@@ -4076,6 +4076,13 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3947 例零失败**（实测；+2 即本批两例判据）。
 
+**2026-11-08（B241 后续：重建 cdlc 的全仓崩溃扫描，零崩溃）**：用 B241
+重建的 cdlc（含 deleted 分支与 return 挪位的改动）重跑 38777791 那年的
+崩溃扫描——397 个 .cdl × component 模式（走 B241 改的 EmitCoclassCpp
+路径）+ libcore/Module 两个主构件 × service/client/draftcode 三模式，
+共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
+的过滤法 `rc>128 && rc!=255` 计）。
+
 **2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
 
 - B234 收口时的遗留项闭账。java 在类名相同时用
