@@ -4871,3 +4871,149 @@ TEST(CollectionTest, WhatAValueRefusesComesOutOfConcurrentHashMapEntry)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             asObject->GetHashCode(hash));
 }
+using como::core::SyncObject;
+using como::util::IID_IMap;
+
+/**
+ * A map that refuses the questions equality has to ask it: how many pairs
+ * it holds, and what stands at a key. The pairs themselves are never given.
+ */
+class RefusingMap244
+    : public SyncObject
+    , public IMap
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Clear() override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode ContainsKey(
+        /* [in] */ IInterface* key,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ContainsValue(
+        /* [in] */ IInterface* value,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Equals(
+        /* [in] */ IInterface* obj,
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Get(
+        /* [in] */ IInterface* key,
+        /* [out] */ AutoPtr<IInterface>& value) override
+    {
+        value = nullptr;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetEntrySet(
+        /* [out] */ AutoPtr<ISet>& entries) override
+    {
+        entries = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode GetKeySet(
+        /* [out] */ AutoPtr<ISet>& keys) override
+    {
+        keys = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetValues(
+        /* [out] */ AutoPtr<ICollection>& values) override
+    {
+        values = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode IsEmpty(
+        /* [out] */ Boolean& result) override
+    {
+        result = false;
+        return NOERROR;
+    }
+
+    ECode Put(
+        /* [in] */ IInterface* key,
+        /* [in] */ IInterface* value,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode PutAll(
+        /* [in] */ IMap* m) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode PutIfAbsent(
+        /* [in] */ IInterface* key,
+        /* [in] */ IInterface* value,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode Remove(
+        /* [in] */ IInterface* key,
+        /* [out] */ IInterface** prevValue = nullptr) override
+    {
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingMap244, SyncObject, IMap);
+
+/**
+ * B244: java's AbstractMap.equals asks the map it is given how many pairs
+ * it holds, and a map that refuses has its refusal come out of the equals.
+ * What it must never answer is "not the same" - or worse, "the same" - out
+ * of a number nobody wrote.
+ */
+TEST(CollectionsTest, WhatARefusingMapComesOutOfEquals)
+{
+    AutoPtr<IMap> map;
+    ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&map));
+    ASSERT_EQ(NOERROR, map->Put(CoreUtils::Box(1), CoreUtils::Box(10)));
+    ASSERT_EQ(NOERROR, map->Put(CoreUtils::Box(2), CoreUtils::Box(20)));
+    ASSERT_EQ(NOERROR, map->Put(CoreUtils::Box(3), CoreUtils::Box(30)));
+
+    AutoPtr<RefusingMap244> refusing = new RefusingMap244();
+
+    Boolean same = true;
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              map->Equals((IInterface*)(IMap*)refusing.Get(), same))
+            << "the other map refuses and the equals says so";
+}

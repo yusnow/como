@@ -642,7 +642,9 @@ ECode AbstractMap::Equals(
     }
     IMap* m = IMap::Probe(obj);
     Integer othSize, thisSize;
-    if (m->GetSize(othSize), GetSize(thisSize), othSize != thisSize) {
+    FAIL_RETURN(m->GetSize(othSize));
+    FAIL_RETURN(GetSize(thisSize));
+    if (othSize != thisSize) {
         result = false;
         return NOERROR;
     }
@@ -674,8 +676,10 @@ ECode AbstractMap::Equals(
         if (nullptr == value) {
             AutoPtr<IInterface> othValue;
             Boolean constains;
-            if ((m->Get(key, othValue), nullptr != othValue) ||
-                (m->ContainsKey(key, constains), !constains)) {
+            FAIL_RETURN(m->Get(key, othValue));
+            FAIL_RETURN(m->ContainsKey(key, constains));
+            if ((nullptr != othValue) ||
+                (!constains)) {
                 result = false;
                 return NOERROR;
             }

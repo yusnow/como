@@ -582,7 +582,9 @@ ECode Hashtable::Equals(
     }
     IMap* t = IMap::Probe(obj);
     Integer othSize, thisSize;
-    if (t->GetSize(othSize), GetSize(thisSize), othSize != thisSize) {
+    FAIL_RETURN(t->GetSize(othSize));
+    FAIL_RETURN(GetSize(thisSize));
+    if (othSize != thisSize) {
         result = false;
         return NOERROR;
     }
@@ -610,13 +612,15 @@ ECode Hashtable::Equals(
         if (nullptr == value) {
             AutoPtr<IInterface> v1;
             Boolean contains;
-            if ((t->Get(key, v1), nullptr != v1) || (t->ContainsKey(key, contains), !contains)) {
+            FAIL_RETURN(t->Get(key, v1));
+            FAIL_RETURN(t->ContainsKey(key, contains));
+            if ((nullptr != v1) || (!contains)) {
                 result = false;
                 return NOERROR;
             }
         } else {
             AutoPtr<IInterface> v1;
-            t->Get(key, v1);
+            FAIL_RETURN(t->Get(key, v1));
             FAIL_RETURN(ElementEquals(value, v1, valueSame));
             if (!valueSame) {
                 result = false;

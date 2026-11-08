@@ -3991,6 +3991,28 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3940 例零失败**（实测；+3 即本批三例判据）。
 
+**2026-11-08（B244：map 相等性把参数 map 的回答丢在地上，六处已修）**：
+
+- **全库逗号写法扫描**（`if (x->Foo(y), ...)` 家族）：libcore 剩余十余处，
+  只有 `AbstractMap::Equals` 与 `Hashtable::Equals` 的六处落在**调用方
+  传入的 map** 上——`GetSize` 的 `othSize` 是没人写过的栈值，拒答 map
+  落进来 equals 答「不同」而不是 CME；`Hashtable::Equals` 非空分支的
+  `t->Get(key, v1);` 也丢（同函数的另一分支早已 `FAIL_RETURN`，B229
+  收口时漏了它——「自己人只有一处没跟上」）。其余逗号点都在内部自持
+  结构上、无公开注入路径，查后不改，如实记档。
+- **判据**（`RefusingMap244` 桩，SyncObject+IMap）：testCollections
+  102→103（`GetSize` 恒拒 CME；改前 ec=0 实测红）、testHashtable
+  38→39（`GetSize` 答 1/NOERROR、`Get` 拒 CME，走非空分支钉死 619
+  行；改前 ec=0 实测红）。修后全绿，aubsan 两二进制零报告。
+- **工程记档**：collections 测试文件里已有多个同形 `size = 1;` 桩块，
+  python 整块替换撞 6 处——按行号改；AbstractMap.cpp 是 CRLF 混 LF，
+  整文件 replace_in_file 全删全加、要按字节改。判据桩的两难：同一份
+  桩既要钉 GetSize 又要钉 Get——两个文件各放一份、各按自己要走的
+  分支设计，collections 侧第一版桩 GetSize 答 1 让修复后合法地答了
+  「不同」、判据白红一轮，改成拒答才转绿。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3942 例零失败**（实测；+2 即本批两例判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
