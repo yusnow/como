@@ -4083,6 +4083,21 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（全面质量审计：并发 soak 基线 + Observable/Timer/生成器走查记档）**：
+
+- **并发 soak 基线（审计第六/七节证据）**：当前 HEAD 的
+  comoConcurrentSoak 在 release 树跑 5 种子（20261099/20261018/424242/
+  555001/90210）×300s——**全部 rc=0、`lost from maps 0`**、零崩溃。
+- **Observable**：与 java 逐条对上（逆序通知、快照、clearChanged 时点、
+  Update 异常传播、AddObserver(null) NPE），未改。
+- **Timer**：整体无测试目录（覆盖缺口记档）；与 java 的一处语义分歧
+  判不修——`TimerTask::Run()` 是 void，java 的「任务异常杀死
+  TimerThread、后续 schedule 抛 ISE」在 C++ 模型里无通道可表达；
+  其余（delay/period 边界、fixed-rate 与 fixed-delay 的下次时刻、
+  Cancel 后不跑、Purge）与 java 对齐。
+- **Arrays::GetHashCode(Object[])** 的 `Object::GetHashCode` 吞码——
+  Integer 返回无通道，归并进 B234 已记的模型限制清单。
+
 **2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
 
 - regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
