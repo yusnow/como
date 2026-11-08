@@ -4062,6 +4062,20 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3945 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-08（B248：Formatter 的 %s 吞参数 ToString 的拒答，已修）**：
+
+- B235 的 `%h` 同族：`PrintString` 的 `Print(Object::ToString(arg))`
+  把拒答吞成垃圾文本继续打——java 的 `%s` 是 `String.valueOf(arg)`，
+  `arg.toString()` 抛则从 `format` 向外抛。修法照 B193/B246 形状。
+- 同函数 `PrintBoolean` 查后不改：java 的 `%b` 根本不调
+  `arg.toString()`（只取真值），不存在要传播的拒答；`Print(String)`
+  的组装按字节走、NUL 安全（B83 之后）。
+- **判据**：testFormatter 20→22（`RefusingText248` 桩——`%s` 传播 CME，
+  改前 ec=0 实测红；`%b` 钉「不问文本」契约：同一拒答参数答 "true"）。
+  修后全绿，aubsan testFormatter 22/22 零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3947 例零失败**（实测；+2 即本批两例判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带

@@ -1303,3 +1303,69 @@ TEST(FormatterTest, WhatAnArgumentRefusesComesOutOfTheHashMark)
     ECode ec = formatter->Format(String("%h"), &args);
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, ec);
 }
+/**
+ * An argument that refuses to say what text it is.
+ */
+class RefusingText248
+    : public como::util::AbstractList
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Get(
+        /* [in] */ Integer index,
+        /* [out] */ AutoPtr<IInterface>& element) override
+    {
+        element = nullptr;
+        return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingText248, como::util::AbstractList, IList,
+        IIterable);
+
+/**
+ * B248: java's %s is String.valueOf(arg), and what the argument refuses
+ * comes out of the format. What this one answered was a text of nothing
+ * while the answer was being dropped on the floor.
+ */
+TEST(FormatterTest, WhatAnArgumentRefusesComesOutOfTheEssMark)
+{
+    AutoPtr<IFormatter> formatter;
+    ASSERT_EQ(NOERROR, CFormatter::New(IID_IFormatter, (IInterface**)&formatter));
+    Array<IInterface*> args{ static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingText248())) };
+    ECode ec = formatter->Format(String("%s"), &args);
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, ec);
+}
+
+/**
+ * %b never asks the argument for its text (java takes the truth value), so
+ * a refusing text says nothing about it: the same argument under %b is
+ * answered as true.
+ */
+TEST(FormatterTest, WhatTheEssRefusalSaysNothingAboutTheBeeMark)
+{
+    AutoPtr<IFormatter> formatter;
+    ASSERT_EQ(NOERROR, CFormatter::New(IID_IFormatter, (IInterface**)&formatter));
+    Array<IInterface*> args{ static_cast<IInterface*>(
+            static_cast<IList*>(new RefusingText248())) };
+    ECode ec = formatter->Format(String("%b"), &args);
+    EXPECT_EQ(NOERROR, ec);
+    String out;
+    EXPECT_EQ(NOERROR, IObject::Probe(formatter)->ToString(out));
+    EXPECT_STREQ("true", out.string());
+}

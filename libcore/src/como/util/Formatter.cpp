@@ -1024,7 +1024,20 @@ ECode Formatter::FormatSpecifier::PrintString(
         if (nullptr == arg) {
             return Print(String("null"));
         } else {
-            return Print(Object::ToString(arg));
+            /**
+             * java's %s is String.valueOf(arg): what the argument says of
+             * itself is what is printed, and what it refuses is refused
+             * (B248) rather than being swallowed into a text of nothing.
+             * What is not an object of the runtime at all still goes the old
+             * way, for it has nothing to say.
+             */
+            AutoPtr<IObject> asObject = IObject::Probe(arg);
+            if (nullptr == asObject.Get()) {
+                return Print(Object::ToString(arg));
+            }
+            String s;
+            FAIL_RETURN(asObject->ToString(s));
+            return Print(s);
         }
     }
     return NOERROR;
