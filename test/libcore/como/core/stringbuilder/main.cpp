@@ -1719,3 +1719,93 @@ TEST(StringBuilderTest, InsertOfNothingStillWritesNull)
     EXPECT_EQ(NOERROR, sb->ToString(text));
     EXPECT_STREQ("abnullcd", text.string());
 }
+#include "como/core/SyncObject.h"
+
+using como::core::SyncObject;
+using como::core::ICharSequence;
+
+/**
+ * A sequence that refuses to say how long it is and refuses to say what
+ * text it is.
+ */
+class RefusingSequence251
+    : public SyncObject
+    , public ICharSequence
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetCharAt(
+        /* [in] */ Integer index,
+        /* [out] */ Char& c) override
+    {
+        c = 0;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetLength(
+        /* [out] */ Integer& length) override
+    {
+        length = 0;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode SubSequence(
+        /* [in] */ Integer start,
+        /* [in] */ Integer end,
+        /* [out] */ AutoPtr<ICharSequence>& seq) override
+    {
+        seq = nullptr;
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode ToString(
+        /* [out] */ String& str) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingSequence251, SyncObject, ICharSequence);
+
+/**
+ * B251: java's append(CharSequence) asks the sequence how long it is with
+ * nothing catching the answer, and what the sequence refuses comes out of
+ * the append - as does what its toString refuses on the way in. What this
+ * one answered was a garbage length asked out of nobody.
+ */
+TEST(StringBuilderTest, WhatARefusingSequenceComesOutOfTheAppendAndTheInsert)
+{
+    AutoPtr<IStringBuilder> sb;
+    ASSERT_EQ(NOERROR, CStringBuilder::New(IID_IStringBuilder, (IInterface**)&sb));
+    ASSERT_EQ(NOERROR, sb->Append(String("kept")));
+
+    AutoPtr<ICharSequence> refusing = new RefusingSequence251();
+
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, sb->Append(refusing))
+            << "the sequence refuses its length and the append says so";
+
+    // The insert by a place refuses the same way, from the length and from
+    // the text.
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION, sb->Insert(0, refusing))
+            << "the insert asks the text and the refusal says so";
+
+    // The ranged insert asks for the text as well.
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              sb->Insert(0, refusing, 0, 1))
+            << "the ranged insert asks the text and the refusal says so";
+
+    // And the builder holds what it held, for nothing of it was written.
+    String said;
+    ASSERT_EQ(NOERROR, sb->ToString(said));
+    EXPECT_STREQ("kept", said.string());
+
+    // The whole-of-it append that takes the text asks for the length and the
+    // text of an honest sequence the same way.
+    AutoPtr<ICharSequence> honest;
+    ASSERT_EQ(NOERROR, CString::New(String("added"), IID_ICharSequence,
+            (IInterface**)&honest));
+    EXPECT_EQ(NOERROR, sb->Append(honest));
+    ASSERT_EQ(NOERROR, sb->ToString(said));
+    EXPECT_STREQ("keptadded", said.string());
+}

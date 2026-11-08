@@ -4083,6 +4083,26 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
 的过滤法 `rc>128 && rc!=255` 计）。
 
+**2026-11-08（B251：AbstractStringBuilder 的序列拒答被丢，且当场抓到数据损坏，四处已修）**：
+
+- 新任务（全面质量审计）第一批：Objects 模块 251 行实现仅 2 例测试，
+  与 JDK 17 差分后**语义全部对齐、未发现缺陷**（补 int 边界差分行
+  checkFromIndexSize(0,MAX,MAX) 通过 / (MAX,1,MAX) 拒绝，testObjects
+  2→3）；转 StringBuilder 模块即抓到真缺陷：`Append(ICharSequence*)`
+  的 `s->GetLength(len);` 不接回答，垃圾长度走进 `Append(s, 0, len)`
+  **把 builder 内容真实写坏**（改前对照实测 `"kept"` 变 `"nnullkept"`）；
+  同函数族 `Append(IStringBuffer*)` 的 `ToString`、`Insert` 两处同病，
+  而同文件带范围的 Append 早已 `FAIL_RETURN`——「自己人同一文件里已
+  修、这几处没跟上」。java 的 `sb.append(cs)` 是 `cs.length()` 抛则
+  向外抛。
+- 修法：四处 `FAIL_RETURN`。
+- **判据**：testStringBuilder 33→34（`RefusingSequence251` 桩：
+  SyncObject+ICharSequence，断言三处传播 CME 且 builder 内容原样）。
+  改前三处红且内容损坏实测。StringJoiner 走查与 java 逐条对上（null
+  元素经 AppendNull 答 "null" 一致），未改。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3950 例零失败**（实测；+2 即 B251 判据与 objects 边界例）。
+
 **2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
 
 - B234 收口时的遗留项闭账。java 在类名相同时用

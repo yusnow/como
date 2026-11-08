@@ -305,6 +305,28 @@ static String AskOfObjects(
     return String("!RuntimeException");
 }
 
+/**
+ * The bounds asked at the very edge of an int: java's checks pass a range
+ * that reaches the largest value exactly and refuse one that goes past it,
+ * and neither of them may wrap round while asking (JDK probe:
+ * checkFromIndexSize(0, MAX_VALUE, MAX_VALUE) answers 0;
+ * checkFromIndexSize(MAX_VALUE, 1, MAX_VALUE) refuses;
+ * checkFromToIndex(0, MAX_VALUE, MAX_VALUE) answers 0).
+ */
+TEST(ObjectsTest, ARangeThatFitsAtTheVeryEdgeIsNotRefused)
+{
+    Integer result = -7;
+
+    EXPECT_EQ(NOERROR, Objects::CheckFromIndexSize(0, 2147483647, 2147483647, result));
+    EXPECT_EQ(0, result);
+
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+              Objects::CheckFromIndexSize(2147483647, 1, 2147483647, result));
+
+    EXPECT_EQ(NOERROR, Objects::CheckFromToIndex(0, 2147483647, 2147483647, result));
+    EXPECT_EQ(0, result);
+}
+
 TEST(ObjectsTest, ALengthThatIsNotThereIsRefusedWhateverTheOtherTwoAre)
 {
     // java's check asks whether the length is negative at all; asking instead

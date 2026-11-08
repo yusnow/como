@@ -389,7 +389,7 @@ ECode AbstractStringBuilder::Append(
         return AppendNull();
     }
     String str;
-    sb->ToString(str);
+    FAIL_RETURN(sb->ToString(str));
     return Append(str);
 }
 
@@ -401,7 +401,7 @@ ECode AbstractStringBuilder::Append(
     }
 
     Integer len;
-    s->GetLength(len);
+    FAIL_RETURN(s->GetLength(len));
     return Append(s, 0, len);
 }
 
@@ -944,7 +944,7 @@ ECode AbstractStringBuilder::Insert(
 {
     String str("null");
     if (nullptr != s) {
-        s->ToString(str);
+        FAIL_RETURN(s->ToString(str));
     }
     return Insert(dstOffset, str);
 }
@@ -960,7 +960,7 @@ ECode AbstractStringBuilder::Insert(
     }
     String str("null");
     if (nullptr != s) {
-        s->ToString(str);
+        FAIL_RETURN(s->ToString(str));
     }
     if ((start < 0) || (end < 0) || (start > end) || (end > str.GetLength())) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
