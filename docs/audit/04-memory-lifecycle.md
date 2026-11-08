@@ -26,6 +26,9 @@
 ## 工具证据
 
 - aubsan（ASan+UBSan）：本系列每个触及的二进制单跑零报告；release 全套 3965 例零失败。
+- **aubsan 全套（2026-11-08，显式 -t）**：245 二进制 / 244 passed / 0 failed /
+  3965 例零失败、零 Asan 报告（与 release 246 之差为该树既有的 testCompiler
+  gtest.a 缺口，testTimer 已计入）。
 - 并发 soak：5 种子 ×300s 全 rc=0、`lost from maps 0`（CHM/CLQ 引用计数与生命周期
   的长跑证据）。
 - TSan：B236/B239 系列的两例判据在 TSan 树绿（历史批次）。
