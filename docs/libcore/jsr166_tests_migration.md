@@ -4115,6 +4115,14 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   3965 例零失败**（实测；+9 即 testTimer）；aubsan testTimer 9/9 零
   报告。
 
+**2026-11-08（审计走查：ByteBufferAs*Buffer 的缩放与 COMO Char 宽度一致，虚惊确认）**：
+
+- 走查 ByteBufferAsCharBuffer 的 Slice：`(pos << 2)` 疑似 4 字节缩放错——
+  核实 COMO 的 Char 是 char32_t（comotypes.h:46，4 字节），缩放正确；
+  java 的 `(position() << 1)` 对应其 2 字节 char，属平台已知宽度差异，
+  非缺陷。该族（Char/Short/Int/Float/Long/Double 六视图）沿用 Android
+  直译，测面由 probes/io/directbytebuffer 覆盖。
+
 **2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
 
 - regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
