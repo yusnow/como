@@ -4027,6 +4027,24 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
   3943 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-08（B246：String.valueOf(Object) 吞对象 ToString 的拒答，已修）**：
+
+- 吞码族静态 helper 剩余调用点逐一归类后的最后两处之一（另一处
+  `CStringBuilder::Append(IInterface*)` 查后确认 B193 已修——「自己人
+  已修、这处没跟上」不是缺陷）。`CString::ValueOf(IInterface*, String&)`
+  是 `StringStatic::Class::ValueOf(Object)` 的实现，`str =
+  Object::ToString(obj); return NOERROR;`——拒答对象落进来交出垃圾文本
+  答成功；java 的 `String.valueOf(obj)` 是 `obj.toString()` 抛则抛。
+  修法照 B193 形状：null 答 "null"、非运行时对象走旧路、
+  `IObject::Probe` 后 `FAIL_RETURN`。
+- **判据**：testCString 21→22（`RefusingText246` 桩：SyncObject 直接
+  覆盖 ToString——SyncObject 本身就是 IObject，桩再列 IObject 撞
+  「歧义基类」；桩指针经 `(IInterface*)(IObject*)` 双段转换）。改前
+  对照：回退重编 ec=0 实测红；修后全绿，aubsan testCString 22/22
+  零报告。
+- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
+  3944 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
 此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
 testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带

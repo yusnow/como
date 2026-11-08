@@ -485,9 +485,21 @@ ECode CString::ValueOf(
     /* [in] */ IInterface* obj,
     /* [out] */ String& str)
 {
-    // java answers "null" for a place holding nothing, which is what
-    // Object::ToString answers as well.
-    str = Object::ToString(obj);
+    // java answers "null" for a place holding nothing, and what the object's
+    // own ToString says for anything else; what it refuses is refused here as
+    // well, rather than being swallowed into a text of nothing (B246). What
+    // is not an object of the runtime at all still goes the old way, for it
+    // has nothing to say.
+    if (nullptr == obj) {
+        str = "null";
+        return NOERROR;
+    }
+    AutoPtr<IObject> asObject = IObject::Probe(obj);
+    if (nullptr == asObject.Get()) {
+        str = Object::ToString(obj);
+        return NOERROR;
+    }
+    FAIL_RETURN(asObject->ToString(str));
     return NOERROR;
 }
 

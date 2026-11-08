@@ -13504,3 +13504,64 @@ TEST(StringTest, ATextOfAHundredThousandCharactersIsMadeLowerAndUpperWhole)
     EXPECT_EQ(U'A', madeUpper.GetChar(LENGTH - 2));
 }
 
+#include <comoapi.h>
+#include "como/core/SyncObject.h"
+
+using como::core::SyncObject;
+
+/**
+ * An object that refuses to say what text it is.
+ */
+class RefusingText246
+    : public SyncObject
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetHashCode(
+        /* [out] */ Long& hash) override
+    {
+        hash = 0;
+        return NOERROR;
+    }
+
+    ECode ToString(
+        /* [out] */ String& info) override
+    {
+        return como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
+    ECode GetCoclass(
+        /* [out] */ AutoPtr<IMetaCoclass>& coclass) override
+    {
+        coclass = nullptr;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(RefusingText246, SyncObject, IObject);
+
+/**
+ * B246: java's String.valueOf(Object) is obj.toString(), and what the
+ * object refuses comes out of the valueOf. What this one answered was a
+ * text of nothing while the answer was being dropped on the floor. What it
+ * says for a place holding nothing is "null", as java does.
+ */
+TEST(StringTest, WhatARefusingObjectComesOutOfValueOf)
+{
+    AutoPtr<StringStatic::Class> cls = NewStringClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    AutoPtr<RefusingText246> refusing = new RefusingText246();
+
+    String str = String("untouched");
+    EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
+              cls->ValueOf((IInterface*)(IObject*)refusing.Get(), str))
+            << "the object refuses its text and the valueOf says so";
+    EXPECT_STREQ("untouched", str.string())
+            << "and no text was handed out either";
+
+    EXPECT_EQ(NOERROR, cls->ValueOf(nullptr, str));
+    EXPECT_STREQ("null", str.string())
+            << "and a place holding nothing says null";
+}
