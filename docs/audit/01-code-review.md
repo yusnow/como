@@ -1,0 +1,35 @@
+# COMO Libcore 全量代码审计报告
+
+期间：2026-11（本审计系列）。详细缺陷记录见 `docs/ai/known-issues.md`（B241–B255 及此前 B226–B240），
+逐批事实见 `docs/libcore/jsr166_tests_migration.md` 编年。
+
+## 走查范围与方法
+
+- 以「丢回答/逗号写法吞 ECode」「参数检查缺失」「与 Android java 实现的语义分歧」三条主线，
+  对以下模块做了逐文件走查 + 差分：
+  - 集合族：ArrayList、Vector、AbstractList/AbstractCollection/AbstractMap、HashMap/LinkedHashMap/
+    Hashtable/ConcurrentHashMap、TreeMap/TreeSet、PriorityQueue、Collections（含全部 utility 与包装类）、
+    Objects、Arrays、StringJoiner、Observable、Timer。
+  - 文本族：AbstractStringBuilder/StringBuilder、String、Formatter、FieldPosition。
+  - regex：Pattern（全读）、Matcher（appendReplacement/appendTail/replaceAll/replaceFirst/Reset/Region/组号族）。
+  - io：PrintWriter/PrintStream（print(Object) 族）、FileInputStream/FileOutputStream 构造器、
+    RandomAccessFile（全净）、ServerSocketChannel::Accept（全净）。
+- 每个候选缺陷先取 Android/桌面 JDK 真值（javac/java 探针），再定位、再修。
+
+## 结果汇总
+
+- 修复合入：B241（cdlc 生成器）、B242–B244（吞码族）、B245（CHM equals）、B246（valueOf）、
+  B247（FieldPosition）、B248（%s）、B251（StringBuilder 垃圾长度写坏内容）、B252（replaceAll null）、
+  B253（Reverse 写垃圾）、B254（replaceAll/indexOfSubList 元素级相等）、B255（Matcher 组号越界 + Reset(null)）。
+- 判不修/模型限制（均记档）：B240（静态 Invoke，复核后维持不修）、B249（TieBreakOrder 语义分歧）、
+  Objects/FieldPosition::MatchesField/Arrays::BinarySearch0 等「返回值无 ECode 通道」一族
+  （B234 已记的模型限制清单 + B247/B252 记档）。
+- 走查后确认干净、未改动的：StringJoiner、Observable、RandomAccessFile、io 打开路径、
+  Collections 全部 utility 与包装类（35 处 UOE 系统性到位）、Arrays 的 Sort/AsList/CopyOf 家族、
+  Timer（除一处模型限制外与 java 对齐）。
+
+## 质量基线
+
+- release 全套：246 二进制 / 245 passed / 0 failed / 8 skipped / 3965 例零失败。
+- aubsan 抽查（各批新触及的二进制）：零报告。
+- 生成器：重建后的 cdlc 对 397 个 .cdl × component + 主构件 × 三模式共 403 次调用零崩溃。

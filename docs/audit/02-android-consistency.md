@@ -1,0 +1,31 @@
+# Android Libcore 语义一致性报告
+
+方法：对每个候选分歧，先在 Android 源码（/media/.../Android8_0/libcore/ojluni）确认 java 行为，
+桌面 JDK 17 探针取数值真值（javac/java 于 /home/xilong/hd8t/tmp/jprobe），COMO 侧以同形状判据差分。
+「COMO 与 Android 一致、与桌面 JDK 不同」的既有结论（URI 批等）继续有效。
+
+## 已验证一致（抽样列举）
+
+- Objects 全方法面（hash/equality/checks 的边界与数值）、StringJoiner（null 元素、Merge 剥离前缀、
+  ToString 幂等）、Observable（逆序通知/快照/clearChanged 时点）、Timer 的边界与节奏
+  （fixed-rate 从上一次起算、fixed-delay 从结束起算、Cancel 后不跑、Purge）。
+- regex 替换形状八行（$x/$结尾/\结尾/${x 四 IAE；\q、$12 组-数字边界、${name}、$0 文本）。
+- Formatter %h（B235）与 %s（B248）的传播语义；%b 不调 toString（真值确认后不改）。
+- Collections utility：Reverse 的 REVERSE_THRESHOLD 分支、Rotate 的环走法、Copy 的短源拒绝、
+  Disjoint 的小表优先、Shuffle 的 Fisher–Yates。
+
+## 已知且接受的语义分歧（记档，非缺陷）
+
+| 项 | java | COMO | 记录 |
+|---|---|---|---|
+| TieBreakOrder 定序 | System.identityHashCode | 用户哈希（自洽；运行时无身份哈希原语） | B249 判不修 |
+| 任务异常杀死 Timer | RuntimeException 杀死 TimerThread | TimerTask::Run 为 void、无通道 | 本系列记档 |
+| 静态工具的异常传播 | equals/hashCode/toString 抛则传播 | Boolean/String 返回无 ECode 通道（Objects/MatchesField/BinarySearch0(Object) 等） | B234 清单 + B247/B252 |
+| 数组越界异常名 | ArrayIndexOutOfBoundsException 是 IndexOutOfBoundsException 的子类 | 一律 IndexOutOfBoundsException 族 | B33 起既有记录 |
+
+## 已修正的迁移错误（详见缺陷清单）
+
+B241–B255 与更早 B226–B240 各行，其中「与 java 语义相反/缺检查」的：
+B242（toArray 拒答应传播）、B243（lastIndexOf 应从尾走）、B244/B245（元素级相等应传播）、
+B246/B248/B250（toString 拒答应穿出）、B251（垃圾长度不应写入）、B252（null 替换应 NPE）、
+B255（组号越界应 IOOBE、reset(null) 应 NPE）。

@@ -1,0 +1,26 @@
+# 缺陷清单及修复记录（本审计系列）
+
+每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
+release 全套 246 / 245 passed / 0 failed / 3965 例零失败。
+
+| 缺陷 | 位置 | 一句话 | 等级 | 状态 |
+|---|---|---|---|---|
+| B241 | cdlc CodeGenerator | deleted 构造器的类对象答成功却不造物 | 中 | 已修（生成器源头） |
+| B242 | ArrayList::AddAll ×2、Vector(Collection) | ToArray 回答被丢：拒答集合→空向量答成功 | 中 | 已修 |
+| B243 | AbstractList::IndexOf/LastIndexOf | 丢回答 + LastIndexOf 从头走（窗口恒 -1） | 中 | 已修 |
+| B244 | AbstractMap::Equals、Hashtable::Equals | 参数 map 的 GetSize/Get/ContainsKey 回答被丢 | 中 | 已修 |
+| B245 | ConcurrentHashMap::Equals | 同族：m->Get/GetEntrySet 回答被丢 | 中 | 已修 |
+| B246 | CString::ValueOf(Object) | 吞对象 ToString 拒答 | 低 | 已修 |
+| B247 | FieldPosition::Equals/ToString | 吞 attribute 拒答（MatchesField 无通道不改） | 低 | 已修 |
+| B248 | Formatter::PrintString | %s 吞参数 ToString 拒答（%b 查后不改） | 中 | 已修 |
+| B251 | AbstractStringBuilder ×4 | 垃圾长度把 builder 内容写坏 | 中 | 已修 |
+| B252 | Matcher::ReplaceAll/ReplaceFirst | null 替换被当空串、匹配被删 | 中 | 已修 |
+| B253 | Collections::Reverse | 走查拒答后 Set(垃圾) 写坏表 | 低 | 已修 |
+| B254 | Collections::ReplaceAll/StandsAt | 元素级相等吞拒答 | 低 | 已修 |
+| B255 | Matcher::Start/End(group)、Reset(null) | 组号越界读 + 异常族错 | 中 | 已修 |
+| B249 | TreeNode/TreeBin::TieBreakOrder | 与 java 定序语义分歧 | — | 判不修（定案） |
+| B240 | CMetaMethod::Invoke 静态方法 | 崩溃不可复现、降级为模型差异 | — | 判不修（复核） |
+
+判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
+无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor
+内部自持队列的 ToArray 丢回答（无 ECode 通道）。
