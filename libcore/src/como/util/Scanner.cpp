@@ -135,6 +135,11 @@ Boolean Scanner::HasNext()
 ECode Scanner::Next(
     /* [out] */ String& token)
 {
+    // A scanner that has been closed answers IllegalStateException for
+    // every question about what stands ahead (java's ensureOpen, B256).
+    if (mClosed) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
     token = String("");
     HoldToken();
     if (!mHasPending) {
@@ -150,6 +155,11 @@ ECode Scanner::Next(
 ECode Scanner::NextLine(
     /* [out] */ String& line)
 {
+    // A scanner that has been closed answers IllegalStateException for
+    // every question about what stands ahead (java's ensureOpen, B256).
+    if (mClosed) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
     line = String("");
     // What was read ahead belongs to the line being read: a token held back
     // stands before whatever is left of the line.
@@ -194,6 +204,11 @@ Boolean Scanner::HasNextInt()
 ECode Scanner::NextInt(
     /* [out] */ Integer& value)
 {
+    // A scanner that has been closed answers IllegalStateException for
+    // every question about what stands ahead (java's ensureOpen, B256).
+    if (mClosed) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
     value = 0;
     HoldToken();
     if (!mHasPending) {
@@ -224,6 +239,11 @@ Boolean Scanner::HasNextLong()
 ECode Scanner::NextLong(
     /* [out] */ Long& value)
 {
+    // A scanner that has been closed answers IllegalStateException for
+    // every question about what stands ahead (java's ensureOpen, B256).
+    if (mClosed) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
     value = 0;
     HoldToken();
     if (!mHasPending) {
@@ -251,6 +271,11 @@ Boolean Scanner::HasNextDouble()
 ECode Scanner::NextDouble(
     /* [out] */ Double& value)
 {
+    // A scanner that has been closed answers IllegalStateException for
+    // every question about what stands ahead (java's ensureOpen, B256).
+    if (mClosed) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
     value = 0;
     HoldToken();
     if (!mHasPending) {

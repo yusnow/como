@@ -4098,6 +4098,23 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - **Arrays::GetHashCode(Object[])** 的 `Object::GetHashCode` 吞码——
   Integer 返回无通道，归并进 B234 已记的模型限制清单。
 
+**2026-11-09（B256：已关闭的 Scanner 不拒——五问补 ISE，HasNext 族无通道记档）**：
+
+- Scanner（285 行、无任何测试）走查：java 的 `ensureOpen()` 对每一问
+  在关闭后抛 IllegalStateException；COMO 的 Next 族五问照常走读、答
+  NoSuchElement/静默。修法：五问（有 ECode 通道）补
+  `mClosed → como::core::E_ILLEGAL_STATE_EXCEPTION`；`HasNext*` 族答
+  Boolean 无通道、java 的 ISE 无法表达——偏离如实记档（HasNext 答
+  false），不藏。
+- **testScanner（新目录，5 例全绿）**：token 往返、数字问取数字留错
+  牌、nextLine 含走法挽留的 token 与前导空格（**JDK 探针 nextLine=
+  [ bb]**——著名坑，第一版期望 "bb" 是期望错非实现错）、\r\n 行尾、
+  closed 五问 ISE + HasNext false。测试源用本地 IReader 桩（纯 ASCII
+  逐字节），避开 client 模式的 cdlc 生成物依赖。
+- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
+  3970 例零失败**（实测；+5 即 testScanner）；aubsan testScanner 5/5
+  零报告。
+
 **2026-11-09（环境记档：压测脚本的重配置会把 ZeroMQ 从 comort 剥掉——既有坑的压测路径变体）**：
 
 - `runStressTest.sh` 的构建步骤以 `COMO_WITH_STRESS_TEST=enable` 重配置

@@ -61,5 +61,6 @@ add_subdirectory(uuid)
 add_subdirectory(boxeddatatypeutils)
 add_subdirectory(vector)
 add_subdirectory(timer)
+add_subdirectory(scanner)
 
 add_subdirectory(concurrent)
