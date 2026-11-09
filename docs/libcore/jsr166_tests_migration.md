@@ -4333,8 +4333,13 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   "Location is stack of thread T25"——soak 的 meetings 段单实例
   exchanger 供 pairs 线程反复交换，同一线程的连续迭代把 `Meeting`
   落在同一栈槽、chrono 局部与 AutoPtr 栈别名让 TSan 把上一迭代的写
-  记成前序访问；轮内全部访问受同一 mutex 保护、未发现真竞争路径。
-  如需最终闭环：给 soak 的 meetings 段做逐迭代 join 的对照实验。
+  记成前序访问；轮内全部访问受同一 mutex 保护、未发现真竞争路径。**进一步的证据**：
+  报告里「前序写」的属性行是 chrono::duration 构造——GCC 的栈着色让
+  `brought`（73 行）与 `deadline`（92 行）在同一帧里共享栈槽，TSan 的
+  影子单元被更晚的 chrono 写覆盖后属性行错位；且两侧同处一锁
+  （读侧标注 mutexes: write M3822）而写侧未标注，是影子纪元与锁弧
+  错配的形状，不是两个未保护访问的形状。如需最终闭环：给 soak 的
+  meetings 段做逐迭代 join 的对照实验。
 - **纪律记档**：TSan 树跑长压须带 `detect_deadlocks=0`；TSan 报告的
   「析构期家族」与「栈槽别名」两类伪影在判读时先于真竞争考虑。
 
