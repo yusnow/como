@@ -4296,6 +4296,19 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（走查记档：ArrayBlockingQueue 的 RemainingCapacity/Offer(timed) 与 TimeUnit::Convert 溢出，全净）**：
+
+- **ArrayBlockingQueue**（共享 BlockingQueue 基实现）：
+  `RemainingCapacity` 是锁内的 `mCapacity - size`（java 的
+  `capacity - count` ✓）；timed `Offer` 的 null 双查、`ToNanos`、
+  非正时间「问一次不等待」✓——与 java 逐条一致，未改。
+- **TimeUnit::Convert/Scale**：溢出**饱和**（MAX_LONG/MIN_LONG 截断）
+  ——与 Android8 的 TimeUnit.java 逐行同构（源码 195–203 行的
+  `if (d > +over) return Long.MAX_VALUE` 同法，桌面 JDK17 同语义）；
+  既有表驱动测试已盖到边界（`ACountThatWouldNotFitStopsAtTheEndsOf
+  ALong` + 1578–1598 行的 MAX/MIN 行，含 MIN 饱和的不对称行），未改。
+- 至此本批三项候选（用户点名）全部核净。
+
 **2026-11-09（走查记档：SynchronousQueue 剩余面与 LinkedTransferQueue 全净）**：
 
 - SynchronousQueue 剩余方法面（DrainTo×2/Peek/GetSize/
