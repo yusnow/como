@@ -4264,6 +4264,18 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   B254 那轮套件另有 testBugHuntRPC 三例 dbus 环境性红、清残留单跑
   11/11 全绿。）
 
+**2026-11-09（B59 账面遗留闭合：aubsan 树的 soak 长跑零报告）**：
+
+- B59 的晚更正里挂着「aubsan soak 长跑无有效结果」的账面遗留；本轮
+  补上：aubsan 树重编 comoConcurrentSoak 后跑 2 种子（20261018/555001）
+  ×300s——**全部 rc=0、零 AddressSanitizer 报告、`lost from maps 0`**。
+  修复前同一工具在 aubsan 下约十分钟（35 秒最短）即现
+  heap-use-after-free；现 600 秒双种子零报告，ASan 证据与 release 树
+  的 5×300s 基线（本系列审计记档）互补成对。
+- 同批顺带走查 CopyOnWriteArrayList：迭代器快照语义与 java 一致
+  （COW 迭代器永不 CME、Remove 答 UOE；ListIterator 的 set/add 是
+  COMO IIterator 接口面的模型缺口，非缺陷记档）。
+
 **2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
 
 - B234 收口时的遗留项闭账。java 在类名相同时用
