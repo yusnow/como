@@ -4296,6 +4296,25 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（B259：DelayQueue 的 deadline 不是队列内容的最后裁决，已修）**：
+
+- B191/B257 的同族第三处：`DelayQueue::TakeOut` 在 `WaitASlice` 返回
+  true（deadline 到）后直接答「没取到」，不回环复查堆顶。java 的
+  `poll(timeout)` 循环序是 `peek → getDelay → nanos`——**可用性先于
+  deadline 终答**：恰在 deadline 同刻到期的项，java 交出、COMO 留在
+  队里。修法：改 `continue`——循环顶复查堆（到期即取）、559 行的
+  deadline 检查兜底，终止性保住。
+- **判据**：testDelayQueue 19→20（60 轮对账的不变式锁：taker 满额
+  超时 ⇒ 队列不留已到期项）。**改前对照如实记档：60 轮未命中窗口**
+  ——碰撞在 μs 级（Put 与 Start 的先后把 dueAt 推到一侧恒定），判据
+  为不变式锁；修复的证明是**循环序与 java（ojluni 的 peek→delay→
+  nanos）对齐**。
+- 同批顺走查 `PriorityBlockingQueue::TakeOut`：超时路径安全——loop
+  条件 `mHeap.empty()` 即「重查」，取到的门在 deadline 终答之前，
+  与 java 一致，无需改。
+- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
+  3972 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-09（TSan 伪影的根因闭环：setarch -R 的必要性与代价，实验定案）**：
 
 - **因果链完整**：(1) 本内核上 TSan 不开

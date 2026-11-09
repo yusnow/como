@@ -1916,3 +1916,75 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * B259: the deadline is not the last word on what stands in the queue. The
+ * taker waits out its whole deadline and the thing in the queue comes due at
+ * that very instant; java's poll asks what stands in the queue before it
+ * gives the deadline the last word, and hands the thing over. What this one
+ * answered was "nothing came due" while an overdue thing was left standing
+ * in the queue behind it.
+ */
+TEST(CDelayQueueTest, WhatCameDueAtTheDeadlineItselfIsNotLeftBehind)
+{
+    const Integer ROUNDS = 60;
+    Integer taken = 0;
+    Integer answeredNull = 0;
+
+    for (Integer round = 0; round < ROUNDS; round++) {
+        static IBlockingQueue* sQueue = nullptr;
+        static ECode sAnswer = NOERROR;
+        static AutoPtr<IInterface> sGot;
+
+        AutoPtr<IBlockingQueue> queue = NewQueue();
+        ASSERT_TRUE(nullptr != queue.Get());
+        sQueue = queue;
+        sAnswer = -1;
+        sGot = nullptr;
+
+        class Taker
+            : public Thread
+        {
+        public:
+            ECode Run() override
+            {
+                sAnswer = sQueue->Poll(200, NewMilliseconds(), sGot);
+                return NOERROR;
+            }
+        };
+
+        AutoPtr<Taker> taker = new Taker();
+        taker->Constructor();
+        ASSERT_EQ(NOERROR, taker->Start());
+
+        // The thing comes due at the very instant the taker's deadline falls:
+        // both clocks read the same two hundred milliseconds.
+        ASSERT_EQ(NOERROR, queue->Put(ComingDueIn("edge", 200)));
+
+        ASSERT_EQ(NOERROR, taker->Join(10000));
+
+        if (NOERROR == sAnswer && nullptr != sGot.Get()) {
+            taken++;
+            continue;
+        }
+
+        // The taker gave up: the queue must not be holding a thing that has
+        // already come due - whatever stands there now was not due when the
+        // taker's deadline fell.
+        answeredNull++;
+        AutoPtr<IInterface> head;
+        ASSERT_EQ(NOERROR, queue->Poll(0, NewMilliseconds(), head));
+        if (nullptr != head.Get()) {
+            AutoPtr<IDelayed> due = IDelayed::Probe(head);
+            ASSERT_TRUE(nullptr != due.Get());
+            Long delay = 1;
+            ASSERT_EQ(NOERROR, due->GetDelay(NewUnit(ITimeUnit::NANOSECONDS),
+                    delay));
+            EXPECT_LE(delay, 0)
+                    << "round " << round << ": the taker gave up and left a"
+                    << " thing that had already come due standing in the queue";
+        }
+    }
+
+    EXPECT_GT(taken + answeredNull, 0);
+}

@@ -560,8 +560,16 @@ ECode DelayQueue::TakeOut(
             return NOERROR;
         }
         if (WaitASlice(guard, timed, deadline, due, dueAt)) {
-            // The time ran out, and nothing had come due in it.
-            return NOERROR;
+            /**
+             * The time ran out - but whether anything has come due in the
+             * meantime is asked first, the way java asks it: java's poll
+             * checks what stands in the queue before it gives the deadline
+             * the last word, and a thing that came due at the very instant
+             * the deadline fell is handed over rather than left behind
+             * (B259). The head of the loop answers the question; the check
+             * below ends the wait if nothing came due.
+             */
+            continue;
         }
     }
 }
