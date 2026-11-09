@@ -19,3 +19,4 @@ set(LIBCORE_COMO_SECURITY_OBJ_DIR ${LIBCORE_COMO_OBJ_DIR}/security)
 
 add_subdirectory(cca)
 add_subdirectory(securerandom)
+add_subdirectory(permissions)

@@ -16,6 +16,8 @@
 
 #include "como/security/BasicPermission.h"
 
+#include <comosp.h>
+
 namespace como {
 namespace security {
 
@@ -23,7 +25,52 @@ ECode BasicPermission::Implies(
     /* [in] */ IPermission* permission,
     /* [out] */ Boolean& result)
 {
-    result = true;
+    /**
+     * The name of this one is what decides, the way java's
+     * BasicPermission.implies does (B261 - this one answered true for
+     * everything): the other must be of the very same kind, and its name
+     * must be this one's name, or stand under it - "a.*" covers every name
+     * that starts "a.", and "*" covers everything.
+     */
+    result = false;
+    if (nullptr == permission) {
+        return NOERROR;
+    }
+
+    String myKind = Object::GetCoclassName((IObject*)this);
+    String thatKind = Object::GetCoclassName(permission);
+    if (myKind.IsEmpty() || myKind != thatKind) {
+        return NOERROR;
+    }
+
+    AutoPtr<IPermission> asPermission;
+    String myName;
+    FAIL_RETURN(GetName(myName));
+    String thatName;
+    FAIL_RETURN(permission->GetName(thatName));
+    if (thatName.Equals(myName)) {
+        result = true;
+        return NOERROR;
+    }
+
+    /**
+     * The wildcard that covers everything is asked before anything about
+     * the dots: java answers "*" implying a name without a dot in it the
+     * same way (JDK probe: "*" implies "anything" and implies ".").
+     */
+    if (myName.Equals("*")) {
+        result = true;
+        return NOERROR;
+    }
+    Integer at = thatName.LastIndexOf('.');
+    if (at < 0) {
+        return NOERROR;
+    }
+    if (myName.EndsWith(".*")
+            && thatName.StartsWith(myName.Substring(0, myName.GetLength() - 1))) {
+        result = true;
+        return NOERROR;
+    }
     return NOERROR;
 }
 

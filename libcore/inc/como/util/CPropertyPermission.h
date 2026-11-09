@@ -37,7 +37,14 @@ public:
 inline ECode CPropertyPermission::Constructor(
     /* [in] */ const String& name,
     /* [in] */ const String& actioins) {
-    return BasicPermission::Constructor(String(""), String(""));
+    /**
+     * The name is what the permission is, and it is handed down the way
+     * java's PropertyPermission hands it to BasicPermission - this one
+     * used to throw both away and construct with empty strings, which is
+     * what left every property permission nameless and its implies
+     * answering true for everything (B261).
+     */
+    return BasicPermission::Constructor(name, actioins);
 }
 
 }  // namespace util

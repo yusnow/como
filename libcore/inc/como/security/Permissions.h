@@ -20,6 +20,9 @@
 #include "como/security/PermissionCollection.h"
 #include "como.io.ISerializable.h"
 #include "como.util.IEnumeration.h"
+#include "como.security.IPermission.h"
+
+#include <vector>
 
 using como::io::ISerializable;
 using como::util::IEnumeration;
@@ -43,6 +46,12 @@ public:
 
     ECode GetElements(
         /* [out] */ AutoPtr<IEnumeration>& elements) override;
+
+private:
+    // What was added, held whole: java's Permissions groups them by their
+    // kind and answers implies by asking every group; the group here is one,
+    // and what one of them says goes for the whole (B261).
+    std::vector<AutoPtr<IPermission>> mHeld;
 };
 
 }  // namespace security

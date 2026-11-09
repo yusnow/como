@@ -23,13 +23,19 @@ COMO_INTERFACE_IMPL_1(PermissionCollection, SyncObject, IPermissionCollection);
 
 ECode PermissionCollection::SetReadOnly()
 {
+    // java's setReadOnly marks the collection so that what is added from now
+    // on is refused (B261).
+    mReadOnly = true;
     return NOERROR;
 }
 
 ECode PermissionCollection::IsReadOnly(
     /* [out] */ Boolean& readonly)
 {
-    readonly = true;
+    // java's isReadOnly answers false until setReadOnly is called (B261 -
+    // this one answered true always, which made every collection look
+    // read-only and nothing look like what it was).
+    readonly = mReadOnly;
     return NOERROR;
 }
 

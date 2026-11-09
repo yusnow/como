@@ -36,6 +36,12 @@ public:
 
     ECode IsReadOnly(
         /* [out] */ Boolean& readonly) override;
+
+protected:
+    // Whether what is added from now on is refused, the way java's
+    // PermissionCollection keeps it: false until setReadOnly is called
+    // (B261 - this one answered true always).
+    Boolean mReadOnly = false;
 };
 
 }  // namespace security

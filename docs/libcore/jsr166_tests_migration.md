@@ -4296,6 +4296,28 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（B261：security 的 Permission 族是占位实现全家，四层已修）**：
+
+- security 包侦察：Permission 族（217 行）无任何测试目录，走查即命中
+  任务书 2.10 的正中形状——(1) coclass 构造器**显式丢参**（
+  `BasicPermission::Constructor(String(""), String(""))`），每个
+  property permission 无名；(2) `Implies` 恒 true；(3) `IsReadOnly`
+  恒 true、`SetReadOnly` 不置位；(4) `Permissions` 不存东西。族内
+  无运行时调用方（潜伏占位），但全是公开 API。
+- **四层全修**：coclass 构造透传、真只读标志（默认 false）、真存储
+  +OR implies+快照枚举（只读拒 Add 答 UOE——java SecurityException
+  族的同族码）、`BasicPermission::Implies` 通配。
+- **判据**：testPermissions（新目录，client 模式生成——与 cca/
+  properties 同一安排；4 例）：只读默认值与置位、集合存储/OR/
+  枚举、只读拒 Add、**11 行通配差分表**（JDK 探针逐行，含跨类
+  kindcheck 与 `*` 盖无点名字）。改前对照：全红，构造丢参与恒 true
+  的实证链由 DIAG 逐层钉死（CreateObject 入参完好 → coclass 构造
+  丢参）。
+- **JDK 探针纠正一处分支序**：`*` implies 无点名字（"anything"/"."）
+  = true——`*` 分支必在 lastIndexOf 之前；第一版按错序写、探针纠正。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped /
+  3977 例零失败**（实测；+4 即 testPermissions 的四例）。
+
 **2026-11-09（B260：TimeUnit::Sleep 的毫秒以下余数经饱和转换算出垃圾，已修）**：
 
 - 用户点名走查的 TimeUnit 深测项：`Sleep` 的

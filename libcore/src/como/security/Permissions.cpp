@@ -16,6 +16,11 @@
 
 #include "como/security/Permissions.h"
 
+#include <como/util/ElementEquals.h>
+#include "como.security.IPermission.h"
+
+#include <utility>
+
 using como::io::IID_ISerializable;
 
 namespace como {
@@ -26,6 +31,17 @@ COMO_INTERFACE_IMPL_1(Permissions, PermissionCollection, ISerializable);
 ECode Permissions::Add(
     /* [in] */ IPermission* permission)
 {
+    if (nullptr == permission) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+    if (mReadOnly) {
+        // java's add refuses a read-only collection with a SecurityException;
+        // the family this tree answers with for "not permitted here" is the
+        // unsupported one (B261).
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    mHeld.push_back(permission);
     return NOERROR;
 }
 
@@ -33,14 +49,92 @@ ECode Permissions::Implies(
     /* [in] */ IPermission* permission,
     /* [out] */ Boolean& result)
 {
-    result = true;
+    // java's implies asks every permission it holds and is satisfied by the
+    // first one that says so (B261 - this one answered true for everything).
+    result = false;
+    for (AutoPtr<IPermission>& one : mHeld) {
+        Boolean each = false;
+        FAIL_RETURN(one->Implies(permission, each));
+        if (each) {
+            result = true;
+            break;
+        }
+    }
     return NOERROR;
 }
 
 ECode Permissions::GetElements(
     /* [out] */ AutoPtr<IEnumeration>& elements)
 {
-    elements = nullptr;
+    class _Enumeration
+        : public SyncObject
+        , public IEnumeration
+    {
+    public:
+        _Enumeration(std::vector<AutoPtr<IPermission>>&& held)
+            : mHeld(std::move(held))
+        {}
+
+        Integer AddRef(
+            /* [in] */ HANDLE id) override
+        {
+            return Object::AddRef(id);
+        }
+
+        Integer Release(
+            /* [in] */ HANDLE id) override
+        {
+            return Object::Release(id);
+        }
+
+        IInterface* Probe(
+            /* [in] */ const InterfaceID& iid) override
+        {
+            if (iid == IID_IInterface) {
+                return (IInterface*)(IEnumeration*)this;
+            }
+            else if (iid == como::util::IID_IEnumeration) {
+                return (IEnumeration*)this;
+            }
+            return SyncObject::Probe(iid);
+        }
+
+        ECode GetInterfaceID(
+            /* [in] */ IInterface* object,
+            /* [out] */ InterfaceID& iid) override
+        {
+            if (object == (IInterface*)(IEnumeration*)this) {
+                iid = como::util::IID_IEnumeration;
+                return NOERROR;
+            }
+            return SyncObject::GetInterfaceID(object, iid);
+        }
+
+        ECode HasMoreElements(
+            /* [out] */ Boolean& result) override
+        {
+            result = (mAt < (Integer)mHeld.size());
+            return NOERROR;
+        }
+
+        ECode NextElement(
+            /* [out] */ AutoPtr<IInterface>& object) override
+        {
+            if (mAt >= (Integer)mHeld.size()) {
+                return como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
+            }
+            object = mHeld[mAt++];
+            return NOERROR;
+        }
+
+    private:
+        std::vector<AutoPtr<IPermission>> mHeld;
+        Integer mAt = 0;
+    };
+
+    // What is walked is what stood at the moment of the asking, the way
+    // java hands back an enumeration of what it held.
+    elements = new _Enumeration(std::move(mHeld));
     return NOERROR;
 }
 
