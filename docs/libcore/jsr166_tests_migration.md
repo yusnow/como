@@ -4296,6 +4296,24 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（BlockingQueue 的 double-lock 定案：纯 libstdc++ 最小复现，工具伪影归档）**：
+
+- TSan soak 报告族里 696 条 double lock 全部落在
+  `BlockingQueue::WaitASlice → condition_variable_any::wait_until`
+  的**内部 _M_mutex**（`timed_mutex` + `cv_any` 组合）。判定实验：
+  **纯 libstdc++ 最小复现**（`cvany_repro.cpp`：一个 timed_mutex + 一个
+  cv_any + 两线程 timed wait/notify，COMO 零涉入）在 TSan 下复现
+  **同形报告**——`notify_all()` 内部锁 `_M_mutex` 被记 double lock、
+  Location 同为 cv_any 内部 56B `_Sp_counted_ptr_inplace<mutex>` 块
+  （/home/xilong/hd8t/tmp/cvany_repro.cpp）。
+- 结论：**libstdc++ 的 condition_variable_any 与 TSan 拦截器的已知
+  互作伪影**（GCC 已知问题家族），非 COMO 的递归锁。BlockingQueue
+  的 double-lock 归档；随之连锁的 deque 竞争报告（同一把锁的纪元
+  被污染后全线误报）同批归档。
+- 至此 TSan soak 报告族的三大类全部定性：析构期建模伪影（RefBase
+  relaxed 原子 + delete）、栈槽别名伪影（Exchanger 433 处）、
+  cv_any 库互作伪影（BlockingQueue 696 条）——**真竞争零条**。
+
 **2026-11-09（TSan soak 定性：死锁检测器锁栈溢出致 24s 早死，关后跑满 300s 逻辑全零）**：
 
 - 首跑 24 秒即死：`FATAL: ThreadSanitizer CHECK failed
