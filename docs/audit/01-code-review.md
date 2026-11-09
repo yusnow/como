@@ -20,7 +20,14 @@
 
 - 修复合入：B241（cdlc 生成器）、B242–B244（吞码族）、B245（CHM equals）、B246（valueOf）、
   B247（FieldPosition）、B248（%s）、B251（StringBuilder 垃圾长度写坏内容）、B252（replaceAll null）、
-  B253（Reverse 写垃圾）、B254（replaceAll/indexOfSubList 元素级相等）、B255（Matcher 组号越界 + Reset(null)）。
+  B253（Reverse 写垃圾）、B254（replaceAll/indexOfSubList 元素级相等）、B255（Matcher 组号越界 + Reset(null)）、
+  B256（已关闭 Scanner 的 Next 族 ISE）、B257（Exchanger「半场会面」）、B259（DelayQueue 的 deadline 裁决序）；
+  防御性两处（ThreadPoolExecutor::SetCorePoolSize、probe 空与丢回答）。
+- 走查净（未改）：Objects（JDK 全量差分对齐）、StringJoiner、Observable、RandomAccessFile、
+  io 打开路径、Collections 全部 utility 与包装类、Arrays 的 Sort/AsList/CopyOf 族、
+  String、ConcurrentSkipListMap/Set、CopyOnWriteArrayList/Set、SynchronousQueue 全面、
+  LinkedTransferQueue 全面、LinkedBlockingDeque 的 DrainTo、ThreadPoolExecutor 状态机、
+  NIO 视图缩放（COMO Char 为 char32_t 的平台差异）。
 - 判不修/模型限制（均记档）：B240（静态 Invoke，复核后维持不修）、B249（TieBreakOrder 语义分歧）、
   Objects/FieldPosition::MatchesField/Arrays::BinarySearch0 等「返回值无 ECode 通道」一族
   （B234 已记的模型限制清单 + B247/B252 记档）。

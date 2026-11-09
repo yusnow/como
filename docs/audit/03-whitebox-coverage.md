@@ -13,7 +13,10 @@
 | Collections | testCollections | 103→105 | 拒答走法 19 元素 Reverse 不写、拒答元素 ReplaceAll/IndexOfSubList 传播 |
 | Writer | （B250 前批）| testPrintWriter 20→21 | print/println 拒答传播且一字不写 |
 | Timer | testTimer（新目录） | 0→9 | 合同全覆盖（见编年） |
+| Scanner | testScanner（新目录） | 0→5 | token 往返、数字问、nextLine 前导空格（JDK 探针）、closed 五问 ISE |
 | 全构件反射 | testClass（B241 系列） | +2 | 全构件构造门扫描 + deleted 构造器拒答 |
+| Exchanger | testExchanger | 10→11 | deadline 竞速的双向线性化对账（改前 3 跑 1 红） |
+| DelayQueue | testDelayQueue | 19→20 | deadline 同刻到期的不变式锁 |
 
 ## 差分测试方法
 
@@ -24,6 +27,6 @@
 
 ## 覆盖缺口（诚实记录）
 
-- Timer 此前整体无测试（本系列补 9 例；fixed-rate 的节奏精度只做了宽松区间断言）。
+- Timer 的节奏精度只做了宽松区间断言；fixed-rate 的多任务竞争未深测。
 - NativeDecimalFormat/ICU 深处、Scanner、BigInteger（native 依赖）未做差分。
 - Collections 包装类族有 103 例既有覆盖 + 35 处 UOE 白盒核验，未逐一差分。
