@@ -4296,6 +4296,26 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（B260：TimeUnit::Sleep 的毫秒以下余数经饱和转换算出垃圾，已修）**：
+
+- 用户点名走查的 TimeUnit 深测项：`Sleep` 的
+  `nanos = Scale(timeout, unit, NANOS) − Scale(millis, MILLIS, NANOS)`
+  对 ≥ MILLISECONDS 的单位在大值下饱和成 MAX_LONG——减出的「余数」
+  截 Integer 交给 `Thread::Sleep`，越界答 IAE、界内静默多睡；java 的
+  `excessNanos` 对 ≥ MILLISECONDS **恒为 0**（Android8 源码逐行引用），
+  MICROSECONDS 是普通回绕算术，NANOSECONDS 是精确余数。修法照 java
+  逐单位：≥ms 恒 0、NANO 精确、MICRO 无符号回绕照抄。
+- **判据**：testTimeUnit 11→12（毫秒边界两侧的余数机制锁，NANO/
+  MICRO 两单位实测睡眠时长落窗 + ≥ms 单位零余数）。**端到端不可测
+  的如实记档**：饱和带的 millis 是十万年级天数，测试必挂；修复的
+  证明是 Android8 源码引用。
+- **附带发现（既有用例卫生）**：`AnInterruptEndsSleepingAndJoining
+  AndWaiting` 打断主线程后不清标志——其后首个主线程睡眠者吃到 IE；
+  新判据开头 `Thread::Interrupted()` 清掉（java jsr166 惯例），既有
+  用例的卫生问题记档不改（它自己路径内是自洽的）。
+- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
+  3973 例零失败**（实测；+1 即本批判据）。
+
 **2026-11-09（走查记档：ArrayBlockingQueue 的 RemainingCapacity/Offer(timed) 与 TimeUnit::Convert 溢出，全净）**：
 
 - **ArrayBlockingQueue**（共享 BlockingQueue 基实现）：

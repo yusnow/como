@@ -210,9 +210,28 @@ ECode TimeUnit::Sleep(
     }
 
     Long millis = Scale(timeout, mUnit, ITimeUnit::MILLISECONDS);
-    Long nanos = Scale(timeout, mUnit, ITimeUnit::NANOSECONDS)
-            - Scale(millis, ITimeUnit::MILLISECONDS, ITimeUnit::NANOSECONDS);
-    return Thread::Sleep(millis, (Integer)nanos);
+    /**
+     * What stands below the last whole millisecond, the way java's
+     * excessNanos answers it for every way of counting (B260): nothing at
+     * all for a way of counting that is a millisecond or bigger - the
+     * whole-of-it conversion to nanoseconds saturates for the very values
+     * this one sees, and what the difference would then hand over is nobody's
+     * number to sleep by; the whole difference for nanoseconds; and for
+     * microseconds the plain arithmetic, which wraps the way java lets it
+     * wrap, and the truncation of that is what java hands Thread.sleep.
+     */
+    Integer nanos = 0;
+    if (mUnit == ITimeUnit::NANOSECONDS) {
+        nanos = (Integer)(timeout - millis * 1000000);
+    }
+    else if (mUnit == ITimeUnit::MICROSECONDS) {
+        unsigned long long total =
+                (unsigned long long)timeout * 1000ULL;
+        unsigned long long slept =
+                (unsigned long long)millis * 1000000ULL;
+        nanos = (Integer)(Long)(total - slept);
+    }
+    return Thread::Sleep(millis, nanos);
 }
 
 ECode TimeUnit::TimedWait(

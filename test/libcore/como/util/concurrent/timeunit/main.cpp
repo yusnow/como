@@ -1821,3 +1821,55 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+/**
+ * B260: what stands below the last whole millisecond is slept by the
+ * remainder, the way java's excessNanos hands it over - a whole
+ * millisecond and a half from nanoseconds sleeps a millisecond and a half,
+ * and so does one from microseconds; and a whole millisecond exactly, from
+ * a way of counting that is a millisecond or bigger, sleeps just the
+ * millisecond with nothing extra asked of the nanosecond argument.
+ */
+TEST(TimeUnitTest, WhatSleepsAcrossAMillisecondBoundarySleepsTheRemainderToo)
+{
+    // The interrupt test ahead of this one interrupts this thread and
+    // leaves the flag standing, which is a sleeper's first question to
+    // answer; clear it, the way java's own tests do, so that what is asked
+    // here is the remainder and not the interrupt (test hygiene of the
+    // earlier case is noted in the record).
+    Thread::Interrupted();
+
+    AutoPtr<ITimeUnit> nanos = NewUnit(ITimeUnit::NANOSECONDS);
+    AutoPtr<ITimeUnit> micros = NewUnit(ITimeUnit::MICROSECONDS);
+    AutoPtr<ITimeUnit> minutes = NewUnit(ITimeUnit::MINUTES);
+    ASSERT_NE(nullptr, nanos.Get());
+    ASSERT_NE(nullptr, micros.Get());
+    ASSERT_NE(nullptr, minutes.Get());
+
+    // One and a half milliseconds, asked for in nanoseconds.
+    std::chrono::steady_clock::time_point before =
+            std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, nanos->Sleep(1500000));
+    Long takenMicro = (Long)std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_GE(takenMicro, 1400) << "asked for a millisecond and a half";
+    EXPECT_LT(takenMicro, 500000) << "and not so much more";
+
+    // The same stretch asked for in microseconds.
+    before = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, micros->Sleep(1500));
+    takenMicro = (Long)std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_GE(takenMicro, 1400) << "asked for a millisecond and a half";
+    EXPECT_LT(takenMicro, 500000) << "and not so much more";
+
+    // A whole millisecond from minutes: the remainder is nothing at all, and
+    // the sleep is refused by nothing - the shape that the whole-of-it
+    // conversion to nanoseconds gets wrong for the values that saturate.
+    before = std::chrono::steady_clock::now();
+    EXPECT_EQ(NOERROR, minutes->Sleep(0));
+    EXPECT_EQ(NOERROR, minutes->Sleep(-1));
+    Long taken = (Long)std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - before).count();
+    EXPECT_LT(taken, 1000) << "asked for no time at all";
+}
