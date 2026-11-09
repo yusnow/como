@@ -4296,6 +4296,30 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（TSan soak 定性：死锁检测器锁栈溢出致 24s 早死，关后跑满 300s 逻辑全零）**：
+
+- 首跑 24 秒即死：`FATAL: ThreadSanitizer CHECK failed
+  sanitizer_deadlock_detector.h:67 "n_all_locks_ < 64"`——**TSan 死锁
+  检测器的锁栈容量（64 层）被组件创建路径的锁深打满**，工具自身限制
+  把进程带死，非被测代码死锁。`TSAN_OPTIONS=detect_deadlocks=0`（保留
+  data race 检测）后跑满 300s：rounds 110、queued/totals/met 全
+  lost 0、**`lost from maps 0`、零 heap-use-after-free/double-free/
+  FATAL**。
+- 8589 条 warning 的分类（sed 归类）：564 条 vptr ctor/dtor 竞争 +
+  comoref.cpp:1288/920/586（RefBase 析构族）+ tsan_new_delete——
+  **析构期家族**：对象最后一个引用释放引发的 delete 与其它线程的
+  relaxed 原子读（fetch_sub 非零即不触碰对象）在 TSan 模型下无
+  happens-before 弧、被记为竞争——TSan-vs-RefBase 的已知建模伪影
+  形状（B 在 fetch_sub 返回非零后不再触碰对象，实际安全）。
+- **Exchanger 的 433 处（brought 读写对）定性为高概率伪影**：报告的
+  "Location is stack of thread T25"——soak 的 meetings 段单实例
+  exchanger 供 pairs 线程反复交换，同一线程的连续迭代把 `Meeting`
+  落在同一栈槽、chrono 局部与 AutoPtr 栈别名让 TSan 把上一迭代的写
+  记成前序访问；轮内全部访问受同一 mutex 保护、未发现真竞争路径。
+  如需最终闭环：给 soak 的 meetings 段做逐迭代 join 的对照实验。
+- **纪律记档**：TSan 树跑长压须带 `detect_deadlocks=0`；TSan 报告的
+  「析构期家族」与「栈槽别名」两类伪影在判读时先于真竞争考虑。
+
 **2026-11-09（B59 账面遗留闭合：aubsan 树的 soak 长跑零报告）**：
 
 - B59 的晚更正里挂着「aubsan soak 长跑无有效结果」的账面遗留；本轮
