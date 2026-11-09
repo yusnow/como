@@ -4106,8 +4106,12 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   答，压测报 "[ERROR] servicemanager is not answering"。这是
   38169969 那条坑（裸 cmake 剥 ZeroMQ）经压测脚本路径的又一次命中。
 - **恢复与验证**：带两开关重配置重编 comort（Czmq 符号回到 20 个），
-  套件 `-f rpc` 段 6 二进制 48 例零失败——ZMQ 面恢复。压测的 30 分钟
-  轮在恢复后可重试。
+  套件 `-f rpc` 段 6 二进制 48 例零失败——ZMQ 面恢复。
+- **根治**：脚本守卫原先靠 `make help` 找子目录目标（实测 grep=0、
+  永不命中）——改读 `comort.dir/build.make` 里的 ZeroMQ 痕迹；修复后
+  在**无开关环境**下重跑 30 分钟压测一次通过：Result PASS、客户端/
+  service/servicemanager 的 RSS 平坦（34→37MB）、threads 6→6、
+  fds/sockets 回到原值、零崩溃零错误。压测路径的 ZMQ 保持自此闭合。
 - **纪律固化**：任何会触发 cmake 重配置的操作（压测脚本、手工 cmake .）
   之前，先确认两个开关都在环境里；事后用
   `nm -D comort.so | grep -c Czmq` 核验。

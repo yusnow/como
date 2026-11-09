@@ -295,8 +295,15 @@ echo "  results         ${RESULTS_DIR}"
 # start. Whatever was switched on before is switched on again.
 if [ "${DO_BUILD}" -eq 1 ]; then
     if ! make help 2>/dev/null | grep -qw stressTest; then
+        # Whether the build that is being configured again had the ZeroMQ
+        # sources in it is read out of the trace the last configure left in
+        # comort's build.make - "make help" does not list the subdirectory
+        # targets this used to look for, so the question was never answered
+        # and a configure without the switch silently took the ZeroMQ sources
+        # out of comort, which is what left a servicemanager that could not
+        # answer (2026-11-09).
         if [ -z "${RPC_OVER_ZeroMQ_SUPPORT_Enable:-}" ] &&
-           make help 2>/dev/null | grep -qw testRPCZmqSrvSpeed; then
+           grep -q "ZeroMQ" "${OUT_PATH}/como/runtime/CMakeFiles/comort.dir/build.make" 2>/dev/null; then
             export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable
         fi
         if [ -z "${RedundantComputing_SUPPORT_Enable:-}" ] &&
