@@ -4264,6 +4264,37 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   B254 那轮套件另有 testBugHuntRPC 三例 dbus 环境性红、清残留单跑
   11/11 全绿。）
 
+**2026-11-09（B257：Exchanger 的 deadline 分支不查已被会面，已修；TSan soak 首跑的定性记档）**：
+
+- **B257（真缺陷，自己人不一致第三处）**：`Exchanger::Meet` 的 deadline
+  分支在 `wait_until` 返回超时、拿回锁后**不查 `mine.taken`** 直接答
+  超时——若对方恰在等锁间隙完成了会面（写 `taken`/`leftForThem`、
+  清 `mWaiting`、答成功），就出现「半场会面」：giver 拿着 taker 的
+  东西答成功、taker 却答超时把对方丢下。同族的
+  `SynchronousQueue::Meet`（B191）与 `LinkedTransferQueue::TakeOut`
+  早已在超时分支先查 `mine.mMet`——Exchanger 漏了。修法：deadline
+  分支先查 `mine.taken`，已被会面则 break 去答值（与 B191 同一写法）。
+  中断分支经循环条件先行复查 taken，无需改。
+- **判据**：testExchanger 10→11（`ADeadlineThatLostTheRaceWithAMeeting`
+  WasStillAMeeting`：100 轮对账，taker 满额超时、giver 在 deadline
+  附近到来——**双向线性化合同**：giver 答成功 ⇒ taker 答值且对得上
+  号；taker 答超时 ⇒ giver 也答超时）。**改前对照有效**：回退重编
+  3 跑 1 红（B191 的判据当时抓不住、这个能），修复态 5 跑全绿。
+- **判据自身的 B258 教训再现**：Taker 桩存裸 `ITimeUnit*`，主线程的
+  临时 AutoPtr 已释放——**aubsan 当场 heap-use-after-free**（Taker
+  线程读已析构对象）；判据线程所持引用必须自己保活（AutoPtr 成员），
+  修后 aubsan 11/11 零报告。
+- **TSan soak 首跑（rc=66，如实记档不下结论）**：300s 一轮的逻辑
+  判据全零（met 5808 lost 0、queued/totals lost 0），但 TSan 报告
+  1581 条 data race——主体是既有族：BlockingQueue 的
+  `timed_mutex`+`condition_variable_any` 的 double-lock（libstdc++
+  cv_any 互作，随后的 deque 竞争疑为其连锁）、RefBase 析构期
+  dtor/delete/vptr 族、thread-birth singleton 族；**另有 Exchanger
+  出现 108 次（`brought` 的 AutoPtr 读写对）未定性**——Exchanger 用
+  的是 plain mutex + condition_variable，理论上 mutex 弧应成立，待
+  下一批专项定性（真竞争还是 TSan 纪元破坏的连锁）。
+- 回归：release 全套见下（实测回填）。
+
 **2026-11-09（B59 账面遗留闭合：aubsan 树的 soak 长跑零报告）**：
 
 - B59 的晚更正里挂着「aubsan soak 长跑无有效结果」的账面遗留；本轮

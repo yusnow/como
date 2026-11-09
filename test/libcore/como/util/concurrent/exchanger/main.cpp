@@ -675,3 +675,127 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+
+/**
+ * B257: a deadline that lost the race with a meeting was still a meeting.
+ * The two sides of an exchange stand or fall together: if one side came away
+ * holding what the other brought, the other side came away holding what this
+ * one brought - never a meeting half of. The taker waits out its whole
+ * deadline and the giver comes near it, round after round, so the two
+ * instants meet again and again; whether a round lands in the gap between the
+ * taker's wait giving up on time and its taking the lock back is the
+ * machine's to decide, but what the two sides answer is the contract's.
+ */
+TEST(ExchangerTest, ADeadlineThatLostTheRaceWithAMeetingWasStillAMeeting)
+{
+    AutoPtr<IExchanger> exchanger = NewExchanger();
+    ASSERT_TRUE(nullptr != exchanger.Get());
+
+    class Taker
+        : public Thread
+    {
+    public:
+        Taker(
+            /* [in] */ IExchanger* exchanger,
+            /* [in] */ IInterface* brings,
+            /* [in] */ ITimeUnit* unit)
+            : mExchanger(exchanger)
+            , mBrings(brings)
+            , mUnit(unit)
+        {}
+
+        ECode Run() override
+        {
+            mAnswered = mExchanger->Exchange(mBrings, 50, mUnit, mGot);
+            return NOERROR;
+        }
+
+        AutoPtr<IInterface> mGot;
+
+        ECode mAnswered = NOERROR;
+
+    private:
+        IExchanger* mExchanger;
+        IInterface* mBrings;
+        // The unit is held by the copy of it: the thread outlives the
+        // temporary the caller made, and what a thread reads it must be the
+        // one holding a reference of its own (B258's own discipline).
+        AutoPtr<ITimeUnit> mUnit;
+    };
+
+    class Giver
+        : public Thread
+    {
+    public:
+        Giver(
+            /* [in] */ IExchanger* exchanger,
+            /* [in] */ IInterface* brings,
+            /* [in] */ Integer delay)
+            : mExchanger(exchanger)
+            , mBrings(brings)
+            , mDelay(delay)
+        {}
+
+        ECode Run() override
+        {
+            Thread::Sleep(mDelay);
+            mAnswered = mExchanger->Exchange(mBrings, 500, Millis(), mGot);
+            return NOERROR;
+        }
+
+        AutoPtr<IInterface> mGot;
+
+        ECode mAnswered = NOERROR;
+
+    private:
+        IExchanger* mExchanger;
+        IInterface* mBrings;
+        Integer mDelay;
+    };
+
+    // A fixed stream of delays, spread across the taker's deadline: some
+    // before it, some at it, some after it.
+    Integer seed = 20261109;
+    const Integer ROUNDS = 100;
+    Integer completed = 0;
+    Integer missed = 0;
+
+    for (Integer round = 0; round < ROUNDS; round++) {
+        seed = (seed * 1103515245) + 12345;
+        Integer delay = 30 + ((seed >> 16) & 0x1F);
+
+        AutoPtr<IInterface> mine = NewNumber(round);
+        AutoPtr<IInterface> theirs = NewNumber(round + 5000);
+
+        AutoPtr<Taker> taker = new Taker(exchanger.Get(), mine.Get(), Millis());
+        taker->Constructor();
+        AutoPtr<Giver> giver = new Giver(exchanger.Get(), theirs.Get(), delay);
+        giver->Constructor();
+        ASSERT_EQ(NOERROR, taker->Start());
+        ASSERT_EQ(NOERROR, giver->Start());
+        ASSERT_EQ(NOERROR, taker->Join(10000));
+        ASSERT_EQ(NOERROR, giver->Join(10000));
+
+        if (NOERROR == giver->mAnswered) {
+            // The giver came away holding what the taker brought: the taker
+            // came away holding what the giver brought, too.
+            completed++;
+            EXPECT_EQ(NOERROR, taker->mAnswered)
+                    << "round " << round << ": the giver met and the taker did not";
+            if (NOERROR == taker->mAnswered) {
+                EXPECT_EQ(round + 5000, NumberOf(taker->mGot))
+                        << "round " << round << ": the taker holds what it was left";
+            }
+        }
+        else {
+            // The giver did not meet: the taker did not either.
+            EXPECT_EQ(E_TIMEOUT_EXCEPTION, giver->mAnswered);
+            EXPECT_EQ(E_TIMEOUT_EXCEPTION, taker->mAnswered)
+                    << "round " << round << ": the taker met and the giver did not";
+            missed++;
+        }
+    }
+
+    EXPECT_GT(completed + missed, 0);
+}

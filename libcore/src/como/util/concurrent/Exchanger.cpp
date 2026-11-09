@@ -104,6 +104,18 @@ ECode Exchanger::Meet(
                     if (!deadlineGiven || until < deadline) {
                         continue;
                     }
+                    /**
+                     * The deadline fell while this thread stood waiting for
+                     * the lock back, and the hand of the other side met it in
+                     * that gap: what was left for this thread is what comes
+                     * out of here, and only a wait that nobody met ends
+                     * unmet (B257) - the way the SynchronousQueue and the
+                     * LinkedTransferQueue both answer it, and the way java
+                     * answers a deadline that lost the race with a meeting.
+                     */
+                    if (mine.taken) {
+                        break;
+                    }
                     mWaiting = nullptr;
                     mMeeting++;
                     return E_TIMEOUT_EXCEPTION;
