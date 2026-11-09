@@ -4296,6 +4296,20 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（走查记档：net 与 security 包侦察收官）**：
+
+- **security 包**：Permission 族已修（B261）；`AccessController::
+  DoPrivileged` 是直跑 action——java 的特权标记服务于访问检查栈回
+  溯，COMO 无访问检查机件，直跑即忠实模型行为（记档）；SecureRandom
+  有 12 例既有测试（native 加密后端）。
+- **net 包**：CURI 21 例已含多组 JDK 差分（forms/normalize/resolve/
+  relativize/compareTo/hash）；`InetSocketAddress` 走查净（Equals 的
+  null 双地址处理仔细）；**模型缺口记档**：java 的
+  `InetSocketAddress(String hostname, port)` 与 unresolved 变体在
+  COMO 的 CDL 面上不存在（只有 InetAddress+port 一种构造）——若需要
+  hostname 直构与「未解析」语义，是 CDL 层的接口扩展而非迁移缺陷。
+- InetAddress（9 例）涉 DNS 解析，差分依赖环境，未做。
+
 **2026-11-09（B261：security 的 Permission 族是占位实现全家，四层已修）**：
 
 - security 包侦察：Permission 族（217 行）无任何测试目录，走查即命中
