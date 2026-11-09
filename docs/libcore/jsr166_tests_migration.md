@@ -4296,6 +4296,20 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（走查记档：SynchronousQueue 剩余面与 LinkedTransferQueue 全净）**：
+
+- SynchronousQueue 剩余方法面（DrainTo×2/Peek/GetSize/
+  RemainingCapacity/GetIterator/Remove/Offer/Poll untimed）：java 的
+  「永不持有」语义逐条一致（DrainTo 的 null→NPE、自倒→IAE、数恒 0），
+  未改。
+- LinkedTransferQueue 全方法面走查：`HandOver` 对 null e 统一拒
+  NPE——untimed `TryTransfer` 缺 null 查为良性自不一致（行为无差，
+  记档不改）；timed `Offer` 对 null unit 答 NPE 是「本库
+  IBlockingQueue 契约」的有意差异（实现内注释在案，java 不理会）；
+  `TakeOut` 超时分支的 `mine.mMet` 检查即 B191 修复本身 ✓。
+- 审计报告 05（并发）更新第十六～十九批的证据轮次（B59 闭合、
+  B257/B259、TSan 三腿与伪影三分类）。
+
 **2026-11-09（B259：DelayQueue 的 deadline 不是队列内容的最后裁决，已修）**：
 
 - B191/B257 的同族第三处：`DelayQueue::TakeOut` 在 `WaitASlice` 返回

@@ -31,6 +31,25 @@
   `comort.dir/build.make` 的 ZeroMQ 痕迹，修复后无开关环境重跑一次
   通过（tools/runStressTest.sh，编年同日条目）。
 
+## 证据轮次更新（2026-11-09，第十六～十九批）
+
+- **B59 账面闭合**：aubsan 树 soak 2 种子×300s 全 rc=0、零 ASan 报告、
+  lost from maps 0（与 release 5×300s 基线互补成对）。
+- **B257 修复**：Exchanger deadline 分支的「半场会面」（同族
+  SynchronousQueue/LinkedTransferQueue 已修，Exchanger 漏）——判据
+  改前 3 跑 1 红、修复态 5 跑全绿。
+- **B259 修复**：DelayQueue 的 deadline 不再是队列内容的最后裁决
+  （java 的 peek→delay→nanos 循环序）；PriorityBlockingQueue 同族
+  走查净。
+- **TSan 证据腿补齐**：detect_deadlocks=0 下 soak 跑满 300s，逻辑
+  全零、零 UAF；报告族三分类全定性（析构期建模伪影、栈槽别名+
+  栈着色、setarch -R 互作紊乱——后两者经纯 std 独立复现实验定案：
+  cvany_repro/exch_repro 在 COMO 零涉入下逐字重现报告形状）。
+  **真竞争零条**。
+- **超时分支家族检查收官**：「先查已被满足」形状覆盖全部并发类五处
+  （SynchronousQueue/LinkedTransferQueue/Exchanger/DelayQueue/
+  PriorityBlockingQueue——修三处、验两处净）。
+
 ## 观察到的环境事实（判读套件红时先看这些）
 
 - dbus 独有名在负载下可被总线回收（testBugHuntRPC 偶发三例红，单跑全绿）。
