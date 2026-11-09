@@ -23,6 +23,16 @@
 - 生成代码的构造失败路径：`delete _obj` 与 calloc 分配族的搭配是工程既有惯用法，
   ASan（aubsan 全套与各批抽查）未见 alloc-dealloc 报告。
 
+## 轮次更新（2026-11-10，第二十四～二十七批）
+
+- **B260**：TimeUnit::Sleep 的毫秒以下余数经饱和转换算出垃圾（≥ms
+  单位的大值）——修照 java 的 excessNanos 逐单位（≥ms 恒 0）。
+- **B261**：security 的 Permission 族占位实现全家（构造丢参/Implies
+  恒 true/IsReadOnly 恒 true/不存储）四层全修，testPermissions 新
+  目录 4 例（client 模式生成 + 11 行 JDK 通配差分表）。
+- **「待注入路径」清单清零**：五类私有成员 GetHashCode 的被哈希对象
+  全部不可拒（String 盒/纯算术/基类身份哈希），查后不改。
+
 ## 工具证据
 
 - aubsan（ASan+UBSan）：本系列每个触及的二进制单跑零报告；release 全套 3965 例零失败。

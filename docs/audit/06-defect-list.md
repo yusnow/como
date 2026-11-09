@@ -21,6 +21,9 @@ release 全套 246 / 245 passed / 0 failed / 3965 例零失败。
 | B249 | TreeNode/TreeBin::TieBreakOrder | 与 java 定序语义分歧 | — | 判不修（定案） |
 | B240 | CMetaMethod::Invoke 静态方法 | 崩溃不可复现、降级为模型差异 | — | 判不修（复核） |
 
+| B260 | `TimeUnit.cpp` 的 `Sleep` | 毫秒以下余数经饱和转换算出垃圾（Thread::Sleep 答 IAE 或静默多睡） | 低 | 已修（java excessNanos 逐单位） |
+| B261 | `CPropertyPermission.h` 构造丢参 + `Permissions`/`PermissionCollection`/`BasicPermission::Implies` 占位实现 | security 的 Permission 族：构造无名、implies 恒 true、IsReadOnly 恒 true、不存储 | 中 | 已修（四层全修 + testPermissions 新目录 + 11 行 JDK 差分表） |
+
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor
 内部自持队列的 ToArray 丢回答（无 ECode 通道）。

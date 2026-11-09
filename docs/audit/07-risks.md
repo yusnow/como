@@ -16,6 +16,12 @@
 
 ## 改进建议（工程级）
 
+1. **基线（2026-11-10 终态）**：release 全套 248 二进制 / 247 passed /
+   0 failed / 8 skipped / 3977 例零失败（审计系列累计 +29 判据：
+   3948→3977；testTimer/testScanner/testPermissions 三个新目录）。
+   遗留清单全部闭账（B59 的 ASan 证据、五类注入路径清零），开放项
+   仅剩两处 CDL 设计级扩展（B240 的 IsStatic、InetSocketAddress 的
+   hostname 构造变体）。
 1. **判据纪律已成文**：判据先行、改前对照实测红、变异/差分证明检出能力、
    「自己人不一致」与「分支阈值可达性」先算后写——建议作为新模块走查的标准流程
    （模板见 docs/libcore/jsr166_tests_migration.md 编年各批）。
