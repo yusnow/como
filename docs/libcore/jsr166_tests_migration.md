@@ -4296,6 +4296,24 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-09（TSan 伪影的根因闭环：setarch -R 的必要性与代价，实验定案）**：
+
+- **因果链完整**：(1) 本内核上 TSan 不开
+  `setarch $(uname -m) -R` 就无法启动
+  （`FATAL: unexpected memory mapping`——cvany_repro/exch_repro 与
+  COMO 树同病）；(2) 开了 -R（关 ASLR）后 TSan 能跑，但**纯 std
+  最小复现**（COMO 零涉入）即出现 double lock 与同锁 race：
+  `cvany_repro`（timed_mutex + cv_any）与 `exch_repro`（plain mutex +
+  plain cv、镜像 Exchanger::Meet 的栈 Meeting 形状 + B257 修复版超时
+  分支）都复现——**报告形状与 COMO soak 的逐字同形**。
+- **定案升级**：Exchanger 的 433 处与 BlockingQueue 的 696 条
+  double-lock 从「高概率伪影」升级为**实验定案的伪影**——同形状在
+  纯 std 代码上零 COMO 涉入重现；COMO TSan 树的全部 mutex-arc 类
+  报告都带着 `setarch -R` 引发的互作紊乱底噪。
+- **判读纪律固化**：COMO TSan 树的红报告先过三道伪影筛（析构期
+  家族 / 栈槽别名+栈着色 / setarch 互作紊乱），过筛后的真竞争才进
+  known-issues；本轮三分类过筛后**真竞争零条**。
+
 **2026-11-09（BlockingQueue 的 double-lock 定案：纯 libstdc++ 最小复现，工具伪影归档）**：
 
 - TSan soak 报告族里 696 条 double lock 全部落在
