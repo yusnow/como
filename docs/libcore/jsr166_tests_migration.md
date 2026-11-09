@@ -4296,6 +4296,19 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
   3971 例零失败**（实测；+1 即本批判据）。
 
+**2026-11-10（五类私有成员 GetHashCode 的「待注入路径」闭账：被哈希的类型不可拒，查后不改）**：
+
+- B234/B247 收口时挂起的「五类私有成员 GetHashCode 缺注入路径」逐一定性：
+  (1) AttributedCharacterIteratorAttribute 哈希的是 **String 盒**
+  （CString::GetHashCode 纯内容哈希、不可拒）；(2) DateFormat 哈希
+  NumberFormat（其 GetHashCode 是纯算术）；(3) Calendar 哈希 mZone
+  （TimeZone 无覆盖 → 基类身份哈希，`Object::GetHashCode` 恒
+  NOERROR）；(4) CalendarDate 用 `(IsNormalized(norm), norm)` 逗号
+  写法——但 `IsNormalized` 只回成员、恒 NOERROR，垃圾不可达；
+  (5) DecimalFormatSymbols 纯 Char 算术、无调用。
+- **结论：被哈希的类型全部不可拒，吞码在每一处都不可达——查后不改，
+  五项全部闭账。** 「待注入路径」清单自此清零。
+
 **2026-11-09（走查记档：net 与 security 包侦察收官）**：
 
 - **security 包**：Permission 族已修（B261）；`AccessController::
