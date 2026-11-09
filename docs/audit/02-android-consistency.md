@@ -23,6 +23,20 @@
 | 静态工具的异常传播 | equals/hashCode/toString 抛则传播 | Boolean/String 返回无 ECode 通道（Objects/MatchesField/BinarySearch0(Object) 等） | B234 清单 + B247/B252 |
 | 数组越界异常名 | ArrayIndexOutOfBoundsException 是 IndexOutOfBoundsException 的子类 | 一律 IndexOutOfBoundsException 族 | B33 起既有记录 |
 
+## 轮次更新（2026-11-09，第十六～二十三批）
+
+- **新增一致面**：Timer 合同九问、Scanner 的替换/组号/closed 语义、
+  Exchanger 的会面时序（B257 修复后与 java 的「先完成者定局」对齐）、
+  DelayQueue 的「可用性先于 deadline」循环序（B259 修复后与 ojluni
+  的 peek→delay→nanos 对齐）、TimeUnit 的溢出饱和（与 Android8
+  TimeUnit.java 195–203 行逐行同构）、SynchronousQueue/LTQ/COW 族
+  的「永不持有/快照/缺席即拒」语义、ThreadPoolExecutor 的
+  Android-changed（setCorePoolSize 不拒超过 max）。
+- **新增已接受分歧**：Timer 的任务异常语义（TimerTask::Run 为 void）、
+  ListIterator 的 set/add（COMO IIterator 接口面缺）、timed Offer 的
+  null unit（本库 IBlockingQueue 契约，java 不理会）、TieBreakOrder
+  （B249 定案）。
+
 ## 已修正的迁移错误（详见缺陷清单）
 
 B241–B255 与更早 B226–B240 各行，其中「与 java 语义相反/缺检查」的：
