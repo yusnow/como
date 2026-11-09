@@ -4293,7 +4293,8 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
   出现 108 次（`brought` 的 AutoPtr 读写对）未定性**——Exchanger 用
   的是 plain mutex + condition_variable，理论上 mutex 弧应成立，待
   下一批专项定性（真竞争还是 TSan 纪元破坏的连锁）。
-- 回归：release 全套见下（实测回填）。
+- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
+  3971 例零失败**（实测；+1 即本批判据）。
 
 **2026-11-09（B59 账面遗留闭合：aubsan 树的 soak 长跑零报告）**：
 
