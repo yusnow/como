@@ -4098,6 +4098,20 @@ IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另�
 - **Arrays::GetHashCode(Object[])** 的 `Object::GetHashCode` 吞码——
   Integer 返回无通道，归并进 B234 已记的模型限制清单。
 
+**2026-11-09（环境记档：压测脚本的重配置会把 ZeroMQ 从 comort 剥掉——既有坑的压测路径变体）**：
+
+- `runStressTest.sh` 的构建步骤以 `COMO_WITH_STRESS_TEST=enable` 重配置
+  cmake 但**不带** `RPC_OVER_ZeroMQ_SUPPORT_Enable`——comort.so 丢全部
+  Czmq 符号（nm 实测 0 个）、servicemanager 只走 dbus 派发、9088 无应
+  答，压测报 "[ERROR] servicemanager is not answering"。这是
+  38169969 那条坑（裸 cmake 剥 ZeroMQ）经压测脚本路径的又一次命中。
+- **恢复与验证**：带两开关重配置重编 comort（Czmq 符号回到 20 个），
+  套件 `-f rpc` 段 6 二进制 48 例零失败——ZMQ 面恢复。压测的 30 分钟
+  轮在恢复后可重试。
+- **纪律固化**：任何会触发 cmake 重配置的操作（压测脚本、手工 cmake .）
+  之前，先确认两个开关都在环境里；事后用
+  `nm -D comort.so | grep -c Czmq` 核验。
+
 **2026-11-08（testTimer：Timer 的首个测试目录，9 例全绿）**：
 
 - Timer 此前整体无测试。新建 test/libcore/como/util/timer（纯 C++
