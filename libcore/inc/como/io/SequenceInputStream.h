@@ -28,8 +28,11 @@ namespace io {
  * one stream holds and then what the next one holds, as if the two were one.
  *
  * What is read comes out of the first stream until it answers that nothing is
- * left, and from there out of the second; the first is closed when it runs out,
- * which is what java does with it as well.
+ * left, and from there out of the second. Each of them is closed as it runs out
+ * - the second included, when what it holds has been read - and both of them
+ * are closed when the join is closed, which is what java does with them as well.
+ * A join that has been closed, or one whose streams have both run out, answers
+ * the end: -1 from a read and nothing from Available.
  *
  * Two streams and not a run of them: java also takes a whole Enumeration of
  * streams, and this one does not - a caller with more than two joins them two
@@ -72,16 +75,20 @@ private:
     /** The stream that is being read, which is the first until it runs out. */
     IInputStream* Current();
 
-    /** Lets the first stream go and moves on to the second. */
-    void OnToTheNext();
+    /**
+     * Closes the stream being read and moves on to the one after it, which is
+     * the second or, once that has run out too, nothing at all.
+     *
+     * Returns what closing it refused with, which is what java answers as well:
+     * a stream that will not be closed stays the one being read.
+     */
+    ECode OnToTheNext();
 
     AutoPtr<IInputStream> mFirst;
 
     AutoPtr<IInputStream> mSecond;
 
     Boolean mOnSecond = false;
-
-    Boolean mClosed = false;
 };
 
 }  // namespace io

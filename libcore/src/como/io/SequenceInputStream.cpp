@@ -36,7 +36,6 @@ ECode SequenceInputStream::Constructor(
     mFirst = first;
     mSecond = second;
     mOnSecond = false;
-    mClosed = false;
     return NOERROR;
 }
 
@@ -45,28 +44,35 @@ IInputStream* SequenceInputStream::Current()
     return mOnSecond ? mSecond.Get() : mFirst.Get();
 }
 
-void SequenceInputStream::OnToTheNext()
+ECode SequenceInputStream::OnToTheNext()
 {
-    // What is done with the first stream when it runs out is let go of it, the
-    // way java closes it and moves on.
+    // What is done with a stream that has run out is let go of it, the way
+    // java closes it and moves on: the first gives way to the second, and the
+    // second gives way to nothing once it has run out too.
+    IInputStream* current = Current();
+    if (nullptr != current) {
+        // A stream that will not be closed stays the one being read, which is
+        // what java does with one: what it refused with comes out of the read
+        // that ran into it.
+        FAIL_RETURN(current->Close());
+    }
     if (!mOnSecond) {
-        if (mFirst != nullptr) {
-            mFirst->Close();
-            mFirst = nullptr;
-        }
+        mFirst = nullptr;
         mOnSecond = true;
     }
+    else {
+        mSecond = nullptr;
+    }
+    return NOERROR;
 }
 
 ECode SequenceInputStream::Read(
     /* [out] */ Integer& byte)
 {
-    if (mClosed) {
-        byte = -1;
-        return E_IO_EXCEPTION;
-    }
     // The first stream is read until it answers that nothing is left; what
-    // comes after that comes out of the second.
+    // comes after that comes out of the second. When both have run out - or
+    // when the join was closed, which lets go of both - what is answered is
+    // the end, which is what java answers rather than refusing the read.
     while (true) {
         IInputStream* current = Current();
         if (nullptr == current) {
@@ -82,11 +88,7 @@ ECode SequenceInputStream::Read(
             byte = one;
             return NOERROR;
         }
-        if (mOnSecond) {
-            byte = -1;
-            return NOERROR;
-        }
-        OnToTheNext();
+        FAIL_RETURN(OnToTheNext());
     }
 }
 
@@ -104,8 +106,12 @@ ECode SequenceInputStream::Read(
     /* [out] */ Integer& number)
 {
     number = 0;
-    if (mClosed) {
-        return E_IO_EXCEPTION;
+    // java answers the end before it looks at the run that was asked for, so a
+    // join that holds nothing answers -1 even when nothing at all is asked for.
+    IInputStream* current = Current();
+    if (nullptr == current) {
+        number = -1;
+        return NOERROR;
     }
     Integer length = (Integer)buffer.GetLength();
     if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
@@ -115,7 +121,7 @@ ECode SequenceInputStream::Read(
         return NOERROR;
     }
     while (true) {
-        IInputStream* current = Current();
+        current = Current();
         if (nullptr == current) {
             number = -1;
             return NOERROR;
@@ -129,20 +135,11 @@ ECode SequenceInputStream::Read(
             number = got;
             return NOERROR;
         }
-        // What is left of this stream is nothing: the rest of the run is asked
-        // of the next one, unless there is none.
-        if (got < 0) {
-            if (mOnSecond) {
-                number = -1;
-                return NOERROR;
-            }
-            OnToTheNext();
-            continue;
-        }
-        // A read of nothing that is not the end is answered as nothing: what
-        // stands after it is not this stream's to give.
-        number = 0;
-        return NOERROR;
+        // An answer of nothing is not the end of the join either: java asks
+        // what stands behind for the rest of the run as well, so a stream that
+        // answers an empty run is moved on from rather than answering the
+        // caller with an empty run of its own.
+        FAIL_RETURN(OnToTheNext());
     }
 }
 
@@ -150,9 +147,6 @@ ECode SequenceInputStream::Available(
     /* [out] */ Integer& number)
 {
     number = 0;
-    if (mClosed) {
-        return E_IO_EXCEPTION;
-    }
     IInputStream* current = Current();
     if (nullptr == current) {
         return NOERROR;
@@ -164,16 +158,17 @@ ECode SequenceInputStream::Available(
 
 ECode SequenceInputStream::Close()
 {
-    mClosed = true;
-    if (mFirst != nullptr) {
-        mFirst->Close();
-        mFirst = nullptr;
+    // Each of them is let go of in turn, and what one of them refuses with
+    // stops the closing there - the ones after it are not touched, and the one
+    // that refused stays the one being read, which is what java answers as
+    // well. A join that has been closed holds nothing, so what it answers for
+    // a read afterwards is the end rather than a refusal.
+    for (;;) {
+        if (nullptr == Current()) {
+            return NOERROR;
+        }
+        FAIL_RETURN(OnToTheNext());
     }
-    if (mSecond != nullptr) {
-        mSecond->Close();
-        mSecond = nullptr;
-    }
-    return NOERROR;
 }
 
 }  // namespace io
