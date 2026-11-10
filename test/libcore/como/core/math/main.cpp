@@ -2411,3 +2411,59 @@ TEST(MathTest, WhatJavaAnswersAsTheBitsOfTheseDoubles)
 
     (void)gotBits;
 }
+/*
+ * What java answers as the two ways between degrees and radians, by the bits of
+ * the number and of each answer. The ratio of the two is what java multiplies
+ * by, so that the last digit of the answer is the one it answers as well.
+ */
+struct MathAngleCase {
+    unsigned long long degrees;
+    unsigned long long radians;
+    unsigned long long backToDegrees;
+};
+
+static const MathAngleCase kJavaAnsweredOfAnAngle[] = {
+    { 0x0000000000000000ULL, 0x0000000000000000ULL, 0x0000000000000000ULL },
+    { 0x8000000000000000ULL, 0x8000000000000000ULL, 0x8000000000000000ULL },
+    { 0x3ff0000000000000ULL, 0x3f91df46a2529d39ULL, 0x404ca5dc1a63c1f8ULL },
+    { 0xbff0000000000000ULL, 0xbf91df46a2529d39ULL, 0xc04ca5dc1a63c1f8ULL },
+    { 0x4046800000000000ULL, 0x3fe921fb54442d18ULL, 0x40a4249ec28e2462ULL },
+    { 0x4056800000000000ULL, 0x3ff921fb54442d18ULL, 0x40b4249ec28e2462ULL },
+    { 0x4066800000000000ULL, 0x400921fb54442d18ULL, 0x40c4249ec28e2462ULL },
+    { 0x4076800000000000ULL, 0x401921fb54442d18ULL, 0x40d4249ec28e2462ULL },
+    { 0xc066800000000000ULL, 0xc00921fb54442d18ULL, 0xc0c4249ec28e2462ULL },
+    { 0x4008000000000000ULL, 0x3faacee9f37bebd6ULL, 0x40657c6513cad17aULL },
+    { 0x7e37e43c8800759cULL, 0x7ddaafe6d51317bbULL, 0x7e95638a23f1bc66ULL },
+    { 0x01a56e1fc2f8f359ULL, 0x0147f00f350a8dddULL, 0x02032f6f0525cd6bULL },
+    { 0x00000000000007e8ULL, 0x0000000000000023ULL, 0x000000000001c4ffULL },
+    { 0x7ff8000000000000ULL, 0x7ff8000000000000ULL, 0x7ff8000000000000ULL },
+    { 0x7ff0000000000000ULL, 0x7ff0000000000000ULL, 0x7ff0000000000000ULL },
+    { 0xfff0000000000000ULL, 0xfff0000000000000ULL, 0xfff0000000000000ULL },
+    { 0x3fb999999999999aULL, 0x3f5c987103b761f5ULL, 0x4016eb167b830194ULL },
+    { 0x40934a456d5cfaadULL, 0x40358c1a147a61d9ULL, 0x40f144f864330dc0ULL },
+    { 0x78dc9d8b3d1cc268ULL, 0x787ff6b609225d26ULL, 0x79399e2afe22c088ULL },
+    { 0x3765a806006f4597ULL, 0x370830bbceeb9962ULL, 0x37c363449458e598ULL },
+    { 0xe1886fbb935fa5daULL, 0xe12b4bb873a9c207ULL, 0xe1e5e06c547421b3ULL },
+    { 0x9c3a48ce9260cea1ULL, 0x9bdd5c2643cfa427ULL, 0x9c9787f0f370beb9ULL },
+    { 0xe0f97869c8a2b29cULL, 0xe09c735f18beb99dULL, 0xe156cd60a1d9636eULL },
+    { 0x59f049c437684abbULL, 0x599231ac819c7c2dULL, 0x5a4d29f029994ce2ULL },
+};
+
+TEST(MathTest, WhatJavaAnswersAsTheAngleOfTheseDegrees)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfAnAngle) /
+            sizeof(kJavaAnsweredOfAnAngle[0]));  i++) {
+        Double degrees = DoubleOfBits(kJavaAnsweredOfAnAngle[i].degrees);
+        Double radians = 0.0;
+        EXPECT_EQ(NOERROR, math->ToRadians(degrees, radians))
+                << "the degrees: " << kJavaAnsweredOfAnAngle[i].degrees;
+        EXPECT_EQ(kJavaAnsweredOfAnAngle[i].radians, (unsigned long long)BitsOfDouble(radians))
+                << "the degrees: " << kJavaAnsweredOfAnAngle[i].degrees;
+        Double back = 0.0;
+        EXPECT_EQ(NOERROR, math->ToDegrees(degrees, back))
+                << "the degrees: " << kJavaAnsweredOfAnAngle[i].degrees;
+        EXPECT_EQ(kJavaAnsweredOfAnAngle[i].backToDegrees, (unsigned long long)BitsOfDouble(back))
+                << "the degrees: " << kJavaAnsweredOfAnAngle[i].degrees;
+    }
+}

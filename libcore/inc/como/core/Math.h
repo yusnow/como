@@ -569,12 +569,17 @@ inline Integer Math::Round(
 
 inline Double Math::ToRadians(
     /* [in] */ Double angdeg) {
-    return angdeg / 180.0 * 3.141592653589793;
+    // What java does: the ratio of the two is made once and the number is
+    // multiplied by it, which is not the same last digit as dividing by 180
+    // and multiplying by PI in turn - the two differ in about one value of
+    // five. (StrictMath is the one that divides first; there is no
+    // StrictMath here, and what is being followed is Math.)
+    return angdeg * (3.141592653589793 / 180.0);
 }
 
 inline Double Math::ToDegrees(
     /* [in] */ Double angrad) {
-    return angrad * 180.0 / 3.141592653589793;
+    return angrad * (180.0 / 3.141592653589793);
 }
 
 inline Float Math::CopySign(
