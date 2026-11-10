@@ -2068,14 +2068,15 @@ ECode BigDecimal::GetHashCode(
         hash = mHashCode;
         return NOERROR;
     }
-    if (mBitLength < 64) {
-        mHashCode = (Integer)(mSmallValue & 0xffffffff);
-        mHashCode = 33 * mHashCode + (Integer)((mSmallValue >> 32) & 0xffffffff);
-        mHashCode = 17 * mHashCode + mScale;
-        hash = mHashCode;
-        return NOERROR;
-    }
-    mHashCode = 17 * Object::GetHashCode(mIntegerValue) + mScale;
+    // What java answers: the count of the unscaled value, taken the way
+    // BigInteger takes it, with 31 and the scale on top of it -
+    // 31 * unscaledValue().hashCode() + scale, whichever of the two ways the
+    // unscaled value is held. The sum is taken in unsigned arithmetic, as an
+    // overflow of a signed Integer is undefined.
+    AutoPtr<IBigInteger> unscaled = GetUnscaledValue();
+    Long inner = 0;
+    FAIL_RETURN(IObject::Probe(unscaled.Get())->GetHashCode(inner));
+    mHashCode = (Integer)(31u * (UInteger)(Integer)inner + (UInteger)mScale);
     hash = mHashCode;
     return NOERROR;
 }

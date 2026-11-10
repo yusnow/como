@@ -856,11 +856,13 @@ ECode BigInteger::GetHashCode(
 {
     if (mHashCode == 0) {
         PrepareRepresentation();
+        // What java answers: the limbs are walked from the highest down with 31
+        // as the multiplier (BigInteger.hashCode), which is the other order from
+        // the one they are held in here (lowest first). The sum is taken in
+        // unsigned arithmetic, as an overflow of a signed Integer is undefined.
         UInteger h = 0;
-        for (Integer i = 0; i < mNumberLength; ++i) {
-            // The digits are unsigned: the sum is taken modulo 2^32, as an
-            // overflow of a signed Integer would be undefined.
-            h = h * 33 + (UInteger)mDigits[i];
+        for (Integer i = mNumberLength - 1; i >= 0; i--) {
+            h = h * 31 + (UInteger)mDigits[i];
         }
         mHashCode = static_cast<Integer>(h * (UInteger)mSign);
     }

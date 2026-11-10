@@ -5591,6 +5591,69 @@ TEST(BigIntegerTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+/** What java answers as the count of each of these. */
+struct BigIntegerHashCase {
+    const char* value;
+    Integer hash;
+};
+
+static const BigIntegerHashCase kJavaAnsweredOfAHash[] = {
+    { "0", 0 },
+    { "1", 1 },
+    { "-1", -1 },
+    { "10", 10 },
+    { "-10", -10 },
+    { "65536", 65536 },
+    { "2147483647", 2147483647 },
+    { "2147483648", -2147483648 },
+    { "4294967295", -1 },
+    { "4294967296", 31 },
+    { "-4294967296", -31 },
+    { "9223372036854775807", 2147483616 },
+    { "9223372036854775808", -2147483648 },
+    { "-9223372036854775808", -2147483648 },
+    { "123456789012345678", -615661213 },
+    { "123456789012345678901234567890", 1915528825 },
+    { "-123456789012345678901234567890", -1915528825 }
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_HASH \
+    ((Integer)(sizeof(kJavaAnsweredOfAHash) / sizeof(kJavaAnsweredOfAHash[0])))
+
+TEST(BigIntegerTest, WhatJavaAnswersAsTheCountOfItself)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_HASH;  i++) {
+        AutoPtr<IBigInteger> value;
+        ECode ec = CBigInteger::New(String(kJavaAnsweredOfAHash[i].value),
+                IID_IBigInteger, (IInterface**)&value);
+        EXPECT_EQ(NOERROR, ec) << "the value: " << kJavaAnsweredOfAHash[i].value;
+        if (ec != NOERROR) {
+            continue;
+        }
+        Long hash = -1;
+        EXPECT_EQ(NOERROR, IObject::Probe(value.Get())->GetHashCode(hash));
+        EXPECT_EQ(kJavaAnsweredOfAHash[i].hash, (Integer)hash)
+                << "the value: " << kJavaAnsweredOfAHash[i].value;
+    }
+    // The same number made twice counts the same, and two numbers that are not
+    // the same do not have to count differently - but these two do.
+    AutoPtr<IBigInteger> once;
+    AutoPtr<IBigInteger> again;
+    CBigInteger::New(String("4294967296"), IID_IBigInteger, (IInterface**)&once);
+    CBigInteger::New(String("4294967296"), IID_IBigInteger, (IInterface**)&again);
+    Long first = 0;
+    Long second = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(once.Get())->GetHashCode(first));
+    ASSERT_EQ(NOERROR, IObject::Probe(again.Get())->GetHashCode(second));
+    EXPECT_EQ(first, second);
+    AutoPtr<IBigInteger> neighbouring;
+    CBigInteger::New(String("4294967295"), IID_IBigInteger, (IInterface**)&neighbouring);
+    Long third = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(neighbouring.Get())->GetHashCode(third));
+    EXPECT_NE(first, third);
+}
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

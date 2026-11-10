@@ -4026,6 +4026,74 @@ TEST(BigDecimalTest, WhatJavaAnswersToEachOfTheseRunsOfSteps)
     }
 }
 
+/** What java answers as the count of each of these, scale and all. */
+struct BigDecimalHashCase {
+    const char* value;
+    Integer hash;
+};
+
+static const BigDecimalHashCase kJavaAnsweredOfADecimalHash[] = {
+    { "0", 0 },
+    { "0.00", 2 },
+    { "1", 31 },
+    { "1.0", 311 },
+    { "1.00", 3102 },
+    { "-1.0", -309 },
+    { "0.000001", 37 },
+    { "1E-7", 38 },
+    { "2.5", 776 },
+    { "100", 3100 },
+    { "1000.00", 3100002 },
+    { "1E+400", -369 },
+    { "-1E-400", 369 },
+    { "123456789012345678901234567890", -748148569 },
+    { "123456789012345678901234567890.12345", 1497695748 }
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_DECIMAL_HASH \
+    ((Integer)(sizeof(kJavaAnsweredOfADecimalHash) / \
+               sizeof(kJavaAnsweredOfADecimalHash[0])))
+
+TEST(BigDecimalTest, WhatJavaAnswersAsTheCountOfItself)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_DECIMAL_HASH;  i++) {
+        AutoPtr<IBigDecimal> value;
+        ECode ec = CBigDecimal::New(String(kJavaAnsweredOfADecimalHash[i].value),
+                IID_IBigDecimal, (IInterface**)&value);
+        EXPECT_EQ(NOERROR, ec) << "the value: " << kJavaAnsweredOfADecimalHash[i].value;
+        if (ec != NOERROR) {
+            continue;
+        }
+        Long hash = -1;
+        EXPECT_EQ(NOERROR, IObject::Probe(value.Get())->GetHashCode(hash));
+        EXPECT_EQ(kJavaAnsweredOfADecimalHash[i].hash, (Integer)hash)
+                << "the value: " << kJavaAnsweredOfADecimalHash[i].value;
+    }
+    // The count carries the scale: "1" and "1.0" are not equal (java's equals
+    // looks at value *and* scale) and they do not count the same; "1.0" made
+    // twice is one count.
+    AutoPtr<IBigDecimal> plain;
+    AutoPtr<IBigDecimal> oneZero;
+    AutoPtr<IBigDecimal> oneZeroAgain;
+    CBigDecimal::New(String("1"), IID_IBigDecimal, (IInterface**)&plain);
+    CBigDecimal::New(String("1.0"), IID_IBigDecimal, (IInterface**)&oneZero);
+    CBigDecimal::New(String("1.0"), IID_IBigDecimal, (IInterface**)&oneZeroAgain);
+    Long plainHash = 0;
+    Long zeroHash = 0;
+    Long againHash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(plain.Get())->GetHashCode(plainHash));
+    ASSERT_EQ(NOERROR, IObject::Probe(oneZero.Get())->GetHashCode(zeroHash));
+    ASSERT_EQ(NOERROR, IObject::Probe(oneZeroAgain.Get())->GetHashCode(againHash));
+    EXPECT_EQ(zeroHash, againHash);
+    EXPECT_NE(plainHash, zeroHash);
+    Boolean equal = true;
+    ASSERT_EQ(NOERROR, IObject::Probe(oneZeroAgain.Get())->Equals(oneZero.Get(), equal));
+    EXPECT_TRUE(equal);
+    ASSERT_EQ(NOERROR, IObject::Probe(oneZero.Get())->Equals(plain.Get(), equal));
+    EXPECT_FALSE(equal);
+}
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);
