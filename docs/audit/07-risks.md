@@ -17,9 +17,9 @@
 ## 改进建议（工程级）
 
 1. **基线（2026-11-10 终态）**：release 全套 248 二进制 / 247 passed /
-   0 failed / 8 skipped / 3980 例零失败（审计系列累计 +32 判据：
-   3948→3980；testTimer/testScanner/testPermissions 三个新目录、
-   testSequenceInputStream 的 5→8）。
+   0 failed / 8 skipped / 3982 例零失败（审计系列累计 +34 判据：
+   3948→3982；testTimer/testScanner/testPermissions 三个新目录、
+   testSequenceInputStream 的 5→8、两处哈希的 69→70 与 52→53）。
    遗留清单全部闭账（B59 的 ASan 证据、五类注入路径清零），开放项
    仅剩两处 CDL 设计级扩展（B240 的 IsStatic、InetSocketAddress 的
    hostname 构造变体）。
@@ -31,4 +31,4 @@
    环境性失败，清残留单跑复核。
 3. **生成器**：cdlc 改动的 A/B 方法（新旧二进制各生成一份、嵌入路径归一化后逐文件
    diff）已验证可将波及面证明收窄到单文件级，建议保留为 cdlc 批次的标准对照。
-4. **回归基线**：当前 248/247/0/8 skipped/3980（B262 后实测）；此后每批的 +N 应可逐条对应到新增判据。
+4. **回归基线**：当前 248/247/0/8 skipped/3982（B263 后实测）；此后每批的 +N 应可逐条对应到新增判据。

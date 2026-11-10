@@ -48,6 +48,16 @@ B262（`java.io.SequenceInputStream`，三处 + 一处吞回答）：java 的 `n
 `close()` 它（第二个也在内），`close()` 把 `in` 置空所以此后 `read()` 答 **-1**、`available()` 答 **0**，
 而 `read(byte[],off,len)` 拿到组成流的空程（0）时**跳到下一个流**；`close()` 与流转场时 `in.close()`
 的回答会被抛出去并停在那个流上。COMO 原来「第二个永不关、关闭后答 IOE、空程原样交回、Close 回答全丢」。
+B263（`java.math.BigInteger` / `java.math.BigDecimal` 的 `hashCode`）：java 的
+BigInteger 是 `h = 31*h + mag[i]` 且 **`mag[0]` 是最高位 limb**，本库原来乘数 33、从低位 limb 起折；
+java 的 BigDecimal 是 `31 * unscaledValue().hashCode() + scale`，本库原来是 Harmony 的
+`33/17` 两次折叠。两边 `equals ⇒ 同哈希` 的契约都成立，**差别只在那个数本身**（`1.0`：311 对 5611；
+`4294967296`：31 对 1）。探针 `/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔
+`/home/xilong/hd8t/tmp/hashes.cpp`（17 个整数 + 15 个小数，改前 32 行里 28 行不同、改后逐字相同）；
+大数算术另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**全净**。
+BigDecimal 的 `stripTrailingZeros` 对零保留标度是**已定案的有意偏离**（既有用例
+`AZeroKeepsWhatItStandsAsWhenTrimmedHere` 与编年在案），本轮不动。
+
 **探针**：`/home/xilong/hd8t/tmp/jprobe/SIS1.java`（三个自写流：记关闭的 Traced、只答空程的 ZeroStream、
 分别观测「关到底」「空程跳过」「先关后读」）。这一处按 java 对齐的后果是**与 `IInputStream.cdl` 里
 「关闭后再读答 E_IO_EXCEPTION」的一般说法不同**，已在 B262 行记档。

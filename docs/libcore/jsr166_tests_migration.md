@@ -4558,3 +4558,31 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3980 例零失败**
   （实测；上一轮 3977，+3 即本批的 5→8）。
 
+
+**2026-11-10（B263：BigInteger / BigDecimal 的 GetHashCode 都不是 java 的那个数，已修）**：
+
+- 走查对象：`libcore/src/como/math/BigInteger.cpp` 的 `GetHashCode`、`BigDecimal.cpp` 的同名方法。
+  这两处**从来没有判据**（`testBigInteger` 里那个叫 `HashCodeTest` 的用例一个哈希也没问过，
+  它比的是两数相加之后的相等），也没有记档。
+- 差分（真值 = 桌面 JDK17）：`/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔ `/home/xilong/hd8t/tmp/hashes.cpp`，
+  17 个整数 + 15 个小数。改前 32 行里 28 行不同：`4294967296` java 31 / 本库 1、
+  `9223372036854775807` 2147483616 / 2147483614、`1.0` 311 / 5611、`1.00` 3102 / 56102、
+  `-1.0` -309 / -5626、`0.000001` 37 / 567、`2.5` 776 / 14026。**单 limb 的整数恰好相同**
+  （乘数从 0 起算，33 与 31 都乘不到），所以这个洞只在 ≥ 2^32 与小数上露出来。
+- 根因：BigInteger 是 Harmony 的写法——乘数 **33**、且从**低 limb** 往高 limb 折；java 是乘数 **31**、
+  从**高 limb**（`mag[0]`）往下。BigDecimal 是 Harmony 的 `33*unscaled + scale` 再 `17*… + scale`；
+  java 是 `31 * unscaledValue().hashCode() + scale`。**契约两边都成立**（`equals ⇒ 同哈希`），
+  差别只在那个数本身；但第二十二（CURI）、第二十三（CMessageFormat）两批已按 java 的值修过同类，
+  这两处一直没人问。
+- 修法：BigInteger 改成高 limb 先、乘数 31（算术走 `UInteger`，回绕是定义的）；BigDecimal 统一走
+  `GetUnscaledValue()` 再 `31*inner + scale`，两条存储路径一视同仁，顺带消掉原来 `33 * mHashCode`
+  那两处**有符号溢出（UB）**。
+- 判据：`testBigInteger` **69 → 70**（`WhatJavaAnswersAsTheCountOfItself`，17 行真值，含 0/±1/2^31-1/
+  2^31/2^32-1/**±2^32**/2^63-1/2^63/-2^63/18 位/30 位 ±）、`testBigDecimal` **52 → 53**（同一条用例 15 行真值，
+  含 `1`/`1.0`/`1.00`、`1E+400`、30 位整数与 35 位小数）+ 反向对照（同值同哈希、`1` 与 `1.0` 不同哈希且
+  `Equals` 答假）。**改前对照**：实现换回 HEAD 重编，两条用例各自 FAILED（BigInteger 6 行、BigDecimal 13 行）。
+- 顺带（不修，记档）：`stripTrailingZeros` 对零保留标度是**已定案的有意偏离**（既有用例在案）；
+  大数算术本身另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**逐字相同**，无缺陷。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3982 例零失败**
+  （上一轮 3980，+2 即本批两条用例）。
+
