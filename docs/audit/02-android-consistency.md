@@ -59,7 +59,12 @@ java 的 BigDecimal 是 `31 * unscaledValue().hashCode() + scale`，本库原来
 `33/17` 两次折叠。两边 `equals ⇒ 同哈希` 的契约都成立，**差别只在那个数本身**（`1.0`：311 对 5611；
 `4294967296`：31 对 1）。探针 `/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔
 `/home/xilong/hd8t/tmp/hashes.cpp`（17 个整数 + 15 个小数，改前 32 行里 28 行不同、改后逐字相同）；
-大数算术另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**全净**。
+大数算术另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**全净**；
+小数的算术面也有 1112 行差分（`BD1.java` ↔ `bd1.cpp`，36 个字面值 ×
+toString/plainString/engineeringString/scale/precision/unscaled/hash/negate/abs/plus/
+stripTrailingZeros/movePoint±2/setScale 四式/divide 六位/ulp/toBigInteger，再加第二操作数的
+add/subtract/multiply/remainder/divideToIntegralValue、scaleByPowerOfTen、setScale 不带舍入的
+成败），**除上面那三行零的 stripTrailingZeros 外逐字相同**。素性一族 217 行见 B264。
 BigDecimal 的 `stripTrailingZeros` 对零保留标度是**已定案的有意偏离**（既有用例
 `AZeroKeepsWhatItStandsAsWhenTrimmedHere` 与编年在案），本轮不动。
 
