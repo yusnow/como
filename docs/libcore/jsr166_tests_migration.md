@@ -4629,3 +4629,21 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套（带构建，因为改的是公共头）**248 二进制 / 247 passed / 0 failed / 8 skipped /
   3988 例零失败**（上一轮 3983，+5 即本批五条用例）。
 
+
+**2026-11-10（B266：ToRadians / ToDegrees 按 StrictMath 的写法，末位与 Math 不同，已修）**：
+
+- 走查对象：`libcore/inc/como/core/Math.h` 的两个内联换算。java 的 `Math.toRadians` 是
+  `angdeg * (PI / 180.0)`、`Math.toDegrees` 是 `angrad * (180.0 / PI)`——**先把比率算出来再乘**；
+  `StrictMath` 才是 `angdeg / 180.0 * PI`。本库没有 StrictMath，写的是 StrictMath 那一种。
+- 差分：`/home/xilong/hd8t/tmp/jprobe/Rad.java` ↔ `/home/xilong/hd8t/tmp/rad.cpp`（同一 LCG 的 300 个
+  随机 double，各问弧度与角度，按位比）。改前 **600 个答案里 132 个差 1 ulp**（例：`toDegrees(1.0)`
+  java `0x404ca5dc1a63c1f8`、本库 `…f7`）。另核实：`Math` 的两种写法各跑一遍，**「乘比率」600/600 相同、
+  「除再乘」132/600 不同**，所以差的是这一处。
+- 修法：两处都改成「先算比率再乘」。
+- 判据：`testMath` **29 → 30**（`WhatJavaAnswersAsTheAngleOfTheseDegrees`：24 行位级真值，含 ±0.0、
+  ±1、45/90/180/360/-180、3、0.1、1e300、1e-300、**两个次正规数**、NaN、±∞）。表是从 java 输出
+  **程序化生成**的——手抄的两行（次正规那两行）第一版抄错了一个十六进制位，白红一次。
+  **改前对照**：换回「除再乘」重编，该用例 24 行里 **7 行红**。
+- 回归：release 全套（带构建）**248 二进制 / 247 passed / 0 failed / 8 skipped / 3989 例零失败**
+  （上一轮 3988，+1 即本批）。
+

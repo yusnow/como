@@ -48,6 +48,10 @@ B262（`java.io.SequenceInputStream`，三处 + 一处吞回答）：java 的 `n
 `close()` 它（第二个也在内），`close()` 把 `in` 置空所以此后 `read()` 答 **-1**、`available()` 答 **0**，
 而 `read(byte[],off,len)` 拿到组成流的空程（0）时**跳到下一个流**；`close()` 与流转场时 `in.close()`
 的回答会被抛出去并停在那个流上。COMO 原来「第二个永不关、关闭后答 IOE、空程原样交回、Close 回答全丢」。
+B266（`java.lang.Math.toRadians/toDegrees`）：java 的 `Math` 是 `angdeg * (PI/180)` / `angrad * (180/PI)`，
+而 `StrictMath` 才是 `angdeg / 180.0 * PI`。本库没有 StrictMath，照 StrictMath 的写法实现，于是
+随机 300 个 double 里有 132 个（弧度与角度合计 600 个答案）差 1 ulp；改成「先算比率再乘」后逐字相同。
+
 B265（`java.lang.Math.round(double)`）：java 不是「加半个再取整」，而是取指数、把尾数右移再
 `(r+1)>>1`——因为 `0.49999999999999994 + 0.5` 在 double 里会被舍成 1.0，加半的实现答 1，java 答 0
 （它的 javadoc 说的「最接近的 long」也正是 0）。**探针自己的坑**：真值里 NaN 的位要用
