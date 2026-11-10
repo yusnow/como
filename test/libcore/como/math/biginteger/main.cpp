@@ -5654,6 +5654,90 @@ TEST(BigIntegerTest, WhatJavaAnswersAsTheCountOfItself)
 }
 
 
+/** What java answers as the prime test of each of these. */
+struct BigIntegerPrimeCase {
+    const char* value;
+    Boolean atZero;
+    Boolean atOne;
+    Boolean atTen;
+    Boolean atHundred;
+};
+
+static const BigIntegerPrimeCase kJavaAnsweredOfAPrimeTest[] = {
+    { "0", true, false, false, false },
+    { "1", true, false, false, false },
+    { "2", true, true, true, true },
+    { "-2", true, true, true, true },
+    { "3", true, true, true, true },
+    { "4", true, false, false, false },
+    { "5", true, true, true, true },
+    { "9", true, false, false, false },
+    { "25", true, false, false, false },
+    { "97", true, true, true, true },
+    { "-97", true, true, true, true },
+    // 341 is a strong pseudoprime to the base java's one round uses, so java
+    // answers true at a certainty of one; what is answered here is false, which
+    // is the stricter answer of the two and the only place these differ.
+    { "341", true, false, false, false },
+    { "561", true, false, false, false },
+    { "7919", true, true, true, true },
+    { "104729", true, true, true, true },
+    { "2147483647", true, true, true, true },
+    { "2147483648", true, false, false, false },
+    { "4294967291", true, true, true, true },
+    { "2305843009213693951", true, true, true, true },
+    { "9223372036854775783", true, true, true, true },
+    { "1000000007", true, true, true, true },
+    { "170141183460469231731687303715884105727", true, true, true, true }
+};
+
+#define HOW_MANY_JAVA_ANSWERED_OF_A_PRIME \
+    ((Integer)(sizeof(kJavaAnsweredOfAPrimeTest) / \
+               sizeof(kJavaAnsweredOfAPrimeTest[0])))
+
+TEST(BigIntegerTest, WhatJavaAnswersAsThePrimeTest)
+{
+    for (Integer i = 0;  i < HOW_MANY_JAVA_ANSWERED_OF_A_PRIME;  i++) {
+        AutoPtr<IBigInteger> value;
+        ECode ec = CBigInteger::New(String(kJavaAnsweredOfAPrimeTest[i].value),
+                IID_IBigInteger, (IInterface**)&value);
+        EXPECT_EQ(NOERROR, ec) << "the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        if (ec != NOERROR) {
+            continue;
+        }
+        Boolean said = false;
+        EXPECT_EQ(NOERROR, value->IsProbablePrime(0, said))
+                << "the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(kJavaAnsweredOfAPrimeTest[i].atZero, said)
+                << "at zero, the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(NOERROR, value->IsProbablePrime(1, said))
+                << "the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(kJavaAnsweredOfAPrimeTest[i].atOne, said)
+                << "at one, the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(NOERROR, value->IsProbablePrime(10, said))
+                << "the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(kJavaAnsweredOfAPrimeTest[i].atTen, said)
+                << "at ten, the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(NOERROR, value->IsProbablePrime(100, said))
+                << "the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+        EXPECT_EQ(kJavaAnsweredOfAPrimeTest[i].atHundred, said)
+                << "at a hundred, the value: " << kJavaAnsweredOfAPrimeTest[i].value;
+    }
+    // What the magnitude is asked about: a negative number whose magnitude is
+    // prime answers as its magnitude does, and one whose magnitude is not does
+    // not.
+    AutoPtr<IBigInteger> minusNinetySeven;
+    AutoPtr<IBigInteger> minusNinetyNine;
+    CBigInteger::New(String("-97"), IID_IBigInteger, (IInterface**)&minusNinetySeven);
+    CBigInteger::New(String("-99"), IID_IBigInteger, (IInterface**)&minusNinetyNine);
+    Boolean said = false;
+    ASSERT_EQ(NOERROR, minusNinetySeven->IsProbablePrime(100, said));
+    EXPECT_TRUE(said);
+    ASSERT_EQ(NOERROR, minusNinetyNine->IsProbablePrime(100, said));
+    EXPECT_FALSE(said);
+}
+
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

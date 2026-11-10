@@ -1133,7 +1133,12 @@ ECode BigInteger::IsProbablePrime(
         prime = true;
         return NOERROR;
     }
-    prime = GetBigInt()->IsPrime(certainty);
+    // What java asks about is the magnitude, not the number: -97 answers the
+    // same as 97 does, and -2 the same as 2. Only nothing, one and the even
+    // numbers' magnitude below two are answered false.
+    AutoPtr<IBigInteger> magnitude;
+    FAIL_RETURN(Abs(magnitude));
+    prime = ((BigInteger*)IBigInteger::Probe(magnitude.Get()))->GetBigInt()->IsPrime(certainty);
     return NOERROR;
 }
 
