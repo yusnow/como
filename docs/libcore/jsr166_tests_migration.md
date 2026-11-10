@@ -4658,3 +4658,23 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testMath` **30 → 31**（表由 java 输出程序化生成）。没有缺陷，所以没有实现改动。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3990 例零失败**。
 
+
+**2026-11-10（B267：Scanner 少了 java 的形状闸门，已修；B268：字符串来的 NaN 符号位，记档未修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Sc2.java`，14 个 token 各问 `hasNextDouble/nextDouble` 与
+  `hasNextInt/nextInt`。java 的 `Scanner.nextDouble` 不是直接 `Double.parseDouble`——它先用自己的模式
+  圈 token：`1d`（带 d 后缀）**拒**、`0x1p3` **拒**、`0x1.0p3` **收**（8.0）、`0x10` 拒、`1_000` 拒、
+  `.5`/`5.`/`+7`/`2147483648`/`12.0` 收、`±NaN`/`±Infinity` 收。
+- 本库（改前）直接把 token 交给 `StringUtils::ParseDouble`，于是 `1d`、`0x1p3` 被收下（`hasNextDouble`
+  答 true、`nextDouble` 答数），其余 10 行本来就一致。
+- 修法：`Scanner.cpp` 新增 `IsANumberToken258` 形状闸门（十进制 `[+-]?digits[.digits][e±digits]`；
+  十六进制**必须带点与 p 指数**；`±NaN`/`±Infinity`；**不收 f/F/d/D 后缀**），`HasNextDouble` 与
+  `NextDouble` 都先过它。**只动 Scanner 这一层**——`StringUtils::ParseDouble` 对应的是
+  `Double.parseDouble`，改它会波及 `Double.valueOf` 一族。
+- 判据：`testScanner` **5 → 6**（13 行真值 + 一行只断言「是 NaN」）。**改前对照**：同一张表在未修时
+  `0x1p3` 与 `1d` 两行红（`HasNextDouble` 期望 false 实得 true；`NextDouble` 期望拒、实得 0）。
+- **B268（记档未修）**：`NextDouble("NaN")` 交回的位是 `0xfff8000000000000`，java 是
+  `0x7ff8000000000000`——看起来那条路把 NaN 算成了 `0.0/0.0`（x86 给 -NaN）。要修得先定位
+  `StringToReal` 的哪一步造出它，再定归一化放在哪一层，本轮只把它钉进判据（那一行不断言符号位）。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3991 例零失败**（上一轮 3990，+1）。
+

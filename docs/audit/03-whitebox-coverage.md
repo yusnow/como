@@ -3,7 +3,7 @@
 原则：不追求数量，追求「同一断言在改前必红、改后必绿」的检出能力；每批判据均配改前对照
 （回退重编实测红）与恢复后全绿。
 
-## 本审计系列新增判据（3948 → 3990，+42；其中 B263~B266 四批 +9，Scabl 一族 +1）
+## 本审计系列新增判据（3948 → 3991，+43；其中 B263~B267 各批 +10，Scalb 一族 +1）
 
 | 模块 | 二进制 | 新增 | 形状 |
 |---|---|---|---|
@@ -21,6 +21,7 @@
 | BigInteger/BigDecimal 哈希（B263） | testBigInteger / testBigDecimal | 69→70 / 52→53 | 17 + 15 行 java 真值（±2^32、2^63、30 位、1/1.0/1.00、1E+400）+ 同值同哈希与 1≠1.0 的反向对照（改前两条各红） |
 | BigInteger 素性（B264） | testBigInteger | 70→71 | 22 值 × certainty 0/1/10/100 的 java 真值（含 ±2、±97、341/561、2^31/2^63/2^127 附近的素数）+ −97/−99 正反对照（改前 −2/−97 六行红） |
 | Math 角度换算（B266） | testMath | 29→30 | 24 行位级真值（±0.0、45/90/180/360、1e300、1e-300、两个次正规、NaN、±∞）（改前 7 行红） |
+| Scanner 的接受面（B267） | testScanner | 5→6 | 13 个 token 的 java 真值（hex 浮点带点才收、`1d` 拒、`.5`/`5.`/`+7`/`2147483648` 收）+ NaN 行只断言是 NaN（B268）（改前 2 行红） |
 | Math 缩放（查净，无缺陷） | testMath | 30→31 | Scalb 双 132 行 + 单 99 行位级真值（NaN、±0、±∞、MAX/MIN_VALUE、次正规、scaleFactor 0/±1/±512/±2099/±1074/Integer.MIN/MAX） |
 | Math 取整与位级（B265） | testMath | 24→29 | round(double/float) 30 行、floorDiv/Mod 整数与长整数各 8 对（含 MIN/−1）、abs/max/min/copySign/nextAfter/nextUp/nextDown/ulp/IEEEremainder/ceil/floor/rint/signum/getExponent 三十余条位级对照（改前 0.49999999999999994 那行红） |
 
