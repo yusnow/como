@@ -1043,7 +1043,10 @@ ECode StringToReal::ParseName(
         return NOERROR;
     }
     if (length == 3 && name.Substring(i, i + 3).EqualsIgnoreCase("NaN")) {
-        value = IFloat::NaN;
+        // The nothing java answers, by its bits: IFloat::NaN is 0.0f / 0.0f,
+        // which the machine gives as a *negative* nothing, and java answers the
+        // positive one (Double.parseDouble("NaN") is 0x7ff8000000000000).
+        value = Math::IntegerBitsToFloat(0x7fc00000);
         return NOERROR;
     }
     Logger::E("StringToReal", "Invalid Double: \"%s\"", name.string());

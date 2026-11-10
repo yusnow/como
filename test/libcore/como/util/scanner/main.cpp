@@ -346,14 +346,15 @@ TEST(ScannerTest, WhatJavaAnswersOfATokenThatStandsAlone)
         delete asked;
     }
 
-    // The one that is only asked about its nothingness: java answers NaN for
-    // it, and what is asked here is that it is NaN - the sign of the nothing
-    // this tree makes is not java's, which is written up separately.
+    // The one that has nothing to hold: java answers NaN for it, and by the
+    // same bits - 0x7ff8000000000000, not the negative nothing the machine
+    // makes out of 0.0 / 0.0 (B268).
     Scanner* asked = Over("NaN");
     Double nothing = 0.0;
     EXPECT_TRUE(asked->HasNextDouble());
     EXPECT_EQ(NOERROR, asked->NextDouble(nothing));
     EXPECT_TRUE(nothing != nothing);
+    EXPECT_EQ(0x7ff8000000000000ULL, BitsOfADouble258(nothing));
     delete asked;
 }
 
