@@ -48,6 +48,12 @@ B262（`java.io.SequenceInputStream`，三处 + 一处吞回答）：java 的 `n
 `close()` 它（第二个也在内），`close()` 把 `in` 置空所以此后 `read()` 答 **-1**、`available()` 答 **0**，
 而 `read(byte[],off,len)` 拿到组成流的空程（0）时**跳到下一个流**；`close()` 与流转场时 `in.close()`
 的回答会被抛出去并停在那个流上。COMO 原来「第二个永不关、关闭后答 IOE、空程原样交回、Close 回答全丢」。
+B265（`java.lang.Math.round(double)`）：java 不是「加半个再取整」，而是取指数、把尾数右移再
+`(r+1)>>1`——因为 `0.49999999999999994 + 0.5` 在 double 里会被舍成 1.0，加半的实现答 1，java 答 0
+（它的 javadoc 说的「最接近的 long」也正是 0）。**探针自己的坑**：真值里 NaN 的位要用
+`doubleToRawLongBits`，`doubleToLongBits` 会把 NaN 规范化成 0x7ff8…，而 `copySign(NaN,-1.0)` 与
+`IEEEremainder(5.0,0.0)` 的原始位是 0xfff8…。
+
 B264（`java.math.BigInteger.isProbablePrime`）：java 先把数取绝对值再问（`if (certainty <= 0) return true;
 BigInteger w = this.abs(); ...`），所以 `-97` 答 true；本库把带符号的数直接交给素性测试，所有负数一律 false。
 同族的 `NextProbablePrime` 这一边是明写拒绝负数的，两处口径本来就不一致。**保留的一处差异**：`341`

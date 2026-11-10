@@ -1,7 +1,7 @@
 # 缺陷清单及修复记录（本审计系列）
 
 每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
-release 全套 248 / 247 passed / 0 failed / 3983 例零失败。
+release 全套 248 / 247 passed / 0 failed / 3988 例零失败。
 
 | 缺陷 | 位置 | 一句话 | 等级 | 状态 |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@ release 全套 248 / 247 passed / 0 failed / 3983 例零失败。
 | B262 | `SequenceInputStream.cpp` 的 `Read`×2、`Available`、`Close`、`OnToTheNext` | 接起来的流：读完第二个不关它（句柄泄漏）、关闭后 read/available 答 IOE 而 java 答 -1/0、组成流答空程时不跳到下一个；两处 Close 回答被丢 | 中 | 已修（三处对齐 + testSequenceInputStream 5→8 例；改前 4 红） |
 | B263 | `BigInteger.cpp` / `BigDecimal.cpp` 的 `GetHashCode` | 两个哈希都不是 java 的那个数：BigInteger 乘数 33 且低 limb 先折（java 31、高 limb 先折）；BigDecimal 用 Harmony 的 33/17 | 低 | 已修（对齐 31 公式 + 两处判据共 32 行真值；改前两条各红） |
 | B264 | `BigInteger.cpp` 的 `IsProbablePrime` | 负数问错对象：java 问绝对值（-97 答 true），本库所有负数一律 false | 低-中 | 已修（先 Abs 再问；22 值 × 4 档 certainty 判据；改前 −2/−97 六行红） |
+| B265 | `como/core/Math.h` 的 `Math::Round(Double)` | 加半个再取整：0.49999999999999994 加 0.5 舍成 1.0，答 1（java 移位实现答 0） | 低 | 已修（照 java 的位移算法；testMath 24→29；改前该行红） |
 
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor

@@ -4606,3 +4606,26 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3983 例零失败**
   （上一轮 3982，+1 即本批用例）。
 
+
+**2026-11-10（B265：Math::Round(Double) 把「半的前一个数」加成了整，已修）**：
+
+- 走查对象：`libcore/inc/como/core/Math.h` 的 `Math::Round(Double)`（`CMath::Round` 只是转调它）。
+  真值 = 桌面 JDK17：`/home/xilong/hd8t/tmp/jprobe/M1.java`（97 行，round 双/单精度、
+  floorDiv/floorMod 整数与长整数、abs/max/min/copySign/nextAfter/nextUp/nextDown/ulp/
+  IEEEremainder/ceil/floor/rint/signum/getExponent 的位级对照）。
+- 缺陷：`(Long)floor(a + 0.5)`。`0.49999999999999994` 是比 0.5 小的最大 double，它加 0.5 在 double 里
+  被舍入成 **1.0**，于是答 1；java 的实现在 JDK7 之后是**移位**（取指数、尾数右移、`(r+1)>>1`），
+  专门避开这次舍入，答 **0** —— 它的 javadoc 说的「最接近的 long」也正是 0。
+- 修法：照 java 的位移算法重写；NaN 与 ±2^63 的饱和仍由原来的守卫管（C++ 里把超范围的 double 转
+  `Long` 是 UB，不能裸走 `(Long)a`）。`Round(Float)` 未动——十二条 float 真值本来就全对。
+- 判据：`testMath` **24 → 29**（round 双 18 行 / 单 12 行；floorDiv 与 floorMod 整数、长整数各 8 对，
+  含 `INT_MIN / -1` 与 `LONG_MIN / -1` 的回绕、0 余数；位级一族三十余条，含 ±0.0 与 NaN 的符号位、
+  `ulp` 的 0/NaN/∞、`IEEEremainder` 的除零、`ceil/floor/rint` 的 -0.0 与半偶、`getExponent` 的 0/NaN/∞、
+  `abs(INT_MIN)`/`abs(LONG_MIN)` 的回绕）。**改前对照**：未修时 `WhatJavaAnswersAsTheRoundOfADouble`
+  FAILED，红的正是 `0x3fdfffffffffffff` 那一行（期望 0、实得 1）。
+- **探针自己的坑**：真值里 NaN 的位要用 `doubleToRawLongBits`；`doubleToLongBits` 会把 NaN 规范化成
+  0x7ff8…，而 `copySign(NaN,-1.0)` 与 `IEEEremainder(5.0,0.0)` 的原始位是 0xfff8…（我第一版这两行写错，
+  看起来像实现错）。
+- 回归：release 全套（带构建，因为改的是公共头）**248 二进制 / 247 passed / 0 failed / 8 skipped /
+  3988 例零失败**（上一轮 3983，+5 即本批五条用例）。
+
