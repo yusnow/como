@@ -41,6 +41,6 @@
 
 ## 质量基线
 
-- release 全套：248 二进制 / 247 passed / 0 failed / 8 skipped / 3989 例零失败。
+- release 全套：248 二进制 / 247 passed / 0 failed / 8 skipped / 3990 例零失败。
 - aubsan 抽查（各批新触及的二进制）：零报告。
 - 生成器：重建后的 cdlc 对 397 个 .cdl × component + 主构件 × 三模式共 403 次调用零崩溃。

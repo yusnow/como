@@ -4647,3 +4647,14 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套（带构建）**248 二进制 / 247 passed / 0 failed / 8 skipped / 3989 例零失败**
   （上一轮 3988，+1 即本批）。
 
+
+**2026-11-10（Scalb 一族差分：全净，只加判据）**：
+
+- `libcore/src/como/core/Math.cpp` 的两个 `Scalb` 读码核过与 OpenJDK 同构（MAX_SCALE 的式子、
+  ±512 两段步进、Hacker's Delight 取模、float 版在 double 里算完再收窄一次），再用真值确认。
+- 差分：`/home/xilong/hd8t/tmp/jprobe/Sc1.java` —— double 12 个值 × 11 个 scaleFactor（0/±1/±512/
+  ±2099/1074/-1075/Integer.MIN/MAX）= 132 行，float 9 个值 × 11 档 = 99 行，全部按位比：
+  **231 行与 JDK17 逐字相同**（含 NaN、±0、±∞、MAX/MIN_VALUE、次正规、越界的 scaleFactor）。
+- 判据：`testMath` **30 → 31**（表由 java 输出程序化生成）。没有缺陷，所以没有实现改动。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3990 例零失败**。
+
