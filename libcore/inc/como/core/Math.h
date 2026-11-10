@@ -19,6 +19,7 @@
 
 #include <comotypes.h>
 #include <math.h>
+#include <string.h>
 
 namespace como {
 namespace core {
@@ -526,7 +527,27 @@ inline Long Math::Round(
         return 0x8000000000000000ll;
                // 7 6 5 4 3 2 1 0
     }
-    return (Long)floor(a + 0.5);
+    /**
+     * What java does, which is not to add a half to the number and take the
+     * floor of it: adding the half rounds a number that stands just under it
+     * up to the whole one - 0.49999999999999994 + 0.5 is 1.0 as a double - and
+     * what java answers for that number is 0, which is the whole number
+     * nearest to it. The bits are shifted instead, so that nothing is rounded
+     * before the answer is taken.
+     */
+    unsigned long long bits = 0;
+    memcpy(&bits, &a, sizeof(bits));
+    Long biasedExponent = (Long)((bits & 0x7ff0000000000000ULL) >> 52);
+    Long shift = (53 - 2 + 1023) - biasedExponent;
+    if ((shift & -64) == 0) {
+        // 0 <= shift < 64: the whole part is inside the significand.
+        Long significand = (Long)((bits & 0x000fffffffffffffULL) | 0x0010000000000000ULL);
+        if ((bits >> 63) != 0) {
+            significand = -significand;
+        }
+        return ((significand >> shift) + 1) >> 1;
+    }
+    return (Long)a;
 }
 
 inline Integer Math::Round(

@@ -2116,3 +2116,298 @@ TEST(MathTest, ThePowerOfTwoScalingsOfBothKinds)
                 << row.figures << " scaled by " << row.scaleFactor;
     }
 }
+/*
+ * What java answers for the rounding and the bit-twiddling of java.lang.Math.
+ * The numbers are given by their bits, so that the same number is asked about
+ * here as the one java was asked about.
+ */
+static Long BitsOfDouble(Double value)
+{
+    Long bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+static Double DoubleOfBits(unsigned long long bits)
+{
+    Double value = 0.0;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+static unsigned int BitsOfFloat(Float value)
+{
+    unsigned int bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+static Float FloatOfBits(unsigned int bits)
+{
+    Float value = 0.0f;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
+
+struct MathRoundOfDouble {
+    unsigned long long bits;
+    Long rounded;
+};
+
+static const MathRoundOfDouble kJavaAnsweredOfARound[] = {
+    { 0x0000000000000000ULL, 0 },
+    { 0x8000000000000000ULL, 0 },
+    { 0x3fe0000000000000ULL, 1 },
+    { 0xbfe0000000000000ULL, 0 },
+    { 0x3ff8000000000000ULL, 2 },
+    { 0xbff8000000000000ULL, -1 },
+    { 0x4004000000000000ULL, 3 },
+    { 0xc004000000000000ULL, -2 },
+    { 0x3fdfffffffffffffULL, 0 },
+    { 0x432fffffffffffffULL, 4503599627370496LL },
+    { 0x4415af1d78b58c40ULL, 9223372036854775807LL },
+    { 0xc415af1d78b58c40ULL, LONG_MIN },
+    { 0x00000000000007e8ULL, 0 },
+    { 0x7ff8000000000000ULL, 0 },
+    { 0x7ff0000000000000ULL, 9223372036854775807LL },
+    { 0xfff0000000000000ULL, LONG_MIN },
+    { 0x3ff0000000000000ULL, 1 },
+    { 0x3fefffffffffffffULL, 1 }
+};
+
+TEST(MathTest, WhatJavaAnswersAsTheRoundOfADouble)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfARound) /
+            sizeof(kJavaAnsweredOfARound[0]));  i++) {
+        Long rounded = 0;
+        EXPECT_EQ(NOERROR, math->Round(DoubleOfBits(kJavaAnsweredOfARound[i].bits), rounded))
+                << "the bits: " << kJavaAnsweredOfARound[i].bits;
+        EXPECT_EQ(kJavaAnsweredOfARound[i].rounded, rounded)
+                << "the bits: " << kJavaAnsweredOfARound[i].bits;
+    }
+}
+
+struct MathRoundOfFloat {
+    unsigned int bits;
+    Integer rounded;
+};
+
+static const MathRoundOfFloat kJavaAnsweredOfAFloatRound[] = {
+    { 0x00000000U, 0 },
+    { 0x80000000U, 0 },
+    { 0x3f000000U, 1 },
+    { 0xbf000000U, 0 },
+    { 0x3fc00000U, 2 },
+    { 0xbfc00000U, -1 },
+    { 0x4b000000U, 8388608 },
+    { 0x501502f9U, 2147483647 },
+    { 0x7fc00000U, 0 },
+    { 0x7f800000U, 2147483647 },
+    { 0xff800000U, INT_MIN },
+    { 0x3effffffU, 0 }
+};
+
+TEST(MathTest, WhatJavaAnswersAsTheRoundOfAFloat)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfAFloatRound) /
+            sizeof(kJavaAnsweredOfAFloatRound[0]));  i++) {
+        Integer rounded = 0;
+        EXPECT_EQ(NOERROR, math->Round(FloatOfBits(kJavaAnsweredOfAFloatRound[i].bits), rounded))
+                << "the bits: " << kJavaAnsweredOfAFloatRound[i].bits;
+        EXPECT_EQ(kJavaAnsweredOfAFloatRound[i].rounded, rounded)
+                << "the bits: " << kJavaAnsweredOfAFloatRound[i].bits;
+    }
+}
+
+struct MathFloorOfAQuotient {
+    Integer dividend;
+    Integer divisor;
+    Integer quotient;
+    Integer remainder;
+};
+
+static const MathFloorOfAQuotient kJavaAnsweredOfAFloor[] = {
+    { 7, 3, 2, 1 },
+    { -7, 3, -3, 2 },
+    { 7, -3, -3, -2 },
+    { -7, -3, 2, -1 },
+    { INT_MIN, -1, INT_MIN, 0 },
+    { INT_MIN, 1, INT_MIN, 0 },
+    { 0, -1, 0, 0 },
+    { 5, 5, 1, 0 }
+};
+
+TEST(MathTest, WhatJavaAnswersAsTheFloorOfAQuotient)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfAFloor) /
+            sizeof(kJavaAnsweredOfAFloor[0]));  i++) {
+        Integer value = 0;
+        EXPECT_EQ(NOERROR, math->FloorDiv(kJavaAnsweredOfAFloor[i].dividend,
+                kJavaAnsweredOfAFloor[i].divisor, value))
+                << "the dividend: " << kJavaAnsweredOfAFloor[i].dividend;
+        EXPECT_EQ(kJavaAnsweredOfAFloor[i].quotient, value)
+                << "the dividend: " << kJavaAnsweredOfAFloor[i].dividend;
+        EXPECT_EQ(NOERROR, math->FloorMod(kJavaAnsweredOfAFloor[i].dividend,
+                kJavaAnsweredOfAFloor[i].divisor, value))
+                << "the dividend: " << kJavaAnsweredOfAFloor[i].dividend;
+        EXPECT_EQ(kJavaAnsweredOfAFloor[i].remainder, value)
+                << "the dividend: " << kJavaAnsweredOfAFloor[i].dividend;
+    }
+}
+
+struct MathFloorOfALongQuotient {
+    Long dividend;
+    Long divisor;
+    Long quotient;
+    Long remainder;
+};
+
+static const MathFloorOfALongQuotient kJavaAnsweredOfALongFloor[] = {
+    { 7LL, 3LL, 2LL, 1LL },
+    { -7LL, 3LL, -3LL, 2LL },
+    { 7LL, -3LL, -3LL, -2LL },
+    { -7LL, -3LL, 2LL, -1LL },
+    { LONG_MIN, -1LL, LONG_MIN, 0LL },
+    { LONG_MIN, 1LL, LONG_MIN, 0LL },
+    { 0LL, -1LL, 0LL, 0LL },
+    { 5LL, 5LL, 1LL, 0LL }
+};
+
+TEST(MathTest, WhatJavaAnswersAsTheFloorOfALongQuotient)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfALongFloor) /
+            sizeof(kJavaAnsweredOfALongFloor[0]));  i++) {
+        Long value = 0;
+        EXPECT_EQ(NOERROR, math->FloorDiv(kJavaAnsweredOfALongFloor[i].dividend,
+                kJavaAnsweredOfALongFloor[i].divisor, value))
+                << "the dividend: " << kJavaAnsweredOfALongFloor[i].dividend;
+        EXPECT_EQ(kJavaAnsweredOfALongFloor[i].quotient, value)
+                << "the dividend: " << kJavaAnsweredOfALongFloor[i].dividend;
+        EXPECT_EQ(NOERROR, math->FloorMod(kJavaAnsweredOfALongFloor[i].dividend,
+                kJavaAnsweredOfALongFloor[i].divisor, value))
+                << "the dividend: " << kJavaAnsweredOfALongFloor[i].dividend;
+        EXPECT_EQ(kJavaAnsweredOfALongFloor[i].remainder, value)
+                << "the dividend: " << kJavaAnsweredOfALongFloor[i].dividend;
+    }
+}
+
+TEST(MathTest, WhatJavaAnswersAsTheBitsOfTheseDoubles)
+{
+    AutoPtr<MathStatic::Class> math = NewMath();
+    Double got = 0.0;
+    Long gotBits = 0;
+    Integer gotExponent = 0;
+
+    // What is left of a number after the sign is taken off, and what the two
+    // ends of the pair answer when one of them is a nothing.
+    ASSERT_EQ(NOERROR, math->Abs(-0.0, got));
+    EXPECT_EQ(0x0000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Max(-0.0, 0.0, got));
+    EXPECT_EQ(0x0000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Min(-0.0, 0.0, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Max(DoubleOfBits(0x7ff8000000000000ULL), 1.0, got));
+    EXPECT_EQ(0x7ff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Min(1.0, DoubleOfBits(0x7ff8000000000000ULL), got));
+    EXPECT_EQ(0x7ff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // The sign of one number put on another, nothing included.
+    ASSERT_EQ(NOERROR, math->CopySign(1.0, -0.0, got));
+    EXPECT_EQ(0xbff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->CopySign(-1.0, 0.0, got));
+    EXPECT_EQ(0x3ff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->CopySign(DoubleOfBits(0x7ff8000000000000ULL), -1.0, got));
+    // The sign of the nothing that comes out is the sign that was asked for,
+    // which is not the same number of bits as the one that went in.
+    EXPECT_EQ(0xfff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // The number that stands next to this one on the way to that one.
+    ASSERT_EQ(NOERROR, math->NextAfter(1.0, 2.0, got));
+    EXPECT_EQ(0x3ff0000000000001ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->NextAfter(0.0, 1.0, got));
+    EXPECT_EQ(0x0000000000000001ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->NextAfter(-0.0, 0.0, got));
+    EXPECT_EQ(0x0000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->NextAfter(DoubleOfBits(0x7fefffffffffffffULL),
+            DoubleOfBits(0x7ff0000000000000ULL), got));
+    EXPECT_EQ(0x7ff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->NextUp(0.0, got));
+    EXPECT_EQ(0x0000000000000001ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->NextDown(0.0, got));
+    EXPECT_EQ(0x8000000000000001ULL, (unsigned long long)BitsOfDouble(got));
+
+    // How far apart the neighbours of this one are, nothing and the ends
+    // included.
+    ASSERT_EQ(NOERROR, math->Ulp(0.0, got));
+    EXPECT_EQ(0x0000000000000001ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Ulp(-0.0, got));
+    EXPECT_EQ(0x0000000000000001ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Ulp(DoubleOfBits(0x7ff8000000000000ULL), got));
+    EXPECT_EQ(0x7ff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Ulp(DoubleOfBits(0x7ff0000000000000ULL), got));
+    EXPECT_EQ(0x7ff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Ulp(1.0, got));
+    EXPECT_EQ(0x3cb0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // What is left of a division that is rounded to the nearest whole.
+    ASSERT_EQ(NOERROR, math->IEEEremainder(5.0, 3.0, got));
+    EXPECT_EQ(0xbff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->IEEEremainder(-5.0, 3.0, got));
+    EXPECT_EQ(0x3ff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->IEEEremainder(5.0, 0.0, got));
+    EXPECT_EQ(0xfff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // And the three ways of taking a whole out of a number: -0.0 comes back
+    // from all of them, and rint goes to the even one.
+    ASSERT_EQ(NOERROR, math->Ceil(-0.5, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Floor(-0.5, got));
+    EXPECT_EQ(0xbff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Rint(2.5, got));
+    EXPECT_EQ(0x4000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Ceil(-0.0, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Floor(-0.0, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Rint(-0.5, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // The sign of a number, with nothing answering nothing.
+    ASSERT_EQ(NOERROR, math->Signum(-0.0, got));
+    EXPECT_EQ(0x8000000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Signum(DoubleOfBits(0x7ff8000000000000ULL), got));
+    EXPECT_EQ(0x7ff8000000000000ULL, (unsigned long long)BitsOfDouble(got));
+    ASSERT_EQ(NOERROR, math->Signum(-3.0, got));
+    EXPECT_EQ(0xbff0000000000000ULL, (unsigned long long)BitsOfDouble(got));
+
+    // The exponent a number is written with, which is not the same as its
+    // power of two once it is a small one.
+    ASSERT_EQ(NOERROR, math->GetExponent(1.0, gotExponent));
+    EXPECT_EQ(0, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(0.5, gotExponent));
+    EXPECT_EQ(-1, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(0.0, gotExponent));
+    EXPECT_EQ(-1023, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(-0.0, gotExponent));
+    EXPECT_EQ(-1023, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(DoubleOfBits(0x7ff8000000000000ULL), gotExponent));
+    EXPECT_EQ(1024, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(DoubleOfBits(0x7ff0000000000000ULL), gotExponent));
+    EXPECT_EQ(1024, gotExponent);
+    ASSERT_EQ(NOERROR, math->GetExponent(0.0f, gotExponent));
+    EXPECT_EQ(-127, gotExponent);
+
+    // A whole that cannot hold what it is given is cut at the ends, not
+    // wrapped.
+    ASSERT_EQ(NOERROR, math->Abs(INT_MIN, gotExponent));
+    EXPECT_EQ(INT_MIN, gotExponent);
+    Long longValue = 0;
+    ASSERT_EQ(NOERROR, math->Abs((Long)LONG_MIN, longValue));
+    EXPECT_EQ(LONG_MIN, longValue);
+
+    (void)gotBits;
+}
