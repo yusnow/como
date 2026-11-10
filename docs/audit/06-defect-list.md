@@ -1,7 +1,7 @@
 # 缺陷清单及修复记录（本审计系列）
 
 每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
-release 全套 246 / 245 passed / 0 failed / 3965 例零失败。
+release 全套 248 / 247 passed / 0 failed / 3980 例零失败。
 
 | 缺陷 | 位置 | 一句话 | 等级 | 状态 |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ release 全套 246 / 245 passed / 0 failed / 3965 例零失败。
 
 | B260 | `TimeUnit.cpp` 的 `Sleep` | 毫秒以下余数经饱和转换算出垃圾（Thread::Sleep 答 IAE 或静默多睡） | 低 | 已修（java excessNanos 逐单位） |
 | B261 | `CPropertyPermission.h` 构造丢参 + `Permissions`/`PermissionCollection`/`BasicPermission::Implies` 占位实现 | security 的 Permission 族：构造无名、implies 恒 true、IsReadOnly 恒 true、不存储 | 中 | 已修（四层全修 + testPermissions 新目录 + 11 行 JDK 差分表） |
+| B262 | `SequenceInputStream.cpp` 的 `Read`×2、`Available`、`Close`、`OnToTheNext` | 接起来的流：读完第二个不关它（句柄泄漏）、关闭后 read/available 答 IOE 而 java 答 -1/0、组成流答空程时不跳到下一个；两处 Close 回答被丢 | 中 | 已修（三处对齐 + testSequenceInputStream 5→8 例；改前 4 红） |
 
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor

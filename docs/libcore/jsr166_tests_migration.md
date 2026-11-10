@@ -4527,3 +4527,34 @@ testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
 AddRef/Release 配平在 ASan 观察下也干净，补上了「只有堆增长、没有
 UAF 观察」这一半。跑完按基线流程清理（aubsan 树去开关重配 + 重编
 comort + 删 ZMQ 二进制）。
+
+**2026-11-10（B262：SequenceInputStream 的「读完第二个不关」「关闭后应答 -1/0」「空程不跳下一个」三处已修）**：
+
+- 走查对象：`libcore/src/como/io/SequenceInputStream.cpp`（180 行，库内无使用者，纯公开 API 面；
+  既有 `testSequenceInputStream` 5 例）。**真值 = 桌面 JDK17 的 `java.io.SequenceInputStream`**，
+  探针 `/home/xilong/hd8t/tmp/jprobe/SIS1.java` 用三个自写流：记关闭的 `Traced`（包一层
+  `ByteArrayInputStream` 并覆写 `close()`）、`read(byte[],off,len)` 恒答 0 的 `ZeroStream`、
+  以及只观测「谁被关了、什么时候被关」的组合。逐条实测：`close()` 之后 `read()=-1`、
+  `read(buf,0,2)=-1`、`available()=0`；`close()` 把**两个流都关**（不管读到哪儿）；
+  第一个流跑尽时被关、第二个**在读到 -1 的那一刻**被关；组成流答空程时 java 跳到下一个流
+  （`n=0` → `nextStream()` → 第二个流的 `hi` 交出来，且第一个已被关闭）。
+- 三处偏离（改前 8 例里 4 红）：(1) 第二个流跑尽后**永不关闭**（只有显式 `Close()` 才关）——
+  读到结尾不 close 的调用方把第二个流（可能是文件）一直开着，是句柄泄漏；(2) 类自带 `mClosed`，
+  关闭后 `Read`/`Available` 答 `E_IO_EXCEPTION`，java 答 -1/0；(3) `Read(byte[],off,len)` 拿到
+  组成流的 0 就原样交回，java 是 `do { n = in.read(...); if (n > 0) return n; nextStream(); }
+  while (in != null)`。另有一处同族的「丢回答」：`Close()` 与流转场时的 `in->Close()` 回答全被丢。
+- 修法：`OnToTheNext()` 改成「先关当前这个、再挪到下一个（第二个跑完就挪到空）」并把关闭的回答
+  `FAIL_RETURN` 交回；`Read` 两个入口在「跑尽」与「答空程」两处都走它；`Close()` 照 java 的
+  `do { nextStream(); } while (in != null)` 重写（一个关不掉就停在那里、把它交出去，后面的不碰）；
+  **删掉 `mClosed`**——关掉后两个流都空，read/available 自然答 -1/0。
+- 一处记档：这与 `IInputStream.cdl` 里「关闭后再读答 E_IO_EXCEPTION」的一般说法不同，
+  这一处按 java 对齐（B262 行已写明）。既有断言 `WhatIsClosedIsClosedWhole` 原本锁的是
+  `E_IO_EXCEPTION`，**已改写并披露**。
+- 判据：`testSequenceInputStream` **5 → 8 例**（`TheSecondIsClosedWhenWhatItHoldsHasBeenRead`、
+  `WhatIsClosedIsClosedWhole`（改写）、`AStreamThatAnswersAnEmptyRunIsMovedOnFrom`、
+  `AStreamThatWillNotCloseStopsTheClosingAndIsStillRead`；三个自写流桩 `TracedStream`/
+  `EmptyRunStream`/`RefusingCloseStream`）。**改前对照**：实现换回 HEAD 重编，8 例里 4 红、
+  另 4 例（既有面）仍绿。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3980 例零失败**
+  （实测；上一轮 3977，+3 即本批的 5→8）。
+

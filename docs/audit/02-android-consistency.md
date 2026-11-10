@@ -43,3 +43,11 @@ B241–B255 与更早 B226–B240 各行，其中「与 java 语义相反/缺检
 B242（toArray 拒答应传播）、B243（lastIndexOf 应从尾走）、B244/B245（元素级相等应传播）、
 B246/B248/B250（toString 拒答应穿出）、B251（垃圾长度不应写入）、B252（null 替换应 NPE）、
 B255（组号越界应 IOOBE、reset(null) 应 NPE）。
+
+B262（`java.io.SequenceInputStream`，三处 + 一处吞回答）：java 的 `nextStream()` 每跑完一个流就
+`close()` 它（第二个也在内），`close()` 把 `in` 置空所以此后 `read()` 答 **-1**、`available()` 答 **0**，
+而 `read(byte[],off,len)` 拿到组成流的空程（0）时**跳到下一个流**；`close()` 与流转场时 `in.close()`
+的回答会被抛出去并停在那个流上。COMO 原来「第二个永不关、关闭后答 IOE、空程原样交回、Close 回答全丢」。
+**探针**：`/home/xilong/hd8t/tmp/jprobe/SIS1.java`（三个自写流：记关闭的 Traced、只答空程的 ZeroStream、
+分别观测「关到底」「空程跳过」「先关后读」）。这一处按 java 对齐的后果是**与 `IInputStream.cdl` 里
+「关闭后再读答 E_IO_EXCEPTION」的一般说法不同**，已在 B262 行记档。

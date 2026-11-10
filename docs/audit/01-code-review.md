@@ -13,15 +13,16 @@
   - 文本族：AbstractStringBuilder/StringBuilder、String、Formatter、FieldPosition。
   - regex：Pattern（全读）、Matcher（appendReplacement/appendTail/replaceAll/replaceFirst/Reset/Region/组号族）。
   - io：PrintWriter/PrintStream（print(Object) 族）、FileInputStream/FileOutputStream 构造器、
-    RandomAccessFile（全净）、ServerSocketChannel::Accept（全净）。
+    RandomAccessFile（全净）、ServerSocketChannel::Accept（全净）、SequenceInputStream（B262）。
 - 每个候选缺陷先取 Android/桌面 JDK 真值（javac/java 探针），再定位、再修。
 
 ## 结果汇总
 
 - 修复合入：B241（cdlc 生成器）、B242–B244（吞码族）、B245（CHM equals）、B246（valueOf）、
   B247（FieldPosition）、B248（%s）、B251（StringBuilder 垃圾长度写坏内容）、B252（replaceAll null）、
-  B253（Reverse 写垃圾）、B254（replaceAll/indexOfSubList 元素级相等）、B255（Matcher 组号越界 + Reset(null)）、
+  B253（Reverse 写垃圾）、B254（replaceAll/indexOfSubList 元素级相等）、  B255（Matcher 组号越界 + Reset(null)）、
   B256（已关闭 Scanner 的 Next 族 ISE）、B257（Exchanger「半场会面」）、B259（DelayQueue 的 deadline 裁决序）；
+  B262（SequenceInputStream 的「读完第二个不关它」「关闭后应答 -1/0」「空程跳到下一个」三处 + 两处 Close 吞回答）；
   防御性两处（ThreadPoolExecutor::SetCorePoolSize、probe 空与丢回答）。
 - 走查净（未改）：Objects（JDK 全量差分对齐）、StringJoiner、Observable、RandomAccessFile、
   io 打开路径、Collections 全部 utility 与包装类、Arrays 的 Sort/AsList/CopyOf 族、
@@ -37,6 +38,6 @@
 
 ## 质量基线
 
-- release 全套：246 二进制 / 245 passed / 0 failed / 8 skipped / 3965 例零失败。
+- release 全套：248 二进制 / 247 passed / 0 failed / 8 skipped / 3980 例零失败。
 - aubsan 抽查（各批新触及的二进制）：零报告。
 - 生成器：重建后的 cdlc 对 397 个 .cdl × component + 主构件 × 三模式共 403 次调用零崩溃。
