@@ -29,7 +29,7 @@ release 全套 248 / 247 passed / 0 failed / 3991 例零失败。
 | B265 | `como/core/Math.h` 的 `Math::Round(Double)` | 加半个再取整：0.49999999999999994 加 0.5 舍成 1.0，答 1（java 移位实现答 0） | 低 | 已修（照 java 的位移算法；testMath 24→29；改前该行红） |
 | B266 | `como/core/Math.h` 的 `ToRadians`/`ToDegrees` | 用 StrictMath 的「除再乘」写法，Math 是「乘比率」：600 个答案里 132 个差 1 ulp | 低 | 已修（先算比率再乘；testMath 29→30；改前 7 行红） |
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
-| B268 | `StringToReal`/`ParseDouble` 的 NaN | 从文本得到的 NaN 位是 0xfff8…，java 是 0x7ff8… | 低 | **未修**（记档：先定位造 NaN 的那一步，再定归一化层） |
+| B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
 
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor

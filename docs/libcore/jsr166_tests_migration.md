@@ -4673,8 +4673,9 @@ comort + 删 ZMQ 二进制）。
   `Double.parseDouble`，改它会波及 `Double.valueOf` 一族。
 - 判据：`testScanner` **5 → 6**（13 行真值 + 一行只断言「是 NaN」）。**改前对照**：同一张表在未修时
   `0x1p3` 与 `1d` 两行红（`HasNextDouble` 期望 false 实得 true；`NextDouble` 期望拒、实得 0）。
-- **B268（记档未修）**：`NextDouble("NaN")` 交回的位是 `0xfff8000000000000`，java 是
-  `0x7ff8000000000000`——看起来那条路把 NaN 算成了 `0.0/0.0`（x86 给 -NaN）。要修得先定位
-  `StringToReal` 的哪一步造出它，再定归一化放在哪一层，本轮只把它钉进判据（那一行不断言符号位）。
+- **B268（同轮收口）**：`NextDouble("NaN")` 交回的位是 `0xfff8000000000000`，java 是
+  `0x7ff8000000000000`。定位到 `StringToReal::ParseName` 的 `value = IFloat::NaN`——`IFloat::NaN`
+  就是 `0.0f / 0.0f`，机器给的是**负** NaN；改成 `Math::IntegerBitsToFloat(0x7fc00000)`（java 的规范位），
+  判据从「只要是 NaN」收紧成「位等于 `0x7ff8000000000000`」，`testScanner` 6/6。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3991 例零失败**（上一轮 3990，+1）。
 
