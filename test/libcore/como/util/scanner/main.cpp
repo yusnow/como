@@ -9,6 +9,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <string.h>
 
 #include <comoobj.h>
 #include "como/core/SyncObject.h"
@@ -263,3 +264,96 @@ TEST(ScannerTest, WhatAClosedScannerAnswers)
     EXPECT_FALSE(scanner->HasNext());
     delete scanner;
 }
+
+/**
+ * What java answers of a token that stands alone: what its Scanner takes as a
+ * number with a point in it, and what it takes as a whole number. A token that
+ * is not the number asked for is refused and stays where it was.
+ *
+ * The shapes were taken from a JDK run, one token at a time; the row of nothing
+ * is left out on purpose - what is answered for NaN differs in its sign bit
+ * (recorded as an open point in the audit), so that row only says it is NaN.
+ */
+struct ScannerOfOneToken {
+    const char* token;
+    Boolean isANumber;
+    Boolean numberTaken;
+    unsigned long long numberBits;
+    Boolean isAWhole;
+    Boolean wholeTaken;
+    Integer whole;
+};
+
+static const ScannerOfOneToken kJavaAnsweredOfAToken[] = {
+    { "0x1.0p3", true, true, 0x4020000000000000ULL, false, false, 0 },
+    { "0x1p3", false, false, 0, false, false, 0 },
+    { "0x10", false, false, 0, false, false, 0 },
+    { "1d", false, false, 0, false, false, 0 },
+    { "1e3", true, true, 0x408f400000000000ULL, false, false, 0 },
+    { "Infinity", true, true, 0x7ff0000000000000ULL, false, false, 0 },
+    { "-Infinity", true, true, 0xfff0000000000000ULL, false, false, 0 },
+    { "1_000", false, false, 0, false, false, 0 },
+    { ".5", true, true, 0x3fe0000000000000ULL, false, false, 0 },
+    { "5.", true, true, 0x4014000000000000ULL, false, false, 0 },
+    { "+7", true, true, 0x401c000000000000ULL, true, true, 7 },
+    { "2147483648", true, true, 0x41e0000000000000ULL, false, false, 0 },
+    { "12.0", true, true, 0x4028000000000000ULL, false, false, 0 }
+};
+
+static unsigned long long BitsOfADouble258(Double value)
+{
+    unsigned long long bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+
+TEST(ScannerTest, WhatJavaAnswersOfATokenThatStandsAlone)
+{
+    for (Integer i = 0;  i < (Integer)(sizeof(kJavaAnsweredOfAToken) /
+            sizeof(kJavaAnsweredOfAToken[0]));  i++) {
+        const ScannerOfOneToken& row = kJavaAnsweredOfAToken[i];
+
+        Scanner* asked = Over(row.token);
+        EXPECT_EQ(row.isANumber, asked->HasNextDouble()) << "the token: " << row.token;
+        delete asked;
+
+        asked = Over(row.token);
+        Double number = 0.0;
+        ECode ec = asked->NextDouble(number);
+        if (row.numberTaken) {
+            EXPECT_EQ(NOERROR, ec) << "the token: " << row.token;
+            EXPECT_EQ(row.numberBits, BitsOfADouble258(number)) << "the token: " << row.token;
+        }
+        else {
+            EXPECT_EQ(como::core::E_NUMBER_FORMAT_EXCEPTION, ec) << "the token: " << row.token;
+        }
+        delete asked;
+
+        asked = Over(row.token);
+        EXPECT_EQ(row.isAWhole, asked->HasNextInt()) << "the token: " << row.token;
+        delete asked;
+
+        asked = Over(row.token);
+        Integer whole = 0;
+        ec = asked->NextInt(whole);
+        if (row.wholeTaken) {
+            EXPECT_EQ(NOERROR, ec) << "the token: " << row.token;
+            EXPECT_EQ(row.whole, whole) << "the token: " << row.token;
+        }
+        else {
+            EXPECT_EQ(como::core::E_NUMBER_FORMAT_EXCEPTION, ec) << "the token: " << row.token;
+        }
+        delete asked;
+    }
+
+    // The one that is only asked about its nothingness: java answers NaN for
+    // it, and what is asked here is that it is NaN - the sign of the nothing
+    // this tree makes is not java's, which is written up separately.
+    Scanner* asked = Over("NaN");
+    Double nothing = 0.0;
+    EXPECT_TRUE(asked->HasNextDouble());
+    EXPECT_EQ(NOERROR, asked->NextDouble(nothing));
+    EXPECT_TRUE(nothing != nothing);
+    delete asked;
+}
+

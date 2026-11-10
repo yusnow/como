@@ -17,6 +17,7 @@
 #include "como/util/Scanner.h"
 #include "como/core/StringUtils.h"
 #include <cstdlib>
+#include <cstring>
 #include <string>
 
 using como::Char;
@@ -59,6 +60,103 @@ void AppendOne(
 
 }  // namespace
 
+
+/** Whether the character is one a hexadecimal number is written with. */
+Boolean IsAHexDigit258(
+    /* [in] */ char c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+/**
+ * Whether java's Scanner would take the token as a number with a point in it.
+ *
+ * What is asked is the shape of the token and not whether it can be read at
+ * all, because java gates nextDouble with a pattern of its own and the two do
+ * not agree: a token with a d or an f on the end is a number to
+ * Double.parseDouble and not to java's Scanner (1d is refused there), and a
+ * hexadecimal one is a number to it only when it carries a point and a binary
+ * exponent - 0x1.0p3 is taken, 0x1p3 and 0x10 are not.
+ */
+Boolean IsANumberToken258(
+    /* [in] */ const String& token)
+{
+    const char* text = token.string();
+    if (nullptr == text) {
+        return false;
+    }
+    Integer at = 0;
+    if (text[at] == '+' || text[at] == '-') {
+        at++;
+    }
+    if (strcmp(text + at, "NaN") == 0 || strcmp(text + at, "Infinity") == 0) {
+        return true;
+    }
+    if (text[at] == '0' && (text[at + 1] == 'x' || text[at + 1] == 'X')) {
+        Integer i = at + 2;
+        Integer digits = 0;
+        Boolean dot = false;
+        while (IsAHexDigit258(text[i])) {
+            i++;
+            digits++;
+        }
+        if (text[i] == '.') {
+            dot = true;
+            i++;
+            while (IsAHexDigit258(text[i])) {
+                i++;
+                digits++;
+            }
+        }
+        if (!dot || (digits == 0)) {
+            return false;
+        }
+        if (text[i] != 'p' && text[i] != 'P') {
+            return false;
+        }
+        i++;
+        if (text[i] == '+' || text[i] == '-') {
+            i++;
+        }
+        Integer exponent = 0;
+        while (text[i] >= '0' && text[i] <= '9') {
+            i++;
+            exponent++;
+        }
+        return (text[i] == '\0') && (exponent > 0);
+    }
+    Integer i = at;
+    Integer digits = 0;
+    while (text[i] >= '0' && text[i] <= '9') {
+        i++;
+        digits++;
+    }
+    if (text[i] == '.') {
+        i++;
+        while (text[i] >= '0' && text[i] <= '9') {
+            i++;
+            digits++;
+        }
+    }
+    if (digits == 0) {
+        return false;
+    }
+    if (text[i] == 'e' || text[i] == 'E') {
+        i++;
+        if (text[i] == '+' || text[i] == '-') {
+            i++;
+        }
+        Integer exponent = 0;
+        while (text[i] >= '0' && text[i] <= '9') {
+            i++;
+            exponent++;
+        }
+        if (exponent == 0) {
+            return false;
+        }
+    }
+    return text[i] == '\0';
+}
 
 Scanner::Scanner(
     /* [in] */ IReader* source)
@@ -264,6 +362,11 @@ Boolean Scanner::HasNextDouble()
     if (!mHasPending) {
         return false;
     }
+    if (!IsANumberToken258(mPending)) {
+        // What java's pattern would not take is not a number ahead of it,
+        // whatever Double.parseDouble would make of it.
+        return false;
+    }
     Double value = 0;
     return SUCCEEDED(StringUtils::ParseDouble(mPending, value));
 }
@@ -280,6 +383,9 @@ ECode Scanner::NextDouble(
     HoldToken();
     if (!mHasPending) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    if (!IsANumberToken258(mPending)) {
+        return E_NUMBER_FORMAT_EXCEPTION;
     }
     ECode ec = StringUtils::ParseDouble(mPending, value);
     if (FAILED(ec)) {
