@@ -60,11 +60,14 @@ java 的 BigDecimal 是 `31 * unscaledValue().hashCode() + scale`，本库原来
 `4294967296`：31 对 1）。探针 `/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔
 `/home/xilong/hd8t/tmp/hashes.cpp`（17 个整数 + 15 个小数，改前 32 行里 28 行不同、改后逐字相同）；
 大数算术另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**全净**；
-小数的算术面也有 1112 行差分（`BD1.java` ↔ `bd1.cpp`，36 个字面值 ×
+小数的算术面也有 **1427 行**差分（`BD1.java` ↔ `bd1.cpp`，36 个字面值 ×
 toString/plainString/engineeringString/scale/precision/unscaled/hash/negate/abs/plus/
 stripTrailingZeros/movePoint±2/setScale 四式/divide 六位/ulp/toBigInteger，再加第二操作数的
 add/subtract/multiply/remainder/divideToIntegralValue、scaleByPowerOfTen、setScale 不带舍入的
-成败），**除上面那三行零的 stripTrailingZeros 外逐字相同**。素性一族 217 行见 B264。
+成败），再加 **MathContext 一族**（`round` 用 precision 3/HALF_EVEN、1/HALF_UP、5/DOWN 三档，
+`add(mc)`/`multiply(mc)`/`divide(mc)`/`pow(2,mc)` 与非终止除法的 ArithmeticException），
+**除上面那三行零的 stripTrailingZeros 外逐字相同**——舍入那一侧（半偶、半上、向下、precision 截断）
+没有找到缺陷。素性一族 217 行见 B264。
 BigDecimal 的 `stripTrailingZeros` 对零保留标度是**已定案的有意偏离**（既有用例
 `AZeroKeepsWhatItStandsAsWhenTrimmedHere` 与编年在案），本轮不动。
 
