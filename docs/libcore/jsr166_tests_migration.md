@@ -4586,3 +4586,23 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3982 例零失败**
   （上一轮 3980，+2 即本批两条用例）。
 
+
+**2026-11-10（B264：BigInteger::IsProbablePrime 对负数一律答 false，已修）**：
+
+- 接着 B263 往下问素性那一族（同一台 JDK 探针：`/home/xilong/hd8t/tmp/jprobe/PR1.java` ↔
+  `/home/xilong/hd8t/tmp/pr1.cpp`，22 个值 × {certainty 0/1/10/100, nextProbablePrime,
+  modInverse(7), max/min(0), intValueExact}）。改前 217 行里 20 行不同，其中 **16 行是同一个病灶**：
+  `-2`、`-97` 这类**负数的绝对值是素数**的数，java 答 true（它的 `isProbablePrime` 先取 `abs()`），
+  本库答 false——它把带符号的数直接交给 `BigInt::IsPrime`。
+- 同一族的口径不一致也在这一处露出来：`NextProbablePrime` 是**明写**拒绝负数的（返 E_ARITHMETIC_EXCEPTION），
+  而 `IsProbablePrime` 是「静默答 false」。
+- 修法：`IsProbablePrime` 先 `Abs` 再问（一处）。
+- **保留的一处差异**：`341`（11×31，基 2 的强伪素数）在 `certainty = 1` 时 **java 答 true**（它只做一轮
+  Miller-Rabin），本库答 false。更严格，保留不改，写进用例注释与 B264 行。
+- 判据：`testBigInteger` **70 → 71**（`WhatJavaAnswersAsThePrimeTest`：22 个值 × 四档 certainty 的
+  java 真值，含 ±2、±97、341/561、2^31 与 2^63 附近的素数、2^127 附近的素数；外加 `-97` 与 `-99`
+  的正反对照）。**改前对照**：把那一处换回 `GetBigInt()->IsPrime(certainty)` 重编，用例 FAILED，
+  红的正是 `-2` 与 `-97` 的三行。
+- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3983 例零失败**
+  （上一轮 3982，+1 即本批用例）。
+

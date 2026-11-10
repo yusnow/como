@@ -12,5 +12,5 @@
 
 底账：`docs/ai/known-issues.md`（B241–B255 及更早）、
 `docs/libcore/jsr166_tests_migration.md` 编年（逐批事实与判据）。
-基线：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 3982 例零失败；
+基线：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 3983 例零失败；
 soak 5 种子 ×300s 全 rc=0、lost from maps 0。

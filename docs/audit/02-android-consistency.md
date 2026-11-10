@@ -48,6 +48,11 @@ B262（`java.io.SequenceInputStream`，三处 + 一处吞回答）：java 的 `n
 `close()` 它（第二个也在内），`close()` 把 `in` 置空所以此后 `read()` 答 **-1**、`available()` 答 **0**，
 而 `read(byte[],off,len)` 拿到组成流的空程（0）时**跳到下一个流**；`close()` 与流转场时 `in.close()`
 的回答会被抛出去并停在那个流上。COMO 原来「第二个永不关、关闭后答 IOE、空程原样交回、Close 回答全丢」。
+B264（`java.math.BigInteger.isProbablePrime`）：java 先把数取绝对值再问（`if (certainty <= 0) return true;
+BigInteger w = this.abs(); ...`），所以 `-97` 答 true；本库把带符号的数直接交给素性测试，所有负数一律 false。
+同族的 `NextProbablePrime` 这一边是明写拒绝负数的，两处口径本来就不一致。**保留的一处差异**：`341`
+（11×31）在 certainty = 1 时 java 答 true（只做一轮 Miller-Rabin），本库答 false —— 更严格，保留。
+
 B263（`java.math.BigInteger` / `java.math.BigDecimal` 的 `hashCode`）：java 的
 BigInteger 是 `h = 31*h + mag[i]` 且 **`mag[0]` 是最高位 limb**，本库原来乘数 33、从低位 limb 起折；
 java 的 BigDecimal 是 `31 * unscaledValue().hashCode() + scale`，本库原来是 Harmony 的
