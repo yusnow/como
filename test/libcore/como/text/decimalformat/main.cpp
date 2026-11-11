@@ -19,6 +19,9 @@
 // groups, and what is put before and after. A pattern says all of that in one
 // line, and it may be asked for back again.
 #include "como.core.ICloneable.h"
+#include "como.core.CStringBuffer.h"
+#include "como.core.ILong.h"
+#include "como.core.IStringBuffer.h"
 #include "como.core.INumber.h"
 #include "como.text.CDecimalFormat.h"
 #include "como.text.CDecimalFormatSymbols.h"
@@ -31,6 +34,7 @@
 #include "como.util.ILocale.h"
 #include <comosp.h>
 #include <gtest/gtest.h>
+#include <string.h>
 
 using namespace como;
 using como::core::ICloneable;
@@ -618,3 +622,180 @@ TEST(DecimalFormatTest, TheMarksOfTheShapeThatThePatternDoesNotHold)
     ASSERT_EQ(NOERROR, grouped->ToPattern(pattern));
     EXPECT_STREQ("#,##0.###", pattern.string());
 }
+
+/** What came out of a read: which kind of number, and by its bits. */
+static String NumberRead(
+    /* [in] */ INumber* number)
+{
+    if (nullptr == number) {
+        return String("~");
+    }
+    if (nullptr != como::core::ILong::Probe(number)) {
+        Long value = 0;
+        como::core::ILong::Probe(number)->LongValue(value);
+        return String::Format("L%lld", (long long)value);
+    }
+    Double value = 0;
+    number->DoubleValue(value);
+    unsigned long long bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return String::Format("D%llx", bits);
+}
+
+/**
+ * What java answers of a text that is only half a number, or none of one: what
+ * is read, where reading stopped, and where it went wrong. A read that comes
+ * out with nothing leaves the position at nothing and says nothing about an
+ * error, which is java's ParsePosition.
+ */
+TEST(DecimalFormatTest, WhatJavaAnswersOfAReadThatStopsHalfWay)
+{
+    struct {
+        const char* pattern;
+        const char* text;
+        const char* read;       // ~ for nothing at all, L<long>, D<bits>
+        Integer index;
+        Integer errorIndex;
+    }
+    CASES[] = {
+        { "#,##0.###", "1.25", "D3ff4000000000000", 4, -1 },
+        { "#,##0.###", "1.2x", "D3ff3333333333333", 3, -1 },
+        { "#,##0.###", "x1.2", "~", 0, 0 },
+        { "#,##0.###", "1,234.5", "D40934a0000000000", 7, -1 },
+        { "#,##0.###", "1234.5x", "D40934a0000000000", 6, -1 },
+        { "#,##0.###", "50%", "L50", 2, -1 },
+        { "#,##0.###", "-1.25", "Dbff4000000000000", 5, -1 },
+        { "#,##0.###", "(1.25)", "~", 0, 0 },
+        { "#,##0.###", "1.25E3", "L1250", 6, -1 },
+        { "#,##0.###", "NaN", "D7ff8000000000000", 3, -1 },
+        { "#,##0.###", "Infinity", "~", 0, 0 },
+        { "#,##0.###", " ", "~", 0, 0 },
+        { "#,##0.###", ".5", "D3fe0000000000000", 2, -1 },
+        { "#,##0.###", "5.", "L5", 2, -1 },
+        { "#,##0.###", "+1.5", "~", 0, 0 },
+        { "#,##0.###", "0", "L0", 1, -1 },
+        { "#,##0.###", "-0", "D8000000000000000", 2, -1 },
+        { "#,##0.###", "00.5", "D3fe0000000000000", 4, -1 },
+        { "0%", "50%", "D3fe0000000000000", 3, -1 },
+        { "0%", "0.5%", "D3f747ae147ae147b", 4, -1 },
+        { "0.00;(0.00)", "(1.25)", "Dbff4000000000000", 6, -1 },
+        { "0.00;(0.00)", "-1.25", "~", 0, 0 }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        AutoPtr<IDecimalFormat> format = NewDecimalFormat(String(CASES[i].pattern));
+        ASSERT_TRUE(format != nullptr) << CASES[i].pattern;
+
+        AutoPtr<IParsePosition> at;
+        ASSERT_EQ(NOERROR, CParsePosition::New(0, IID_IParsePosition, (IInterface**)&at));
+        AutoPtr<INumber> number;
+        ASSERT_EQ(NOERROR, INumberFormat::Probe(format)->Parse(
+                String(CASES[i].text), at, number)) << CASES[i].text;
+
+        Integer index = -1;
+        Integer errorIndex = -1;
+        ASSERT_EQ(NOERROR, at->GetIndex(index)) << CASES[i].text;
+        ASSERT_EQ(NOERROR, at->GetErrorIndex(errorIndex)) << CASES[i].text;
+
+        EXPECT_STREQ(CASES[i].read, NumberRead(number).string())
+                << CASES[i].pattern << " [" << CASES[i].text << "]";
+        EXPECT_EQ(CASES[i].index, index) << CASES[i].pattern << " [" << CASES[i].text << "]";
+        EXPECT_EQ(CASES[i].errorIndex, errorIndex)
+                << CASES[i].pattern << " [" << CASES[i].text << "]";
+    }
+}
+
+/**
+ * And what java writes for the numbers that are not ordinary ones: a nothing,
+ * a nothing with a sign, the infinities, and a number too small to show.
+ */
+TEST(DecimalFormatTest, WhatJavaWritesOfTheNumbersThatAreNotOrdinaryOnes)
+{
+    struct {
+        unsigned long long bits;
+        const char* written;
+    }
+    CASES[] = {
+        { 0x0000000000000000ULL, "0" },
+        { 0x8000000000000000ULL, "-0" },
+        { 0x3ff4000000000000ULL, "1.25" },
+        { 0xbff4000000000000ULL, "-1.25" },
+        { 0x40934a456d5cfaadULL, "1,234.568" },
+        { 0x3fe0000000000000ULL, "0.5" },
+        { 0x01a56e1fc2f8f359ULL, "0" },
+        { 0x7ff8000000000000ULL, "NaN" },
+        { 0x7ff0000000000000ULL, "\xe2\x88\x9e" },
+        { 0xfff0000000000000ULL, "-\xe2\x88\x9e" }
+    };
+
+    AutoPtr<IDecimalFormat> format = NewDecimalFormat(String("#,##0.###"));
+    ASSERT_TRUE(format != nullptr);
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        Double value = 0;
+        memcpy(&value, &CASES[i].bits, sizeof(value));
+        AutoPtr<como::core::IStringBuffer> buffer;
+        ASSERT_EQ(NOERROR, como::core::CStringBuffer::New(como::core::IID_IStringBuffer, (IInterface**)&buffer));
+        ASSERT_EQ(NOERROR, INumberFormat::Probe(format)->Format(value, buffer, nullptr))
+                << CASES[i].bits;
+        String written;
+        ASSERT_EQ(NOERROR, buffer->ToString(written));
+        EXPECT_STREQ(CASES[i].written, written.string()) << CASES[i].bits;
+    }
+}
+
+
+/**
+ * The four readings of that table that this tree answers differently from java,
+ * kept apart so that what is not java's is not mistaken for java's: what is
+ * asserted here is what this tree answers today, and what java answers is what
+ * the comment beside it says. They come from the ICU parse underneath, which
+ * takes an irregular grouping and a lower-case exponent the way java does not,
+ * and says the error stands one place further for a sign with nothing after it.
+ * Written up as B274.
+ */
+TEST(DecimalFormatTest, WhatIsReadDifferentlyFromJavaForNow)
+{
+    struct {
+        const char* text;
+        const char* read;       // what this tree answers
+        Integer index;
+        Integer errorIndex;
+        const char* javas;      // what java answers instead
+    }
+    CASES[] = {
+        // java reads 123 out of it: the group separators are skipped whatever
+        // their places, and reading gets to 5 with no error.
+        { "1,2,3", "~", 0, 0, "L123 idx 5" },
+        // java answers nothing and puts the error at 0: nothing could be read.
+        { "", "~", 0, -1, "~ idx 0 err 0" },
+        // java answers nothing and puts the error at 0, not after the sign.
+        { "-", "~", 0, 1, "~ idx 0 err 0" },
+        // java stops before the lower-case e and reads 1: only an upper-case E
+        // is an exponent to java.
+        { "1e3", "L1000", 3, -1, "L1 idx 1" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        AutoPtr<IDecimalFormat> format = NewDecimalFormat(String("#,##0.###"));
+        ASSERT_TRUE(format != nullptr);
+
+        AutoPtr<IParsePosition> at;
+        ASSERT_EQ(NOERROR, CParsePosition::New(0, IID_IParsePosition, (IInterface**)&at));
+        AutoPtr<INumber> number;
+        ASSERT_EQ(NOERROR, INumberFormat::Probe(format)->Parse(
+                String(CASES[i].text), at, number)) << CASES[i].text;
+
+        Integer index = -1;
+        Integer errorIndex = -1;
+        ASSERT_EQ(NOERROR, at->GetIndex(index)) << CASES[i].text;
+        ASSERT_EQ(NOERROR, at->GetErrorIndex(errorIndex)) << CASES[i].text;
+
+        EXPECT_STREQ(CASES[i].read, NumberRead(number).string())
+                << CASES[i].text << " (java: " << CASES[i].javas << ")";
+        EXPECT_EQ(CASES[i].index, index) << CASES[i].text;
+        EXPECT_EQ(CASES[i].errorIndex, errorIndex)
+                << CASES[i].text << " (java: " << CASES[i].javas << ")";
+    }
+}
+
