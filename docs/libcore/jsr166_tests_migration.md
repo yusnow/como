@@ -4788,3 +4788,19 @@ comort + 删 ZMQ 二进制）。
   `{}`/`{0`/`{0,foo}`/`{-1}` → IllegalArgumentException、`toPattern` 的 `'{'0}` 与 choice 的 `0.0#…1.0<…` 回写。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3989 例**。
 
+
+**2026-11-11（SimpleDateFormat 的宽松解析：查净，只加判据）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Sdf1.java`（20 个「时间 × 宽松/严格」的 `idx`/`err`、
+  `toPattern` 四个模式的回写、五个坏模式的拒绝、`isLenient` 的默认值）与 `Sdf2.java`
+  （同一批的**往返串**——把解析结果再用同一个格式写回去，这样比较不受时区影响）。
+- 写入的 20 行：`2024-13-01` 宽松 → **2025-01-01**、`2024-02-30` 宽松 → **2024-03-01**、
+  `24:00:00` → **次日 00:00**、`00:60:00` → **01:00**；前导空格仍读、尾随垃圾只读到第 19 位；
+  严格时上述四行都是 `idx 0 / err 19`；`2024-01-01`（缺时刻）两种模式都 `idx 0 / err 10`；
+  `x` 两种模式都 `idx 0 / err 0`。
+- 结论：**20 行与 JDK17 逐字相同**，没有缺陷——`SimpleDateFormat` 的 `lenient` 与 `ParsePosition`
+  推进规则是对的。顺手核对的 `toPattern`（`yyyy-MM-dd`、`yy-M-d`、`yyyy-MM-dd'T'HH:mm:ss.SSSZ`、`yyyy DDD`
+  原样回写）与坏模式（孤引号 → `IllegalArgumentException`，`y`/`y-y`/`""`/`yyyy-MM-dd HH` 都合法）也一致。
+- 判据：`testSimpleDateFormat` **29 → 30**。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3990 例**。
+
