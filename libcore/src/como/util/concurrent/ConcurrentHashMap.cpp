@@ -2465,6 +2465,9 @@ void ConcurrentHashMap::Transfer(
  */
 Array<ConcurrentHashMap::CounterCell*> ConcurrentHashMap::ReadTheCells()
 {
+    // The handle is counted: it is copied under the lock that guards it, and
+    // only then is the sequence looked at (B276).
+    std::lock_guard<std::mutex> guard(mCellsLock);
     for (Integer taken = 0; taken < 64; taken++) {
         Integer before = GET_INT(this, mCellsSeq);
         como::core::QuasiAtomic::ThreadFenceAcquire();
@@ -2487,6 +2490,9 @@ Array<ConcurrentHashMap::CounterCell*> ConcurrentHashMap::ReadTheCells()
 void ConcurrentHashMap::PutTheCellsIn(
     /* [in] */ const Array<CounterCell*>& fresh)
 {
+    // The swap lets the old handle go, so it stands under the same lock as
+    // the reading of it (B276).
+    std::lock_guard<std::mutex> guard(mCellsLock);
     GET_AND_ADD_INT(this, mCellsSeq, 1);
     VOLATILE_SET(mCounterCells, fresh);
     GET_AND_ADD_INT(this, mCellsSeq, 1);

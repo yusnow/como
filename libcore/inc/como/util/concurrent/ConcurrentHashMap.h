@@ -1069,6 +1069,15 @@ private:
     VOLATILE Array<CounterCell*> mCounterCells;
 
     /**
+     * What keeps the handle above from being read and written at once. The
+     * sequence around it keeps a reader from believing a set of cells that
+     * was already taken away, but it says nothing about the handle itself:
+     * an Array is a counted one, and copying it on one thread while another
+     * lets it go is two threads on one count (B276).
+     */
+    std::mutex mCellsLock;
+
+    /**
      * The same count of writes as mTableSeq, kept for the counter cells: writing
      * them is writing an Array too - a pointer and a length - and a thread that
      * sums them up while one is being put in place was reading two halves of
