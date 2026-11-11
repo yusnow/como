@@ -302,7 +302,19 @@ ECode DecimalFormat::Parse(
 
     Integer index;
     pos->GetIndex(index);
-    if (index < 0 || index >= source.GetLength()) {
+    if (index < 0) {
+        // A place before the text is not a place reading can begin from, and
+        // java goes no further than answering nothing: the error stands where
+        // it stood, which is nowhere.
+        number = nullptr;
+        return NOERROR;
+    }
+    if (index >= source.GetLength()) {
+        // Nothing is left to read. java answers nothing and says reading went
+        // wrong at the place it stood - the end of a text that is empty is the
+        // place 0, and leaving the error nowhere would say the reading was
+        // fine (B274).
+        pos->SetErrorIndex(index);
         number = nullptr;
         return NOERROR;
     }

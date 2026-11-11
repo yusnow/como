@@ -672,6 +672,7 @@ TEST(DecimalFormatTest, WhatJavaAnswersOfAReadThatStopsHalfWay)
         { "#,##0.###", " ", "~", 0, 0 },
         { "#,##0.###", ".5", "D3fe0000000000000", 2, -1 },
         { "#,##0.###", "5.", "L5", 2, -1 },
+        { "#,##0.###", "", "~", 0, 0 },
         { "#,##0.###", "+1.5", "~", 0, 0 },
         { "#,##0.###", "0", "L0", 1, -1 },
         { "#,##0.###", "-0", "D8000000000000000", 2, -1 },
@@ -746,7 +747,7 @@ TEST(DecimalFormatTest, WhatJavaWritesOfTheNumbersThatAreNotOrdinaryOnes)
 
 
 /**
- * The four readings of that table that this tree answers differently from java,
+ * The readings of that table that this tree answers differently from java,
  * kept apart so that what is not java's is not mistaken for java's: what is
  * asserted here is what this tree answers today, and what java answers is what
  * the comment beside it says. They come from the ICU parse underneath, which
@@ -767,8 +768,6 @@ TEST(DecimalFormatTest, WhatIsReadDifferentlyFromJavaForNow)
         // java reads 123 out of it: the group separators are skipped whatever
         // their places, and reading gets to 5 with no error.
         { "1,2,3", "~", 0, 0, "L123 idx 5" },
-        // java answers nothing and puts the error at 0: nothing could be read.
-        { "", "~", 0, -1, "~ idx 0 err 0" },
         // java answers nothing and puts the error at 0, not after the sign.
         { "-", "~", 0, 1, "~ idx 0 err 0" },
         // java stops before the lower-case e and reads 1: only an upper-case E
