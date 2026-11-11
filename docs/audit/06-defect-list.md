@@ -30,6 +30,7 @@ release 全套 248 二进制 / 246 passed / 0 failed / 3999 例零失败（未�
 | B266 | `como/core/Math.h` 的 `ToRadians`/`ToDegrees` | 用 StrictMath 的「除再乘」写法，Math 是「乘比率」：600 个答案里 132 个差 1 ulp | 低 | 已修（先算比率再乘；testMath 29→30；改前 7 行红） |
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
+| B276 | `util/concurrent/ConcurrentHashMap.cpp` | 扩容路径在 repeat+并行下崩溃（崩点都在 `PutsThatKeepItGrowingLoseNothing`）；且 putVal 里留着 `DEBUG: putval walk` 调试打印 | **高** | **未修**（已可稳定复现，根因未定案；调试打印应一并删） |
 | B275 | `net/CInetAddress.cpp` 的 `GetHashCode` | 十六字节地址只留最后一组四字节：java 是四组累加（`1:0:0:0:2:…:4:0:0:0` → 167772160，本库 67108864） | 低-中 | 已修（照 java 的移位累加；testInetAddress 9→10；改前两条 IPv6 行红） |
 | B274 | `text/DecimalFormat.cpp::Parse` + ICU `NativeDecimalFormat::Parse` | 四处与 java 不同：`1,2,3` 该读成 123 却拒、空串该 err 0 却 -1、`-` 该 err 0 却 1、`1e3` 该读到 1 却读成 1000 | 中 | **部分已修**（空串的 err 已按 java 设成 index；`①③④` 是 ICU 底座差异，记档未修；testDecimalFormat 16→19） |
 | B273 | `text/NumberFormat.cpp` 的 `Format(Object,…)` | 非整数的数字被静默写成空（`Double`/`Float`/`BigDecimal` 直接 NOERROR 不写）；非数字也不拒绝 | 中 | 已修（`INumber` 取 double 走 `Format(Double,…)`，否则 IAE；testMessageFormat 35→36；改前 4 行 choice 红） |

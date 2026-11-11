@@ -4914,3 +4914,18 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testCharacter` **19 → 20**。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3999 例**。
 
+
+**2026-11-11（Integer 的基数转换与解析：查净；同时钉住一条新的高危：CHM 扩容崩溃）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Int1.java`——`toString(x, radix)`、`toHexString/Octal/Binary`、
+  `parseInt`（含 `0x` 前缀、radix 1、空串、null）、`Character.forDigit`/`digit`。
+- 写进判据：8 行 `toString`（`MIN_VALUE` 在 radix 16 是 `-80000000`、**radix 1 与 37 都退化成十进制**）、
+  三个具名基数、11 行 `parseInt`。**全部与 java 相同**，包括容易记错的两条：
+  `parseInt("0x10", 16)` **抛 NFE**（`0x` 前缀只有 `decode` 认），`parseInt("", 10)` 与 `parseInt(null)` 都是 NFE。
+- 判据：`testInteger` **31 → 32**。
+- **同轮发现（B276，高危，未修）**：套件里 `testConcurrentHashMap` 偶发 core dump（那一轮总例数少算 51）。
+  并行压测可稳定复现：8 副本 × `--gtest_repeat=40`，2 个崩在第 23/32 轮，**崩点都是
+  `PutsThatKeepItGrowingLoseNothing`**（扩容路径）；且崩前日志满是 `DEBUG: putval walk hash=… ehash=… keySame=…`
+  —— **putVal 里留着调试打印**。单跑 51 例全过，所以这是竞态。已记档，下一轮按 B269 的教训先排除测试侧全局状态。
+- 回归：本轮套件实测 **245 passed / 1 崩 / 3949 例**（缺的 51 例即 CHM 那一轮）；无失败用例。
+
