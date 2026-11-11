@@ -4836,3 +4836,19 @@ comort + 删 ZMQ 二进制）。
   （`1,2,3`、`-`、`1e3`），仍然是逐条写明 java 答案。`testDecimalFormat` 19 例全绿。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**（例数不变，改的是同一条用例里的一行断言）。
 
+
+**2026-11-11（CharArrayReader 的边界：查净，只加判据）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Car1.java`——`read()`、`ready()`、`skip(-5)`、`skip(100)`、EOF 处的
+  `ready`/`skip`、`markSupported`、`Reset` 后读、`read(char[0],0,0)` 在 EOF、`read(char[5],0,5)` 在 EOF、
+  越界两端口、关闭后读、`close` 两次。
+- 写进判据的 11 组：**长度 0 的 span 在 EOF 仍答 0**（不是 -1）、非 0 长度在 EOF 答 -1、
+  `off+len` 超长 / `off<0` / `off>len` 三种都 → `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`、`skip(-5)`→0、
+  `skip(100)`→剩余 2、EOF 处 `ready` 为 false、`markSupported` 为 true、`Reset` 回到开头还能读到 `a`、
+  关闭后 `read` → `E_IO_EXCEPTION`、`close` 两次无妨。
+- 结论：**与 JDK17 逐字相同**，`CharArrayReader` 的参数校验与返回值都对——这一类「少一句校验」的
+  移植病在这一处没有。
+- 判据：`testReader` **14 → 15**（顺带把该文件里一处被误改的 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
+  限制符还原）。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3994 例**。
+
