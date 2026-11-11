@@ -2003,10 +2003,11 @@ TEST(CollectionsTest, WhatIsAtTheEndIsAnsweredAsSuch)
     EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, scanner.Next(token));
     Integer number = 0;
     EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, scanner.NextInt(number));
-    // A line that stands there (an empty one) is still a line.
+    // A line is asked for where there is none: java answers
+    // NoSuchElementException here, not an empty line (JDK probe, B271). An
+    // empty line is one that a line ending ends - "\n" is a line, "" is not.
     String line;
-    EXPECT_EQ(NOERROR, scanner.NextLine(line));
-    EXPECT_STREQ("", line.string());
+    EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, scanner.NextLine(line));
 
     // What is closed answers nothing more.
     scanner.Close();

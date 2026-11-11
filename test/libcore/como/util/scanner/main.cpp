@@ -358,3 +358,59 @@ TEST(ScannerTest, WhatJavaAnswersOfATokenThatStandsAlone)
     delete asked;
 }
 
+
+/**
+ * What java answers when the input has run out and a line is asked for: a line
+ * that is there comes back, and asking past the last one is a
+ * NoSuchElementException - not an empty line. An empty line is a line of its
+ * own ("\n" is one), which is what makes the two different.
+ */
+TEST(ScannerTest, WhatTheEndOfTheInputAnswersToALine)
+{
+    // Nothing at all: there is no line to read.
+    Scanner* empty = Over("");
+    ASSERT_TRUE(empty != nullptr);
+    String line;
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, empty->NextLine(line));
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, empty->NextLine(line));
+    delete empty;
+
+    // One line with no ending after it: that line, and then no more.
+    Scanner* one = Over("x");
+    ASSERT_TRUE(one != nullptr);
+    EXPECT_EQ(NOERROR, one->NextLine(line));
+    EXPECT_STREQ("x", line.string());
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, one->NextLine(line));
+    delete one;
+
+    // A line ending with nothing in front of it is a line all the same.
+    Scanner* blank = Over("\n");
+    ASSERT_TRUE(blank != nullptr);
+    EXPECT_EQ(NOERROR, blank->NextLine(line));
+    EXPECT_STREQ("", line.string());
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, blank->NextLine(line));
+    delete blank;
+
+    // Two words with no ending after them are one line.
+    Scanner* words = Over("a b");
+    ASSERT_TRUE(words != nullptr);
+    EXPECT_EQ(NOERROR, words->NextLine(line));
+    EXPECT_STREQ("a b", line.string());
+    EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, words->NextLine(line));
+    delete words;
+
+    // And each way of ending a line ends it, with no carriage return left in
+    // what comes back.
+    const char* ends[] = { "a\r\nb", "a\rb", "a\nb" };
+    for (Integer i = 0; i < 3; i++) {
+        Scanner* ending = Over(ends[i]);
+        ASSERT_TRUE(ending != nullptr);
+        EXPECT_EQ(NOERROR, ending->NextLine(line)) << ends[i];
+        EXPECT_STREQ("a", line.string()) << ends[i];
+        EXPECT_EQ(NOERROR, ending->NextLine(line)) << ends[i];
+        EXPECT_STREQ("b", line.string()) << ends[i];
+        EXPECT_EQ(como::util::E_NO_SUCH_ELEMENT_EXCEPTION, ending->NextLine(line)) << ends[i];
+        delete ending;
+    }
+}
+

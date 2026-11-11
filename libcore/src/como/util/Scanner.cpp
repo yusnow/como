@@ -262,11 +262,17 @@ ECode Scanner::NextLine(
     // What was read ahead belongs to the line being read: a token held back
     // stands before whatever is left of the line.
     std::string built;
+    // Whether any of the line was there at all. A line that is empty is still
+    // a line - a line ending with nothing in front of it is one - but an input
+    // that has run out has no line left in it, and asking for one is java's
+    // NoSuchElementException rather than an empty answer (B271).
+    Boolean something = false;
     if (mHasPending) {
         // What was held back is the beginning of this line.
         String held = mPending;
         std::string fromHeld = held.string();
         built += fromHeld;
+        something = true;
         mPending = String("");
         mHasPending = false;
     }
@@ -280,12 +286,20 @@ ECode Scanner::NextLine(
             line = String(built.c_str());
             return NOERROR;
         }
+        something = true;
         AppendOne(built, (Char)one);
     }
-    line = String(built.c_str());
     if (Peek() == U'\n') {
+        // A line ending ends the line even when nothing stood in front of it:
+        // that is an empty line, and it is an answer.
         Take();
+        line = String(built.c_str());
+        return NOERROR;
     }
+    if (!something) {
+        return E_NO_SUCH_ELEMENT_EXCEPTION;
+    }
+    line = String(built.c_str());
     return NOERROR;
 }
 
