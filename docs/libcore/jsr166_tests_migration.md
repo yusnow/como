@@ -4723,3 +4723,21 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3986 例**（`testMonitorDBusCli` 的 5 例因
   `RPC_OVER_ZeroMQ_SUPPORT_Enable` 未开、`external/libzmq` 未构建而未纳入，见 B270 条目）。
 
+
+**2026-11-11（B271：`Scanner::NextLine` 把「没有行」答成「空行」，已修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Sc3.java` 六组输入（空、`"x"`、`"a b"`、`"a b\n"`、`"a\r\nb"`、`"a\rb"`），
+  每组各问 `hasNext/next`、`nextLine`（连问）、`close` 两次、关闭后的 `hasNext/nextLine`。java 的答案：
+  **空输入 → `nextLine()` 抛 `NoSuchElementException`**；`"x"` → 先 `"x"` 再抛；`"\n"` → 一次空行再抛；
+  `\r\n`、`\r`、`\n` 都是行尾且不在行内留下 `\r`；`close()` 两次无妨；关闭后 `hasNext`/`nextLine` 抛 `IllegalStateException`。
+- 缺陷：本库 `NextLine` 读到底时 `line = ""` 并 `return NOERROR`——**空行与没有行混为一谈**。
+  对「读到空串就收手」的循环来说，这会在 EOF 上永不停下。
+- 修法：加 `something` 标记（被扣住的 token、循环里取到的字符都置位）；循环结束后只有**遇到行尾**才返回空行，
+  否则 `something` 为假即返回 `E_NO_SUCH_ELEMENT_EXCEPTION`。`\r` / `\r\n` 的处理不动。
+- 判据：`testScanner` **6 → 7**（`WhatTheEndOfTheInputAnswersToALine`，六组输入；三种行尾各跑一行再读尽）。
+  **改前对照**：未修时该用例 FAILED（期望 `E_NO_SUCH_ELEMENT_EXCEPTION`、实得 `0`）。
+- 连带改正：`testCollections` 的 `WhatIsAtTheEndIsAnsweredAsSuch` 原来把旧行为写成了契约
+  （注释「A line that stands there (an empty one) is still a line」），已按 java 改成期望 `E_NO_SUCH_ELEMENT_EXCEPTION`。
+  这是**判据写错**，不是实现对的证据——改判据而不是迁就实现。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3987 例**。
+
