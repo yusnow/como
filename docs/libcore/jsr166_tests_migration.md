@@ -4866,3 +4866,18 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testReader` **15 → 17**。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3996 例**。
 
+
+**2026-11-11（URI 的分量：查净，只加判据）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Uri1.java`——23 个写法各问 `isAbsolute`/`getScheme`/`getAuthority`/
+  `getHost`/`getPort`/`getPath`/`getQuery`/`getFragment`/`normalize()`（取解码后的那一套，与本库 `IURI` 的方法面一致）。
+- 写进判据的 20 行全部与 java 相同：`http://example.com/a/./b/../c` 的 `normalize` → `http://example.com/a/c`、
+  `HTTP://Example.COM/A` 的大小写**原样保留**、`mailto:a@b.c` 与 `a:b` 的 path 是 null（opaque）、
+  `file:/a/b` 与 `file:///a/b` 的 toString 差别只在 authority 有没有写、`?q`/`#f`/`\"\"` 的 path 是**空串**（不是 null）、
+  `//example.com/a` 有 authority 没有 scheme 因而 `isAbsolute` 为 false、`%41`→`A` 而 `a%2fb`→`a/b`（解码后）、
+  `[::1]:8080` 的 host 是 `[::1]`、port 8080。
+- 非法的四个（`http://example.com/a b`、`http:`、`http://`、`http://exa mple.com/`）都与 java 一样被拒。
+- 结论：`CURI` 的解析与 normalize **无缺陷**。
+- 判据：`testURI` **21 → 22**。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3997 例**。
+

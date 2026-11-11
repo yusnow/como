@@ -41,6 +41,6 @@
 
 ## 质量基线
 
-- release 全套：248 二进制 / 246 passed / 0 failed / 8 skipped / **3996 例**零失败（本机未开 `RPC_OVER_ZeroMQ_SUPPORT_Enable`、`external/libzmq` 未构建，`testMonitorDBusCli` 的 5 例未纳入，见 07 第 4 条）。
+- release 全套：248 二进制 / 246 passed / 0 failed / 8 skipped / **3997 例**零失败（本机未开 `RPC_OVER_ZeroMQ_SUPPORT_Enable`、`external/libzmq` 未构建，`testMonitorDBusCli` 的 5 例未纳入，见 07 第 4 条）。
 - aubsan 抽查（各批新触及的二进制）：零报告。
 - 生成器：重建后的 cdlc 对 397 个 .cdl × component + 主构件 × 三模式共 403 次调用零崩溃。
