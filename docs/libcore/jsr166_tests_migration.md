@@ -4741,3 +4741,14 @@ comort + 删 ZMQ 二进制）。
   这是**判据写错**，不是实现对的证据——改判据而不是迁就实现。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3987 例**。
 
+
+**2026-11-11（UBSan 清账：LTQ 用例里对未检查的 ArrayList 解引用）**：
+
+- 早先在 address-undefined 构建下跑 `testLinkedTransferQueue`，每个副本都刷同一句：
+  `main.cpp:…: runtime error: member call on null pointer of type 'struct IArrayList'`——
+  `CArrayList::New` 的结果没检查就 `list->Add(...)`，创建失败时就是空指针解引用。
+- 修法（只动测试）：加 `AList()` 助手，建不出列表就用 `EXPECT` 让用例失败，10 处调用点统一改成
+  `AutoPtr<IArrayList> x = AList();`。任务书第九节「不使用未经检查的指针」管的是整个树，测试代码也在内。
+- 验证：address-undefined 构建下 `testLinkedTransferQueue` **18/18**、UBSan **0 条 runtime error**、`rc=0`
+  （改前同一构建每次都报那条 null pointer）。
+
