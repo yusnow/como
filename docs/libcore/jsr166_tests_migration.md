@@ -4804,3 +4804,23 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testSimpleDateFormat` **29 → 30**。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3990 例**。
 
+
+**2026-11-11（B274：`DecimalFormat.parse` 的四处与 java 不同，记档未修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Df1.java`——26 个「模式 × 文本」的 `parse`（值、种类、idx、err）、
+  11 个 double 的 `format`、`getMaximumFractionDigits`/`getMaximumIntegerDigits`。
+- **22 行一致**（`1.25`、`1.2x`→1.2、`x1.2` 拒、`1,234.5`、`50%`→50、`-1.25`、`(1.25)` 拒、`1.25E3`→1250、
+  `NaN`→NaN、`5.`→long 5、`-0`→-0.0、`00.5`→0.5、`0%` 的 `50%`→0.5 与 `0.5%`→0.005、`0.00;(0.00)` 只认括号那一路…）。
+- **4 行不同**（写进 `WhatIsReadDifferentlyFromJavaForNow`，逐条注明 java 的答案）：
+  | 文本 | java | 本树 |
+  |---|---|---|
+  | `1,2,3` | `L123` idx 5 | 拒绝（idx 0 / err 0） |
+  | `""` | `~` idx 0 / **err 0** | `~` idx 0 / err **-1** |
+  | `-` | `~` idx 0 / **err 0** | `~` idx 0 / err **1** |
+  | `1e3` | `L1` idx **1** | `L1000` idx **3** |
+- 成因：`②` 在 `DecimalFormat::Parse` 自己的提前返回里（`index >= length` 时没设错误位）；`①③④` 是 ICU
+  `DecimalFormat` 与 `java.text.DecimalFormat` 的底座差异。修 `①③④` 要在 ICU 之上补后处理，且要一起考虑
+  `parseBigDecimal`、`parseIntegerOnly`、`0%` 这些分支，本轮只钉判据。
+- 判据：`testDecimalFormat` **16 → 19**。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**。
+
