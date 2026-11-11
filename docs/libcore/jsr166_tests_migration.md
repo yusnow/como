@@ -4956,3 +4956,17 @@ comort + 删 ZMQ 二进制）。
 - 结论：缺陷是真的（TSan 有栈），但修法要么理清「锁可用 vs 首次出生登记」的次序，要么改 `std::atomic<size_t>`
   绕开锁次序。记档 B277，下轮做。
 
+
+**2026-11-11（B277 修好；B276 的根因被 TSan 指出来）**：
+
+- `B277` 走 atomic：`mThreadsBeingBorn` 改成 `std::atomic<size_t>`，两个函数体不动（加锁那条路会启动即死，已记档）。
+  验证：`testConcurrentHashMap` 51/51；TSan 复跑同一用例，报告里**再没有** `StartThreadBirth`/`EndThreadBirth`（改前是第一条）。
+- 修完 B277 后 TSan 的**第一条报告换成了 CHM 内部**：
+  `PutTheCellsIn`（`ConcurrentHashMap.cpp:2491`，`Array<CounterCell*>::operator=`）写、
+  `ReadTheCells`（`:2475`）读，同一地址无同步。`como::Array` 是带引用计数的句柄，
+  并发整体替换必然撕引用计数——这正是 `B276` 崩溃与早先 `DecStrong() called … too many times` 的形状。
+  java 的 `counterCells` 是 `volatile CounterCell[]`，读一次字段即可；本库做成了可赋值的 `Array`，读变成了「拷句柄 + 加引用」。
+- 复压：修完 B277 后 `PutsThatKeepItGrowingLoseNothing` 的 8 副本 × 60 次仍 **3/8 崩**，说明 `counterCells`
+  那条才是主因，下一步照「读路径只取一次指针、写路径原子换句柄」改。
+- 回归：release 全待在下一轮一并跑（本轮改动只在 `NativeRuntime.h` 一处类型）。
+

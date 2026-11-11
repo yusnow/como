@@ -21,6 +21,7 @@
 #include "como/core/NativeRuntimeCallbacks.h"
 #include "como.core.IThreadGroup.h"
 #include <comosp.h>
+#include <atomic>
 #include <comotypes.h>
 #include <memory>
 
@@ -94,7 +95,13 @@ private:
 
     // A non-zero value indicates that a thread has been created but not yet initialized. Guarded by
     // the shutdown lock so that threads aren't born while we're shutting down.
-    size_t mThreadsBeingBorn;
+    /**
+     * The threads that are being born at this moment. The one that starts a
+     * thread adds to it and the thread it started takes away from it, so two
+     * threads stand on this number at once: it is a number two threads may
+     * touch, and it is written as one (B277).
+     */
+    std::atomic<size_t> mThreadsBeingBorn;
 
     // Waited upon until no threads are being born.
     std::unique_ptr<NativeConditionVariable> mShutdownCond;
