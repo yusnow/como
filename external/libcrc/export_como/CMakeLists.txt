@@ -47,7 +47,13 @@ add_executable(LibCRCGenTables ${LibCRC_GENERATOR_FILES})
 
 # The tables are what the program makes of a char, and upstream builds it with
 # -funsigned-char for that reason.
-target_compile_options(LibCRCGenTables PRIVATE -funsigned-char)
+#
+# It is a tool of the build, not a part of what is built: it runs while the
+# compiler is still working, so it cannot be made of the same sanitizer as the
+# library. A thread sanitizer build of it refuses to start at all ("unexpected
+# memory mapping"), and then the whole tree has no tables to build with.
+target_compile_options(LibCRCGenTables PRIVATE -funsigned-char -fno-sanitize=all)
+target_link_options(LibCRCGenTables PRIVATE -fno-sanitize=all)
 
 # The tables are made from inside tab/, with the name of the file alone: what
 # the program writes into its heading is the path it was given, and a path of

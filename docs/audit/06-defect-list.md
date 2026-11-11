@@ -37,7 +37,7 @@ release 全套 248 二进制 / 246 passed / 0 failed / 4000 例零失败（未�
 | B272 | `text/ChoiceFormat.cpp` 的 `ApplyPattern` | 限额不是数字时答 `IllegalArgumentException`，java 抛 `NumberFormatException`（两种拒绝被混成一种） | 低 | 已修（改判 `E_NUMBER_FORMAT_EXCEPTION`；testChoiceFormat 19→20；改前 3 个用例红） |
 | B271 | `Scanner.cpp` 的 `NextLine` | 输入读尽时答「空行 + 成功」，java 抛 `NoSuchElementException`（空行 ≠ 没有行） | 低-中 | 已修（加 `something` 标记；testScanner 6→7；改前该用例红，连带改正 testCollections 里写错的期望） |
 | B269 | 测试桩 `Taker` + `TakeOut` 的出参约定 | 三个线程共用同一个 `AutoPtr&` 出参，`TakeOut` 又在拿锁前清空它 → 并发 Release 打穿引用计数（崩溃/堆腐坏） | **高** | 已修（测试侧改用局部句柄 + 互斥写回；改前 4/4 副本段错误，改后 400 轮零崩溃） |
-| B270 | `external/libcrc` 的 CMakeLists | 两张 CRC 查找表是生成物且无生成规则：干净检出编不过，整棵树停在 libcrc | 中 | 已修（加生成器与自定义目标；删表重建验证通过，CRC 数值与上游一致） |
+| B270 | `external/libcrc` 的 CMakeLists | 两张 CRC 查找表是生成物且无生成规则：干净检出编不过，整棵树停在 libcrc | 中 | 已修（加生成器与自定义目标；删表重建验证通过，CRC 数值与上游一致）。**补记（同日）**：生成器是**构建期宿主工具**，最初跟着库一起继承了 `-fsanitize=…`，于是 `como_linux_x64_tsan` 下它启动即 `FATAL: ThreadSanitizer: unexpected memory mapping`，把 asan/tsan 这类构建全堵住——已给它加 `-fno-sanitize=all`（编译与链接都加），tsan 构建恢复 |
 
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor
