@@ -1165,3 +1165,98 @@ TEST(SimpleDateFormatTest, WhatEachMarkOfADateStandsFor)
     ASSERT_EQ(NOERROR, monthMark->GetCalendarField(calendar));
     EXPECT_EQ(ICalendar::MONTH, calendar);
 }
+
+/** What a time looks like written back by the format that read it. */
+static String WrittenBack(
+    /* [in] */ ISimpleDateFormat* format,
+    /* [in] */ IDate* date)
+{
+    AutoPtr<IStringBuffer> buffer;
+    EXPECT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer, (IInterface**)&buffer));
+    if (nullptr == buffer) {
+        return String("");
+    }
+    AutoPtr<IFieldPosition> at;
+    EXPECT_EQ(NOERROR, CFieldPosition::New(0, IID_IFieldPosition, (IInterface**)&at));
+    EXPECT_EQ(NOERROR, IDateFormat::Probe(format)->Format(date, buffer, at));
+    String written;
+    EXPECT_EQ(NOERROR, buffer->ToString(written));
+    return written;
+}
+
+/**
+ * What java answers of a time that does not say what it means, read both ways:
+ * a month that is past the twelfth and a day that the month has not are taken
+ * as the days that follow while reading goes on without asking, an hour of
+ * twenty four and a minute of sixty roll over the same way, and asked to be
+ * strict the reading stops where the time cannot be and says where.
+ *
+ * The answers are the time written back by the format that read it, so that
+ * what comes out does not depend on the place the reading was done in.
+ */
+TEST(SimpleDateFormatTest, WhatAReadThatDoesNotAskAnswersOfATimeThatIsNotOne)
+{
+    struct {
+        const char* text;
+        Boolean lenient;
+        Boolean read;           // whether a time came back at all
+        const char* written;    // what it looks like, when one did
+        Integer index;
+        Integer errorIndex;
+    }
+    CASES[] = {
+        { "2024-01-01 00:00:00", true, true, "2024-01-01 00:00:00", 19, -1 },
+        { "2024-01-01 00:00:00", false, true, "2024-01-01 00:00:00", 19, -1 },
+        { "2024-13-01 00:00:00", true, true, "2025-01-01 00:00:00", 19, -1 },
+        { "2024-13-01 00:00:00", false, false, "", 0, 19 },
+        { "2024-02-30 00:00:00", true, true, "2024-03-01 00:00:00", 19, -1 },
+        { "2024-02-30 00:00:00", false, false, "", 0, 19 },
+        { "2024-1-1 1:2:3", true, true, "2024-01-01 01:02:03", 14, -1 },
+        { "2024-1-1 1:2:3", false, true, "2024-01-01 01:02:03", 14, -1 },
+        { "2024-01-01 24:00:00", true, true, "2024-01-02 00:00:00", 19, -1 },
+        { "2024-01-01 24:00:00", false, false, "", 0, 19 },
+        { "2024-01-01 00:60:00", true, true, "2024-01-01 01:00:00", 19, -1 },
+        { "2024-01-01 00:60:00", false, false, "", 0, 19 },
+        { " 2024-01-01 00:00:00", true, true, "2024-01-01 00:00:00", 20, -1 },
+        { " 2024-01-01 00:00:00", false, true, "2024-01-01 00:00:00", 20, -1 },
+        { "2024-01-01 00:00:00x", true, true, "2024-01-01 00:00:00", 19, -1 },
+        { "2024-01-01 00:00:00x", false, true, "2024-01-01 00:00:00", 19, -1 },
+        { "2024-01-01", true, false, "", 0, 10 },
+        { "2024-01-01", false, false, "", 0, 10 },
+        { "x", true, false, "", 0, 0 },
+        { "x", false, false, "", 0, 0 }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        AutoPtr<ISimpleDateFormat> format = NewSimpleDateFormat(
+                String("yyyy-MM-dd HH:mm:ss"));
+        ASSERT_TRUE(format != nullptr) << CASES[i].text;
+        ASSERT_EQ(NOERROR, IDateFormat::Probe(format)->SetLenient(CASES[i].lenient))
+                << CASES[i].text;
+
+        AutoPtr<IParsePosition> at;
+        ASSERT_EQ(NOERROR, CParsePosition::New(0, IID_IParsePosition, (IInterface**)&at));
+        AutoPtr<IDate> date;
+        ASSERT_EQ(NOERROR, IDateFormat::Probe(format)->Parse(
+                String(CASES[i].text), at, date)) << CASES[i].text;
+
+        Integer index = -1;
+        Integer errorIndex = -1;
+        ASSERT_EQ(NOERROR, at->GetIndex(index)) << CASES[i].text;
+        ASSERT_EQ(NOERROR, at->GetErrorIndex(errorIndex)) << CASES[i].text;
+
+        EXPECT_EQ(CASES[i].index, index) << CASES[i].text;
+        EXPECT_EQ(CASES[i].errorIndex, errorIndex) << CASES[i].text;
+        if (CASES[i].read) {
+            EXPECT_TRUE(date != nullptr) << CASES[i].text;
+            if (nullptr != date) {
+                EXPECT_STREQ(CASES[i].written, WrittenBack(format, date).string())
+                        << CASES[i].text;
+            }
+        }
+        else {
+            EXPECT_TRUE(date == nullptr) << CASES[i].text;
+        }
+    }
+}
+
