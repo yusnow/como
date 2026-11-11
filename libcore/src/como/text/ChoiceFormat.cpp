@@ -92,7 +92,10 @@ ECode ChoiceFormat::ApplyPattern(
             } else {
                 ECode ec = StringUtils::ParseDouble(tempBuffer, startValue);
                 if (FAILED(ec)) {
-                    return E_ILLEGAL_ARGUMENT_EXCEPTION;
+                    // What stands where a limit belongs and is not a number is
+                    // java's NumberFormatException, not an ill-formed pattern:
+                    // the limits not rising is the other refusal (B272).
+                    return como::core::E_NUMBER_FORMAT_EXCEPTION;
                 }
             }
             if (ch == U'<' && startValue != IDouble::POSITIVE_INFINITY &&

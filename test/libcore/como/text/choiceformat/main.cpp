@@ -159,8 +159,10 @@ TEST(ChoiceFormatTest, ApplyPatternRefusesWhatItCannotRead)
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION,
               format->ApplyPattern(String("1#one file|0#no files")));
 
-    // A limit that is not a number at all
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, format->ApplyPattern(String("x#one file")));
+    // A limit that is not a number at all is java's NumberFormatException,
+    // which is a different refusal from a pattern that does not rise (B272)
+    EXPECT_EQ(como::core::E_NUMBER_FORMAT_EXCEPTION,
+              format->ApplyPattern(String("x#one file")));
 
     // A limit that is missing
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, format->ApplyPattern(String("#one file")));
@@ -414,6 +416,9 @@ static const char* NameOf(
     if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
         return "NullPointerException";
     }
+    if (ec == como::core::E_NUMBER_FORMAT_EXCEPTION) {
+        return "NumberFormatException";
+    }
     return "SomethingElse";
 }
 
@@ -454,7 +459,7 @@ TEST(ChoiceFormatTest, WhatEveryPatternIsReadAsAndWrittenBackAs)
         { "0\u2264less|1#one", "ok", "0.0#less|1.0#one", "0,3ff0000000000000", "less\001one" },
         { "0#a|0.5#b|1#c|1.5#d", "ok", "0.0#a|0.49999999999999994<b|1.0#c|1.4999999999999998<d", "0,3fe0000000000000,3ff0000000000000,3ff8000000000000", "a\001b\001c\001d" },
         { "0#a|1#b|", "ok", "0.0#a|1.0#b", "0,3ff0000000000000", "a\001b" },
-        { "'#'#hash", "!IllegalArgumentException", "", "", "" },
+        { "'#'#hash", "!NumberFormatException", "", "", "" },
         { "0#'a|b'", "ok", "0.0#'a|b'", "0", "a|b" },
         { "0#''", "ok", "0.0#''", "0", "'" },
         { "\u221e#inf", "ok", "\u221e<inf", "7ff0000000000000", "inf" },
@@ -469,7 +474,7 @@ TEST(ChoiceFormatTest, WhatEveryPatternIsReadAsAndWrittenBackAs)
         { "0#a|0#b", "!IllegalArgumentException", "", "", "" },
         { "2#a|1#b", "!IllegalArgumentException", "", "", "" },
         { "#b", "!IllegalArgumentException", "", "", "" },
-        { "a#b", "!IllegalArgumentException", "", "", "" },
+        { "a#b", "!NumberFormatException", "", "", "" },
         { "|", "ok", "0.0#", "0", "" },
         { "0#a|1#b|2#c", "ok", "0.0#a|1.0#b|2.0#c", "0,3ff0000000000000,4000000000000000", "a\001b\001c" },
         { "0#a|0.0001#b|10000#c", "ok", "0.0#a|9.999999999999999E-5<b|10000.0#c", "0,3f1a36e2eb1c432d,40c3880000000000", "a\001b\001c" },
@@ -2625,3 +2630,65 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * Which refusal a pattern gets, and which patterns are no refusal at all: java
+ * answers NumberFormatException when what stands where a limit belongs is not a
+ * number, and IllegalArgumentException when the limits do not rise (or a limit
+ * is missing). A pattern with no separator in it is read as no choice at all
+ * rather than refused, and the infinities and the nothing are limits like any
+ * other.
+ */
+TEST(ChoiceFormatTest, WhatIsRefusedAsWhat)
+{
+    struct {
+        const char* pattern;
+        ECode ec;
+    }
+    REFUSED[] = {
+        { "a#b", como::core::E_NUMBER_FORMAT_EXCEPTION },
+        { "'#'#hash", como::core::E_NUMBER_FORMAT_EXCEPTION },
+        { "1#a|a#b", como::core::E_NUMBER_FORMAT_EXCEPTION },
+        { " #a", como::core::E_NUMBER_FORMAT_EXCEPTION },
+        { "'x'#y", como::core::E_NUMBER_FORMAT_EXCEPTION },
+        { "0#a|0#b", E_ILLEGAL_ARGUMENT_EXCEPTION },
+        { "2#a|1#b", E_ILLEGAL_ARGUMENT_EXCEPTION },
+        { "#b", E_ILLEGAL_ARGUMENT_EXCEPTION }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(REFUSED) / sizeof(REFUSED[0])); i++) {
+        AutoPtr<IChoiceFormat> made;
+        ECode ec = CChoiceFormat::New(String(REFUSED[i].pattern), IID_IChoiceFormat,
+                (IInterface**)&made);
+        EXPECT_EQ(REFUSED[i].ec, ec) << REFUSED[i].pattern;
+        EXPECT_TRUE(made == nullptr) << REFUSED[i].pattern;
+    }
+
+    struct {
+        const char* pattern;
+        Integer choices;
+    }
+    TAKEN[] = {
+        { "1#a|2#b|c", 2 },
+        { "1", 0 },
+        { "", 0 },
+        { "1e999#x", 1 },
+        { "Infinity#x", 1 },
+        { "-Infinity#x", 1 },
+        { "NaN#x", 1 }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(TAKEN) / sizeof(TAKEN[0])); i++) {
+        AutoPtr<IChoiceFormat> made;
+        ECode ec = CChoiceFormat::New(String(TAKEN[i].pattern), IID_IChoiceFormat,
+                (IInterface**)&made);
+        ASSERT_EQ(NOERROR, ec) << TAKEN[i].pattern;
+        ASSERT_TRUE(made != nullptr) << TAKEN[i].pattern;
+        Array<Double>* limits = nullptr;
+        ASSERT_EQ(NOERROR, made->GetLimits(&limits)) << TAKEN[i].pattern;
+        ASSERT_TRUE(limits != nullptr) << TAKEN[i].pattern;
+        EXPECT_EQ(TAKEN[i].choices, limits->GetLength()) << TAKEN[i].pattern;
+        delete limits;
+    }
+}
+
