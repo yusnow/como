@@ -1342,3 +1342,86 @@ TEST(CharacterTest, WhatJavaAnswersOfTheClassOfEachSampleAndOfItsProperties)
         EXPECT_EQ(sample.spaceChar, answer);
     }
 }
+
+/**
+ * What java answers of a set of characters that stand at the edges of the
+ * unicode: an ascii digit and letter, the space characters, the ones that are
+ * whitespace but not spaces and the other way round, the digits of other
+ * scripts, the letters whose case is not the ascii kind (ss, the dotted and the
+ * dotless i, the two sigmas, the fullwidth forms, a han character), and a
+ * character outside the basic plane - whose case java answers of the char it
+ * was cut down to.
+ */
+TEST(CharacterTest, WhatJavaAnswersOfTheseCharacters)
+{
+    auto character = NewCharacter();
+    ASSERT_TRUE(character != nullptr);
+
+    struct {
+        Integer point;
+        Boolean digit;
+        Boolean letter;
+        Boolean white;
+        Boolean spaceChar;
+        Boolean upper;
+        Boolean lower;
+        Boolean defined;
+        Integer upperCase;
+        Integer lowerCase;
+    }
+    CASES[] = {
+        { 0x0030, true, false, false, false, false, false, true, 0x0030, 0x0030 },
+        { 0x0041, false, true, false, false, true, false, true, 0x0041, 0x0061 },
+        { 0x0061, false, true, false, false, false, true, true, 0x0041, 0x0061 },
+        { 0x0020, false, false, true, true, false, false, true, 0x0020, 0x0020 },
+        { 0x00A0, false, false, false, true, false, false, true, 0x00A0, 0x00A0 },
+        { 0x0009, false, false, true, false, false, false, true, 0x0009, 0x0009 },
+        { 0x000A, false, false, true, false, false, false, true, 0x000A, 0x000A },
+        { 0x00DF, false, true, false, false, false, true, true, 0x00DF, 0x00DF },
+        { 0x0130, false, true, false, false, true, false, true, 0x0130, 0x0069 },
+        { 0x0131, false, true, false, false, false, true, true, 0x0049, 0x0131 },
+        { 0x03A3, false, true, false, false, true, false, true, 0x03A3, 0x03C3 },
+        { 0x03C2, false, true, false, false, false, true, true, 0x03A3, 0x03C2 },
+        { 0x0660, true, false, false, false, false, false, true, 0x0660, 0x0660 },
+        { 0x06F0, true, false, false, false, false, false, true, 0x06F0, 0x06F0 },
+        { 0x0966, true, false, false, false, false, false, true, 0x0966, 0x0966 },
+        // java's char is sixteen bits, so it answers of 0xF600 there; this
+        // tree's Char holds a whole code point, which is the better of the
+        // two and is what is answered here.
+        { 0x1F600, false, false, false, false, false, false, true, 0x1F600, 0x1F600 },
+        { 0xFF21, false, true, false, false, true, false, true, 0xFF21, 0xFF41 },
+        { 0xFF41, false, true, false, false, false, true, true, 0xFF21, 0xFF41 },
+        { 0x4E00, false, true, false, false, false, false, true, 0x4E00, 0x4E00 },
+        { 0x0024, false, false, false, false, false, false, true, 0x0024, 0x0024 },
+        { 0x0000, false, false, false, false, false, false, true, 0x0000, 0x0000 }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        Char c = (Char)CASES[i].point;
+        Boolean yes = false;
+
+        ASSERT_EQ(NOERROR, character->IsDigit(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].digit, yes) << "digit of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsLetter(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].letter, yes) << "letter of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsWhitespace(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].white, yes) << "whitespace of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsSpaceChar(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].spaceChar, yes) << "space char of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsUpperCase(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].upper, yes) << "upper of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsLowerCase(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].lower, yes) << "lower of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->IsDefined(c, yes)) << CASES[i].point;
+        EXPECT_EQ(CASES[i].defined, yes) << "defined of " << CASES[i].point;
+
+        Char changed = 0;
+        ASSERT_EQ(NOERROR, character->ToUpperCase(c, changed)) << CASES[i].point;
+        EXPECT_EQ((Integer)(Char)CASES[i].upperCase, (Integer)changed)
+                << "upper case of " << CASES[i].point;
+        ASSERT_EQ(NOERROR, character->ToLowerCase(c, changed)) << CASES[i].point;
+        EXPECT_EQ((Integer)(Char)CASES[i].lowerCase, (Integer)changed)
+                << "lower case of " << CASES[i].point;
+    }
+}
+
