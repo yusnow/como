@@ -4852,3 +4852,17 @@ comort + 删 ZMQ 二进制）。
   限制符还原）。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3994 例**。
 
+
+**2026-11-11（readLine 的行尾与 StringReader 的 ready：查净，只加判据）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Br1.java`——15 种文本的 `readLine` 全序列（把 null 记成 N）、
+  `StringReader.ready()` 在开头与末尾、`skip(-3)`、`skip(100)`。
+- `readLine` 的 15 行全部与 java 相同：`"\r"` 单独结尾也算一行（`[a]N`）、`\r\n` 算**一个**结尾、
+  空行是行（`"\n"`→`[]N`、`"\r\r"`→`[][]N`、`"a\n\nb"`→`[a][][b]N`、`"a\r\n\r\nb"`→`[a][][b]N`）、
+  末尾的结尾不多出一行（`"a\n"`→`[a]N`）、空文本一个行都没有（`N`）。
+- `StringReader`：`ready` 在开头与**末尾**都答 true（java 的 `StringReader.ready()` 就是恒真，
+  与 `CharArrayReader` 的「末尾 false」不同，这一点容易照抄错）；`skip(-3)`→0、读尽后 `skip(100)`→0。
+- 结论：两处实现（`BufferedReader::ReadLine` 与 `StringReader::IsReady`）与 OpenJDK 同构，**无缺陷**。
+- 判据：`testReader` **15 → 17**。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3996 例**。
+
