@@ -1517,3 +1517,100 @@ TEST(MessageFormatTest, WhatAWorkingOfNumbersMarksUp)
         EXPECT_LT(0, size) << "at place " << i << " of 1,234.5";
     }
 }
+
+/**
+ * What java answers of the corners of the pattern language, taken from a JDK
+ * run one pattern at a time: a quote that holds nothing back, a lone quote at
+ * the end, a place for a thing that was not given, and the number of a place
+ * that is beyond what was handed in. The words are the same whether a pattern
+ * is read for writing or for reading back.
+ */
+TEST(MessageFormatTest, WhatJavaAnswersOfTheCornersOfThePattern)
+{
+    struct {
+        const char* pattern;
+        Integer place;          // which argument, or -1 for none at all
+        const char* written;
+    }
+    WRITTEN[] = {
+        { "''", -1, "'" },
+        { "'", -1, "" },
+        { "a''b", -1, "a'b" },
+        { "a'{0}b'c", 0, "a{0}bc" },
+        { "x{0}y{0}z", 0, "xxyxz" },
+        { "{0} {1}", 0, "x {1}" },
+        { "{9}", 0, "{9}" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(WRITTEN) / sizeof(WRITTEN[0])); i++) {
+        AutoPtr<IMessageFormat> format = NewMessageFormat(String(WRITTEN[i].pattern));
+        ASSERT_TRUE(format != nullptr) << WRITTEN[i].pattern;
+
+        Array<IInterface*> arguments(1);
+        if (WRITTEN[i].place >= 0) {
+            arguments.Set(0, CoreUtils::Box(String("x")));
+        }
+        EXPECT_STREQ(WRITTEN[i].written, FormattedMessage(format, arguments).string())
+                << WRITTEN[i].pattern;
+    }
+
+    // A choice picks by the number it is given, and the nothing falls where
+    // java puts it: with the first words.
+    struct {
+        const char* pattern;
+        Double number;
+        const char* written;
+    }
+    CHOICES[] = {
+        { "{0,choice,0#none|1#one|1<many}", 0.0, "none" },
+        { "{0,choice,0#none|1#one|1<many}", 1.0, "one" },
+        { "{0,choice,0#none|1#one|1<many}", 2.0, "many" },
+        { "{0,choice,0#none|1#one|1<many}", IDouble::NaN, "none" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CHOICES) / sizeof(CHOICES[0])); i++) {
+        AutoPtr<IMessageFormat> format = NewMessageFormat(String(CHOICES[i].pattern));
+        ASSERT_TRUE(format != nullptr) << CHOICES[i].pattern;
+        Array<IInterface*> arguments = { CoreUtils::Box(CHOICES[i].number) };
+        EXPECT_STREQ(CHOICES[i].written, FormattedMessage(format, arguments).string())
+                << CHOICES[i].pattern << " " << CHOICES[i].number;
+    }
+
+    // A place inside the words of a choice is a place like any other.
+    AutoPtr<IMessageFormat> nested = NewMessageFormat(
+            String("{0,choice,0#none|1#{1}}"));
+    ASSERT_TRUE(nested != nullptr);
+    Array<IInterface*> two = { CoreUtils::Box((Integer)1), CoreUtils::Box(String("deep")) };
+    EXPECT_STREQ("deep", FormattedMessage(nested, two).string());
+
+    // What is not a place at all is refused.
+    const char* refused[] = { "{}", "{0", "{0,foo}", "{-1}" };
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IMessageFormat> made;
+        ECode ec = CMessageFormat::New(String(refused[i]), IID_IMessageFormat,
+                (IInterface**)&made);
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec) << refused[i];
+        EXPECT_TRUE(made == nullptr) << refused[i];
+    }
+
+    // And what was read is written back with the quotes java writes.
+    struct {
+        const char* pattern;
+        const char* writtenBack;
+    }
+    BACK[] = {
+        { "'{0}'", "'{'0}" },
+        { "''", "''" },
+        { "a''b", "a''b" },
+        { "{0,choice,0#none|1#one|1<many}", "{0,choice,0.0#none|1.0#one|1.0<many}" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(BACK) / sizeof(BACK[0])); i++) {
+        AutoPtr<IMessageFormat> format = NewMessageFormat(String(BACK[i].pattern));
+        ASSERT_TRUE(format != nullptr) << BACK[i].pattern;
+        String pattern;
+        ASSERT_EQ(NOERROR, format->ToPattern(pattern)) << BACK[i].pattern;
+        EXPECT_STREQ(BACK[i].writtenBack, pattern.string()) << BACK[i].pattern;
+    }
+}
+

@@ -84,7 +84,22 @@ ECode NumberFormat::Format(
         INumber::Probe(number)->LongValue(value);
         return Format(value, toAppendTo, pos);
     }
-    return NOERROR;
+
+    /**
+     * A number that does not fit a long is written as the number it is, which
+     * is what java does with everything that is a Number and did not take the
+     * branch above - a Double or a Float used to be written as nothing at all
+     * here, and no error said so (B273).
+     */
+    AutoPtr<INumber> asNumber = INumber::Probe(number);
+    if (nullptr != asNumber) {
+        Double value = 0;
+        asNumber->DoubleValue(value);
+        return Format(value, toAppendTo, pos);
+    }
+
+    // What is not a number at all is refused, the way java refuses it.
+    return E_ILLEGAL_ARGUMENT_EXCEPTION;
 }
 
 ECode NumberFormat::ParseObject(
