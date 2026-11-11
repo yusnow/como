@@ -4771,3 +4771,20 @@ comort + 删 ZMQ 二进制）。
   与 JDK17 逐字相同。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3988 例**。
 
+
+**2026-11-11（B273：`NumberFormat` 把不是整数的数字静默写成空，已修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Mf1.java` 与 `Mf2.java`（MessageFormat 的边角：引号 `'{0}'`/`''`/`a''b`/
+  孤引号、越界号 `{9}`、缺参、`{}`/`{0`/`{0,foo}`/`{-1}` 四种坏模式、`toPattern` 的回写、choice 的 0/1/2/NaN、
+  嵌套 choice、`{0,number,#.##}` 给字符串）。
+- 缺陷：`NumberFormat::Format(IInterface*, …)` 只认整数族，**其余直接 `NULL` 返回 NOERROR、不写任何东西**。
+  于是 `{0,choice,0#none|1#one|1<many}` 给 **Double** 参数时输出空串——错是静默的，既不报错也没有字。
+  给 `Integer` 才正常，所以这条一直藏在既有用例后面。
+- 修法：整数那一支之后，是 `INumber` 就取 `DoubleValue` 走 `Format(Double, …)`（java 的做法），
+  不是数字则返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
+- 判据：`testMessageFormat` **35 → 36**（`WhatJavaAnswersOfTheCornersOfThePattern`：7 个引号/越界/缺参写法、
+  4 行 choice、嵌套 choice、4 种坏模式、4 条 `toPattern`）。**改前对照**：未修时那 4 行 choice 全红。
+- 顺带查净（与 JDK17 一致）：`''` → `'`、孤引号 → 空、`a''b` → `a'b`、`a'{0}b'c` → `a{0}bc`、`{9}` 超参 → 字面 `{9}`、
+  `{}`/`{0`/`{0,foo}`/`{-1}` → IllegalArgumentException、`toPattern` 的 `'{'0}` 与 choice 的 `0.0#…1.0<…` 回写。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3989 例**。
+
