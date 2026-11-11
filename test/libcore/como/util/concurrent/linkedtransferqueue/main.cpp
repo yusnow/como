@@ -91,6 +91,19 @@ using como::util::concurrent::IID_ITransferQueue;
 using como::util::concurrent::ITimeUnit;
 using como::util::concurrent::ITransferQueue;
 
+/** A list to gather into: a case cannot go on without one. */
+static AutoPtr<IArrayList> AList()
+{
+    AutoPtr<IArrayList> list;
+    ECode ec = CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    // Not left unchecked: a null here used to be written through as if it
+    // were a list (UBSan: member call on null pointer), and what a failed
+    // creation should be is a failed case, not a crash.
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_TRUE(list != nullptr);
+    return list;
+}
+
 static AutoPtr<ITransferQueue> NewQueue()
 {
     AutoPtr<ITransferQueue> queue;
@@ -747,8 +760,7 @@ TEST(CLinkedTransferQueueTest, WaitingWithATime)
  */
 TEST(CLinkedTransferQueueTest, EverythingTakenOutAtOnce)
 {
-    AutoPtr<IArrayList> list;
-    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    AutoPtr<IArrayList> list = AList();
     ASSERT_TRUE(nullptr != list.Get());
     EXPECT_EQ(NOERROR, list->Add(Box("p")));
     EXPECT_EQ(NOERROR, list->Add(Box("q")));
@@ -762,8 +774,7 @@ TEST(CLinkedTransferQueueTest, EverythingTakenOutAtOnce)
     AutoPtr<ICollection> asCollection = ICollection::Probe(queue);
     ASSERT_TRUE(nullptr != waits.Get());
 
-    AutoPtr<IArrayList> sink;
-    CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+    AutoPtr<IArrayList> sink = AList();
     Integer number = -1;
     EXPECT_EQ(NOERROR, waits->DrainTo(ICollection::Probe(sink), &number));
     EXPECT_EQ(3, number);
@@ -772,15 +783,13 @@ TEST(CLinkedTransferQueueTest, EverythingTakenOutAtOnce)
     EXPECT_EQ(NOERROR, asCollection->GetSize(size));
     EXPECT_EQ(0, size);
 
-    AutoPtr<IArrayList> more;
-    CArrayList::New(IID_IArrayList, (IInterface**)&more);
+    AutoPtr<IArrayList> more = AList();
     EXPECT_EQ(NOERROR, more->Add(Box("s")));
     EXPECT_EQ(NOERROR, more->Add(Box("t")));
     EXPECT_EQ(NOERROR, more->Add(Box("u")));
     EXPECT_EQ(NOERROR, asCollection->AddAll(ICollection::Probe(more)));
 
-    AutoPtr<IArrayList> sink2;
-    CArrayList::New(IID_IArrayList, (IInterface**)&sink2);
+    AutoPtr<IArrayList> sink2 = AList();
     EXPECT_EQ(NOERROR, waits->DrainTo(ICollection::Probe(sink2), 2, &number));
     EXPECT_EQ(2, number);
     EXPECT_STREQ("[s, t]", WhatItSaysItHolds(sink2).string());
@@ -805,8 +814,7 @@ TEST(CLinkedTransferQueueTest, EverythingTakenOutAtOnce)
  */
 TEST(CLinkedTransferQueueTest, TheRestOfWhatAGatheringIsAskedFor)
 {
-    AutoPtr<IArrayList> list;
-    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    AutoPtr<IArrayList> list = AList();
     ASSERT_TRUE(nullptr != list.Get());
     EXPECT_EQ(NOERROR, list->Add(Box("n1")));
     EXPECT_EQ(NOERROR, list->Add(Box("n2")));
@@ -819,12 +827,10 @@ TEST(CLinkedTransferQueueTest, TheRestOfWhatAGatheringIsAskedFor)
     ASSERT_TRUE(nullptr != asCollection.Get());
 
     // What is in it and what is not, asked for a whole gathering at once.
-    AutoPtr<IArrayList> some;
-    CArrayList::New(IID_IArrayList, (IInterface**)&some);
+    AutoPtr<IArrayList> some = AList();
     EXPECT_EQ(NOERROR, some->Add(Box("n1")));
     EXPECT_EQ(NOERROR, some->Add(Box("n3")));
-    AutoPtr<IArrayList> other;
-    CArrayList::New(IID_IArrayList, (IInterface**)&other);
+    AutoPtr<IArrayList> other = AList();
     EXPECT_EQ(NOERROR, other->Add(Box("n1")));
     EXPECT_EQ(NOERROR, other->Add(Box("elsewhere")));
 
@@ -895,8 +901,7 @@ TEST(CLinkedTransferQueueTest, TheRestOfWhatAGatheringIsAskedFor)
     // A gathering of things not there at all, and one holding a null handle.
     AutoPtr<ITransferQueue> refused = NewQueue(nullptr);
     EXPECT_TRUE(nullptr == refused.Get());
-    AutoPtr<IArrayList> withNothing;
-    CArrayList::New(IID_IArrayList, (IInterface**)&withNothing);
+    AutoPtr<IArrayList> withNothing = AList();
     EXPECT_EQ(NOERROR, withNothing->Add(nullptr));
     refused = NewQueue(ICollection::Probe(withNothing));
     EXPECT_TRUE(nullptr == refused.Get());
@@ -1105,8 +1110,7 @@ static AutoPtr<ICollection> GatheringWritten(
         return AutoPtr<ICollection>(nullptr);
     }
 
-    AutoPtr<IArrayList> list;
-    CArrayList::New(IID_IArrayList, (IInterface**)&list);
+    AutoPtr<IArrayList> list = AList();
 
     Integer from = 0;
     while (from <= text.GetLength()) {
@@ -1754,8 +1758,7 @@ TEST(CLinkedTransferQueueTest, WhatIsBeingDrainedWhileAnotherThreadIsStillPuttin
     ASSERT_EQ(NOERROR, putter->Constructor());
     ASSERT_EQ(NOERROR, putter->Start());
 
-    AutoPtr<IArrayList> sink;
-    CArrayList::New(IID_IArrayList, (IInterface**)&sink);
+    AutoPtr<IArrayList> sink = AList();
     ASSERT_TRUE(nullptr != sink.Get());
     Integer drained = -1;
     ASSERT_EQ(NOERROR, asWaiting->DrainTo(ICollection::Probe(sink), &drained));
