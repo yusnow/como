@@ -4701,3 +4701,25 @@ comort + 删 ZMQ 二进制）。
   `HowManyThreadsAreWaitingForOne` + `WaitingWithATime` 必崩，8 副本并行 `--gtest_repeat=50` 可稳定复现；
   现场有 `DecStrong() called … too many times`、`GetWaitingConsumerCount` 多 1/多 2、`mWaiters.front()` SEGV 与 tcache 腐坏）。风险等级记为**高**，尚未修复。
 
+
+**2026-11-11（B269 定案：不是队列的并发逻辑，而是「几个取数线程共用一个出参句柄」）**：
+
+- 定案前的对照实验（都在 `--gtest_filter=… --gtest_repeat=25~50` 下，每档 3~8 个副本并行）：
+  `WaitingWithATime` 单跑不崩、`B→A` 顺序不崩、`A` 自己重复也不崩，**只有 `A→B`（`HowManyThreadsAreWaitingForOne`
+  在前）崩**。A 的特征是**三个 `Taker` 线程**，B 的特征是它把全局 `sGot` 填成非空——两条合起来才是触发条件。
+- 根因：`Taker::Run` 写的是 `sOutcome = sWaiting->Take(sGot)`，三个线程把**同一个** `AutoPtr<IInterface>&`
+  交给队列；而 `LinkedTransferQueue::TakeOut` 的第一行 `head = nullptr;` 在 `guard.lock()` **之前**，
+  于是几个线程同时 `Release()` 同一个对象，引用计数被多放：`DecStrong() called … too many times`
+  → 对象提前销毁 → 堆被写坏 → `GetWaitingConsumerCount` 读到多出来的等待者（0 读成 1、1 读成 2）
+  → 最后在 `HandOver → HandToAWaiter` 的 `mWaiters.front()` 上 SIGSEGV，并伴生
+  `tcache_thread_shutdown(): unaligned tcache chunk detected`。
+  之前把它当成 `mWaiters` 的残留问题，是**被崩溃堆栈带偏了**：`mWaiters` 只是被踩坏的内存的受害者。
+- 修法（改的是测试，不是库）：`Taker` 用局部 `AutoPtr` 接货，再用 `std::mutex sWritten` 互斥写回
+  `sGot`/`sOutcome`/`sBack`。
+- 对照：改前 **4 副本 / 4 段错误**；改后 **8 副本 × 50 次 = 400 轮零崩溃、零 `Which is` 失败**；
+  `testLinkedTransferQueue` 18/18。
+- 库侧注记（未改）：`AutoPtr&` 出参不是线程安全的，`TakeOut` 在临界区外清空它；挪到锁内会改变
+  `Poll(timeout)` 在 `try_lock_until` 失败那条路上的可观察行为，所以只记档。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3986 例**（`testMonitorDBusCli` 的 5 例因
+  `RPC_OVER_ZeroMQ_SUPPORT_Enable` 未开、`external/libzmq` 未构建而未纳入，见 B270 条目）。
+
