@@ -4943,3 +4943,16 @@ comort + 删 ZMQ 二进制）。
   20 轮 × 4 副本也没崩。下一步只能在代码里加计数器/在册探针，不走调试器。
 - 回归：删打印这一改动不影响判据数（3999 + 本轮的 Integer 判据 = 4000）。
 
+
+**2026-11-11（B277：线程出生计数无锁——TSan 实锤；按 ART 加锁让启动即死，已回退）**：
+
+- 手段打通：TSan 需要关 ASLR（`setarch $(uname -m) -R`）才能在容器里跑；一跑就给出 **537 条** data race。
+- **第一条报告**（也是最有价值的一条）：`NativeRuntime::StartThreadBirth`（main 写）与
+  `NativeRuntime::EndThreadBirth`（新线程 T2 读）对同一个 `size_t mThreadsBeingBorn` 无同步——
+  `StartThreadBirth()` 与 `EndThreadBirth()` 都是裸 `++`/`--`，ART 里这一对是持 `runtime_shutdown_lock_` 的。
+- 试着照 ART 加 `NativeMutex::AutoLock(…, *Locks::sRuntimeShutdownLock)`：**整个运行时启动即死**——
+  二进制只打出 `new CBootClassLoader` 一行就退出（rc=0、无 gtest 输出）。原因是这对函数在锁建立之前就被调用，
+  此刻 `sRuntimeShutdownLock` 还是空的。**已全部回退**（`git checkout` 两个文件），重编后 `testConcurrentHashMap` 51/51 恢复。
+- 结论：缺陷是真的（TSan 有栈），但修法要么理清「锁可用 vs 首次出生登记」的次序，要么改 `std::atomic<size_t>`
+  绕开锁次序。记档 B277，下轮做。
+

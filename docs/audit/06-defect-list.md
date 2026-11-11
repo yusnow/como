@@ -30,6 +30,7 @@ release 全套 248 二进制 / 246 passed / 0 failed / 4000 例零失败（未�
 | B266 | `como/core/Math.h` 的 `ToRadians`/`ToDegrees` | 用 StrictMath 的「除再乘」写法，Math 是「乘比率」：600 个答案里 132 个差 1 ulp | 低 | 已修（先算比率再乘；testMath 29→30；改前 7 行红） |
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
+| B277 | `core/NativeRuntime` 的 `StartThreadBirth`/`EndThreadBirth` | `mThreadsBeingBorn` 无锁自增/自减（TSan 首条报告）；按 ART 加锁后运行时启动即死（锁尚未建立） | 中 | **未修**（记档：加锁方案被启动次序挡住；可改 `std::atomic`）。已回退 |
 | B276 | `util/concurrent/ConcurrentHashMap.cpp` | 扩容路径在 repeat+并行下崩溃（崩点固定在 `PutsThatKeepItGrowingLoseNothing`）；putVal 里还留着 `DEBUG: putval walk` 调试打印 | **高** | **部分已修**（调试打印已删；崩溃未修——单用例 8 副本 4/8 崩，gdb/ASan 都因拖慢时序而复现不了） |
 | B275 | `net/CInetAddress.cpp` 的 `GetHashCode` | 十六字节地址只留最后一组四字节：java 是四组累加（`1:0:0:0:2:…:4:0:0:0` → 167772160，本库 67108864） | 低-中 | 已修（照 java 的移位累加；testInetAddress 9→10；改前两条 IPv6 行红） |
 | B274 | `text/DecimalFormat.cpp::Parse` + ICU `NativeDecimalFormat::Parse` | 四处与 java 不同：`1,2,3` 该读成 123 却拒、空串该 err 0 却 -1、`-` 该 err 0 却 1、`1e3` 该读到 1 却读成 1000 | 中 | **部分已修**（空串的 err 已按 java 设成 index；`①③④` 是 ICU 底座差异，记档未修；testDecimalFormat 16→19） |
