@@ -1670,3 +1670,84 @@ TEST(IntegerTest, WhatJavaAnswersOfEachTextReadByValueOf)
     }
 }
 
+
+/**
+ * What java writes and reads of numbers in a base, taken from a JDK run: a
+ * base that is not one of the thirty-five java has is no base at all and ten
+ * is written instead, a negative number is written with a sign in front of its
+ * digits, the smallest number of the type has no positive one to be mistaken
+ * for, and what is read must be digits of the base alone - a leading `0x` is
+ * not read even when the base is sixteen.
+ */
+TEST(IntegerTest, WhatJavaAnswersOfNumbersInABase)
+{
+    AutoPtr<IntegerStatic::Class> cls = GetIntegerClass();
+    ASSERT_NE(nullptr, cls.Get());
+
+    struct {
+        Integer value;
+        Integer radix;
+        const char* written;
+    }
+    WRITTEN[] = {
+        { 255, 16, "ff" },
+        { 255, 36, "73" },
+        { IInteger::MIN_VALUE, 16, "-80000000" },
+        { 0, 2, "0" },
+        { -1, 2, "-1" },
+        { 10, 1, "10" },
+        { 10, 37, "10" },
+        { -255, 16, "-ff" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(WRITTEN) / sizeof(WRITTEN[0])); i++) {
+        String written;
+        ASSERT_EQ(NOERROR, cls->ToString(WRITTEN[i].value, WRITTEN[i].radix, written))
+                << WRITTEN[i].value << " in " << WRITTEN[i].radix;
+        EXPECT_STREQ(WRITTEN[i].written, written.string())
+                << WRITTEN[i].value << " in " << WRITTEN[i].radix;
+    }
+
+    // The three bases that have a name of their own.
+    String written;
+    ASSERT_EQ(NOERROR, cls->ToHexString(-1, written));
+    EXPECT_STREQ("ffffffff", written.string());
+    ASSERT_EQ(NOERROR, cls->ToOctalString(8, written));
+    EXPECT_STREQ("10", written.string());
+    ASSERT_EQ(NOERROR, cls->ToBinaryString(5, written));
+    EXPECT_STREQ("101", written.string());
+
+    // What is read has to be digits of the base and nothing else.
+    struct {
+        const char* text;
+        Integer radix;
+        Boolean read;
+        Integer value;
+    }
+    READ[] = {
+        { "+5", 10, true, 5 },
+        { "-0", 10, true, 0 },
+        { "7fffffff", 16, true, IInteger::MAX_VALUE },
+        { "-80000000", 16, true, IInteger::MIN_VALUE },
+        { "2147483648", 10, false, 0 },
+        { "0x10", 16, false, 0 },
+        { "-0x10", 16, false, 0 },
+        { "5", 1, false, 0 },
+        { "0x10", 10, false, 0 },
+        { "", 10, false, 0 },
+        { String(), 10, false, 0 }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(READ) / sizeof(READ[0])); i++) {
+        Integer value = -1;
+        ECode ec = cls->ParseInt(String(READ[i].text), READ[i].radix, value);
+        if (READ[i].read) {
+            EXPECT_EQ(NOERROR, ec) << READ[i].text;
+            EXPECT_EQ(READ[i].value, value) << READ[i].text;
+        }
+        else {
+            EXPECT_EQ(como::core::E_NUMBER_FORMAT_EXCEPTION, ec) << READ[i].text;
+        }
+    }
+}
+
