@@ -30,6 +30,8 @@ release 全套 248 / 247 passed / 0 failed / 3991 例零失败。
 | B266 | `como/core/Math.h` 的 `ToRadians`/`ToDegrees` | 用 StrictMath 的「除再乘」写法，Math 是「乘比率」：600 个答案里 132 个差 1 ulp | 低 | 已修（先算比率再乘；testMath 29→30；改前 7 行红） |
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
+| B269 | `LinkedTransferQueue.cpp` 的 `HandToAWaiter`/`mWaiters` | 等待者名单残留已退出线程的栈地址：连跑两个用例必崩（DecStrong 多放 + SEGV + tcache 腐坏） | **高** | **未修**（已可稳定复现，根因未定案；见 known-issues 复现命令） |
+| B270 | `external/libcrc` 的 CMakeLists | 两张 CRC 查找表是生成物且无生成规则：干净检出编不过，整棵树停在 libcrc | 中 | 已修（加生成器与自定义目标；删表重建验证通过，CRC 数值与上游一致） |
 
 判不修/模型限制记档：Objects/MatchesField/BinarySearch0/GetHashCode(Object[]) 的
 无通道一族；Timer 的任务异常语义；Pattern::Split 的良性丢回答；ThreadPoolExecutor

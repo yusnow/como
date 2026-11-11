@@ -4679,3 +4679,25 @@ comort + 删 ZMQ 二进制）。
   判据从「只要是 NaN」收紧成「位等于 `0x7ff8000000000000`」，`testScanner` 6/6。
 - 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3991 例零失败**（上一轮 3990，+1）。
 
+
+**2026-11-11（B270：干净检出编不过——libcrc 的两张生成表没有生成规则，已修；B269 记档）**：
+
+- 现象：`make libcore` 停在 `external/libcrc`
+  （`fatal error: ../tab/gentab32.inc: No such file or directory` → `libcore/src/CMakeFiles/libcore.dir/rule] Error 2`），
+  用户侧看到的是「what the rest of the tree is built against could not be built」。
+- 定案：`src/crc32.c`、`src/crc64.c` 各自 include `../tab/gentab{32,64}.inc`；这两张表由 `precalc/` 的 `prc` 程序生成，
+  `tab/*.inc` 在 `external/libcrc/.gitignore` 里（不是仓库内容）。上游靠自带 Makefile 手工生成
+  （`make bin/prc` 再 `prc --crc32/--crc64`），而 COMO 的 CMake 链上**没有任何一步生成它们**——所以只要 `tab/` 或 `out/` 被清掉一次，整棵树就再也编不过。
+- 修法：`external/libcrc/export_como/CMakeLists.txt` 加 `LibCRCGenTables` 可执行目标（`precalc/precalc.c` +
+  `precalc/crc32_table.c` + `precalc/crc64_table.c`，照上游加 `-funsigned-char`）、`add_custom_command` 生成两张表、
+  `add_custom_target(LibCRC_Tables)` 并把 `LibCRC` 依赖到它上面；生成时把 `WORKING_DIRECTORY` 设在 `tab/`、
+  命令只给文件名，免得把本机绝对路径写进生成文件的注释（否则同样的表在不同机器上内容不同、还会引起无谓重编）。
+- 验证：删掉两张 `.inc` → `make -j16 libcore` 自动重新生成并 `exit=0`；与上游 `make bin/prc` 生成的版本逐字比对，
+  **除注释里的文件名一行外，CRC 数值完全一致**。
+- 附带发现（环境，不是缺陷）：`testMonitorDBusCli`（5 例）只在配置期 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` 时才纳入，
+  且需要 `external/libzmq` 先产出 `build/lib/libzmq.a`。本机子模块已签出到 `v4.3.4-160-gef4e7206` 但未构建，
+  所以本轮回归 3986 例 = 3991 − 5，缺的正是这 5 例，与代码无关（默认配置下 246 二进制全绿、0 failed）。
+- 同时把 **B269** 正式记档（`LinkedTransferQueue` 的 `HandToAWaiter`/`mWaiters` 竞态：连跑
+  `HowManyThreadsAreWaitingForOne` + `WaitingWithATime` 必崩，8 副本并行 `--gtest_repeat=50` 可稳定复现；
+  现场有 `DecStrong() called … too many times`、`GetWaitingConsumerCount` 多 1/多 2、`mWaiters.front()` SEGV 与 tcache 腐坏）。风险等级记为**高**，尚未修复。
+
