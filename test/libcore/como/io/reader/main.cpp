@@ -786,3 +786,97 @@ TEST(ReaderTest, WhatJavaAnswersOfTheCornersOfACharArrayReader)
     EXPECT_TRUE(SUCCEEDED(reader->Close()));
 }
 
+
+/** Every line of a reader, written as [line] one after another, and N for the
+ * end of them - which is java's null. */
+static String LinesOf(
+    /* [in] */ const char* text)
+{
+    AutoPtr<IReader> source;
+    EXPECT_EQ(NOERROR, CStringReader::New(String(text), IID_IReader, (IInterface**)&source));
+    AutoPtr<IBufferedReader> reader;
+    EXPECT_EQ(NOERROR, CBufferedReader::New(
+            source, IID_IBufferedReader, (IInterface**)&reader));
+    if (nullptr == reader) {
+        return String("!no reader");
+    }
+
+    String written;
+    for (Integer i = 0; i < 8; i++) {
+        String line;
+        EXPECT_EQ(NOERROR, reader->ReadLine(line));
+        if (line.IsNull()) {
+            written += "N";
+            return written;
+        }
+        written += String("[") + line + String("]");
+    }
+    written += String("...");
+    return written;
+}
+
+/**
+ * What java answers of the endings a text can have, taken from a JDK run: a
+ * carriage return ends a line on its own, a carriage return and the line feed
+ * after it are one ending, a line that is empty is a line and is answered as
+ * one, and the end of the text is not a line at all.
+ */
+TEST(ReaderTest, WhatJavaAnswersOfTheEndingsOfAText)
+{
+    struct {
+        const char* text;
+        const char* lines;
+    }
+    CASES[] = {
+        { "", "N" },
+        { "\n", "[]N" },
+        { "\r", "[]N" },
+        { "\r\n", "[]N" },
+        { "a", "[a]N" },
+        { "a\n", "[a]N" },
+        { "a\r", "[a]N" },
+        { "a\r\n", "[a]N" },
+        { "a\r\nb", "[a][b]N" },
+        { "a\rb", "[a][b]N" },
+        { "\r\r", "[][]N" },
+        { "\n\n", "[][]N" },
+        { "a\n\nb", "[a][][b]N" },
+        { "\r\n\r\n", "[][]N" },
+        { "a\r\n\r\nb", "[a][][b]N" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        EXPECT_STREQ(CASES[i].lines, LinesOf(CASES[i].text).string()) << CASES[i].text;
+    }
+}
+
+/**
+ * What a reader of a string answers when it is asked whether it is ready: java
+ * answers that it is, wherever the reading stands - at the end as much as at
+ * the beginning. And what it answers of a count that is not positive, or one
+ * that is more than there is.
+ */
+TEST(ReaderTest, WhatAStringReaderIsReadyWith)
+{
+    AutoPtr<IReader> reader;
+    ASSERT_EQ(NOERROR, CStringReader::New(String("ab"), IID_IReader, (IInterface**)&reader));
+
+    Boolean ready = false;
+    ASSERT_EQ(NOERROR, reader->IsReady(ready));
+    EXPECT_TRUE(ready) << "at the beginning";
+
+    Integer one = 0;
+    ASSERT_EQ(NOERROR, reader->Read(one));
+    ASSERT_EQ(NOERROR, reader->Read(one));
+    ASSERT_EQ(NOERROR, reader->Read(one));
+    EXPECT_EQ(-1, one) << "the end of it";
+    ASSERT_EQ(NOERROR, reader->IsReady(ready));
+    EXPECT_TRUE(ready) << "and still ready at the end, the way java answers";
+
+    Long skipped = -1;
+    ASSERT_EQ(NOERROR, reader->Skip(-3, skipped));
+    EXPECT_EQ(0, skipped);
+    ASSERT_EQ(NOERROR, reader->Skip(100, skipped));
+    EXPECT_EQ(0, skipped) << "nothing is left to skip";
+}
+
