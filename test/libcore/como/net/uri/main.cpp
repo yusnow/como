@@ -1273,3 +1273,108 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/** A part of a URI written the way the table writes it: ~ is nothing at all,
+ * <> is there but empty. */
+static String PartOf(
+    /* [in] */ const String& part)
+{
+    if (part.IsNull()) {
+        return String("~");
+    }
+    if (part.IsEmpty()) {
+        return String("<>");
+    }
+    return part;
+}
+
+/** What a URI is made of, all in one line, the way the table writes it. */
+static String PartsOf(
+    /* [in] */ IURI* uri)
+{
+    Boolean absolute = false;
+    String scheme;
+    String authority;
+    String host;
+    String path;
+    String query;
+    String fragment;
+    Integer port = -2;
+
+    uri->IsAbsolute(absolute);
+    uri->GetScheme(scheme);
+    uri->GetAuthority(authority);
+    uri->GetHost(host);
+    uri->GetPort(port);
+    uri->GetPath(path);
+    uri->GetQuery(query);
+    uri->GetFragment(fragment);
+
+    AutoPtr<IURI> normalized;
+    String norm;
+    if (SUCCEEDED(uri->Normalize(normalized)) && nullptr != normalized) {
+        normalized->ToString(norm);
+    }
+
+    return (absolute ? String("T") : String("F")) + "|" + PartOf(scheme) + "|"
+            + PartOf(authority) + "|" + PartOf(host) + "|" + String::Format("%d", port)
+            + "|" + PartOf(path) + "|" + PartOf(query) + "|" + PartOf(fragment)
+            + "|" + PartOf(norm);
+}
+
+/**
+ * What java makes of a URI written in the many ways one can be written, taken
+ * from a JDK run: what is a scheme and what is not, what stands for an
+ * authority when one is written without a scheme, how the path is read when
+ * the URI is opaque, what the escapes come back as, and what normalizing does
+ * to a path that walks up and down again.
+ */
+TEST(URITest, WhatJavaMakesOfTheseURIs)
+{
+    struct {
+        const char* spec;
+        const char* parts;
+    }
+    CASES[] = {
+        { "http://example.com/a/b?q=1#f", "T|http|example.com|example.com|-1|/a/b|q=1|f|http://example.com/a/b?q=1#f" },
+        { "http://example.com:8080/a", "T|http|example.com:8080|example.com|8080|/a|~|~|http://example.com:8080/a" },
+        { "http://user:pw@example.com/a", "T|http|user:pw@example.com|example.com|-1|/a|~|~|http://user:pw@example.com/a" },
+        { "http://example.com/a/./b/../c", "T|http|example.com|example.com|-1|/a/./b/../c|~|~|http://example.com/a/c" },
+        { "HTTP://Example.COM/A", "T|HTTP|Example.COM|Example.COM|-1|/A|~|~|HTTP://Example.COM/A" },
+        { "mailto:a@b.c", "T|mailto|~|~|-1|~|~|~|mailto:a@b.c" },
+        { "file:/a/b", "T|file|~|~|-1|/a/b|~|~|file:/a/b" },
+        { "file:///a/b", "T|file|~|~|-1|/a/b|~|~|file:///a/b" },
+        { "a/b", "F|~|~|~|-1|a/b|~|~|a/b" },
+        { "a:b", "T|a|~|~|-1|~|~|~|a:b" },
+        { "/a/b", "F|~|~|~|-1|/a/b|~|~|/a/b" },
+        { "?q", "F|~|~|~|-1|<>|q|~|?q" },
+        { "#f", "F|~|~|~|-1|<>|~|f|#f" },
+        { "", "F|~|~|~|-1|<>|~|~|<>" },
+        { "http://example.com", "T|http|example.com|example.com|-1|<>|~|~|http://example.com" },
+        { "http://example.com/", "T|http|example.com|example.com|-1|/|~|~|http://example.com/" },
+        { "//example.com/a", "F|~|example.com|example.com|-1|/a|~|~|//example.com/a" },
+        { "http://example.com/%41", "T|http|example.com|example.com|-1|/A|~|~|http://example.com/%41" },
+        { "http://example.com/a%2fb", "T|http|example.com|example.com|-1|/a/b|~|~|http://example.com/a%2fb" },
+        { "http://[::1]:8080/a", "T|http|[::1]:8080|[::1]|8080|/a|~|~|http://[::1]:8080/a" }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        AutoPtr<IURI> uri;
+        ECode ec = CURI::New(String(CASES[i].spec), IID_IURI, (IInterface**)&uri);
+        ASSERT_EQ(NOERROR, ec) << CASES[i].spec;
+        ASSERT_TRUE(uri != nullptr) << CASES[i].spec;
+        EXPECT_STREQ(CASES[i].parts, PartsOf(uri).string()) << CASES[i].spec;
+    }
+
+    // And what is not a URI at all is refused.
+    const char* invalid[] = {
+        "http://example.com/a b", "http:", "http://", "http://exa mple.com/"
+    };
+    for (Integer i = 0; i < 4; i++) {
+        AutoPtr<IURI> uri;
+        ECode ec = CURI::New(String(invalid[i]), IID_IURI, (IInterface**)&uri);
+        EXPECT_NE(NOERROR, ec) << invalid[i];
+        EXPECT_TRUE(uri == nullptr) << invalid[i];
+    }
+}
+
