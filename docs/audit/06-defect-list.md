@@ -1,7 +1,7 @@
 # 缺陷清单及修复记录（本审计系列）
 
 每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
-release 全套 248 二进制 / 246 passed / 0 failed / 3987 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
+release 全套 248 二进制 / 246 passed / 0 failed / 3988 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
 
 | 缺陷 | 位置 | 一句话 | 等级 | 状态 |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ release 全套 248 二进制 / 246 passed / 0 failed / 3987 例零失败（未�
 | B266 | `como/core/Math.h` 的 `ToRadians`/`ToDegrees` | 用 StrictMath 的「除再乘」写法，Math 是「乘比率」：600 个答案里 132 个差 1 ulp | 低 | 已修（先算比率再乘；testMath 29→30；改前 7 行红） |
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
+| B272 | `text/ChoiceFormat.cpp` 的 `ApplyPattern` | 限额不是数字时答 `IllegalArgumentException`，java 抛 `NumberFormatException`（两种拒绝被混成一种） | 低 | 已修（改判 `E_NUMBER_FORMAT_EXCEPTION`；testChoiceFormat 19→20；改前 3 个用例红） |
 | B271 | `Scanner.cpp` 的 `NextLine` | 输入读尽时答「空行 + 成功」，java 抛 `NoSuchElementException`（空行 ≠ 没有行） | 低-中 | 已修（加 `something` 标记；testScanner 6→7；改前该用例红，连带改正 testCollections 里写错的期望） |
 | B269 | 测试桩 `Taker` + `TakeOut` 的出参约定 | 三个线程共用同一个 `AutoPtr&` 出参，`TakeOut` 又在拿锁前清空它 → 并发 Release 打穿引用计数（崩溃/堆腐坏） | **高** | 已修（测试侧改用局部句柄 + 互斥写回；改前 4/4 副本段错误，改后 400 轮零崩溃） |
 | B270 | `external/libcrc` 的 CMakeLists | 两张 CRC 查找表是生成物且无生成规则：干净检出编不过，整棵树停在 libcrc | 中 | 已修（加生成器与自定义目标；删表重建验证通过，CRC 数值与上游一致） |

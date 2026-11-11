@@ -31,4 +31,4 @@
    环境性失败，清残留单跑复核。
 3. **生成器**：cdlc 改动的 A/B 方法（新旧二进制各生成一份、嵌入路径归一化后逐文件
    diff）已验证可将波及面证明收窄到单文件级，建议保留为 cdlc 批次的标准对照。
-4. **回归基线**：当前 248/247/0/8 skipped/3991（B267 后实测）；**注意环境差异**：配置期未设 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`、或 `external/libzmq` 未构建时，`testMonitorDBusCli` 的 5 例不纳入，实测为 **3987**（246 passed / 0 failed，B271 后）——两个数都是对的，比基线前先看这一行；此后每批的 +N 应可逐条对应到新增判据。
+4. **回归基线**：当前 248/247/0/8 skipped/3991（B267 后实测）；**注意环境差异**：配置期未设 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`、或 `external/libzmq` 未构建时，`testMonitorDBusCli` 的 5 例不纳入，实测为 **3988**（246 passed / 0 failed，B272 后）——两个数都是对的，比基线前先看这一行；此后每批的 +N 应可逐条对应到新增判据。

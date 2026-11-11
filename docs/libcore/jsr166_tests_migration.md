@@ -4752,3 +4752,22 @@ comort + 删 ZMQ 二进制）。
 - 验证：address-undefined 构建下 `testLinkedTransferQueue` **18/18**、UBSan **0 条 runtime error**、`rc=0`
   （改前同一构建每次都报那条 null pointer）。
 
+
+**2026-11-11（B272：`ChoiceFormat` 把「限额不是数字」答成了 `IllegalArgumentException`，已修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Ch1.java`（整条链：limits/formats/toPattern、20 个 double 的
+  `format`、8 个 long 的 `format`、8 个文本的 `parse` 与 index/errorIndex、7 个 double 的
+  `nextDouble`/`previousDouble`、6 个坏模式、`SetChoices` 的两处拒绝、`toPattern` 往返的 equals/hashCode）
+  与 `Ch2.java`（专门问「坏 limit 抛哪一类」）。java 的分工：**限额不是数字 → `NumberFormatException`**；
+  **限额不递增、限额缺失 → `IllegalArgumentException`**；`1#a|2#b|c` 不报错（丢掉无 `#` 的段）；
+  `1` 与 `""` 读成零个选择；`1e999`/`±Infinity`/`NaN` 都是合法限额。
+- 缺陷：本库把「限额不是数字」也答成 `E_ILLEGAL_ARGUMENT_EXCEPTION`，与真正的形状错混在一起。
+- 修法：`Double.parseDouble` 那一步失败改返回 `como::core::E_NUMBER_FORMAT_EXCEPTION`。
+- 判据：`testChoiceFormat` **19 → 20**（`WhatIsRefusedAsWhat`：5 个 NFE + 3 个 IAE + 7 个「不是拒绝」），
+  表里两行旧期望改到 NFE，`NameOf` 补上 NFE 的映射。
+  **改前对照**：换回旧种类重编，新用例 5 处断言红、连同两条旧用例共三个用例 FAILED。
+- 顺带核对（**查净，无缺陷**）：`format(double)` 的 NaN 落第一个区间、`format(long)` 转 double 再问、
+  `parse` 的「最长匹配优先」与 errorIndex、`nextDouble/previousDouble` 的 ±0.0 与次正规，
+  与 JDK17 逐字相同。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3988 例**。
+
