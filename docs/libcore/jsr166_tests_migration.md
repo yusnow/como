@@ -4881,3 +4881,20 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testURI` **21 → 22**。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3997 例**。
 
+
+**2026-11-11（B275：`InetAddress` 的十六字节哈希只留了最后一组，已修）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Ia1.java`——六个地址问 `hashCode()`：三个四字节、`::1`、两组十六字节。
+- 缺陷：本库按字节顺序折 `value = (value << 8) | byte`，十六字节时等价于**只保留最后一组四字节**；
+  java 是「每字节左移 `8 × 后面的字节数` 再累加」，移位在 32 位上回绕，于是等于**四组相加**。
+  `::1` 两边都是 1（所以一直没露），但 `1:0:0:0:2:0:0:0:3:0:0:0:4:0:0:0` java **167772160**、本库 67108864；
+  `0102:0304:…:0f10` java **471868456**、本库 219025168。
+- 修法：照 java 的式子改。
+- **踩过的坑**：第一版把字节当**有符号**（java 的 `byte` 是负的、`-1 << 24` 是 `0xFF000000`），
+  结果 `255.255.255.255` 答 **-16843009**；而 java 答 **-1** —— 说明它的移位是**无符号**的。改回 `& 0xff` 后六行全绿。
+  这条值得记：靠「java 的 byte 是有符号的」推理会推错，真值比推理可靠。
+- 判据：`testInetAddress` **9 → 10**。**改前对照**：两条十六字节行红。
+- 附带记档（接口完整性）：`IInetAddress` 只有 `GetAddress`/`GetFamily`/`GetHostName`（+`Equals`/`GetHashCode`），
+  `IInetSocketAddress` 只有 `Get/SetAddress`、`Get/SetPort`、`GetHostName`——`net` 是**有意的子集**（数据载体，不做名字解析）。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3998 例**。
+
