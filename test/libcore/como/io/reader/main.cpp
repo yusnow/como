@@ -218,7 +218,7 @@ TEST(ReaderTest, StringReaderReadAfterClose)
 
     Array<Char> buffer(1);
     Integer n = 0;
-    EXPECT_EQ(E_IO_EXCEPTION, reader->Read(buffer, n));
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, reader->Read(buffer, n));
 }
 
 TEST(ReaderTest, CharArrayReaderBasic)
@@ -377,7 +377,7 @@ TEST(ReaderTest, BufferedReaderSkipAndClose)
     ASSERT_TRUE(closeable != nullptr);
     ASSERT_TRUE(SUCCEEDED(closeable->Close()));
 
-    EXPECT_EQ(E_IO_EXCEPTION, reader->Read(c));
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, reader->Read(c));
 }
 
 TEST(ReaderTest, BufferedReaderReadsLinesFromAFile)
@@ -484,7 +484,7 @@ TEST(ReaderTest, ClosingTheReaderClosesTheFile)
     // the descriptor stays open until the process ends.
     Array<Byte> buffer(1);
     Integer n = 0;
-    EXPECT_EQ(E_IO_EXCEPTION, in->Read(buffer, n));
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, in->Read(buffer, n));
 
     RemoveTestFile();
 }
@@ -707,5 +707,82 @@ TEST(ReaderTest, WhatJavaAnswersToEachOfTheseStringReaderRuns)
         EXPECT_STREQ(JAVA_ANSWERED_OF_A_READING_RUN109[i].answers, got.string())
                 << "the run: " << JAVA_ANSWERED_OF_A_READING_RUN109[i].spec;
     }
+}
+
+
+/**
+ * The corners of reading a span out of a reader that holds characters, taken
+ * from a JDK run: a span of no length is no error even at the end of what
+ * there is (it answers 0), a span that is longer than what is left answers -1
+ * only when it is asked for more than nothing, a span that does not fit the
+ * buffer is refused, a count that is not positive is nothing to skip, and a
+ * reader that was closed answers nothing at all.
+ */
+TEST(ReaderTest, WhatJavaAnswersOfTheCornersOfACharArrayReader)
+{
+    AutoPtr<IReader> reader;
+    ASSERT_TRUE(SUCCEEDED(CCharArrayReader::New(
+            Chars("abc"), IID_IReader, (IInterface**)&reader)));
+
+    // One character, and what stands around it.
+    Integer one = 0;
+    ASSERT_TRUE(SUCCEEDED(reader->Read(one)));
+    EXPECT_EQ((Integer)'a', one);
+
+    Boolean ready = false;
+    ASSERT_TRUE(SUCCEEDED(reader->IsReady(ready)));
+    EXPECT_TRUE(ready);
+
+    // A count that is not positive skips nothing; one that is too big skips
+    // what is there.
+    Long skipped = -1;
+    ASSERT_TRUE(SUCCEEDED(reader->Skip(-5, skipped)));
+    EXPECT_EQ(0, skipped);
+    ASSERT_TRUE(SUCCEEDED(reader->Skip(100, skipped)));
+    EXPECT_EQ(2, skipped);
+
+    // At the end there is nothing ready and nothing to skip.
+    ASSERT_TRUE(SUCCEEDED(reader->IsReady(ready)));
+    EXPECT_FALSE(ready);
+    ASSERT_TRUE(SUCCEEDED(reader->Skip(5, skipped)));
+    EXPECT_EQ(0, skipped);
+
+    // Marking and going back to it: a reader of characters keeps its mark at
+    // the beginning of what it was made of.
+    Boolean marked = false;
+    ASSERT_TRUE(SUCCEEDED(reader->IsMarkSupported(marked)));
+    EXPECT_TRUE(marked);
+    ASSERT_TRUE(SUCCEEDED(reader->Reset()));
+    ASSERT_TRUE(SUCCEEDED(reader->Read(one)));
+    EXPECT_EQ((Integer)'a', one);
+
+    // Drain what is left, so that the two answers below are about the end.
+    ASSERT_TRUE(SUCCEEDED(reader->Skip(100, skipped)));
+    EXPECT_EQ(2, skipped);
+
+    // A span of no length is 0, at the end as anywhere else.
+    Array<Char> empty(0);
+    Integer number = -2;
+    ASSERT_TRUE(SUCCEEDED(reader->Read(empty, 0, 0, number)));
+    EXPECT_EQ(0, number);
+
+    // A span that asks for something when nothing is left is -1.
+    Array<Char> room(5);
+    ASSERT_TRUE(SUCCEEDED(reader->Read(room, 0, 5, number)));
+    EXPECT_EQ(-1, number);
+
+    // A span that does not fit what it is read into is refused, whichever end
+    // of it is wrong.
+    Array<Char> two(2);
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, reader->Read(two, 1, 2, number));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, reader->Read(two, -1, 1, number));
+    EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, reader->Read(two, 3, 0, number));
+
+    // And a reader that was closed answers nothing at all, while closing it
+    // twice is no error.
+    ASSERT_TRUE(SUCCEEDED(reader->Close()));
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, reader->Read(one));
+    EXPECT_EQ(como::io::E_IO_EXCEPTION, reader->Read(room, 0, 5, number));
+    EXPECT_TRUE(SUCCEEDED(reader->Close()));
 }
 
