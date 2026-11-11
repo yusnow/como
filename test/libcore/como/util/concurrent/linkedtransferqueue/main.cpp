@@ -56,6 +56,7 @@
 
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -152,6 +153,8 @@ IBlockingQueue* sWaiting = nullptr;
 AutoPtr<IInterface> sGot;
 ECode sOutcome = NOERROR;
 Boolean sBack = false;
+/** What the threads write down, kept from being written by two at once. */
+std::mutex sWritten;
 Long sWaitedMs = 0;
 
 class Taker
@@ -160,7 +163,16 @@ class Taker
 public:
     ECode Run() override
     {
-        sOutcome = sWaiting->Take(sGot);
+        // What is taken out is this thread's own to hold until it is written
+        // down. The handle the queue answers into belongs to whoever asked,
+        // and several threads asking through one handle at once would each
+        // let go of whatever it held - which is how this case used to bring
+        // the heap down (B269).
+        AutoPtr<IInterface> got;
+        ECode ec = sWaiting->Take(got);
+        std::lock_guard<std::mutex> guard(sWritten);
+        sGot = got;
+        sOutcome = ec;
         sBack = true;
         return NOERROR;
     }
