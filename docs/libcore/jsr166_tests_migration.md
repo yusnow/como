@@ -4898,3 +4898,19 @@ comort + 删 ZMQ 二进制）。
   `IInetSocketAddress` 只有 `Get/SetAddress`、`Get/SetPort`、`GetHostName`——`net` 是**有意的子集**（数据载体，不做名字解析）。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3998 例**。
 
+
+**2026-11-11（Character 的 unicode 判定：查净，只加判据）**：
+
+- 真值：`/home/xilong/hd8t/tmp/jprobe/Ch2j.java`——21 个码点各问 `isDigit`/`isLetter`/`isAlphabetic`/
+  `isWhitespace`/`isSpaceChar`/`isUpperCase`/`isLowerCase`/`isDefined` 与 `toUpperCase`/`toLowerCase`。
+- 写进判据的 20 行全部与 java 相同，其中几处最容易走样：`\u00A0` **是 SpaceChar 但不是 Whitespace**、
+  `\t`/`\n` **是 Whitespace 但不是 SpaceChar**、`ß` 的 `toUpperCase(char)` 仍是 `ß`（char 版不能展成 `SS`）、
+  `İ`(0x130) 的 `toLowerCase` 是 `i`(0x69)、`ı`(0x131) 的 `toUpperCase` 是 `I`、`ς`(0x3C2) 的 `toUpperCase` 是 `Σ`、
+  阿拉伯/波斯/天城文数字都是 digit、全角 `Ａ`/`ａ` 的映射、汉字不是 upper 也不是 lower、`$` 不是 letter。
+- **一行有意差异（已注明）**：`😀`(0x1F600) 在 java 的 16 位 `char` 里被截成 `0xF600`（于是 `toUpperCase` 答 `0xF600`），
+  本库的 `Char` 是 32 位、保持整码点，答 `0x1F600`。这是**比 java 更好**的形状，不是缺陷——我第一版按 java 的截断值
+  断言，白红了一次。
+- 结论：`Character` 的谓词与映射（ICU `u_isdigit`/`u_toupper` 一族）**无缺陷**。
+- 判据：`testCharacter` **19 → 20**。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3999 例**。
+
