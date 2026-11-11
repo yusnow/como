@@ -105,14 +105,22 @@ ECode CInetAddress::GetHashCode(
     /* [out] */ Long& hash)
 {
     /**
-     * java packs the address into an int, the first byte at the top of it, and
-     * lets it overflow: 127.0.0.1 is 2130706433, ::1 is 1, and
-     * 255.255.255.255 is -1. An address of more than four bytes keeps what
-     * the last four of them make, which is what that overflowing shift does.
+     * java adds, for every byte of the address, that byte shifted left by
+     * eight times the number of bytes that stand after it: 127.0.0.1 is
+     * 2130706433, 255.255.255.255 is -1, and ::1 is 1.
+     *
+     * The shift wraps at thirty two, so an address of sixteen bytes adds its
+     * four groups of four rather than keeping the last group alone - which is
+     * what packing the bytes one after another would do, and what this used to
+     * answer (B275). The byte is taken with the sign java gives it, and the
+     * adding overflows the way java's does.
      */
-    Integer value = 0;
+    unsigned int value = 0;
     for (Integer i = 0; i < mAddress.GetLength(); i++) {
-        value = (value << 8) | (mAddress[i] & 0xff);
+        // The byte goes in as it stands, 0 to 255: 255.255.255.255 comes out
+        // as -1 that way, which is what java answers for it.
+        unsigned int shift = (unsigned int)((8 * (mAddress.GetLength() - i - 1)) & 31);
+        value += (unsigned int)(mAddress[i] & 0xff) << shift;
     }
 
     hash = (Long)(Integer)value;

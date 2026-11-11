@@ -340,3 +340,46 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * What java answers as the number an address is filed under, taken from a JDK
+ * run: the four bytes of it packed with the first at the top, and - for an
+ * address of sixteen bytes - the four groups of four added together rather
+ * than the last group taken alone.
+ */
+TEST(InetAddressTest, WhatJavaAnswersAsTheNumberAnAddressIsFiledUnder)
+{
+    struct {
+        const char* name;
+        Byte bytes[16];
+        Integer length;
+        Long hash;
+    }
+    CASES[] = {
+        { "127.0.0.1", { 127, 0, 0, 1 }, 4, 2130706433L },
+        { "255.255.255.255", { (Byte)255, (Byte)255, (Byte)255, (Byte)255 }, 4, -1L },
+        { "128.0.0.1", { (Byte)128, 0, 0, 1 }, 4, -2147483647L },
+        { "::1", { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 }, 16, 1L },
+        { "1:0:0:0:2:0:0:0:3:0:0:0:4:0:0:0", { 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0 }, 16, 167772160L },
+        { "0102:0304:0506:0708:090a:0b0c:0d0e:0f10",
+          { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 }, 16, 471868456L }
+    };
+
+    for (Integer i = 0; i < (Integer)(sizeof(CASES) / sizeof(CASES[0])); i++) {
+        Array<Byte> address(CASES[i].length);
+        for (Integer k = 0; k < CASES[i].length; k++) {
+            address.Set(k, CASES[i].bytes[k]);
+        }
+
+        AutoPtr<IInetAddress> made;
+        ECode ec = CInetAddress::New(address, CASES[i].length == 4 ? 4 : 6,
+                String(CASES[i].name), IID_IInetAddress, (IInterface**)&made);
+        ASSERT_EQ(NOERROR, ec) << CASES[i].name;
+        ASSERT_TRUE(made != nullptr) << CASES[i].name;
+
+        Long hash = 0;
+        ASSERT_EQ(NOERROR, IObject::Probe(made)->GetHashCode(hash)) << CASES[i].name;
+        EXPECT_EQ(CASES[i].hash, hash) << CASES[i].name;
+    }
+}
+
