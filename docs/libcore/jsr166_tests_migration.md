@@ -4824,3 +4824,15 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testDecimalFormat` **16 → 19**。
 - 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**。
 
+
+**2026-11-11（B274 的一半当场修掉：`parse` 在「没有可读的了」时不再把错误位留空）**：
+
+- 先取真值（`/home/xilong/hd8t/tmp/jprobe/Df2.java`）：起点在文本末尾、之后、之前各问一遍——
+  `("" ,0)` → `err 0`、`("ab",2)` → `err 2`、`("ab",5)` → `err 5`、`("1.5",3)` → `err 3`，
+  而 `("ab",-1)` → **`err -1`**（起点在文本之前不设错误位）。
+- 改法：`DecimalFormat::Parse` 原来把 `index < 0 || index >= length` 合成一个提前返回，两者都不设错误位；
+  现在拆开——`index < 0` 照旧什么都不说（与 java 一致），`index >= length` 则 `SetErrorIndex(index)`。
+- 判据：`""` 那一行从「已知偏离」表搬回照 java 断言的表（`~` idx 0 err 0）；偏离表剩三行
+  （`1,2,3`、`-`、`1e3`），仍然是逐条写明 java 答案。`testDecimalFormat` 19 例全绿。
+- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**（例数不变，改的是同一条用例里的一行断言）。
+
