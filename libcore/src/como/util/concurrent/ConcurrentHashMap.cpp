@@ -1628,8 +1628,6 @@ ECode ConcurrentHashMap::PutVal(
                                 ek = e->mKey;
                                 FAIL_RETURN(ElementEquals(key, ek, keySame));
                             }
-                            fprintf(stderr, "DEBUG: putval walk hash=%d ehash=%d keySame=%d\n",
-                                    (int)hash, (int)e->mHash, (int)keySame);
                             if (e->mHash == hash && keySame) {
                                 VOLATILE_GET(oldVal, e->mVal);
                                 if (!onlyIfAbsent) {
