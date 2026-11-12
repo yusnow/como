@@ -16,13 +16,18 @@
 
 #include "como/core/StringUtils.h"
 #include "como/util/Base64.h"
-
+#include "como.text.CSimpleDateFormat.h"
+#include "como.text.IDateFormat.h"
+#include "como.text.ISimpleDateFormat.h"
+#include "como.util.CDate.h"
+#include "como.util.IDate.h"
 #include <comoobj.h>
 #include <comosp.h>
 
 #include <gtest/gtest.h>
 
 #include <climits>
+#include <cstdlib>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -35,6 +40,13 @@ using como::core::StringUtils;
 using como::util::Base64;
 using como::util::IBase64Decoder;
 using como::util::IBase64Encoder;
+using como::text::CSimpleDateFormat;
+using como::text::IDateFormat;
+using como::text::IID_ISimpleDateFormat;
+using como::text::ISimpleDateFormat;
+using como::util::CDate;
+using como::util::IDate;
+using como::util::IID_IDate;
 
 /**
  * Bug hunting, the parsing pass.
@@ -698,3 +710,132 @@ TEST(Base64Fuzz, RandomTextGivenToSomethingThatReadsBase64)
 }
 
 } // namespace
+
+/**
+ * The pattern of a date format is a small language of its own, and it is read
+ * by a compiler that walks what it has built. What is handed to it here is
+ * every string a person could type by mistake: quoting that is never closed,
+ * pattern letters that do not go together, a run of one letter long enough to
+ * be a count of 255 and past it, text that is not a pattern at all.
+ *
+ * What is asked is not that the pattern is accepted - a pattern that is not
+ * one is meant to be refused - but that it is either refused or compiled and
+ * then printed and read back. A crash, a hang, or a walk past the end of the
+ * compiled pattern is a bug found.
+ */
+TEST(DateFormatPatternFuzz, EveryPatternIsEitherRefusedOrPrinted)
+{
+    // The same strings every time, so that the suite asks what it asked
+    // before; DATE_PATTERN_SEED lets a hunt ask others.
+    unsigned long long seed = 0x9E3779B97F4A7C15ULL;
+    const char* asked = getenv("DATE_PATTERN_SEED");
+    if (nullptr != asked) {
+        seed = strtoull(asked, nullptr, 0);
+    }
+
+    // The letters a pattern may be made of, and the ones that are not pattern
+    // letters at all - a pattern that is one is a pattern of the first kind.
+    static const char* LEGAL = "yMdHmsSzZEakKDwWFu";
+    static const char* GARBAGE = "'n019/:,- \\";
+    const Integer legalLength = (Integer)strlen(LEGAL);
+    const Integer garbageLength = (Integer)strlen(GARBAGE);
+
+    AutoPtr<IDate> when;
+    ASSERT_EQ(NOERROR, CDate::New((Long)1600000000000LL, IID_IDate, (IInterface**)&when));
+
+    Integer accepted = 0;
+    Integer refused = 0;
+
+    /**
+     * The runs whose count is kept in one byte, and the quoting that has no
+     * end: a run of 255 of one letter is where a count stops being a count,
+     * and the pattern after it is where a compiler that walks what it built
+     * walks past it.
+     */
+    std::vector<String> fixed;
+    for (Integer n : { 1, 2, 254, 255, 256, 257, 300, 1000 }) {
+        String ys = String("");
+        for (Integer i = 0;  i < n;  i++) {
+            ys = ys + U'y';
+        }
+        fixed.push_back(ys);
+        fixed.push_back(String("'") + ys);
+        fixed.push_back(ys + String("'"));
+        fixed.push_back(ys + String("yyyy"));
+        fixed.push_back(String("MM") + ys + String("dd"));
+    }
+    for (String pattern : fixed) {
+        AutoPtr<ISimpleDateFormat> format;
+        ECode ec = CSimpleDateFormat::New(
+                pattern, IID_ISimpleDateFormat, (IInterface**)&format);
+        if (FAILED(ec) || (nullptr == format)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+        AutoPtr<IDateFormat> asDateFormat = IDateFormat::Probe(format.Get());
+        ASSERT_TRUE(asDateFormat != nullptr);
+        String printed;
+        EXPECT_EQ(NOERROR, asDateFormat->Format(when.Get(), printed));
+    }
+    for (Integer round = 0;  round < 3000;  round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        Integer length = 1 + (Integer)((seed >> 33) % 14);
+        if ((0 == (round % 50)) && (round > 0)) {
+            // A run long enough to be a count of 255 and past it: the count of
+            // a run of one letter is kept in one byte, and a run of that many
+            // is kept another way - which is where a compiler that walks what
+            // it built can walk past it.
+            length = 250 + (Integer)((seed >> 33) % 60);
+        }
+        // A text that begins as no text at all is a text that a
+        // concatenation turns into the four characters "(null)".
+        String pattern = String("");
+        for (Integer i = 0;  i < length;  i++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            // Mostly letters that are pattern letters, so that patterns that
+            // compile are common; every fifth character or so is not one.
+            if (0 == (i % 5)) {
+                pattern = pattern + (Char)GARBAGE[(seed >> 33) % garbageLength];
+            }
+            else {
+                pattern = pattern + (Char)LEGAL[(seed >> 33) % legalLength];
+            }
+        }
+
+        AutoPtr<ISimpleDateFormat> format;
+        ECode ec = CSimpleDateFormat::New(
+                pattern, IID_ISimpleDateFormat, (IInterface**)&format);
+        if (FAILED(ec) || (nullptr == format)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+
+        AutoPtr<IDateFormat> asDateFormat = IDateFormat::Probe(format.Get());
+        ASSERT_TRUE(asDateFormat != nullptr) << Text(pattern);
+
+        String printed;
+        EXPECT_EQ(NOERROR, asDateFormat->Format(when.Get(), printed)) << Text(pattern);
+
+        AutoPtr<IDate> back;
+        if (FAILED(asDateFormat->Parse(printed, back))) {
+            // A text that does not read back is this tree answering that it
+            // cannot, which is an answer; only a crash is a bug here.
+            continue;
+        }
+        if (back != nullptr) {
+            Long millis = 0;
+            EXPECT_EQ(NOERROR, back->GetTime(millis));
+        }
+    }
+
+    EXPECT_GT(accepted, 0) << "no pattern was accepted at all";
+    EXPECT_GT(refused, 0) << "no pattern was refused at all";
+}
+
+int main(int argc, char** argv)
+{
+    testing::InitGoogleTest(&argc, argv);
+    return RUN_ALL_TESTS();
+}
