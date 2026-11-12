@@ -5055,3 +5055,27 @@ comort + 删 ZMQ 二进制）。
   `bytes.GetLength()` 调用者是 IoBridge/BlockGuardOs，没有外部入口，留下一轮。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4007** 例
   （上一轮 4006，+1）。
+
+
+**2026-11-12（第四轮：元数据类型链的环，B284）**：
+
+- 这一轮换了手法：把 `test/bug_hunting/reflect` 的元数据模糊测试（固定种子，套件要
+  可重复）加一个可选覆盖 `METAFUZZ_SEED`，然后**扫种子**（一次约 1 秒）。seed 1..420
+  里 **seed 255 崩**（rc=139）；gdb 的栈是同一个返回地址连续几十层——不是脏指针，
+  是一次**不终止的递归**。崩前最后一行日志是
+  「CMetaType: The type (18) is not supported in BuildName.」
+- 根因：元数据里 Array 的 `mIndex` 是「元素类型是哪一个」，反序列化只查了它在
+  0..mTypeNumber-1 之内，**没查这条链会不会绕回自己**。两处都会无限层：
+  `CMetaType` 构造函数按元素类型再造一个自己、`BuildName` 的 Array 分支递归求名字。
+- 改法照 B20/B58 的老地方与老形状：`MetadataSerializer::TypeChainEnds()` 与
+  `BaseInterfaceChainEnds()` 并排（只有 Array 移动这一步；`mIndex<=0` 为终点；
+  比 types 还多一步仍未结束即为环），在类型数组全部反序列化之后调用。
+- **判据**：新用例 `MetaFromBytes.AnArrayTypeWhoseElementTypeIsItself`——把 libcore
+  真元数据里每个 Array 的 mIndex 改成就地自指（号仍在范围内，所以那条检查放行）。
+  **改前 Segmentation fault（栈溢出、无汇总行），改后 1/1**；整个二进制 43/43；
+  900 个种子全过。
+- **可复用的两条**：① 「号在不在范围里」与「链会不会绕回自己」是两件事，前者查了
+  不等于后者查了——接口的基链已经这么修过两次，类型这条是第三次；
+  ② 固定种子的模糊测试加一个 env 覆盖就能扫种子，比改测试再回来快得多。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4008** 例
+  （上一轮 4007，+1）。
