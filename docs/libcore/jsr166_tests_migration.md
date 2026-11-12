@@ -5144,3 +5144,23 @@ comort + 删 ZMQ 二进制）。
   `TimeUnit::ToXxx(count)` 是乘法换算、`Matcher::Region(start,end)` 交给 `Reset`
   的范围检查。**这一类扫描到这里已经榨干了**，再往里收只会剩噪声。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4013** 例（+2）。
+
+
+**2026-11-12（第九轮：两类「看着像错、其实对」的核对，没有缺陷）**：
+
+- **`Memory::PeekCharArray` 的 swap 分支用 `SwapIntegers`（4 字节）**：第一眼是
+  「Char 是 2 字节，按 4 字节换 → 写了双倍、堆溢出」，`DirectByteBuffer::GetUnchecked`
+  正是把 `!mNativeByteOrder` 直接传下去。**核过之后不是缺陷**：本树的 `Char` 是
+  `char32_t`（`como/runtime/comotypes.h:46`），4 字节——`SwapIntegers` 与
+  `dst.Copy((Char*)address, count)` 的步长都对得上；`GetChar(index)` 用
+  `PeekInteger`（4 字节）也是同一个道理。**这是本树与 java 的一处有意不同（Char 是
+  UTF-32），不是尺寸搞错**。以后再看这类「字节数与元素类型对不上」的地方，先问一句
+  `sizeof(Char)`。
+- **`Memory::PeekByteArray` 等 `[out] Array<T>&` 的 native 帮手没有判窗口**：它们
+  唯一的调用方 `DirectByteBuffer::Get(...)`/`GetUnchecked(...)` 与
+  `NioBufferIterator::ReadByteArray` 都在调用前问过空、`CheckBounds(offset, length,
+  dst.GetLength())` 与 `length <= remaining`，而 `Memory` 本身**没有 CDL 接口**
+  （不是公共 API），所以那里不加检查；`Arrays::CheckOffsetAndCount` 也已核对
+  （`(offset | count) < 0` 与 `arrayLength - offset < count` 都没有溢出）。
+- **回归**：这一轮的两条 fuzz（URI 900 万条、选择格式 600 万个模式）见上一节；
+  本节的核对**没有改动代码**。
