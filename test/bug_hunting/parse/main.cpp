@@ -16,7 +16,14 @@
 
 #include "como/core/StringUtils.h"
 #include "como/util/Base64.h"
+#include "como.text.CDecimalFormat.h"
+#include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.CSimpleDateFormat.h"
+#include "como.text.IDecimalFormat.h"
+#include "como.text.IDecimalFormatSymbols.h"
+#include "como.text.INumberFormat.h"
+#include "como.util.CLocale.h"
+#include "como.util.ILocale.h"
 #include "como.util.ICollection.h"
 #include "como.util.IList.h"
 #include "como.util.regex.IMatcher.h"
@@ -47,7 +54,17 @@ using como::core::StringUtils;
 using como::util::Base64;
 using como::util::IBase64Decoder;
 using como::util::IBase64Encoder;
+using como::text::CDecimalFormat;
+using como::text::CDecimalFormatSymbols;
 using como::text::CSimpleDateFormat;
+using como::text::IDecimalFormat;
+using como::text::IDecimalFormatSymbols;
+using como::text::IID_IDecimalFormat;
+using como::text::IID_IDecimalFormatSymbols;
+using como::text::INumberFormat;
+using como::util::CLocale;
+using como::util::IID_ILocale;
+using como::util::ILocale;
 using como::util::regex::IMatcher;
 using como::util::regex::IPattern;
 using como::util::regex::PatternFactory;
@@ -964,6 +981,78 @@ TEST(RegexFuzz, EveryPatternIsEitherRefusedOrRun)
                 (nullptr != parts)) {
             EXPECT_GE(parts->GetLength(), 0);
             delete parts;
+        }
+    }
+
+    EXPECT_GT(accepted, 0) << "no pattern was accepted at all";
+    EXPECT_GT(refused, 0) << "no pattern was refused at all";
+}
+
+/**
+ * The pattern of a decimal format is another small language, and it is handed
+ * to the same engine underneath (ICU's) as a regular expression is. What is
+ * handed over here is what a person types by mistake: two decimal points, a
+ * grouping mark before the first digit, an exponent with nothing after it, a
+ * run of digits long enough to be a count the engine keeps in one byte.
+ *
+ * What is asked is that the pattern is either refused or accepted and then
+ * printed and read: a text that does not read back is this tree answering that
+ * it cannot, which is an answer. A crash, a hang, or a walk past the end of
+ * what the compiler built is a bug found.
+ */
+TEST(DecimalPatternFuzz, EveryPatternIsEitherRefusedOrPrinted)
+{
+    unsigned long long seed = 0x1234ABCDEF56789ULL;
+    const char* asked = getenv("DECIMAL_PATTERN_SEED");
+    if (nullptr != asked) {
+        seed = strtoull(asked, nullptr, 0);
+    }
+
+    static const char* ALPHABET = "0#.,;E%\u2030-+'123456789 ";
+    const Integer alphabetLength = (Integer)strlen(ALPHABET);
+
+    AutoPtr<ILocale> locale;
+    ASSERT_EQ(NOERROR, CLocale::New(
+            String("en"), String("US"), IID_ILocale, (IInterface**)&locale));
+    AutoPtr<IDecimalFormatSymbols> symbols;
+    ASSERT_EQ(NOERROR, CDecimalFormatSymbols::New(
+            locale, IID_IDecimalFormatSymbols, (IInterface**)&symbols));
+
+    Integer accepted = 0;
+    Integer refused = 0;
+    for (Integer round = 0;  round < 3000;  round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        Integer length = 1 + (Integer)((seed >> 33) % 14);
+        if ((0 == (round % 100)) && (round > 0)) {
+            // A run of one digit long enough to be a count the engine keeps in
+            // one byte, and past it.
+            length = 250 + (Integer)((seed >> 33) % 60);
+        }
+        String pattern = String("");
+        for (Integer i = 0;  i < length;  i++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            pattern = pattern + (Char)ALPHABET[(seed >> 33) % alphabetLength];
+        }
+
+        AutoPtr<IDecimalFormat> format;
+        ECode ec = CDecimalFormat::New(
+                pattern, symbols, IID_IDecimalFormat, (IInterface**)&format);
+        if (FAILED(ec) || (nullptr == format)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+
+        String printed;
+        if (FAILED(format->ToPattern(printed))) {
+            continue;
+        }
+
+        AutoPtr<INumberFormat> asNumberFormat = INumberFormat::Probe(format.Get());
+        ASSERT_TRUE(asNumberFormat != nullptr) << Text(pattern);
+        String text;
+        if (SUCCEEDED(asNumberFormat->Format((Double)1234.5, text))) {
+            EXPECT_FALSE(text.IsNull()) << Text(pattern);
         }
     }
 
