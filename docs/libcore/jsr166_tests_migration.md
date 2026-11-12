@@ -5007,3 +5007,30 @@ comort + 删 ZMQ 二进制）。
   是既有语义（`known-issues` C 段写明了不许为某个调用方改）。
 - **回归**：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped / 4002 例**（基线 4000，
   +2 即 `testChannels` 与 `testConcurrentHashMap` 各 +1；ZMQ 那 7 个二进制本机未配置，与基线同）。
+
+
+**2026-11-12（第二轮：流把「没有数组」当成「空数组」，B282）**：
+
+- 这一轮从「同一件事在各实现里写法不同」出发：`Array::GetLength()` 对不在那里的数组
+  也答 0，于是窗口判据 `size > buffer.GetLength() - offset` 对 `null` 与 `Array(0)` 一视同仁。
+  `Read(nullArray, 0, 0, n)` / `Write(nullArray, 0, 0)` 因此答 `NOERROR` 并给 0 —— 静默的
+  空操作，调用方会以为「流到头了」。java 是 `read(cbuf, 0, cbuf.length)`，先问长度、
+  不在就 NPE。用「哪些 Read/Write 收到 Array 而体内没有 `x.IsNull()`」扫出 62 处，
+  其中 39 处是流这一层的对外入口（其余是 Os 层与 StringBuilder，见下）。
+- 改法：39 处都在**java 会问的那个位置**加 `IsNull()` → `E_NULL_POINTER_EXCEPTION`——
+  先问门口的状态（`EnsureOpen`），再问数组的长度，最后才轮到窗口。于是三件事各归各位：
+  关着的流 + 空数组仍是 `E_IO_EXCEPTION`、开着 + 空数组是 NPE、空数组 + 越界窗口仍是
+  `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`。
+- **判据**：新建 `testNullArray`（3 例）。覆盖 InputStream/Reader/OutputStream/Writer
+  四个基类的两个重载，以及 Buffered/ByteArray/CharArray/Sequence/Print/Pushback/
+  LineNumber 等具体类；每个入口问一次 null 数组，并**断言被拒之后原来的四个字节/字符
+  还在**（拒绝不是「读空了」）。**改前对照：20 条断言全红，全答 NOERROR 0**；改后 3/3。
+- **故意没动**：① `AbstractStringBuilder::Append(Array<Char>)` 对 null 写 "null" 是 java
+  的行为（`append(char[])` 走 `appendNull`），不是缺陷；② `libcore/io` 的 Os 层
+  （Linux/BlockGuardOs/ForwardingOs/IoBridge）与 `StringBuilder::Insert` 不在这一轮——
+  前者不对调用方直接可见，后者要逐个对照 java 的 StringIndexOutOfBounds 语义。
+- **扫法的可复用处**：「同名方法有的查、有的不查」这次给的是 62 处的候选集，
+  而判断「该不该查」用的是 java 的 Java 侧源码（`Reader.read(char[])` 的实现只有一行）。
+  只看 COMO 的实现会得出「null 与空数组一样」这个自洽但它们不一致的结论。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4006** 例
+  （上一轮 4003，+3）。
