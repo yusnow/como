@@ -6422,26 +6422,29 @@ TEST(CConcurrentHashMapTest, PairsPutInAndTakenOutAtOnceFromTheSameBuckets)
     }
 }
 
-//---- B287: what it counts is not always what it holds - `Needs confirmation`
+//---- B287: the bin a transfer looked at, then stepped over -----------------
 //
-// The same shape as above, but the question asked at the end is the one java
+// While a table is being moved into the next one, a bin is taken under its own
+// lock and looked at once more: what was read before the lock was taken may
+// have been moved by another pass in the meantime. When it no longer is the bin
+// its head was, the pass has to come back to that bin - and it used to take a
+// step forward instead (`advance = true`), so the bin was never looked at
+// again and stayed in the old table, which is let go of at the end. The pairs
+// in it were put in, and counted, and then were not there:
+//
+//   round 26: count says 22, 21 pairs can be found, 21 nodes in the table
+//   B287LEFTOVER bins=1      (the old table still held one bin at commit)
+//
+// java's transfer() keeps the same check inside its synchronized block and
+// does nothing more than look again ("if (tabAt(tab, i) == f)"), so the bin is
+// retried rather than skipped.
+//
+// Same shape as above, and the question asked at the end is the one java
 // answers exactly: once every thread has stopped, what the table counts has to
-// be what it still holds. It is not. In roughly one round in twenty (8 threads,
-// 4 keys each, 400 operations each) the count is 1..3 higher than the number of
-// pairs that can be found, and Clear() leaves those few behind as well - so the
-// pairs are gone from the buckets but are still counted, i.e. nodes that were
-// put in, and counted, are no longer reachable. The same shape answers
-// consistently on the JDK (400 rounds, 0 mismatches).
-//
-// One process on its own does not make it happen: what it takes is several of
-// them side by side, which is what the reproduction script does (four copies,
-// sixty rounds each, filter *PairsPutInAndTakenOutAtOnce*), or
-// --gtest_also_run_disabled_tests under enough load. It is left as a case the
-// suite does not run so that the finding is not lost. It is NOT a known-good
-// expectation: it is red until the defect is found and fixed.
+// be what it still holds.
 
 TEST(CConcurrentHashMapTest,
-        DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor)
+        WhatItCountsIsWhatItCanStillBeAskedFor)
 {
     const Integer THREADS = 8;
     const Integer OPS = 400;

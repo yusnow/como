@@ -2419,7 +2419,16 @@ void ConcurrentHashMap::Transfer(
              * inside its synchronized block ("if (tabAt(tab, i) == f)").
              */
             if (TabAt(tab, i) != f) {
-                advance = true;
+                /**
+                 * This bin has not been moved yet: come back to it, do not step
+                 * over it. `advance` is already false here (the walk above
+                 * cleared it), so leaving it alone keeps `i` where it is and
+                 * the next pass looks at this bin again. It used to be set to
+                 * true, which made the next pass step over this bin for good:
+                 * whatever was in it was left in the old table and went away
+                 * with it - pairs that were put in and counted were no longer
+                 * in the table (B287).
+                 */
                 continue;
             }
             if (fh >= 0) {
