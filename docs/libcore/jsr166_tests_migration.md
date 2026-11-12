@@ -5230,3 +5230,25 @@ comort + 删 ZMQ 二进制）。
   计数多算。复现要 4 副本并行，用例以 `DISABLED_` 开头，套件不跑。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4018** 例（+2）。
 
+## 2026-11-12（续）：B287 —— 扩容时被跨过去的桶
+
+- **现象**：并发放取之后 `GetSize()` 比实际能问到的多 1~3，`Clear()` 之后仍残留。
+  最初以为是计数多算；在 `GetSize()` 里顺手数了一遍表里的节点（nodes=21, count=22）
+  才定性为「表里真的少了节点」。
+- **根因**：`Transfer` 处理一个桶时先读 f、再加锁，拿锁后要重读一次；重读发现
+  桶头已换时写了 `advance = true; continue;` —— 外层 `while (advance)` 于是
+  再执行一次 `--i`，把**还没搬**的那个桶跨过去了。提交时旧表还留着它，
+  随旧表释放，整个桶消失。java 的 `transfer()` 在同一处只是 `if (tabAt(tab,i)==f)`，
+  失败时什么都不做（i 不动，下轮重读）。
+- **证据**：提交前扫旧表数「非空且非 fwd」的桶 → `B287LEFTOVER bins=1`，
+  与 nodes/count 的差额一一对应。
+- **修法**：一处 —— `advance = true;` 去掉，保留 `continue;`。
+- **排除过的**：counter cells（改成只用 baseCount 仍复现）、`lastRun` 尾段共享
+  （去掉仍复现）、Put 链尾追加挂错（链长恒 +1）、Transfer 覆盖新表已有槽
+  （槽恒为空）、引用计数提前归零（ASan 零报告）。只在扩容发生时才复现
+  （先把表撑到 2048 再 Clear，同一形态不再出现）。
+- **判据**：`testConcurrentHashMap` 53 → 54 例
+  （`WhatItCountsIsWhatItCanStillBeAskedFor`）。改前 4 副本×60 轮 15/18/12/15 轮失败，
+  改后 4 副本×60 轮 0 轮；ASan 树 54/54、该用例 2 副本×20 轮零失败零报告。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4019** 例（+1）。
+

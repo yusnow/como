@@ -402,30 +402,60 @@ Status:
     1 个断言失败），改后 8 副本 × 100 轮（800 轮）全绿。
 ```
 
-### B287（未修，新发现）：计数里的条目，桶里找不到　`Needs confirmation`
+### B287（已修）：扩容时被跨过去的那一个桶　`Fixed`
 
 ```text
-现象：
-    与上面同一个形态（8 线程 × 每线程 4 个键 × 400 次 put/remove），等所有线程
-    Join 之后，GetSize() 答 22 而 ContainsKey 逐个问只有 21 个、GetEntrySet 走一遍
-    也只有 21 个。再做一次 Clear()，GetSize() 仍答 1~3 —— 说明少掉的那几个
-    **不是计数多算，而是节点真的从桶里不可达了**（Clear 按可达节点数减）。
+现象（最初以为是「计数多算」）：
+    8 线程、每线程 4 个自己的键、边放边取，所有线程 Join 之后
+    GetSize() 答 22，而 ContainsKey 逐个问只有 21 个、GetEntrySet 走一遍 21 个；
+    再 Clear()，GetSize() 仍答 1~2。JDK 同形 400 轮三数全等。
 
-真值：
-    JDK 17 同样形态 400 轮、present/walked/size 三数全等，0 次不一致。
+定性（一次决定性检测改了方向）：
+    在 GetSize() 里顺手把表里每个桶的链数一遍 —— nodes=21 count=22，
+    **表里真的少了节点**，不是计数多算。Clear() 之后残留的就是这个差额
+    （Clear 按可达节点减）。
 
-现场记录：
-    4 副本并行 × 60 轮（filter *PairsPutInAndTakenOutAtOnce*）里，几乎每个副本
-    都有几轮报 B276DIAG；单进程 8 线程跑 40 轮**不一定**出现，2 线程 / 4 线程
-    各 5 轮不出现；只 Put 不 Remove 也不出现。
-    计数与操作是自洽的：inserted - removed == GetSize()（1078 - 1056 = 22），
-    也就是说「Put 报了新插入、也计了数」，只是那个条目后来不可达。
+根因（Transfer 里被跳过的一个桶）：
+    while (advance) { --i; ... } 推进桶号。处理一个桶时先读 f、再加锁，
+    拿锁后要重读一次（别的线程可能已经换掉桶头）：
+        AutoLock lock(f);
+        if (TabAt(tab, i) != f) {
+            advance = true;      // ← 错在这里
+            continue;
+        }
+    `advance = true` 让外层 while 再执行一次 `--i`，于是这个**还没搬**的桶
+    被当成「已搬」跨过去了，之后再也不会回来。提交时旧表还留着它，
+    旧表交给 limbo 释放，那个桶里的键值对随之消失（计数与操作却都记过）。
+    也就是说：**丢的不是引用计数，是整条链**。java 的 transfer() 在同一处
+    只是 `if (tabAt(tab, i) == f) { ... }`，检查失败时什么都不做 ——
+    advance 保持 false，i 不动，下一轮重读这个桶。
 
-未做的判断：
-    这个形态不树化（同桶远不到 8 个），线索指向扩容（Transfer）与并发
-    Put/Remove 的交互；但还没有定位到具体那一句，**不要**按猜测改。
-    复现用例留在 testConcurrentHashMap 里，名字以 DISABLED_ 开头
-    （DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor），
-    加 --gtest_also_run_disabled_tests 或在多副本并行下会红；套件不跑它。
+证据：
+    · 在 Transfer 提交前扫一遍旧表，数「非空且不是 fwd」的桶：
+      B287LEFTOVER bins=1（每轮漏一个桶，与 nodes 和 count 的差额一一对应）。
+    · 同一个探针在 GetSize 里打 nodes/count：nodes=21 count=22 / 23。
+    · 改前 4 副本 × 60 轮：每副本 12~18 轮报不一致；改后 0 轮。
+
+修法（一处）：
+    `advance = true;` 改成什么都不做（`continue;`）。advance 此时已是 false，
+    i 停在原地，下一轮重新读这个桶：换成 fwd 了就前进，还是普通节点就搬它。
+
+判据（testConcurrentHashMap 53 → 54 例）：
+    WhatItCountsIsWhatItCanStillBeAskedFor —— 与 PairsPutInAndTakenOutAtOnce
+    同一形态（8 线程、每线程 4 个键、边放边取、40 轮），问的是 java 答得准的
+    那一句：所有线程停下之后，计的数必须等于还在的。改前 4 副本 × 60 轮
+    15/18/12/15 轮失败，改后 4 副本 × 60 轮 0 轮。
+
+排除过的（免得下一轮重走）：
+    · 不是 counter cells：把 AddCount 改成只用 baseCount 的 CAS 循环，仍复现。
+    · 不是 lastRun 尾段共享：去掉它（逐节点复制）仍复现。
+    · 不是 Put 的链尾追加挂错地方：追加后链长恒 +1。
+    · 不是 Transfer 覆盖新表里已有的槽：新表两个槽在写入前恒为空。
+    · 不是引用计数提前归零：ASan/UBSan 树上零报告 —— 节点没有被提前释放，
+      它是跟着旧表一起正常释放的。
+    · 只在扩容发生时才复现：先把表撑到 2048 再 Clear()，同一形态不再复现。
+
+回归：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 4019 例；
+aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败、零报告。
 ```
 
