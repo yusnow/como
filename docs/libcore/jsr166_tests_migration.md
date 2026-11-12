@@ -4970,3 +4970,40 @@ comort + 删 ZMQ 二进制）。
   那条才是主因，下一步照「读路径只取一次指针、写路径原子换句柄」改。
 - 回归：release 全待在下一轮一并跑（本轮改动只在 `NativeRuntime.h` 一处类型）。
 
+
+**2026-11-12（输入参数合法性与边界专项：窗口溢出、可选出参写穿、头文件缺 include）**：
+
+- 这一轮的目标是「所有对外函数的入参检查」，做法是先做四个可复用的启发式扫描，再逐个定位：
+  ① `[in] T* p` 在函数体里被 `p->`／`*p` 解引用而全函数没有任何空判（1056 个候选，人工筛掉
+  「java 允许传 null」的那些）；② `(Array<T>& arr, Integer offset, Integer count)` 这类窗口参数
+  在函数里索引却没有 `GetLength`／越界判据（30 个候选）；③ `.cdl` 里 `[out] … * name = nullptr`
+  的可选出参，实现在写 `*name` 前不问空（34 个方法名 → 全树 **1 处**真命中）；④ 同名方法之间
+  「有的查、有的不查」（2875 条，主要用来找**同族漏改**）。这一轮的三处缺陷分别来自 ④、③、②。
+- **B278（构建）**：`ConcurrentHashMap.h` 有 `std::mutex mCellsLock` 却没有 `#include <mutex>`
+  （上一次提交只重编了 libcore 的 `.cpp`，而那个 TU 恰好间接带进了 `<mutex>`）。干净检出整树停在
+  `DateFormatSymbols.cpp: ‘mutex’ in namespace ‘std’ does not name a type`。加 include 后全树 0 error。
+- **B279（崩溃）**：`ConcurrentHashMap::Replace(key, oldValue, newValue)`（三参、不问答案）**必段错误**：
+  cdl 里 `[out] Boolean* result = nullptr`，实现却无条件 `*result = …`；同一个文件里紧挨着的另一支
+  先问 `nullptr != result`。改前该用例 `exit=139`、无汇总行；改后 `testConcurrentHashMap` **51 → 52**。
+- **B280（越界窗口）**：`Channels` 的两个桥接流与 `CSocketChannel` 的 scatter/gather 都写
+  `offset + length > arr.GetLength()`，两个各在 Integer 范围内的数相加会溢出成负数，于是**越界窗口
+  被当成在数组里**：读回来越界的字节写进 `Array::operator[]` 的替身（静默丢弃）并答 NOERROR；
+  `Read(got, 1, 0x7FFFFFFF, n)` 实测先做了一次 **2437 ms 的 2 GB 分配**；scatter/gather 的循环上界
+  也是同一个和，于是答 NOERROR 0。同一处还把 null 数组当成空数组（`GetLength()` 对 null 答 0）。
+  四处都改成「先问 `IsNull`、再按剩余量判窗口」；`Piped*` 三个入口本来用 `(off+len) < 0` 挡住，
+  功能对但依赖有符号回绕（UB），一并收成同一个写法。
+  **判据**：`testChannels` **4 → 5**（`AWindowThatIsNotOverTheArrayIsRefused`，四个入口 + null 数组 +
+  「一个字节都没写进调用方数组」）；`testSocketChannel` 的 `WhatCannotBeScatteredOrGatheredIsRefused`
+  补 6 条。**改前对照**：`testChannels` 六条断言全红、`got[1]` 真的被写进了 `'d'`；`testSocketChannel`
+  六条全红（全答 0）；改后 5/5、全过、`testPiped` 16/16。
+- **走查净（未改代码）**：`Buffer::CheckBounds`（用 Long 求和，正、反例都对）、`FileChannel` 的
+  `Read/Write/Map/Truncate/Lock`（负数一律 IAE，`Map` 还挡了 `position+size` 溢出与超 `Integer`）、
+  `Selector`（`Register` 的 ops 掩码、`Select` 的负数=一直等是 cdl 明写的契约）、`DatagramChannel`
+  的 `Send/Receive`、`CharsetDecoder/Encoder` 的 null 与只读判、`ArrayBuffer::EnsureByteLength`
+  （用差不用和）、`Array` 的 `Get/Set`（越界答 `E_ILLEGAL_ARGUMENT_EXCEPTION` 且不写）。
+  另记两条**不算缺陷**的：`Formatter::Width/Precision` 里的 `CHECK(SUCCEEDED(ec))` 在出货配置下是
+  空宏（`_DEBUG` 从不定义），失败时 `mWidth/mPrecision` 保持 -1，随后照契约答
+  `E_ILLEGAL_FORMAT_WIDTH/PRECISION_EXCEPTION`，与 java 一致；`StringReader` 的 `Substring` 夹住越界
+  是既有语义（`known-issues` C 段写明了不许为某个调用方改）。
+- **回归**：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped / 4002 例**（基线 4000，
+  +2 即 `testChannels` 与 `testConcurrentHashMap` 各 +1；ZMQ 那 7 个二进制本机未配置，与基线同）。

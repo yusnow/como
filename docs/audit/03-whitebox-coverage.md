@@ -34,6 +34,8 @@
 | ChoiceFormat 的拒绝种类（B272） | testChoiceFormat | 19→20 | 5 个「限额不是数字」→ NFE、3 个「形状错」→ IAE、7 个「不是拒绝」（改前 3 个用例红） |
 | Scanner 的行边界（B271） | testScanner | 6→7 | 空输入 ×2、无结尾换行、`"\n"` 空行、整行无换行、`\r\n`/`\r`/`\n` 三种行尾（改前该用例红） |
 | Scanner 的接受面（B267） | testScanner | 5→6 | 13 个 token 的 java 真值（hex 浮点带点才收、`1d` 拒、`.5`/`5.`/`+7`/`2147483648` 收）+ NaN 行只断言是 NaN（B268）（改前 2 行红） |
+| 通道与桥接流的窗口（B280） | testChannels / testSocketChannel | 4→5 / 补 6 条 | 四个入口各问「`offset+length` 溢出的窗口」与「null 数组」：改前六条全红（答 0，且越界那一次真的写进了调用方数组的另一格），改后全绿；`testPiped` 16/16 |
+| CHM 的可选出参（B279） | testConcurrentHashMap | 51→52 | 三参 `Replace(k, old, new)`（不问答案）：改前 `exit=139` 无汇总行，改后换掉了那一对且问得到新值 |
 | Math 缩放（查净，无缺陷） | testMath | 30→31 | Scalb 双 132 行 + 单 99 行位级真值（NaN、±0、±∞、MAX/MIN_VALUE、次正规、scaleFactor 0/±1/±512/±2099/±1074/Integer.MIN/MAX） |
 | Math 取整与位级（B265） | testMath | 24→29 | round(double/float) 30 行、floorDiv/Mod 整数与长整数各 8 对（含 MIN/−1）、abs/max/min/copySign/nextAfter/nextUp/nextDown/ulp/IEEEremainder/ceil/floor/rint/signum/getExponent 三十余条位级对照（改前 0.49999999999999994 那行红） |
 

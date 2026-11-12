@@ -27,6 +27,11 @@
   B264（BigInteger::IsProbablePrime 对负数一律答 false，java 问的是绝对值）；
   B265（Math::Round(Double) 用「加半个再取整」，0.49999999999999994 被舍成 1，java 的位移实现答 0）；
   防御性两处（ThreadPoolExecutor::SetCorePoolSize、probe 空与丢回答）。
+- 入参专项（2026-11-12）：B278（公共头缺 `#include <mutex>`，干净检出编不过）、B279（CHM 三参
+  `Replace` 写穿可选出参 → 必段错误）、B280（`Channels` 两个桥接流与 `CSocketChannel` 的
+  scatter/gather 用 `offset + length` 判窗口，溢出后接受越界窗口；同处把 null 数组当空数组）。
+  方法上补了四个可复用扫描器（空判、窗口判据、可选出参、同类不一致），其中「可选出参」那一条
+  全树只有一处真命中。
 - 走查净（未改）：Objects（JDK 全量差分对齐）、StringJoiner、Observable、RandomAccessFile、
   io 打开路径、Collections 全部 utility 与包装类、Arrays 的 Sort/AsList/CopyOf 族、
   String、ConcurrentSkipListMap/Set、CopyOnWriteArrayList/Set、SynchronousQueue 全面、
