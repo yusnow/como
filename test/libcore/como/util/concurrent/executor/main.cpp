@@ -3310,3 +3310,477 @@ ECode Main(Array<String>& args)
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
 }
+
+//---- What Android's own java.util.concurrent answers --------------------------
+//
+// java.util.concurrent.ThreadPoolExecutor of this project's reference tree
+// (Android 80's ojluni), asked in a way one thread can ask and the answer
+// cannot move under it: what a pool refuses to be made with, what a fresh one
+// says of itself, what the setters refuse, and what happens once it has been
+// told to stop. Nothing here asks what a pool is doing at a moment (how many
+// threads it has, how many bodies it has run) - those move with the wind, and
+// java says of them that they are numbers to look at, not to lean on.
+//
+// The two answers java gives as RejectedExecutionException come out of this
+// tree as IllegalStateException: there is no RejectedExecutionException here,
+// and com::util::concurrent answers the refusal it does have. That is a name,
+// not a behaviour, so the two are counted as one.
+
+namespace {
+
+class _NothingAtAll
+    : public Runnable
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode Run() override
+    {
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_1(_NothingAtAll, Runnable, IRunnable);
+
+struct WhatIsAsked
+{
+    const char* mSpec;
+    const char* mWant;
+};
+
+static const WhatIsAsked WHAT_IS_ASKED[] = {
+    { "new:-1,1,0",            "!IllegalArgumentException" },
+    { "new:1,0,0",             "!IllegalArgumentException" },
+    { "new:2,1,0",             "!IllegalArgumentException" },
+    { "new:1,1,-1",            "!IllegalArgumentException" },
+    { "new:1,1,0,nullq",       "!NullPointerException" },
+    { "new:2,4,7",             "made" },
+    { "core",                  "2" },
+    { "max",                   "4" },
+    { "ka",                    "7" },
+    { "ka.seconds",            "0" },
+    { "poolsize",              "0" },
+    { "active",                "0" },
+    { "largest",               "0" },
+    { "tasks",                 "0" },
+    { "completed",             "0" },
+    { "room",                  "2147483647" },
+    { "acto",                  "false" },
+    { "shutdown.asked",        "false" },
+    { "terminated.asked",      "false" },
+    { "setcore:-1",            "!IllegalArgumentException" },
+    { "setcore:0",             "0" },
+    { "setcore:3",             "3" },
+    { "setcore:9",             "9" },
+    { "max.after.core9",       "4" },
+    { "setmax:0",              "!IllegalArgumentException" },
+    { "setmax:-1",             "!IllegalArgumentException" },
+    { "setmax:2",              "!IllegalArgumentException" },
+    { "setmax:9",              "9" },
+    { "setka:-1",              "!IllegalArgumentException" },
+    { "setka:0,null",          "!NullPointerException" },
+    { "setka:0",               "0" },
+    { "acto.before",           "false" },
+    { "acto:1.ka0",            "!IllegalArgumentException" },
+    { "acto:1.ka5",            "true" },
+    { "setka:0.acto",          "!IllegalArgumentException" },
+    { "acto:0",                "false" },
+    { "exec:null",             "!NullPointerException" },
+    { "submit:null",           "!NullPointerException" },
+    { "shutdown.asked2",       "false" },
+    { "shutdown.now",          "no" },
+    { "shutdown.asked3",       "true" },
+    { "terminated.right",      "true" },
+    { "exec.after.shutdown",   "!IllegalStateException" },
+    { "terminated.after",      "true" },
+    { "new:0,4,7",             "made" },
+    { "pre.core0",             "false" },
+    { "pall.core0",            "0" },
+    { "new:2,4,7",             "made" },
+    { "pre.1",                 "true" },
+    { "pre.2",                 "true" },
+    { "pre.3",                 "false" },
+    { "pall",                  "0" },
+    { "new:1,1,0,synch",       "made" },
+    { "rm.fresh",              "false" },
+    { "rm.null",               "false" },
+    { "exec.synchronous",      "!IllegalStateException" },
+    { "new:0,0,0",             "!IllegalArgumentException" },
+    { "new:1,1,0",             "made" },
+    { "core.one",              "1" },
+    { "setcore:2",             "2" },
+    { "setmax:0x",             "!IllegalArgumentException" },
+    { "shutdown.now2",         "no" },
+    { "prest.after.shutdown",  "false" },
+    { "new:1,1,0,nullq2",      "!NullPointerException" },
+    { "new:2,4,7",             "made" },
+};
+
+/** The name of what went wrong, in the words java uses. */
+static String NameOfThat(
+    /* [in] */ ECode ec)
+{
+    if (ec == NOERROR) {
+        return String("no");
+    }
+    if (ec == como::E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    if (ec == como::core::E_NULL_POINTER_EXCEPTION) {
+        return String("!NullPointerException");
+    }
+    if (ec == como::core::E_ILLEGAL_STATE_EXCEPTION) {
+        return String("!IllegalStateException");
+    }
+    if (ec == E_ILLEGAL_ARGUMENT_EXCEPTION) {
+        return String("!IllegalArgumentException");
+    }
+    return String("!") + String::Format("%08x", (int)ec);
+}
+
+static String NumberOf(
+    /* [in] */ Integer value)
+{
+    return String::Format("%d", (int)value);
+}
+
+static String LongOf(
+    /* [in] */ Long value)
+{
+    return String::Format("%lld", (long long)value);
+}
+
+static String TruthOf(
+    /* [in] */ Boolean value)
+{
+    return value ? String("true") : String("false");
+}
+
+/** A pool the asks are asked of, and what it was made with. */
+struct APoolToAsk
+{
+    AutoPtr<IExecutorService> mPool;
+    AutoPtr<IThreadPoolExecutor> mFace;
+    AutoPtr<IBlockingQueue> mQueue;
+    AutoPtr<ITimeUnit> mMs;
+    AutoPtr<IRunnable> mBody;
+};
+
+static AutoPtr<ITimeUnit> Milliseconds()
+{
+    AutoPtr<ITimeUnit> unit;
+    CTimeUnit::New(ITimeUnit::MILLISECONDS, IID_ITimeUnit, (IInterface**)&unit);
+    return unit;
+}
+
+/** Answers what java answers for one ask, as text. */
+static String WhatItAnswers(
+    /* [in] */ const char* spec,
+    /* [in, out] */ APoolToAsk& state)
+{
+    String ask(spec);
+    Integer a = 0, b = 0;
+    Long c = 0;
+
+    if (ask.StartsWith("new:")) {
+        Boolean synch = ask.EndsWith(",synch");
+        if (strstr(spec, "nullq") != nullptr) {
+            return NameOfThat(CThreadPoolExecutor::New(1, 1, 0, state.mMs, nullptr,
+                    IID_IExecutorService, (IInterface**)&state.mPool));
+        }
+        if (sscanf(spec, "new:%d,%d,%lld", &a, &b, &c) != 3) {
+            return String("!BadSpec");
+        }
+        if (synch) {
+            CSynchronousQueue::New(IID_IBlockingQueue, (IInterface**)&state.mQueue);
+        }
+        else {
+            CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&state.mQueue);
+        }
+        ECode ec = CThreadPoolExecutor::New(a, b, c, state.mMs, state.mQueue,
+                IID_IExecutorService, (IInterface**)&state.mPool);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        state.mFace = IThreadPoolExecutor::Probe(state.mPool);
+        state.mBody = new _NothingAtAll();
+        return String("made");
+    }
+
+    if (nullptr == state.mPool.Get() || nullptr == state.mFace.Get()) {
+        return String("!NoPool");
+    }
+    IThreadPoolExecutor* face = state.mFace.Get();
+    IExecutorService* pool = state.mPool.Get();
+
+    if (ask.Equals("core")) {
+        Integer v = -1;
+        ECode ec = face->GetCorePoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("max")) {
+        Integer v = -1;
+        ECode ec = face->GetMaximumPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("ka")) {
+        Long v = -1;
+        ECode ec = face->GetKeepAliveTime(state.mMs, v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("ka.seconds")) {
+        AutoPtr<ITimeUnit> unit;
+        CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&unit);
+        Long v = -1;
+        ECode ec = face->GetKeepAliveTime(unit, v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("poolsize")) {
+        Integer v = -1;
+        ECode ec = face->GetPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("active")) {
+        Integer v = -1;
+        ECode ec = face->GetActiveCount(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("largest")) {
+        Integer v = -1;
+        ECode ec = face->GetLargestPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("tasks")) {
+        Long v = -1;
+        ECode ec = face->GetTaskCount(v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("completed")) {
+        Long v = -1;
+        ECode ec = face->GetCompletedTaskCount(v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("room")) {
+        AutoPtr<IBlockingQueue> q;
+        ECode ec = face->GetQueue(q);
+        if (ec != NOERROR || nullptr == q.Get()) {
+            return NameOfThat((ec == NOERROR) ? como::core::E_NULL_POINTER_EXCEPTION : ec);
+        }
+        Integer v = -1;
+        ec = q->RemainingCapacity(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("acto") || ask.Equals("acto.before")) {
+        Boolean v = true;
+        ECode ec = face->AllowsCoreThreadTimeOut(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("shutdown.asked") || ask.Equals("shutdown.asked2")) {
+        Boolean v = true;
+        ECode ec = pool->IsShutdown(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("shutdown.asked3")) {
+        Boolean v = false;
+        ECode ec = pool->IsShutdown(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("terminated.asked")) {
+        Boolean v = true;
+        ECode ec = pool->IsTerminated(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("terminated.right") || ask.Equals("terminated.after")) {
+        Boolean v = false;
+        ECode ec = pool->IsTerminated(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("max.after.core9")) {
+        Integer v = -1;
+        ECode ec = face->GetMaximumPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.StartsWith("setcore:") || ask.StartsWith("setmax:")) {
+        /**
+         * java asks this one the way `p.setCorePoolSize(n); p.getCorePoolSize()`
+         * does: what is answered is the number it keeps once it has been set,
+         * not how the setting went.
+         */
+        Boolean core = ask.StartsWith("setcore:");
+        if (sscanf(spec, (core ? "setcore:%d" : "setmax:%d"), &a) != 1) {
+            return String("!BadSpec");
+        }
+        ECode ec = core ? face->SetCorePoolSize(a) : face->SetMaximumPoolSize(a);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        Integer v = -1;
+        ec = core ? face->GetCorePoolSize(v) : face->GetMaximumPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("setka:-1")) {
+        return NameOfThat(face->SetKeepAliveTime(-1, state.mMs));
+    }
+    if (ask.Equals("setka:0.acto")) {
+        return NameOfThat(face->SetKeepAliveTime(0, state.mMs));
+    }
+    if (ask.Equals("setka:0,null")) {
+        return NameOfThat(face->SetKeepAliveTime(0, nullptr));
+    }
+    if (ask.Equals("setka:0")) {
+        ECode ec = face->SetKeepAliveTime(0, state.mMs);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        Long v = -1;
+        ec = face->GetKeepAliveTime(state.mMs, v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("acto:1.ka0")) {
+        return NameOfThat(face->AllowCoreThreadTimeOut(true));
+    }
+    if (ask.Equals("acto:1.ka5")) {
+        ECode ec = face->SetKeepAliveTime(5, state.mMs);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        ec = face->AllowCoreThreadTimeOut(true);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        Boolean v = false;
+        ec = face->AllowsCoreThreadTimeOut(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("acto:0")) {
+        ECode ec = face->AllowCoreThreadTimeOut(false);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        Boolean v = true;
+        ec = face->AllowsCoreThreadTimeOut(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("exec:null")) {
+        AutoPtr<IExecutor> asExecutor = IExecutor::Probe(state.mPool);
+        return NameOfThat(asExecutor->Execute(nullptr));
+    }
+    if (ask.Equals("submit:null")) {
+        AutoPtr<IFuture> future;
+        return NameOfThat(pool->Submit(nullptr, future));
+    }
+    if (ask.Equals("shutdown.now")) {
+        return NameOfThat(pool->Shutdown());
+    }
+    if (ask.Equals("exec.after.shutdown")) {
+        AutoPtr<IExecutor> asExecutor = IExecutor::Probe(state.mPool);
+        AutoPtr<IInterface> body =
+                (state.mBody == nullptr) ? AutoPtr<IInterface>() : ObjectOf(state.mBody);
+        return NameOfThat(asExecutor->Execute(body.Get()));
+    }
+    if (ask.Equals("exec.synchronous")) {
+        /**
+         * java asks this one twice: the first body finds a thread that can be
+         * made for it, the second finds the queue with no room and no thread
+         * left to make.
+         */
+        AutoPtr<IExecutor> asExecutor = IExecutor::Probe(state.mPool);
+        AutoPtr<IInterface> body = ObjectOf(state.mBody);
+        if (nullptr == body.Get()) {
+            return String("!NoBody");
+        }
+        ECode ec = asExecutor->Execute(body.Get());
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        return NameOfThat(asExecutor->Execute(body.Get()));
+    }
+    if (ask.Equals("terminated.after")) {
+        Boolean v = false;
+        ECode ec = pool->AwaitTermination(5, state.mMs, &v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("pre.core0") || ask.Equals("pre.1") || ask.Equals("pre.2") ||
+        ask.Equals("pre.3")) {
+        Boolean started = false;
+        ECode ec = face->PrestartCoreThread(&started);
+        return (ec == NOERROR) ? TruthOf(started) : NameOfThat(ec);
+    }
+    if (ask.Equals("pall.core0") || ask.Equals("pall")) {
+        Integer started = -1;
+        ECode ec = face->PrestartAllCoreThreads(&started);
+        return (ec == NOERROR) ? NumberOf(started) : NameOfThat(ec);
+    }
+    if (ask.Equals("new:0,0,0") || ask.Equals("new:1,1,0")) {
+        AutoPtr<IBlockingQueue> queue;
+        CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+        Integer core = (strcmp(spec, "new:1,1,0") == 0) ? 1 : 0;
+        Integer most = (strcmp(spec, "new:1,1,0") == 0) ? 1 : 0;
+        AutoPtr<IExecutorService> fresh;
+        ECode ec = CThreadPoolExecutor::New(core, most, 0, state.mMs, queue,
+                IID_IExecutorService, (IInterface**)&fresh);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        state.mPool = fresh;
+        state.mFace = IThreadPoolExecutor::Probe(state.mPool);
+        state.mBody = new _NothingAtAll();
+        return String("made");
+    }
+    if (ask.Equals("core.one")) {
+        Integer v = -1;
+        ECode ec = face->GetCorePoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("setmax:0x")) {
+        return NameOfThat(face->SetMaximumPoolSize(0));
+    }
+    if (ask.Equals("shutdown.now2")) {
+        return NameOfThat(pool->Shutdown());
+    }
+    if (ask.Equals("prest.after.shutdown")) {
+        Boolean started = true;
+        ECode ec = face->PrestartCoreThread(&started);
+        return (ec == NOERROR) ? TruthOf(started) : NameOfThat(ec);
+    }
+    if (ask.Equals("new:1,1,0,nullq2")) {
+        AutoPtr<IExecutorService> fresh;
+        ECode ec = CThreadPoolExecutor::New(1, 1, 0, state.mMs, nullptr,
+                IID_IExecutorService, (IInterface**)&fresh);
+        if (ec == NOERROR) {
+            state.mPool = fresh;
+            state.mFace = IThreadPoolExecutor::Probe(state.mPool);
+        }
+        return NameOfThat(ec);
+    }
+    if (ask.Equals("rm.fresh") || ask.Equals("rm.null")) {
+        Boolean removed = true;
+        AutoPtr<IInterface> body;
+        if (ask.Equals("rm.fresh")) {
+            AutoPtr<IRunnable> one = new _NothingAtAll();
+            body = ObjectOf(one);
+        }
+        ECode ec = face->Remove(body.Get(), &removed);
+        return (ec == NOERROR) ? TruthOf(removed) : NameOfThat(ec);
+    }
+    return String("!UnknownAsk");
+}
+
+} // namespace
+
+TEST(ExecutorTest, WhatJavaAnswersForEachSeriesOfAsks)
+{
+    APoolToAsk state;
+    state.mMs = Milliseconds();
+    ASSERT_NE(nullptr, state.mMs.Get());
+
+    for (size_t i = 0; i < sizeof(WHAT_IS_ASKED) / sizeof(WHAT_IS_ASKED[0]); i++) {
+        String got = WhatItAnswers(WHAT_IS_ASKED[i].mSpec, state);
+        EXPECT_STREQ(WHAT_IS_ASKED[i].mWant, got.string())
+                << "asked: " << WHAT_IS_ASKED[i].mSpec;
+    }
+
+    if (state.mPool != nullptr) {
+        state.mPool->ShutdownNow(nullptr);
+    }
+}
