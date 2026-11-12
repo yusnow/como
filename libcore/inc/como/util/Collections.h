@@ -2209,6 +2209,13 @@ public:
     static AutoPtr<ISortedSet> CreateUnmodifiableSortedSet(
         /* [in] */ ISortedSet* s);
 
+    /**
+     * A set whose members are the keys of the given map, which has to hold
+     * nothing: a pair that is already in it would be a member the set never
+     * put in and can never take out. A map that holds pairs is refused, the
+     * way java refuses it with IllegalArgumentException - what comes back is
+     * null, which is also what a map that is not there answers.
+     */
     static AutoPtr<ISet> CreateSetFromMap(
         /* [in] */ IMap* m);
 

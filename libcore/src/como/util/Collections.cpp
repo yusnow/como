@@ -2356,6 +2356,18 @@ AutoPtr<ISet> Collections::CreateSetFromMap(
     if (nullptr == m) {
         return nullptr;
     }
+    /**
+     * A map that already holds pairs cannot stand for a set: what the set says
+     * is in it is a key of the map, so every pair that is already there would
+     * be a member this set never put in and can never take out. java refuses
+     * such a map with IllegalArgumentException before the wrapper is made,
+     * and so does this: nothing is answered.
+     */
+    Boolean none = false;
+    if (FAILED(m->IsEmpty(none)) || !none) {
+        Logger::E("Collections", "The map a set is made of is not empty.");
+        return nullptr;
+    }
 
     return new SetFromMap(m);
 }
