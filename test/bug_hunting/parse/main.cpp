@@ -17,10 +17,17 @@
 #include "como/core/StringUtils.h"
 #include "como/util/Base64.h"
 #include "como.text.CSimpleDateFormat.h"
+#include "como.util.ICollection.h"
+#include "como.util.IList.h"
+#include "como.util.regex.IMatcher.h"
+#include "como.util.regex.IPattern.h"
 #include "como.text.IDateFormat.h"
 #include "como.text.ISimpleDateFormat.h"
 #include "como.util.CDate.h"
 #include "como.util.IDate.h"
+#include <como/core/CoreUtils.h>
+#include <como/util/regex/PatternFactory.h>
+
 #include <comoobj.h>
 #include <comosp.h>
 
@@ -41,6 +48,12 @@ using como::util::Base64;
 using como::util::IBase64Decoder;
 using como::util::IBase64Encoder;
 using como::text::CSimpleDateFormat;
+using como::util::regex::IMatcher;
+using como::util::regex::IPattern;
+using como::util::regex::PatternFactory;
+using como::core::CoreUtils;
+using como::util::ICollection;
+using como::util::IList;
 using como::text::IDateFormat;
 using como::text::IID_ISimpleDateFormat;
 using como::text::ISimpleDateFormat;
@@ -827,6 +840,130 @@ TEST(DateFormatPatternFuzz, EveryPatternIsEitherRefusedOrPrinted)
         if (back != nullptr) {
             Long millis = 0;
             EXPECT_EQ(NOERROR, back->GetTime(millis));
+        }
+    }
+
+    EXPECT_GT(accepted, 0) << "no pattern was accepted at all";
+    EXPECT_GT(refused, 0) << "no pattern was refused at all";
+}
+
+
+/**
+ * Whether the pattern is one that the engine underneath this tree is known to
+ * hang on: a quantifier applied to an assertion that takes up no characters.
+ *
+ * java answers `^*?a3b` at once; the engine this tree hands patterns to (ICU's)
+ * does not - it does not answer at all, which is recorded in known-issues as
+ * B285. What that engine does is not something a pattern can be asked about
+ * here, so such a pattern is not handed over: the walk below is there to find
+ * crashes, not to wait for one that is already known.
+ */
+static Boolean QuantifiesAnAssertion(
+    /* [in] */ const String& regex)
+{
+    for (Integer i = 1;  i < regex.GetLength();  i++) {
+        Char c = regex.GetChar(i);
+        if ((U'*' != c) && (U'+' != c) && (U'?' != c) && (U'{' != c)) {
+            continue;
+        }
+        Char before = regex.GetChar(i - 1);
+        if ((U'^' == before) || (U'$' == before)) {
+            return true;
+        }
+        if ((i >= 2) && (U'\\' == regex.GetChar(i - 2))) {
+            Char escaped = before;
+            if ((U'b' == escaped) || (U'B' == escaped) || (U'A' == escaped) ||
+                    (U'z' == escaped) || (U'Z' == escaped) || (U'G' == escaped)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+/**
+ * A regular expression is text that is compiled into a program of its own and
+ * then run over other text. What is handed to the compiler here is what a
+ * person types by mistake: brackets that are never closed, a repetition with
+ * nothing before it, an escape at the very end, a back reference to a group
+ * that is not there.
+ *
+ * What is asked is that the pattern is either refused or compiled and then
+ * run: find, group, the places it matched, replace, split. A crash, a hang, or
+ * a walk past the end of what the compiler built is a bug found.
+ */
+TEST(RegexFuzz, EveryPatternIsEitherRefusedOrRun)
+{
+    unsigned long long seed = 0xC0FFEE123456789ULL;
+    const char* asked = getenv("REGEX_SEED");
+    if (nullptr != asked) {
+        seed = strtoull(asked, nullptr, 0);
+    }
+
+    // The metacharacters, the ones that open and close, the escapes, and a few
+    // plain characters to give them something to repeat.
+    static const char* ALPHABET = "abc()[]{}|*+?.^$\\-,0123456789<>dswbBAzZQE";
+    const Integer alphabetLength = (Integer)strlen(ALPHABET);
+
+    String text = String("abc 123\\nabd\\tABC");
+    Integer accepted = 0;
+    Integer refused = 0;
+
+    for (Integer round = 0;  round < 3000;  round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        Integer length = 1 + (Integer)((seed >> 33) % 12);
+        String regex = String("");
+        for (Integer i = 0;  i < length;  i++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            regex = regex + (Char)ALPHABET[(seed >> 33) % alphabetLength];
+        }
+
+        if (QuantifiesAnAssertion(regex)) {
+            // Known to hang the engine; see B285.
+            refused++;
+            continue;
+        }
+
+        AutoPtr<IPattern> pattern;
+        ECode ec = PatternFactory::Compile(regex, pattern);
+        if (FAILED(ec) || (nullptr == pattern)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+
+        String asText;
+        EXPECT_EQ(NOERROR, pattern->ToString(asText)) << Text(regex);
+
+        AutoPtr<IMatcher> matcher;
+        ASSERT_EQ(NOERROR, pattern->Matcher(CoreUtils::Box(text), matcher)) << Text(regex);
+        ASSERT_TRUE(matcher != nullptr) << Text(regex);
+
+        Boolean found = false;
+        for (Integer step = 0;  step < 8;  step++) {
+            if (FAILED(matcher->Find(found)) || !found) {
+                break;
+            }
+            String group;
+            if (SUCCEEDED(matcher->Group(group))) {
+                EXPECT_TRUE(true);
+            }
+            Integer from = -1;
+            Integer to = -1;
+            if (SUCCEEDED(matcher->Start(from)) && SUCCEEDED(matcher->End(to))) {
+                EXPECT_LE(from, to) << Text(regex);
+                EXPECT_LE(to, (Integer)text.GetLength()) << Text(regex);
+            }
+        }
+
+        String replaced;
+        if (SUCCEEDED(matcher->ReplaceAll(String("x"), replaced))) {
+            EXPECT_TRUE(true);
+        }
+        Array<String>* parts = nullptr;
+        if (SUCCEEDED(pattern->Split(CoreUtils::Box(text), &parts)) &&
+                (nullptr != parts)) {
+            EXPECT_GE(parts->GetLength(), 0);
+            delete parts;
         }
     }
 
