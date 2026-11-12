@@ -168,6 +168,23 @@ private:
         /* [in] */ MetaInterface* mi,
         /* [in] */ MetaComponent* mc);
 
+    /**
+     * Answers whether the chain of element types a type is made of ends.
+     *
+     * Only an array is made of another type, and the number it carries is
+     * which type that is. A number that is one of this component's - that is
+     * what NamesSomethingThereIs asks before this is called - can still name
+     * the array itself, or one further up the chain: a chain of arrays that
+     * are all of them different from each other is not longer than there are
+     * types, so one that has not ended by then has come back to one of its
+     * own. What walks it and cannot stop walking it takes the process with it:
+     * an array of itself is a name that is worked out by working out its own
+     * name, and the element type of an array of itself is an array of itself.
+     */
+    bool TypeChainEnds(
+        /* [in] */ MetaType* mt,
+        /* [in] */ MetaComponent* mc);
+
 private:
     MetaComponent* mComponent = nullptr;
     uintptr_t mBasePtr = 0;

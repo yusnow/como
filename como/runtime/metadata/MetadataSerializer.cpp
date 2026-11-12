@@ -279,6 +279,22 @@ void MetadataSerializer::Deserialize(
             return;
         }
     }
+
+    /**
+     * What is asked of every type now that they are all of them here: the
+     * chain of element types it is made of ends. It is asked here, while the
+     * metadata is being taken in, for the same reason the chain of base
+     * interfaces is: an array of itself is a name that is worked out by
+     * working out its own name, and an element type that is the array itself
+     * is an element type that is never reached - nowhere that walks it can
+     * stop walking it.
+     */
+    for (int i = 0;  i < mc->mTypeNumber;  i++) {
+        if (! TypeChainEnds(mc->mTypes[i], mc)) {
+            return;
+        }
+    }
+
     mc->mGlobalNamespace = reinterpret_cast<MetaNamespace*>(DeserializeAdjust(mc->mGlobalNamespace, sizeof(MetaNamespace)));
     if (! mValid) {
         return;
@@ -885,6 +901,40 @@ bool MetadataSerializer::BaseInterfaceChainEnds(
                   " that is built on it: the chain of interfaces it is built"
                   " on comes back to one of its own.",
                   mi->mNamespace, mi->mName);
+        mValid = false;
+    }
+    return false;
+}
+
+bool MetadataSerializer::TypeChainEnds(
+    /* [in] */ MetaType* mt,
+    /* [in] */ MetaComponent* mc)
+{
+    MetaType* at = mt;
+
+    /**
+     * One more step than there are types: a chain of that many of them that
+     * are all different from each other is a chain that is not there. Only an
+     * array names another type, and the number it carries is the element
+     * type; a number of nothing is an array of nothing in particular, which
+     * is where the walk stops.
+     */
+    for (int step = 0;  step <= mc->mTypeNumber;  step++) {
+        if (TypeKind::Array != at->mKind) {
+            return true;
+        }
+        if (at->mIndex <= 0) {
+            return true;
+        }
+        at = mc->mTypes[at->mIndex];
+    }
+
+    if (mValid) {
+        Logger_E("MetadataSerializer",
+                  "Metadata makes a type of kind %d an array of the type %d of"
+                  " the same component, and the chain of element types that"
+                  " starts there comes back to one of its own.",
+                  mt->mKind, mt->mIndex);
         mValid = false;
     }
     return false;
