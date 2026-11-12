@@ -75,3 +75,19 @@
 这一类错误的形状值得记：**一个变量同时表达「推进到下一个」与「这一单元已完成」**。
 发现它的路径也不是读代码，而是把「表里的节点数」与「计数」摆在一起看
 （`nodes=21 count=22`），再从「旧表提交时还剩几个桶」一路问下去。
+
+## 本轮追加：CThreadPoolExecutor 的单线程可问面
+
+把 Android 80 的 `ThreadPoolExecutor` 换包名搭成真值机，问了两类东西：
+「它不许被造成什么样」（六个构造条件）、「它被改成什么样就说什么」
+（三个 setter 的拒绝与接受、allowCoreThreadTimeOut 与 keepAlive 的互锁）、
+以及「被叫停之后还收不收」（shutdown 之后 execute、prestart 的返回值）。
+共 65 条，逐条相同，没有缺陷。
+
+问出来的两条 android 与桌面 jdk 的分岔值得记：`setCorePoolSize` 允许设成大于
+`maximumPoolSize`（Android 特意回退了这个拒绝），`prestartCoreThread` 在 core=0
+的池上答 false（因为「没有线程可预启动」而不是「被拒绝」）。
+
+**没问的**是那些随调度走的值（poolSize/activeCount/taskCount 在跑过任务之后）。
+它们不是不能问，而是问出来的答案没有真值可言——java 的注释里自己就说那几个数
+只是给人看的。

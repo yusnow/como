@@ -5252,3 +5252,26 @@ comort + 删 ZMQ 二进制）。
   改后 4 副本×60 轮 0 轮；ASan 树 54/54、该用例 2 副本×20 轮零失败零报告。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4019** 例（+1）。
 
+## 2026-11-12（续）：CThreadPoolExecutor —— 65 条问答逐条对上
+
+- **真值机**：把 Android 80 ojluni 的 `java.util.concurrent.ThreadPoolExecutor.java`
+  换包名（`and17.java.util.concurrent`）并补 `import java.util.concurrent.*`；
+  唯一必须一起拷过来的是 `RejectedExecutionHandler`（它的方法签名里写着
+  `java.util.concurrent.ThreadPoolExecutor`，不换包就编不过）。两个文件一次 javac 过。
+- **只问单线程问得住的那一半**：构造参数拒绝、刚造出来的自述、三个 setter 的
+  拒绝与接受、allowCoreThreadTimeOut 与 keepAlive 的互锁、execute/submit 的空任务、
+  shutdown 之后的拒绝、prestart 的返回值、SynchronousQueue 上的第二次 execute。
+  **不问** poolSize / activeCount / largestPoolSize / taskCount 在跑过任务之后的值
+  ——那些随调度走，java 自己也只是说「可以看看，别拿它做决定」。
+- **结果：65 条逐条相同，没抓到缺陷。** 这个类在 2026-10-23 那一轮（见本文件前面那条记录）已经对照出并修掉 4 处偏离，本轮是把「单线程可问得住」的那一面补成一张完整的表，再确认一遍。 值得记的两条问出来的事实：
+  `setCorePoolSize(9)` 在 `maximumPoolSize=4` 的池上**答 9**（Android 的
+  Android-changed：允许多于上限），`prestartCoreThread()` 在 core=0 的池上答 false。
+- **一处名字差别（不是行为）**：java 抛 `RejectedExecutionException`，本树答
+  `E_ILLEGAL_STATE_EXCEPTION`；用例里把两种名字算成同一种并写明。
+- **变异 9 组**：8 组转红（构造的三个检查各一组、SetCorePoolSize 负数、
+  SetMaximumPoolSize 两个条件、SetKeepAliveTime 负数、AllowCoreThreadTimeOut 与
+  keepAlive 的互锁）。第 9 组（`Executors::NewFixedThreadPool` 的 nThreads<=0）
+  **不属于用例的面**，不适用。补上「开着 allowCoreThreadTimeOut 时把时间设成 0」
+  这一条之后，`SetKeepAliveTime` 那组从绿转红。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4020** 例（+1）。
+
