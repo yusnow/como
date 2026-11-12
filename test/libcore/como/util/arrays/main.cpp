@@ -1567,3 +1567,262 @@ TEST(ArraysTest, WhatJavaAnswersToEachOfTheseRunsOverAListMadeOfAnArray)
                 << "the run: " << JAVA_ANSWERED_OF_A_LIST_MADE_OF_AN_ARRAY[i].spec;
     }
 }
+
+//-------------------------------------------------------------------------
+// What java answers for the runs, the copies and the hashes. Every expected
+// value below was read off java 17 on this machine.
+//-------------------------------------------------------------------------
+
+TEST(ArraysTest, WhatJavaAnswersOfTheRunsTheCopiesAndTheHashes)
+{
+    // A run of a fill: from is included, to is not, and the two ways a run can
+    // be wrong are told apart - backwards is IllegalArgumentException, out of
+    // the array is ArrayIndexOutOfBoundsException.
+    {
+        Array<Integer> three(3);
+        three[0] = 1; three[1] = 2; three[2] = 3;
+        EXPECT_EQ(NOERROR, Arrays::Fill(three, 1, 2, 9));
+        EXPECT_EQ(1, three[0]);
+        EXPECT_EQ(9, three[1]) << "java fills from the first place on, to the second";
+        EXPECT_EQ(3, three[2]);
+
+        // A run of nothing writes nothing.
+        EXPECT_EQ(NOERROR, Arrays::Fill(three, 2, 2, 7));
+        EXPECT_EQ(3, three[2]);
+
+        EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::Fill(three, 2, 1, 7))
+                << "java answers IllegalArgumentException when the run runs backwards";
+        EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  Arrays::Fill(three, -1, 2, 7));
+        EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  Arrays::Fill(three, 0, 4, 7));
+    }
+
+    // copyOf: the new length may be longer (the rest is nothing) or shorter,
+    // and a length below nothing is the length of an array that cannot exist.
+    {
+        Array<Integer> three(3);
+        three[0] = 1; three[1] = 2; three[2] = 3;
+
+        Array<Integer>* longer = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOf(three, 5, &longer));
+        ASSERT_TRUE(longer != nullptr);
+        EXPECT_EQ((Long)5, longer->GetLength());
+        EXPECT_EQ(1, (*longer)[0]);
+        EXPECT_EQ(3, (*longer)[2]);
+        EXPECT_EQ(0, (*longer)[4]) << "the places past what there was are nothing";
+        delete longer;
+
+        Array<Integer>* shorter = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOf(three, 1, &shorter));
+        ASSERT_TRUE(shorter != nullptr);
+        EXPECT_EQ((Long)1, shorter->GetLength());
+        EXPECT_EQ(1, (*shorter)[0]);
+        delete shorter;
+
+        Array<Integer>* nothing = nullptr;
+        EXPECT_EQ(como::core::E_NEGATIVE_ARRAY_SIZE_EXCEPTION,
+                  Arrays::CopyOf(three, -1, &nothing))
+                << "java answers NegativeArraySizeException, not IllegalArgumentException";
+        EXPECT_TRUE(nothing == nullptr);
+    }
+
+    // copyOfRange: the end of the run may be past the end of the array, and
+    // the places past it are nothing; where the run begins may not.
+    {
+        Array<Integer> three(3);
+        three[0] = 1; three[1] = 2; three[2] = 3;
+
+        Array<Integer>* run = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOfRange(three, 1, 5, &run));
+        ASSERT_TRUE(run != nullptr);
+        EXPECT_EQ((Long)4, run->GetLength());
+        EXPECT_EQ(2, (*run)[0]);
+        EXPECT_EQ(3, (*run)[1]);
+        EXPECT_EQ(0, (*run)[2]) << "the places past the array are nothing";
+        EXPECT_EQ(0, (*run)[3]);
+        delete run;
+
+        run = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOfRange(three, 0, 4, &run));
+        ASSERT_TRUE(run != nullptr);
+        EXPECT_EQ((Long)4, run->GetLength()) << "java lets the run end past the array";
+        delete run;
+
+        // A run of nothing is an array of nothing, and one that starts at the
+        // end is the same as one of nothing.
+        run = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOfRange(three, 3, 5, &run));
+        ASSERT_TRUE(run != nullptr);
+        EXPECT_EQ((Long)2, run->GetLength());
+        EXPECT_EQ(0, (*run)[0]);
+        delete run;
+
+        run = nullptr;
+        ASSERT_EQ(NOERROR, Arrays::CopyOfRange(three, 3, 3, &run));
+        ASSERT_TRUE(run != nullptr);
+        EXPECT_EQ((Long)0, run->GetLength());
+        delete run;
+
+        Array<Integer>* refused = nullptr;
+        EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION,
+                  Arrays::CopyOfRange(three, 2, 1, &refused));
+        EXPECT_TRUE(refused == nullptr) << "nothing is answered when the run runs backwards";
+        EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  Arrays::CopyOfRange(three, -1, 2, &refused));
+        EXPECT_EQ(como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  Arrays::CopyOfRange(three, 4, 5, &refused))
+                << "a run that begins past the array is not one java copies";
+    }
+
+    // asList: a list that has the places of the array and lets them be
+    // written, but not grown or shrunk.
+    {
+        // The places are written through Set: an array of handles does not
+        // take a reference of what the bracket is given, and what was boxed
+        // there is let go of as soon as the statement ends.
+        Array<IInterface*> array(3);
+        array.Set(0, CoreUtils::Box((Integer)1));
+        array.Set(1, CoreUtils::Box((Integer)2));
+        array.Set(2, CoreUtils::Box((Integer)3));
+
+        AutoPtr<IList> list;
+        ASSERT_EQ(NOERROR, Arrays::AsList(array, (IList**)&list));
+        ASSERT_TRUE(list != nullptr);
+
+        String said = Object::ToString(list);
+        EXPECT_STREQ("[1, 2, 3]", said.string());
+
+        Integer where = -1;
+        EXPECT_EQ(NOERROR, list->IndexOf(CoreUtils::Box((Integer)2), where));
+        EXPECT_EQ(1, where);
+
+        // The place may be written, and the array sees it.
+        EXPECT_EQ(NOERROR, list->Set(0, CoreUtils::Box((Integer)9), nullptr));
+        Integer first = 0;
+        EXPECT_EQ(NOERROR, IInteger::Probe(array[0])->GetValue(first));
+        EXPECT_EQ(9, first) << "what is written through the list is written into the array";
+
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+                  ICollection::Probe(list.Get())->Add(CoreUtils::Box((Integer)4), nullptr));
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, list->Remove(0, nullptr));
+    }
+
+    // The hashes java works out for each kind of array.
+    {
+        Array<Integer> ints(3);
+        ints[0] = 1; ints[1] = 2; ints[2] = 3;
+        EXPECT_EQ(30817, Arrays::GetHashCode(ints));
+
+        Array<Long> longs(3);
+        longs[0] = 1; longs[1] = -1; longs[2] = 0x100000000LL;
+        EXPECT_EQ(30753, Arrays::GetHashCode(longs))
+                << "a long is folded into an int the way java folds it";
+
+        Array<Byte> bytes(3);
+        bytes[0] = 1; bytes[1] = -1; bytes[2] = 127;
+        EXPECT_EQ(30848, Arrays::GetHashCode(bytes));
+
+        Array<Char> chars(2);
+        chars[0] = U'a'; chars[1] = (Char)0x4E2D;
+        EXPECT_EQ(23981, Arrays::GetHashCode(chars));
+
+        Array<Short> shorts(2);
+        shorts[0] = 1; shorts[1] = -1;
+        EXPECT_EQ(991, Arrays::GetHashCode(shorts));
+
+        Array<Boolean> booleans(3);
+        booleans[0] = true; booleans[1] = false; booleans[2] = true;
+        EXPECT_EQ(1252360, Arrays::GetHashCode(booleans))
+                << "true is 1231 and false is 1237, the numbers java uses";
+
+        Array<Double> doubles(3);
+        doubles[0] = 1.5; doubles[1] = -0.0; doubles[2] = std::numeric_limits<Double>::quiet_NaN();
+        EXPECT_EQ(569406559, Arrays::GetHashCode(doubles));
+
+        Array<Float> floats(3);
+        floats[0] = 1.5f; floats[1] = -0.0f; floats[2] = std::numeric_limits<Float>::quiet_NaN();
+        EXPECT_EQ(1333818463, Arrays::GetHashCode(floats));
+
+        Array<IInterface*> objects(3);
+        objects.Set(0, CoreUtils::Box(String("a")));
+        objects.Set(1, nullptr);
+        objects.Set(2, CoreUtils::Box((Integer)3));
+        EXPECT_EQ(123011, Arrays::GetHashCode(objects))
+                << "what is not there hashes as nothing";
+
+        // An array that holds nothing is not the same as an array that is not
+        // there: java's hash of one that holds nothing is 1.
+        Array<Integer> empty(0);
+        ASSERT_FALSE(empty.IsNull());
+        EXPECT_EQ(1, Arrays::GetHashCode(empty)) << "java's hash of an empty array is 1";
+
+        // An array that is not there has no answer in java at all (it answers
+        // NullPointerException); this tree answers 0, which is written down
+        // here so that a change of it is seen.
+        Array<Integer> absent;
+        ASSERT_TRUE(absent.IsNull());
+        EXPECT_EQ(0, Arrays::GetHashCode(absent));
+    }
+
+    // What an array is written as.
+    {
+        Array<Integer> three(3);
+        three[0] = 1; three[1] = 2; three[2] = 3;
+        String said;
+        EXPECT_EQ(NOERROR, Arrays::ToString(three, said));
+        EXPECT_STREQ("[1, 2, 3]", said.string());
+
+        Array<Integer> none(0);
+        EXPECT_EQ(NOERROR, Arrays::ToString(none, said));
+        EXPECT_STREQ("[]", said.string()) << "an array of nothing is not the same as none";
+
+        Array<Integer> absent;
+        EXPECT_EQ(NOERROR, Arrays::ToString(absent, said));
+        EXPECT_STREQ("null", said.string()) << "java writes a null array as null";
+    }
+
+    // The sort of a run, and the sort the other way round.
+    {
+        Array<Integer> five(5);
+        five[0] = 5; five[1] = 4; five[2] = 3; five[3] = 2; five[4] = 1;
+        EXPECT_EQ(NOERROR, Arrays::Sort(five, 1, 4));
+        EXPECT_EQ(5, five[0]) << "the place before the run is not touched";
+        EXPECT_EQ(2, five[1]);
+        EXPECT_EQ(3, five[2]);
+        EXPECT_EQ(4, five[3]);
+        EXPECT_EQ(1, five[4]) << "the place after the run is not touched";
+
+        EXPECT_EQ(como::E_ILLEGAL_ARGUMENT_EXCEPTION, Arrays::Sort(five, 2, 1));
+
+        Array<IInterface*> words(3);
+        words.Set(0, CoreUtils::Box(String("b")));
+        words.Set(1, CoreUtils::Box(String("a")));
+        words.Set(2, CoreUtils::Box(String("c")));
+        AutoPtr<IComparator> backwards = Collections::ReverseOrder();
+        ASSERT_TRUE(backwards != nullptr);
+        EXPECT_EQ(NOERROR, Arrays::Sort(words, 0, 3, backwards));
+        String first = CoreUtils::Unbox(como::core::ICharSequence::Probe(words[0]));
+        String second = CoreUtils::Unbox(como::core::ICharSequence::Probe(words[1]));
+        String third = CoreUtils::Unbox(como::core::ICharSequence::Probe(words[2]));
+        EXPECT_STREQ("c", first.string());
+        EXPECT_STREQ("b", second.string());
+        EXPECT_STREQ("a", third.string());
+    }
+
+    // A long array searched for a key that is not there.
+    {
+        Array<Long> sorted(3);
+        sorted[0] = 1; sorted[1] = 3; sorted[2] = 5;
+        EXPECT_EQ(-2, Arrays::BinarySearch(sorted, 2L))
+                << "java answers -(insertion point) - 1";
+    }
+
+    // A run of booleans set to one thing.
+    {
+        Array<Boolean> flags(3);
+        flags[0] = false; flags[1] = false; flags[2] = false;
+        EXPECT_EQ(NOERROR, Arrays::Fill(flags, true));
+        EXPECT_TRUE(flags[0] && flags[1] && flags[2]);
+    }
+}
