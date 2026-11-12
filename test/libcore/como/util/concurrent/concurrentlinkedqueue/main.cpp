@@ -25,6 +25,10 @@
 #include "como.util.IIterator.h"
 #include <comosp.h>
 #include <comotypes.h>
+#include <atomic>
+#include <cstdlib>
+#include <string>
+#include <como/core/Thread.h>
 #include <test/gtest.h>
 
 using namespace como;
@@ -43,6 +47,11 @@ using como::util::IIterator;
 using como::util::concurrent::CConcurrentLinkedQueue;
 using como::util::concurrent::IConcurrentLinkedQueue;
 using como::util::concurrent::IID_IConcurrentLinkedQueue;
+using como::core::Thread;
+
+
+/** Set when no more is going to be handed in, so the takers can stop. */
+static std::atomic<bool> sThePuttersAreDone(false);
 
 TEST(CConcurrentLinkedQueueTest, AddTest)
 {
@@ -1349,3 +1358,155 @@ TEST(CConcurrentLinkedQueueTest, TwoQueuesHoldingTheSameAreNotTheSameQueue)
     EXPECT_EQ(NOERROR, one->Equals(static_cast<IInterface*>(empty.Get()), equal));
     EXPECT_FALSE(equal) << "two empty queues are still two queues";
 }
+
+//---- B276, the same shape in a queue: a node that has just been linked in is
+//     visible to every other thread at once ----------------------------------
+//
+// CasNext/CasItem/CasTail/CasHead used to raise the count of what they had put
+// in AFTER the swap. Between the two, another thread can take that very node
+// out of the chain and hand it to the limbo, the count then reaches zero, and
+// the reference taken afterwards is taken on memory nobody owns
+// ("IncStrong() called on ... after last strong ref"). The count is raised
+// before the swap now.
+//
+// This case is NOT the judge of that change: the same case passes on the code
+// from before it (eight copies, sixty rounds each, 8/8 clean), because a node
+// that has just been linked in is not the one another thread retires - what is
+// retired is the one the head leaves behind, which has long been counted. It is
+// kept because handing in and taking out at once is worth covering: nothing may
+// be lost and nothing may come out twice.
+
+TEST(CConcurrentLinkedQueueTest, HandingInAndTakingOutAtOnceLosesNothing)
+{
+    const Integer PUTTERS = 6;
+    const Integer TAKERS = 2;
+    const Integer EACH = 500;
+
+    class _Putting
+        : public Thread
+    {
+    public:
+        _Putting(
+            /* [in] */ IConcurrentLinkedQueue* queue,
+            /* [in] */ Integer which,
+            /* [in] */ Integer each)
+            : mQueue(queue)
+            , mWhich(which)
+            , mEach(each)
+        {}
+
+        ECode Run() override
+        {
+            for (Integer i = 0; i < mEach; i++) {
+                Integer v = mWhich * mEach + i;
+                mQueue->Offer(CoreUtils::Box(String(std::to_string(v).c_str())));
+            }
+            return NOERROR;
+        }
+
+    private:
+        IConcurrentLinkedQueue* mQueue;
+        Integer mWhich;
+        Integer mEach;
+    };
+
+    class _Taking
+        : public Thread
+    {
+    public:
+        _Taking(
+            /* [in] */ IConcurrentLinkedQueue* queue)
+            : mQueue(queue)
+            , mTaken(0)
+            , mSum(0)
+        {}
+
+        ECode Run() override
+        {
+            Integer idle = 0;
+            for (;;) {
+                AutoPtr<IInterface> one;
+                mQueue->Poll(one);
+                if (nullptr != one.Get()) {
+                    const char* text =
+                            CoreUtils::Unbox(ICharSequence::Probe(one)).string();
+                    mSum += strtoll((nullptr == text) ? "0" : text, nullptr, 10);
+                    mTaken++;
+                    idle = 0;
+                    continue;
+                }
+                if (!sThePuttersAreDone.load()) {
+                    continue;
+                }
+                /** Nothing more is coming; a few more looks and it is over. */
+                if (++idle > 10000) {
+                    break;
+                }
+            }
+            return NOERROR;
+        }
+
+        Integer GetTaken()
+        {
+            return mTaken;
+        }
+
+        Long GetSum()
+        {
+            return mSum;
+        }
+
+    private:
+        IConcurrentLinkedQueue* mQueue;
+        Integer mTaken;
+        Long mSum;
+    };
+
+    AutoPtr<IConcurrentLinkedQueue> queue;
+    CConcurrentLinkedQueue::New(IID_IConcurrentLinkedQueue, (IInterface**)&queue);
+    ASSERT_TRUE(queue != nullptr);
+
+    sThePuttersAreDone.store(false);
+
+    AutoPtr<Thread> takers[TAKERS];
+    for (Integer t = 0; t < TAKERS; t++) {
+        AutoPtr<_Taking> one = new _Taking(queue);
+        ASSERT_EQ(NOERROR, one->Constructor());
+        ASSERT_EQ(NOERROR, one->Start());
+        takers[t] = one;
+    }
+
+    AutoPtr<Thread> putters[PUTTERS];
+    for (Integer t = 0; t < PUTTERS; t++) {
+        AutoPtr<_Putting> one = new _Putting(queue, t, EACH);
+        ASSERT_EQ(NOERROR, one->Constructor());
+        ASSERT_EQ(NOERROR, one->Start());
+        putters[t] = one;
+    }
+    for (Integer t = 0; t < PUTTERS; t++) {
+        EXPECT_EQ(NOERROR, putters[t]->Join());
+    }
+    sThePuttersAreDone.store(true);
+    for (Integer t = 0; t < TAKERS; t++) {
+        EXPECT_EQ(NOERROR, takers[t]->Join());
+    }
+
+    Integer taken = 0;
+    Long sum = 0;
+    Long wanted = 0;
+    for (Integer t = 0; t < TAKERS; t++) {
+        _Taking* one = (_Taking*)takers[t].Get();
+        taken += one->GetTaken();
+        sum += one->GetSum();
+    }
+    for (Integer i = 0; i < PUTTERS * EACH; i++) {
+        wanted += i;
+    }
+    EXPECT_EQ(PUTTERS * EACH, taken) << "a pair handed in went missing";
+    EXPECT_EQ(wanted, sum) << "what came out is not what went in";
+
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, queue->GetSize(size));
+    EXPECT_EQ(0, size);
+}
+

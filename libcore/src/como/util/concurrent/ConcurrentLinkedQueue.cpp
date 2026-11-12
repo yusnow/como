@@ -324,12 +324,28 @@ Boolean ConcurrentLinkedQueue::CasItem(
     /* [in] */ IInterface* cmp,
     /* [in] */ IInterface* val)
 {
-    Boolean success = COMPARE_AND_SWAP_OBJECT(node, mItem, cmp, val);
-    if (success) {
+    /**
+     * The reference the slot is going to own is taken BEFORE the swap. The
+     * other order lets another thread read the new value out of the slot and
+     * let go of it while its count still does not have the slot's own, so the
+     * last of those drops reaches zero with the slot still pointing at it -
+     * the same shape B276 had in ConcurrentHashMap, see CasTabAt there.
+     */
+    Boolean changes = (cmp != val);
+    if (changes) {
         REFCOUNT_ADD(val);
+    }
+    Boolean success = COMPARE_AND_SWAP_OBJECT(node, mItem, cmp, val);
+    if (!success) {
+        if (changes) {
+            REFCOUNT_RELEASE(val);
+        }
+        return false;
+    }
+    if (changes) {
         HandOver(cmp);
     }
-    return success;
+    return true;
 }
 
 void ConcurrentLinkedQueue::LazySetNext(
@@ -351,12 +367,22 @@ Boolean ConcurrentLinkedQueue::CasNext(
     /* [in] */ Node* cmp,
     /* [in] */ Node* val)
 {
-    Boolean success = COMPARE_AND_SWAP_OBJECT(node, mNext, cmp, val);
-    if (success) {
+    /** The same order, and for the same reason, as in CasItem. */
+    Boolean changes = (cmp != val);
+    if (changes) {
         REFCOUNT_ADD(val);
+    }
+    Boolean success = COMPARE_AND_SWAP_OBJECT(node, mNext, cmp, val);
+    if (!success) {
+        if (changes) {
+            REFCOUNT_RELEASE(val);
+        }
+        return false;
+    }
+    if (changes) {
         HandOver(cmp);
     }
-    return success;
+    return true;
 }
 
 ECode ConcurrentLinkedQueue::Constructor()
@@ -926,24 +952,44 @@ Boolean ConcurrentLinkedQueue::CasTail(
     /* [in] */ Node* cmp,
     /* [in] */ Node* val)
 {
-    Boolean success = COMPARE_AND_SWAP_OBJECT(this, mTail, cmp, val);
-    if (success) {
+    /** The same order, and for the same reason, as in CasItem. */
+    Boolean changes = (cmp != val);
+    if (changes) {
         REFCOUNT_ADD(val);
+    }
+    Boolean success = COMPARE_AND_SWAP_OBJECT(this, mTail, cmp, val);
+    if (!success) {
+        if (changes) {
+            REFCOUNT_RELEASE(val);
+        }
+        return false;
+    }
+    if (changes) {
         HandOver(cmp);
     }
-    return success;
+    return true;
 }
 
 Boolean ConcurrentLinkedQueue::CasHead(
     /* [in] */ Node* cmp,
     /* [in] */ Node* val)
 {
-    Boolean success = COMPARE_AND_SWAP_OBJECT(this, mHead, cmp, val);
-    if (success) {
+    /** The same order, and for the same reason, as in CasItem. */
+    Boolean changes = (cmp != val);
+    if (changes) {
         REFCOUNT_ADD(val);
+    }
+    Boolean success = COMPARE_AND_SWAP_OBJECT(this, mHead, cmp, val);
+    if (!success) {
+        if (changes) {
+            REFCOUNT_RELEASE(val);
+        }
+        return false;
+    }
+    if (changes) {
         HandOver(cmp);
     }
-    return success;
+    return true;
 }
 
 ECode ConcurrentLinkedQueue::Clear()

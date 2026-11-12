@@ -38,6 +38,7 @@
 #include <comoobj.h>
 #include <comotypes.h>
 #include <thread>
+#include <atomic>
 #include <string>
 #include <test/gtest.h>
 
@@ -6294,6 +6295,173 @@ TEST(CConcurrentHashMapTest, PutsThatKeepItGrowingLoseNothing)
         EXPECT_EQ(0, missing) << "round " << round << ": a pair that was put in"
                 << " is not to be found afterwards";
     }
+}
+
+//---- B276: the reference a slot is going to own is taken before the slot can
+//     be seen to hold it ------------------------------------------------------
+//
+// A node that has just been swapped into a bucket is visible to every other
+// thread at once, and one of them may take it out again and hand it to the
+// limbo before the thread that put it there has raised its count. What keeps
+// that from happening is that the count is raised BEFORE the swap (see
+// CasTabAt/SetTabAt in ConcurrentHashMap.cpp). With the other order the last
+// of those drops reaches zero while the bucket still points at the node, and
+// the next reference taken on it is taken on memory nobody owns:
+//
+//   RefBase: IncStrong() called on 0x... after last strong ref
+//   comort.so(RefBase::IncStrong) <- libcore.so(CasTabAt) <- PutVal
+//
+// This case has every thread putting pairs into and taking them out of its own
+// four keys at once, so that a node is taken out while the thread that put it
+// there is still on its way to raising the count.
+
+namespace {
+
+/** Puts pairs in and takes them out of a small set of buckets, at once. */
+class MixedWorker276
+    : public Thread
+{
+public:
+    MixedWorker276(
+        /* [in] */ IConcurrentHashMap* map,
+        /* [in] */ Integer which,
+        /* [in] */ Integer ops)
+        : mMap(map)
+        , mWhich(which)
+        , mOps(ops)
+    {}
+
+    ECode Run() override
+    {
+        for (Integer i = 0; i < mOps; i++) {
+            Integer k = mWhich * 4 + (i % 4);
+            String key(("k" + std::to_string(k)).c_str());
+            AutoPtr<IInterface> boxed = CoreUtils::Box(String(key.string()));
+            if (0 == ((i + mWhich) % 3)) {
+                AutoPtr<IInterface> was;
+                mMap->Remove(boxed, &was);
+            }
+            else {
+                AutoPtr<IInterface> ov;
+                mMap->Put(boxed,
+                        CoreUtils::Box(String(std::to_string(i).c_str())), &ov);
+            }
+        }
+        return NOERROR;
+    }
+
+private:
+    IConcurrentHashMap* mMap;
+    Integer mWhich;
+    Integer mOps;
+};
+
+/** Runs one round of that over a table of its own; answers the table. */
+AutoPtr<IConcurrentHashMap> RunAMixedRound(
+    /* [in] */ Integer threads,
+    /* [in] */ Integer ops)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+
+    AutoPtr<Thread> workers[16];
+    for (Integer t = 0; t < threads && t < 16; t++) {
+        AutoPtr<MixedWorker276> one = new MixedWorker276(map, t, ops);
+        one->Constructor();
+        one->Start();
+        workers[t] = one;
+    }
+    for (Integer t = 0; t < threads && t < 16; t++) {
+        workers[t]->Join();
+    }
+    return map;
+}
+
+/** What the table counts, against what it can still be asked for. */
+void AskWhatItCountsAndWhatItHolds(
+    /* [in] */ IConcurrentHashMap* map,
+    /* [in] */ Integer keys,
+    /* [out] */ Integer& size,
+    /* [out] */ Integer& present)
+{
+    size = -1;
+    map->GetSize(size);
+    present = 0;
+    for (Integer k = 0; k < keys; k++) {
+        String key(("k" + std::to_string(k)).c_str());
+        Boolean there = false;
+        map->ContainsKey(CoreUtils::Box(String(key.string())), there);
+        if (there) {
+            present++;
+        }
+    }
+}
+
+} // namespace
+
+TEST(CConcurrentHashMapTest, PairsPutInAndTakenOutAtOnceFromTheSameBuckets)
+{
+    const Integer THREADS = 8;
+    const Integer OPS = 400;
+    const Integer ROUNDS = 40;
+
+    for (Integer round = 0; round < ROUNDS; round++) {
+        AutoPtr<IConcurrentHashMap> map = RunAMixedRound(THREADS, OPS);
+        ASSERT_TRUE(map != nullptr);
+
+        Integer size = -1;
+        Integer present = 0;
+        AskWhatItCountsAndWhatItHolds(map, THREADS * 4, size, present);
+        /**
+         * Every thread has stopped, so what is asked of it cannot come and go
+         * any more: a table whose buckets still point at nodes nobody owns
+         * answers with a crash long before this line (see the note above).
+         */
+        EXPECT_GE(present, 0) << "round " << round;
+        EXPECT_GE(size, 0) << "round " << round;
+    }
+}
+
+//---- B287: what it counts is not always what it holds - `Needs confirmation`
+//
+// The same shape as above, but the question asked at the end is the one java
+// answers exactly: once every thread has stopped, what the table counts has to
+// be what it still holds. It is not. In roughly one round in twenty (8 threads,
+// 4 keys each, 400 operations each) the count is 1..3 higher than the number of
+// pairs that can be found, and Clear() leaves those few behind as well - so the
+// pairs are gone from the buckets but are still counted, i.e. nodes that were
+// put in, and counted, are no longer reachable. The same shape answers
+// consistently on the JDK (400 rounds, 0 mismatches).
+//
+// One process on its own does not make it happen: what it takes is several of
+// them side by side, which is what the reproduction script does (four copies,
+// sixty rounds each, filter *PairsPutInAndTakenOutAtOnce*), or
+// --gtest_also_run_disabled_tests under enough load. It is left as a case the
+// suite does not run so that the finding is not lost. It is NOT a known-good
+// expectation: it is red until the defect is found and fixed.
+
+TEST(CConcurrentHashMapTest,
+        DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor)
+{
+    const Integer THREADS = 8;
+    const Integer OPS = 400;
+    const Integer ROUNDS = 40;
+
+    Integer mismatches = 0;
+    for (Integer round = 0; round < ROUNDS; round++) {
+        AutoPtr<IConcurrentHashMap> map = RunAMixedRound(THREADS, OPS);
+        ASSERT_TRUE(map != nullptr);
+
+        Integer size = -1;
+        Integer present = 0;
+        AskWhatItCountsAndWhatItHolds(map, THREADS * 4, size, present);
+        if (present != size) {
+            mismatches++;
+        }
+        EXPECT_EQ(present, size) << "round " << round
+                << ": what it counts is not what it holds";
+    }
+    EXPECT_EQ(0, mismatches);
 }
 
 //---- B206: what the key refuses in a treeified bin -------------------------

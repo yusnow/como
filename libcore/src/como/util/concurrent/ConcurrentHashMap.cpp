@@ -1363,12 +1363,32 @@ Boolean ConcurrentHashMap::CasTabAt(
     /* [in] */ Node* c,
     /* [in] */ Node* v)
 {
-    Boolean success = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], c, v);
-    if (success && (c != v)) {
+    /**
+     * The reference the slot is going to own is taken BEFORE the slot is made
+     * to point at it. The other order was what B276 was: the moment the swap
+     * lands, every other thread can read that slot, take the node it finds
+     * there and let go of it - and the count of the very node that was just
+     * put in still did not have the slot's own, so the last of those drops
+     * reached zero while the slot was still pointing at it. java has this one
+     * for free: the slot is a reference and the collector counts it from the
+     * instant it is stored.
+     */
+    Boolean changes = (c != v);
+    if (changes) {
         REFCOUNT_ADD(v);
+    }
+    Boolean success = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], c, v);
+    if (!success) {
+        if (changes) {
+            /** Nothing went in, so the count taken above is given back. */
+            REFCOUNT_RELEASE(v);
+        }
+        return false;
+    }
+    if (changes) {
         HandOverToTheLimbo(c);
     }
-    return success;
+    return true;
 }
 
 void ConcurrentHashMap::SetTabAt(
@@ -1376,18 +1396,24 @@ void ConcurrentHashMap::SetTabAt(
     /* [in] */ Integer i,
     /* [in] */ Node* v)
 {
-    Node* former;
-    while (true) {
-        former = ReadTheSlot(&tab[i]);
-        Boolean swapped = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], former, v);
-        if (swapped) {
-            break;
+    for (;;) {
+        Node* former = ReadTheSlot(&tab[i]);
+        if (former == v) {
+            /* The slot already says this; a store of the same word changes nothing. */
+            return;
         }
-    }
-
-    if (former != v) {
+        /**
+         * The same order, and for the same reason, as in CasTabAt: the slot's
+         * own reference is taken before the slot can be seen to hold it.
+         */
         REFCOUNT_ADD(v);
+        Boolean swapped = COMPARE_AND_SWAP_OBJECT_INADDR(&tab[i], former, v);
+        if (!swapped) {
+            REFCOUNT_RELEASE(v);
+            continue;
+        }
         HandOverToTheLimbo(former);
+        return;
     }
 }
 
