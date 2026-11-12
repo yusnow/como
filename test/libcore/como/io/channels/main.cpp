@@ -42,6 +42,7 @@
 #include <string>
 
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
+using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::ByteBufferFactory;
 using como::io::Channels;
@@ -320,6 +321,66 @@ TEST(ChannelsTest, WhatIsNotThereIsRefused)
     EXPECT_EQ(NOERROR, Channels::NewReader(source.Get(), decoder.Get(), 0, reader));
     EXPECT_TRUE(reader != nullptr);
     EXPECT_EQ(NOERROR, reader->Close());
+}
+
+/**
+ * A window that is not over the array, asked for in numbers wide enough that
+ * their sum does not fit in a signed Integer. The place and the number are
+ * added together before the sum is compared with the length of the array, so
+ * the sum of the two widest there are comes out negative and answers that the
+ * window is inside the array: what is read into a place that is not in the
+ * array is read and then lost, and answered as read. java refuses the window
+ * whatever the sum would have been, and the contract of IInputStream and
+ * IOutputStream says the same. An array that is not there is refused as well.
+ */
+TEST(ChannelsTest, AWindowThatIsNotOverTheArrayIsRefused)
+{
+    AutoPtr<IPipe> pipe = APipe();
+    ASSERT_TRUE(pipe != nullptr);
+    AutoPtr<IReadableByteChannel> source;
+    AutoPtr<IWritableByteChannel> sink;
+    ASSERT_EQ(NOERROR, pipe->GetSource(source));
+    ASSERT_EQ(NOERROR, pipe->GetSink(sink));
+
+    AutoPtr<IOutputStream> out;
+    ASSERT_EQ(NOERROR, Channels::NewOutputStream(sink.Get(), out));
+    ASSERT_TRUE(out != nullptr);
+    AutoPtr<IInputStream> in;
+    ASSERT_EQ(NOERROR, Channels::NewInputStream(source.Get(), in));
+    ASSERT_TRUE(in != nullptr);
+
+    Array<Byte> text(4);
+    for (Integer i = 0; i < 4; i++) {
+        text[i] = (Byte)('a' + i);
+    }
+
+    // The sum of 0x7FFFFFFE and 3 does not fit in an Integer.
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, out->Write(text, 0x7FFFFFFE, 3));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, out->Write(text, 1, 0x7FFFFFFF));
+
+    // There is something in the pipe, so the read below takes it and has a
+    // place to put it - a place that is not in the array.
+    ASSERT_EQ(NOERROR, out->Write(text, 0, 4));
+
+    Array<Byte> got(8);
+    for (Integer i = 0; i < 8; i++) {
+        got[i] = (Byte)0xEE;
+    }
+    Integer n = -1;
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, in->Read(got, 0x7FFFFFFE, 3, n));
+    EXPECT_EQ(E_INDEX_OUT_OF_BOUNDS_EXCEPTION, in->Read(got, 1, 0x7FFFFFFF, n));
+    for (Integer i = 0; i < 8; i++) {
+        EXPECT_EQ((Byte)0xEE, got[i]) << "the array was written into at " << (long long)i;
+    }
+
+    // An array that is not there is refused rather than taken as an array of
+    // no bytes: java answers a null array with a NullPointerException.
+    Array<Byte> absent;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, out->Write(absent, 0, 0));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, in->Read(absent, 0, 0, n));
+
+    ASSERT_EQ(NOERROR, in->Close());
+    ASSERT_EQ(NOERROR, out->Close());
 }
 
 int main(int argc, char** argv)

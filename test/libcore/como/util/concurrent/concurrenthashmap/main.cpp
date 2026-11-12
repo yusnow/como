@@ -268,6 +268,37 @@ TEST(CConcurrentHashMapTest, ReplaceOldNewValueTest)
     EXPECT_STREQ("Hi", CoreUtils::Unbox(ICharSequence::Probe(v)).string());
 }
 
+/**
+ * The answer of the three argument Replace is optional in the cdl: a caller
+ * that only wants the pair put in place asks for no answer at all. Nothing
+ * may be written through a place that was not asked for, and the pair still
+ * has to be replaced - java's replace always answers, so a caller here that
+ * does not want the answer must not lose the work.
+ */
+TEST(CConcurrentHashMapTest, AReplaceThatIsNotAskedToAnswerIsNotWrittenThrough)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    CConcurrentHashMap::New(IID_IConcurrentHashMap, (IInterface**)&map);
+
+    AutoPtr<IInterface> key = CoreUtils::Box(String("k"));
+    AutoPtr<IInterface> oldValue = CoreUtils::Box(String("old"));
+    AutoPtr<IInterface> newValue = CoreUtils::Box(String("new"));
+    map->Put(key, oldValue);
+
+    // No place is given for the answer.
+    ASSERT_EQ(NOERROR, map->Replace(key, oldValue, newValue));
+
+    AutoPtr<IInterface> got;
+    ASSERT_EQ(NOERROR, map->Get(key, got));
+    ASSERT_TRUE(got != nullptr);
+    EXPECT_STREQ("new", CoreUtils::Unbox(ICharSequence::Probe(got)).string());
+
+    // The same when the key is not there, when there is nothing to compare
+    // with, and when the pair no longer stands.
+    ASSERT_EQ(NOERROR, map->Replace(CoreUtils::Box(String("absent")), oldValue, newValue));
+    ASSERT_EQ(NOERROR, map->Replace(key, CoreUtils::Box(String("gone")), newValue));
+}
+
 TEST(CConcurrentHashMapTest, PutIfAbsentTest)
 {
     AutoPtr<IConcurrentHashMap> map;

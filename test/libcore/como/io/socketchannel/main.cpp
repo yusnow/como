@@ -1154,6 +1154,26 @@ TEST(SocketChannelTest, WhatCannotBeScatteredOrGatheredIsRefused)
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, 1, 1, n));
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, 0, -1, n));
 
+    /**
+     * A run asked for in the widest numbers there are. The place and the
+     * number are added together before the sum is compared with the length of
+     * the array, and the sum of two numbers this wide does not fit in a signed
+     * one: what comes out of adding them is a negative number, which answers
+     * that the run is inside the array. java refuses the run whatever the sum
+     * would have been.
+     */
+    const Integer WIDEST = 0x7FFFFFFF;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Read(good, 1, WIDEST, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, 1, WIDEST, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Read(good, WIDEST, WIDEST, n));
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, channel->Write(good, WIDEST, WIDEST, n));
+
+    // An array that is not there is refused before anything is read, the way
+    // java answers a null array of buffers.
+    Array<IByteBuffer*> absent;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Read(absent, 0, 0, n));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, channel->Write(absent, 0, 0, n));
+
     // And a closed channel takes neither.
     ASSERT_EQ(NOERROR, channel->Close());
     EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, channel->Read(good, 0, 1, n));
