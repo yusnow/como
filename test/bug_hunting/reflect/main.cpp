@@ -31,6 +31,7 @@
 #include <comoreflapi.h>
 #include <comoobjapi.h>
 #include <comorpc.h>
+#include <cstdlib>
 #include <gtest/gtest.h>
 #include <dirent.h>
 #include <limits.h>
@@ -1937,6 +1938,42 @@ static ECode LoadAndAsk(
     return NOERROR;
 }
 
+/**
+ * Makes every array type of the component name itself as its element type.
+ *
+ * The number an array carries is which type its elements are, and the number
+ * of every array here is one of this component's types - what the serializer
+ * asks before anything else. What it does not ask is whether the chain of
+ * element types ends: an array of itself is a chain of one, and a chain of one
+ * that comes back to itself is never walked to its end.
+ */
+static Integer SetEveryArrayTypeIndexToItsOwn(
+    /* [in, out] */ Array<Byte>& bytes)
+{
+    Byte* block = bytes.GetPayload();
+    como::MetaComponent* mc = reinterpret_cast<como::MetaComponent*>(block);
+    como::MetaType** types = reinterpret_cast<como::MetaType**>(
+                                            InTheBlock(block, mc->mTypes));
+    if (nullptr == types) {
+        return 0;
+    }
+
+    Integer changed = 0;
+    for (Integer i = 0;  i < mc->mTypeNumber;  i++) {
+        como::MetaType* mt = reinterpret_cast<como::MetaType*>(
+                                            InTheBlock(block, types[i]));
+        if (nullptr == mt) {
+            continue;
+        }
+        if ((TypeKind::Array != mt->mKind) || (0 == mt->mIndex)) {
+            continue;
+        }
+        mt->mIndex = i;
+        changed++;
+    }
+    return changed;
+}
+
 static Integer SetEveryTypeIndex(
     /* [in, out] */ Array<Byte>& bytes,
     /* [in] */ Integer value)
@@ -2115,6 +2152,28 @@ TEST(MetaFromBytes, ATypeThatNamesATypeThereIsNot)
     ASSERT_FALSE(bytes.IsEmpty());
 
     ASSERT_GT(SetEveryTypeIndex(bytes, 0x7FFFFFFF), 0);
+
+    Long asked = 0;
+    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
+}
+
+TEST(MetaFromBytes, AnArrayTypeWhoseElementTypeIsItself)
+{
+    Array<Byte> bytes = TheMetadataOfLibcore();
+    ASSERT_FALSE(bytes.IsEmpty());
+
+    /**
+     * Every array is made of itself: the number it carries is one of the
+     * types of this component - so every check about which type a number
+     * names is answered - and the chain of element types still has no end.
+     *
+     * Two things walk it: the name of the type, which is worked out by working
+     * out the name of its element type, and the element type itself, which is
+     * an object made of that same object. Either one is a walk with no end,
+     * which is a stack that runs out; asking it while the metadata is being
+     * taken in is asking it before anything walks.
+     */
+    ASSERT_GT(SetEveryArrayTypeIndexToItsOwn(bytes), 0);
 
     Long asked = 0;
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, LoadAndAsk(bytes, asked));
@@ -2523,7 +2582,14 @@ TEST(MetaFromBytes, NumbersChangedAtRandomAreEitherRefusedOrAnswered)
 
     std::vector<IndexSlot> slots;
 
+    // The seed is fixed so that the suite asks the same questions every time;
+    // METAFUZZ_SEED lets a hunt ask others without changing what the suite
+    // does.
     unsigned long long seed = 0x2545F4914F6CDD1DULL;
+    const char* seedAsked = getenv("METAFUZZ_SEED");
+    if (nullptr != seedAsked) {
+        seed = strtoull(seedAsked, nullptr, 0);
+    }
     const unsigned long long step = 6364136223846793005ULL;
     Long loaded = 0;
     Long refused = 0;
