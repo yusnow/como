@@ -5394,3 +5394,335 @@ TEST(CollectionsTest, WhatARefusingElementComesOutOfReplaceAllAndIndexOfSubList)
             << "the element refuses and the lookup says so";
     EXPECT_EQ(-7, index) << "and no place was handed out either";
 }
+
+//-------------------------------------------------------------------------
+// What java answers for the small ones: rotations, looking a place up, and
+// the collections that are made of one thing or of nothing. Every expectation
+// below was read off java 17 on this machine (see the batch notes).
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, WhatJavaAnswersOfTheSmallOnes)
+{
+    // rotate: a distance wider than the list goes round it, a negative one
+    // goes the other way, and the widest of each is folded the same way.
+    struct { Integer distance;  const char* expected; } ROTATIONS[] = {
+        { 0,          "1,2,3,4" },
+        { 1,          "4,1,2,3" },
+        { 3,          "2,3,4,1" },
+        { 4,          "1,2,3,4" },
+        { 5,          "4,1,2,3" },
+        { -1,         "2,3,4,1" },
+        { -5,         "2,3,4,1" },
+        { IInteger::MIN_VALUE, "1,2,3,4" },
+        { IInteger::MAX_VALUE, "2,3,4,1" },
+    };
+    for (size_t i = 0;  i < sizeof(ROTATIONS) / sizeof(ROTATIONS[0]);  i++) {
+        AutoPtr<IList> list = NumberedList({ 1, 2, 3, 4 });
+        EXPECT_EQ(NOERROR, Collections::Rotate(list, ROTATIONS[i].distance))
+                << "distance " << (long long)ROTATIONS[i].distance;
+        std::vector<Integer> got = NumbersIn(list);
+        String said = String("");
+        for (size_t k = 0;  k < got.size();  k++) {
+            said = said + (k ? String(",") : String(""))
+                        + String::Format("%d", got[k]);
+        }
+        EXPECT_STREQ(ROTATIONS[i].expected, said.string())
+                << "distance " << (long long)ROTATIONS[i].distance;
+    }
+
+    // binarySearch answers -(insertion point) - 1 where the key is not there.
+    struct { Integer key;  Integer expected; } SEARCHES[] = {
+        { 0, -1 }, { 1, 0 }, { 2, -2 }, { 3, 1 }, { 5, 2 }, { 9, -4 },
+    };
+    for (size_t i = 0;  i < sizeof(SEARCHES) / sizeof(SEARCHES[0]);  i++) {
+        AutoPtr<IList> sorted = NumberedList({ 1, 3, 5 });
+        Integer where = -99;
+        EXPECT_EQ(NOERROR, Collections::BinarySearch(
+                sorted, CoreUtils::Box(SEARCHES[i].key), nullptr, where));
+        EXPECT_EQ(SEARCHES[i].expected, where) << "key " << (long long)SEARCHES[i].key;
+    }
+
+    // A window of a list, and the sub list that is not one.
+    {
+        AutoPtr<IList> source = NewList();
+        source->Add(BoxStr(String("a")));
+        source->Add(BoxStr(String("b")));
+        source->Add(BoxStr(String("c")));
+        source->Add(BoxStr(String("a")));
+        source->Add(BoxStr(String("b")));
+
+        AutoPtr<IList> target = NewList();
+        target->Add(BoxStr(String("a")));
+        target->Add(BoxStr(String("b")));
+
+        Integer where = -99;
+        EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, target, where));
+        EXPECT_EQ(0, where);
+        EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, target, where));
+        EXPECT_EQ(3, where) << "java answers the last place it stands at";
+
+        // A target of nothing stands at the beginning, and the last place it
+        // stands at is the end of the source - not one before it.
+        AutoPtr<IList> nothing = NewList();
+        EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, nothing, where));
+        EXPECT_EQ(0, where);
+        EXPECT_EQ(NOERROR, Collections::LastIndexOfSubList(source, nothing, where));
+        EXPECT_EQ(5, where) << "java answers the size of the source";
+
+        // A target that does not fit at all is nowhere.
+        AutoPtr<IList> tooLong = NewList();
+        tooLong->Add(BoxStr(String("a")));
+        tooLong->Add(BoxStr(String("b")));
+        tooLong->Add(BoxStr(String("c")));
+        tooLong->Add(BoxStr(String("d")));
+        EXPECT_EQ(NOERROR, Collections::IndexOfSubList(source, tooLong, where));
+        EXPECT_EQ(-1, where);
+    }
+
+    // What is counted, what is shared, and what is put in.
+    {
+        AutoPtr<IList> withNothing = NumberedList({ 1 });
+        withNothing->Add(nullptr);
+        withNothing->Add(nullptr);
+        Integer count = -1;
+        EXPECT_EQ(NOERROR, Collections::Frequency(ICollection::Probe(withNothing.Get()), nullptr, count));
+        EXPECT_EQ(2, count) << "nothing is counted as equal to itself";
+
+        Boolean answer = true;
+        AutoPtr<IList> one = NumberedList({ 1 });
+        AutoPtr<IList> nothing = NewList();
+        EXPECT_EQ(NOERROR, Collections::Disjoint(ICollection::Probe(one.Get()), ICollection::Probe(nothing.Get()), answer));
+        EXPECT_TRUE(answer) << "an empty collection shares nothing with anything";
+
+        AutoPtr<IList> same = NumberedList({ 1 });
+        EXPECT_EQ(NOERROR, Collections::Disjoint(ICollection::Probe(one.Get()), ICollection::Probe(same.Get()), answer));
+        EXPECT_FALSE(answer);
+
+        // addAll of nothing changes nothing.
+        AutoPtr<IList> into = NumberedList({ 1 });
+        Array<IInterface*> none;
+        Boolean changed = true;
+        EXPECT_EQ(NOERROR, Collections::AddAll(ICollection::Probe(into.Get()), none, &changed));
+        EXPECT_FALSE(changed);
+    }
+
+    // What is made of nothing, and of one thing.
+    {
+        AutoPtr<IInterface> least;
+        EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION,
+                  Collections::Min(ICollection::Probe(NewList().Get()), nullptr, least))
+                << "java answers NoSuchElementException";
+        EXPECT_TRUE(least == nullptr);
+
+        AutoPtr<IList> none;
+        EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, Collections::CreateNCopies(-1, nullptr, none));
+        EXPECT_EQ(NOERROR, Collections::CreateNCopies(0, nullptr, none));
+        ASSERT_TRUE(none != nullptr);
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, none->GetSize(size));
+        EXPECT_EQ(0, size);
+
+        AutoPtr<IList> one;
+        ASSERT_EQ(NOERROR, Collections::CreateSingletonList(BoxStr(String("s")), one));
+        ASSERT_TRUE(one != nullptr);
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, one->Add(BoxStr(String("t"))));
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, one->Set(0, BoxStr(String("t")), nullptr));
+        Boolean same = false;
+        AutoPtr<IList> asList = NewList();
+        asList->Add(BoxStr(String("s")));
+        EXPECT_EQ(NOERROR, one->Equals(asList.Get(), same));
+        EXPECT_TRUE(same) << "java's singletonList equals a list of the same one thing";
+    }
+
+    // A destination with no room is refused and keeps what it had.
+    {
+        AutoPtr<IList> destination = NumberedList({ 9, 9 });
+        AutoPtr<IList> source = NumberedList({ 1, 2, 3 });
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION,
+                  Collections::Copy(destination, source));
+        std::vector<Integer> kept = NumbersIn(destination);
+        ASSERT_EQ((size_t)2, kept.size());
+        EXPECT_EQ(9, kept[0]) << "nothing was written into a destination that has no room";
+        EXPECT_EQ(9, kept[1]);
+    }
+
+    // The places of a list: the same place twice is nothing, a place that is
+    // not one is refused.
+    {
+        AutoPtr<IList> list = NumberedList({ 1, 2 });
+        EXPECT_EQ(NOERROR, Collections::Swap(list, 0, 0));
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, Collections::Swap(list, -1, 0));
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, Collections::Swap(list, 0, 2));
+
+        AutoPtr<IList> empty = NewList();
+        Collections::Reverse(empty);
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, empty->GetSize(size));
+        EXPECT_EQ(0, size);
+
+        AutoPtr<IList> filled = NumberedList({ 1, 2 });
+        EXPECT_EQ(NOERROR, Collections::Fill(filled, CoreUtils::Box((Integer)7)));
+        std::vector<Integer> all = NumbersIn(filled);
+        ASSERT_EQ((size_t)2, all.size());
+        EXPECT_EQ(7, all[0]);
+        EXPECT_EQ(7, all[1]);
+    }
+}
+
+//-------------------------------------------------------------------------
+// The views and the queues made of other containers: what java answers was
+// read off java 17 on this machine, the same way as the batch above.
+//-------------------------------------------------------------------------
+
+TEST(CollectionsTest, WhatJavaAnswersOfTheViewsAndTheLastInFirstOutQueue)
+{
+    // shuffle: every place from the last down is swapped with one up to it,
+    // the random object saying which - so the same seed goes the same way.
+    {
+        AutoPtr<IList> list = NumberedList({ 1, 2, 3, 4, 5, 6 });
+        AutoPtr<IRandom> rnd;
+        ASSERT_EQ(NOERROR, CRandom::New(42, IID_IRandom, (IInterface**)&rnd));
+        ASSERT_EQ(NOERROR, Collections::Shuffle(list, rnd));
+        std::vector<Integer> got = NumbersIn(list);
+        Integer expected[] = { 2, 1, 5, 6, 4, 3 };
+        ASSERT_EQ((size_t)6, got.size());
+        for (size_t i = 0;  i < 6;  i++) {
+            EXPECT_EQ(expected[i], got[i]) << "java with seed 42 gives 2 1 5 6 4 3";
+        }
+
+        AutoPtr<IList> three = NumberedList({ 1, 2, 3 });
+        AutoPtr<IRandom> zero;
+        ASSERT_EQ(NOERROR, CRandom::New(0, IID_IRandom, (IInterface**)&zero));
+        ASSERT_EQ(NOERROR, Collections::Shuffle(three, zero));
+        std::vector<Integer> gotThree = NumbersIn(three);
+        Integer expectedThree[] = { 3, 2, 1 };
+        ASSERT_EQ((size_t)3, gotThree.size());
+        for (size_t i = 0;  i < 3;  i++) {
+            EXPECT_EQ(expectedThree[i], gotThree[i]) << "java with seed 0 gives 3 2 1";
+        }
+    }
+
+    // asLifoQueue: adding puts at the front, and taking takes from the front,
+    // which is what makes a deque of one end a stack.
+    {
+        AutoPtr<IDeque> deque;
+        ASSERT_EQ(NOERROR, CArrayDeque::New(IID_IDeque, (IInterface**)&deque));
+        AutoPtr<IQueue> lifo = Collections::CreateAsLifoQueue(deque.Get());
+        ASSERT_TRUE(lifo != nullptr);
+
+        Boolean changed = false;
+        EXPECT_EQ(NOERROR, lifo->Add(CoreUtils::Box((Integer)1), &changed));
+        EXPECT_TRUE(changed);
+        EXPECT_EQ(NOERROR, lifo->Add(CoreUtils::Box((Integer)2), &changed));
+        EXPECT_TRUE(changed);
+
+        AutoPtr<IInterface> peeked;
+        EXPECT_EQ(NOERROR, lifo->Peek(peeked));
+        Integer value = -1;
+        ASSERT_TRUE(peeked != nullptr);
+        EXPECT_EQ(NOERROR, IInteger::Probe(peeked)->GetValue(value));
+        EXPECT_EQ(2, value) << "the last one added is the one at the front";
+
+        AutoPtr<IInterface> taken;
+        EXPECT_EQ(NOERROR, lifo->Poll(taken));
+        ASSERT_TRUE(taken != nullptr);
+        EXPECT_EQ(NOERROR, IInteger::Probe(taken)->GetValue(value));
+        EXPECT_EQ(2, value);
+
+        EXPECT_EQ(NOERROR, lifo->Offer(CoreUtils::Box((Integer)3), &changed));
+        EXPECT_EQ(NOERROR, lifo->Remove(&taken));
+        ASSERT_TRUE(taken != nullptr);
+        EXPECT_EQ(NOERROR, IInteger::Probe(taken)->GetValue(value));
+        EXPECT_EQ(3, value) << "the queue hands out what was the front";
+
+        // The first one added is still there underneath, and it comes out
+        // last: that is the whole of the last in, first out.
+        AutoPtr<IInterface> nothing;
+        EXPECT_EQ(NOERROR, lifo->Poll(nothing));
+        ASSERT_TRUE(nothing != nullptr) << "the one added first is still in it";
+        EXPECT_EQ(NOERROR, IInteger::Probe(nothing)->GetValue(value));
+        EXPECT_EQ(1, value);
+
+        // Empty now: peek and poll answer nothing, remove and element refuse.
+        nothing = nullptr;
+        EXPECT_EQ(NOERROR, lifo->Poll(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(NOERROR, lifo->Peek(nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, lifo->Remove(&nothing));
+        EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, lifo->Element(nothing));
+    }
+
+    // A set made of a map's keys: the map has to be empty to start with, and
+    // what goes into the set goes into the map.
+    {
+        AutoPtr<IMap> used;
+        ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&used));
+        used->Put(BoxStr(String("k")), CoreUtils::Box((Integer)1), nullptr);
+        AutoPtr<ISet> refused = Collections::CreateSetFromMap(used.Get());
+        EXPECT_TRUE(refused == nullptr) << "java answers IllegalArgumentException";
+
+        AutoPtr<IMap> fresh;
+        ASSERT_EQ(NOERROR, CHashMap::New(IID_IMap, (IInterface**)&fresh));
+        AutoPtr<ISet> made = Collections::CreateSetFromMap(fresh.Get());
+        ASSERT_TRUE(made != nullptr);
+        Boolean added = false;
+        EXPECT_EQ(NOERROR, made->Add(BoxStr(String("x")), &added));
+        EXPECT_TRUE(added);
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, fresh->GetSize(size));
+        EXPECT_EQ(1, size) << "what went into the set went into the map as a key";
+    }
+
+    // A list that cannot be changed still answers as the list it wraps.
+    {
+        AutoPtr<IList> plain = NewList();
+        plain->Add(BoxStr(String("a")));
+        plain->Add(BoxStr(String("b")));
+        AutoPtr<IList> frozen = Collections::CreateUnmodifiableList(plain.Get());
+        ASSERT_TRUE(frozen != nullptr);
+
+        Boolean same = false;
+        EXPECT_EQ(NOERROR, frozen->Equals(plain.Get(), same));
+        EXPECT_TRUE(same) << "java's unmodifiable list equals the list it wraps";
+
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, frozen->Remove(0, nullptr));
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+                  ICollection::Probe(frozen.Get())->Clear());
+
+        AutoPtr<IIterator> it;
+        EXPECT_EQ(NOERROR, ICollection::Probe(frozen.Get())->GetIterator(it));
+        ASSERT_TRUE(it != nullptr);
+        AutoPtr<IInterface> one;
+        EXPECT_EQ(NOERROR, it->Next(one));
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove())
+                << "a walk of a list that cannot be changed cannot take out of it";
+    }
+
+    // The map of one pair, and the ones of nothing.
+    {
+        AutoPtr<IMap> one = Collections::CreateSingletonMap(
+                BoxStr(String("k")), CoreUtils::Box((Integer)1));
+        ASSERT_TRUE(one != nullptr);
+        AutoPtr<IInterface> previous;
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+                  one->Put(BoxStr(String("k")), CoreUtils::Box((Integer)2), &previous));
+
+        AutoPtr<IMap> none = Collections::GetEmptyMap();
+        Integer size = -1;
+        EXPECT_EQ(NOERROR, none->GetSize(size));
+        EXPECT_EQ(0, size);
+        AutoPtr<IInterface> nothing;
+        EXPECT_EQ(NOERROR, none->Get(BoxStr(String("x")), nothing));
+        EXPECT_TRUE(nothing == nullptr);
+        EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+                  none->Put(BoxStr(String("x")), CoreUtils::Box((Integer)1), &previous));
+
+        AutoPtr<IList> noList = Collections::GetEmptyList();
+        ASSERT_TRUE(noList != nullptr);
+        AutoPtr<IInterface> element;
+        EXPECT_EQ(como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION, noList->Get(0, element));
+        String said = Object::ToString(noList);
+        EXPECT_STREQ("[]", said.string());
+    }
+}
