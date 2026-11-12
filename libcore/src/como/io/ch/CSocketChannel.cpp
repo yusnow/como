@@ -212,15 +212,30 @@ ECode SocketChannel::Read(
     /* [out] */ Integer& bytesRead)
 {
     bytesRead = 0;
-    if (offset < 0 || length < 0 || offset + length > dsts.GetLength()) {
+    /**
+     * The window is asked of what is left rather than of a sum: a place and a
+     * number of buffers that are each within an Integer can add up to one that
+     * is not, and the sum of the two widest there are comes out negative -
+     * which answers that a run that is not in the array is inside it, and the
+     * run is then taken as one that reached the end and read nothing, so an
+     * out of range question is answered as though nothing was asked. An array
+     * of buffers that is not there is refused as well, which java does before
+     * it looks at the place at all.
+     */
+    if (dsts.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Integer total = (Integer)dsts.GetLength();
+    if ((offset < 0) || (offset > total) || (length < 0) || (length > total - offset)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
+    Integer end = offset + length;
     // One buffer after another: what comes in fills the first before the
     // second is touched, and a read that answers nothing at all ends the run
     // (java's scattering read answers the same way). The system's own gather
     // read takes only the direct buffers, and what a caller hands over need
     // not be one.
-    for (Integer i = offset; i < offset + length; i++) {
+    for (Integer i = offset; i < end; i++) {
         IByteBuffer* one = dsts[i];
         if (nullptr == one) {
             return E_NULL_POINTER_EXCEPTION;
@@ -248,10 +263,16 @@ ECode SocketChannel::Write(
     /* [out] */ Integer& bytesWritten)
 {
     bytesWritten = 0;
-    if (offset < 0 || length < 0 || offset + length > srcs.GetLength()) {
+    // Asked the same way as the scattering read above, for the same reason.
+    if (srcs.IsNull()) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
+    Integer total = (Integer)srcs.GetLength();
+    if ((offset < 0) || (offset > total) || (length < 0) || (length > total - offset)) {
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
-    for (Integer i = offset; i < offset + length; i++) {
+    Integer end = offset + length;
+    for (Integer i = offset; i < end; i++) {
         IByteBuffer* one = srcs[i];
         if (nullptr == one) {
             return E_NULL_POINTER_EXCEPTION;

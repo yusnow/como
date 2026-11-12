@@ -75,8 +75,10 @@ ECode PipedOutputStream::Write(
     if (buffer.IsNull()) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-        ((offset + size) > buffer.GetLength()) || ((offset + size) < 0)) {
+    // Asked of what is left rather than of a sum, the way the reading half of
+    // the pipe asks it: see PipedWriter::Write.
+    Integer total = (Integer)buffer.GetLength();
+    if ((offset < 0) || (offset > total) || (size < 0) || (size > total - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {

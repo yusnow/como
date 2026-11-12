@@ -32,6 +32,13 @@
 #include "como.util.concurrent.IConcurrentMap.h"
 #include "como.util.concurrent.IConcurrentHashMap.h"
 #include <comoref.h>
+/**
+ * The handle of the counter cells is kept by a std::mutex (B276), and this
+ * header is included by callers that do not pull <mutex> in themselves: a
+ * header has to bring what its own members need, or the translation unit
+ * that includes it first fails to compile.
+ */
+#include <mutex>
 
 using como::core::IInteger;
 using como::core::IThread;

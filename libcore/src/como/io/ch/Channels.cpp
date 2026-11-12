@@ -22,6 +22,7 @@
 
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
+using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::ByteBufferFactory;
 using como::io::CInputStreamReader;
@@ -95,8 +96,21 @@ public:
         /* [out] */ Integer& number) override
     {
         number = 0;
-        if (offset < 0 || size < 0 || offset + size > buffer.GetLength()) {
-            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        /**
+         * The window is asked of what is left rather than of a sum: a place
+         * and a size that are each within an Integer can add up to one that is
+         * not, and the sum of the two widest there are comes out negative -
+         * which answers that a window that is not in the array is in it, and
+         * the room it asks for is then asked of the system. A buffer that is
+         * not there is not an array of no bytes either: java answers it, and
+         * answers it before anything is read.
+         */
+        if (buffer.IsNull()) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        Integer length = (Integer)buffer.GetLength();
+        if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
+            return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
         if (0 == size) {
             return NOERROR;
@@ -228,8 +242,13 @@ public:
         /* [in] */ Integer offset,
         /* [in] */ Integer size) override
     {
-        if (offset < 0 || size < 0 || offset + size > buffer.GetLength()) {
-            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // Asked the same way as the reading half above, for the same reason.
+        if (buffer.IsNull()) {
+            return E_NULL_POINTER_EXCEPTION;
+        }
+        Integer length = (Integer)buffer.GetLength();
+        if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
+            return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
         }
         if (0 == size) {
             return NOERROR;

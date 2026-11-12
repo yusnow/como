@@ -2076,7 +2076,16 @@ ECode ConcurrentHashMap::Replace(
     }
     AutoPtr<IInterface> prevValue;
     FAIL_RETURN(ReplaceNode(key, newValue, oldValue, &prevValue));
-    *result = nullptr != prevValue;
+    /**
+     * The answer is optional in the cdl, so a caller who only wants the pair
+     * replaced asks for no place to put it: writing through that place is
+     * writing through nothing, which takes the process with it. The sibling
+     * above asks the same question before it writes, and so does every other
+     * optional answer of this table.
+     */
+    if (nullptr != result) {
+        *result = nullptr != prevValue;
+    }
     return NOERROR;
 }
 

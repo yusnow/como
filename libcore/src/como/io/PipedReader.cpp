@@ -191,8 +191,11 @@ ECode PipedReader::Read(
         // there has no way to answer.
         return E_NULL_POINTER_EXCEPTION;
     }
-    if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
-        ((offset + size) > buffer.GetLength()) || ((offset + size) < 0)) {
+    // Asked of what is left rather than of a sum: `offset + size` does not fit
+    // in an Integer for the widest of each, and a sum in which it does not fit
+    // is not a question an answer can be given to.
+    Integer total = (Integer)buffer.GetLength();
+    if ((offset < 0) || (offset > total) || (size < 0) || (size > total - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     if (size == 0) {

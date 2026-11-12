@@ -71,8 +71,11 @@ ECode PipedWriter::Write(
     if (buffer.IsNull()) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    if ((off < 0) || (off > buffer.GetLength()) || (len < 0) ||
-        ((off + len) > buffer.GetLength()) || ((off + len) < 0)) {
+    // Asked of what is left rather than of a sum: `off + len` does not fit in
+    // an Integer for the widest of each, and a sum in which it does not fit is
+    // not a question an answer can be given to.
+    Integer total = (Integer)buffer.GetLength();
+    if ((off < 0) || (off > total) || (len < 0) || (len > total - off)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
     // java.io takes the chars in one after another, so the checks of the
