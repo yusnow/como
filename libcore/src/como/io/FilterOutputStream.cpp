@@ -30,6 +30,12 @@ ECode FilterOutputStream::Write(
 ECode FilterOutputStream::Write(
     /* [in] */ const Array<Byte>& buffer)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Write(buffer, 0, buffer.GetLength());
 }
 
@@ -38,6 +44,12 @@ ECode FilterOutputStream::Write(
     /* [in] */ Integer offset,
     /* [in] */ Integer size)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if ((offset < 0) || (size < 0) || (size > buffer.GetLength() - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }

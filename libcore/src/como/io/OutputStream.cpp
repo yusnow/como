@@ -27,6 +27,12 @@ COMO_INTERFACE_IMPL_4(OutputStream, SyncObject, IOutputStream, IFlushable, IClos
 ECode OutputStream::Write(
     /* [in] */ const Array<Byte>& buffer)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Write(buffer, 0, buffer.GetLength());
 }
 
@@ -39,6 +45,12 @@ ECode OutputStream::Write(
        does not fit in an Integer for the widest of each, and what comes
        out is negative - which a compiler is free to suppose never
        happens, and does, so that asking about it asks about nothing. */
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if ((offset < 0) || (offset > buffer.GetLength()) || (size < 0) ||
         (size > buffer.GetLength() - offset)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

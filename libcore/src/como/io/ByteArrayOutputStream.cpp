@@ -105,6 +105,12 @@ ECode ByteArrayOutputStream::Write(
     /* [in] */ Integer offset,
     /* [in] */ Integer size)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer length = buffer.GetLength();
     if ((offset < 0) || (offset > length) || (size < 0) ||
         (size > length - offset)) {

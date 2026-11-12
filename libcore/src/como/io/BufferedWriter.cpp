@@ -110,6 +110,12 @@ ECode BufferedWriter::Write(
     /* Asked by what is left rather than by a sum: `off + len` overflows for the
        widest of each, and whether such a sum went negative is not a question
        that survives -O2. */
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if ((off < 0) || (off > buffer.GetLength()) || (len < 0) ||
         (len > buffer.GetLength() - off)) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

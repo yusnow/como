@@ -98,6 +98,13 @@ ECode OutputStreamWriter::Write(
     /* [in] */ Integer off,
     /* [in] */ Integer len)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IWriter> writer = IWriter::Probe(mSe);
     if (nullptr == writer) {
         return como::core::E_NULL_POINTER_EXCEPTION;

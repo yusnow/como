@@ -81,6 +81,13 @@ ECode ByteArrayInputStream::Read(
     /* [out] */ Array<Byte>& buffer,
     /* [out] */ Integer& number)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     // The whole array read belongs to InputStream, so the loop lives there and
     // dispatches back into the array backed Read(buffer, offset, size, number).
     return InputStream::Read(buffer, number);
@@ -94,6 +101,12 @@ ECode ByteArrayInputStream::Read(
 {
     AutoLock lock(this);
 
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer length = (Integer)buffer.GetLength();
     if ((offset < 0) || (offset > length) || (size < 0) || (size > length - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

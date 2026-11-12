@@ -169,6 +169,12 @@ ECode FileOutputStream::Write(
 ECode FileOutputStream::Write(
     /* [in] */ const Array<Byte>& buffer)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Write(buffer, 0, buffer.GetLength());
 }
 
@@ -177,6 +183,13 @@ ECode FileOutputStream::Write(
     /* [in] */ Integer offset,
     /* [in] */ Integer size)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     VOLATILE_GET(Boolean closed, mClosed);
     if (closed && size > 0) {
         Logger::E("FileOutputStream", "Stream Closed");

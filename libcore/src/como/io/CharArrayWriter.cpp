@@ -100,6 +100,12 @@ ECode CharArrayWriter::Write(
     /* [in] */ Integer count)
 {
     AutoLock lock(mLock);
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer length = (Integer)buffer.GetLength();
     if ((offset < 0) || (offset > length) || (count < 0) || (count > length - offset)) {
         return E_INDEX_OUT_OF_BOUNDS_EXCEPTION;

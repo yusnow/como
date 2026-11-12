@@ -154,6 +154,13 @@ ECode FileInputStream::Read(
     /* [in] */ Integer size,
     /* [out] */ Integer& number)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     VOLATILE_GET(Boolean closed, mClosed);
     if (closed && size > 0) {
         Logger::E("FileInputStream", "Stream Closed");

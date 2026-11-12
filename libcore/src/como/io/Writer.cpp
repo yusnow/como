@@ -73,6 +73,16 @@ ECode Writer::Write(
 ECode Writer::Write(
     /* [in] */ const Array<Char>& buffer)
 {
+    /**
+     * An array that is not there is not an array of no bytes: java asks the
+     * array for its length before it asks anything else about the window, and
+     * answers a NullPointerException when there is none. Answering that
+     * nothing was read or written leaves the caller with a silent no-op where
+     * java tells it what went wrong.
+     */
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Write(buffer, 0, buffer.GetLength());
 }
 

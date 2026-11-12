@@ -137,6 +137,13 @@ ECode BufferedInputStream::Read(
     /* [out] */ Array<Byte>& buffer,
     /* [out] */ Integer& number)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     // The whole array read belongs to InputStream, so the loop lives there and
     // dispatches back into the buffered Read(buffer, offset, size, number).
     return FilterInputStream::Read(buffer, number);
@@ -154,6 +161,12 @@ ECode BufferedInputStream::Read(
         return E_IO_EXCEPTION;
     }
 
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer length = (Integer)buffer.GetLength();
     /* Asked without asking a signed sum to overflow: `offset + size`
        does not fit in an Integer for the widest of each, and what comes

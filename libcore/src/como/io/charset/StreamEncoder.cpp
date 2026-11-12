@@ -386,6 +386,12 @@ ECode StreamEncoder::Write(
     AutoLock lock(mLock);
     FAIL_RETURN(EnsureOpen());
 
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (cbuf.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     Integer total = cbuf.GetLength();
     /* Asked by what is left rather than by a sum: `offset + length` overflows for the
        widest of each, and whether such a sum went negative is not a question

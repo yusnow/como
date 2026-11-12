@@ -32,6 +32,12 @@ ECode InputStream::Read(
     /* [out] */ Array<Byte>& buffer,
     /* [out] */ Integer& number)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Read(buffer, 0, buffer.GetLength(), number);
 }
 
@@ -41,6 +47,12 @@ ECode InputStream::Read(
     /* [in] */ Integer size,
     /* [out] */ Integer& number)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (buffer.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if (offset < 0 || size < 0 || size > buffer.GetLength() - offset) {
         return como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     } else if (size == 0) {
