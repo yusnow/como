@@ -34,6 +34,7 @@
 | ChoiceFormat 的拒绝种类（B272） | testChoiceFormat | 19→20 | 5 个「限额不是数字」→ NFE、3 个「形状错」→ IAE、7 个「不是拒绝」（改前 3 个用例红） |
 | Scanner 的行边界（B271） | testScanner | 6→7 | 空输入 ×2、无结尾换行、`"\n"` 空行、整行无换行、`\r\n`/`\r`/`\n` 三种行尾（改前该用例红） |
 | Scanner 的接受面（B267） | testScanner | 5→6 | 13 个 token 的 java 真值（hex 浮点带点才收、`1d` 拒、`.5`/`5.`/`+7`/`2147483648` 收）+ NaN 行只断言是 NaN（B268）（改前 2 行红） |
+| Collections 的小行为（B286） | testCollections | 105→107 | 40 余条断言，期望值全部取自本机 java 17：rotate 九距离、binarySearch 六插入点、两个 subList 查找（空目标）、frequency/disjoint/addAll/min/nCopies/copy/swap/reverse/fill、asLifoQueue 五步、unmodifiable/singleton/empty 的拒绝、**shuffle 与 java 同种子逐位相同** |
 | URI 的读写（巡查，无缺陷） | testBugHuntParse | 18→19 | 固定种子 3000 条（三成随机垃圾 + 七成模板拼接）；接受 1321/拒绝 1679；`ToString → 重新构造 → ToString` 必须逐字相同；扫 3000 个种子≈900 万条，零崩溃 |
 | 选择格式的模式（巡查，无缺陷） | testBugHuntParse | 19→20 | 固定种子 3000 个模式 + 每 100 轮一个 250..310 长段；扫 2000 个种子≈600 万个模式，零崩溃 |
 | 小数格式模式的小语言（巡查，无缺陷） | testBugHuntParse | 17→18 | 固定种子 3000 个随机模式（`DECIMAL_PATTERN_SEED` 可覆盖）+ 每 100 轮一个 250..310 的长段；扫 2000 个种子≈600 万个模式，零崩溃零挂起 |

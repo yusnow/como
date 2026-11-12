@@ -5164,3 +5164,26 @@ comort + 删 ZMQ 二进制）。
   （`(offset | count) < 0` 与 `arrayLength - offset < count` 都没有溢出）。
 - **回归**：这一轮的两条 fuzz（URI 900 万条、选择格式 600 万个模式）见上一节；
   本节的核对**没有改动代码**。
+
+
+**2026-11-12（第十轮：Collections 的 java 逐条对照，B286）**：
+
+- 换回「真值表」那条线。这一轮的对象是 `como/util/Collections`（45 个静态方法、此前
+  **没有 java 真值表**）。期望值全部取自本机 java 17 的两个探针（`C1.java`/`C2.java`）。
+- **找到一处（B286）**：`CreateSetFromMap(不空的映射)` 被照单收下，而 java 的
+  `SetFromMap` 构造函数第一句就是 `if (!map.isEmpty()) throw new IllegalArgumentException`
+  ——这个集合「算不算成员」就是「键在不在映射里」，已有的每一对都会变成一个集合自己
+  没放进去、也拿不出来的成员，`size()` 从一开始就不为零。改法：问 `IsEmpty`，不空就
+  交回 null（这个 API 的拒绝就是空指针），头文件写明。
+- **其余逐条相同**（40 余条断言，都进了用例守着）：rotate 九个距离（含 INT_MIN/INT_MAX
+  与「绕过去」的落点）、binarySearch 六个插入点、两个 subList 查找（**空目标答 0 与
+  size**、目标更长答 -1）、frequency(什么都没有)、disjoint(空)、addAll(空数组)、
+  min(空)、nCopies(0/-1)、copy(目的地装不下)、swap(同址/越界)、reverse(空)、fill、
+  asLifoQueue 五步（**最先放进去的最后才出来**）、unmodifiableList 的 equals 与
+  iterate-remove、singletonMap/emptyMap/emptyList 的拒绝，以及 **shuffle 与 java
+  同一个种子逐位相同**（seed 42 → 2 1 5 6 4 3）——这一条把两边的 Random 与洗牌算法
+  一起钉住了。
+- **两处是我自己的期望写错**：① LIFO 那一段忘了「最早放进去的还躺在底下」，把该答 1
+  的 `Poll` 当成了该答空；② 忘了 `createSingletonList`/`createSetFromMap` 是「交回
+  空指针表示拒绝」的签名。改对之后 107/107。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4015** 例（+2）。
