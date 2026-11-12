@@ -16,6 +16,11 @@
 
 #include "como/core/StringUtils.h"
 #include "como/util/Base64.h"
+#include "como.net.CURI.h"
+#include "como.text.CChoiceFormat.h"
+#include "como.text.IChoiceFormat.h"
+#include "como.text.IFormat.h"
+#include "como.net.IURI.h"
 #include "como.text.CDecimalFormat.h"
 #include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.CSimpleDateFormat.h"
@@ -54,6 +59,14 @@ using como::core::StringUtils;
 using como::util::Base64;
 using como::util::IBase64Decoder;
 using como::util::IBase64Encoder;
+using como::net::CURI;
+using como::text::CChoiceFormat;
+using como::text::IChoiceFormat;
+using como::text::IID_IChoiceFormat;
+using como::text::IFormat;
+using como::text::INumberFormat;
+using como::net::IID_IURI;
+using como::net::IURI;
 using como::text::CDecimalFormat;
 using como::text::CDecimalFormatSymbols;
 using como::text::CSimpleDateFormat;
@@ -1052,6 +1065,163 @@ TEST(DecimalPatternFuzz, EveryPatternIsEitherRefusedOrPrinted)
         ASSERT_TRUE(asNumberFormat != nullptr) << Text(pattern);
         String text;
         if (SUCCEEDED(asNumberFormat->Format((Double)1234.5, text))) {
+            EXPECT_FALSE(text.IsNull()) << Text(pattern);
+        }
+    }
+
+    EXPECT_GT(accepted, 0) << "no pattern was accepted at all";
+    EXPECT_GT(refused, 0) << "no pattern was refused at all";
+}
+
+/**
+ * A URI is read by a parser that walks a grammar of its own, with brackets
+ * that pair, escapes that are two hex digits, and a scheme that has to agree
+ * with what comes after it. What is handed over here is what a person types by
+ * mistake: a bracket that is never closed, a percent that is not followed by
+ * two digits, a scheme with something in it a scheme may not have.
+ *
+ * What is asked is that it is either refused or read, and that what it says
+ * about itself agrees with itself: the text it was made from is the text it
+ * answers, and reading that text back gives a URI again. A crash, a hang, or
+ * a walk past the end of the text is a bug found.
+ */
+TEST(UriFuzz, EveryTextIsEitherRefusedOrRead)
+{
+    unsigned long long seed = 0x5DEECE66DULL;
+    const char* asked = getenv("URI_SEED");
+    if (nullptr != asked) {
+        seed = strtoull(asked, nullptr, 0);
+    }
+
+    static const char* ALPHABET = "abc:/?#[]@!$&'()*+,;=%.0123456789AZ- _~";
+    const Integer alphabetLength = (Integer)strlen(ALPHABET);
+
+    Integer accepted = 0;
+    Integer refused = 0;
+    for (Integer round = 0;  round < 3000;  round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        String spec = String("");
+        if (0 == ((seed >> 33) % 10) % 3) {
+            // Text that is not a URI at all.
+            Integer length = 1 + (Integer)((seed >> 33) % 24);
+            for (Integer i = 0;  i < length;  i++) {
+                seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+                spec = spec + (Char)ALPHABET[(seed >> 33) % alphabetLength];
+            }
+        }
+        else {
+            // Pieces that are mostly URI, so that the reading side is asked
+            // about something it can answer.
+            static const char* SCHEMES[] = {
+                "", "http:", "a:", "x+y:", "1bad:", "ht tp:", "HTTP:", "a"
+            };
+            static const char* AUTHORITIES[] = {
+                "", "//host", "//host:80", "//[::1]", "//[::1", "//user@host",
+                "//", "//host:", "//%41"
+            };
+            static const char* PATHS[] = {
+                "", "/", "/a/b", "a", "/a b", "/%41%42", "/%4", "/../a", "/.", "//a"
+            };
+            static const char* TAILS[] = {
+                "", "?q=1", "?q", "?", "#f", "?q#f", "#", "?a=b&c=d"
+            };
+            Integer parts = 4;
+            const char** pieces[4] = { SCHEMES, AUTHORITIES, PATHS, TAILS };
+            Integer counts[4] = { 8, 9, 10, 8 };
+            for (Integer part = 0;  part < parts;  part++) {
+                seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+                Integer which = (Integer)((seed >> 33) % counts[part]);
+                spec = spec + String(pieces[part][which]);
+            }
+        }
+
+        AutoPtr<IURI> uri;
+        ECode ec = CURI::New(spec, IID_IURI, (IInterface**)&uri);
+        if (FAILED(ec) || (nullptr == uri)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+
+        String text;
+        ASSERT_EQ(NOERROR, uri->ToString(text)) << Text(spec);
+
+        String piece;
+        uri->GetScheme(piece);
+        uri->GetAuthority(piece);
+        uri->GetPath(piece);
+        uri->GetQuery(piece);
+        uri->GetFragment(piece);
+        Boolean absolute = false;
+        uri->IsAbsolute(absolute);
+
+        // What it says it is made of is a text it can be made of again.
+        AutoPtr<IURI> again;
+        ECode ecAgain = CURI::New(text, IID_IURI, (IInterface**)&again);
+        EXPECT_EQ(NOERROR, ecAgain) << Text(spec);
+        if (SUCCEEDED(ecAgain) && (nullptr != again)) {
+            String twice;
+            ASSERT_EQ(NOERROR, again->ToString(twice)) << Text(spec);
+            EXPECT_STREQ(Text(text).c_str(), Text(twice).c_str()) << Text(spec);
+        }
+    }
+
+    EXPECT_GT(accepted, 0) << "no text was accepted at all";
+    EXPECT_GT(refused, 0) << "no text was refused at all";
+}
+
+/**
+ * The pattern of a choice format is limits and the text of each of them, with
+ * a bar between one and the next. What is handed over here is what a person
+ * types by mistake: a limit that is not a number, two bars in a row, a limit
+ * with no text after it, a text that quotes a bar and never stops quoting.
+ *
+ * What is asked is that it is either refused or accepted and then printed and
+ * read: a pattern that is not one is meant to be refused. A crash, a hang, or
+ * a walk past the end of what the parser built is a bug found.
+ */
+TEST(ChoicePatternFuzz, EveryPatternIsEitherRefusedOrPrinted)
+{
+    unsigned long long seed = 0xBADC0FFEE0DDF00DULL;
+    const char* asked = getenv("CHOICE_PATTERN_SEED");
+    if (nullptr != asked) {
+        seed = strtoull(asked, nullptr, 0);
+    }
+
+    static const char* ALPHABET = "0123456789.|-+'_ abc#\u221E";
+    const Integer alphabetLength = (Integer)strlen(ALPHABET);
+
+    Integer accepted = 0;
+    Integer refused = 0;
+    for (Integer round = 0;  round < 3000;  round++) {
+        seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+        Integer length = 1 + (Integer)((seed >> 33) % 20);
+        if (0 == (round % 100)) {
+            length = 250 + (Integer)((seed >> 33) % 60);
+        }
+        String pattern = String("");
+        for (Integer i = 0;  i < length;  i++) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            pattern = pattern + (Char)ALPHABET[(seed >> 33) % alphabetLength];
+        }
+
+        AutoPtr<IChoiceFormat> format;
+        ECode ec = CChoiceFormat::New(
+                pattern, IID_IChoiceFormat, (IInterface**)&format);
+        if (FAILED(ec) || (nullptr == format)) {
+            refused++;
+            continue;
+        }
+        accepted++;
+
+        String printed;
+        if (SUCCEEDED(format->ToPattern(printed))) {
+            EXPECT_FALSE(printed.IsNull()) << Text(pattern);
+        }
+        AutoPtr<INumberFormat> asNumberFormat = INumberFormat::Probe(format.Get());
+        ASSERT_TRUE(asNumberFormat != nullptr) << Text(pattern);
+        String text;
+        if (SUCCEEDED(asNumberFormat->Format((Double)3.5, text))) {
             EXPECT_FALSE(text.IsNull()) << Text(pattern);
         }
     }
