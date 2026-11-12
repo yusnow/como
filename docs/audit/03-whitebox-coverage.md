@@ -34,6 +34,7 @@
 | ChoiceFormat 的拒绝种类（B272） | testChoiceFormat | 19→20 | 5 个「限额不是数字」→ NFE、3 个「形状错」→ IAE、7 个「不是拒绝」（改前 3 个用例红） |
 | Scanner 的行边界（B271） | testScanner | 6→7 | 空输入 ×2、无结尾换行、`"\n"` 空行、整行无换行、`\r\n`/`\r`/`\n` 三种行尾（改前该用例红） |
 | Scanner 的接受面（B267） | testScanner | 5→6 | 13 个 token 的 java 真值（hex 浮点带点才收、`1d` 拒、`.5`/`5.`/`+7`/`2147483648` 收）+ NaN 行只断言是 NaN（B268）（改前 2 行红） |
+| 缓冲区收到「没有数组」（B283） | testNullArray | 3→4 | IByteBuffer/ICharBuffer 各问 get/put 的整段与窗口（8 条）+ 正面对照「八个字节仍能写入并读回」；改前 8 条全红（全答 NOERROR 0），改后 4/4 |
 | 流收到「没有数组」（B282） | testNullArray（新建） | 0→3 | 12 个具体类 + 四个基类的读/写入口各问一次 null 数组，并断言被拒之后原来的字节/字符还在；改前 20 条断言全红（全答 NOERROR 0），改后 3/3 |
 | 通道与桥接流的窗口（B280） | testChannels / testSocketChannel | 4→5 / 补 6 条 | 四个入口各问「`offset+length` 溢出的窗口」与「null 数组」：改前六条全红（答 0，且越界那一次真的写进了调用方数组的另一格），改后全绿；`testPiped` 16/16 |
 | CHM 的可选出参（B279） | testConcurrentHashMap | 51→52 | 三参 `Replace(k, old, new)`（不问答案）：改前 `exit=139` 无汇总行，改后换掉了那一对且问得到新值 |

@@ -5034,3 +5034,24 @@ comort + 删 ZMQ 二进制）。
   只看 COMO 的实现会得出「null 与空数组一样」这个自洽但它们不一致的结论。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4006** 例
   （上一轮 4003，+3）。
+
+
+**2026-11-12（第三轮：缓冲区的同族扩散，B283）**：
+
+- B282 的同族往 NIO 铺开：`ByteBuffer.get(byte[] dst)` 在 java 里就是
+  `get(dst, 0, dst.length)`，而这一边每一处都是
+  `CheckBounds(offset, length, dst.GetLength())` —— 不在那里的数组拿到长度 0，
+  offset=0/length=0 于是通过，`Get(nullArray)` / `Put(nullArray)` 答 NOERROR、
+  一个元素都不动。扫出 56 处（七个抽象类 × Get/Put 两式 + Heap*Buffer 七个 +
+  DirectByteBuffer + ByteBufferAs*Buffer 七个）。
+- 改法与位置与 B282 一字不差：`IsNull()` → `E_NULL_POINTER_EXCEPTION`，摆在
+  `CheckBounds` 之前。于是「空数组 + 越界窗口」仍是 IOOBE、「开着 + 空数组」是 NPE。
+- **判据**：`testNullArray` 3 → 4 例（IByteBuffer 与 ICharBuffer 各问 get/put 的
+  整段与窗口，共 8 条；再加正面对照「被拒之后八个字节仍能整段写入并按顺序读回」）。
+  **改前对照：8 条断言全红，全答 NOERROR 0**；改后 4/4。
+- **没一并改**：`Wrap(Array, …)` 本来就问（`ByteBuffer::Wrap` 有 IsNull 判据），
+  而且「空数组包成一个空缓冲区」是 java 的行为，不是缺陷；
+  `libcore/io` 的 Os 层（`Linux::Read/Write` 等）仍然把 null 当空——那一层的
+  `bytes.GetLength()` 调用者是 IoBridge/BlockGuardOs，没有外部入口，留下一轮。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4007** 例
+  （上一轮 4006，+1）。
