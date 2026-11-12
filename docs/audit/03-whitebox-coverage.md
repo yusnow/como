@@ -34,6 +34,7 @@
 | ChoiceFormat 的拒绝种类（B272） | testChoiceFormat | 19→20 | 5 个「限额不是数字」→ NFE、3 个「形状错」→ IAE、7 个「不是拒绝」（改前 3 个用例红） |
 | Scanner 的行边界（B271） | testScanner | 6→7 | 空输入 ×2、无结尾换行、`"\n"` 空行、整行无换行、`\r\n`/`\r`/`\n` 三种行尾（改前该用例红） |
 | Scanner 的接受面（B267） | testScanner | 5→6 | 13 个 token 的 java 真值（hex 浮点带点才收、`1d` 拒、`.5`/`5.`/`+7`/`2147483648` 收）+ NaN 行只断言是 NaN（B268）（改前 2 行红） |
+| 正则表达式的编译与运行（B285） | testBugHuntParse | 16→17 | 固定种子 3000 个随机模式（`REGEX_SEED` 可覆盖）：编译→ToString→Matcher→8×Find(Group/Start/End)→ReplaceAll→Split；扫 1500 个种子≈450 万个模式；**对零宽断言加量词的族按 B285 跳过** |
 | 日期格式模式的小语言（巡查，无缺陷） | testBugHuntParse | 15→16 | 边界表 40 个模式（1/2/254/255/256/257/300/1000 个 y，含未闭合引号与后缀）+ 固定种子随机 3000 个模式（可用 DATE_PATTERN_SEED 覆盖）；扫 2000 个种子共 600 万个模式，零崩溃；两个方向都走到（accepted>0 且 refused>0） |
 | 元数据的类型链（B284） | testBugHuntReflect | 42→43 | `AnArrayTypeWhoseElementTypeIsItself`：把每个 Array 的 mIndex 改成就地自指，期望被拒；改前 SIGSEGV（栈溢出）、改后 1/1；另加 `METAFUZZ_SEED` 覆盖，900 个种子全过 |
 | 缓冲区收到「没有数组」（B283） | testNullArray | 3→4 | IByteBuffer/ICharBuffer 各问 get/put 的整段与窗口（8 条）+ 正面对照「八个字节仍能写入并读回」；改前 8 条全红（全答 NOERROR 0），改后 4/4 |

@@ -32,6 +32,7 @@ release 全套 248 二进制 / 246 passed / 0 failed / 4000 例零失败（未�
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
 | B277 | `core/NativeRuntime` 的 `StartThreadBirth`/`EndThreadBirth` | `mThreadsBeingBorn` 无锁自增/自减（TSan 首条报告）；加锁方案会让运行时启动即死 | 中 | 已修（改 `std::atomic<size_t>`；TSan 复跑该报告消失；CHM 51/51） |
 | B276 | `util/concurrent/ConcurrentHashMap.cpp` | 扩容路径在 repeat+并行下崩溃（崩点固定在 `PutsThatKeepItGrowingLoseNothing`）；putVal 里还留着 `DEBUG: putval walk` 调试打印 | **高** | **部分已修**（调试打印已删；`counterCells` 句柄已加锁，TSan 该条消失）；崩溃仍在（8 副本 2/8），TSan 指向**同类形状的 `mTable`**（`ReadTheTable` 拷贝句柄 vs 扩容替换） |
+| B285 | `util/regex/Pattern`（ICU 引擎） | 对零宽断言加量词的模式（`^*?a3b`）让 `find()` 永不返回；java 155µs 给答案；**未修**（改模式等于偏离 java） | 中 | 记档；testBugHuntParse 的正则巡查跳过这一族（否则套件被挂住） |
 | B284 | `runtime/metadata/MetadataSerializer` | 元数据里数组的元素类型绕回自己 → 不终止递归 → 栈溢出 SEGV（只查了号在范围内，没查链会不会成环） | **高** | 已修（加 TypeChainEnds，与 BaseInterfaceChainEnds 同形）；新用例改前 SEGV、改后 1/1；900 个模糊种子全过 |
 | B283 | `io/` 的 20 个 .cpp（56 个缓冲区 Get/Put） | B282 的同族：`Get(nullArray)` / `Put(nullArray)` 答 NOERROR 且一个元素不动（java 答 NPE） | 中 | 已修（56 处，位置在 CheckBounds 之前）；testNullArray 3→4，改前 8 条断言全红、改后 4/4 |
 | B282 | `io/` 的 29 个 .cpp（39 个读写入口） | 「没有数组」被当成「空数组」：`Read(nullArray, 0, 0, n)` / `Write(nullArray, 0, 0)` 答 NOERROR 0（java 答 NPE） | 中 | 已修（39 处按 java 的位置拒绝：先 EnsureOpen 再问长度）；新建 testNullArray 3 例，改前 20 条断言全红、改后 3/3 |
