@@ -168,6 +168,16 @@ ECode DecimalFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    /**
+     * There has to be somewhere to write: java answers a place that is not
+     * there with a NullPointerException, and the siblings that write text into
+     * a buffer (ChoiceFormat, MessageFormat, SimpleDateFormat) ask the same
+     * question before they append. Writing through it takes the process with
+     * it instead of answering.
+     */
+    if (nullptr == toAppendTo) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     Integer bitLen;
     if (nullptr != ILong::Probe(number) || nullptr != IInteger::Probe(number) ||
         nullptr != IShort::Probe(number) || nullptr != IByte::Probe(number) ||
@@ -196,6 +206,16 @@ ECode DecimalFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    /**
+     * There has to be somewhere to write: java answers a place that is not
+     * there with a NullPointerException, and the siblings that write text into
+     * a buffer (ChoiceFormat, MessageFormat, SimpleDateFormat) ask the same
+     * question before they append. Writing through it takes the process with
+     * it instead of answering.
+     */
+    if (nullptr == toAppendTo) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
@@ -214,6 +234,16 @@ ECode DecimalFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    /**
+     * There has to be somewhere to write: java answers a place that is not
+     * there with a NullPointerException, and the siblings that write text into
+     * a buffer (ChoiceFormat, MessageFormat, SimpleDateFormat) ask the same
+     * question before they append. Writing through it takes the process with
+     * it instead of answering.
+     */
+    if (nullptr == toAppendTo) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
@@ -232,6 +262,16 @@ ECode DecimalFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    /**
+     * There has to be somewhere to write: java answers a place that is not
+     * there with a NullPointerException, and the siblings that write text into
+     * a buffer (ChoiceFormat, MessageFormat, SimpleDateFormat) ask the same
+     * question before they append. Writing through it takes the process with
+     * it instead of answering.
+     */
+    if (nullptr == toAppendTo) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;
@@ -250,6 +290,16 @@ ECode DecimalFormat::Format(
     /* [in, out] */ IStringBuffer* toAppendTo,
     /* [in] */ IFieldPosition* pos)
 {
+    /**
+     * There has to be somewhere to write: java answers a place that is not
+     * there with a NullPointerException, and the siblings that write text into
+     * a buffer (ChoiceFormat, MessageFormat, SimpleDateFormat) ask the same
+     * question before they append. Writing through it takes the process with
+     * it instead of answering.
+     */
+    if (nullptr == toAppendTo) {
+        return E_NULL_POINTER_EXCEPTION;
+    }
     NativeDecimalFormat* ndf = reinterpret_cast<NativeDecimalFormat*>(mNativeDF);
 
     Array<Char> result;

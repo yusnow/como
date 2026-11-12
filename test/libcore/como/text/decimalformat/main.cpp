@@ -23,7 +23,15 @@
 #include "como.core.ILong.h"
 #include "como.core.IStringBuffer.h"
 #include "como.core.INumber.h"
+#include "como.math.CBigDecimal.h"
+#include "como.math.CBigInteger.h"
+#include "como.math.IBigDecimal.h"
+#include "como.math.IBigInteger.h"
 #include "como.text.CDecimalFormat.h"
+#include "como.text.CFieldPosition.h"
+#include "como.text.IFormat.h"
+#include "como.text.IFieldPosition.h"
+#include "como/core/CoreUtils.h"
 #include "como.text.CDecimalFormatSymbols.h"
 #include "como.text.CParsePosition.h"
 #include "como.text.IDecimalFormat.h"
@@ -55,6 +63,19 @@ using como::text::IParsePosition;
 using como::util::CLocale;
 using como::util::IID_ILocale;
 using como::util::ILocale;
+using como::math::CBigDecimal;
+using como::math::CBigInteger;
+using como::math::IBigDecimal;
+using como::math::IBigInteger;
+using como::math::IID_IBigDecimal;
+using como::math::IID_IBigInteger;
+using como::text::CFieldPosition;
+using como::text::IID_IFieldPosition;
+using como::text::IFieldPosition;
+using como::text::IFormat;
+using como::core::CStringBuffer;
+using como::core::IID_IStringBuffer;
+using como::core::IStringBuffer;
 
 /* The marks of a place that writes its numbers as the united states do, which
  * it is: the point, the mark that gathers the digits and the money. */
@@ -798,3 +819,57 @@ TEST(DecimalFormatTest, WhatIsReadDifferentlyFromJavaForNow)
     }
 }
 
+/**
+ * java's format(..., StringBuffer, FieldPosition) answers a NullPointerException
+ * when there is nowhere to write, on every one of the ways a number can be
+ * handed over. This one used to write through the place that was not there, so
+ * the process was gone instead of an error code coming back. The siblings that
+ * write text into a buffer - ChoiceFormat, MessageFormat, SimpleDateFormat -
+ * already ask first, and this is the same question.
+ */
+TEST(DecimalFormatTest, AFormatWithNowhereToWriteIsRefused)
+{
+    AutoPtr<IDecimalFormat> format = NewDecimalFormat(String("0.00"));
+    ASSERT_TRUE(format != nullptr);
+
+    AutoPtr<IFieldPosition> pos;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(0, IID_IFieldPosition, (IInterface**)&pos));
+
+    AutoPtr<INumberFormat> asNumber = INumberFormat::Probe(format.Get());
+    AutoPtr<IFormat> asFormat = IFormat::Probe(format.Get());
+    ASSERT_TRUE(asNumber != nullptr && asFormat != nullptr);
+
+    // The two ways of handing over a number by value.
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNumber->Format(1.5, nullptr, pos.Get()));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asNumber->Format((Long)1, nullptr, pos.Get()));
+
+    // And the way that goes through an object: these take two paths of their
+    // own inside, one for each of the two kinds of number that do not fit in
+    // the kinds above.
+    AutoPtr<IInterface> integer = como::core::CoreUtils::Box((Integer)1);
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asFormat->Format(integer.Get(), nullptr, pos.Get()));
+
+    AutoPtr<IBigDecimal> decimal;
+    ASSERT_EQ(NOERROR, CBigDecimal::New(
+            String("1.5"), IID_IBigDecimal, (IInterface**)&decimal));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asFormat->Format((IInterface*)decimal.Get(), nullptr, pos.Get()));
+
+    AutoPtr<IBigInteger> bigInteger;
+    ASSERT_EQ(NOERROR, CBigInteger::New(
+            String("123456789012345678901234567890"), IID_IBigInteger,
+            (IInterface**)&bigInteger));
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            asFormat->Format((IInterface*)bigInteger.Get(), nullptr, pos.Get()));
+
+    // Nowhere to write, but nothing else wrong: nothing was written anywhere.
+    String written;
+    AutoPtr<IStringBuffer> buffer;
+    ASSERT_EQ(NOERROR, CStringBuffer::New(IID_IStringBuffer, (IInterface**)&buffer));
+    ASSERT_EQ(NOERROR, asNumber->Format(1.5, buffer.Get(), pos.Get()));
+    ASSERT_EQ(NOERROR, buffer->ToString(written));
+    EXPECT_STREQ("1.50", written.string());
+}
