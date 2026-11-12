@@ -104,6 +104,12 @@ ECode IntegerBuffer::Get(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (dst.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
@@ -120,6 +126,12 @@ ECode IntegerBuffer::Get(
 ECode IntegerBuffer::Get(
     /* [out] */ Array<Integer>& dst)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (dst.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Get(dst, 0, dst.GetLength());
 }
 
@@ -160,6 +172,12 @@ ECode IntegerBuffer::Put(
     /* [in] */ Integer offset,
     /* [in] */ Integer length)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (src.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(CheckBounds(offset, length, src.GetLength()));
     Integer remaining;
     if (Remaining(remaining), length > remaining) {
@@ -175,6 +193,12 @@ ECode IntegerBuffer::Put(
 ECode IntegerBuffer::Put(
     /* [in] */ const Array<Integer>& src)
 {
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (src.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     return Put(src, 0, src.GetLength());
 }
 

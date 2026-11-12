@@ -41,6 +41,11 @@
 #include "como.io.CSequenceInputStream.h"
 #include "como.io.CStringReader.h"
 #include "como.io.CStringWriter.h"
+#include "como.io.IByteBuffer.h"
+#include "como.io.ICharBuffer.h"
+#include "como/io/ByteBufferFactory.h"
+#include "como/io/CharBufferFactory.h"
+#include "como.io.IBuffer.h"
 #include "como.io.IByteArrayInputStream.h"
 #include "como.io.IByteArrayOutputStream.h"
 #include "como.io.ICharArrayWriter.h"
@@ -68,18 +73,27 @@ using como::io::CPushbackReader;
 using como::io::CSequenceInputStream;
 using como::io::CStringReader;
 using como::io::CStringWriter;
+using como::io::ByteBufferFactory;
+using como::io::CharBufferFactory;
+using como::io::IByteBuffer;
+using como::io::ICharBuffer;
 using como::io::IInputStream;
 using como::io::IID_IInputStream;
 using como::io::IID_IOutputStream;
 using como::io::IID_IReader;
 using como::io::IID_IStringWriter;
 using como::io::IID_IWriter;
+using como::io::ByteBufferFactory;
+using como::io::CharBufferFactory;
+using como::io::IByteBuffer;
+using como::io::ICharBuffer;
 using como::io::IInputStream;
 using como::io::IOutputStream;
 using como::io::IReader;
 using como::io::ICharArrayWriter;
 using como::io::IID_ICharArrayWriter;
 using como::io::IStringWriter;
+using como::io::IBuffer;
 using como::io::IWriter;
 
 /** A stream that holds four bytes, one for each of the letters of "abcd". */
@@ -259,6 +273,49 @@ TEST(NullArrayTest, AByteStreamHandedNoArrayRefusesRatherThanAnsweringNothing)
         EXPECT_EQ(E_NULL_POINTER_EXCEPTION, buffering->Write(absent));
         EXPECT_EQ(E_NULL_POINTER_EXCEPTION, buffering->Write(absent, 0, 0));
     }
+}
+
+/**
+ * The same question asked of a buffer. `ByteBuffer.get(byte[] dst)` is
+ * `get(dst, 0, dst.length)` in java, and an array that is not there has no
+ * length to ask for; the window check of this tree passes for an offset of
+ * nothing and a length of nothing, so the call was answered with a silent
+ * no-op. All eight ways (get/put, whole array and window) are asked here.
+ */
+TEST(NullArrayTest, ABufferHandedNoArrayRefusesRatherThanAnsweringNothing)
+{
+    Array<Byte> noBytes;
+    Array<Char> noChars;
+
+    AutoPtr<IByteBuffer> bytes;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Allocate(8, (IByteBuffer**)&bytes));
+    ASSERT_TRUE(bytes != nullptr);
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, bytes->Get(noBytes));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, bytes->Get(noBytes, 0, 0));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, bytes->Put(noBytes));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, bytes->Put(noBytes, 0, 0));
+
+    // And the buffer is where it was: eight bytes can still be put in and
+    // asked for.
+    Array<Byte> eight(8);
+    for (Integer i = 0; i < 8; i++) {
+        eight[i] = (Byte)i;
+    }
+    ASSERT_EQ(NOERROR, bytes->Put(eight));
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(bytes.Get());
+    ASSERT_TRUE(asBuffer != nullptr);
+    ASSERT_EQ(NOERROR, asBuffer->Flip());
+    Array<Byte> back(8);
+    ASSERT_EQ(NOERROR, bytes->Get(back));
+    EXPECT_EQ((Byte)7, back[7]);
+
+    AutoPtr<ICharBuffer> chars;
+    ASSERT_EQ(NOERROR, CharBufferFactory::Allocate(4, (ICharBuffer**)&chars));
+    ASSERT_TRUE(chars != nullptr);
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, chars->Get(noChars));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, chars->Get(noChars, 0, 0));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, chars->Put(noChars));
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, chars->Put(noChars, 0, 0));
 }
 
 int main(int argc, char** argv)

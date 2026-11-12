@@ -172,6 +172,13 @@ ECode HeapByteBuffer::Get(
      * an offset that is not in the array unchecked, and the copy then writes
      * on one side or the other of what it was given.
      */
+
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (dst.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     FAIL_RETURN(CheckBounds(offset, length, dst.GetLength()));
     Integer remaining;
     Remaining(remaining);
@@ -230,6 +237,13 @@ ECode HeapByteBuffer::Put(
 {
     if (mIsReadOnly) {
         return E_READ_ONLY_BUFFER_EXCEPTION;
+    }
+
+    // An array that is not there is refused, the way java does: it asks the
+    // array for its length before anything else, and there is none to ask
+    // (see Reader::Read for the longer note).
+    if (src.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
     }
     FAIL_RETURN(CheckBounds(offset, length, src.GetLength()));
     Integer remaining;
