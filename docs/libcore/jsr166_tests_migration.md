@@ -5187,3 +5187,22 @@ comort + 删 ZMQ 二进制）。
   的 `Poll` 当成了该答空；② 忘了 `createSingletonList`/`createSetFromMap` 是「交回
   空指针表示拒绝」的签名。改对之后 107/107。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4015** 例（+2）。
+
+
+**2026-11-12（第十一轮：Arrays 的 java 逐条对照，没有找到缺陷）**：
+
+- 沿真值表那条线，这一轮换到 `como/util/Arrays`（run、复制、哈希、文本、排序）。
+  70 余条断言，期望值全部取自本机 java 17 的 `A1.java`。
+- **没有找到缺陷**，包括两处最容易写混的地方：① run 反向答 IllegalArgumentException、
+  越过数组答 ArrayIndexOutOfBoundsException（`RangeCheck` 本来就分开）；②
+  `copyOfRange` 的**末尾允许越过数组**（补 0）而**起点不允许**（`ACopiedRange` 对得上）。
+  八种 `GetHashCode` 的定值也逐条相同（boolean 的 1231/1237、long 的高位折叠、
+  空数组答 1）。
+- 记一处**与 java 有意不同**：`GetHashCode(没有的数组)` 在本树答 0，而 java 答
+  NullPointerException —— 这个函数返回 Integer、没有地方报错，所以只能选一个数；
+  用例里把它写下来，改动就会被看见。
+- **一个测试自己的坑（踩了一次）**：`Array<IInterface*> a(3); a[0] = CoreUtils::Box(1);`
+  —— `operator[]` 交回 `IInterface*&` 不加引用，而临时 `AutoPtr` 在语句结束时把那个
+  放掉，数组里留下没人持有的指针，`Object::ToString(list)` 当场 SIGSEGV。**往
+  `Array<带引用计数的类型>` 里放东西一律走 `Set`。**
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4016** 例（+1）。
