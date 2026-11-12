@@ -323,7 +323,7 @@ Status:
 | B274 | `libcore/src/como/text/DecimalFormat.cpp` 的 `Parse` 与它下面的 ICU `NativeDecimalFormat::Parse`（**未修，记档**） | **`DecimalFormat.parse` 有四处与 java 不同**（26 行差分里 22 行一致）：① `"1,2,3"` java 读成 **123**（分组符一律跳过、idx 5），本库**拒绝**（idx 0 / err 0）；② `""` java 答「无数字且 **err 0**」，本库 err 留在 **-1**（`DecimalFormat::Parse` 在 `index >= length` 时提前返回，没设错误位）；③ `"-"` java err **0**，本库 err **1**；④ `"1e3"` java 只读到 **1**（idx 1，只认大写 `E` 为指数），本库读成 **1000**（idx 3）。 | **中**（`②` 是错误位漏设，会让调用方以为没错；`①③④` 改变「读到哪、读到什么」，下游按 `index` 推进的解析会错位） | **部分已修**（2026-11-11）：`②` 已修——`index >= length` 时按 java 把 `errorIndex` 设成 `index`（`index < 0` 则不设，java 也是这样：`t("ab", -1) → err -1`），`""` 那一行已回到照 java 断言的表里。**`①③④` 未修**：是 ICU `DecimalFormat` 与 `java.text.DecimalFormat` 的底座差异，要在 ICU 之上补一层后处理才能对齐，动它要一起考虑 `parseBigDecimal`、`parseIntegerOnly` 与 `0%`/`''` 这些分支，故单独留在 `WhatIsReadDifferentlyFromJavaForNow` 里并写明 java 的答案。<br>
 | B275 | `libcore/src/como/net/CInetAddress.cpp` 的 `GetHashCode` | **十六字节地址只留了最后一组四字节**：java 是「每个字节左移 `8 × 后面的字节数` 再累加」，移位在 32 位上回绕，所以十六字节地址等于**四组四字节相加**；本库按字节顺序 `value = (value << 8) | byte` 折，等价于只保留最后一组。实测：`::1` 两边都是 1（看不出来），但 `1:0:0:0:2:0:0:0:3:0:0:0:4:0:0:0` java **167772160**、本库 67108864；`0102:0304:…:0f10` java **471868456**、本库 219025168。四字节地址本来就对（`127.0.0.1`→2130706433、`255.255.255.255`→-1、`128.0.0.1`→-2147483647）。 | **低-中**（`InetAddress` 作 `HashMap` 的键时，同族不同地址会撞桶；IPv4 完全不受影响） | **已修**（2026-11-11）：照 java 的式子改——每字节 `(byte & 0xff) << ((8 × 后面的字节数) & 31)` 再按 32 位累加。**踩过的坑**：第一版把字节当成**有符号**处理（以为 java 的 `byte` 是负的），结果 `255.255.255.255` 答 -16843009——而 java 答 **-1**，说明它的移位是无符号的；改回 `& 0xff` 后六行全绿。<br>**判据**：`testInetAddress` 9 → **10 例**（6 行：三个四字节 + `::1` + 两组十六字节）。**改前对照**：未修时两条十六字节行红（期望 167772160 实得 67108864、期望 471868456 实得 219025168）。<br>**回归**：release 全套见编年。<br>**附带记档（接口完整性）**：`IInetAddress` 只有 `GetAddress`/`GetFamily`/`GetHostName`（加 `Equals`/`GetHashCode`），没有 java 的 `getByName`/`getByAddress`/`isLoopback`/`isMulticast`/`isAnyLocalAddress`/`getHostAddress`/`toString` 一族；`IInetSocketAddress` 只有 `Get/SetAddress`、`Get/SetPort`、`GetHostName`。这是**有意的子集**（`net` 只做数据载体，不做名字解析），不是实现缺陷——与 Scanner 的 11 个方法同属「契约写在类里」的那一类。 |
 | B277 | `libcore/inc/como/core/NativeRuntime.h` 的 `StartThreadBirth` 与 `NativeRuntime.cpp` 的 `EndThreadBirth`（**未修，记档**） | **线程出生计数是无锁自增/自减**：`mThreadsBeingBorn` 是普通 `size_t`，`StartThreadBirth()`（起线程的那个线程加）与 `EndThreadBirth()`（新生线程减）都直接 `++`/`--`，没有任何锁。ART 里这一对是持 `runtime_shutdown_lock_` 的。TSan 在 `testConcurrentHashMap` 上给出的**第一条**报告就是它：`StartThreadBirth`（main）写、`EndThreadBirth`（T2）读，同一地址 0x…88，无同步。 | **中**（计数可能丢更新：关停时可能永远等不到 0，或提前广播） | **已修**（2026-11-11）：走的是 atomic 那条路——`mThreadsBeingBorn` 改成 `std::atomic<size_t>`（构造里的 `(0)` 不用动），两个函数体原样不动。**加锁那条路走不通，原因记档**：照 ART 加 `sRuntimeShutdownLock` 后**运行时启动即死**（只打出 boot 一行、rc=0），因为这对函数在锁建立之前就被调用。**验证**：`testConcurrentHashMap` 51/51；TSan 复跑同一用例，报告里**再没有 `StartThreadBirth`/`EndThreadBirth`**（改前它是第一条报告）。 |
-| B276 | `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`（**未修，记档**） | **扩容路径上会崩，且实现里留着调试输出**：① `testConcurrentHashMap` 在 `--gtest_repeat` + 多副本并行下会 `SIGSEGV`——8 副本 × repeat 40 里 2 个崩在第 23 / 32 轮，**崩点都是 `PutsThatKeepItGrowingLoseNothing`**（单跑 3/3、51 例全过，套件里也偶发 core dump，那一轮少算 51 例）；② 崩前的日志里满是 `DEBUG: putval walk hash=… ehash=… keySame=…`，是**留在 putVal 里的调试打印**（每个插入都刷）。 | **高**（进程崩溃；且调试打印说明这条路径曾被人工盯过、没清干净） | **部分已修**（2026-11-11）：② **已删**（`putVal` 里那句 `fprintf(stderr, "DEBUG: putval walk …")` 去掉，`testConcurrentHashMap` 单跑 51 例全过）。① **未修**。<br>**排查进展**：单用例即可复现——`--gtest_filter='*PutsThatKeepItGrowingLoseNothing*' --gtest_repeat=60`，8 副本并行 **4/8 崩**（分别在第 15 / 14 / 34 / 54 轮）；用例本身没有跨 repeat 的共享状态（每轮新建 map、线程局部 `AutoPtr`、都 `Join`），所以 B269 那种「测试共享出参」的成因已排除；崩点固定在并发 `Put` 触发的扩容路径上。<br>**没抓到的**：gdb 八副本（repeat 60）**一次没崩**——调试器把时序拖慢就复现不了；ASan 构建（`detect_odr_violation=0`）跑 20 轮 × 4 副本也没崩。<br>**已修的一半（2026-11-11）**：`counterCells` 的句柄读写加了专用 `std::mutex mCellsLock`（读侧 `ReadTheCells`、写侧 `PutTheCellsIn` 都在锁内做句柄拷贝/替换），`testConcurrentHashMap` 51/51；但压测仍 2/8 崩（第 10 / 4 轮），说明它不是唯一成因。<br>**根因线索（2026-11-11 补）**：TSan 在 `PutsThatKeepItGrowingLoseNothing` 上的**第一条**报告已是 `ConcurrentHashMap::PutTheCellsIn`（`ConcurrentHashMap.cpp:2491`，`Array<CounterCell*>::operator=`）与 `ReadTheCells`（`:2475`）之间的读写——**计数单元数组被一个线程整体替换、另一个线程同时读**，而 `como::Array` 是带引用计数的句柄：并发替换必然撕引用计数（正是崩溃与 `DecStrong too many times` 的形状）。**更强的线索**：修完 cells 之后 TSan 的第一条报告换成了 `mTable`——`ReadTheTable`（`ConcurrentHashMap.cpp:1025`）拷贝 `Array<Node*>` 句柄、另一个线程在扩容时替换它，同一处 `comoarray.h:322/854` 的拷贝构造与赋值。也就是说这是**类内统一的形状**：凡是 `VOLATILE Array<T> m…` 被并发读写的地方（table、cells），句柄的引用计数都会被撕。java 那边这些字段是 `volatile Node[]`/`volatile CounterCell[]`，**读一次字段即可**；本库把它做成了可赋值的 `Array`，于是「读」变成了「拷句柄 + 加引用」。下一步就照这条改：读路径只取一次指针、写路径用原子换句柄。<br>**下一轮要先想清楚的两件事**：① `PutTableIn`（`ConcurrentHashMap.cpp:1200`）周围已经有一套「旧表托管」（`EntrustTable` / limbo）：它保证读者手里那张旧表不会被立刻放开，但**句柄本身的拷贝与赋值**仍未同步；② 给表句柄加锁会引入「节点锁 → 表锁」的次序，跟 `mCellsBusy`、`mCellsLock` 都要排一遍，否则扩容路径上容易死锁——所以这一步要单独一轮、改完立刻跑 `testConcurrentHashMap` 的 8 副本压测与四个并发测试。<br>**读完代码后的定论（2026-11-11）**：作者用的是**延迟回收（epoch/limbo）**方案——`NodeReadGuard`（`:879`）把「读了裸指针、还没加引用」的那一小段登记进 `NodeLimbo::state`（低位的计数 + `Harvesting` 旗），`Entrust`/`Reclaim` 让回收方等到计数归零才真正放开旧表。**这套方案保护的是「旧缓冲区的寿命」，保护不了「句柄这个字本身」**：`VOLATILE_SET(slot, fresh)` 是 `Array` 的赋值（先拷新句柄、再放开旧的），而读者同时在 `Array` 的拷贝构造里读同一个句柄——TSan 报的正是 `comoarray.h:322`（拷）对 `comoarray.h:854`（赋值），两处都在**句柄字**上，不在缓冲区上。java 那边这是一次 `volatile` 引用赋值，**天然的原子字**；这里是一个两三个字段的句柄，怎么加 guard 都补不成原子。**所以正解不是加锁、也不是补 guard，而是把槽位换成一个原子裸指针**（寿命由现有的 epoch 方案兜底）——这正是这套 limbo 存在的理由；改造面在 `TabAt`/`CasTabAt`/`ReadTheTable`/`PutTableIn` 与 `Array` 的交接处，要单开一轮。<br>**好消息（2026-11-11 补）**：这个范式**文件里已经有了**——元素槽位早就改成了原子裸指针：`ReadTheSlot`/`PutTheSlot`（`:1276`/`:1285`，把槽位当 `AtomicLong` 读写）与 `ReadTheCellSlot`/`PutTheCellSlot`（`:1296`/`:1304`，后者还演示了「先 `REFCOUNT_ADD` 再 `StoreRelease`」该怎么做，注释里写着「Array 自己的 Set 就是这么做的」）。所以 `mTable` 那一刀不是新设计，而是把同一范式从「元素」推到「表」：槽位存裸指针、换的下家交 `Entrust`/limbo 兜底。文件顶部的注释（`:1265-1272`）也把这件事说清过：java 的表是「volatile 元素数组」，这里是「原子槽位」。<br>**第①步补丁（已成形，待贴）**：① 新增 `TableBuffer`（`mLength` + `Node** mSlots` + `std::atomic<int> mCount`，`New/AddRef/Release`，`mSlots` 保持「一个槽一个字」）；② `mTable` 改 `std::atomic<TableBuffer*>`（`mNextTable`/`mCounterCells` 先不动）；③ `InitTable` 改 `TableBuffer::New(n)` + `compare_exchange_strong`；④ 新增 `ReadTheTableHeld()`：`load(acquire)` → 立即 `AddRef()` → 交给 `TableInHand`（RAII 释放）；⑤ `PutTableIn` 用 `exchange`，旧缓冲交 `EntrustTable` 给 limbo。**门槛**：③ 与 ① 必须同批贴——`mTable` 换类型后全文件 10 余处访问点会一起报错，这一轮必须连贯完成。 |**判据**：`testDecimalFormat` 16 → **19 例**（`WhatJavaAnswersOfAReadThatStopsHalfWay` 22 行与 java 逐字一致——含 `1.2x`/`1234.5x` 的半截、`.5`/`5.`、`-0`、`00.5`、`NaN`、`(1.25)` 被拒、`0%` 的 `50%`→0.5 与 `0.5%`→0.005、`0.00;(0.00)` 只认括号那一路；`WhatJavaWritesOfTheNumbersThatAreNotOrdinaryOnes` 10 行 ±0.0/NaN/±∞/次正规；以及 `WhatIsReadDifferentlyFromJavaForNow` 4 行**逐条写明 java 的答案**，断言的是本树今天的答案，以免把「不是 java 的」当成「java 的」）。<br>**回归**：release 全套见编年。 |
+| B276 | `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`（**未修，记档**） | **扩容路径上会崩，且实现里留着调试输出**：① `testConcurrentHashMap` 在 `--gtest_repeat` + 多副本并行下会 `SIGSEGV`——8 副本 × repeat 40 里 2 个崩在第 23 / 32 轮，**崩点都是 `PutsThatKeepItGrowingLoseNothing`**（单跑 3/3、51 例全过，套件里也偶发 core dump，那一轮少算 51 例）；② 崩前的日志里满是 `DEBUG: putval walk hash=… ehash=… keySame=…`，是**留在 putVal 里的调试打印**（每个插入都刷）。 | **高**（进程崩溃；且调试打印说明这条路径曾被人工盯过、没清干净） | **已修**（2026-11-12，根因是「先发布、后加引用」，详见本文件末「B276 结案」）：② **已删**（`putVal` 里那句 `fprintf(stderr, "DEBUG: putval walk …")` 去掉，`testConcurrentHashMap` 单跑 51 例全过）。① **未修**。<br>**排查进展**：单用例即可复现——`--gtest_filter='*PutsThatKeepItGrowingLoseNothing*' --gtest_repeat=60`，8 副本并行 **4/8 崩**（分别在第 15 / 14 / 34 / 54 轮）；用例本身没有跨 repeat 的共享状态（每轮新建 map、线程局部 `AutoPtr`、都 `Join`），所以 B269 那种「测试共享出参」的成因已排除；崩点固定在并发 `Put` 触发的扩容路径上。<br>**没抓到的**：gdb 八副本（repeat 60）**一次没崩**——调试器把时序拖慢就复现不了；ASan 构建（`detect_odr_violation=0`）跑 20 轮 × 4 副本也没崩。<br>**已修的一半（2026-11-11）**：`counterCells` 的句柄读写加了专用 `std::mutex mCellsLock`（读侧 `ReadTheCells`、写侧 `PutTheCellsIn` 都在锁内做句柄拷贝/替换），`testConcurrentHashMap` 51/51；但压测仍 2/8 崩（第 10 / 4 轮），说明它不是唯一成因。<br>**根因线索（2026-11-11 补）**：TSan 在 `PutsThatKeepItGrowingLoseNothing` 上的**第一条**报告已是 `ConcurrentHashMap::PutTheCellsIn`（`ConcurrentHashMap.cpp:2491`，`Array<CounterCell*>::operator=`）与 `ReadTheCells`（`:2475`）之间的读写——**计数单元数组被一个线程整体替换、另一个线程同时读**，而 `como::Array` 是带引用计数的句柄：并发替换必然撕引用计数（正是崩溃与 `DecStrong too many times` 的形状）。**更强的线索**：修完 cells 之后 TSan 的第一条报告换成了 `mTable`——`ReadTheTable`（`ConcurrentHashMap.cpp:1025`）拷贝 `Array<Node*>` 句柄、另一个线程在扩容时替换它，同一处 `comoarray.h:322/854` 的拷贝构造与赋值。也就是说这是**类内统一的形状**：凡是 `VOLATILE Array<T> m…` 被并发读写的地方（table、cells），句柄的引用计数都会被撕。java 那边这些字段是 `volatile Node[]`/`volatile CounterCell[]`，**读一次字段即可**；本库把它做成了可赋值的 `Array`，于是「读」变成了「拷句柄 + 加引用」。下一步就照这条改：读路径只取一次指针、写路径用原子换句柄。<br>**下一轮要先想清楚的两件事**：① `PutTableIn`（`ConcurrentHashMap.cpp:1200`）周围已经有一套「旧表托管」（`EntrustTable` / limbo）：它保证读者手里那张旧表不会被立刻放开，但**句柄本身的拷贝与赋值**仍未同步；② 给表句柄加锁会引入「节点锁 → 表锁」的次序，跟 `mCellsBusy`、`mCellsLock` 都要排一遍，否则扩容路径上容易死锁——所以这一步要单独一轮、改完立刻跑 `testConcurrentHashMap` 的 8 副本压测与四个并发测试。<br>**读完代码后的定论（2026-11-11）**：作者用的是**延迟回收（epoch/limbo）**方案——`NodeReadGuard`（`:879`）把「读了裸指针、还没加引用」的那一小段登记进 `NodeLimbo::state`（低位的计数 + `Harvesting` 旗），`Entrust`/`Reclaim` 让回收方等到计数归零才真正放开旧表。**这套方案保护的是「旧缓冲区的寿命」，保护不了「句柄这个字本身」**：`VOLATILE_SET(slot, fresh)` 是 `Array` 的赋值（先拷新句柄、再放开旧的），而读者同时在 `Array` 的拷贝构造里读同一个句柄——TSan 报的正是 `comoarray.h:322`（拷）对 `comoarray.h:854`（赋值），两处都在**句柄字**上，不在缓冲区上。java 那边这是一次 `volatile` 引用赋值，**天然的原子字**；这里是一个两三个字段的句柄，怎么加 guard 都补不成原子。**所以正解不是加锁、也不是补 guard，而是把槽位换成一个原子裸指针**（寿命由现有的 epoch 方案兜底）——这正是这套 limbo 存在的理由；改造面在 `TabAt`/`CasTabAt`/`ReadTheTable`/`PutTableIn` 与 `Array` 的交接处，要单开一轮。<br>**好消息（2026-11-11 补）**：这个范式**文件里已经有了**——元素槽位早就改成了原子裸指针：`ReadTheSlot`/`PutTheSlot`（`:1276`/`:1285`，把槽位当 `AtomicLong` 读写）与 `ReadTheCellSlot`/`PutTheCellSlot`（`:1296`/`:1304`，后者还演示了「先 `REFCOUNT_ADD` 再 `StoreRelease`」该怎么做，注释里写着「Array 自己的 Set 就是这么做的」）。所以 `mTable` 那一刀不是新设计，而是把同一范式从「元素」推到「表」：槽位存裸指针、换的下家交 `Entrust`/limbo 兜底。文件顶部的注释（`:1265-1272`）也把这件事说清过：java 的表是「volatile 元素数组」，这里是「原子槽位」。<br>**第①步补丁（已成形，待贴）**：① 新增 `TableBuffer`（`mLength` + `Node** mSlots` + `std::atomic<int> mCount`，`New/AddRef/Release`，`mSlots` 保持「一个槽一个字」）；② `mTable` 改 `std::atomic<TableBuffer*>`（`mNextTable`/`mCounterCells` 先不动）；③ `InitTable` 改 `TableBuffer::New(n)` + `compare_exchange_strong`；④ 新增 `ReadTheTableHeld()`：`load(acquire)` → 立即 `AddRef()` → 交给 `TableInHand`（RAII 释放）；⑤ `PutTableIn` 用 `exchange`，旧缓冲交 `EntrustTable` 给 limbo。**门槛**：③ 与 ① 必须同批贴——`mTable` 换类型后全文件 10 余处访问点会一起报错，这一轮必须连贯完成。 |**判据**：`testDecimalFormat` 16 → **19 例**（`WhatJavaAnswersOfAReadThatStopsHalfWay` 22 行与 java 逐字一致——含 `1.2x`/`1234.5x` 的半截、`.5`/`5.`、`-0`、`00.5`、`NaN`、`(1.25)` 被拒、`0%` 的 `50%`→0.5 与 `0.5%`→0.005、`0.00;(0.00)` 只认括号那一路；`WhatJavaWritesOfTheNumbersThatAreNotOrdinaryOnes` 10 行 ±0.0/NaN/±∞/次正规；以及 `WhatIsReadDifferentlyFromJavaForNow` 4 行**逐条写明 java 的答案**，断言的是本树今天的答案，以免把「不是 java 的」当成「java 的」）。<br>**回归**：release 全套见编年。 |
 | B286 | `como/util/Collections.cpp` 的 `CreateSetFromMap` | **一张不空的映射被照单收下当作集合的底子**：java 的 `SetFromMap` 构造函数第一句就是 `if (!map.isEmpty()) throw new IllegalArgumentException("Map is non-empty")`——这个集合「算不算成员」就是「键在不在映射里」，映射里已有的每一对都会变成一个集合自己没放进去、也拿不出来的成员。 | **中**（`size()` 从一开始就不为零；集合与它自称的底子不一致） | **已修**（2026-11-12）：先问 `IsEmpty`，不空就记日志并交回 null（这个 API 的拒绝就是空指针，与「映射不在那里」同形），头文件写明契约。<br>**判据**：`testCollections` 105 → **107 例**，其中 40 余条是逐条对照 java 17 的小表；**改前**那一行红（`Value of: refused  Actual: false`），**改后** 107/107。<br>**同一批逐条对过、没有差别的**：rotate 九个距离（含 ±2^31）、binarySearch 六个插入点、`indexOfSubList`/`lastIndexOfSubList`（空目标答 0 与 size）、frequency/disjoint/addAll/min/nCopies/copy/swap/reverse/fill、asLifoQueue 五步、unmodifiableList 的 equals 与 iterate-remove、singletonMap/emptyMap/emptyList 的拒绝，以及 **shuffle 与 java 同种子逐位相同**。 |
 | B285 | `como/util/regex/Pattern`（引擎是 ICU 的） | **对零宽断言加量词的模式会让进程不回来**：`Pattern.compile("^*?a3b")` 之后 `matcher("abc").find()` 永不返回（栈在 `icu_70::RegexMatcher::MatchChunkAt`）。同一模式对 `"ab"` 立刻返回、对 `"abc"` 挂住——是长度相关的死循环。 | **中**（不受信任的模式能把进程挂住；不是崩溃、没有内存错误） | **未修，记档**（2026-11-12）。三条旁证说明不在本树：① 直接用 ICU 写 20 行程序（不经 comort/libcore）跑同一模式同一文本，同样不回来；② `^*a3b` / `^+a` / `$*a` / `\b*a` 都正常，只有 `^*?` 这一族挂；③ java 的 `Pattern` 对全部这些都在 155µs 内给答案。**代价**：要绕开就得改模式交给引擎之前的样子（例如把 `^*` 重写成 `^`），那会偏离 java 的语义，所以不做；**用例侧的处置**：`testBugHuntParse` 的正则巡查跳过这一族（见该文件 `QuantifiesAnAssertion`），否则套件自己会被挂住。**判据**：没有（挂住的东西写不成断言）；证据是上面三条读数。 |
 | B284 | `como/runtime/metadata/MetadataSerializer`（元数据类型） | **元数据里「数组的元素类型绕回自己」→ 不终止的递归 → 栈溢出（SIGSEGV）**：反序列化只查了 Array 的 `mIndex` 在 0..mTypeNumber-1 之内，没查这条元素类型的链会不会绕回自己。`CMetaType` 构造函数按元素类型再造一个 CMetaType、`BuildName` 的 Array 分支递归求名字，自指的数组两条都会无限层。 | **高**（加载即崩） | **已修**（2026-11-12）：加 `TypeChainEnds()`，与既有 `BaseInterfaceChainEnds()` 并排（只有 Array 会移动这一步，`mIndex<=0` 为终点，比 types 还多一步仍未结束即为环），在类型数组全部反序列化之后调用，判无效并记日志。<br>**怎么找到的**：给固定种子的元数据模糊测试加了可选覆盖 `METAFUZZ_SEED`，扫 1..900 个种子，**seed 255 崩（rc=139）**，gdb 的栈是同一返回地址连续几十层。<br>**判据**：新用例 `MetaFromBytes.AnArrayTypeWhoseElementTypeIsItself`（改前 SEGV、改后 1/1），改后 900 个种子全过。 |
@@ -360,3 +360,72 @@ Status:
    这样退出期还在跑的才是运行时自己的线程，而不是探针自己的 feeder。（B6 那一半已修，见上表。）
 2. **A3**：先想清 CFSO 过期该由谁驱动，再落地。
 3. **A1**：如果哪天又见到 `GetThreadId ← NativeMonitor::Lock` 形状的栈，按 A1 里的方法先把两条假设分清楚。
+
+---
+
+## E. B276 结案（2026-11-12）与 B287 新发现
+
+### B276（已修）：节点被放进槽之后才加引用　`Fixed`
+
+```text
+根因（与之前的「句柄被撕」不是同一处，那一半 B276 早期已修）：
+    CasTabAt 原来的写法是
+        success = CAS(slot, c, v);
+        if (success && c != v) { REFCOUNT_ADD(v); HandOverToTheLimbo(c); }
+    槽一旦指向 v，任何线程都能立刻读到 v、把它从槽里换走、交给 limbo 回收。
+    此时本线程还没给 v 加上「槽的那一份」，于是最后一份被放掉时计数归零，
+    随后那句 REFCOUNT_ADD 落在已经没人拥有的内存上：
+        RefBase: IncStrong() called on 0x... after last strong ref
+    java 没有这个问题：槽里是引用，GC 从存进去那一刻就在数。
+
+证据（release 树，同一台机器）：
+    改前：8 副本并行 × 60 轮 *PutsThatKeepItGrowingLoseNothing* → 两轮分别 2/8、3/8 崩；
+          在 RefBase::IncStrong 的报错分支加 backtrace 后抓到
+          comort.so(RefBase::IncStrong) <- libcore.so(CasTabAt) <- PutVal。
+    改后：8 副本 × 150 轮（1200 轮）零崩；单跑 53 例全过。
+
+修法（ConcurrentHashMap.cpp）：
+    CasTabAt：先 REFCOUNT_ADD(v)，CAS 失败则 REFCOUNT_RELEASE(v) 还回去，
+              成功才 HandOverToTheLimbo(c)。
+    SetTabAt：同形；另外 former == v 时直接返回（同样的字写回去没有变化）。
+
+同族（一并改，如实说明无判据）：
+    ConcurrentLinkedQueue 的 CasItem / CasNext / CasTail / CasHead 是同一形状
+    （先 CAS 后 REFCOUNT_ADD），已按同样的顺序改。它这一处**没有判据**：
+    新加的并发用例 HandingInAndTakingOutAtOnceLosesNothing 在改前代码上
+    8 副本 × 60 轮 8/8 全绿 —— 刚入链的节点不是别人会退休的那个（被退休的是
+    队头离开后剩下的节点，早已计过数）。这条改动是照同一道理改的，不是照观测改的。
+
+判据（testConcurrentHashMap 52 → 53 例）：
+    PairsPutInAndTakenOutAtOnceFromTheSameBuckets —— 8 线程，每线程 4 个自己的键，
+    边放边取，40 轮。改前代码上 8 副本 × 40 轮 **8/8 非绿**（7 个段错误、
+    1 个断言失败），改后 8 副本 × 100 轮（800 轮）全绿。
+```
+
+### B287（未修，新发现）：计数里的条目，桶里找不到　`Needs confirmation`
+
+```text
+现象：
+    与上面同一个形态（8 线程 × 每线程 4 个键 × 400 次 put/remove），等所有线程
+    Join 之后，GetSize() 答 22 而 ContainsKey 逐个问只有 21 个、GetEntrySet 走一遍
+    也只有 21 个。再做一次 Clear()，GetSize() 仍答 1~3 —— 说明少掉的那几个
+    **不是计数多算，而是节点真的从桶里不可达了**（Clear 按可达节点数减）。
+
+真值：
+    JDK 17 同样形态 400 轮、present/walked/size 三数全等，0 次不一致。
+
+现场记录：
+    4 副本并行 × 60 轮（filter *PairsPutInAndTakenOutAtOnce*）里，几乎每个副本
+    都有几轮报 B276DIAG；单进程 8 线程跑 40 轮**不一定**出现，2 线程 / 4 线程
+    各 5 轮不出现；只 Put 不 Remove 也不出现。
+    计数与操作是自洽的：inserted - removed == GetSize()（1078 - 1056 = 22），
+    也就是说「Put 报了新插入、也计了数」，只是那个条目后来不可达。
+
+未做的判断：
+    这个形态不树化（同桶远不到 8 个），线索指向扩容（Transfer）与并发
+    Put/Remove 的交互；但还没有定位到具体那一句，**不要**按猜测改。
+    复现用例留在 testConcurrentHashMap 里，名字以 DISABLED_ 开头
+    （DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor），
+    加 --gtest_also_run_disabled_tests 或在多副本并行下会红；套件不跑它。
+```
+

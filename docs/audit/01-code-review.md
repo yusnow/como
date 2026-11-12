@@ -49,3 +49,18 @@
 - release 全套：248 二进制 / 246 passed / 0 failed / 8 skipped / **4000 例**零失败（本机未开 `RPC_OVER_ZeroMQ_SUPPORT_Enable`、`external/libzmq` 未构建，`testMonitorDBusCli` 的 5 例未纳入，见 07 第 4 条）。
 - aubsan 抽查（各批新触及的二进制）：零报告。
 - 生成器：重建后的 cdlc 对 397 个 .cdl × component + 主构件 × 三模式共 403 次调用零崩溃。
+
+## 本轮追加：JSR166 并发容器的「发布顺序」（2026-11-12）
+
+- 主线换成 C++ 手工管理内存带来的一类新问题：**把对象发布到共享位置与给它加引用
+  这两步的先后**。java 的槽位里放的是引用，GC 从存进去那一刻就在数；本库的槽位是
+  裸指针加手工引用计数，顺序反了就会「槽还指着、对象已被放掉」。
+- `ConcurrentHashMap::CasTabAt`/`SetTabAt` 原来都是先 CAS、后 `REFCOUNT_ADD`，
+  这就是 B276 的真根因（早期记档以为是 `Array` 句柄被撕，那一半是另一个问题、
+  已单独修过）。`IncStrong` 处加 `backtrace` 抓到 `CasTabAt ← PutVal` 的栈。
+- 同族的 `ConcurrentLinkedQueue` 四处（`CasItem`/`CasNext`/`CasTail`/`CasHead`）
+  一并改；**没有判据**（新加的并发用例在改前代码上 8/8 全绿），如实记录。
+- 新用例 `PairsPutInAndTakenOutAtOnceFromTheSameBuckets`：改前 8 副本×40 轮
+  8/8 非绿（7 段错误 + 1 断言），改后 8 副本×100 轮全绿。
+- 同一形态的追问又撞出一个新问题 B287（并发放取之后计数与实际不一致、节点不可达），
+  已记档、未修，复现用例以 `DISABLED_` 开头。

@@ -5206,3 +5206,27 @@ comort + 删 ZMQ 二进制）。
   放掉，数组里留下没人持有的指针，`Object::ToString(list)` 当场 SIGSEGV。**往
   `Array<带引用计数的类型>` 里放东西一律走 `Set`。**
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4016** 例（+1）。
+
+## 2026-11-12：并发容器的「发布顺序」（B276 已修、B287 记档）
+
+- **主线**：C++ 手工引用计数与 Java 的 GC 之间的语义差。槽位里放的是裸指针，
+  「把对象放进槽」与「给对象加一份引用」这两步的先后决定了别的线程会不会读到
+  一份没人拥有的内存。
+- **B276（已修）**：`ConcurrentHashMap::CasTabAt`/`SetTabAt` 原来先 CAS 后
+  `REFCOUNT_ADD`。槽一指向它，别的线程就能把它换走、交给 limbo 回收，最后那句
+  AddRef 落在已归零的对象上（`IncStrong() called on ... after last strong ref`）。
+  在 `RefBase::IncStrong` 的报错分支临时加 `backtrace` 抓到 `CasTabAt <- PutVal`。
+  改法：先加引用再 CAS，失败还回去；成功才 `HandOverToTheLimbo`。
+  改前 8 副本×60 轮 2/8、3/8 崩；改后 8 副本×150 轮（1200 轮）零崩。
+- **同族**：`ConcurrentLinkedQueue` 的 `CasItem`/`CasNext`/`CasTail`/`CasHead`
+  同一形状，一并改。**没有判据** —— 新加的并发用例在改前代码上 8 副本×60 轮
+  8/8 全绿，如实记录。
+- **判据**：`testConcurrentHashMap` 52 → 53 例
+  （`PairsPutInAndTakenOutAtOnceFromTheSameBuckets`：8 线程、每线程 4 个自己的键、
+  边放边取、40 轮）。改前 8 副本×40 轮 8/8 非绿（7 段错误 + 1 断言），改后全绿。
+- **B287（未修，新发现）**：同一形态追问「所有线程停下之后 GetSize 是否等于
+  还能问到的个数」，答否：多 1~3；`Clear()` 之后仍残留，说明有节点插入后不可达。
+  JDK 同形 400 轮 0 次。计数与操作自洽（inserted - removed == size），所以不是
+  计数多算。复现要 4 副本并行，用例以 `DISABLED_` 开头，套件不跑。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4018** 例（+2）。
+

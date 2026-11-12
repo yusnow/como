@@ -1,7 +1,7 @@
 # 缺陷清单及修复记录（本审计系列）
 
 每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
-release 全套 248 二进制 / 246 passed / 0 failed / 4000 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
+release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 4018 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
 
 | 缺陷 | 位置 | 一句话 | 等级 | 状态 |
 |---|---|---|---|---|
@@ -31,7 +31,8 @@ release 全套 248 二进制 / 246 passed / 0 failed / 4000 例零失败（未�
 | B267 | `Scanner.cpp` 的 `HasNextDouble`/`NextDouble` | 少了 java 的形状闸门：`1d`、`0x1p3` 该拒却收下 | 低-中 | 已修（加形状闸门，不动 ParseDouble；testScanner 5→6；改前 2 行红） |
 | B268 | `StringToReal::ParseName` 的 `IFloat::NaN` | 从文本得到的 NaN 位是 0xfff8…（`0.0f/0.0f` 的产物），java 是 0x7ff8… | 低 | 已修（改用 `IntegerBitsToFloat(0x7fc00000)`；testScanner 的 NaN 行收紧成比位） |
 | B277 | `core/NativeRuntime` 的 `StartThreadBirth`/`EndThreadBirth` | `mThreadsBeingBorn` 无锁自增/自减（TSan 首条报告）；加锁方案会让运行时启动即死 | 中 | 已修（改 `std::atomic<size_t>`；TSan 复跑该报告消失；CHM 51/51） |
-| B276 | `util/concurrent/ConcurrentHashMap.cpp` | 扩容路径在 repeat+并行下崩溃（崩点固定在 `PutsThatKeepItGrowingLoseNothing`）；putVal 里还留着 `DEBUG: putval walk` 调试打印 | **高** | **部分已修**（调试打印已删；`counterCells` 句柄已加锁，TSan 该条消失）；崩溃仍在（8 副本 2/8），TSan 指向**同类形状的 `mTable`**（`ReadTheTable` 拷贝句柄 vs 扩容替换） |
+| B276 | `util/concurrent/ConcurrentHashMap.cpp` 的 `CasTabAt`/`SetTabAt`，同族 `ConcurrentLinkedQueue.cpp` 的 `CasItem`/`CasNext`/`CasTail`/`CasHead` | 节点被放进槽之后才加引用：槽一指向它，别的线程就能把它换走、交给 limbo 并回收，最后那句 `REFCOUNT_ADD` 落在已经归零的对象上（`IncStrong() called on ... after last strong ref`，栈 `CasTabAt` ← `PutVal`） | **高** | 已修（先加引用再 CAS，失败还回去；改前 8 副本×60 轮 2/8、3/8 崩，改后 8 副本×150 轮零崩；新用例改前 8/8 非绿、改后全绿；CLQ 同族按同一道理改，**无判据**，改前也绿） |
+| B287 | `util/concurrent/ConcurrentHashMap.cpp` 的扩容与并发 Put+Remove 路径 | 并发放取之后 `GetSize` 比实际能问到的多 1~3，`Clear()` 之后仍残留 —— 有节点插入后不可达；JDK 同形 400 轮 0 次不一致 | **高** | **未修**（记档；复现用例 `DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor`，4 副本×60 轮稳定复现；不按猜测改） |
 | B286 | `util/Collections.cpp::CreateSetFromMap` | 不空映射被收下当集合底子（java 抛 IllegalArgumentException）：已有键成了拿不出来的成员 | 中 | 已修（问 IsEmpty 后拒绝、答 null）；testCollections 105→107；改前该行红 |
 | B285 | `util/regex/Pattern`（ICU 引擎） | 对零宽断言加量词的模式（`^*?a3b`）让 `find()` 永不返回；java 155µs 给答案；**未修**（改模式等于偏离 java） | 中 | 记档；testBugHuntParse 的正则巡查跳过这一族（否则套件被挂住） |
 | B284 | `runtime/metadata/MetadataSerializer` | 元数据里数组的元素类型绕回自己 → 不终止递归 → 栈溢出 SEGV（只查了号在范围内，没查链会不会成环） | **高** | 已修（加 TypeChainEnds，与 BaseInterfaceChainEnds 同形）；新用例改前 SEGV、改后 1/1；900 个模糊种子全过 |

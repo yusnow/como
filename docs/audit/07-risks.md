@@ -14,10 +14,16 @@
 4. **B59 UAF（历史遗留）**：概率性崩溃未闭环，与本审计模块无交集，仍在 known-issues。
 5. **Timer 覆盖刚起步**：9 例钉合同；节奏精度、多任务竞争、Cancel 与运行竞态可再深化。
 
+6. **B287（未修，新发现）**：ConcurrentHashMap 在并发 Put+Remove 之后，
+   `GetSize()` 比实际能问到的多 1~3，`Clear()` 之后仍残留 —— 有节点插入后不可达
+   （JDK 同形 400 轮 0 次）。复现要 4 副本并行（单进程 40 轮不一定出现）。
+   风险：数据丢失，且计数与实际不一致；**不要按猜测改**，下一轮先定位。
+   复现用例：`testConcurrentHashMap` 的 `DISABLED_WhatItCountsIsWhatItCanStillBeAskedFor`。
+
 ## 改进建议（工程级）
 
 1. **基线（2026-11-10 终态）**：release 全套 248 二进制 / 247 passed /
-   0 failed / 8 skipped / 3991 例零失败（审计系列累计 +43 判据：
+   0 failed / 8 skipped / 4018 例零失败（审计系列累计 +43 判据：
    3948→3988；testTimer/testScanner/testPermissions 三个新目录、
    testSequenceInputStream 的 5→8、两处哈希的 69→70 与 52→53、素性的 70→71、Math 的 24→29、29→30、缩放 30→31、Scanner 5→6）。
    遗留清单全部闭账（B59 的 ASan 证据、五类注入路径清零），开放项
