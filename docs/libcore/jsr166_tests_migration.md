@@ -5582,3 +5582,47 @@ comort + 删 ZMQ 二进制）。
   或者正被它跑」时不能释放；`Purge()` 跳过运行中的任务，因此那一次可能答 0，必要时再问一次；
   最省心的办法是先 `Cancel()` 定时器（或让它析构，析构会 cancel 并 join），此后就没有东西在跑了。
 - 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4078** 例。
+
+**2026-11-13（B309：系统属性表的两处空壳，Clone 与 ToString）**：
+
+- `libcore/src/como/core/System.cpp` 里 `PropertiesWithNonOverrideableDefaults::Clone` 与
+  `::ToString` 原来是只有一句 `return NOERROR;` 的函数体 —— 答「办成了」而**一个字节都不写**，
+  调用方拿到的是没被赋过值的 `*obj` / `str`（B124 记过这两处，当时没改是因为「ToString 要先有一种渲染」）。
+- 现在这两个前提都有了：`Properties::CloneImpl(IProperties*)` 早就在（拷对子与默认值链），
+  `Hashtable::ToString` 也早就在（java 那种 `{name=value, name=value}`，空表答 `{}`）——
+  缺的只是把两个 override 接上去。本轮接上：
+  - `Clone`：造一个同类对象、以同一条默认值链构造、`CloneImpl` 拷对子，最后按惯例
+    `*obj = copy->Probe(iid)`（表有多个面、指针不同；直接转 `IInterface*` 会报 ambiguous base）；
+  - `ToString`：转调 `Hashtable::ToString`。
+- Java 真值（`/home/xilong/hd8t/tmp/jic/Props.java`）：`System.getProperties().clone()` 交出的是
+  另一个对象、映射相同、从默认值链上取得到、**在副本上写入不影响原表**；`toString()` 是
+  两花括号包起来的 `name=value` 列表，空表答 `{}`。这四条正是上面两条实现要满足的。
+- **如实说明：这一处没有判据。** `ISystem` 上只有 `GetCurrentTimeMillis` 与 `GetNanoTime`，
+  **没有 `getProperties()`**（java 有），`sProps` 也不从任何接口交出去 —— 也就是说这两个 override
+  今天根本不可达，只能靠代码正确性保证。要给它判据，前提是先补上 `ISystem::GetProperties`
+  （那是加 CDL 方法、要重生成元数据并全树重编的事，留待与「API 完整性」那一批一起做）。
+- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / 4078 例（本处改动不可达，
+  数字不变；testSystem 7/7）。
+
+**2026-11-13（B309 补记：这两处空壳现在有判据了——顺手补了一个可达入口）**：
+
+- 上一段写着「没有判据，因为 `ISystem` 上没有 `getProperties()`」。本轮把入口补上：
+  `System::GetProperties()`（C++ 静态函数，`class COM_PUBLIC System` 上，不动 CDL、不动元数据）
+  交出 `sProps` 本身 —— 和 java 的 `System.getProperties()` 一样是**活的表**，不是副本。
+  顺带用一句 `if (nullptr == sProps) StaticInitialize();` 兜住「宿主没跑运行时初始化」的情形，
+  与既有两个 `GetProperty` 的写法一致。
+- 判据（`test/libcore/como/core/system`，7 → **8 例**）`TheSettingsOfTheSystemAreHandedOutAsATableOneCanCopy`：
+  1. 表交得出来，且 `como.io.tmpdir` 拿得到值；
+  2. `CoreUtils::Clone(表, IID_IProperties)` 交出**另一个**对象；
+  3. 副本里有同样的对子，而且**默认值链跟着来了**（`line.separator` 从链上取到）；
+  4. 往副本里写不影响原表；
+  5. `Object::ToString(表)` 是 java 那种两花括号包起来的 `name=value` 列表，且含 `como.io.tmpdir=/tmp`。
+- **两次单独的改前对照**（都在同一棵树上重编 libcore）：
+  - 只把 `Clone` 换回空壳 → 第 272 行 `ASSERT_NE(nullptr, cloned.Get())` 红；
+  - 只把 `ToString` 换回空壳 → 第 294 行 `ASSERT_FALSE(text.IsNull())` 红。
+- 一处**写错过的期望**（记下来）：我按 java 的习惯拿 `os.name` 当真值，而这一边的系统属性表里
+  **没有** `os.name`（实际只有 `{user.home=, como.io.tmpdir=/tmp}`，其余靠不可覆盖的默认值链），
+  第一条断言当场红。判据改成问表里真有的那一个。这也说明「java 有 xxx 属性」不等于「这一边也有」。
+- 构建上的一处：`como/core/System.h` 不部署到 `bin/target/<配置>/inc`，测试要用它得在自己的
+  `CMakeLists.txt` 里加 `${LIBCORE_DIR}/inc`（照新增的 japanesecalendar 目录的写法）。
+- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4079** 例（+1）。

@@ -19,9 +19,12 @@ project(CSystemTest CXX)
 set(LIBCORE_COMO_CORE_SYSTEM_SRC_DIR ${LIBCORE_COMO_CORE_SRC_DIR}/system)
 set(LIBCORE_COMO_CORE_SYSTEM_OBJ_DIR ${LIBCORE_COMO_CORE_OBJ_DIR}/system)
 
+set(LIBCORE_DIR ${PROJECT_DIR}/libcore)
+
 include_directories(
     ./
     ${INC_DIR}
+    ${LIBCORE_DIR}/inc
     ${LIBCORE_COMO_CORE_SYSTEM_OBJ_DIR})
 
 set(SOURCES

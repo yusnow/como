@@ -20,6 +20,9 @@
 #include "como.core.ISecurityManager.h"
 #include "libcore.h"
 #include <comoapi.h>
+#include "como/core/System.h"
+#include "como/core/CoreUtils.h"
+#include "como.util.IProperties.h"
 #include <gtest/gtest.h>
 #include <string.h>
 #include <unistd.h>
@@ -28,6 +31,8 @@ using namespace como;
 using namespace como::core;
 using como::core::SystemStatic::IID_Class;
 using como::core::E_NULL_POINTER_EXCEPTION;
+using como::util::IProperties;
+using como::util::IID_IProperties;
 // 0x80010102 is E_NULL_POINTER_EXCEPTION; the named constant reads as 0 in
 // this translation unit for reasons of its own, so the number is written out.
 using como::E_ILLEGAL_ARGUMENT_EXCEPTION;
@@ -244,4 +249,52 @@ TEST(SystemTest, ASecurityManagerIsNotThereUnlessOneIsSet)
     AutoPtr<ISecurityManager> manager;
     ASSERT_EQ(NOERROR, klass->GetSecurityManager(manager));
     EXPECT_TRUE(manager == nullptr) << "a security manager was found where none was set";
+}
+
+/**
+ * The table of settings the system stands on is handed out live, as java's
+ * System.getProperties hands it out, and a copy of it is a table of its own
+ * that stands on the same chain of defaults.
+ */
+TEST(SystemTest, TheSettingsOfTheSystemAreHandedOutAsATableOneCanCopy)
+{
+    AutoPtr<IProperties> settings = System::GetProperties();
+    ASSERT_NE(nullptr, settings.Get());
+
+    // What the table holds is what this machine was started with; what it
+    // falls back on is the chain of settings that cannot be overridden.
+    String held;
+    ASSERT_EQ(NOERROR, settings->GetProperty(String("como.io.tmpdir"), held));
+    EXPECT_FALSE(held.IsNull()) << "the table holds the temp directory";
+
+    // A copy is another table, not the same one.
+    AutoPtr<IInterface> cloned = CoreUtils::Clone(settings.Get(), IID_IProperties);
+    ASSERT_NE(nullptr, cloned.Get());
+    AutoPtr<IProperties> copy = IProperties::Probe(cloned.Get());
+    ASSERT_NE(nullptr, copy.Get());
+    EXPECT_NE(settings.Get(), copy.Get());
+
+    // It holds the same pairs, and it stands on the same defaults: what the
+    // table itself does not hold is found on the chain it stands on.
+    String copiedHeld;
+    ASSERT_EQ(NOERROR, copy->GetProperty(String("como.io.tmpdir"), copiedHeld));
+    EXPECT_STREQ(held.string(), copiedHeld.string());
+    String lineSeparator;
+    ASSERT_EQ(NOERROR, copy->GetProperty(String("line.separator"), lineSeparator));
+    EXPECT_FALSE(lineSeparator.IsNull()) << "the defaults came with the copy";
+
+    // Writing to the copy is not writing to the table it was copied from.
+    ASSERT_EQ(NOERROR, copy->SetProperty(String("como.probe"), String("1")));
+    String fromTheTable;
+    settings->GetProperty(String("como.probe"), fromTheTable);
+    EXPECT_TRUE(fromTheTable.IsNull()) << "the table did not get what the copy did";
+
+    // The text of it is the one java writes: the pairs between two braces.
+    String text = Object::ToString(settings.Get());
+    ASSERT_FALSE(text.IsNull());
+    ASSERT_GT((int)text.GetLength(), 2);
+    EXPECT_EQ(U'{', text.GetChar(0));
+    EXPECT_EQ(U'}', text.GetChar(text.GetLength() - 1));
+    String wanted = String("como.io.tmpdir=") + held;
+    EXPECT_TRUE(text.Contains(wanted)) << text.string();
 }
