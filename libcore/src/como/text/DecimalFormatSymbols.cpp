@@ -437,7 +437,12 @@ void DecimalFormatSymbols::Initialize(
     if (data.IsNull()) {
         locale = LocaleData::MapInvalidAndNullLocales(locale);
         AutoPtr<ILocaleData> localeData;
-        LocaleData::Get(locale, &localeData);
+        // Nothing of the locale is read through a refusal: the symbols below
+        // are asked of it, so a locale the data cannot be read for leaves the
+        // defaults standing instead of being dereferenced.
+        if (FAILED(LocaleData::Get(locale, &localeData)) || (nullptr == localeData)) {
+            return;
+        }
         data = Array<IInterface*>(3);
         Array<String> values(11);
 

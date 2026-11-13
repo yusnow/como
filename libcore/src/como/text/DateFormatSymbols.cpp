@@ -452,7 +452,11 @@ void DateFormatSymbols::InitializeData(
     }
     mLocale = LocaleData::MapInvalidAndNullLocales(mLocale);
     AutoPtr<ILocaleData> localeData;
-    LocaleData::Get(mLocale, &localeData);
+    // The names below are all asked of the data: one that could not be read
+    // leaves what the object already has rather than being read through.
+    if (FAILED(LocaleData::Get(mLocale, &localeData)) || (nullptr == localeData)) {
+        return;
+    }
 
     Array<String>* mErasHeld = nullptr;
     localeData->GetEras(&mErasHeld);

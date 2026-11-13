@@ -244,3 +244,27 @@ TEST(NumberFormatTest, WhatTheMetadataAnswersAboutTheFourShapes)
     EXPECT_EQ(NOERROR, klass->GetInstance(byDefault));
     EXPECT_TRUE(byDefault != nullptr);
 }
+
+/**
+ * A format is a format of a locale: asked for one that is not there, java
+ * answers NullPointerException. What used to happen here is that the cache
+ * answered nothing for it, the locale data of it could not be read, and that
+ * answer was read through - a null pointer dereference, not a format.
+ */
+TEST(NumberFormatTest, AFormatForNoLocaleIsRefused)
+{
+    AutoPtr<INumberFormat> number;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+              NumberFormatFactory::GetNumberInstance(nullptr, number));
+    EXPECT_EQ(nullptr, number.Get());
+
+    AutoPtr<INumberFormat> percent;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+              NumberFormatFactory::GetPercentInstance(nullptr, percent));
+    EXPECT_EQ(nullptr, percent.Get());
+
+    AutoPtr<INumberFormat> currency;
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION,
+              NumberFormatFactory::GetCurrencyInstance(nullptr, currency));
+    EXPECT_EQ(nullptr, currency.Get());
+}

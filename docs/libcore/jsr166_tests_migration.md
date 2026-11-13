@@ -5373,3 +5373,24 @@ comort + 删 ZMQ 二进制）。
      之后问它有的接口仍然解析得到；`Resolve` 里那条 `Release()` 就是这处。
 - 结果：release 5/5、aubsan 树 5/5 且零报告；**没有找到缺陷**。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4057** 例。
+
+**2026-11-13（B296：空 locale 让 `NumberFormatFactory` 段错误，已修；同族 8 处失败码一并接住）**：
+
+- 怎么找到的：给 libcore 补了一次 `-Wunused-but-set-variable` 全扫（405 个 .cpp，42 条告警），
+  其中一类是「ECode 收进变量却没人读」。逐个看过之后，`NumberFormat::GetInstance` 是能崩的那一处。
+- 缺陷：`LocaleData::Get` 对空 locale 答 `E_NULL_POINTER_EXCEPTION` 且不写 `data`，那一行
+  `ECode ecLD = LocaleData::Get(...)` 的答案被丢掉，下一句 `data->GetNumberPattern(...)` 解引用空指针。
+  公开工厂 `NumberFormatFactory::GetNumberInstance(nullptr, fmt)` 一句即 rc=139（日志只有
+  `LocaleData: locale == null`）；java 答 NullPointerException。
+- 改前对照：临时用例只调这一句，**rc=139**；改后答 `E_NULL_POINTER_EXCEPTION`。
+- 同族巡查：全树 8 处 `LocaleData::Get`，失败码全部被丢；其中 `DecimalFormatSymbols` /
+  `DateFormatSymbols` / `Calendar` 的 void 初始化路径遇错还会读空数据。8 处一起改：ECode 路径
+  `FAIL_RETURN`，void 路径遇错保持默认并返回。
+- 判据：`testNumberFormat` 5 → 6 例（数值/百分比/货币三个工厂各问一次空 locale）；
+  受影响的 9 个二进制（DecimalFormat/SimpleDateFormat/Calendar/Currency/Formatter/MessageFormat 等）
+  全部保持原例数通过。
+- 两个否掉的猜想（都查了 Android 源码，不是缺陷）：`GregorianCalendar` 的 `cutoverGap` 与
+  `BaseCalendar` 的 `d4` 都是「赋了不用」——Android 的 `GregorianCalendar.java` 里 `cutoverGap`
+  同样只赋值两次、从不读；`LocaleObjectCache::Get` 里被丢掉的 `normalizedKey` 也被两处补偿
+  （`BaseLocale` 构造器自己归一化，`Key::Equals` 不分大小写），公开面无可观察差异。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4058** 例。

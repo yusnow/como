@@ -118,7 +118,10 @@ ECode DecimalFormat::Constructor()
     String patternStr = CoreUtils::Unbox(pattern);
     if (patternStr.IsNull()) {
         AutoPtr<ILocaleData> data;
-        LocaleData::Get(def, &data);
+        FAIL_RETURN(LocaleData::Get(def, &data));
+        if (nullptr == data) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         data->GetNumberPattern(&patternStr);
         IMap::Probe(GetCachedLocaleData())->PutIfAbsent(def, CoreUtils::Box(patternStr));
     }

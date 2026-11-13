@@ -1237,7 +1237,11 @@ void Calendar::SetWeekCountData(
     if (nullptr == data) {
         CArray::New(IID_IInteger, 2, IID_IArray, (IInterface**)&data);
         AutoPtr<ILocaleData> localeData;
-        LocaleData::Get(desiredLocale, &localeData);
+        // A locale the data cannot be read for keeps the defaults this object
+        // already has, rather than reading through what is not there.
+        if (FAILED(LocaleData::Get(desiredLocale, &localeData)) || (nullptr == localeData)) {
+            return;
+        }
         AutoPtr<IInteger> day, days;
         localeData->GetFirstDayOfWeek(&day);
         localeData->GetMinimalDaysInFirstWeek(&days);

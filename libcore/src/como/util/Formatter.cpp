@@ -1651,7 +1651,10 @@ ECode Formatter::FormatSpecifier::Print(
 
         AutoPtr<ILocale> separatorLocale = (nullptr != l) ? l : Locale::GetDefault().Get();
         AutoPtr<ILocaleData> localeData;
-        LocaleData::Get(separatorLocale, &localeData);
+        FAIL_RETURN(LocaleData::Get(separatorLocale, &localeData));
+        if (nullptr == localeData) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         String exponentSeparator;
         localeData->GetExponentSeparator(&exponentSeparator);
         sb->Append(f->Contains(Flags::GetUPPERCASE()) ? exponentSeparator.ToUpperCase()

@@ -404,6 +404,17 @@ ECode NumberFormat::GetInstance(
     /* [in] */ Integer choice,
     /* [out] */ AutoPtr<INumberFormat>& instance)
 {
+    /**
+     * A locale that is not there is refused rather than looked up: the cache
+     * answers nothing for it and the locale data of it cannot be asked for,
+     * and the two answers were read through as if there were data behind
+     * them - which is a null pointer, not a format. java answers
+     * NullPointerException here for the same reason.
+     */
+    if (nullptr == desiredLocale) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
     AutoPtr<IInterface> data;
     GetCachedLocaleData()->Get(desiredLocale, data);
     Array<String> numberPatterns;
@@ -412,7 +423,12 @@ ECode NumberFormat::GetInstance(
     }
     if (numberPatterns.IsNull()) {
         AutoPtr<ILocaleData> data;
-        ECode ecLD = LocaleData::Get(desiredLocale, &data);
+        // What could not be read is answered as what it was, and not read
+        // through: the patterns below are asked of it.
+        FAIL_RETURN(LocaleData::Get(desiredLocale, &data));
+        if (nullptr == data) {
+            return como::core::E_NULL_POINTER_EXCEPTION;
+        }
         numberPatterns = Array<String>(4);
 
         if (numberPatterns.IsNull()) {

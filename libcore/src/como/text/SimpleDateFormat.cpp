@@ -221,7 +221,12 @@ ECode SimpleDateFormat::Constructor(
 
     mFormatData = DateFormatSymbols::GetInstanceRef(locale);
     AutoPtr<ILocaleData> localeData;
-    LocaleData::Get(locale, &localeData);
+    // What could not be read is answered as what it was: the patterns below
+    // are asked of it.
+    FAIL_RETURN(LocaleData::Get(locale, &localeData));
+    if (nullptr == localeData) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     if ((timeStyle >= 0) && (dateStyle >= 0)) {
         String df, tf;
         localeData->GetDateFormat(dateStyle, &df);

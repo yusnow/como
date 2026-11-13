@@ -198,7 +198,10 @@ ECode Currency::GetSymbol(
 
     // Check the locale first, in case the locale has the same currency.
     AutoPtr<ILocaleData> localeData;
-    LocaleData::Get(locale, &localeData);
+    FAIL_RETURN(LocaleData::Get(locale, &localeData));
+    if (nullptr == localeData) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
     String intlCurrencySymbol;
     localeData->GetInternationalCurrencySymbol(&intlCurrencySymbol);
     if (intlCurrencySymbol.Equals(mCurrencyCode)) {
