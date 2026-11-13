@@ -5473,3 +5473,22 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testFormatter` 22 → **24 例**（一张 39 行的绝对值表 + 三个拒绝的码）。数据相关的部分
   （本地化数字、月名）仍由上面既有的用例守，本表只用 `Locale.US` 问形状。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4063** 例。
+
+**2026-11-13（B302：ThreadLocal 的每线程隔离与初始值，补两条判据 + 变异验证）**：
+
+- 发现的口子：`test/libcore/como/core/threadlocal` 的 5 例全是单线程（set/get/remove/两个
+  local/metadata），而「每个线程一份」正是这个类的全部意义——用一个全局槽也能把 5 例做得全绿。
+- 判据 5 → **7 例**：
+  1. 四个线程各放一个数、栅栏放行后各自读回，必须是自己放的那个；主线程（没放过）读到的仍是空。
+  2. 带 `InitialValue` 的槽：两个线程各问两次，每个线程两次拿到同一个对象、值都是 7，
+     **`InitialValue` 一共只被调两次**（不是四次）。
+- 变异验证（判据真的抓得住）：把 `Get`/`Set` 临时改成进程级单槽（`static AutoPtr<IInterface>`），
+  两条判据立刻红（线程分别读到 101/101/101，而它们各自放的是 100/101/102/103）；
+  还原后 7/7。
+- **一条会踩的写法（记下来）**：`Thread` 的子类必须在 `Start()` 之前**显式调
+  `Constructor()`**（`Thread()` 子类默认构造不会走 coclass 的 `Constructor`，`mGroup` 是空的，
+  `Start()` 里的 `mGroup->Add(this)` 会拿空指针——表现是挂住或段错误，看起来像 ThreadLocal
+  的问题）。既有 `core/threadgroup` 测试就是 `new WaitingThread()` 之后先
+  `thread->Constructor(child, name, ...)` 再 `Start()`。`ThreadLocal` 的子类同样要显式
+  `Constructor()`（它负责 `mThreadLocalHashCode`）。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4065** 例。
