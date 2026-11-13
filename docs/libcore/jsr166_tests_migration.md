@@ -5458,3 +5458,18 @@ comort + 删 ZMQ 二进制）。
   绝对值写死，尤其是大下标那一组——C++ 里 `begin << 16` 越过 int 顶部是未定义行为，这一条
   正好把它钉住）。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4061** 例。
+
+**2026-11-13（B301：Formatter 的四十二组转换与拒绝，查净、补一张绝对值表）**：
+
+- 真值 `/home/xilong/hd8t/tmp/jprobe/Fmt1.java`（`String.format(Locale.US, …)`）：39 组转换
+  （宽度、精度、`-`/`0`/`+`/空格/`(`/`,`/`#` 六个旗标，`d x X o e E f g a s S b c % n`，
+  参数下标 `%2$s %1$s`，`null` 的 `%s`/`%b`，int 两端）加三种拒绝。
+- **42 条逐字相同**（含最容易偏的几条：`%a` 的 `0x1.8p0`、`%.3g` 的 `1.23e+03`、
+  `%08.3f` 的 `-003.142`、`%(d` 的 `(42)`、`%g` 的 `1.00000e-05`）。
+- 三种拒绝的名字一一对应：本树的 `E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION`、
+  `E_MISSING_FORMAT_ARGUMENT_EXCEPTION`、`E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION` 就是 java 的
+  `IllegalFormatConversionException` / `MissingFormatArgumentException` /
+  `UnknownFormatConversionException`。
+- 判据：`testFormatter` 22 → **24 例**（一张 39 行的绝对值表 + 三个拒绝的码）。数据相关的部分
+  （本地化数字、月名）仍由上面既有的用例守，本表只用 `Locale.US` 问形状。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4063** 例。

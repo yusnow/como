@@ -1369,3 +1369,130 @@ TEST(FormatterTest, WhatTheEssRefusalSaysNothingAboutTheBeeMark)
     EXPECT_EQ(NOERROR, IObject::Probe(formatter)->ToString(out));
     EXPECT_STREQ("true", out.string());
 }
+/**
+ * The conversions themselves, in one table, against what java answers with
+ * Locale.US (the Java truth is printed by /home/xilong/hd8t/tmp/jprobe/Fmt1.java).
+ * The data-dependent ones (localized digits, month names) are asked in the
+ * tests above; what is asked here is the shape: width, precision, the six
+ * flags, the conversions, and the argument index.
+ */
+TEST(FormatterTest, WhatJavaAnswersToEachConversion)
+{
+    AutoPtr<ILocale> us;
+    ASSERT_EQ(NOERROR, CLocale::New(String("en"), String("US"), IID_ILocale,
+                                    (IInterface**)&us));
+
+    struct Row {
+        const char* pattern;
+        Integer kind;      /* 0 none, 1 int, 2 text, 3 double, 4 true, 5 null,
+                              6 two texts, 7 lone percent, 8 newline */
+        Integer intArg;
+        const char* textArg;
+        Double doubleArg;
+        const char* expected;
+    };
+    static const Row ROWS[] = {
+        { "%d",             1, 42,           nullptr, 0,        "42" },
+        { "%5d",            1, 42,           nullptr, 0,        "   42" },
+        { "%-5d",           1, 42,           nullptr, 0,        "42   " },
+        { "%05d",           1, 42,           nullptr, 0,        "00042" },
+        { "%+d",            1, 42,           nullptr, 0,        "+42" },
+        { "%+d",            1, -42,          nullptr, 0,        "-42" },
+        { "% d",            1, 42,           nullptr, 0,        " 42" },
+        { "%(d",            1, -42,          nullptr, 0,        "(42)" },
+        { "%,d",            1, 1234567,      nullptr, 0,        "1,234,567" },
+        { "%x",             1, 255,          nullptr, 0,        "ff" },
+        { "%X",             1, 255,          nullptr, 0,        "FF" },
+        { "%#x",            1, 255,          nullptr, 0,        "0xff" },
+        { "%o",             1, 8,            nullptr, 0,        "10" },
+        { "%#o",            1, 8,            nullptr, 0,        "010" },
+        { "%e",             3, 0,            nullptr, 1.5,      "1.500000e+00" },
+        { "%E",             3, 0,            nullptr, 1.5,      "1.500000E+00" },
+        { "%f",             3, 0,            nullptr, 1.5,      "1.500000" },
+        { "%.2f",           3, 0,            nullptr, 1.5,      "1.50" },
+        { "%10.3f",         3, 0,            nullptr, 1.5,      "     1.500" },
+        { "%g",             3, 0,            nullptr, 1.0,      "1.00000" },
+        { "%g",             3, 0,            nullptr, 1e-5,     "1.00000e-05" },
+        { "%.3g",           3, 0,            nullptr, 1234.5,   "1.23e+03" },
+        { "%a",             3, 0,            nullptr, 1.5,      "0x1.8p0" },
+        { "%s",             2, 0,            "abc",   0,        "abc" },
+        { "%S",             2, 0,            "abc",   0,        "ABC" },
+        { "%10s",           2, 0,            "abc",   0,        "       abc" },
+        { "%-10s",          2, 0,            "abc",   0,        "abc       " },
+        { "%.2s",           2, 0,            "abcde", 0,        "ab" },
+        { "%b",             4, 0,            nullptr, 0,        "true" },
+        { "%b",             5, 0,            nullptr, 0,        "false" },
+        { "%b",             2, 0,            "x",     0,        "true" },
+        { "%c",             1, 65,           nullptr, 0,        "A" },
+        { "%s",             5, 0,            nullptr, 0,        "null" },
+        { "%2$s %1$s",      6, 0,            nullptr, 0,        "b a" },
+        { "%%",             7, 0,            nullptr, 0,        "%" },
+        { "%n",             8, 0,            nullptr, 0,        "\n" },
+        { "%d",             1, 2147483647,   nullptr, 0,        "2147483647" },
+        { "%d",             1, -2147483647 - 1, nullptr, 0,     "-2147483648" },
+        { "%08.3f",         3, 0,            nullptr, -3.14159, "-003.142" },
+    };
+
+    for (Integer i = 0;  i < 39;  i++) {
+        const Row& one = ROWS[i];
+        SCOPED_TRACE(one.pattern);
+        Array<IInterface*> args(one.kind == 6 ? 2 : ((one.kind >= 1 && one.kind <= 5) ? 1 : 0));
+        if (one.kind == 1) {
+            args.Set(0, CoreUtils::Box(one.intArg).Get());
+        } else if (one.kind == 2) {
+            args.Set(0, CoreUtils::Box(String(one.textArg)).Get());
+        } else if (one.kind == 3) {
+            args.Set(0, CoreUtils::Box(one.doubleArg).Get());
+        } else if (one.kind == 4) {
+            args.Set(0, CoreUtils::Box(true).Get());
+        } else if (one.kind == 5) {
+            args.Set(0, (IInterface*)nullptr);
+        } else if (one.kind == 6) {
+            args.Set(0, CoreUtils::Box(String("a")).Get());
+            args.Set(1, CoreUtils::Box(String("b")).Get());
+        }
+
+        AutoPtr<IFormatter> fmt;
+        ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+        ASSERT_EQ(NOERROR, fmt->Format(String(one.pattern), &args));
+        String got;
+        ASSERT_EQ(NOERROR, fmt->ToString(got));
+        EXPECT_STREQ(one.expected, got.string());
+    }
+}
+
+/**
+ * The three refusals: java names them IllegalFormatConversionException,
+ * MissingFormatArgumentException and UnknownFormatConversionException, and
+ * this tree answers with the codes that stand for them.
+ */
+TEST(FormatterTest, WhatIsRefusedNamesTheSameThreeFaultsAsJava)
+{
+    AutoPtr<ILocale> us;
+    ASSERT_EQ(NOERROR, CLocale::New(String("en"), String("US"), IID_ILocale,
+                                    (IInterface**)&us));
+
+    {
+        Array<IInterface*> args(1);
+        args.Set(0, CoreUtils::Box(String("abc")).Get());
+        AutoPtr<IFormatter> fmt;
+        ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+        EXPECT_EQ(como::util::E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION,
+                  fmt->Format(String("%d"), &args));
+    }
+    {
+        Array<IInterface*> args(0);
+        AutoPtr<IFormatter> fmt;
+        ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+        EXPECT_EQ(como::util::E_MISSING_FORMAT_ARGUMENT_EXCEPTION,
+                  fmt->Format(String("%d"), &args));
+    }
+    {
+        Array<IInterface*> args(1);
+        args.Set(0, CoreUtils::Box(1).Get());
+        AutoPtr<IFormatter> fmt;
+        ASSERT_EQ(NOERROR, CFormatter::New(us, IID_IFormatter, (IInterface**)&fmt));
+        EXPECT_EQ(como::util::E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION,
+                  fmt->Format(String("%q"), &args));
+    }
+}
