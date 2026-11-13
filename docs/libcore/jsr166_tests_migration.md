@@ -5492,3 +5492,52 @@ comort + 删 ZMQ 二进制）。
   `thread->Constructor(child, name, ...)` 再 `Start()`。`ThreadLocal` 的子类同样要显式
   `Constructor()`（它负责 `mThreadLocalHashCode`）。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4065** 例。
+
+**2026-11-13（B303~B307：日本帝国历整体走查——这个类在此之前一次也构造不出来）**：
+
+- 起点：`CJapaneseImperialCalendar` 有 2395 行实现、有 `IJapaneseImperialCalendar.cdl`，却**没有测试目录**，
+  而 `test/libcore/como/util/calendar` 里唯一提到它的一例是「造不出来也算过」（`if (SUCCEEDED(ec)) ... else EXPECT_EQ(nullptr, ...)`）。
+  按「先问一句它到底能不能造出来」动手，一路撞出五处，前四处是**串在一条链上的**：
+  资源读不到 → 年号解析不了 → 静态初始化崩 → 这个类永远是死的。
+- **B303（`libcore/src/como/core/ClassLoader.cpp`）**：`GetSystemResourceAsStream` 是 `return nullptr;` 的桩，
+  而它是全树通往 `calendars.properties` 的**唯一**入口（`CalendarSystem::GetCalendarProperties` → `LocalGregorianCalendar`
+  → `CalendarSystem::ForName("japanese")`）。后果：`GetJapaneseImperialInstance` 永远答 `0x80000008`，
+  那 2395 行**一行都没执行过**。修法：照 `TimeZoneDataFiles` 的既有约定在三个地方找 ——
+  `$COMO_ROOT/libcore/resources/`、`$DATA_PATH/`、以及进程当前目录，找到就用 `CFileInputStream` 交回。
+  改前对照：`ForName(japanese)` 答 NOERROR 且 system 为空、`GetJapaneseImperialInstance` 答 `0x80000008`；
+  改后 system 与 calendar 都拿得到。
+- **B304（`libcore/src/como/util/calendar/LocalGregorianCalendar.cpp:64`）**：`items.Trim();` ——
+  `String::Trim()` **返回新串**，不是就地改，这一句等于什么都没做。资源里每个年号之间是 `;  \`（分号后两个空格再接续行
+  反斜杠），Java 用 `nextToken().trim()` 把续行带来的空白去掉，这一边没去，于是切出来的键是 `"  name"`，
+  打到 `Unknown key word:   name`、整个年号表解析失败。改法：`items = items.Trim();`。
+  全树只有这一处丢弃 `Trim()` 的返回值（其余 `x = x.Trim()` 都是对的）。
+- **B305（`libcore/inc/como/util/JapaneseImperialCalendar.h` + `.cpp`）**：三张表写成
+  `static constexpr Integer MIN_VALUES[] = Ellipsis`，而 `StaticInitialize` 用
+  `*const_cast<Integer*>(&LEAST_MAX_VALUES[ERA]) = ...` 往里写 —— 常量落在 `.rodata`，**一写就 SIGSEGV**
+  （`StaticInitialize ← Constructor ← GetJapaneseImperialInstance`，`gdb` 栈就三行）。
+  照 Java（`static int[]` + 静态初始化块）改成 `static Integer X[];` 并在 `.cpp` 里给初值，`const_cast` 一并去掉。
+- **B306（同文件 `StaticInitialize`）**：算「最小的最大年」那段里，循环内又写了一次 `Integer year;`，
+  **遮住了外面那个 `year = Integer.MAX_VALUE`**，最后 `LEAST_MAX_VALUES[YEAR] = year` 写的是外面的 MAX_VALUE；
+  同一个循环还从 `i = 0` 起（Java 从 `i = 1` 起，跳过「明治以前」这个格里没有年份的条目）。
+  症状是 `getMaximum(YEAR)` 与 `getLeastMaximum(YEAR)` 都答 **2147483647**（Java 答 292276976 与 14）。
+  改法：内层改名 `transitionYear`、循环从 1 起。
+- **B307（同文件 `GetActualMaximum` 的 `WEEK_OF_MONTH` 一支）**：条件写反了 ——
+  Java 是 `if (!(date.getEra() == jd.getEra() && date.getYear() == jd.getYear()))` 才算「3/4/5 那一式」，
+  这一边写成了 `if (same)`，于是**普通日期走 `getWeekNumber`、最后一年的日期反而走那一式**。
+  症状：1970-01-01 的 `getActualMaximum(WEEK_OF_MONTH)` 答 4（Java 答 5）。
+- 判据：新建 `test/libcore/como/util/japanesecalendar`（8 例）：能否造出来、1970-01-01 的全字段、
+  四个年号交界日的前后一毫秒、年的上下界（14 / 约 2.92 亿）、一个月的周数（含交界月）、跨年号加一年与加一个月、
+  严格模式对越界字段的拒绝、`clear` 之后字段回到「从时刻算」。
+- **改前对照**：把 B306/B307 两处逻辑回退重编，恰好 `TheBoundsOfTheYearAreWorkedOutOfTheEras` 与
+  `TheWeeksOfAMonthAreCountedAsAndroidCountsThem` 两例变红，其余照旧绿；恢复后 8/8。
+  B303~B305 是「造不出来」级别，回退后第一例就红（或直接段错误）。
+- **真值来源（可复用的捷径）**：本机 JDK 17 的 `Locale.forLanguageTag("ja-JP-u-ca-japanese")` 可以直接当真值机
+  —— 只要日期在 **2019-05-01 之前**，它与 Android 8 的年号表逐值相同（Android 8 没有令和）。
+  差分覆盖 15 个时刻 × （17 个字段 + 6 种上下界）+ 4 个起点 × 17 字段 × 6 个增量的加/滚 + 6 个取值的设置，
+  共 3423 行；修完只余「因为 COMO 没有令和」的数据差别（ERA 上界 4 vs 5、`max(YEAR)` 差 30 年、
+  Heisei 的 `amax(YEAR)`、以及 2019 这个 JDK 侧的交界年）。第二轮 217 行（非宽松校验、`getWeekYear`、
+  `clear`/`isSet`）**逐条相同**。
+- **一处记下来的版本差别（不是缺陷）**：`getActualMaximum(WEEK_OF_MONTH)` 在年号交界那几天，JDK 17 答 4、
+  Android 8 的式子答 5 —— JDK 9 之后重写了这一支。COMO 与 Android 8 的式子逐字相同，所以判据按 5 写，
+  并在用例注释里写明出处。
+- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4073** 例。
