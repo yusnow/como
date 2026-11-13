@@ -3784,3 +3784,268 @@ TEST(ExecutorTest, WhatJavaAnswersForEachSeriesOfAsks)
         state.mPool->ShutdownNow(nullptr);
     }
 }
+
+//---- What Android's own Executors answers for the pools it makes -------------
+//
+// The same truth machine as above (Android 80's java.util.concurrent), asked of
+// the three pools Executors makes and of a pool made by hand with the numbers
+// the first of them is made of.
+//
+// One part of this API cannot be asked at all: java's newSingleThreadExecutor
+// hands back a wrapper (DelegatedExecutorService), not the ThreadPoolExecutor
+// inside it, so none of the numbers a pool says of itself can be asked of it.
+// Only what ExecutorService answers is asked of that one. This tree hands back
+// the pool itself, which is why the single-thread pool is asked of separately
+// below - that is a difference in what is handed back, not in what it does.
+
+namespace {
+
+struct WhatAFactoryIsAsked
+{
+    const char* mSpec;
+    const char* mWant;
+};
+
+static const WhatAFactoryIsAsked WHAT_A_FACTORY_IS_ASKED[] = {
+    { "fixed:0",        "!IllegalArgumentException" },
+    { "fixed:-1",       "!IllegalArgumentException" },
+    { "fixed:-5",       "!IllegalArgumentException" },
+    { "fixed:1",        "made" },
+    { "fixed1.core",    "1" },
+    { "fixed1.max",     "1" },
+    { "fixed1.ka.ms",   "0" },
+    { "fixed1.ka.sec",  "0" },
+    { "fixed1.room",    "2147483647" },
+    { "fixed1.acto",    "false" },
+    { "fixed1.poolsize", "0" },
+    { "fixed1.tasks",   "0" },
+    { "fixed:2",        "made" },
+    { "fixed2.core",    "2" },
+    { "fixed2.max",     "2" },
+    { "fixed2.ka.ms",   "0" },
+    { "fixed2.ka.sec",  "0" },
+    { "fixed2.room",    "2147483647" },
+    { "fixed2.acto",    "false" },
+    { "fixed2.poolsize", "0" },
+    { "fixed2.tasks",   "0" },
+    { "fixed:7",        "made" },
+    { "fixed7.core",    "7" },
+    { "fixed7.max",     "7" },
+    { "fixed7.ka.ms",   "0" },
+    { "fixed7.ka.sec",  "0" },
+    { "fixed7.room",    "2147483647" },
+    { "fixed7.acto",    "false" },
+    { "fixed7.poolsize", "0" },
+    { "fixed7.tasks",   "0" },
+    { "cached",         "made" },
+    { "cached.core",    "0" },
+    { "cached.max",     "2147483647" },
+    { "cached.ka.ms",   "60000" },
+    { "cached.ka.sec",  "60" },
+    { "cached.room",    "0" },
+    { "cached.acto",    "false" },
+    { "cached.poolsize", "0" },
+    { "cached.tasks",   "0" },
+    { "single",         "made" },
+    { "single.shutdown", "false" },
+    { "single.terminated", "false" },
+    { "single.exec-null", "!NullPointerException" },
+    { "single.shutdown2", "no" },
+    { "hand2",          "made" },
+    { "hand2.core",     "2" },
+    { "hand2.max",      "2" },
+    { "hand2.ka.ms",    "0" },
+    { "hand2.ka.sec",   "0" },
+    { "hand2.room",     "2147483647" },
+    { "hand2.acto",     "false" },
+    { "hand2.poolsize", "0" },
+    { "hand2.tasks",    "0" },
+};
+
+/** Answers what java answers for one ask about a pool a factory makes. */
+static String WhatAFactoryAnswersFor(
+    /* [in] */ const char* spec,
+    /* [in] */ AutoPtr<Class>& makers,
+    /* [in, out] */ AutoPtr<IExecutorService>& pool,
+    /* [in, out] */ AutoPtr<IThreadPoolExecutor>& face)
+{
+    String ask(spec);
+    Integer n = 0;
+
+    if (ask.StartsWith("fixed:")) {
+        if (sscanf(spec, "fixed:%d", &n) != 1) {
+            return String("!BadSpec");
+        }
+        AutoPtr<IExecutorService> made;
+        ECode ec = makers->NewFixedThreadPool(n, made);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        pool = made;
+        face = IThreadPoolExecutor::Probe(pool);
+        return String("made");
+    }
+    if (ask.Equals("cached")) {
+        AutoPtr<IExecutorService> made;
+        ECode ec = makers->NewCachedThreadPool(made);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        pool = made;
+        face = IThreadPoolExecutor::Probe(pool);
+        return String("made");
+    }
+    if (ask.Equals("single")) {
+        AutoPtr<IExecutorService> made;
+        ECode ec = makers->NewSingleThreadExecutor(made);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        pool = made;
+        face = IThreadPoolExecutor::Probe(pool);
+        return String("made");
+    }
+    if (ask.Equals("hand2")) {
+        AutoPtr<IBlockingQueue> queue;
+        CLinkedBlockingQueue::New(IID_IBlockingQueue, (IInterface**)&queue);
+        AutoPtr<ITimeUnit> ms = Milliseconds();
+        AutoPtr<IExecutorService> made;
+        ECode ec = CThreadPoolExecutor::New(2, 2, 0, ms, queue,
+                IID_IExecutorService, (IInterface**)&made);
+        if (ec != NOERROR) {
+            return NameOfThat(ec);
+        }
+        pool = made;
+        face = IThreadPoolExecutor::Probe(pool);
+        return String("made");
+    }
+    if (nullptr == pool.Get()) {
+        return String("!NoPool");
+    }
+    if (ask.Equals("single.shutdown") || ask.Equals("single.terminated")) {
+        Boolean v = !ask.EndsWith("shutdown");
+        ECode ec = ask.EndsWith("shutdown")
+                ? pool->IsShutdown(v) : pool->IsTerminated(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.Equals("single.exec-null")) {
+        AutoPtr<IExecutor> asExecutor = IExecutor::Probe(pool);
+        return NameOfThat(asExecutor->Execute(nullptr));
+    }
+    if (ask.Equals("single.shutdown2")) {
+        return NameOfThat(pool->ShutdownNow(nullptr));
+    }
+    if (nullptr == face.Get()) {
+        return String("!NoFace");
+    }
+    if (ask.EndsWith(".core")) {
+        Integer v = -1;
+        ECode ec = face->GetCorePoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".max")) {
+        Integer v = -1;
+        ECode ec = face->GetMaximumPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".ka.ms")) {
+        Long v = -1;
+        ECode ec = face->GetKeepAliveTime(Milliseconds(), v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".ka.sec")) {
+        AutoPtr<ITimeUnit> unit;
+        CTimeUnit::New(ITimeUnit::SECONDS, IID_ITimeUnit, (IInterface**)&unit);
+        Long v = -1;
+        ECode ec = face->GetKeepAliveTime(unit, v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".room")) {
+        AutoPtr<IBlockingQueue> q;
+        ECode ec = face->GetQueue(q);
+        if (ec != NOERROR || nullptr == q.Get()) {
+            return NameOfThat((ec == NOERROR) ? como::core::E_NULL_POINTER_EXCEPTION : ec);
+        }
+        Integer v = -1;
+        ec = q->RemainingCapacity(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".acto")) {
+        Boolean v = true;
+        ECode ec = face->AllowsCoreThreadTimeOut(v);
+        return (ec == NOERROR) ? TruthOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".poolsize")) {
+        Integer v = -1;
+        ECode ec = face->GetPoolSize(v);
+        return (ec == NOERROR) ? NumberOf(v) : NameOfThat(ec);
+    }
+    if (ask.EndsWith(".tasks")) {
+        Long v = -1;
+        ECode ec = face->GetTaskCount(v);
+        return (ec == NOERROR) ? LongOf(v) : NameOfThat(ec);
+    }
+    return String("!UnknownAsk");
+}
+
+} // namespace
+
+TEST(ExecutorTest, WhatJavaAnswersForEachPoolAFactoryMakes)
+{
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+
+    AutoPtr<IExecutorService> pool;
+    AutoPtr<IThreadPoolExecutor> face;
+
+    for (size_t i = 0;
+         i < sizeof(WHAT_A_FACTORY_IS_ASKED) / sizeof(WHAT_A_FACTORY_IS_ASKED[0]); i++) {
+        String got = WhatAFactoryAnswersFor(WHAT_A_FACTORY_IS_ASKED[i].mSpec,
+                makers, pool, face);
+        EXPECT_STREQ(WHAT_A_FACTORY_IS_ASKED[i].mWant, got.string())
+                << "asked: " << WHAT_A_FACTORY_IS_ASKED[i].mSpec;
+    }
+
+    if (pool != nullptr) {
+        pool->ShutdownNow(nullptr);
+    }
+}
+
+/**
+ * What this tree hands back where java hands back a wrapper: the single-thread
+ * factory's pool can be asked the same numbers as any other, and they are the
+ * ones java would have hidden inside the wrapper. java cannot be asked this, so
+ * there is no line in the table above for it - this case is the record of it.
+ */
+TEST(ExecutorTest, TheSingleThreadPoolSaysWhatItIsMadeOf)
+{
+    AutoPtr<Class> makers = NewExecutors();
+    ASSERT_NE(nullptr, makers.Get());
+
+    AutoPtr<IExecutorService> pool;
+    ASSERT_EQ(NOERROR, makers->NewSingleThreadExecutor(pool));
+    ASSERT_NE(nullptr, pool.Get());
+
+    AutoPtr<IThreadPoolExecutor> face = IThreadPoolExecutor::Probe(pool);
+    ASSERT_NE(nullptr, face.Get());
+
+    Integer core = -1;
+    Integer most = -1;
+    EXPECT_EQ(NOERROR, face->GetCorePoolSize(core));
+    EXPECT_EQ(NOERROR, face->GetMaximumPoolSize(most));
+    EXPECT_EQ(1, core);
+    EXPECT_EQ(1, most);
+
+    Long kept = -1;
+    EXPECT_EQ(NOERROR, face->GetKeepAliveTime(Milliseconds(), kept));
+    EXPECT_EQ(0, kept);
+
+    AutoPtr<IBlockingQueue> queue;
+    EXPECT_EQ(NOERROR, face->GetQueue(queue));
+    ASSERT_NE(nullptr, queue.Get());
+    Integer room = -1;
+    EXPECT_EQ(NOERROR, queue->RemainingCapacity(room));
+    EXPECT_EQ(2147483647, room);
+
+    pool->ShutdownNow(nullptr);
+}
