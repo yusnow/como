@@ -17,16 +17,54 @@
 #include "como/core/ClassLoader.h"
 #include "como/core/CoreUtils.h"
 #include "como/core/System.h"
+#include "como/io/CFileInputStream.h"
 #include "como/util/CHashMap.h"
 #include "comort/system/CPathClassLoader.h"
 #include <comoapi.h>
+#include <unistd.h>
 
+using como::io::CFileInputStream;
+using como::io::IID_IInputStream;
 using como::util::CHashMap;
 using como::util::IID_IHashMap;
 using comort::system::CPathClassLoader;
 
 namespace como {
 namespace core {
+
+namespace {
+
+/** Whether a file stands at the path given. */
+Boolean StandsAt(
+    /* [in] */ const String& path)
+{
+    return 0 == ::access(path.string(), F_OK);
+}
+
+/** The directories a resource of the system is looked for in, the most
+ * particular one first: the resources of the library where an installation
+ * lays them out, the data of the machine, and last the directory the process
+ * was started in, so that a name that stands for a file right there is
+ * answered as well.
+ */
+Array<String> DirectoriesOfSystemResources()
+{
+    Array<String> directories(3);
+    String root;
+    System::GetEnv(String("COMO_ROOT"), &root);
+    if (!root.IsNull() && !root.IsEmpty()) {
+        directories[0] = root + String("/libcore/resources/");
+    }
+    String data;
+    System::GetEnv(String("DATA_PATH"), &data);
+    if (!data.IsNull() && !data.IsEmpty()) {
+        directories[1] = data + String("/");
+    }
+    directories[2] = String("");
+    return directories;
+}
+
+}  // namespace
 
 COMO_INTERFACE_IMPL_1(ClassLoader, SyncObject, IClassLoader);
 
@@ -205,6 +243,28 @@ ECode ClassLoader::LoadMetadata(
 AutoPtr<IInputStream> ClassLoader::GetSystemResourceAsStream(
     /* [in] */ const String& name)
 {
+    if (name.IsNull() || name.IsEmpty()) {
+        return nullptr;
+    }
+
+    Array<String> directories = DirectoriesOfSystemResources();
+    for (Integer i = 0; i < directories.GetLength(); i++) {
+        if (directories[i].IsNull()) {
+            // A directory the machine does not name is no place to look in.
+            continue;
+        }
+        String path = directories[i] + name;
+        if (!StandsAt(path)) {
+            continue;
+        }
+        AutoPtr<IInputStream> stream;
+        if (SUCCEEDED(CFileInputStream::New(path, IID_IInputStream, (IInterface**)&stream))) {
+            return stream;
+        }
+    }
+
+    // A resource that stands nowhere is a resource that is not there: the
+    // caller is told so by getting nothing, which is how java answers as well.
     return nullptr;
 }
 

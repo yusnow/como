@@ -249,63 +249,12 @@ private:
      * </pre>
      * *: depends on eras
      */
-    static constexpr Integer MIN_VALUES[] = {
-        0,               // ERA
-        -292275055,      // YEAR
-        JANUARY,         // MONTH
-        1,               // WEEK_OF_YEAR
-        0,               // WEEK_OF_MONTH
-        1,               // DAY_OF_MONTH
-        1,               // DAY_OF_YEAR
-        SUNDAY,          // DAY_OF_WEEK
-        1,               // DAY_OF_WEEK_IN_MONTH
-        AM,              // AM_PM
-        0,               // HOUR
-        0,               // HOUR_OF_DAY
-        0,               // MINUTE
-        0,               // SECOND
-        0,               // MILLISECOND
-        -13 * ONE_HOUR,  // ZONE_OFFSET (UNIX compatibility)
-        0                // DST_OFFSET
-    };
-    static constexpr Integer LEAST_MAX_VALUES[] = {
-        0,               // ERA (initialized later)
-        0,               // YEAR (initialized later)
-        JANUARY,         // MONTH (Showa 64 ended in January.)
-        0,               // WEEK_OF_YEAR (Showa 1 has only 6 days which could be 0 weeks.)
-        4,               // WEEK_OF_MONTH
-        28,              // DAY_OF_MONTH
-        0,               // DAY_OF_YEAR (initialized later)
-        SATURDAY,        // DAY_OF_WEEK
-        4,               // DAY_OF_WEEK_IN
-        PM,              // AM_PM
-        11,              // HOUR
-        23,              // HOUR_OF_DAY
-        59,              // MINUTE
-        59,              // SECOND
-        999,             // MILLISECOND
-        14 * ONE_HOUR,   // ZONE_OFFSET
-        20 * ONE_MINUTE  // DST_OFFSET (historical least maximum)
-    };
-    static constexpr Integer MAX_VALUES[] = {
-        0,              // ERA
-        292278994,      // YEAR
-        DECEMBER,       // MONTH
-        53,             // WEEK_OF_YEAR
-        6,              // WEEK_OF_MONTH
-        31,             // DAY_OF_MONTH
-        366,            // DAY_OF_YEAR
-        SATURDAY,       // DAY_OF_WEEK
-        6,              // DAY_OF_WEEK_IN
-        PM,             // AM_PM
-        11,             // HOUR
-        23,             // HOUR_OF_DAY
-        59,             // MINUTE
-        59,             // SECOND
-        999,            // MILLISECOND
-        14 * ONE_HOUR,  // ZONE_OFFSET
-        2 * ONE_HOUR    // DST_OFFSET (double summer time)
-    };
+    // The three tables below are the ones java keeps as static int arrays and
+    // fills in a static initializer: they are written into while the calendar
+    // system is being set up, so they are not constants here either.
+    static Integer MIN_VALUES[];
+    static Integer LEAST_MAX_VALUES[];
+    static Integer MAX_VALUES[];
 
     /**
      * jdate always has a como::util::calendar::LocalGregorianCalendar::Date instance to

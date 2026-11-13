@@ -53,9 +53,65 @@ COMO_INTERFACE_IMPL_1(JapaneseImperialCalendar, Calendar, IJapaneseImperialCalen
 
 Array<IEra*> JapaneseImperialCalendar::sEras;
 Array<Long> JapaneseImperialCalendar::sSinceFixedDates;
-constexpr Integer JapaneseImperialCalendar::MIN_VALUES[];
-constexpr Integer JapaneseImperialCalendar::LEAST_MAX_VALUES[];
-constexpr Integer JapaneseImperialCalendar::MAX_VALUES[];
+Integer JapaneseImperialCalendar::MIN_VALUES[] = {
+    0,               // ERA
+    -292275055,      // YEAR
+    JANUARY,         // MONTH
+    1,               // WEEK_OF_YEAR
+    0,               // WEEK_OF_MONTH
+    1,               // DAY_OF_MONTH
+    1,               // DAY_OF_YEAR
+    SUNDAY,          // DAY_OF_WEEK
+    1,               // DAY_OF_WEEK_IN_MONTH
+    AM,              // AM_PM
+    0,               // HOUR
+    0,               // HOUR_OF_DAY
+    0,               // MINUTE
+    0,               // SECOND
+    0,               // MILLISECOND
+    -13 * ONE_HOUR,  // ZONE_OFFSET (UNIX compatibility)
+    0                // DST_OFFSET
+};
+
+Integer JapaneseImperialCalendar::LEAST_MAX_VALUES[] = {
+    0,               // ERA (initialized later)
+    0,               // YEAR (initialized later)
+    JANUARY,         // MONTH (Showa 64 ended in January.)
+    0,               // WEEK_OF_YEAR (Showa 1 has only 6 days which could be 0 weeks.)
+    4,               // WEEK_OF_MONTH
+    28,              // DAY_OF_MONTH
+    0,               // DAY_OF_YEAR (initialized later)
+    SATURDAY,        // DAY_OF_WEEK
+    4,               // DAY_OF_WEEK_IN
+    PM,              // AM_PM
+    11,              // HOUR
+    23,              // HOUR_OF_DAY
+    59,              // MINUTE
+    59,              // SECOND
+    999,             // MILLISECOND
+    14 * ONE_HOUR,   // ZONE_OFFSET
+    20 * ONE_MINUTE  // DST_OFFSET (historical least maximum)
+};
+
+Integer JapaneseImperialCalendar::MAX_VALUES[] = {
+    0,              // ERA
+    292278994,      // YEAR
+    DECEMBER,       // MONTH
+    53,             // WEEK_OF_YEAR
+    6,              // WEEK_OF_MONTH
+    31,             // DAY_OF_MONTH
+    366,            // DAY_OF_YEAR
+    SATURDAY,       // DAY_OF_WEEK
+    6,              // DAY_OF_WEEK_IN
+    PM,             // AM_PM
+    11,             // HOUR
+    23,             // HOUR_OF_DAY
+    59,             // MINUTE
+    59,             // SECOND
+    999,            // MILLISECOND
+    14 * ONE_HOUR,  // ZONE_OFFSET
+    2 * ONE_HOUR    // DST_OFFSET (double summer time)
+};
 Boolean JapaneseImperialCalendar::sInitialized = false;
 SyncObject JapaneseImperialCalendar::sInitLock;
 
@@ -141,8 +197,8 @@ ECode JapaneseImperialCalendar::StaticInitialize()
         sEras.Set(index++, e);
     }
 
-    *const_cast<Integer*>(&LEAST_MAX_VALUES[ERA]) = sEras.GetLength() - 1;
-    *const_cast<Integer*>(&MAX_VALUES[ERA]) = sEras.GetLength() - 1;
+    LEAST_MAX_VALUES[ERA] = sEras.GetLength() - 1;
+    MAX_VALUES[ERA] = sEras.GetLength() - 1;
 
     // Calculate the least maximum year and least day of Year
     // values. The following code assumes that there's at most one
@@ -150,19 +206,21 @@ ECode JapaneseImperialCalendar::StaticInitialize()
     Integer year = IInteger::MAX_VALUE;
     Integer dayOfYear = IInteger::MAX_VALUE;
     GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, date);
-    for (Integer i = 0; i < sEras.GetLength(); i++) {
+    // The era before Meiji is the Gregorian one and has no year of its own to
+    // be counted here, so the walk begins at the first era the resource names.
+    for (Integer i = 1; i < sEras.GetLength(); i++) {
         Long fd = sSinceFixedDates[i];
         AutoPtr<ICalendarDate> transitionDate;
         sEras[i]->GetSinceDate(transitionDate);
-        Integer year;
-        transitionDate->GetYear(year);
-        date->SetDate(year, IBaseCalendar::JANUARY, 1);
+        Integer transitionYear;
+        transitionDate->GetYear(transitionYear);
+        date->SetDate(transitionYear, IBaseCalendar::JANUARY, 1);
         Long fdd;
         IBaseCalendar::Probe(GetGcal())->GetFixedDate(date, fdd);
         if (fd != fdd) {
             dayOfYear = Math::Min((Integer)(fd - fdd) + 1, dayOfYear);
         }
-        date->SetDate(year, IBaseCalendar::DECEMBER, 31);
+        date->SetDate(transitionYear, IBaseCalendar::DECEMBER, 31);
         IBaseCalendar::Probe(GetGcal())->GetFixedDate(date, fdd);
         if (fd != fdd) {
             dayOfYear = Math::Min((Integer)(fdd - fd) + 1, dayOfYear);
@@ -181,9 +239,8 @@ ECode JapaneseImperialCalendar::StaticInitialize()
         year = Math::Min(y, year);
     }
 
-    *const_cast<Integer*>(&LEAST_MAX_VALUES[YEAR]) =
-        year;  // Max year could be smaller than this value.
-    *const_cast<Integer*>(&LEAST_MAX_VALUES[DAY_OF_YEAR]) = dayOfYear;
+    LEAST_MAX_VALUES[YEAR] = year;  // Max year could be smaller than this value.
+    LEAST_MAX_VALUES[DAY_OF_YEAR] = dayOfYear;
 
     sInitialized = true;
 
@@ -1385,8 +1442,11 @@ ECode JapaneseImperialCalendar::GetActualMaximum(
             GetJcal()->GetCalendarDate(ILong::MAX_VALUE, GetZone(), jd);
             AutoPtr<IEra> daEra, jdEra;
             Integer daY, jdY;
-            if ((date->GetEra(daEra), daEra) == (jd->GetEra(jdEra), jdEra) &&
-                (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY)) {
+            // A date of the last era and the last year it has is counted
+            // in weeks, every other date is one of the three or four the
+            // month has, as java counts them.
+            if (!((date->GetEra(daEra), daEra) == (jd->GetEra(jdEra), jdEra) &&
+                  (date->GetYear(daY), daY) == (jd->GetYear(jdY), jdY))) {
                 AutoPtr<ICalendarDate> d;
                 GetGcal()->NewCalendarDate(TimeZone::NO_TIMEZONE, d);
                 Integer m;

@@ -61,7 +61,10 @@ ECode LocalGregorianCalendar::GetLocalGregorianCalendar(
     while (eraTokens->HasMoreTokens(hasMore), hasMore) {
         String items;
         eraTokens->NextToken(items);
-        items.Trim();
+        // The trim answers a new string rather than changing this one: an era
+        // that follows another in the properties file begins with the blanks
+        // that stand before the backslash that ended the line above it.
+        items = items.Trim();
         AutoPtr<IStringTokenizer> itemTokens;
         CStringTokenizer::New(items, ",", IID_IStringTokenizer, (IInterface**)&itemTokens);
         String eraName;
