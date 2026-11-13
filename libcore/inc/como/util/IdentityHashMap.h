@@ -222,6 +222,21 @@ public:
     Integer PlaceOf(
         /* [in] */ IInterface* key);
 
+    /** Whether a pair stands at a place of the table. */
+    Boolean StandsAt(
+        /* [in] */ Integer place);
+
+    /**
+     * What a key is kept as: a key that is null is kept as a stand-in of its
+     * own, an empty place of the table being a null itself.
+     */
+    static IInterface* KeyAsStored(
+        /* [in] */ IInterface* key);
+
+    /** The key as it is answered: the stand-in answers null. */
+    static IInterface* KeyAsAnswered(
+        /* [in] */ IInterface* stored);
+
     /** The key standing at a place of the table (places are even). */
     IInterface* KeyAt(
         /* [in] */ Integer place);

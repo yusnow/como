@@ -5299,3 +5299,29 @@ comort + 删 ZMQ 二进制）。
   与第四十八、四十九批那两处同族。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4022** 例（+2）。
 
+
+**2026-11-13（B290：`IdentityHashMap` 的 null 键把「空位」当成「找到了」，已修）**：
+
+- 走查对象：`libcore/src/como/util/IdentityHashMap.cpp`（709 行，`COM_PUBLIC`，
+  此前**没有任何测试目录**）。
+- 缺陷：`PlaceOf` 用 `mTable[at] == key` 判命中，而空位就是 `nullptr`，于是
+  `PlaceOf(nullptr)` 在 0 号位为空时立刻答「找到」：`Put(nullptr, v)` 把值写进
+  1 号位、键不写、`mCount` 不加。`size()` 答 0、`get(null)` 答得出 v、
+  `entrySet` 里一对也没有；0 号位已被别人占住时又答「没有」。
+- 真值：java 的 `IdentityHashMap` 允许 null 键（`NULL_KEY` 哨兵 +
+  `maskNull`/`unmaskNull`），`put(null,v)` 是一对、`size()` 是 1。
+- 改法：照 `HashSet::GetPRESENT` 的写法加进程级哨兵（真 `Object`，因为
+  `Array<IInterface*>::Set` 会对元素加引用），`KeyAsStored`/`KeyAsAnswered`
+  负责进出；`PlaceOf`/`Put`/`Remove` 用存下的键，`KeyAt` 回答时还原成 null，
+  走法与 `GetHashCode`/`Equals` 改问原始槽位；`AnEntryIterator::Remove`
+  原先「键为 null 就当槽位空了」一并改掉。
+- 判据：新建 `test/libcore/como/util/identityhashmap`，6 例。**改前**：null 键
+  那一例 5 处失败（size 0、pair 取不到、remove 后 containsKey 仍真）；其余 5 例
+  改前改后都绿，它们守的是既有语义、不是这条缺陷的判据。**改后** 6/6。
+- 两个自己踩过的坑：① identity 表必须用**同一个对象**去查，第一版用新装箱的
+  整数查全答「没有」；② 键的生命周期要活到查询结束，不能 `key = nullptr` 之后
+  再用新对象查。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4049** 例
+  （+6，也就是新增的那一个二进制）。
+
+

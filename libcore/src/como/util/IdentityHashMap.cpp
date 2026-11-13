@@ -16,6 +16,7 @@
 
 #include "como/util/IdentityHashMap.h"
 #include "como.util.ISet.h"
+#include <comoobj.h>
 #include <cstdint>
 #include <utility>
 
@@ -28,6 +29,22 @@ namespace como {
 namespace util {
 
 namespace {
+
+/**
+ * What a key that is null is kept as.
+ *
+ * An empty place of the table is a null itself, so a null key needs something
+ * else to stand for it - java keeps a stand-in of its own (NULL_KEY) for the
+ * same reason, and its table has one null too. The stand-in is one object for
+ * the whole process, so that two maps that both hold a null key are hashed the
+ * same way; what tells it from every key a caller can give is where it lives,
+ * which is what the table compares as well.
+ */
+IInterface* TheNullKey()
+{
+    static AutoPtr<IObject> standIn = new Object();
+    return standIn.Get();
+}
 
 /**
  * Closes the run a removal left behind: the pairs that stood after the taken
@@ -148,7 +165,7 @@ ECode IdentityHashMap::AnEntryIterator::HasNext(
 {
     Integer places = mOwner->PlaceCount();
     Integer at = mWhere;
-    while (at < places && mOwner->KeyAt(at) == nullptr) {
+    while (at < places && !mOwner->StandsAt(at)) {
         at += 2;
     }
     result = (at < places);
@@ -160,7 +177,7 @@ ECode IdentityHashMap::AnEntryIterator::Next(
 {
     object = nullptr;
     Integer places = mOwner->PlaceCount();
-    while (mWhere < places && mOwner->KeyAt(mWhere) == nullptr) {
+    while (mWhere < places && !mOwner->StandsAt(mWhere)) {
         mWhere += 2;
     }
     if (mWhere >= places) {
@@ -179,10 +196,13 @@ ECode IdentityHashMap::AnEntryIterator::Remove()
         // is what java answers as well.
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }
-    IInterface* key = mOwner->KeyAt(mLast);
-    if (key == nullptr) {
+    if (!mOwner->StandsAt(mLast)) {
+        mLast = -1;
         return NOERROR;
     }
+    // A key that answers null is a key as well: taking it out goes through the
+    // same stand-in the map keeps it as.
+    IInterface* key = mOwner->KeyAt(mLast);
     FAIL_RETURN(mOwner->Remove(key));
     mLast = -1;
     return NOERROR;
@@ -448,15 +468,16 @@ Integer IdentityHashMap::HashOf(
 Integer IdentityHashMap::PlaceOf(
     /* [in] */ IInterface* key)
 {
+    IInterface* stored = KeyAsStored(key);
     Integer places = mTable.GetLength();
     if (0 == places) {
         return -1;
     }
     Integer mask = places - 2;
-    Integer at = (HashOf(key) & mask) & ~1;
+    Integer at = (HashOf(stored) & mask) & ~1;
     while (true) {
         IInterface* standing = mTable[at];
-        if (standing == key) {
+        if (standing == stored) {
             return at;
         }
         if (standing == nullptr) {
@@ -466,13 +487,32 @@ Integer IdentityHashMap::PlaceOf(
     }
 }
 
+Boolean IdentityHashMap::StandsAt(
+    /* [in] */ Integer place)
+{
+    return (place >= 0) && (place < mTable.GetLength()) &&
+                                            (mTable[place] != nullptr);
+}
+
+IInterface* IdentityHashMap::KeyAsStored(
+    /* [in] */ IInterface* key)
+{
+    return (nullptr == key) ? TheNullKey() : key;
+}
+
+IInterface* IdentityHashMap::KeyAsAnswered(
+    /* [in] */ IInterface* stored)
+{
+    return (stored == TheNullKey()) ? nullptr : stored;
+}
+
 IInterface* IdentityHashMap::KeyAt(
     /* [in] */ Integer place)
 {
     if (place < 0 || place >= mTable.GetLength()) {
         return nullptr;
     }
-    return mTable[place];
+    return KeyAsAnswered(mTable[place]);
 }
 
 IInterface* IdentityHashMap::ValueAt(
@@ -603,11 +643,12 @@ ECode IdentityHashMap::Put(
     FAIL_RETURN(MakeRoom());
     Integer places = mTable.GetLength();
     Integer mask = places - 2;
-    Integer at = (HashOf(key) & mask) & ~1;
+    IInterface* stored = KeyAsStored(key);
+    Integer at = (HashOf(stored) & mask) & ~1;
     while (mTable[at] != nullptr) {
         at = (at + 2) & mask;
     }
-    mTable.Set(at, key);
+    mTable.Set(at, stored);
     mTable.Set(at + 1, value);
     mCount++;
     if (prevValue != nullptr) {
@@ -680,7 +721,7 @@ ECode IdentityHashMap::Equals(
             continue;
         }
         AutoPtr<IInterface> value;
-        FAIL_RETURN(other->Get(key, value));
+        FAIL_RETURN(other->Get(KeyAsAnswered(key), value));
         if (value.Get() != mTable[i + 1]) {
             return NOERROR;
         }
@@ -699,7 +740,9 @@ ECode IdentityHashMap::GetHashCode(
         if (mTable[i] == nullptr) {
             continue;
         }
-        sum += HashOf(mTable[i]) ^ HashOf(mTable[i + 1]);
+        // The key is hashed as it is answered: a null key is a zero to java,
+        // and the stand-in it is kept as is not a key of this map.
+        sum += HashOf(KeyAsAnswered(mTable[i])) ^ HashOf(mTable[i + 1]);
     }
     hash = (Long)sum;
     return NOERROR;
