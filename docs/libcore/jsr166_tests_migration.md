@@ -5541,3 +5541,44 @@ comort + 删 ZMQ 二进制）。
   Android 8 的式子答 5 —— JDK 9 之后重写了这一支。COMO 与 Android 8 的式子逐字相同，所以判据按 5 写，
   并在用例注释里写明出处。
 - 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4073** 例。
+
+**2026-11-13（B308：Timer / TimerTask 的四态状态机与一次悬挂指针，补五条判据）**：
+
+- 起点：`test/libcore/como/util/timer` 9 例全绿，但没有一条 Java 真值表；而 `TimerTask` 的三个布尔
+  （`mCancelled` / `mDone` / `mOwner`）把 java 的四个状态（VIRGIN / SCHEDULED / EXECUTED / CANCELLED）
+  压成了一个近似，`Timer::Cancel()` 还直接伸手改任务的状态。
+- 真值机：`java.util.Timer` 本机 JDK 17 可直接当真值（探查脚本 `/home/xilong/hd8t/tmp/jic/Tm.java`、
+  `Tm2.java`），拿到 19 条答案。**四处偏差**：
+  1. **定时器取消之后，任务自己还能被取消**：java 答 `true`（任务的状态仍是 SCHEDULED，`Timer.cancel()`
+     只清队列、不碰任务），这一边答 `false`（`Timer::Cancel` 先把每个任务的 `mCancelled` 置上了）。
+  2. **定时器取消之后 `purge()` 答 0**：java 的队列已被清空；这一边任务还留在 `mTasks` 里且标着取消，
+     答 1。同一条规矩的第三面：**一次性任务跑过之后 `purge()` 也答 0**（java 在跑之前就把它移出队列），
+     这一边答 1。
+  3. **`scheduledExecutionTime()` 对重复任务答的是「上一次跑的那个时刻」**，不是「下一次」：
+     java 的式子是 `nextExecutionTime - period`（固定速率存负数周期，等价于减绝对周期）。
+     实测 `period=400` 的任务跑过一次之后，java 答的是那次跑的时刻，这一边答的是下一次（整整差一个周期）；
+     连「一次都没跑之前」那个怪答案（`首次时刻 - 周期`，落在过去）也一并对上。
+  4. **生命周期**：`TimerTask::Cancel()` 去锁 `owner->mMutex`，而 `Timer` 析构之后这个指针没人清 ——
+     `delete timer; task.Cancel();` 在 release 树上**直接挂死**（`rc=124`：锁一块已经释放的 mutex），
+     在带 ASan 的树上就是 heap-use-after-free。
+- 改法：把状态搬回 `TimerTask`（自己一把 `std::mutex` + `Integer mState` + 有符号周期 + `mRunning`），
+  `Timer` 只管队列与唤醒；`Cancel()` 只清队列、`purge()` 只数队列里还标着取消的；一次性任务跑完即出队；
+  运行中的任务**留在队列里并标 `mRunning`**（这样调用方在它跑的时候不会被骗着去释放它），
+  `purge()` 跳过运行中的；跑完之后不再回插任何东西 —— 悬挂指针的根就没有了。
+- 判据 9 → **14 例**：`ACancelledTimerLeavesWhatItsTasksHoldAlone`、`WhatRanOnceIsOutOfTheTimerAlready`、
+  `TheTimeOfARepeatingTaskIsTheOneItRanLast`、`ATaskIsNotPutInAgainOnceItWasCancelledOrRan`、
+  `ATaskOutlivesTheTimerItStoodIn`。
+- **改前对照**（把三个文件换回 HEAD 重编）：前三条用例红（purge 答 1 而非 0、cancel 答 false 而非 true、
+  重复任务的时刻差一个周期），`ATaskOutlivesTheTimerItStoodIn` **挂死（rc=124）**；
+  `ATaskIsNotPutInAgainOnceItWasCancelledOrRan` 改前改后都绿（它守的是既有语义，不是这四条之一的判据）。
+- **改了既有的一条断言（披露）**：`test/libcore/como/util/collections/main.cpp` 里 harmony 迁来的
+  `WhatIsCancelledBeforeItRunsNeverRuns` 末尾写着「What a cancelled timer was holding is cancelled with it」，
+  断言的正是第 1、2 条偏差，已按 java 改成「定时器不取消它的任务 / 取消之后没有东西可给 purge 取」。
+- **并发再压一次**（`/home/xilong/hd8t/tmp/jic/tmconc2.cpp`，4 线程 × 50 任务 × 60 轮，调度/取消/purge 交叉）：
+  三次各 90 秒上限都跑完、退出码 0，没有挂住也没有崩溃。**第一版的重写在这里翻过车**：运行时把任务从
+  队列里摘掉、跑完再放回，给「cancel 之后立刻释放」留了一个回插悬垂指针的窗口；改成「运行中留队列 +
+  `mRunning`」之后消失。
+- **一个必须写下来的契约（代码里也写了）**：java 靠 GC 保活任务，这里靠调用方。所以「任务还在定时器里、
+  或者正被它跑」时不能释放；`Purge()` 跳过运行中的任务，因此那一次可能答 0，必要时再问一次；
+  最省心的办法是先 `Cancel()` 定时器（或让它析构，析构会 cancel 并 join），此后就没有东西在跑了。
+- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4078** 例。

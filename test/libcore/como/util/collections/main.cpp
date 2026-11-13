@@ -1901,16 +1901,17 @@ TEST(CollectionsTest, WhatIsCancelledBeforeItRunsNeverRuns)
     EXPECT_LE(1, timer.Purge());
     timer.Cancel();
 
-    // What a cancelled timer was holding is cancelled with it, and let go of
-    // when the timer is asked to purge: a task that stands in a timer that
-    // will never run again is not one that is still going to run.
+    // Cancelling a timer says nothing about the tasks that stood in it:
+    // java clears the queue and leaves every task at the state it was at, so
+    // the task is not cancelled by it and there is nothing left for a purge
+    // to take out.
     ACountedTask pending;
     Timer stopped;
     ASSERT_EQ(NOERROR, stopped.Schedule(&pending, 5000));
-    EXPECT_TRUE(pending.IsCancelled() == false);
+    EXPECT_FALSE(pending.IsCancelled());
     stopped.Cancel();
-    EXPECT_TRUE(pending.IsCancelled());
-    EXPECT_LE(1, stopped.Purge());
+    EXPECT_FALSE(pending.IsCancelled()) << "a timer does not cancel its tasks";
+    EXPECT_EQ(0, (int)stopped.Purge()) << "the queue went with the timer";
 }
 
 TEST(CollectionsTest, WhatIsNotATaskOrNotADelayIsRefused)

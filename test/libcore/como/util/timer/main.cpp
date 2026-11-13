@@ -41,7 +41,8 @@ public:
 };
 
 /** Waits until the task has run this often, and says whether it got there. */
-Boolean Reaches(CountingTask* task, Integer wanted)
+template <typename ATask>
+Boolean Reaches(ATask* task, Integer wanted)
 {
     Long deadline = Now() + 2000;
     while (Now() < deadline) {
@@ -222,4 +223,138 @@ TEST(TimerTest, WhatRanOnceDoesNotRunAgainWhenCancelledAfterTheFact)
     EXPECT_TRUE(Reaches(&another, 1));
 
     timer.Cancel();
+}
+
+/** A task that writes down the time it was told it was to run for, from
+ * inside the run itself, which is what java answers that time for. */
+class StampingTask : public TimerTask
+{
+public:
+    void Run() override
+    {
+        int n = mRuns++;
+        if (n < 4) {
+            mStamps[n] = ScheduledExecutionTime();
+        }
+    }
+
+    std::atomic<Integer> mRuns = { 0 };
+    Long mStamps[4] = { 0, 0, 0, 0 };
+};
+
+/**
+ * Cancelling a timer says nothing about the tasks that stood in it: java's
+ * Timer.cancel clears the queue and leaves every task at the state it was at,
+ * so a task that was put in still answers that it was to be cancelled, still
+ * answers when it was to run, and there is nothing left for a purge to take
+ * out.
+ */
+TEST(TimerTest, ACancelledTimerLeavesWhatItsTasksHoldAlone)
+{
+    Timer timer;
+    CountingTask task;
+
+    EXPECT_EQ(NOERROR, timer.Schedule(&task, 10000));
+    Long at = task.ScheduledExecutionTime();
+    timer.Cancel();
+
+    EXPECT_EQ(0, (int)timer.Purge()) << "the timer was emptied by the cancel";
+    EXPECT_TRUE(task.Cancel()) << "and the task still says it stood in it";
+    EXPECT_EQ(at, task.ScheduledExecutionTime())
+            << "and still says when it was to run";
+    EXPECT_TRUE(task.IsCancelled());
+
+    Rest(120);
+    EXPECT_EQ(0, (int)task.mRuns) << "and nothing ran";
+}
+
+/**
+ * A task that runs once leaves the timer by itself: java takes it out of the
+ * queue before it runs, so a purge afterwards finds nothing to take out.
+ */
+TEST(TimerTest, WhatRanOnceIsOutOfTheTimerAlready)
+{
+    Timer timer;
+    CountingTask task;
+
+    EXPECT_EQ(NOERROR, timer.Schedule(&task, 30));
+    EXPECT_TRUE(Reaches(&task, 1));
+
+    EXPECT_EQ(0, (int)timer.Purge()) << "it left when it ran";
+    EXPECT_EQ(0, (int)timer.Purge());
+
+    timer.Cancel();
+}
+
+/**
+ * What a repeating task is told it was to run for is the run it ran last, not
+ * the one that is next, which is what java answers: inside the run it is the
+ * run in progress, and between two runs it is the one before.
+ */
+TEST(TimerTest, TheTimeOfARepeatingTaskIsTheOneItRanLast)
+{
+    Timer timer;
+    StampingTask task;
+
+    Long before = Now();
+    EXPECT_EQ(NOERROR, timer.Schedule(&task, 100, 400));
+    // Nothing has run yet, and java answers the run that is next less one
+    // period, which stands before now.
+    Long ahead = task.ScheduledExecutionTime();
+    EXPECT_GE(ahead, before - 400);
+    EXPECT_LE(ahead, before - 200);
+
+    EXPECT_TRUE(Reaches(&task, 1));
+    Long firstRun = task.mStamps[0];
+    EXPECT_GE(firstRun, before + 50) << "the first run is the one it was put in for";
+    EXPECT_LE(firstRun, before + 900);
+
+    // Between the first and the second run the time answered is the first
+    // run itself, which is what the task was told from inside it.
+    EXPECT_EQ(firstRun, task.ScheduledExecutionTime())
+            << "between two runs it is the one before";
+
+    timer.Cancel();
+}
+
+/**
+ * A task is put in once: one that was cancelled, one that already ran and one
+ * that stands in a timer are all refused, the way java answers
+ * IllegalStateException.
+ */
+TEST(TimerTest, ATaskIsNotPutInAgainOnceItWasCancelledOrRan)
+{
+    Timer timer;
+    CountingTask cancelled;
+    CountingTask ran;
+
+    EXPECT_EQ(NOERROR, timer.Schedule(&cancelled, 10000));
+    EXPECT_TRUE(cancelled.Cancel());
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION,
+              timer.Schedule(&cancelled, 10));
+
+    EXPECT_EQ(NOERROR, timer.Schedule(&ran, 20));
+    EXPECT_TRUE(Reaches(&ran, 1));
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, timer.Schedule(&ran, 10));
+
+    timer.Cancel();
+}
+
+/**
+ * A task outlives the timer it stood in: the timer holds it and not the other
+ * way round, so asking a task about itself after its timer is gone is a
+ * question the task can answer on its own.
+ */
+TEST(TimerTest, ATaskOutlivesTheTimerItStoodIn)
+{
+    Timer* timer = new Timer();
+    CountingTask task;
+
+    EXPECT_EQ(NOERROR, timer->Schedule(&task, 10000));
+    Long at = task.ScheduledExecutionTime();
+    delete timer;
+
+    EXPECT_TRUE(task.Cancel()) << "it still says it stood in a timer";
+    EXPECT_EQ(at, task.ScheduledExecutionTime());
+    EXPECT_TRUE(task.IsCancelled());
 }
