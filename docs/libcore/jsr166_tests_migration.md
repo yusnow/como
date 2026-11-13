@@ -5427,3 +5427,17 @@ comort + 删 ZMQ 二进制）。
 - 判据：`testRandomAccessFile` 13 → **14 例**（越界写补零此前没有：空文件 seek(4) 写一个字节，
   长度 5、前四字节是 0；以及从 1 号位写三个字节，长度 4、0 号位是 0）。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4060** 例。
+
+**2026-11-13（B299：并发 soak 长跑，三个种子 × 4 分钟）**：
+
+- 工具：`test/libcore/como/util/concurrent/soak` 的 `comoConcurrentSoak`（树里已有，不新建）。
+  三个种子 `20261099` / `424242` / `555001`，各 `--duration 240s`；其中第一个跑满并留下完整汇总。
+- 读数（seed 20261099，240 s）：208 轮、207732 次入队（lost 0）、203001 次累加（lost 0）、
+  102720 次交接（lost 0）、`lost from maps` 0、`calls refused` 0、`walks disturbed` 0、
+  `threads left running` 0，结束语 `nothing was lost`；RSS 17.6 → 20.2 MB 后持平，
+  heap 的 alloc/free 同步增长，线程数 2 → 2。另两个种子跑到 73 s 时的进度读数同形（各项 lost 0，
+  RSS 19.5 MB 级稳定）。
+- **没做的**：`stressTest` 这棵树里没有构建（需要 `COMO_WITH_STRESS_TEST=enable` 重新 cmake）。
+  重新配置会牵动 ZeroMQ 开关，风险大于本轮收益，留到专门的长跑批次（配 `runStressTest.sh`）。
+  这不算长跑覆盖的替代品：soak 只压并发容器，压测还压 RPC/反射/组件创建。
+- 回归：无代码改动（本批只跑与记档）。
