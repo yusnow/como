@@ -65,6 +65,7 @@ add_subdirectory(rpcproto)
 add_subdirectory(monitor)
 add_subdirectory(monitorcmd)
 add_subdirectory(util)
+add_subdirectory(memory)
 
 # Nothing here speaks ZeroMQ unless the transport was built with it, see
 # test/runtime/rpc/CMakeLists.txt.

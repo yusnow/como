@@ -54,6 +54,46 @@ static Integer bswap_2x16(Integer v)
     return v;
 }
 
+/**
+ * The bytes at an address, taken as elements of that size, into an array.
+ *
+ * The address need not be a multiple of the element size. What stands there is
+ * bytes, and they are taken as bytes - which is what the Poke*Array forms have
+ * always done in the other direction (they memcpy). Walking the address as a
+ * `const T*`, which is what Array::Copy does, is a misaligned read: it happens
+ * to work on x86 and is undefined behaviour on targets that refuse it, and the
+ * note at the top of this file says the packed forms are here for exactly that
+ * reason. Measured with the alignment sanitizer: "reference binding to
+ * misaligned address ... for type 'const double', which requires 8 byte
+ * alignment", out of Array::Copy.
+ *
+ * Answers how many elements were moved, the same as Array::Copy: none when the
+ * place to put them is not one of the array's, and no more than there is room
+ * for from there.
+ */
+template<typename T>
+static Long TakeFromAnAddress(
+    /* [out] */ Array<T>& dst,
+    /* [in] */ Integer dstOffset,
+    /* [in] */ HANDLE address,
+    /* [in] */ Integer count)
+{
+    if ((0 == address) || dst.IsNull()) {
+        return 0;
+    }
+    if ((dstOffset < 0) || ((Long)dstOffset > (Long)dst.GetLength())) {
+        return 0;
+    }
+    Long room = (Long)dst.GetLength() - (Long)dstOffset;
+    Long n = (room < (Long)count) ? room : (Long)count;
+    if (n <= 0) {
+        return 0;
+    }
+    memcpy(reinterpret_cast<Byte*>(dst.GetPayload()) + (Long)dstOffset * (Long)sizeof(T),
+           reinterpret_cast<const void*>(address), (size_t)(n * (Long)sizeof(T)));
+    return n;
+}
+
 static void SwapShorts(
     /* [in] */ Short* dstShorts,
     /* [in] */ const Short* srcShorts,
@@ -400,7 +440,7 @@ ECode Memory::PeekCharArray(
         SwapIntegers(reinterpret_cast<Integer*>(dst.GetPayload()) + dstOffset,
                      reinterpret_cast<Integer*>(address), charCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Char*>(address), charCount);
+        TakeFromAnAddress(dst, dstOffset, address, charCount);
     }
     return NOERROR;
 }
@@ -416,7 +456,7 @@ ECode Memory::PeekDoubleArray(
         SwapLongs(reinterpret_cast<Long*>(dst.GetPayload()) + dstOffset,
                   reinterpret_cast<Long*>(address), doubleCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Double*>(address), doubleCount);
+        TakeFromAnAddress(dst, dstOffset, address, doubleCount);
     }
     return NOERROR;
 }
@@ -432,7 +472,7 @@ ECode Memory::PeekFloatArray(
         SwapIntegers(reinterpret_cast<Integer*>(dst.GetPayload()) + dstOffset,
                      reinterpret_cast<Integer*>(address), floatCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Float*>(address), floatCount);
+        TakeFromAnAddress(dst, dstOffset, address, floatCount);
     }
     return NOERROR;
 }
@@ -447,7 +487,7 @@ ECode Memory::PeekIntegerArray(
     if (swap) {
         SwapIntegers(dst.GetPayload() + dstOffset, reinterpret_cast<Integer*>(address), intCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Integer*>(address), intCount);
+        TakeFromAnAddress(dst, dstOffset, address, intCount);
     }
     return NOERROR;
 }
@@ -462,7 +502,7 @@ ECode Memory::PeekLongArray(
     if (swap) {
         SwapLongs(dst.GetPayload() + dstOffset, reinterpret_cast<Long*>(address), longCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Long*>(address), longCount);
+        TakeFromAnAddress(dst, dstOffset, address, longCount);
     }
     return NOERROR;
 }
@@ -477,7 +517,7 @@ ECode Memory::PeekShortArray(
     if (swap) {
         SwapShorts(dst.GetPayload() + dstOffset, reinterpret_cast<Short*>(address), shortCount);
     } else {
-        dst.Copy(dstOffset, reinterpret_cast<Short*>(address), shortCount);
+        TakeFromAnAddress(dst, dstOffset, address, shortCount);
     }
     return NOERROR;
 }
