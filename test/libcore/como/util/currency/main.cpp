@@ -272,3 +272,32 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * The currencies whose minor unit is not one hundredth: java answers three
+ * digits for the dinar of Kuwait and Bahrain, and this tree does too. The
+ * table of what a code is worth is CLDR data, which is why the four-digit
+ * Chilean unit (CLF, four digits in java 17) is not asked here: the ICU data
+ * this tree carries (60) predates it. That is a difference in the data, not
+ * in what is done with it.
+ */
+TEST(CurrencyTest, TheCurrenciesWithThreeDecimals)
+{
+    struct Row {
+        const char* code;
+        Integer digits;
+    };
+    static const Row ROWS[] = {
+        { "KWD", 3 },
+        { "BHD", 3 },
+        { "EUR", 2 },
+    };
+    for (Integer i = 0;  i < 3;  i++) {
+        SCOPED_TRACE(ROWS[i].code);
+        AutoPtr<ICurrency> currency = CurrencyNamed(ROWS[i].code);
+        ASSERT_TRUE(currency != nullptr);
+        Integer digits = -1;
+        ASSERT_EQ(NOERROR, currency->GetDefaultFractionDigits(digits));
+        EXPECT_EQ(ROWS[i].digits, digits);
+    }
+}

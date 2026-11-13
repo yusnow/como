@@ -5394,3 +5394,21 @@ comort + 删 ZMQ 二进制）。
   同样只赋值两次、从不读；`LocaleObjectCache::Get` 里被丢掉的 `normalizedKey` 也被两处补偿
   （`BaseLocale` 构造器自己归一化，`Key::Equals` 不分大小写），公开面无可观察差异。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4058** 例。
+
+**2026-11-13（B297：Currency 与 Locale 缓存的两处查净，只加判据）**：
+
+- Currency：Java 真值 `/home/xilong/hd8t/tmp/jprobe/Cur1.java`（9 个代码、7 个 locale 的分数位与符号）。
+  结构语义逐条相同：非法代码（`usd`/`US`/`USDD`/空串）答「没有」，`XXX` 的分数位是 -1，
+  同代码两次拿到同一个对象，只有国家决定货币（语言/变体不影响），无国家或有国家无货币的
+  locale 答「没有」，`en_US`/`de_DE`/`ja_JP` 的 `USD` 符号都是 `$`。
+  **唯一差异是 `CLF`**（智利 Unidad de Fomento，java 17 答 4 位）：本树的 ICU 60 数据表里没有
+  这个币种——是**数据版本**差异，不是语义差异，不修。判据：`testCurrency` 5 → **6 例**
+  （KWD/BHD 3 位、EUR 2 位，此前只问过 USD/JPY/XXX）。
+- Locale 缓存：`LocaleObjectCache::Get` 把 `NormalizeKey` 的结果算出来又丢掉，创建与缓存都用原键
+  ——与 Android 的 `key = normalizeKey(key)` 逐行不同，但**没有可观察差异**，因为
+  `BaseLocale` 构造器自己做了小写/标题/大写归一化，`Key::Equals` 又不分大小写（哈希也按小写算）。
+  记档不改：若将来有人把 `Key::Equals` 改成区分大小写（像 JDK 那样），这一处就会变成缺陷。
+- **对 B294 记录的更正**：`test/bug_hunting/lifecycle` 里原本已有 10 例（走 `RefBase::CreateWeak` /
+  `AttemptIncStrong` 的内部面），B294 那 5 条走的是 `IWeakReference` 的**公共面**，并补了
+  `OBJECT_LIFETIME_WEAK` 的复活与「问不存在的接口时引用原数归还」两条，属增量而非首覆盖。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4059** 例。
