@@ -52,6 +52,13 @@ protected:
     };
 
 public:
+    /**
+     * Answers the table of settings the system stands on - the one
+     * System.getProperty reads - which is the live table and not a copy of
+     * it, as java's System.getProperties answers as well.
+     */
+    static AutoPtr<IProperties> GetProperties();
+
     static AutoPtr<IPrintStream> GetOut();
 
     static AutoPtr<IPrintStream> GetErr();

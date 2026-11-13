@@ -268,6 +268,14 @@ ECode System::AddLegacyLocaleSystemProperties()
     return NOERROR;
 }
 
+AutoPtr<IProperties> System::GetProperties()
+{
+    if (nullptr == sProps) {
+        StaticInitialize();
+    }
+    return sProps;
+}
+
 ECode System::GetProperty(
     /* [in] */ const String& key,
     /* [out] */ String& value)
@@ -421,13 +429,34 @@ ECode System::PropertiesWithNonOverrideableDefaults::Clone(
     /* [in] */ const InterfaceID& iid,
     /* [out] */ IInterface** obj)
 {
+    VALIDATE_NOT_NULL(obj);
+
+    AutoPtr<PropertiesWithNonOverrideableDefaults> copy =
+            new PropertiesWithNonOverrideableDefaults();
+    if (nullptr == copy) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+    // The copy stands on the same settings this one stands on and holds what
+    // this one holds, which is what java's clone of a table of settings is: a
+    // shallow copy of the pairs, with the chain of defaults it was built with.
+    FAIL_RETURN(copy->Constructor(mDefaults));
+    FAIL_RETURN(CloneImpl(copy.Get()));
+
+    // The interface asked for is the one handed back: a table of settings
+    // answers through more than one of them, and the pointer of one is not the
+    // pointer of the other.
+    *obj = copy->Probe(iid);
+    REFCOUNT_ADD(*obj);
     return NOERROR;
 }
 
 ECode System::PropertiesWithNonOverrideableDefaults::ToString(
     /* [in] */ String& str)
 {
-    return NOERROR;
+    // The text of a table of settings is the one the table writes, which is
+    // java's as well: "{name=value, name=value}", and "{}" for one that holds
+    // nothing.
+    return Hashtable::ToString(str);
 }
 
 }  // namespace core
