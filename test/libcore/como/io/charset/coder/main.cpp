@@ -2341,6 +2341,157 @@ TEST(CharsetDecoderTest, ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers
     EXPECT_EQ(0, left);
 }
 
+
+//-------------------------------------------------------------------------
+// B292: the three places this tree answers differently from the desktop JDK,
+// with the answer Android gives. Every one of them was checked against
+// Android's own sources, and each is deliberate: what is pinned here is the
+// difference itself, so that a later pass does not "correct" one of them.
+//-------------------------------------------------------------------------
+
+namespace {
+
+Integer B292PositionOf(IBuffer* buffer)
+{
+    Integer position = -1;
+    buffer->GetPosition(position);
+    return position;
+}
+
+Integer B292RemainingOf(IBuffer* buffer)
+{
+    Integer remaining = -1;
+    buffer->Remaining(remaining);
+    return remaining;
+}
+
+std::string B292CharsIn(ICharBuffer* cb)
+{
+    std::string out;
+    Integer written = B292PositionOf(IBuffer::Probe(cb));
+    for (Integer i = 0; i < written; i++) {
+        Char c = 0;
+        cb->Get(i, c);
+        char digits[16];
+        snprintf(digits, sizeof(digits), "%04x", (unsigned int)c);
+        out += digits;
+    }
+    return out;
+}
+
+} // anonymous namespace
+
+// Android answers the average as (maxCharSize + minCharSize) / 2
+// (libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp,
+// NativeConverter_getAveBytesPerChar), which for UTF-8 is (3 + 1) / 2 = 2.0
+// and not the 1.1 the desktop JDK's UTF_8.Encoder passes. What is asked here
+// is the Android number.
+TEST(CharsetEncoderTest, TheAverageIsTheOneTheConverterAnswers)
+{
+    struct EncoderCase {
+        const char* name;
+        Float max;
+        Float average;
+    };
+    static const EncoderCase CASES[] = {
+        { "UTF-8",    3.0f, 2.0f },
+        { "US-ASCII", 1.0f, 1.0f },
+        { "UTF-16LE", 2.0f, 2.0f },
+    };
+    for (Integer i = 0;  i < 3;  i++) {
+        const EncoderCase& one = CASES[i];
+        SCOPED_TRACE(one.name);
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf(one.name);
+        ASSERT_TRUE(encoder != nullptr);
+
+        Float max = 0;
+        ASSERT_EQ(NOERROR, encoder->GetMaxBytesPerChar(max));
+        EXPECT_FLOAT_EQ(one.max, max);
+
+        Float average = 0;
+        ASSERT_EQ(NOERROR, encoder->GetAverageBytesPerChar(average));
+        EXPECT_FLOAT_EQ(one.average, average);
+    }
+}
+
+// A Char of this tree is a code point, so the converter is given two UTF-16
+// units for every char the caller has room for (one code point above the
+// basic plane is two units and one char). A step therefore reads more input
+// than it hands over and keeps the rest of the chars for the next step, which
+// is what an OVERFLOW says: the input position is the end of what was read,
+// not the first byte that was not turned into a char. java, whose char is a
+// UTF-16 unit, leaves the position at the byte it stopped before.
+//
+// What a caller relies on either way is that the chars arrive in order and
+// once, which is the second half of what is asked here.
+TEST(CharsetDecoderTest, TheInputIsReadBeforeWhatItHoldsIsHandedOver)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    AutoPtr<IByteBuffer> in = BytesOfHex("61626364");
+    AutoPtr<ICharBuffer> out = CharsOf(2);
+    AutoPtr<ICoderResult> result;
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out.Get(), false, result));
+
+    Boolean overflow = false;
+    ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+    EXPECT_TRUE(overflow);
+    EXPECT_STREQ("00610062", B292CharsIn(out).c_str());
+    // All four bytes were read, though only two chars were handed over.
+    EXPECT_EQ(0, B292RemainingOf(IBuffer::Probe(in)));
+
+    // The rest arrives on the next step, from what was kept and not from the
+    // input again.
+    IBuffer::Probe(out)->Clear();
+    AutoPtr<ICoderResult> next;
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out.Get(), false, next));
+    Boolean underflow = false;
+    ASSERT_EQ(NOERROR, next->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow);
+    EXPECT_STREQ("00630064", B292CharsIn(out).c_str());
+    EXPECT_EQ(0, B292RemainingOf(IBuffer::Probe(in)));
+}
+
+// The malformed bytes are read and counted before the result is answered:
+// what the position says is the end of them, and the length says how many
+// there were. java leaves the position at the first of them and leaves the
+// skipping to the caller; Android's native decoder writes the position back
+// the same way this tree does (a delta, in
+// libcore_icu_NativeConverter.cpp, NativeConverter_decode).
+TEST(CharsetDecoderTest, AMalformedByteIsBehindThePositionThatIsAnswered)
+{
+    struct MalformedCase {
+        const char* bytes;
+        Integer length;
+        Integer position;
+    };
+    static const MalformedCase CASES[] = {
+        { "ff",            1, 1 },
+        { "e4b8",          2, 2 },
+        { "4142ff43",      1, 3 },
+    };
+    for (Integer i = 0;  i < 3;  i++) {
+        const MalformedCase& one = CASES[i];
+        SCOPED_TRACE(one.bytes);
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+        AutoPtr<IByteBuffer> in = BytesOfHex(one.bytes);
+        AutoPtr<ICharBuffer> out = CharsOf(16);
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out.Get(), true, result));
+
+        Boolean malformed = false;
+        ASSERT_EQ(NOERROR, result->IsMalformed(malformed));
+        EXPECT_TRUE(malformed);
+
+        Integer length = -1;
+        ASSERT_EQ(NOERROR, result->GetLength(length));
+        EXPECT_EQ(one.length, length);
+        EXPECT_EQ(one.position, B292PositionOf(IBuffer::Probe(in)));
+    }
+}
+
 int main(int argc, char **argv)
 {
     testing::InitGoogleTest(&argc, argv);

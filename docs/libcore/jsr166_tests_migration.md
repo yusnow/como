@@ -5324,4 +5324,31 @@ comort + 删 ZMQ 二进制）。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4049** 例
   （+6，也就是新增的那一个二进制）。
 
+**2026-11-13（B292：CharsetEncoder/CharsetDecoder 状态机的 Java 差分，查净、只加判据）**：
 
+- 方式：Java 探针 `/home/xilong/hd8t/tmp/jprobe/ChsTable.java`（36 行表）对
+  `UTF-8`/`US-ASCII`/`UTF-16LE`/`UTF-16` 逐个问「一步 encode/decode 的结果种类、
+  `length`、两侧位置、产出」，再按同一张表在 C++ 侧打印（临时探针，跑完即删）逐行对照。
+- **三类差异，逐条查了 Android 源码，没有一条是迁移错误**：
+  1. `averageBytesPerChar`：UTF-8 本树 2.0、桌面 JDK 1.1。Android 的
+     `NativeConverter_getAveBytesPerChar` 就是 `(maxCharSize + minCharSize) / 2`
+     （`libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp`），本树与
+     Android 相同。US-ASCII 1.0、UTF-16LE 2.0 两边一致。
+  2. 出错/欠尾时的输入位置：本树把已经读过的坏字节也算进去（`ff` 答 inPos 1、
+     `e4b8` 欠尾答 2），桌面 JDK 停在第一个坏字节之前（答 0）。Android 的
+     `NativeConverter_decode` 用同一个增量回写（`*sourceOffset = mySource -
+     uSource - *sourceOffset`），本树与 Android 相同。
+  3. 一步解码「读得比交付得多」：本树给 ICU 的暂存区是 `2 * room` 个 UTF-16
+     单元，而 `Char` 是**码点**（一个星平面字符 = 两个单元、一个 Char），于是
+     小输出缓冲下会先把整段输入读完、把余下的字符留到下一步交付。桌面 JDK 的
+     char 是 UTF-16 单元，位置停在它没转化的那个字节。
+- **试过一处改动并回退（过程证据）**：把暂存区从 `2 * room` 改成 `room`（照
+  Android 的房间数），三种位置读数立刻与桌面 JDK 一致；但既有用例
+  `ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers` 立刻红
+  （`1d11e1d11e1d11e` 变空串）——一个 1 个 Char 的缓冲放不下两个 UTF-16 单元，
+  星平面字符会永远 OVERFLOW。**`2 * room` 是「Char 是码点」这一设计的必然结果，
+  不是它能被「对齐 JDK」改掉的地方**，已完整回退，重跑 43/43 全绿。
+- 判据：`testCharsetCoder` 43 → **46 例**，三条各钉住一处刻意差异（Android 的
+  average、先读后交的位置语义、坏字节之后的位置），注释里逐条写明 Android 源码
+  出处与桌面 JDK 的答案。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4052** 例。
