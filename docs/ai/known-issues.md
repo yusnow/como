@@ -459,3 +459,36 @@ Status:
 aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败、零报告。
 ```
 
+### B288（记档，未改实现）：一个 Array 句柄不可被两个线程同时读写　`Contract gap`
+
+```text
+实测（release 树，5 条线程）：
+    一个 Array<Char> 共享句柄，一条线程不停 `shared = fresh`（换新的一支），
+    四条线程不停 `Array<Char> copy = shared;` 再读它的元素。
+    跑不到一秒就 `malloc(): unaligned tcache chunk detected` —— 堆被弄坏，
+    不是「读到错的长度」那么轻。
+
+根因（Array 的句柄是两条腿）：
+    Array 是 `mData`（缓冲指针）+ `mSize`（元素个数）。交出与拷贝都是两次
+    读写，于是读者可以拿到「甲缓冲的指针 + 乙缓冲的长度」，也可以在写者
+    放掉旧缓冲之后才去取那份引用。两条路都会走到没人拥有的内存上。
+
+定性：**不是某个类的缺陷，是契约缺口**
+    Array 看起来像值类型（拷贝、赋值都很自然），实际上一份句柄不能被两个线程
+    同时读写。java 没这个问题：数组是对象，指向它的引用是一个字。
+    真正在并发里共享句柄的是 ConcurrentHashMap（mTable / mCounterCells），
+    它用 mTableSeq / mCellsSeq 这套「写前后各加一、读前后比对」的办法就地绕开
+    —— 那是**用在哪补在哪**，不是 Array 的性质。
+
+已经做的（本轮）：
+    1. 把这条规矩写进 `comoarray.h` 的类注释（第 3 条），含实测后果与「什么算安全」；
+    2. `test/bug_hunting/util` 里留一条 `DISABLED_WhatIsReadWhileItIsGivenAnotherIsWhole`
+       作为记录（它会弄坏堆，不能进套件）。
+
+没做的（为什么不改 Array）：
+    把两条腿合成一次原子读，要动 Array 的每一个访问点（全树几百处）与
+    SharedBuffer 的布局，风险远大于收益；而且 CHM 已经把需要的地方绕开了。
+    若将来 ArkTS / Python 这类运行时需要跨线程共享容器句柄，
+    **正确的做法是另立一个原子句柄类型**（一次读出 data+length），
+    而不是放宽 Array 的约束。
+```
