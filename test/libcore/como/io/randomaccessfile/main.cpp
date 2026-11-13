@@ -872,3 +872,53 @@ int main(int argc, char **argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+/**
+ * A place behind the end is a place: what is written there is there, and what
+ * stands between the old end and it is nothing. java answers the same - the
+ * gap is filled with zeros and the length is the place the write ended at.
+ */
+TEST(RandomAccessFileTest, WhatIsWrittenBehindTheEndLeavesNothingBetween)
+{
+    String path = APathFor("beyond");
+    unlink(path.string());
+
+    AutoPtr<IRandomAccessFile> file = AFileAt(path, "rw");
+    ASSERT_TRUE(file != nullptr);
+
+    // An empty file, a place four bytes past its end, and one byte written.
+    ASSERT_EQ(NOERROR, file->Seek(4));
+    ASSERT_EQ(NOERROR, file->Write((Integer)'x'));
+
+    Long length = -1;
+    ASSERT_EQ(NOERROR, file->Length(length));
+    EXPECT_EQ(5L, length);
+
+    Long where = -1;
+    ASSERT_EQ(NOERROR, file->GetFilePointer(where));
+    EXPECT_EQ(5L, where);
+
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Array<Byte> all(5);
+    ASSERT_EQ(NOERROR, file->ReadFully(all, 0, 5));
+    EXPECT_EQ((Byte)0, all[0]);
+    EXPECT_EQ((Byte)0, all[3]);
+    EXPECT_EQ((Byte)'x', all[4]);
+
+    // And a run that begins inside the file and ends past it grows it to the
+    // place the run ended at, one byte of it standing before the old end.
+    ASSERT_EQ(NOERROR, file->SetLength(0));
+    ASSERT_EQ(NOERROR, file->Seek(1));
+    Array<Byte> abc = BytesOf("abc");
+    ASSERT_EQ(NOERROR, file->Write(abc));
+    ASSERT_EQ(NOERROR, file->Length(length));
+    EXPECT_EQ(4L, length);
+
+    ASSERT_EQ(NOERROR, file->Seek(0));
+    Integer first = -1;
+    ASSERT_EQ(NOERROR, file->Read(first));
+    EXPECT_EQ(0, first);
+
+    ASSERT_EQ(NOERROR, file->Close());
+    unlink(path.string());
+}

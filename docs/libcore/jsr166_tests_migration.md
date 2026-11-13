@@ -5412,3 +5412,18 @@ comort + 删 ZMQ 二进制）。
   `AttemptIncStrong` 的内部面），B294 那 5 条走的是 `IWeakReference` 的**公共面**，并补了
   `OBJECT_LIFETIME_WEAK` 的复活与「问不存在的接口时引用原数归还」两条，属增量而非首覆盖。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4059** 例。
+
+**2026-11-13（B298：RandomAccessFile 的十四组边界差分，查净、补一条判据）**：
+
+- 真值 `/home/xilong/hd8t/tmp/jprobe/Raf1.java`：越过末尾写（空洞补零）、越界读、`setLength`
+  截断/扩长/负数、`skipBytes(-1)`/超长、`readFully` 短尾与到末尾、`write(int)`、只读模式写、
+  打开目录、`seek(-1)`、关闭后再读。**十四条与 java 逐条相同**，其中两条容易漏：
+  `setLength` 截断时**指针被夹到新长度**（java 的 `RandomAccessFile.setLength` 会 seek 回去），
+  以及 `readFully` 读不满时**已经读到的那部分留在缓冲里、指针停在新末尾**。
+- 四处**契约化差异**（`IRandomAccessFile.cdl` 明写，不是缺陷）：`skipBytes(-1)` 答
+  `E_ILLEGAL_ARGUMENT_EXCEPTION` 而 java 答 0；只读写答 `E_ILLEGAL_STATE_EXCEPTION` 而 java 答
+  IOException；`Seek(-1)`/`SetLength(-1)` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION` 而 java 答 IOException；
+  打开目录答 `E_IO_EXCEPTION` 而 java 答 FileNotFoundException（cdl 只承诺「打不开就是 IO」）。
+- 判据：`testRandomAccessFile` 13 → **14 例**（越界写补零此前没有：空文件 seek(4) 写一个字节，
+  长度 5、前四字节是 0；以及从 1 号位写三个字节，长度 4、0 号位是 0）。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4060** 例。
