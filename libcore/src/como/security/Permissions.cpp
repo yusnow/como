@@ -71,8 +71,8 @@ ECode Permissions::GetElements(
         , public IEnumeration
     {
     public:
-        _Enumeration(std::vector<AutoPtr<IPermission>>&& held)
-            : mHeld(std::move(held))
+        _Enumeration(const std::vector<AutoPtr<IPermission>>& held)
+            : mHeld(held)
         {}
 
         Integer AddRef(
@@ -133,8 +133,11 @@ ECode Permissions::GetElements(
     };
 
     // What is walked is what stood at the moment of the asking, the way
-    // java hands back an enumeration of what it held.
-    elements = new _Enumeration(std::move(mHeld));
+    // java hands back an enumeration of what it held - a reading of it, not
+    // the holding itself: asking for the elements used to move mHeld into
+    // the walk, which left the gathering empty and made it allow nothing
+    // from then on.
+    elements = new _Enumeration(mHeld);
     return NOERROR;
 }
 

@@ -1693,12 +1693,18 @@ TEST(LlmNewBound, WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew)
      * the text this bridge says about them tells one of them from another,
      * which is why what can be asked for here is what stands first. See
      * test/llm_device/README.md, "What was found and left".
+     *
+     * Nor is CPropertyPermission asked here any more: its second text is not
+     * free - java's PropertyPermission takes a list of actions that is "read",
+     * "write" or both, and refuses anything else - so a value made up without
+     * knowing that is refused three times out of three, and the class cannot
+     * be made here at all. It is asked where the actions are known, in
+     * test/libcore/como/security/permission.
      */
     const char* WANTED[] = { "CInteger", "CString", "CChar", "CDouble",
                              "CURI", "CPackage", "CStdString",
                              "CStringReader", "CParsePosition", "CShort",
-                             "CByte", "CBoolean", "CFloat", "CLong",
-                             "CPropertyPermission" };
+                             "CByte", "CBoolean", "CFloat", "CLong" };
 
     int made = 0;
     int throughNew = 0;

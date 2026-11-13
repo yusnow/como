@@ -102,16 +102,26 @@ TEST(PermissionsTest, WhatWasAddedIsHeldAndIsWhatImpliesIsAskedOf)
     EXPECT_EQ(NOERROR, collection->Add(bStar));
 
     Boolean implied = true;
+    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("a", "read"), implied));
+    EXPECT_TRUE(implied) << "the one named a, with the action held, is implied";
+
+    // The actions are asked as well: a permission to read a setting does not
+    // allow writing it (java's PropertyPermission.implies answers
+    // (this.mask & that.mask) == that.mask). This row used to expect true,
+    // back when a property permission kept no actions at all.
     EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("a", "write"), implied));
-    EXPECT_TRUE(implied) << "the one named a is implied by the one held";
+    EXPECT_FALSE(implied) << "but reading the setting is not writing it";
+
+    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("b.c", "read"), implied));
+    EXPECT_TRUE(implied) << "b.c, read, is implied by b.*";
 
     EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("b.c", "write"), implied));
-    EXPECT_TRUE(implied) << "b.c is implied by b.*";
+    EXPECT_FALSE(implied) << "but b.* was only for reading";
 
-    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("b", "write"), implied));
+    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("b", "read"), implied));
     EXPECT_FALSE(implied) << "b itself is not under b.*";
 
-    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("c", "write"), implied));
+    EXPECT_EQ(NOERROR, collection->Implies(PropertyOf("c", "read"), implied));
     EXPECT_FALSE(implied) << "and c is under nothing held";
 
     EXPECT_EQ(NOERROR, collection->Implies(nullptr, implied));
