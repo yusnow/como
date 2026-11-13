@@ -5627,36 +5627,30 @@ comort + 删 ZMQ 二进制）。
   `CMakeLists.txt` 里加 `${LIBCORE_DIR}/inc`（照新增的 japanesecalendar 目录的写法）。
 - 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4079** 例（+1）。
 
-**2026-11-13（B310：AttributedString 的差分测试撞出一处 use-after-free —— 已定位，未修）**：
+**2026-11-13（B310 撤回：那处 use-after-free 是我探针自己的引用计数错误；AttributedString 68 行逐条相同）**：
 
-- 做法：照前面几批的差分套路，给 `CAttributedString` 建真值机（`/home/xilong/hd8t/tmp/jic/AS.java`
-  → `as.txt`，68 行：五个规格 × {run 结构、每个下标的属性与 run 边界、单属性视图}）。
-  s0~s3 **逐行相同**，第 4 个规格（同一个 attribute 用两次：`A=x` 落在 [0,2) 与 [2,5)）时进程中止。
-- 现场（release 树）：先一句 `IncStrong() called on 0x... after last strong ref`，随后
-  `malloc(): unaligned tcache chunk detected`，rc=134。用带 ASan 的那棵树（`bin/target/<aubsan>/libcore.so`
-  + `LD_PRELOAD=libasan`）跑同一个探针，拿到确定性的栈：
-  - **use**：`AttributedString::AddAttributeRunData`（`AttributedString.cpp:700`，`mRunAttributes[i]->AddElement(attribute)`）
-    → `Vector::AddElement`（`Vector.cpp:506`）→ `Array<IInterface*>::Set` → `AssignImpl<IInterface*, true>`
-    对**已经释放**的 attribute 做 AddRef；
-  - **free**：上一次 `~AttributedString` → `Array<IVector*>::~Array` → `CVector::~CVector` →
-    `Vector::~Vector` → `Array<IInterface*>::~Array` → `DeleteImpl` → `AttributedCharacterIteratorAttribute::Release`。
-  也就是说：**某个 AttributedString 析构时，把 attribute 多 Release 了一次**（计数降到 0），
-  下一个 AttributedString 再 AddRef 它就是 UAF。`GetLANGUAGE()` 自己是对的（`REFCOUNT_ADD` 过）。
-- 复现（都不需要测试工程）：
-  `/home/xilong/hd8t/tmp/jic/asprobe.cpp`（差分探针，rls 与 ASan 都跑过）、`asone.cpp`（单规格）。
-  关键点：**同一个 attribute 被 AddAttribute 两次**、且**多个 AttributedString 先后构造与析构**。
-- **没有修的原因（如实）**：根因只在「谁多 Release 了一次」这一层被钉住，还没定位到具体那一行
-  （候选是 `EnsureRunBreak` 里那段「复制旧 run 的向量 + 位移 + Set」与 `Vector::AddElement` 增长路径的
-  组合）。改这一类引用计数必须先能逐处数清楚，靠猜改会引入更难查的问题，所以本轮只留证据、不动实现。
-  下一步：在 `AddAttributeRunData` / `EnsureRunBreak` 上按「每次 AddRef/Release 各打一行」量一遍，
-  或者把 attribute 换成自己 new 的一个（不共享静态单例）做对照，二分是「共享单例的计数」还是「向量复制的计数」。
-- 顺带记下的另一处（接口面）：`IAttributedCharacterIterator` 在 CDL 里**没有声明**
-  `: ICharacterIterator`，而 Java 的 `AttributedCharacterIterator` 是继承 `CharacterIterator` 的；
-  实现类（`AttributedStringIterator`）明明 `COMO_INTERFACE_IMPL_3` 同时实现了两者，拿着
-  `IAttributedCharacterIterator` 却走不了文本（`First`/`Next`/`SetIndex`/`GetBeginIndex` 都不在它上面），
-  只能 `ICharacterIterator::Probe` 绕过去。改这一处要动 CDL 的继承、重生成元数据并全树重编，
-  与本轮那两处「接口完整性」的活一起排。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / 4079 例（本轮未改实现）。
+- 上一段记的「`AttributedString` 析构时把 attribute 多 Release 一次」**不成立**，撤回。
+  真相：探针里写了 `Array<IAttribute*> onlyA(1); onlyA[0] = A.Get();` ——
+  **`Array<T>::operator[]` 不 AddRef，只有 `Set` 才 AddRef**，而数组析构时会对每个元素 Release。
+  于是每跑一个规格就凭空多释放一次 attribute，计数迟早到 0，下一个规格再 AddRef 就是 UAF。
+  这和清单里早就记过的「`CollectionOf()` 里 `return ICollection::Probe(list);` 那条」是同一个坑。
+- 怎么钉住的（可复用的手法）：把 `AttributedCharacterIteratorAttribute` 的 `AddRef`/`Release`
+  **临时换成带打印的实现**（那两行本来由 `COMO_INTERFACE_REFCOUNT` 宏生成，在 .cpp 里换成手写版即可，
+  只动一个文件、增量重编一分钟），跑一遍，按指针累加收支 —— 日志直接给出
+  `ATTR - 0x...608 -> 0` 的位置，比读代码快得多。**收尾必须把文件换回去并重编**（本轮已换回，
+  `git status` 干净）。
+- 探针改成 `onlyA.Set(0, A.Get())` 之后：68 行差分**逐条与 Java 相同**（六个形状：空文本、
+  半个文本、一内一外、两种 mark 重叠、同一个 mark 加两次、同一个 mark 被覆盖），
+  不再崩、不再有 sanitizer 报告。
+- 判据：`test/libcore/como/text/attributedstring` 17 → **18 例**，新增
+  `WhatJavaAnswersForTheseRunsOfMarks` —— 把 Java 那 68 行原样做成表，逐行比。
+  这个类此前 17 例全是「点着问」，没有一条把 run 结构整体与 java 对过。
+- 仍然成立的那一条（另记为 **B311**，接口面）：`IAttributedCharacterIterator` 在 CDL 里
+  **没有声明** `: ICharacterIterator`（java 的 `AttributedCharacterIterator` 继承 `CharacterIterator`），
+  实现类 `COMO_INTERFACE_IMPL_3` 明明同时实现了两者，但拿着 `IAttributedCharacterIterator` 走不了文本
+  （`First`/`Next`/`SetIndex`/`GetBeginIndex` 都不在它上面），只能 `Probe` 绕过去。改它要动 CDL 继承、
+  重生成元数据并全树重编，留给「接口完整性」那一批。
+- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4080** 例（+1）。
 
 **2026-11-13（补记：三批改动在 aubsan 树上复核，并给日本历的用例加了一道环境守卫）**：
 

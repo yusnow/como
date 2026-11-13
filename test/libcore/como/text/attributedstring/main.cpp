@@ -1332,3 +1332,281 @@ TEST(AttributedStringTest, WhatAValueRefusesToBeComparedComesOutOfEntryEquals)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             asObject->Equals(entry2.Get(), same));
 }
+
+//-------------------------------------------------------------------------
+// What java answers for these runs of marks, taken from a program run on the
+// JDK: the runs of the text, what stands at each index, and the view of one
+// mark. The dump below is the whole of it, line for line.
+//-------------------------------------------------------------------------
+
+namespace {
+
+AutoPtr<IAttributedCharacterIterator::IAttribute> TheLANGUAGE()
+{
+    static AutoPtr<IAttributedCharacterIterator::IAttribute> held;
+    if (nullptr == held) {
+        AttributedCharacterIteratorAttributeFactory::GetLANGUAGE(&held);
+    }
+    return held;
+}
+
+AutoPtr<IAttributedCharacterIterator::IAttribute> TheREADING()
+{
+    static AutoPtr<IAttributedCharacterIterator::IAttribute> held;
+    if (nullptr == held) {
+        AttributedCharacterIteratorAttributeFactory::GetREADING(&held);
+    }
+    return held;
+}
+
+/** What the reading carries at the place it stands on, written the way the
+ * answer of java writes it: "A=x", "A=x,B=p", or "-" for nothing. */
+String MarksAt(
+    /* [in] */ IAttributedCharacterIterator* it)
+{
+    AutoPtr<IInterface> forA, forB;
+    it->GetAttribute(TheLANGUAGE().Get(), forA);
+    it->GetAttribute(TheREADING().Get(), forB);
+    if (nullptr == forA && nullptr == forB) {
+        return String("-");
+    }
+    String said;
+    if (nullptr != forA) {
+        said = String("A=") + Object::ToString(forA.Get());
+    }
+    if (nullptr != forB) {
+        said = said + String(nullptr != forA ? "," : "") +
+               String("B=") + Object::ToString(forB.Get());
+    }
+    return said;
+}
+
+/** Puts the marks of one of the shapes the cases below are made of into the
+ * text. */
+void PutTheMarksIn(
+    /* [in] */ IAttributedString* as,
+    /* [in] */ Integer spec)
+{
+    if (1 == spec) {
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 0, 5);
+    }
+    else if (2 == spec) {
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 0, 10);
+        as->AddAttribute(TheREADING().Get(), CoreUtils::Box(String("p")), 2, 4);
+    }
+    else if (3 == spec) {
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 1, 3);
+        as->AddAttribute(TheREADING().Get(), CoreUtils::Box(String("q")), 2, 5);
+    }
+    else if (4 == spec) {
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 0, 2);
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 2, 5);
+    }
+    else if (5 == spec) {
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("x")), 0, 4);
+        as->AddAttribute(TheLANGUAGE().Get(), CoreUtils::Box(String("y")), 0, 4);
+    }
+}
+
+/** The whole answer for one text with the marks of a shape in it, one line at
+ * a time. */
+void DumpTheRuns(
+    /* [in] */ const char* tag,
+    /* [in] */ const String& text,
+    /* [in] */ Integer spec,
+    /* [out] */ String& out)
+{
+    AutoPtr<IAttributedString> as;
+    CAttributedString::New(text, IID_IAttributedString, (IInterface**)&as);
+    PutTheMarksIn(as.Get(), spec);
+    Integer len = (Integer)text.GetLength();
+    out = String::Format("%s|len|%d\n", tag, len);
+
+    AutoPtr<IAttributedCharacterIterator> it;
+    as->GetIterator(it);
+    AutoPtr<ICharacterIterator> walk = ICharacterIterator::Probe(it);
+    Char walked = 0;
+    if (0 == len) {
+        Integer begin = -1, end = -1;
+        walk->GetBeginIndex(begin);
+        walk->GetEndIndex(end);
+        out = out + String::Format("%s|begin|%d|end|%d\n", tag, begin, end);
+        return;
+    }
+
+    walk->First(walked);
+    while (true) {
+        Integer runStart = -1, runLimit = -1;
+        it->GetRunStart(runStart);
+        it->GetRunLimit(runLimit);
+        String marks = MarksAt(it.Get());
+        out = out + String::Format("%s|run|%d|%d|%s\n", tag, runStart, runLimit, marks.string());
+        Integer end = -1;
+        walk->GetEndIndex(end);
+        if (runLimit >= end) {
+            break;
+        }
+        walk->SetIndex(runLimit, nullptr);
+    }
+
+    for (Integer i = 0; i < len; i++) {
+        walk->SetIndex(i, nullptr);
+        String marks = MarksAt(it.Get());
+        Integer runStart = -1, runLimit = -1, markStart = -1, markLimit = -1;
+        it->GetRunStart(runStart);
+        it->GetRunLimit(runLimit);
+        it->GetRunStart(TheLANGUAGE().Get(), markStart);
+        it->GetRunLimit(TheLANGUAGE().Get(), markLimit);
+        out = out + String::Format("%s|at|%d|%s|%d|%d|%d|%d\n", tag, i, marks.string(),
+                                   runStart, runLimit, markStart, markLimit);
+    }
+
+    Array<IAttributedCharacterIterator::IAttribute*> onlyOne(1);
+    onlyOne.Set(0, TheLANGUAGE().Get());
+    AutoPtr<IAttributedCharacterIterator> view;
+    as->GetIterator(onlyOne, view);
+    AutoPtr<ICharacterIterator> vwalk = ICharacterIterator::Probe(view);
+    vwalk->First(walked);
+    while (true) {
+        Integer runStart = -1, runLimit = -1;
+        view->GetRunStart(runStart);
+        view->GetRunLimit(runLimit);
+        String marks = MarksAt(view.Get());
+        out = out + String::Format("%s|onlyA|%d|%d|%s\n", tag, runStart, runLimit, marks.string());
+        Integer end = -1;
+        vwalk->GetEndIndex(end);
+        if (runLimit >= end) {
+            break;
+        }
+        vwalk->SetIndex(runLimit, nullptr);
+    }
+}
+
+String DumpOf(
+    /* [in] */ const char* tag,
+    /* [in] */ const String& text,
+    /* [in] */ Integer spec)
+{
+    String out;
+    DumpTheRuns(tag, text, spec, out);
+    return out;
+}
+
+}  // namespace
+
+/**
+ * The runs of marks, what stands at each index, and the view of one mark, for
+ * six shapes of text: nothing at all, one mark over half of it, two marks one
+ * of which sits inside the other, two kinds of mark that overlap, one mark put
+ * in twice so that the neighbouring runs hold the same, and one mark written
+ * over by another.
+ *
+ * What stands in the table is what java answers for the same six, taken from a
+ * program run on the JDK.
+ */
+TEST(AttributedStringTest, WhatJavaAnswersForTheseRunsOfMarks)
+{
+    static const char* const WHAT_JAVA_ANSWERS[] = {
+    "s0|len|0",
+    "s0|begin|0|end|0",
+    "s1|len|10",
+    "s1|run|0|5|A=x",
+    "s1|run|5|10|-",
+    "s1|at|0|A=x|0|5|0|5",
+    "s1|at|1|A=x|0|5|0|5",
+    "s1|at|2|A=x|0|5|0|5",
+    "s1|at|3|A=x|0|5|0|5",
+    "s1|at|4|A=x|0|5|0|5",
+    "s1|at|5|-|5|10|5|10",
+    "s1|at|6|-|5|10|5|10",
+    "s1|at|7|-|5|10|5|10",
+    "s1|at|8|-|5|10|5|10",
+    "s1|at|9|-|5|10|5|10",
+    "s1|onlyA|0|5|A=x",
+    "s1|onlyA|5|10|-",
+    "s2|len|10",
+    "s2|run|0|2|A=x",
+    "s2|run|2|4|A=x,B=p",
+    "s2|run|4|10|A=x",
+    "s2|at|0|A=x|0|2|0|10",
+    "s2|at|1|A=x|0|2|0|10",
+    "s2|at|2|A=x,B=p|2|4|0|10",
+    "s2|at|3|A=x,B=p|2|4|0|10",
+    "s2|at|4|A=x|4|10|0|10",
+    "s2|at|5|A=x|4|10|0|10",
+    "s2|at|6|A=x|4|10|0|10",
+    "s2|at|7|A=x|4|10|0|10",
+    "s2|at|8|A=x|4|10|0|10",
+    "s2|at|9|A=x|4|10|0|10",
+    "s2|onlyA|0|2|A=x",
+    "s2|onlyA|2|4|A=x,B=p",
+    "s2|onlyA|4|10|A=x",
+    "s3|len|6",
+    "s3|run|0|1|-",
+    "s3|run|1|2|A=x",
+    "s3|run|2|3|A=x,B=q",
+    "s3|run|3|5|B=q",
+    "s3|run|5|6|-",
+    "s3|at|0|-|0|1|0|1",
+    "s3|at|1|A=x|1|2|1|3",
+    "s3|at|2|A=x,B=q|2|3|1|3",
+    "s3|at|3|B=q|3|5|3|6",
+    "s3|at|4|B=q|3|5|3|6",
+    "s3|at|5|-|5|6|3|6",
+    "s3|onlyA|0|1|-",
+    "s3|onlyA|1|2|A=x",
+    "s3|onlyA|2|3|A=x,B=q",
+    "s3|onlyA|3|5|B=q",
+    "s3|onlyA|5|6|-",
+    "s4|len|5",
+    "s4|run|0|2|A=x",
+    "s4|run|2|5|A=x",
+    "s4|at|0|A=x|0|2|0|5",
+    "s4|at|1|A=x|0|2|0|5",
+    "s4|at|2|A=x|2|5|0|5",
+    "s4|at|3|A=x|2|5|0|5",
+    "s4|at|4|A=x|2|5|0|5",
+    "s4|onlyA|0|2|A=x",
+    "s4|onlyA|2|5|A=x",
+    "s5|len|4",
+    "s5|run|0|4|A=y",
+    "s5|at|0|A=y|0|4|0|4",
+    "s5|at|1|A=y|0|4|0|4",
+    "s5|at|2|A=y|0|4|0|4",
+    "s5|at|3|A=y|0|4|0|4",
+    "s5|onlyA|0|4|A=y"
+    };
+    const Integer lines = (Integer)(sizeof(WHAT_JAVA_ANSWERS) / sizeof(WHAT_JAVA_ANSWERS[0]));
+
+    struct AShape {
+        const char* mTag;
+        const char* mText;
+        Integer mSpec;
+    };
+    const AShape shapes[] = {
+        {"s0", "", 0},
+        {"s1", "0123456789", 1},
+        {"s2", "0123456789", 2},
+        {"s3", "012345", 3},
+        {"s4", "01234", 4},
+        {"s5", "0123", 5},
+    };
+
+    Integer at = 0;
+    for (Integer i = 0; i < 6; i++) {
+        String got = DumpOf(shapes[i].mTag, String(shapes[i].mText), shapes[i].mSpec);
+        Integer from = 0;
+        while (true) {
+            Integer to = got.IndexOf("\n", from);
+            if (to < 0) {
+                break;
+            }
+            String line = got.Substring(from, to);
+            ASSERT_LT(at, lines) << "more lines than java answers";
+            EXPECT_STREQ(WHAT_JAVA_ANSWERS[at], line.string()) << "line " << at;
+            at++;
+            from = to + 1;
+        }
+    }
+    EXPECT_EQ(lines, at) << "every line of what java answers is in the table";
+}
