@@ -1361,3 +1361,81 @@ TEST(RuntimeAutoPtr, AnObjectMovedToItselfIsStillHeldAfterwards)
     InterfaceID iid;
     EXPECT_EQ(NOERROR, held->GetInterfaceID(held, iid));
 }
+
+//---- What an array is while it is being given another one ---------------------
+//
+// A como::Array is a handle: a pointer to a buffer and the number of elements
+// in it. Handing one over is two writes (`mData`, then `mSize`), and copying
+// one is two reads followed by a reference taken on what was read. Two threads
+// doing those at once on one handle can therefore see a pointer from one buffer
+// beside a length from another - and can take the reference after the buffer
+// has been let go of.
+//
+// This is not a race a caller is meant to have: whoever shares a handle between
+// threads is expected to guard it, and that is now written in Array's own
+// comment. It cannot run with the suite: it spoils the heap by design
+// (measured on the release tree: "malloc(): unaligned tcache chunk detected").
+// It is kept, marked not to run, as the record of what happens when the rule is
+// broken - and as the reason ConcurrentHashMap keeps its table behind a
+// sequence count instead of sharing the handle.
+
+TEST(RuntimeArrayAtOnce, DISABLED_WhatIsReadWhileItIsGivenAnotherIsWhole)
+{
+    const Integer LENGTH = 64;
+    const Integer ROUNDS = 20000;
+
+    Array<Char> shared(LENGTH);
+    ASSERT_FALSE(shared.IsNull());
+    for (Integer k = 0; k < LENGTH; k++) {
+        Char one = (Char)('a' + (k % 26));
+        shared.Set(k, one);
+    }
+
+    std::atomic<Boolean> theGivingIsOver(false);
+    std::atomic<Integer> notWhole(0);
+
+    std::thread giver([&]() {
+        for (Integer i = 0; i < ROUNDS; i++) {
+            Array<Char> fresh(LENGTH);
+            for (Integer k = 0; k < LENGTH; k++) {
+                Char one = (Char)('a' + ((i + k) % 26));
+                fresh.Set(k, one);
+            }
+            shared = fresh;
+        }
+        theGivingIsOver.store(true);
+    });
+
+    std::vector<std::thread> readers;
+    for (Integer t = 0; t < 4; t++) {
+        readers.emplace_back([&]() {
+            while (!theGivingIsOver.load()) {
+                Array<Char> copy = shared;
+                Integer length = copy.GetLength();
+                if (length < 0 || length > LENGTH) {
+                    notWhole.fetch_add(1);
+                    continue;
+                }
+                for (Integer k = 0; k < length; k++) {
+                    Char one = 0;
+                    if (copy.Get(k, one) != NOERROR) {
+                        notWhole.fetch_add(1);
+                        break;
+                    }
+                    if (one < 'a' || one > 'z') {
+                        notWhole.fetch_add(1);
+                        break;
+                    }
+                }
+            }
+        });
+    }
+
+    giver.join();
+    for (size_t i = 0; i < readers.size(); i++) {
+        readers[i].join();
+    }
+
+    EXPECT_EQ(0, notWhole.load()) << "a copy taken while another was being given"
+            << " was not the array it said it was";
+}

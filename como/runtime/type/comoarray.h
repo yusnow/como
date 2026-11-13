@@ -49,6 +49,22 @@ T& Nowhere()
  *
  * 2. Array manages memory by reference counting, because its memory comes from
  * SharedBuffer
+ *
+ * 3. One Array - one handle - is not to be given another one by a thread
+ * while another thread reads or copies it. A handle is a pointer and a
+ * length, and handing one over is two writes, so a reader can see the
+ * pointer of one buffer beside the length of another, and can take its
+ * reference after that buffer has been let go of. Measured: it ends in a
+ * spoiled heap ("malloc(): unaligned tcache chunk detected"), not merely
+ * in a wrong length. What is safe: one copy per thread, each taken while
+ * no other thread is writing that same handle; and two handles over one
+ * buffer, each thread using its own. java does not have this question -
+ * an array there is an object and a reference to one is a single word.
+ *
+ * What the concurrent parts of libcore do instead is keep the handle of a
+ * table or of a counter-cell set behind a sequence count (see
+ * ConcurrentHashMap's mTableSeq), which is a workaround at the place that
+ * needs it, not a property of Array.
  */
 template<typename T>
 class Array : public Triple
