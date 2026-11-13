@@ -1,7 +1,7 @@
 # 缺陷清单及修复记录（本审计系列）
 
 每行的完整根因/对照/判据见 `docs/ai/known-issues.md` 对应行。回归基线：
-release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 4022 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
+release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 4028 例零失败（未纳入 RPC 的 5 例，见 07 第 4 条）。
 
 | 缺陷 | 位置 | 一句话 | 等级 | 状态 |
 |---|---|---|---|---|
@@ -34,6 +34,7 @@ release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / 4022 例零�
 | B276 | `util/concurrent/ConcurrentHashMap.cpp` 的 `CasTabAt`/`SetTabAt`，同族 `ConcurrentLinkedQueue.cpp` 的 `CasItem`/`CasNext`/`CasTail`/`CasHead` | 节点被放进槽之后才加引用：槽一指向它，别的线程就能把它换走、交给 limbo 并回收，最后那句 `REFCOUNT_ADD` 落在已经归零的对象上（`IncStrong() called on ... after last strong ref`，栈 `CasTabAt` ← `PutVal`） | **高** | 已修（先加引用再 CAS，失败还回去；改前 8 副本×60 轮 2/8、3/8 崩，改后 8 副本×150 轮零崩；新用例改前 8/8 非绿、改后全绿；CLQ 同族按同一道理改，**无判据**，改前也绿） |
 | B287 | `util/concurrent/ConcurrentHashMap.cpp` 的 `Transfer`（桶重读检查） | 拿锁后重读发现桶头已换，写 `advance = true` 让外层 `--i` 把**还没搬**的桶跨过去了：提交时旧表仍留着它，随旧表一起释放，整个桶的键值对消失（探针 `B287LEFTOVER bins=1`，GetSize 里数节点 `nodes=21 count=22`） | **高** | 已修（`continue;`，i 不动、下一轮重读该桶；改前 4 副本×60 轮 12~18 轮失败，改后 0 轮；新用例 53→54 例） |
 | B288 | `como/runtime/type/comoarray.h`（Array 句柄，契约缺口） | 一个 Array 句柄被两线程同时读写（一边换、一边拷）时，读者会拿到「甲的指针 + 乙的长度」，或在旧缓冲放掉之后才取引用 —— 实测 `malloc(): unaligned tcache chunk detected`（release 树，5 线程，不到一秒） | **中**（不是某类的 bug，是契约缺口；CHM 用 mTableSeq 就地绕开） | **记档，未改实现**：契约写进 `comoarray.h` 类注释；用例 `DISABLED_WhatIsReadWhileItIsGivenAnotherIsWhole` 留作记录 |
+| B289 | `libcore/src/libcore/io/Memory.cpp` 的 Peek*Array（swap=false） | 把任意地址当 `const T*` 逐元素读（Array::Copy），而 ByteBuffer 的 index 不要求对齐 —— UBSan 报 `reference binding to misaligned address ... requires 8 byte alignment`（double/long/int/short 四组） | **中**（x86 不炸，严格对齐目标会炸；今天没有公开入口） | 已修（新增 TakeFromAnAddress<T> 按字节 memcpy，6 处；判据：新目录 test/bug_hunting/memory 6 例，改前 UBSan 4 组、改后 0 组） |
 | B286 | `util/Collections.cpp::CreateSetFromMap` | 不空映射被收下当集合底子（java 抛 IllegalArgumentException）：已有键成了拿不出来的成员 | 中 | 已修（问 IsEmpty 后拒绝、答 null）；testCollections 105→107；改前该行红 |
 | B285 | `util/regex/Pattern`（ICU 引擎） | 对零宽断言加量词的模式（`^*?a3b`）让 `find()` 永不返回；java 155µs 给答案；**未修**（改模式等于偏离 java） | 中 | 记档；testBugHuntParse 的正则巡查跳过这一族（否则套件被挂住） |
 | B284 | `runtime/metadata/MetadataSerializer` | 元数据里数组的元素类型绕回自己 → 不终止递归 → 栈溢出 SEGV（只查了号在范围内，没查链会不会成环） | **高** | 已修（加 TypeChainEnds，与 BaseInterfaceChainEnds 同形）；新用例改前 SEGV、改后 1/1；900 个模糊种子全过 |

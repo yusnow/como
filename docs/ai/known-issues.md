@@ -492,3 +492,78 @@ aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败�
     **正确的做法是另立一个原子句柄类型**（一次读出 data+length），
     而不是放宽 Array 的约束。
 ```
+
+### B289（已修）：批量读一块内存时按元素指针走，地址没要求对齐　`Fixed`
+
+```text
+位置：libcore/src/libcore/io/Memory.cpp 的
+      Peek{Char,Short,Integer,Long,Float,Double}Array 的 swap=false 一支。
+
+现象（UBSan，alignment）：
+    reference binding to misaligned address 0x... for type 'const double',
+    which requires 8 byte alignment
+    ... at comoarray.h:482 (Array<T>::Copy)
+    同时还有 long long / int / short 三种，一共四组。
+
+根因：
+    这几支把地址交给 Array::Copy(dstOffset, (const T*)address, count)，而
+    Array::Copy 是逐元素 `srcData[i]` —— 一次对 T 的解引用。ByteBuffer 的
+    index 不要求是元素大小的倍数，所以 address 可以是奇地址。
+    同一个文件里**反方向**的 Poke*Array 早就用 memcpy 了，只有 Peek* 这边
+    是走数组；文件顶上的注释也写着 packed 结构就是为了「不给对齐添麻烦」的
+    目标准备的 —— 自己人只有一处没跟上。
+
+为什么一直没暴露：
+    这些批量形式今天**没有公开入口**：ByteBuffer 的 cdl 里没有批量 get/put，
+    DirectByteBuffer::GetUnchecked / PutUnchecked 也没有外部调用者。
+    是「将来接线时才会踩」的地雷。
+
+修法：
+    新增 TakeFromAnAddress<T>（按字节 memcpy，保留 Array::Copy 原有的两件
+    语义：落点不在数组里就不动、长度只放到放得下为止），6 处替换。
+    Poke* 一侧本来就用 memcpy，未动。
+
+判据（新增 test/bug_hunting/memory，6 例）：
+    Memory 不是导出类（release 树 hidden），所以把 Memory.cpp 编进测试目标
+    （与 testMempool 同一做法），直接对**奇地址**调 Peek*/Poke*。
+    改前：aubsan 树跑出四组 misaligned 报告；改后：0 组，6/6 通过。
+    release 树两次都是 6/6（x86 上未对齐不炸，所以那边看不出差别）。
+
+回归：release 全套 249 二进制 / 248 passed / 0 failed / 8 skipped / 4028 例。
+```
+
+### 静态扫描第二轮：另外三项的结论
+
+```text
+1. 未初始化成员
+   用 -Wuninitialized -Wmaybe-uninitialized 各编了一遍再做语义检查：
+     libcore/src/como/util/*.cpp   0 warnings
+     libcore/src/libcore/io/*.cpp  0 warnings
+   没有发现「用了没赋值的局部量」。成员变量的默认初始化靠构造函数初始化列表，
+   这一层编译器不查；抽样读过几个高频类（CHM、BlockingQueue、Piped*）都是有
+   初始化列表的，没有系统性问题。
+
+2. 隐式窄化转换
+   -Wconversion 采样 Memory.cpp、Linux.cpp 都是 0 warnings。这棵树的写法偏
+   显式（大量 static_cast / (Integer)），没有需要批量处理的窄化点。
+
+3. reinterpret_cast 到更宽类型
+   全树 55 处命中，逐个看过：
+   - Memory.cpp 的 Peek*Array —— 就是 B289，已修；
+   - Memory.cpp 的 Swap{Short,Integer,Long}s 与 Peek/Poke 单值 —— 都走
+     GetUnaligned/PutUnaligned（packed 结构），安全；
+   - ConcurrentHashMap.cpp 的 ReadTheSlot/PutTheSlot/ReadTheCellSlot ——
+     槽位本身按 AtomicLong 对齐，安全；
+   - StringToReal.cpp 的 malloc 缓冲 —— 自然对齐。
+   没有第二处需要改。
+
+4. Array::operator[] 越界写路径
+   libcore/src 里 `] = ` 共 852 处，绝大多数是 std::vector / char[] / 循环内
+   按 GetLength() 取的索引。真正需要查的是「索引来自参数」的写，逐个看下来
+   集中在三处，都已有保护：
+   - Array::Copy 的 thisPos（B 系列早先修过，越界返回 0）；
+   - Array::Set 返回 ECode（越界不写）；
+   - Buffer 类（DirectByteBuffer/HeapByteBuffer）的 Ix(pos) 之前有 IndexInBounds。
+   没有找到「静默写进 Nowhere」的真路径。
+```
+
