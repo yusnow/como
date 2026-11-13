@@ -5657,3 +5657,18 @@ comort + 删 ZMQ 二进制）。
   只能 `ICharacterIterator::Probe` 绕过去。改这一处要动 CDL 的继承、重生成元数据并全树重编，
   与本轮那两处「接口完整性」的活一起排。
 - 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / 4079 例（本轮未改实现）。
+
+**2026-11-13（补记：三批改动在 aubsan 树上复核，并给日本历的用例加了一道环境守卫）**：
+
+- 到目前这一阶段改的三处（B303~B307 日本历、B308 Timer、B309 系统属性表）此前只在 release 树上验过。
+  本轮把它们放到带 ASan+UBSan 的那棵树（`como.linux.x64.dbg.address-undefined`）重编并跑：
+  `testTimer` 14/14、`testSystem` 8/8、`testJapaneseImperialCalendar` 8/8，**零 sanitizer 报告**。
+- 期间撞到一处**我自己调用方式的问题**，值得记下来：第一次跑日本历那 8 例时有三例红
+  （`HOUR_OF_DAY` 答 0、`ZONE_OFFSET` 答 0、年号交界日整体差九小时），看着像「两棵树行为不同」。
+  真相是**没设 `DATA_PATH`** —— 时区库在 `data/misc/zoneinfo/current/tzdata`，没有它
+  `TimeZone::GetTimeZone("Asia/Tokyo")` 退回 GMT，于是所有以东京本地时间写下的期望都差 9 小时。
+  带上 `DATA_PATH` 之后 8/8。**判据本身写的是绝对时刻，所以它对这个环境很敏感。**
+- 因此给日本历那 5 条依赖时区的用例加了一句守卫：先问 `Asia/Tokyo` 的 raw offset 是不是 32400000，
+  不是就 `GTEST_SKIP` 并写明「the database of zones is not there (DATA_PATH)」。
+  验证：带 `DATA_PATH` 8 passed；`env -u DATA_PATH` 时 3 passed / **5 skipped**（不再伪装成 3 条红）。
+- 回归：release 全套见本段末尾（套件自己会设 `DATA_PATH`，所以仍是 8 例全跑）。

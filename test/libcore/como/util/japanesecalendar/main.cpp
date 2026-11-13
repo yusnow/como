@@ -71,6 +71,24 @@ private:
     AutoPtr<ICalendar> mCalendar;
 };
 
+// The zone of Tokyo is what the eras are read in: without the database of
+// zones (DATA_PATH) the calendar falls back to GMT, and every moment of the
+// day is nine hours away from what java answers. A machine that does not carry
+// it is told so rather than failed.
+Boolean TheZoneOfTokyoIsKnown()
+{
+    AutoPtr<ITimeZone> zone;
+    TimeZone::GetTimeZone(String("Asia/Tokyo"), &zone);
+    if (nullptr == zone) {
+        return false;
+    }
+    Integer raw = 0;
+    if (FAILED(zone->GetRawOffset(raw))) {
+        return false;
+    }
+    return raw == 32400000;
+}
+
 Integer FieldOf(
     /* [in] */ ICalendar* calendar,
     /* [in] */ Integer field)
@@ -139,6 +157,10 @@ TEST(JapaneseImperialCalendarTest, ACalendarIsBuiltOutOfTheErasTheResourceNames)
 // java answers for that moment.
 TEST(JapaneseImperialCalendarTest, EveryFieldOfAKnownMomentIsTheOneJavaAnswers)
 {
+    if (!TheZoneOfTokyoIsKnown()) {
+        GTEST_SKIP() << "the database of zones is not there (DATA_PATH)";
+    }
+
     ACalendarOfJapan held;
     ASSERT_EQ(NOERROR, held.GetEc());
     ICalendar* calendar = held.Get();
@@ -159,6 +181,10 @@ TEST(JapaneseImperialCalendarTest, EveryFieldOfAKnownMomentIsTheOneJavaAnswers)
 // is the last one of the era before it.
 TEST(JapaneseImperialCalendarTest, TheDayAnEraBeginsIsTheFirstDayOfThatEra)
 {
+    if (!TheZoneOfTokyoIsKnown()) {
+        GTEST_SKIP() << "the database of zones is not there (DATA_PATH)";
+    }
+
     ACalendarOfJapan held;
     ASSERT_EQ(NOERROR, held.GetEc());
     ICalendar* calendar = held.Get();
@@ -200,6 +226,10 @@ TEST(JapaneseImperialCalendarTest, TheDayAnEraBeginsIsTheFirstDayOfThatEra)
 // number an Integer holds, which is what a table left unwritten answers.
 TEST(JapaneseImperialCalendarTest, TheBoundsOfTheYearAreWorkedOutOfTheEras)
 {
+    if (!TheZoneOfTokyoIsKnown()) {
+        GTEST_SKIP() << "the database of zones is not there (DATA_PATH)";
+    }
+
     ACalendarOfJapan held;
     ASSERT_EQ(NOERROR, held.GetEc());
     ICalendar* calendar = held.Get();
@@ -219,6 +249,10 @@ TEST(JapaneseImperialCalendarTest, TheBoundsOfTheYearAreWorkedOutOfTheEras)
 // five for the day Heisei began, which is what Android 8 answers.
 TEST(JapaneseImperialCalendarTest, TheWeeksOfAMonthAreCountedAsAndroidCountsThem)
 {
+    if (!TheZoneOfTokyoIsKnown()) {
+        GTEST_SKIP() << "the database of zones is not there (DATA_PATH)";
+    }
+
     ACalendarOfJapan held;
     ASSERT_EQ(NOERROR, held.GetEc());
     ICalendar* calendar = held.Get();
@@ -244,6 +278,10 @@ TEST(JapaneseImperialCalendarTest, TheWeeksOfAMonthAreCountedAsAndroidCountsThem
 // the way java lands there.
 TEST(JapaneseImperialCalendarTest, AYearAddedAcrossAnEraLandsInTheEraThatFollows)
 {
+    if (!TheZoneOfTokyoIsKnown()) {
+        GTEST_SKIP() << "the database of zones is not there (DATA_PATH)";
+    }
+
     ACalendarOfJapan held;
     ASSERT_EQ(NOERROR, held.GetEc());
     ICalendar* calendar = held.Get();
