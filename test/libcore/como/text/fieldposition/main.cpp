@@ -462,3 +462,48 @@ TEST(FieldPositionTest, WhatARefusingAttributeComesOutOfEqualsAndText)
     EXPECT_STREQ("untouched", text.string())
             << "and no text was handed out either";
 }
+
+/**
+ * The hash itself, as java computes it: `field << 24 | begin << 16 | end`,
+ * wrapped to 32 bits. The wrap is the part that is easy to lose in C++, where
+ * a shift that runs past the top of an int is not defined - 100000 << 16 is
+ * past it - so the numbers are written out rather than compared with each
+ * other.
+ */
+TEST(FieldPositionTest, TheHashIsTheOneJavaComputes)
+{
+    struct Row {
+        Integer field;
+        Integer begin;
+        Integer end;
+        Long hash;
+    };
+    static const Row ROWS[] = {
+        { 0, 0,      0, 0 },
+        { 1, 2,      3, 16908291 },
+        { 0, 100000, 5, -2036334587LL },
+        { 0, -1,    -2, -2 },
+    };
+    for (Integer i = 0;  i < 4;  i++) {
+        SCOPED_TRACE(ROWS[i].begin);
+        AutoPtr<IFieldPosition> position = NewFieldPosition(ROWS[i].field);
+        ASSERT_TRUE(position != nullptr);
+        ASSERT_EQ(NOERROR, position->SetBeginIndex(ROWS[i].begin));
+        ASSERT_EQ(NOERROR, position->SetEndIndex(ROWS[i].end));
+        Long hash = 0;
+        ASSERT_EQ(NOERROR, IObject::Probe(position)->GetHashCode(hash));
+        EXPECT_EQ(ROWS[i].hash, hash);
+    }
+
+    // A part that is named by its mark rather than by a number is the part
+    // numbered -1, and hashes as that number (java answers the same).
+    AutoPtr<IFormatField> mark = NewFormatField();
+    AutoPtr<IFieldPosition> byMark;
+    ASSERT_EQ(NOERROR, CFieldPosition::New(mark, IID_IFieldPosition, (IInterface**)&byMark));
+    Integer number = 0;
+    ASSERT_EQ(NOERROR, byMark->GetField(number));
+    EXPECT_EQ(-1, number);
+    Long hash = 0;
+    ASSERT_EQ(NOERROR, IObject::Probe(byMark)->GetHashCode(hash));
+    EXPECT_EQ((Long)-16777216LL, hash);
+}

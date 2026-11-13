@@ -5441,3 +5441,20 @@ comort + 删 ZMQ 二进制）。
   重新配置会牵动 ZeroMQ 开关，风险大于本轮收益，留到专门的长跑批次（配 `runStressTest.sh`）。
   这不算长跑覆盖的替代品：soak 只压并发容器，压测还压 RPC/反射/组件创建。
 - 回归：无代码改动（本批只跑与记档）。
+
+**2026-11-13（B300：FieldPosition 的哈希与相等，查净、补一组绝对值判据）**：
+
+- 真值 `/home/xilong/hd8t/tmp/jprobe/Fp1.java`：默认、小下标、**大下标**、负下标四组哈希，
+  相等与不等，以及「按属性构造的 FieldPosition」的 `getField()` 与哈希。
+- 逐条相同：`hash = field << 24 | begin << 16 | end` 且**按 32 位回绕**（field 0 / begin
+  100000 / end 5 答 -2036334587，本树与 java 一字不差）；负下标答 -2；按属性构造答
+  `getField() == -1`、哈希 -16777216；`equals` 按 field+begin+end 比较（属性是同一个对象时
+  相等、两个不同对象时不等——本树也是按身份比属性，与 java 同）。
+- **一处文字格式差异（记录，不改）**：`toString` 本树写
+  `CFieldPosition[mField=0,mAttribute=null,mBeginIndex=0,mEndIndex=0]`，java 写
+  `java.text.FieldPosition[field=0,attribute=null,beginIndex=0,endIndex=0]`——类名与成员名
+  都不同，与 Calendar/StackTraceElement 的 `toString` 同族，属刻意保留的本地格式。
+- 判据：`testFieldPosition` 13 → **14 例**（原先只比「同值同哈希、异值异哈希」，现在把四个
+  绝对值写死，尤其是大下标那一组——C++ 里 `begin << 16` 越过 int 顶部是未定义行为，这一条
+  正好把它钉住）。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4061** 例。
