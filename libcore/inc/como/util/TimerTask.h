@@ -18,6 +18,7 @@
 #define COMO_UTIL_TIMERTASK_H_
 
 #include "como/core/SyncObject.h"
+#include <mutex>
 
 namespace como {
 namespace util {
@@ -47,17 +48,22 @@ public:
     virtual void Run() = 0;
 
     /**
-     * Says that this task is not to run; a task that stands in a timer is
-     * taken out of it the next time the timer looks for what is next.
+     * Says that this task is not to run; a task that is due stays where it is
+     * until the timer looks again, and a run that has begun runs to its end.
      *
-     * Answers whether the task stood in a timer at the time of asking, which
-     * is what java answers as well.
+     * Answers whether the task stood in a timer and had not run yet when it was
+     * asked, which is what java answers as well: a task that was never put in,
+     * one that already ran, and one that was cancelled before, all answer
+     * false - including a task whose timer was cancelled, which java answers
+     * true for, because cancelling a timer does not change what its tasks hold.
      */
     Boolean Cancel();
 
     /**
-     * Answers when this task is to run, the last time it was put in a timer
-     * for. What it answers while the task runs is the time the run began.
+     * Answers when the task was to run the last time it ran, which is what
+     * java answers: the run in progress while one is in progress, the one that
+     * is next before anything has run. A task that was never put in a timer
+     * answers 0.
      */
     Long ScheduledExecutionTime();
 
@@ -65,23 +71,37 @@ public:
     Boolean IsCancelled();
 
 private:
+    /**
+     * What a task is at, the four states java keeps as well. A task that ran
+     * once stays EXECUTED; one that runs again and again is SCHEDULED between
+     * its runs, which is why cancelling it in between answers true.
+     */
+    enum State
+    {
+        VIRGIN = 0,
+        SCHEDULED = 1,
+        EXECUTED = 2,
+        CANCELLED = 3
+    };
+
+    /** What stands below is guarded by this, and the timer asks for it while
+     * holding its own, so the timer comes first in the order. */
+    mutable std::mutex mMutex;
+
+    Integer mState = VIRGIN;
+
     /** When the task is to run next, in milliseconds since the epoch. */
     Long mWhen = 0;
 
-    /** How often it runs, which is 0 for one that runs once. */
+    /** How often it runs: 0 for one that runs once, more than 0 for a fixed
+     * delay, less than 0 for a fixed rate (which is how java tells them apart
+     * as well). */
     Long mPeriod = 0;
 
-    /** Whether the runs are at a fixed rate rather than at a fixed delay. */
-    Boolean mFixedRate = false;
-
-    /** Whether it was cancelled. */
-    Boolean mCancelled = false;
-
-    /** Whether it already ran and is not to run again. */
-    Boolean mDone = false;
-
-    /** The timer it stands in, if any. */
-    Timer* mOwner = nullptr;
+    /** Whether a run of it is under way: such a task stays in the timer's
+     * list - so that whoever holds it may not let go of it yet - but it is
+     * not one the timer looks at, and it is not one a purge takes out. */
+    Boolean mRunning = false;
 };
 
 }  // namespace util

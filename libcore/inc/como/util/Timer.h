@@ -36,10 +36,19 @@ namespace util {
  * started and stopped by whoever owns them, and what a timer promises is only
  * that the task runs - not where.
  *
- * What is not done here yet, told straight: the tasks are held by the caller
- * and not kept alive by the timer (java holds them as well, but its queue
- * drops a task once it is done, which here happens at Purge or at the next
- * look).
+ * The tasks are held by the caller and not kept alive by the timer, which is
+ * how java holds them as well: a task that has run once leaves the timer by
+ * itself, and one that runs again and again is put back after each run.
+ *
+ * What is not the same as java, told straight: java hands a task over to the
+ * garbage collector and the queue keeps it alive until the timer is done with
+ * it. Here the caller holds it and the timer only points at it, so a task that
+ * stands in a timer - or that is being run by one - must not be let go of.
+ * Cancelling the timer (or letting it be destroyed, which cancels it and joins
+ * its thread) is the one sure way to know that nothing of it is under way any
+ * more; a task that was cancelled and taken out by a purge is likewise the
+ * caller's to free, but a purge leaves a task alone while it runs, so it may
+ * take a second purge to get that answer.
  */
 class COM_PUBLIC Timer
 {
@@ -90,13 +99,20 @@ public:
 
     /**
      * Stops this timer: what has not run does not run, and the thread it stood
-     * on ends. Calling it again has no effect.
+     * on ends. What stands in the tasks is not changed by this - a task that
+     * was put in still answers that it was cancelled when it is asked, which
+     * is what java answers. Calling it again has no effect.
      */
     void Cancel();
 
     /**
-     * Takes the cancelled and the finished tasks out of the timer and answers
-     * how many went, which is what java's purge answers as well.
+     * Takes the cancelled tasks that still stand in the timer out of it and
+     * answers how many went, which is what java's purge answers as well: a
+     * task that has run once is already out, and after the timer was
+     * cancelled there is nothing left to take out.
+     *
+     * A task that is running is left where it is - it is not one the caller
+     * may let go of yet - so a second purge may be needed for it.
      */
     Integer Purge();
 
