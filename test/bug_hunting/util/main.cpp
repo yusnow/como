@@ -1439,3 +1439,201 @@ TEST(RuntimeArrayAtOnce, DISABLED_WhatIsReadWhileItIsGivenAnotherIsWhole)
     EXPECT_EQ(0, notWhole.load()) << "a copy taken while another was being given"
             << " was not the array it said it was";
 }
+
+//-------------------------------------------------------------------------
+// The weak reference of an object: what it resolves to, and what happens to
+// it when the last strong reference goes while other threads are resolving.
+// A plain Object is enough: what is asked is the reference, not the object.
+//-------------------------------------------------------------------------
+
+TEST(WeakReference, WhatIsResolvedKeepsWhatItIsOfAlive)
+{
+    AutoPtr<IObject> subject = new Object();
+    ASSERT_NE(nullptr, subject.Get());
+    AutoPtr<IWeakReference> weak = Object::GetWeakReference(subject.Get());
+    ASSERT_NE(nullptr, weak.Get());
+
+    IInterface* resolved = nullptr;
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &resolved));
+    ASSERT_NE(nullptr, resolved);
+    AutoPtr<IObject> held = IObject::Probe(resolved);
+    resolved->Release();
+    ASSERT_NE(nullptr, held.Get());
+
+    /* The only strong reference the test had is let go of: what was resolved
+       is a reference of its own and keeps the object alive. */
+    subject = nullptr;
+
+    Long hash = 0;
+    ASSERT_EQ(NOERROR, held->GetHashCode(hash));
+    EXPECT_NE((Long)0, hash);
+
+    IInterface* again = nullptr;
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &again));
+    ASSERT_NE(nullptr, again) << "an object that is still held was not resolved";
+    again->Release();
+
+    held = nullptr;
+
+    /* What the last strong reference held is gone now, however often it is
+       asked for. */
+    IInterface* gone = reinterpret_cast<IInterface*>(0x1);
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &gone));
+    EXPECT_EQ(nullptr, gone);
+
+    gone = reinterpret_cast<IInterface*>(0x1);
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &gone));
+    EXPECT_EQ(nullptr, gone) << "an object that has gone was resolved again";
+}
+
+TEST(WeakReference, AnObjectThatHasGoneIsNotResolved)
+{
+    AutoPtr<IWeakReference> weak;
+    {
+        AutoPtr<IObject> subject = new Object();
+        weak = Object::GetWeakReference(subject.Get());
+        ASSERT_NE(nullptr, weak.Get());
+    }
+
+    for (Integer i = 0;  i < 100;  i++) {
+        IInterface* one = reinterpret_cast<IInterface*>(0x1);
+        ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &one));
+        ASSERT_EQ(nullptr, one) << "ask " << i;
+    }
+}
+
+/**
+ * Four threads resolving the same weak reference while the one strong
+ * reference there is goes away. What is resolved is either nothing or an
+ * object that answers for itself: an object on its way out that can still be
+ * resolved is a use-after-free waiting to happen.
+ */
+TEST(WeakReference, WhatIsResolvedWhileItGoesAwayIsWholeOrNothing)
+{
+    const Integer ROUNDS = 50;
+
+    for (Integer round = 0;  round < ROUNDS;  round++) {
+        AutoPtr<IObject> subject = new Object();
+        AutoPtr<IWeakReference> weak = Object::GetWeakReference(subject.Get());
+        ASSERT_NE(nullptr, weak.Get());
+
+        std::atomic<bool> stop(false);
+        std::atomic<Integer> wrong(0);
+        std::atomic<Long> taken(0);
+        std::vector<std::thread> threads;
+        for (Integer t = 0;  t < 4;  t++) {
+            threads.emplace_back([&weak, &stop, &wrong, &taken]() {
+                while (!stop.load(std::memory_order_relaxed)) {
+                    IInterface* one = nullptr;
+                    if (FAILED(weak->Resolve(IID_IObject, &one))) {
+                        wrong.fetch_add(1);
+                        continue;
+                    }
+                    if (nullptr == one) {
+                        continue;
+                    }
+                    /* A reference of its own, which is given back below. */
+                    AutoPtr<IObject> held = IObject::Probe(one);
+                    one->Release();
+                    Long hash = 0;
+                    if ((nullptr == held.Get()) || FAILED(held->GetHashCode(hash))) {
+                        wrong.fetch_add(1);
+                    }
+                    taken.fetch_add(1);
+                }
+            });
+        }
+
+        usleep(2000);
+        subject = nullptr;
+        usleep(2000);
+        stop = true;
+        for (size_t i = 0;  i < threads.size();  i++) {
+            threads[i].join();
+        }
+
+        EXPECT_EQ(0, wrong.load()) << "round " << round;
+        EXPECT_GT(taken.load(), (Long)0) << "round " << round
+                << ": nothing was resolved while the object was there";
+
+        IInterface* after = reinterpret_cast<IInterface*>(0x1);
+        ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &after));
+        EXPECT_EQ(nullptr, after) << "round " << round;
+    }
+}
+
+/**
+ * An object that says its life is extended to its weak references: it is not
+ * destroyed when the last strong reference goes, and can be taken up again
+ * from a weak one.
+ */
+class AliveWhileWeakened
+    : public Object
+{
+public:
+    AliveWhileWeakened()
+    {
+        ExtendObjectLifetime(OBJECT_LIFETIME_WEAK);
+    }
+};
+
+TEST(WeakReference, AnObjectWhoseLifeIsExtendedToWeakIsTakenUpAgain)
+{
+    AliveWhileWeakened* raw = new AliveWhileWeakened();
+    AutoPtr<IObject> subject = raw;
+    AutoPtr<IWeakReference> weak = Object::GetWeakReference(subject.Get());
+    ASSERT_NE(nullptr, weak.Get());
+
+    /* The last strong reference the test holds goes; the object stays, which
+       is what it asked for. */
+    subject = nullptr;
+
+    IInterface* one = nullptr;
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &one));
+    ASSERT_NE(nullptr, one) << "an object whose life is extended to weak was"
+            << " not taken up again after its last strong reference";
+    AutoPtr<IObject> held = IObject::Probe(one);
+    one->Release();
+    ASSERT_NE(nullptr, held.Get());
+
+    Long hash = 0;
+    EXPECT_EQ(NOERROR, held->GetHashCode(hash));
+    held = nullptr;
+
+    /* The weak reference is the last of them: letting go of it is what takes
+       the object away, and nothing is left to ask afterwards. */
+    weak = nullptr;
+}
+
+/**
+ * A weak reference asked for an interface the object does not have: what is
+ * taken up while the question is asked is given back before the answer, so
+ * that asking for the wrong one neither keeps the object alive nor takes it
+ * away. The object is asked for something it does have afterwards, and has to
+ * be there.
+ */
+TEST(WeakReference, AskingForAnInterfaceItDoesNotHaveNeitherKeepsNorTakesIt)
+{
+    AutoPtr<IObject> subject = new Object();
+    AutoPtr<IWeakReference> weak = Object::GetWeakReference(subject.Get());
+    ASSERT_NE(nullptr, weak.Get());
+
+    for (Integer i = 0;  i < 1000;  i++) {
+        IInterface* notThere = reinterpret_cast<IInterface*>(0x1);
+        ASSERT_EQ(NOERROR, weak->Resolve(IID_IWeakReference, &notThere));
+        ASSERT_EQ(nullptr, notThere) << "ask " << i;
+    }
+
+    IInterface* there = nullptr;
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &there));
+    ASSERT_NE(nullptr, there) << "the object was taken away by a question it"
+            << " could not answer";
+    there->Release();
+
+    /* And it still goes when the last strong reference does. */
+    subject = nullptr;
+
+    IInterface* gone = reinterpret_cast<IInterface*>(0x1);
+    ASSERT_EQ(NOERROR, weak->Resolve(IID_IObject, &gone));
+    EXPECT_EQ(nullptr, gone);
+}

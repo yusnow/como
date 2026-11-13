@@ -5352,3 +5352,24 @@ comort + 删 ZMQ 二进制）。
   average、先读后交的位置语义、坏字节之后的位置），注释里逐条写明 Android 源码
   出处与桌面 JDK 的答案。
 - 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4052** 例。
+
+**2026-11-13（B294：弱引用生命周期的契约与并发，查净、只加判据）**：
+
+- 为什么挑它：`IWeakReference` 是 COMO 特有的对象生命周期机制（java 由 GC 保证），
+  此前 `test/bug_hunting/util` 的 38 例里一条都不涉及；`Object::GetWeakReference`
+  与 `IWeakReference::Resolve` 是全树共用的一条路，出问题就是 UAF。
+- 先读实现：`AttemptIncStrong` 用 CAS 提升强引用，`curCount <= 0` 的分支不会让
+  已经归零的对象复活（`INITIAL_STRONG_VALUE` 单独一支），`DecWeak` 在
+  `OBJECT_LIFETIME_WEAK` 下于最后一个弱引用时销毁对象——与 Android libutils 同形。
+- 判据 5 条（`testBugHuntUtil` 38 → **43** 例）：
+  1. 解析出来的引用本身就是一份强引用：放开原来那一份之后对象仍可调用；
+     放开解析引用之后 `Resolve` 恒为 null（连问两次）。
+  2. 对象已经消失时连问 100 次全是 null。
+  3. 50 轮 × 4 线程：反复 `Resolve` 期间主线程放掉最后一个强引用；解析到的对象
+     必须可调用，结束时 `Resolve` 必为 null——这一条是 UAF 猎手。
+  4. `OBJECT_LIFETIME_WEAK`：最后一个强引用之后仍可从弱引用复活；放掉最后一个
+     弱引用才销毁。
+  5. 问一个对象没有的接口：提升出来的那份引用原数还给对象（既不留住也不带走），
+     之后问它有的接口仍然解析得到；`Resolve` 里那条 `Release()` 就是这处。
+- 结果：release 5/5、aubsan 树 5/5 且零报告；**没有找到缺陷**。
+- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4057** 例。
