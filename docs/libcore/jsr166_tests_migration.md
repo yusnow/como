@@ -5275,3 +5275,27 @@ comort + 删 ZMQ 二进制）。
   这一条之后，`SetKeepAliveTime` 那组从绿转红。
 - **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4020** 例（+1）。
 
+## 2026-11-13：CExecutors —— 工厂造出来的池与手造的池对齐
+
+- **真值机**：同一台 and17（Android 80 的 `Executors.java` 换包名 + 补
+  `import java.util.concurrent.*`，再删掉一行只在注释里用到的
+  `sun.security.util.SecurityConstants`）。
+- **问到的三支**：`newFixedThreadPool`（0/-1/-5 被拒；1/2/7 造出来的 core/max/
+  ka(ms)/ka(sec)/队列余量/acto/poolSize/taskCount）、`newCachedThreadPool`
+  （core=0、max=2147483647、ka=60 秒、**队列余量 0**（SynchronousQueue））、
+  `newSingleThreadExecutor`；外加一个手造的 `(2,2,0,LinkedBlockingQueue)` 作为
+  「工厂 vs 手造」的对照。共 53 条。
+- **结果：53 条逐条相同，没抓到缺陷。** 三支工厂的四个数与手造那支逐项一致 ——
+  这就是「两边边界对齐」被钉住的那一处。
+- **一处结构差别（不是行为）**：java 的 `newSingleThreadExecutor` 返回的是包装器
+  `DelegatedExecutorService`，**根本问不到** core/max（强转还会 ClassCastException）；
+  本树交回的就是池本身。所以这一支在表里只问 ExecutorService 那一面，另写一例
+  `TheSingleThreadPoolSaysWhatItIsMadeOf` 记下本树多给的这一面（1/1/0/无界）。
+- **变异 7 组，6 组转红**：fixed 的 max 多一、single 用 (2,2)、cached 的 core 改 2、
+  cached 的时间改 30、cached 的队列换成 LinkedBlockingQueue、NewPool 用毫秒而不是秒。
+  剩下那一组（去掉 `NewFixedThreadPool` 的 `nThreads <= 0`）是**等价变异**：
+  底下 `CThreadPoolExecutor` 的构造器还查一次（`maximumPoolSize <= 0` / `corePoolSize < 0`），
+  `NewFixedThreadPool(0)` 走到那里照样被拒 —— 「底下还有一层」这一类，
+  与第四十八、四十九批那两处同族。
+- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4022** 例（+2）。
+

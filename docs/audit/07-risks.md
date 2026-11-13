@@ -24,7 +24,7 @@
 ## 改进建议（工程级）
 
 1. **基线（2026-11-10 终态）**：release 全套 248 二进制 / 247 passed /
-   0 failed / 8 skipped / 4020 例零失败（审计系列累计 +43 判据：
+   0 failed / 8 skipped / 4022 例零失败（审计系列累计 +43 判据：
    3948→3988；testTimer/testScanner/testPermissions 三个新目录、
    testSequenceInputStream 的 5→8、两处哈希的 69→70 与 52→53、素性的 70→71、Math 的 24→29、29→30、缩放 30→31、Scanner 5→6）。
    遗留清单全部闭账（B59 的 ASan 证据、五类注入路径清零），开放项
