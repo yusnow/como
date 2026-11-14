@@ -499,7 +499,7 @@ ECode CZMQChannel::IsPeerAlive(
     void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
     if (nullptr == socket) {
         Logger::E("CZMQChannel::IsPeerAlive",
-                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
     BusySocket busy(mServerName.string());
@@ -568,7 +568,7 @@ ECode CZMQChannel::ReleasePeer(
     void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
     if (nullptr == socket) {
         Logger::E("CZMQChannel::ReleasePeer",
-                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
     BusySocket busy(mServerName.string());
@@ -628,7 +628,7 @@ ECode CZMQChannel::ReleaseObject(
     void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
     if (nullptr == socket) {
         Logger::E("CZMQChannel::ReleaseObject",
-                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
     BusySocket busy(mServerName.string());
@@ -743,7 +743,7 @@ ECode CZMQChannel::GetComponentMetadata(
     void *socket = PerThreadRequestSockets::Here().Take(mServerName.string());
     if (nullptr == socket) {
         Logger::E("CZMQChannel::GetComponentMetadata",
-                  "ZMQ_REQ socket error, endpoint: %s", mServerName);
+                  "ZMQ_REQ socket error, endpoint: %s", mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
     BusySocket busy(mServerName.string());
@@ -1028,7 +1028,7 @@ ECode CZMQChannel::MonitorRuntime(
     mSocket = CZMQUtils::CzmqGetSocket(nullptr, mServerName, ZMQ_REQ);
     if (nullptr == mSocket) {
         Logger::E("CZMQChannel::MonitorRuntime",
-                  "CzmqGetSocket error, endpoint: %s", mServerName);
+                  "CzmqGetSocket error, endpoint: %s", mServerName.string());
         return E_RUNTIME_EXCEPTION;
     }
     void *socket = mSocket;

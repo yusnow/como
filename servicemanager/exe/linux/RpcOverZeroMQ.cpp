@@ -181,7 +181,7 @@ ECode RpcOverZeroMQ::HandleMessage(HANDLE hChannel, Integer eventCode,
             Integer pos = serverName.IndexOf('\n', 0);
             if (pos < 0) {
                 Logger::E("RpcOverZeroMQ::HandleMessage",
-                                  "AddService, bad serverName: %s", serverName);
+                                  "AddService, bad serverName: %s", serverName.string());
                 goto HandleMessage_Exit_AddService;
             }
             name = serverName.Substring(0, pos);
