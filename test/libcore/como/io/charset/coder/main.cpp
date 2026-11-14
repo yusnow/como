@@ -43,6 +43,7 @@
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.ICharBuffer.h"
+#include "como.io.charset.ICoderResult.h"
 #include <cstdio>
 #include <cstdlib>
 #include <random>
@@ -2860,5 +2861,314 @@ TEST(CharsetCoderFuzz, RandomTextGivenToAnEncoderIsEitherWrittenOrRefused)
             AutoPtr<ICharBuffer> back;
             decoder->Decode(out, back);
         }
+    }
+}
+
+//---- what java answers for bytes that are not text ----------------------
+//
+// The step-wise decode (ICharsetDecoder::Decode(bb, cb, true, result)) is the
+// call java's CharsetDecoder.decode(bb, cb, true) is: one step, a CoderResult
+// and the chars it wrote. That is where a port of the decoders goes wrong - a
+// lone continuation counted as one bad byte instead of two, a surrogate half
+// accepted, a truncated sequence answered underflow rather than malformed - so
+// the table below is java's answer row by row
+// (test/libcore/probes/io/coder/CoderDiff.java: seven charsets, 28 byte
+// sequences, the answer of each step).
+//
+// One column of the probe is not asked here, and the reason is worth writing
+// down: where the position of the input is left after a refusal. Desktop java
+// leaves it at the first byte it would not read; Android's native decoder (and
+// this tree, which follows it - see CharsetDecoderICU::SetPosition and
+// AMalformedByteIsBehindThePositionThatIsAnswered below) has walked past the
+// refused sequence by the time it reports, so the position is at its end. Both
+// are pinned: the case below pins the Android answer, and this table pins what
+// was decoded, which is the same on both sides.
+
+namespace {
+
+struct CoderDiffRow {
+    const char* charset;
+    const char* bytes;
+    const char* kind;
+    Integer consumed;
+    const char* chars;
+};
+
+const CoderDiffRow CODER_DIFF_ROWS[] = {
+    { "UTF-8", "", "underflow", 0, "" },
+    { "UTF-8", "41", "underflow", 1, "41" },
+    { "UTF-8", "e4b8ad", "underflow", 3, "4e2d" },
+    { "UTF-8", "80", "malformed", 0, "" },
+    { "UTF-8", "c0", "malformed", 0, "" },
+    { "UTF-8", "c0af", "malformed", 0, "" },
+    { "UTF-8", "e080af", "malformed", 0, "" },
+    { "UTF-8", "f08080af", "malformed", 0, "" },
+    { "UTF-8", "c2", "malformed", 0, "" },
+    { "UTF-8", "e282", "malformed", 0, "" },
+    { "UTF-8", "f09f92", "malformed", 0, "" },
+    { "UTF-8", "eda080", "malformed", 0, "" },
+    { "UTF-8", "edbfbf", "malformed", 0, "" },
+    { "UTF-8", "f4908080", "malformed", 0, "" },
+    { "UTF-8", "ff", "malformed", 0, "" },
+    { "UTF-8", "feff", "malformed", 0, "" },
+    { "UTF-8", "efbbbf", "underflow", 3, "feff" },
+    { "UTF-8", "fffe", "malformed", 0, "" },
+    { "UTF-8", "00", "underflow", 1, "0" },
+    { "UTF-8", "d83d", "malformed", 0, "" },
+    { "UTF-8", "8140", "malformed", 0, "" },
+    { "UTF-8", "81308130", "malformed", 0, "" },
+    { "UTF-8", "8130813", "malformed", 0, "" },
+    { "UTF-8", "813081ff", "malformed", 0, "" },
+    { "UTF-8", "a1a1", "malformed", 0, "" },
+    { "UTF-8", "f8", "malformed", 0, "" },
+    { "UTF-8", "e4b8ad41", "underflow", 4, "4e2d,41" },
+    { "UTF-8", "41ff42", "malformed", 1, "41" },
+    { "UTF-16", "", "underflow", 0, "" },
+    { "UTF-16", "41", "malformed", 0, "" },
+    { "UTF-16", "e4b8ad", "malformed", 2, "e4b8" },
+    { "UTF-16", "80", "malformed", 0, "" },
+    { "UTF-16", "c0", "malformed", 0, "" },
+    { "UTF-16", "c0af", "underflow", 2, "c0af" },
+    { "UTF-16", "e080af", "malformed", 2, "e080" },
+    { "UTF-16", "f08080af", "underflow", 4, "f080,80af" },
+    { "UTF-16", "c2", "malformed", 0, "" },
+    { "UTF-16", "e282", "underflow", 2, "e282" },
+    { "UTF-16", "f09f92", "malformed", 2, "f09f" },
+    { "UTF-16", "eda080", "malformed", 2, "eda0" },
+    { "UTF-16", "edbfbf", "malformed", 2, "edbf" },
+    { "UTF-16", "f4908080", "underflow", 4, "f490,8080" },
+    { "UTF-16", "ff", "malformed", 0, "" },
+    { "UTF-16", "feff", "underflow", 2, "" },
+    { "UTF-16", "efbbbf", "malformed", 2, "efbb" },
+    { "UTF-16", "fffe", "underflow", 2, "" },
+    { "UTF-16", "00", "malformed", 0, "" },
+    { "UTF-16", "d83d", "malformed", 0, "" },
+    { "UTF-16", "8140", "underflow", 2, "8140" },
+    { "UTF-16", "81308130", "underflow", 4, "8130,8130" },
+    { "UTF-16", "8130813", "malformed", 2, "8130" },
+    { "UTF-16", "813081ff", "underflow", 4, "8130,81ff" },
+    { "UTF-16", "a1a1", "underflow", 2, "a1a1" },
+    { "UTF-16", "f8", "malformed", 0, "" },
+    { "UTF-16", "e4b8ad41", "underflow", 4, "e4b8,ad41" },
+    { "UTF-16", "41ff42", "malformed", 2, "41ff" },
+    { "UTF-16LE", "", "underflow", 0, "" },
+    { "UTF-16LE", "41", "malformed", 0, "" },
+    { "UTF-16LE", "e4b8ad", "malformed", 2, "b8e4" },
+    { "UTF-16LE", "80", "malformed", 0, "" },
+    { "UTF-16LE", "c0", "malformed", 0, "" },
+    { "UTF-16LE", "c0af", "underflow", 2, "afc0" },
+    { "UTF-16LE", "e080af", "malformed", 2, "80e0" },
+    { "UTF-16LE", "f08080af", "underflow", 4, "80f0,af80" },
+    { "UTF-16LE", "c2", "malformed", 0, "" },
+    { "UTF-16LE", "e282", "underflow", 2, "82e2" },
+    { "UTF-16LE", "f09f92", "malformed", 2, "9ff0" },
+    { "UTF-16LE", "eda080", "malformed", 2, "a0ed" },
+    { "UTF-16LE", "edbfbf", "malformed", 2, "bfed" },
+    { "UTF-16LE", "f4908080", "underflow", 4, "90f4,8080" },
+    { "UTF-16LE", "ff", "malformed", 0, "" },
+    { "UTF-16LE", "feff", "underflow", 2, "fffe" },
+    { "UTF-16LE", "efbbbf", "malformed", 2, "bbef" },
+    { "UTF-16LE", "fffe", "underflow", 2, "feff" },
+    { "UTF-16LE", "00", "malformed", 0, "" },
+    { "UTF-16LE", "d83d", "underflow", 2, "3dd8" },
+    { "UTF-16LE", "8140", "underflow", 2, "4081" },
+    { "UTF-16LE", "81308130", "underflow", 4, "3081,3081" },
+    { "UTF-16LE", "8130813", "malformed", 2, "3081" },
+    { "UTF-16LE", "813081ff", "underflow", 4, "3081,ff81" },
+    { "UTF-16LE", "a1a1", "underflow", 2, "a1a1" },
+    { "UTF-16LE", "f8", "malformed", 0, "" },
+    { "UTF-16LE", "e4b8ad41", "underflow", 4, "b8e4,41ad" },
+    { "UTF-16LE", "41ff42", "malformed", 2, "ff41" },
+    { "UTF-16BE", "", "underflow", 0, "" },
+    { "UTF-16BE", "41", "malformed", 0, "" },
+    { "UTF-16BE", "e4b8ad", "malformed", 2, "e4b8" },
+    { "UTF-16BE", "80", "malformed", 0, "" },
+    { "UTF-16BE", "c0", "malformed", 0, "" },
+    { "UTF-16BE", "c0af", "underflow", 2, "c0af" },
+    { "UTF-16BE", "e080af", "malformed", 2, "e080" },
+    { "UTF-16BE", "f08080af", "underflow", 4, "f080,80af" },
+    { "UTF-16BE", "c2", "malformed", 0, "" },
+    { "UTF-16BE", "e282", "underflow", 2, "e282" },
+    { "UTF-16BE", "f09f92", "malformed", 2, "f09f" },
+    { "UTF-16BE", "eda080", "malformed", 2, "eda0" },
+    { "UTF-16BE", "edbfbf", "malformed", 2, "edbf" },
+    { "UTF-16BE", "f4908080", "underflow", 4, "f490,8080" },
+    { "UTF-16BE", "ff", "malformed", 0, "" },
+    { "UTF-16BE", "feff", "underflow", 2, "feff" },
+    { "UTF-16BE", "efbbbf", "malformed", 2, "efbb" },
+    { "UTF-16BE", "fffe", "underflow", 2, "fffe" },
+    { "UTF-16BE", "00", "malformed", 0, "" },
+    { "UTF-16BE", "d83d", "malformed", 0, "" },
+    { "UTF-16BE", "8140", "underflow", 2, "8140" },
+    { "UTF-16BE", "81308130", "underflow", 4, "8130,8130" },
+    { "UTF-16BE", "8130813", "malformed", 2, "8130" },
+    { "UTF-16BE", "813081ff", "underflow", 4, "8130,81ff" },
+    { "UTF-16BE", "a1a1", "underflow", 2, "a1a1" },
+    { "UTF-16BE", "f8", "malformed", 0, "" },
+    { "UTF-16BE", "e4b8ad41", "underflow", 4, "e4b8,ad41" },
+    { "UTF-16BE", "41ff42", "malformed", 2, "41ff" },
+    { "GB18030", "", "underflow", 0, "" },
+    { "GB18030", "41", "underflow", 1, "41" },
+    { "GB18030", "e4b8ad", "malformed", 2, "6d93" },
+    { "GB18030", "80", "malformed", 0, "" },
+    { "GB18030", "c0", "malformed", 0, "" },
+    { "GB18030", "c0af", "underflow", 2, "8721" },
+    { "GB18030", "e080af", "malformed", 2, "911d" },
+    { "GB18030", "f08080af", "malformed", 2, "994a" },
+    { "GB18030", "c2", "malformed", 0, "" },
+    { "GB18030", "e282", "underflow", 2, "9227" },
+    { "GB18030", "f09f92", "malformed", 2, "9983" },
+    { "GB18030", "eda080", "malformed", 2, "980e" },
+    { "GB18030", "edbfbf", "malformed", 2, "781c" },
+    { "GB18030", "f4908080", "malformed", 2, "9b6b" },
+    { "GB18030", "ff", "malformed", 0, "" },
+    { "GB18030", "feff", "malformed", 0, "" },
+    { "GB18030", "efbbbf", "malformed", 2, "9518" },
+    { "GB18030", "fffe", "malformed", 0, "" },
+    { "GB18030", "00", "underflow", 1, "0" },
+    { "GB18030", "d83d", "malformed", 0, "" },
+    { "GB18030", "8140", "underflow", 2, "4e02" },
+    { "GB18030", "81308130", "underflow", 4, "80" },
+    { "GB18030", "8130813", "malformed", 0, "" },
+    { "GB18030", "813081ff", "malformed", 0, "" },
+    { "GB18030", "a1a1", "underflow", 2, "3000" },
+    { "GB18030", "f8", "malformed", 0, "" },
+    { "GB18030", "e4b8ad41", "underflow", 4, "6d93,747c" },
+    { "GB18030", "41ff42", "malformed", 1, "41" },
+    { "ISO-8859-1", "", "underflow", 0, "" },
+    { "ISO-8859-1", "41", "underflow", 1, "41" },
+    { "ISO-8859-1", "e4b8ad", "underflow", 3, "e4,b8,ad" },
+    { "ISO-8859-1", "80", "underflow", 1, "80" },
+    { "ISO-8859-1", "c0", "underflow", 1, "c0" },
+    { "ISO-8859-1", "c0af", "underflow", 2, "c0,af" },
+    { "ISO-8859-1", "e080af", "underflow", 3, "e0,80,af" },
+    { "ISO-8859-1", "f08080af", "underflow", 4, "f0,80,80,af" },
+    { "ISO-8859-1", "c2", "underflow", 1, "c2" },
+    { "ISO-8859-1", "e282", "underflow", 2, "e2,82" },
+    { "ISO-8859-1", "f09f92", "underflow", 3, "f0,9f,92" },
+    { "ISO-8859-1", "eda080", "underflow", 3, "ed,a0,80" },
+    { "ISO-8859-1", "edbfbf", "underflow", 3, "ed,bf,bf" },
+    { "ISO-8859-1", "f4908080", "underflow", 4, "f4,90,80,80" },
+    { "ISO-8859-1", "ff", "underflow", 1, "ff" },
+    { "ISO-8859-1", "feff", "underflow", 2, "fe,ff" },
+    { "ISO-8859-1", "efbbbf", "underflow", 3, "ef,bb,bf" },
+    { "ISO-8859-1", "fffe", "underflow", 2, "ff,fe" },
+    { "ISO-8859-1", "00", "underflow", 1, "0" },
+    { "ISO-8859-1", "d83d", "underflow", 2, "d8,3d" },
+    { "ISO-8859-1", "8140", "underflow", 2, "81,40" },
+    { "ISO-8859-1", "81308130", "underflow", 4, "81,30,81,30" },
+    { "ISO-8859-1", "8130813", "underflow", 3, "81,30,81" },
+    { "ISO-8859-1", "813081ff", "underflow", 4, "81,30,81,ff" },
+    { "ISO-8859-1", "a1a1", "underflow", 2, "a1,a1" },
+    { "ISO-8859-1", "f8", "underflow", 1, "f8" },
+    { "ISO-8859-1", "e4b8ad41", "underflow", 4, "e4,b8,ad,41" },
+    { "ISO-8859-1", "41ff42", "underflow", 3, "41,ff,42" },
+    { "US-ASCII", "", "underflow", 0, "" },
+    { "US-ASCII", "41", "underflow", 1, "41" },
+    { "US-ASCII", "e4b8ad", "malformed", 0, "" },
+    { "US-ASCII", "80", "malformed", 0, "" },
+    { "US-ASCII", "c0", "malformed", 0, "" },
+    { "US-ASCII", "c0af", "malformed", 0, "" },
+    { "US-ASCII", "e080af", "malformed", 0, "" },
+    { "US-ASCII", "f08080af", "malformed", 0, "" },
+    { "US-ASCII", "c2", "malformed", 0, "" },
+    { "US-ASCII", "e282", "malformed", 0, "" },
+    { "US-ASCII", "f09f92", "malformed", 0, "" },
+    { "US-ASCII", "eda080", "malformed", 0, "" },
+    { "US-ASCII", "edbfbf", "malformed", 0, "" },
+    { "US-ASCII", "f4908080", "malformed", 0, "" },
+    { "US-ASCII", "ff", "malformed", 0, "" },
+    { "US-ASCII", "feff", "malformed", 0, "" },
+    { "US-ASCII", "efbbbf", "malformed", 0, "" },
+    { "US-ASCII", "fffe", "malformed", 0, "" },
+    { "US-ASCII", "00", "underflow", 1, "0" },
+    { "US-ASCII", "d83d", "malformed", 0, "" },
+    { "US-ASCII", "8140", "malformed", 0, "" },
+    { "US-ASCII", "81308130", "malformed", 0, "" },
+    { "US-ASCII", "8130813", "malformed", 0, "" },
+    { "US-ASCII", "813081ff", "malformed", 0, "" },
+    { "US-ASCII", "a1a1", "malformed", 0, "" },
+    { "US-ASCII", "f8", "malformed", 0, "" },
+    { "US-ASCII", "e4b8ad41", "malformed", 0, "" },
+    { "US-ASCII", "41ff42", "malformed", 1, "41" },
+};
+
+const Integer CODER_DIFF_ROW_COUNT =
+        (Integer)(sizeof(CODER_DIFF_ROWS) / sizeof(CODER_DIFF_ROWS[0]));
+
+Array<Byte> BytesOfText(const char* hex)
+{
+    Integer length = (Integer)strlen(hex) / 2;
+    Array<Byte> bytes(length);
+    for (Integer i = 0;  i < length;  i++) {
+        char two[3] = { hex[2 * i], hex[2 * i + 1], 0 };
+        bytes[i] = (Byte)strtol(two, nullptr, 16);
+    }
+    return bytes;
+}
+
+const char* NameOfResult(ICoderResult* result)
+{
+    if (nullptr == result) {
+        return "none";
+    }
+    Boolean flag = false;
+    if (SUCCEEDED(result->IsMalformed(flag)) && flag) {
+        return "malformed";
+    }
+    if (SUCCEEDED(result->IsUnmappable(flag)) && flag) {
+        return "unmappable";
+    }
+    if (SUCCEEDED(result->IsUnderflow(flag)) && flag) {
+        return "underflow";
+    }
+    if (SUCCEEDED(result->IsOverflow(flag)) && flag) {
+        return "overflow";
+    }
+    return "ok";
+}
+
+String CodePointsOf(ICharBuffer* cb)
+{
+    String text = CharsLeftIn(cb);
+    std::string written;
+    char one[16];
+    for (Integer i = 0;  i < text.GetLength();  i++) {
+        Char ch = text.GetChar(i);
+        snprintf(one, sizeof(one), "%x", (unsigned)(ch & 0xFFFF));
+        if (!written.empty()) {
+            written += ",";
+        }
+        written += one;
+    }
+    return String(written.c_str());
+}
+
+}  // namespace
+
+TEST(CharsetCoderDiff, WhatJavaAnswersForBytesThatAreNotText)
+{
+    for (Integer i = 0;  i < CODER_DIFF_ROW_COUNT;  i++) {
+        const CoderDiffRow& row = CODER_DIFF_ROWS[i];
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf(row.charset);
+        ASSERT_TRUE(decoder != nullptr) << row.charset;
+
+        Array<Byte> bytes = BytesOfText(row.bytes);
+        AutoPtr<IByteBuffer> in;
+        ASSERT_EQ(NOERROR, ByteBufferFactory::Wrap(bytes, &in)) << row.charset;
+        AutoPtr<ICharBuffer> cb;
+        ASSERT_EQ(NOERROR, CharBufferFactory::Allocate(64, &cb)) << row.charset;
+
+        AutoPtr<ICoderResult> result;
+        ECode ec = decoder->Decode(in, cb, true, result);
+        ASSERT_EQ(NOERROR, ec) << row.charset << " " << row.bytes;
+
+        IBuffer::Probe(cb)->Flip();
+        String chars = CodePointsOf(cb);
+
+        EXPECT_STREQ(row.kind, NameOfResult(result))
+                << row.charset << " " << row.bytes << ": what stopped the step";
+        EXPECT_STREQ(row.chars, chars.string())
+                << row.charset << " " << row.bytes << ": chars written";
     }
 }
