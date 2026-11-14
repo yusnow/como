@@ -380,7 +380,7 @@ ECode DecimalFormat::Parse(
         number = nullptr;
         return NOERROR;
     }
-    Boolean isParseBigDecimal;
+    Boolean isParseBigDecimal = false;
     if (IsParseBigDecimal(isParseBigDecimal), isParseBigDecimal) {
         if (nullptr != ILong::Probe(n)) {
             Long lv;

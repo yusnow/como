@@ -379,7 +379,7 @@ ECode CharsetEncoder::Encode(
     Reset();
     for (;;) {
         AutoPtr<ICoderResult> cr;
-        Boolean result;
+        Boolean result = false;
         if (IBuffer::Probe(cb)->HasRemaining(result), result) {
             FAIL_RETURN(Encode(cb, bb, true, cr));
         } else {
@@ -416,7 +416,7 @@ ECode CharsetEncoder::CanEncode(
     if (nullptr == cb) {
         return E_NULL_POINTER_EXCEPTION;
     }
-    Boolean hasRemaining;
+    Boolean hasRemaining = false;
     if (IBuffer::Probe(cb)->HasRemaining(hasRemaining), !hasRemaining) {
         result = true;
         return NOERROR;

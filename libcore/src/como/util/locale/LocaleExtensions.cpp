@@ -150,7 +150,7 @@ LocaleExtensions::LocaleExtensions(
                               (IObject*)ule.Get());
     }
 
-    Boolean empty;
+    Boolean empty = false;
     if (IMap::Probe(map)->IsEmpty(empty), empty) {
         // this could happen when only privuateuse with special variant
         mId = "";

@@ -722,7 +722,7 @@ ECode SimpleDateFormat::SubFormat(
                 } else {
                     String tzID;
                     tz->GetID(tzID);
-                    Boolean contained;
+                    Boolean contained = false;
                     if (GetUTC_ZONE_IDS()->Contains(CoreUtils::Box(tzID), contained), contained) {
                         zoneString = UTC;
                     } else {
@@ -1590,7 +1590,7 @@ Integer SimpleDateFormat::SubParse(
             case DateFormatSymbols::PATTERN_HOUR_OF_DAY1:  // 'k' 1-based.  eg, 23:59 + 1 hour =>>
                                                            // 24:59
             {
-                Boolean lenient;
+                Boolean lenient = false;
                 if (IsLenient(lenient), !lenient) {
                     // Validate the hour value in non-lenient
                     if (value < 1 || value > 24) {
@@ -1655,7 +1655,7 @@ Integer SimpleDateFormat::SubParse(
 
             case DateFormatSymbols::PATTERN_HOUR1:  // 'h' 1-based.  eg, 11PM + 1 hour =>> 12 AM
             {
-                Boolean lenient;
+                Boolean lenient = false;
                 if (IsLenient(lenient), !lenient) {
                     // Validate the hour value in non-lenient
                     if (value < 1 || value > 12) {

@@ -217,7 +217,7 @@ ECode CharsetEncoderICU::EncodeLoop(
     /* [in] */ Boolean endOfInput,
     /* [out] */ AutoPtr<ICoderResult>& result)
 {
-    Boolean hasRemaining;
+    Boolean hasRemaining = false;
     if (IBuffer::Probe(cb)->HasRemaining(hasRemaining), !hasRemaining) {
         // Nothing left to read and no end of input declared: there is nothing
         // to ask. At the end of the input the converter may still be holding

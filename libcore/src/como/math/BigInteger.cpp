@@ -632,7 +632,7 @@ ECode BigInteger::SetBit(
         return E_ARITHMETIC_EXCEPTION;
     }
     PrepareRepresentation();
-    Boolean set;
+    Boolean set = false;
     if (TestBit(n, set), !set) {
         return BitLevel::FlipBit(this, n, value);
     } else {
@@ -649,7 +649,7 @@ ECode BigInteger::ClearBit(
         return E_ARITHMETIC_EXCEPTION;
     }
     PrepareRepresentation();
-    Boolean set;
+    Boolean set = false;
     if (TestBit(n, set), set) {
         return BitLevel::FlipBit(this, n, value);
     } else {

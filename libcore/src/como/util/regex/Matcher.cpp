@@ -479,7 +479,7 @@ ECode Matcher::ReplaceAll(
 
     AutoPtr<IStringBuffer> buffer;
     FAIL_RETURN(CStringBuffer::New(mInput.GetLength(), IID_IStringBuffer, (IInterface**)&buffer));
-    Boolean found;
+    Boolean found = false;
     while (Find(found), found) {
         FAIL_RETURN(AppendReplacement(buffer, replacement));
     }
@@ -502,7 +502,7 @@ ECode Matcher::ReplaceFirst(
     AutoPtr<IStringBuffer> buffer;
 
     FAIL_RETURN(CStringBuffer::New(mInput.GetLength(), IID_IStringBuffer, (IInterface**)&buffer));
-    Boolean found;
+    Boolean found = false;
     if (Find(found), found) {
         FAIL_RETURN(AppendReplacement(buffer, replacement));
     }

@@ -160,7 +160,7 @@ ECode CalendarDate::AddDayOfMonth(
 ECode CalendarDate::GetDayOfWeek(
     /* [out] */ Integer& date)
 {
-    Boolean normalize;
+    Boolean normalize = false;
     if (IsNormalized(normalize), !normalize) {
         mDayOfWeek = FIELD_UNDEFINED;
     }
@@ -279,7 +279,7 @@ ECode CalendarDate::AddMillis(
 ECode CalendarDate::GetTimeOfDay(
     /* [out] */ Long& date)
 {
-    Boolean normalize;
+    Boolean normalize = false;
     if (IsNormalized(normalize), !normalize) {
         mFraction = TIME_UNDEFINED;
     }
@@ -366,7 +366,7 @@ ECode CalendarDate::SetStandardTime(
 ECode CalendarDate::IsDaylightTime(
     /* [out] */ Boolean& daylightTime)
 {
-    Boolean standardTime;
+    Boolean standardTime = false;
     if (IsStandardTime(standardTime), standardTime) {
         daylightTime = false;
         return NOERROR;

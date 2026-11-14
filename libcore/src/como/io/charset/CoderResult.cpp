@@ -145,7 +145,7 @@ ECode CoderResult::IsUnmappable(
 ECode CoderResult::GetLength(
     /* [out] */ Integer& length)
 {
-    Boolean error;
+    Boolean error = false;
     if (IsError(error), !error) {
         return E_UNSUPPORTED_OPERATION_EXCEPTION;
     }

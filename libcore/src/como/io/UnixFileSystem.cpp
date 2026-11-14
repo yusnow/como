@@ -222,7 +222,7 @@ ECode UnixFileSystem::Resolve(
 {
     VALIDATE_NOT_NULL(path);
 
-    Boolean absolute;
+    Boolean absolute = false;
     if (IsAbsolute(f, &absolute), absolute) {
         return f->GetPath(*path);
     }

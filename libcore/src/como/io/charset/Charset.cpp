@@ -252,7 +252,7 @@ AutoPtr<IIterator> Charset::GetProviders()
         ECode Next(
             /* [out] */ AutoPtr<IInterface>& object) override
         {
-            Boolean hasNext;
+            Boolean hasNext = false;
             if (GetNext(hasNext), !hasNext) {
                 return E_NO_SUCH_ELEMENT_EXCEPTION;
             }

@@ -800,7 +800,7 @@ ECode LinkedList::ListItr::Previous(
     /* [out] */ AutoPtr<IInterface>& object)
 {
     FAIL_RETURN(CheckForComodification());
-    Boolean hasPrevious;
+    Boolean hasPrevious = false;
     if (HasPrevious(hasPrevious), !hasPrevious) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }

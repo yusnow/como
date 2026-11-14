@@ -516,7 +516,7 @@ ECode Locale::GetExtension(
 ECode Locale::GetExtensionKeys(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    Boolean hasExt;
+    Boolean hasExt = false;
     if (HasExtensions(&hasExt), !hasExt) {
         keys = Collections::GetEmptySet();
         return NOERROR;
@@ -528,7 +528,7 @@ ECode Locale::GetExtensionKeys(
 ECode Locale::GetUnicodeLocaleAttributes(
     /* [out] */ AutoPtr<ISet>& attrs)
 {
-    Boolean hasExt;
+    Boolean hasExt = false;
     if (HasExtensions(&hasExt), !hasExt) {
         attrs = Collections::GetEmptySet();
         return NOERROR;

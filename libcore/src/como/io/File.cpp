@@ -1064,7 +1064,7 @@ ECode File::CreateTempFile(
 
     String path;
     temp->GetPath(path);
-    Boolean succeeded;
+    Boolean succeeded = false;
     if (GetFS()->CreateFileExclusively(path, &succeeded), !succeeded) {
         Logger::E("File", "Unable to create temporary file");
         return E_IO_EXCEPTION;

@@ -119,7 +119,7 @@ ECode TimeZone::GetOffset(
     AutoPtr<IDate> dateObj;
     FAIL_RETURN(CDate::New(date, IID_IDate, (IInterface**)&dateObj));
 
-    Boolean daylightTime;
+    Boolean daylightTime = false;
     if (InDaylightTime(dateObj, daylightTime), daylightTime) {
         Integer ro, st;
         GetRawOffset(ro);
@@ -143,7 +143,7 @@ Integer TimeZone::GetOffsets(
     if (FAILED(ec))
         return -1;
 
-    Boolean daylightTime;
+    Boolean daylightTime = false;
     if (InDaylightTime(dateObj, daylightTime), daylightTime) {
         GetDSTSavings(dstoffset);
     }
@@ -292,7 +292,7 @@ ECode TimeZone::AppendNumber(
 ECode TimeZone::GetDSTSavings(
     /* [out] */ Integer& savingTime)
 {
-    Boolean daylightTime;
+    Boolean daylightTime = false;
     if (UseDaylightTime(daylightTime), daylightTime) {
         savingTime = 3600000;
         return NOERROR;

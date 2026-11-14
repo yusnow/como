@@ -911,7 +911,7 @@ ECode Sublist::GetListIterator(
         ECode Previous(
             /* [out] */ AutoPtr<IInterface>& object) override
         {
-            Boolean hasPrev;
+            Boolean hasPrev = false;
             if (HasPrevious(hasPrev), hasPrev) {
                 return mIt->Previous(object);
             }

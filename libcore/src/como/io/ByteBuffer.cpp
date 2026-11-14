@@ -196,7 +196,7 @@ ECode ByteBuffer::Get(
 ECode ByteBuffer::Put(
     /* [in] */ IByteBuffer* src)
 {
-    Boolean accessible;
+    Boolean accessible = false;
     if (IsAccessible(accessible), !accessible) {
         Logger::E("ByteBuffer", "buffer is inaccessible");
         return E_ILLEGAL_STATE_EXCEPTION;

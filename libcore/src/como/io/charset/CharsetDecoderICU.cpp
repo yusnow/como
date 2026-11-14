@@ -195,7 +195,7 @@ ECode CharsetDecoderICU::DecodeLoop(
         }
     }
 
-    Boolean hasRemaining;
+    Boolean hasRemaining = false;
     if (IBuffer::Probe(bb)->HasRemaining(hasRemaining), !hasRemaining) {
         // Nothing left to read and no end of input declared: there is nothing
         // to ask. At the end of the input there may still be a sequence the

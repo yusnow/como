@@ -93,7 +93,7 @@ Long Random::SeedUniquifier()
          * it is done unsigned, where the wraparound is defined.
          */
         Long next = static_cast<Long>((ULong)current * 1181783497276652981ULL);
-        Boolean succeeded;
+        Boolean succeeded = false;
         if (GetSeedUniquifier()->CompareAndSet(current, next, &succeeded), succeeded) {
             return next;
         }

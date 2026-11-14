@@ -1872,7 +1872,7 @@ Integer GregorianCalendar::ComputeFields(
                 // Regular years
                 if (weekOfYear >= 52) {
                     Long nextJan1 = fixedDateJan1 + 365;
-                    Boolean leapYear;
+                    Boolean leapYear = false;
                     if (ICalendarDate::Probe(mCdate)->IsLeapYear(leapYear), leapYear) {
                         nextJan1++;
                     }
@@ -1960,7 +1960,7 @@ ECode GregorianCalendar::ComputeTime()
     // fields which have been set externally. Through this
     // checking, the field values are stored in originalFields[]
     // to see if any of them are normalized later.
-    Boolean lenient;
+    Boolean lenient = false;
     if (IsLenient(lenient), !lenient) {
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
@@ -2267,7 +2267,7 @@ Long GregorianCalendar::GetFixedDate(
             // selected just because of the selected
             // combination. We don't need to add any since the
             // default value is the 1st.
-            Boolean set;
+            Boolean set = false;
             if (IsSet(DAY_OF_MONTH, set), set) {
                 // To avoid underflow with DAY_OF_MONTH-1, add
                 // DAY_OF_MONTH, then subtract 1.

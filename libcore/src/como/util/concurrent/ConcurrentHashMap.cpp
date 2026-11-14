@@ -4314,7 +4314,7 @@ ECode ConcurrentHashMap::EntrySetView::AddAll(
     Boolean added = false;
     FOR_EACH(IInterface*, e, , c)
     {
-        Boolean r;
+        Boolean r = false;
         if (Add(e, &r), r) {
             added = true;
         }

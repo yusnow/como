@@ -1898,7 +1898,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
     // fields which have been set externally. Through this
     // checking, the field values are stored in originalFields[]
     // to see if any of them are normalized later.
-    Boolean lenient;
+    Boolean lenient = false;
     if (IsLenient(lenient), !lenient) {
         if (mOriginalFields.IsNull()) {
             mOriginalFields = Array<Integer>(FIELD_COUNT);
@@ -1926,7 +1926,7 @@ ECode JapaneseImperialCalendar::ComputeTime()
     Integer year;
     Integer era;
 
-    Boolean set;
+    Boolean set = false;
     if (IsSet(ERA, set), set) {
         era = InternalGet(ERA);
         year = (IsSet(YEAR, set), set) ? InternalGet(YEAR) : 1;
@@ -2107,7 +2107,7 @@ Long JapaneseImperialCalendar::GetFixedDate(
             // DAY_OF_MONTH has been selected just because of the
             // selected combination. We don't need to add any
             // since the default value is the "first day".
-            Boolean set;
+            Boolean set = false;
             if (IsSet(DAY_OF_MONTH, set), set) {
                 // To avoid underflow with DAY_OF_MONTH-firstDayOfMonth, add
                 // DAY_OF_MONTH, then subtract firstDayOfMonth.
@@ -2447,7 +2447,7 @@ Integer JapaneseImperialCalendar::GetRolledValue(
 
 Integer JapaneseImperialCalendar::InternalGetEra()
 {
-    Boolean set;
+    Boolean set = false;
     return (IsSet(ERA, set), set) ? InternalGet(ERA) : sEras.GetLength() - 1;
 }
 

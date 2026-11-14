@@ -256,7 +256,7 @@ ECode HeapLongBuffer::Put(
     if (mIsReadOnly) {
         return E_READ_ONLY_BUFFER_EXCEPTION;
     }
-    Boolean direct;
+    Boolean direct = false;
     if (Object::InstanceOf(src, CID_HeapLongBuffer)) {
         /**
          * What is being copied in is not there at all: it is asked
