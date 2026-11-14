@@ -70,10 +70,35 @@ seen 3 / 3 applied; baseline after restore: green
 
 此时整体 **11 / 12 = 92%**，剩下的一组是上面说的等价变异。
 
+## 4.1 第二批：ConcurrentHashMap 11 组（8 红、3 绿）
+
+清单 `test/libcore/probes/python/mut61_chm.py`，判据 `testConcurrentHashMap`（47 例）。
+
+| 组 | 结果 |
+|---|---|
+| spread 不折高半 / 桶掩码少一位 / Remove 不拒空键 / Put 不拒空键或空值 / PutIfAbsent 变成 Put / 计数反号 / ContainsValue 不拒空 / Clear 忘掉计数 | 红（8 组） |
+| `TableSizeFor` 从 `c - 2` 起算 | 绿 |
+| `TableSizeFor` 的折叠停在 8 位 | 绿 |
+| `GetMappingCount` 把负计数原样答出 | 绿 |
+
+三组绿的解释：
+
+1. **`TableSizeFor` 的两组是等价的**（在能建出来的容量范围里）：表的大小只决定
+   键落在哪个桶、桶里多长，不决定「放进去的能不能取出来」。从 `c - 2` 起算在
+   `c = 2` 时给出 1 个桶，`c = 300` 时给出 512 个桶 —— 与正确值只差分布；
+   「折叠停在第 8 位」要等容量越过 `2^20` 才给出一个不是 2 的幂的表，
+   而那样的表要 8 MB 指针才建得出来，不适合放进单元用例。
+2. **负计数**只在并发下短暂出现，`SumCount` 返回负数的窗口抓不到，属于等价。
+
+第一批的两条判据缺口（`Fill` 的拒绝路径）已按 §3 补上；这一批没有再发现缺口，
+但顺带补了一条「容量 2 与容量 300」的用例（这两种容量原来一个用例都没有建过），
+它守的是「小表与大表都能装下 700 个键」而不是那两个变异。
+
 ## 5. 结论与下一步
 
 - 变异测试在这份代码上是**有产出的**：12 组里抓出两个真实的判据缺口，而且补的都是
   「拒绝路径」——与第一阶段 §11 的判断一致（现有判据强在正常路径）；
+- 两批合计 23 组（Collections 12 + ConcurrentHashMap 11），红 19、等价 4；
 - 驱动与清单都进了仓库，下一批不用重写；
 - 下一批建议（按风险）：`util/concurrent/ConcurrentHashMap.cpp`（20 组，判据
   `testConcurrentHashMap` + soak）、`io/BlockingQueue.cpp`（20 组，判据 `testArrayBlockingQueue`
