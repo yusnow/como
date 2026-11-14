@@ -285,6 +285,24 @@ echo "  duration        ${DURATION} s"
 echo "  threads         ${THREADS}"
 echo "  results         ${RESULTS_DIR}"
 
+# The ZeroMQ transport is not built by cmake: external/libzmq is built on its
+# own and comort links the static library it leaves behind. A checkout that has
+# never built it therefore has no RPC-over-ZeroMQ targets at all, and the two
+# peers this script needs are among them - which reads, from here, only as "the
+# rpc peers are not built". Said before anything is configured, with the
+# command that fixes it, because nothing further down can guess it.
+LIBZMQ_A="${COMO_ROOT}/external/libzmq/build/lib/libzmq.a"
+if [ "${DO_RPC}" -eq 1 ] && [ ! -f "${LIBZMQ_A}" ]; then
+    echo "  [ERROR] the ZeroMQ transport has not been built:" >&2
+    echo "          ${LIBZMQ_A} is not there" >&2
+    echo "          the rpc scenarios need it, and so do both peers." >&2
+    echo "          build it once, then run this again:" >&2
+    echo "            ( cd ${COMO_ROOT}/external/libzmq && mkdir -p build && cd build" >&2
+    echo "              && cmake .. && make -j\$(nproc) )" >&2
+    echo "          or run with --local-only to soak without the rpc scenarios." >&2
+    exit 2
+fi
+
 # The stress target is only in the build when COMO_WITH_STRESS_TEST is set
 # while cmake configures, and the cache does not remember what the environment
 # was, so a build configured before it was set has to be configured again.
@@ -342,6 +360,29 @@ fi
 SM_BIN="${OUT_PATH}/servicemanager/exe/linux/servicemanager"
 SRV_BIN="${BIN_PATH}/testRPCZmqSrvSpeed"
 
+# Why the peers are not there, said in the words of the build rather than left
+# to be worked out from a path that does not exist. The two reasons met so far
+# read very differently in the log, and neither is visible from here.
+if [ "${DO_RPC}" -eq 1 ] && { [ ! -x "${SM_BIN}" ] || [ ! -x "${SRV_BIN}" ]; }; then
+    echo "  [ERROR] the rpc peers are not built (${SM_BIN} / ${SRV_BIN})" >&2
+    if [ -f "${RESULTS_DIR}/build-peers.log" ]; then
+        echo "          what the build said:" >&2
+        grep -E "error:|Error [0-9]|No rule to make target" \
+             "${RESULTS_DIR}/build-peers.log" 2>/dev/null \
+            | head -5 | sed 's/^/            /' >&2
+        echo "          the whole of it: ${RESULTS_DIR}/build-peers.log" >&2
+        if grep -q "No rule to make target 'testRPCZmqSrvSpeed'" \
+                "${RESULTS_DIR}/build-peers.log" 2>/dev/null; then
+            echo "          there is no such target in the build, which means the" >&2
+            echo "          build was configured without the ZeroMQ transport." >&2
+            echo "          configure it with RPC_OVER_ZeroMQ_SUPPORT_Enable=enable" >&2
+            echo "          exported (and build external/libzmq first), or run with" >&2
+            echo "          --local-only." >&2
+        fi
+    fi
+    exit 2
+fi
+
 STRESS_ARGS="--duration ${DURATION}"
 STRESS_ARGS="${STRESS_ARGS} --warmup ${WARMUP}"
 STRESS_ARGS="${STRESS_ARGS} --threads ${THREADS}"
@@ -377,11 +418,6 @@ if [ "${DO_RPC}" -eq 0 ]; then
 fi
 
 if [ "${DO_RPC}" -eq 1 ]; then
-    if [ ! -x "${SM_BIN}" ] || [ ! -x "${SRV_BIN}" ]; then
-        echo "  [ERROR] the rpc peers are not built (${SM_BIN} / ${SRV_BIN})" >&2
-        exit 2
-    fi
-
     echo "  starting servicemanager on ${SM_ADDR} ..."
     cd "${OUT_PATH}" || exit 2
     "${SM_BIN}" -localhost "${SM_LOCALHOST}" -ServiceManager "${SM_ADDR}" \

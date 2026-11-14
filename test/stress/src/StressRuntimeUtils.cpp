@@ -359,8 +359,8 @@ static void UtilsProcess(
             break;
     }
 
-    unsigned int mem  = CpuCoreUtils::GetProcMem(pid);
-    unsigned int vmem = CpuCoreUtils::GetProcVirtualmem(pid);
+    unsigned long long mem  = CpuCoreUtils::GetProcMem(pid);
+    unsigned long long vmem = CpuCoreUtils::GetProcVirtualmem(pid);
     (void)CpuCoreUtils::GetCpuProcOccupy(pid);
 
     std::string asked = "pid ";

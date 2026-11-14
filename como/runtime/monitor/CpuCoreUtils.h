@@ -38,8 +38,14 @@ public:
     // CPU usage percentage
     static float GetProcCpuUsagePercent(unsigned int pid);
 
-    static unsigned int GetProcMem(unsigned int pid);
-    static unsigned int GetProcVirtualmem(unsigned int pid);
+    /**
+     * Kilobytes, read out of /proc/<pid>/status. As wide as the numbers there:
+     * the virtual address space of a 64 bit process is terabytes, and an
+     * unsigned int of kilobytes stops at four - a value that large read
+     * through one comes back wrapped, which is worse than not answering.
+     */
+    static unsigned long long GetProcMem(unsigned int pid);
+    static unsigned long long GetProcVirtualmem(unsigned int pid);
     static int GetPidByNameAndUser(const char* process_name, const char* user = nullptr);
 
     /**

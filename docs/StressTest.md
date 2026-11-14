@@ -62,6 +62,19 @@ The RPC scenarios need the ZeroMQ transport to be in the build. If it was
 switched on before, `runStressTest.sh` switches it on again when it
 reconfigures, so that a soak run does not quietly lose the support it needs.
 
+The transport's own library is not built by cmake: `external/libzmq` is built on
+its own and `comort.so` links the static library it leaves behind. A checkout
+that has never built it has no RPC-over-ZeroMQ targets at all, and
+`testRPCZmqSrvSpeed` and `servicemanager` are among them. Build it once:
+
+```bash
+cd external/libzmq && mkdir -p build && cd build && cmake .. && make -j"$(nproc)"
+```
+
+`runStressTest.sh` says so and stops before it configures anything when
+`external/libzmq/build/lib/libzmq.a` is not there, and prints what the peers'
+build said when it fails for another reason.
+
 Use `./tools/runStressTest.sh -s ...` to run what is already built and skip the
 build step.
 
@@ -361,8 +374,12 @@ that a crash leaves something to look at.
   `COMO_WITH_STRESS_TEST` was set. `runStressTest.sh` reconfigures; building by
   hand, configure again with it exported.
 - **the rpc peers are not built** — the RPC scenarios need
-  `testRPCZmqSrvSpeed` and `servicemanager`. Use `--local-only` to run without
-  them.
+  `testRPCZmqSrvSpeed` and `servicemanager`. The script prints the lines of
+  `build-peers.log` that failed and, when there is no such target at all, says
+  that the build was configured without the ZeroMQ transport. Two causes, both
+  named there: `external/libzmq/build/lib/libzmq.a` was never built (§2), or the
+  build was configured without `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` exported.
+  Use `--local-only` to run without them.
 - **the rpc service did not come up** — see `service.log`. The peers are given
   fixed ports; if a service manager or a service from an earlier run is still
   holding one of them, stop it first.

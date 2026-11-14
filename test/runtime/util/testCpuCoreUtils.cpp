@@ -22,6 +22,7 @@
 
 #include <dirent.h>
 #include <unistd.h>
+#include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
 
@@ -239,38 +240,41 @@ TEST(CpuCoreUtils, AProcessThatIsNotThereIsAnsweredWithNothing)
  */
 TEST(CpuCoreUtils, WhatTheseSayOfThisProcessIsWhatProcSaysOfIt)
 {
-    const int rss = CpuCoreUtils::GetProcMem((unsigned int)getpid());
-    const int vms = CpuCoreUtils::GetProcVirtualmem((unsigned int)getpid());
+    const unsigned long long rss = CpuCoreUtils::GetProcMem((unsigned int)getpid());
+    const unsigned long long vms =
+            CpuCoreUtils::GetProcVirtualmem((unsigned int)getpid());
 
     /**
      * Read here, out of the same file, and not through these: the name, and the
-     * number behind it.
+     * number behind it. Read as wide as it is written, for the same reason the
+     * answer is: what stands there is kilobytes of an address space that does
+     * not fit in an int.
      */
-    int rssSaid = -1;
-    int vmsSaid = -1;
+    unsigned long long rssSaid = 0;
+    unsigned long long vmsSaid = 0;
     FILE* fd = fopen("/proc/self/status", "r");
     ASSERT_NE(nullptr, fd);
     char line[512] = {0};
     while (nullptr != fgets(line, sizeof(line), fd)) {
         if (0 == strncmp(line, "VmRSS:", 6)) {
-            rssSaid = atoi(line + 6);
+            rssSaid = strtoull(line + 6, nullptr, 10);
         }
         else if (0 == strncmp(line, "VmSize:", 7)) {
-            vmsSaid = atoi(line + 7);
+            vmsSaid = strtoull(line + 7, nullptr, 10);
         }
     }
     fclose(fd);
 
-    ASSERT_LT(0, rssSaid);
-    ASSERT_LT(0, vmsSaid);
+    ASSERT_LT(0ULL, rssSaid);
+    ASSERT_LT(0ULL, vmsSaid);
 
     /**
      * This process is using memory, and more of it in the asking than it was
      * when the file above was read; a half again as much - or a megabyte,
      * whichever is more - is as close as these are held to be.
      */
-    EXPECT_LT(0, rss) << "what is resident of this process was answered as none";
-    EXPECT_LT(0, vms) << "what is virtual of this process was answered as none";
+    EXPECT_LT(0ULL, rss) << "what is resident of this process was answered as none";
+    EXPECT_LT(0ULL, vms) << "what is virtual of this process was answered as none";
 
     EXPECT_GE(rss, rssSaid / 2);
     EXPECT_LE(rss, rssSaid + rssSaid / 2 + 1024);
@@ -283,6 +287,64 @@ TEST(CpuCoreUtils, WhatTheseSayOfThisProcessIsWhatProcSaysOfIt)
      * number out of another field of that file altogether.
      */
     EXPECT_GE(vms, rss);
+}
+
+/**
+ * An address space wider than an int counts to, answered in full.
+ *
+ * VmSize holds kilobytes of a 64 bit address space, and what these answer with
+ * is kilobytes too: past four tebibytes the number stops fitting in 32 bits at
+ * all, and past two it stops fitting in an int. Every reading of it used to go
+ * through an int, so what came back was the number modulo 2^32. A process built
+ * with the address sanitizer has twenty one terabytes of it, and 21475256536 KB
+ * came back as 420056 KB - four hundred and ten megabytes, which is less than
+ * the same process had resident, and that is how this was found.
+ *
+ * The reservation is made here rather than a sanitizer being required: what is
+ * wanted is a process whose address space is past four tebibytes, and any
+ * process can be one for as long as the reservation is held. Where even that
+ * fails - and where the process is not already past the ceiling - the two
+ * readings are still held against each other, and the case says it could not
+ * make its point.
+ */
+TEST(CpuCoreUtils, AnAddressSpaceWiderThanAnIntCountsToIsAnsweredInFull)
+{
+    // 2^32 - 1 kilobytes: the widest number a 32 bit count of kilobytes holds.
+    const unsigned long long ceilingKB = 4294967295ULL;
+    const size_t reservation = (size_t)6 * 1024 * 1024 * 1024 * 1024;
+
+    void* block = mmap(nullptr, reservation, PROT_NONE,
+                       MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+    if (MAP_FAILED == block) {
+        block = nullptr;
+    }
+
+    unsigned long long vmsSaid = 0;
+    FILE* fd = fopen("/proc/self/status", "r");
+    ASSERT_NE(nullptr, fd);
+    char line[512] = {0};
+    while (nullptr != fgets(line, sizeof(line), fd)) {
+        if (0 == strncmp(line, "VmSize:", 7)) {
+            vmsSaid = strtoull(line + 7, nullptr, 10);
+        }
+    }
+    fclose(fd);
+
+    const unsigned long long answered =
+            CpuCoreUtils::GetProcVirtualmem((unsigned int)getpid());
+
+    if (nullptr != block) {
+        munmap(block, reservation);
+    }
+
+    ASSERT_LT(0ULL, vmsSaid);
+    EXPECT_EQ(vmsSaid, answered);
+
+    if (vmsSaid <= ceilingKB) {
+        GTEST_SKIP() << "this process' address space is under 4 TiB, so a 32 "
+                     << "bit count of its kilobytes would have held it: only "
+                     << "the agreement of the two readings is asked here";
+    }
 }
 
 /**

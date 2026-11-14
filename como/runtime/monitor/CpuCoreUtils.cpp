@@ -70,11 +70,19 @@ int CpuCoreUtils::SetProcessAffinity(pid_t pid, int iCore)
  * VmRSS on the twenty-third.
  *
  * What is asked for is the name, and the number that stands behind it.
+ *
+ * The number is read as wide as it is written. What stands there is kilobytes
+ * of a 64 bit address space, and that does not fit in an int: a process built
+ * with the address sanitizer has twenty one terabytes of it, which is ten times
+ * what an int counts to, and reading it through one gave the four hundred and
+ * ten megabytes that 21475256536 happens to equal modulo 2^32. The answer was
+ * then smaller than what the same process had resident, which is how this was
+ * found.
  */
 static bool ReadProcStatusField(
     /* [in] */ unsigned int pid,
     /* [in] */ const char* field,
-    /* [out] */ int& value)
+    /* [out] */ unsigned long long& value)
 {
     char file_name[64] = {0};
     snprintf(file_name, sizeof(file_name), "/proc/%u/status", pid);
@@ -95,10 +103,28 @@ static bool ReadProcStatusField(
 
         /**
          * What stands behind the name is the number, and whether it was read is
-         * what sscanf answers: a field that is there without a number behind it
-         * is not one to hand out as though it had one.
+         * what strtoull answers: a field that is there without a number behind
+         * it is not one to hand out as though it had one. A sign is not part of
+         * one either - these are counts, and a '-' in front of one would be
+         * read as a number the width of the world.
          */
-        found = (1 == sscanf(line_buff + len, "%d", &value));
+        const char* number = line_buff + len;
+        while ((' ' == *number) || ('\t' == *number)) {
+            number++;
+        }
+
+        char* end = nullptr;
+        if ((*number < '0') || (*number > '9')) {
+            break;
+        }
+
+        unsigned long long parsed = strtoull(number, &end, 10);
+        if (end == number) {
+            break;
+        }
+
+        value = parsed;
+        found = true;
         break;
     }
 
@@ -346,9 +372,9 @@ float CpuCoreUtils::GetProcCpuUsagePercent(unsigned int pid)
 }
 
 // Get the memory occupied by the process
-unsigned int CpuCoreUtils::GetProcMem(unsigned int pid)
+unsigned long long CpuCoreUtils::GetProcMem(unsigned int pid)
 {
-    int vmrss = 0;
+    unsigned long long vmrss = 0;
     if (! ReadProcStatusField(pid, "VmRSS:", vmrss)) {
         return 0;
     }
@@ -357,9 +383,9 @@ unsigned int CpuCoreUtils::GetProcMem(unsigned int pid)
 }
 
 // Get virtual memory occupied by process
-unsigned int CpuCoreUtils::GetProcVirtualmem(unsigned int pid)
+unsigned long long CpuCoreUtils::GetProcVirtualmem(unsigned int pid)
 {
-    int vmsize = 0;
+    unsigned long long vmsize = 0;
     if (! ReadProcStatusField(pid, "VmSize:", vmsize)) {
         return 0;
     }
@@ -493,8 +519,8 @@ int main(int argc, char *argv[])
 
     printf("pid=%d\n", pid);
     printf("pcpu=%f\n", GetProcCpu(pid));
-    printf("procmem=%d\n", GetProcMem(pid));
-    printf("virtualmem=%d\n", GetProcVirtualmem(pid));
+    printf("procmem=%llu\n", GetProcMem(pid));
+    printf("virtualmem=%llu\n", GetProcVirtualmem(pid));
     return 0;
 }
 #endif

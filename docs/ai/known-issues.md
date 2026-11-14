@@ -568,3 +568,50 @@ aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败�
    没有找到「静默写进 Nowhere」的真路径。
 ```
 
+### B312（已修）：/proc 里的千字节数读进 int，超过 4 TiB 的地址空间被绕回来　`Fixed`
+
+```text
+位置：como/runtime/monitor/CpuCoreUtils.cpp 的 ReadProcStatusField
+      （GetProcMem 与 GetProcVirtualmem 共用这一处解析）。
+
+现象（压力测试，aubsan 树，随机驱动，种子 3758955398350302740）：
+    [stress][FAULT] ... CpuCoreUtils::GetProcVirtualmem | pid NNN |
+    expected=what this process has asked address space for is not less than
+    what is resident of it
+    240 秒里 21 条，全部是这一问；同一次运行的 stress.log 里 vm 列写着
+    21475256536KB（ASan 的 21.5 TB 影子地址空间），而这一问答出来的数
+    比它自己的 RSS 还小。
+
+根因：
+    解析是 sscanf("%d")，而 VmSize 的单位是千字节：64 位进程的虚拟地址
+    空间一旦超过 2 TiB（int 的千字节上限）就溢出。glibc 把 21475256536
+    读成 21475256536 mod 2^32 = 420056，即 410 MB。这个数小于 RSS，
+    于是「虚拟不该小于常驻」这条判据当场红。
+    VmRSS 走的是同一处解析，只是常驻内存要超过 2 TiB 才撞得到。
+
+    注意一个陷阱（判据写错过一次）：返回值是 unsigned int 时，
+    只要真值在 2^32 以内，int（负）→unsigned 的转换会把数原样救回来。
+    所以 3 TiB 的判据在旧实现上是绿的，必须越过 4 TiB 才看得见差别。
+
+修法：
+    ReadProcStatusField 的 out 参数改成 unsigned long long，用 strtoull
+    解析（并且先检查第一个非空白字符是数字：这些是计数，前面带 '-' 会被
+    读成天大的数）；GetProcMem / GetProcVirtualmem 一并返回
+    unsigned long long，头文件同步。全树这两个函数的调用者只有
+    testCpuCoreUtils 与 test/stress。
+
+判据（test/runtime/util/testCpuCoreUtils，9 → 10 例）：
+    AnAddressSpaceWiderThanAnIntCountsToIsAnsweredInFull：自己 mmap 6 TiB
+    PROT_NONE|MAP_NORESERVE 把地址空间推过 4 TiB，独立读
+    /proc/self/status 的 VmSize（strtoull），与 GetProcVirtualmem 比。
+    改前：6442561112 KB 读成 2147593816 KB → FAILED；
+    改后：两者相等 → PASSED。
+    aubsan 树同一种子复跑 240 s：改前 21 条 FAULT / Result FAIL，
+    改后 0 条 / Result PASS。
+    既有那条 WhatTheseSayOfThisProcessIsWhatProcSaysOfIt 原本也用 atoi 读
+    同一个文件（那样它自己也看不见这个缺陷），一并改成 strtoull。
+
+回归：release 全套 263 二进制 / 261 passed / 0 failed / 2 skipped / 4151 例；
+      testCpuCoreUtils 在 rls 与 aubsan 两棵树各 10/10。
+```
+
