@@ -615,3 +615,239 @@ aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败�
       testCpuCoreUtils 在 rls 与 aubsan 两棵树各 10/10。
 ```
 
+
+### B313（已修）：java 的 32 位左移回绕搬到 C++ 的有符号左移（UB）　`Fixed`
+
+```text
+位置：libcore/src/como/misc/FDBigInteger.cpp
+      213  ValueOfPow52 的 `pow5 << bitcount`
+      352  ValueOfPow2 的 `1 << bitcount`
+      870  CmpPow52 的 `1 << bitcount`
+
+现象（aubsan 树，release 看不出来）：
+    testFormatter，用例 FormatterTest.WhatJavaAnswersToEachConversion：
+    libcore/src/como/misc/FDBigInteger.cpp:213:42: runtime error:
+    left shift of 390625 by 23 places cannot be represented in type 'int'
+    390625 是 5^8，23 是 p2 的低五位，两个值都来自正常的浮点格式化。
+
+根因：
+    java 的 `pow5 << bitcount` 是 32 位整数左移，溢出按模回绕，值被当作
+    大数以 32 位字为单位使用（下一个字用 `>>> (32 - bitcount)` 取）。
+    C++11 允许的有符号左移范围比 java 窄：本机 GCC 11 与 Clang 14 的
+    UBSan 都把这一句报成 overflow（实测：`390625 << 23` 两边都报，
+    `1 << 31` 两边都不报 —— 后者是 INT_MIN 的既有惯用写法）。项目把
+    sanitizer 报告当缺陷，所以按「无符号移位再转回」写，两种口径都干净。
+    352/870 两处（`1 << bitcount`）是**同形状但没有被报告**的：操作数
+    是 1，两个 UBSan 都不判它越界；它们按一致性与可读性一并改了，
+    不宣称有独立判据。
+
+修法：
+    三处都改成先在无符号上移位、再转回 Integer：
+        (Integer)(((UInteger)pow5) << bitcount)
+        (Integer)(((UInteger)1) << bitcount)
+    与文件里其余十几处早就是这么写的（`(Integer)(((UInteger)v0) << bitcount)`）
+    一致——「自己人不一致」这次是从反方向看出来的：同文件里三种写法。
+
+判据：
+    改前：aubsan 树该用例 1 条 runtime error、用例本身 PASSED（值碰巧对）；
+    改后：0 条，用例仍 PASSED。
+    release 树改前改后逐值相同（本机 gcc 在 -Os 下把有符号左移当 shl 用），
+    所以这条只能由 aubsan 守：release 的判据是既有的转换真值表不变。
+```
+
+### B314（已修）：java 的 64 位乘法回绕搬到 C++ 的有符号乘法（UB）　`Fixed`
+
+```text
+位置：libcore/src/como/util/calendar/AbstractCalendar.cpp:195（GetTime）
+      同形：libcore/src/como/util/calendar/LocalGregorianCalendar.cpp:453
+            （GetCalendarDateFromFixedDate 里的 (fixedDate - EPOCH_OFFSET) * DAY_IN_MILLIS）
+
+现象（aubsan 树）：
+    testGregorianCalendar，用例 GregorianCalendarTest.ReplaysTheTwelfthTruthMachine：
+    AbstractCalendar.cpp:195:35: runtime error: signed integer overflow:
+    106751991244 * 86400000 cannot be represented in type 'long long int'
+
+根因：
+    java 的 long 乘法溢出定义为按模回绕，日历能回答的时刻一直走到
+    Long.MAX（约 2.9 亿年），`(fixedDate - EPOCH_OFFSET) * DAY_IN_MILLIS`
+    正是跨过这条线的那一步（106751991167 天是最后一个装得下的整天）。
+    C++ 的有符号乘法溢出是未定义行为。
+
+修法：
+    乘加在 unsigned long long 上做（定义为回绕），再转回 Long：
+        Long ms = (Long)(((unsigned long long)(gd - EPOCH_OFFSET))
+                         * (unsigned long long)DAY_IN_MILLIS
+                         + (unsigned long long)GetTimeOfDay(date));
+    LocalGregorianCalendar 那一处同法。
+    没有用 ULong：这两个文件没有 include innerdef.h，用语言自带的类型更稳。
+
+判据（testGregorianCalendar 21 → 22 例）：
+    WhatTheCalendarAnswersAtTheEdgeOfALong：十行 JDK 真值（GMT），
+    含 Long.MAX/MIN、±9223372036854775000、以及正好跨过乘法边界的 2 个值，
+    每行比「这一刻回来还是这一刻」与七个字段。真值由 test/libcore/probes
+    旁边的小程序取（Calendar/CalEdge.java）。
+    改前：十行值与 java 全同（UB 在这台机器上没有改变答案），aubsan 1 条报告；
+    改后：0 条报告，值不变 —— 证明修复保持了 java 的回绕语义。
+    LocalGregorianCalendar 那一处没有单独触发点（现有用例走不到），
+    按同一形状一并改，如实记在这里。
+```
+
+
+### B315（已修）：直连缓冲的容量加对齐余量在 32 位上回绕，答成功却什么也没分配到　`Fixed`
+
+```text
+位置：libcore/src/como/io/DirectByteBuffer.cpp 的 MemoryRef::MemoryRef(Integer capacity)
+      （`Array<Byte>::Allocate(capacity + 7)`），与调用它的
+      libcore/src/como/io/ByteBuffer.cpp 的 ByteBuffer::AllocateDirect。
+
+现象（release 也看得见，不只是 UB）：
+    ByteBufferFactory::AllocateDirect(Integer.MAX_VALUE) 答 NOERROR，交回一个
+    非空、容量 2 GiB 的直连缓冲；而日志里同时写着
+    `ERROR Array: Invalid array size -2147483642` —— 那正是 INT_MAX + 7 回绕
+    成负数后被数组拒绝。mBuffer 是空的，mAllocatedAddress 是 0，于是这个
+    「有 2 GiB」的缓冲背后一个字节也没有：第一次读写就走空地址。
+    java 对这么大的容量答 OutOfMemoryError，不会交回缓冲。
+
+根因：
+    对齐余量按 32 位加在容量上。容量在 [INT_MAX-6, INT_MAX] 时和溢出，
+    分配被拒，但 MemoryRef 照样构造成功（只检查了 new 出来的对象指针，
+    没看数组），AllocateDirect 也没看，于是「答成功就算有物」这条契约被
+    打破 —— 与 B241（deleted 构造器答成功却不造物）同一族。
+
+修法：
+    MemoryRef 用 64 位算 capacity + 7，越过 Integer 能表示的上限就不分配；
+    AllocateDirect 见到 mBuffer.IsNull() 直接答 E_OUT_OF_MEMORY_ERROR，
+    不再去造一个背后没有内存的缓冲。
+
+判据（test/libcore/como/io/directbytebuffer，9 → 10 例）：
+    ACapacityTooLargeToHoldIsOutOfMemory：
+    改前 EXPECT_EQ(E_OUT_OF_MEMORY_ERROR, AllocateDirect(0x7FFFFFFF))
+         实际 0（NOERROR）、buffer 非空 → 两条断言红（实测输出在案）；
+    改后 E_OUT_OF_MEMORY_ERROR、buffer 为空 → PASSED，且同一条用例里
+         AllocateDirect(4) 仍答 NOERROR、容量 4（正面对照）。
+    aubsan 树：改前 testBugHuntLibcoreArgs 里有
+        DirectByteBuffer.cpp:40: signed integer overflow: 2147483647 + 7
+    改后该报告消失。
+    同族复查：HeapByteBuffer 走 ByteBuffer::Allocate 的 capacity < 0 检查 +
+    HeapByteBuffer::Constructor 的数组分配，没有这个加法，未受影响。
+```
+
+### B316（已修）：replace(start, end, null) 被当成「换成空文本」　`Fixed`
+
+```text
+位置：libcore/src/como/core/AbstractStringBuilder.cpp 的 Replace（两个具体类
+      CStringBuilder / CStringBuffer 都转发到这里）。
+
+现象：
+    sb = "abcdef"; sb->Replace(1, 3, String())  —— String() 是「没有文本」
+    答 NOERROR，文本变成 "adef"（区间被删掉，什么也没填）。
+    java：`new StringBuilder("abcdef").replace(1, 3, (String) null)` 抛
+    NullPointerException，文本原样是 "abcdef"（本机 JDK 17 实测）。
+    同一句 memcpy 还把 nullptr 交给第二个参数，aubsan 报
+    `AbstractStringBuilder.cpp:713: null pointer passed as argument 2`
+    （len 是 0，但把空指针交给 memcpy 本身也是 UB）。
+
+根因：
+    Replace 没有问 str 是不是「没有文本」；`str.GetByteLength()` 对 null 答 0、
+    `str.string()` 答 nullptr，于是这一问被当成「换成空文本」。
+    同文件里 Append(String) 有 null 分支（写 "null"，与 java 一致）、
+    Append(Array<Char>) 与 Insert 都明写拒绝 —— 只有 Replace 漏了。
+
+修法：
+    在区间检查之后（java 也是先查区间再取 str.length()）加一句
+        if (str.IsNull()) return E_NULL_POINTER_EXCEPTION;
+    空文本 String("") 仍然照旧：它是一段没有字符的文本，可以替换。
+
+判据（testStringBuilder 34 → 35 例）：
+    NothingIsNotATextToReplaceWith：
+    改前 EXPECT_EQ(E_NULL_POINTER_EXCEPTION, Replace(1,3,String())) 实际 0、
+         随后文本是 "adef" → 两条断言红（实测输出在案）；
+    改后 E_NULL_POINTER_EXCEPTION 且文本仍是 "abcdef" → PASSED。
+    aubsan 树同一条报告消失。
+```
+
+
+### B317（已修）：元数据里被改过的数字指向不对齐的地方，按结构体读它就是 UB　`Fixed`
+
+```text
+位置：como/runtime/metadata/MetadataSerializer.cpp 的 DeserializeAdjust(addr, size)
+      （元数据里每一个结构体与每一组指针都从这里算地址）。
+
+现象（aubsan 树，testBugHuntMetaData）：
+    40 条 "load/store of misaligned address ... which requires 8 byte alignment"，
+    结构体是 MetaCoclass 14、MetaMethod 7、MetaNamespace 5、MetaParameter 8、
+    MetaInterface 2，另有两条是 MetaMethod*/MetaParameter* 指针本身站在
+    奇地址上（0x...91ff、0x...28ff）。同一条二进制在改动前的正常元数据用例
+    （MetaDataProperty / MetaDataDifferential）是 0 条 —— 只有被改过的元数据
+    才走到这一步。
+
+根因：
+    元数据块里结构体的位置是块自己记着的数字（偏移），读的人按偏移算地址、
+    再按结构体类型解引用。被改过的数字可以指向一个不是 8 的倍数的位置，而
+    「按 T* 读一个没对齐的地址」是未定义行为（在严格要求对齐的架构上是
+    fault）。这与 B284（基接口成环）同族：都是「元数据说的话要在收下来的
+    时候查」。
+
+修法（一处）：
+    DeserializeAdjust 的两个参数版本在边界检查之后加一句对齐检查：
+    算出地址后 `(adjusted & (alignof(void*) - 1)) != 0` 就把 mValid 置假、
+    返回 0。文本不走这一条：一参重载（名字、签名、契约块）原样保留边界
+    检查，不要求对齐 —— 字符串可以站在任意字节。
+    没有改元数据格式、没有改生成物，所以不必重新生成任何一个构件。
+
+判据：
+    改前：testBugHuntMetaData 40 条报告（用例本身全过）；
+    改后：0 条，用例仍全过；正常元数据不受影响（同一棵 aubsan 树上
+          testClass 45/45、testCalendar 38/38、testTimer 14/14、
+          testFormatter 24/24，各自的元数据扫描照旧）。
+```
+
+### B318（已修）：java 的回绕算术散落在七处实现与两处测试里　`Fixed`
+
+```text
+位置（生产代码）：
+    libcore/src/libcore/util/ZoneInfo.cpp            GetHashCode 的 6 次 `* 31 +`
+    libcore/src/como/util/Calendar.cpp               GetHashCode 的 `<< 1`/`<< 4`/`<< 7`
+    libcore/src/como/text/FieldPosition.cpp          GetHashCode 的 `<< 24`/`<< 16`
+    libcore/src/como/misc/FloatingDecimal.cpp        `m *= 10`（int 与 Long 各一处）、
+                                                     `(b << 1) - tens`（两处）
+    libcore/src/como/misc/FDBigInteger.cpp           Mult 的 64 位乘积（两处循环）
+    libcore/src/como/util/concurrent/ThreadLocalRandom.cpp  `r + GAMMA`
+    external/fdlibm/src/s_rint.c                     `(sx << 31)`
+位置（测试自己的算术）：
+    test/libcore/como/util/concurrent/timeunit/main.cpp   CountIn 的 `value * 10 + d` 与 `-value`
+    test/libcore/como/util/concurrent/exchanger/main.cpp  线性同余的 `seed * 1103515245`
+
+现象（aubsan 整套，7 个二进制 12 条）：signed integer overflow 与
+    left shift of ... cannot be represented，例：
+    ZoneInfo.cpp:589: -1131508353695895345 * 31
+    Calendar.cpp:827: left shift of 7529255425115049099 by 7
+    FieldPosition.cpp:131: left shift of 100000 by 16 / left shift of negative value -1
+    FloatingDecimal.cpp:520: 250000000 * 10（int）
+    FDBigInteger.cpp:1189: 4294967295 * 3461770609
+    ThreadLocalRandom.cpp:259: -7609243125662288843 + -7046029254386353131
+    timeunit/main.cpp:1315: negation of -9223372036854775808
+
+根因：
+    同一族：java 的有符号运算溢出定义为按模回绕（哈希、dtoa 的 m*=10、
+    大数乘法的低 64 位、LCG、Long.MIN 取负都靠它），C++ 的同一种写法是
+    未定义行为，编译器可以按「不会溢出」优化。FloatingDecimal 自己就写着
+    "hack -- m might overflow!" —— 那是 java 的写法，不是 C++ 能照抄的。
+
+修法：
+    逐处改成先按无符号算、再转回（两补码结果与 java 相同）：
+    `(Long)((unsigned long long)a * b)`、`(Integer)((unsigned int)a << n)`、
+    `(Long)((unsigned long long)r + GAMMA)`、fdlibm 的 `(unsigned)sx << 31`；
+    测试里 CountIn 改成在 unsigned long long 上累加、负数取 0ULL - value
+    （这样 Long.MIN 也读得进来），exchanger 的 LCG 用 unsigned int。
+
+判据：
+    改后同样的 7 个二进制：0 条报告；各自的用例全过
+    （testClass 45、testFloatingDecimal 5、testFieldPosition 14、testMath 31、
+     testTimeUnit 12、testExchanger 11、testThreadLocalRandom 4）。
+    值级不变：这些类的既有真值表/差分用例一条都没改。
+    一条教训（当场踩到）：FloatingDecimal 那两处我把 `10 * (b % s)` 改成了
+    `b * 10`、漏掉 `% s`，release 的 testFloatingDecimal 立刻转红（rc=1）——
+    改这种热路径必须马上跑该模块的差分用例，不能只看「编译过了」。
+```
+
