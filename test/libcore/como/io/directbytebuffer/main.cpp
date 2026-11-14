@@ -16,6 +16,8 @@
 
 #include "como.core.IArrayHolder.h"
 #include "como.io.CDirectByteBuffer.h"
+#include "como.io.CByteBufferFactory.h"
+#include "como.io.IByteBufferFactory.h"
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.IByteOrder.h"
@@ -39,6 +41,9 @@ using como::io::E_INVALID_MARK_EXCEPTION;
 using como::io::E_READ_ONLY_BUFFER_EXCEPTION;
 using como::io::IBuffer;
 using como::io::IByteBuffer;
+using como::io::CByteBufferFactory;
+using como::io::IByteBufferFactory;
+using como::io::IID_IByteBufferFactory;
 using como::io::IByteOrder;
 using como::io::IID_IByteBuffer;
 using como::io::channels::IDirectBuffer;
@@ -851,3 +856,33 @@ TEST(DirectByteBufferTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+
+/**
+ * A capacity an Integer can name but no array can hold is refused as running
+ * out of memory, which is what java answers of ByteBuffer.allocateDirect with
+ * such a capacity. What makes this one worth asking is the arithmetic: the
+ * seven byte slack a direct buffer keeps for the alignment was added to the
+ * capacity in 32 bits, so a capacity near the top of an Integer wrapped into a
+ * small negative number - undefined behaviour, and on a compiler that takes
+ * the wrap to be impossible, room for the whole capacity out of a much smaller
+ * array (B315).
+ */
+TEST(DirectByteBufferTest, ACapacityTooLargeToHoldIsOutOfMemory)
+{
+    AutoPtr<IByteBufferFactory> maker;
+    ASSERT_EQ(NOERROR, CByteBufferFactory::New(IID_IByteBufferFactory,
+                                               (IInterface**)&maker));
+    ASSERT_TRUE(maker != nullptr);
+
+    AutoPtr<IByteBuffer> buffer;
+    EXPECT_EQ(E_OUT_OF_MEMORY_ERROR, maker->AllocateDirect(0x7FFFFFFF, buffer));
+    EXPECT_TRUE(buffer == nullptr) << "no buffer is built over nothing";
+
+    // What fits is still made: the refusal is about the size, not about the
+    // way the memory reference is built.
+    ASSERT_EQ(NOERROR, maker->AllocateDirect(4, buffer));
+    ASSERT_TRUE(buffer != nullptr);
+    AutoPtr<IBuffer> asBuffer = IBuffer::Probe(buffer);
+    ASSERT_TRUE(asBuffer != nullptr);
+    EXPECT_EQ(4, CapacityOf(asBuffer));
+}

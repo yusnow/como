@@ -5295,3 +5295,72 @@ TEST(GregorianCalendarTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+
+/**
+ * The edge of a long: the moments a calendar can be asked about reach past the
+ * point where `days * 86400000`, inside the calendar, runs out of a long.
+ * java's long arithmetic wraps there and answers the moment that stands at the
+ * wrapped value; the rows below are what the JDK's GMT GregorianCalendar says
+ * of each of them, read with the probe next to this test
+ * (test/libcore/probes/util/gregoriancalendar/EdgeOfALong.java). There
+ * is nothing to refuse: java answers these moments, so does this calendar.
+ *
+ * The wrap is also what keeps that product out of undefined behaviour in C++
+ * (AbstractCalendar::GetTime does the multiply unsigned and casts back), so an
+ * aubsan build has something to say about a change here: saturating or checked
+ * arithmetic would answer other numbers for these rows and report an overflow
+ * above.
+ */
+TEST(GregorianCalendarTest, WhatTheCalendarAnswersAtTheEdgeOfALong)
+{
+    struct EdgeOfALong {
+        Long millis;
+        Integer era;
+        Integer year;
+        Integer month;
+        Integer day;
+        Integer hour;
+        Integer minute;
+        Integer second;
+        Integer millisecond;
+    };
+
+    static const EdgeOfALong JAVA_ANSWERED[] = {
+        {  9223372036854775807LL, 1, 292278994,  7, 17,  7, 12, 55, 807 },
+        { -9223372036854775807LL - 1, 0, 292269055, 11,  2, 16, 47,  4, 192 },
+        {  0,                     1,       1970,  0,  1,  0,  0,  0,   0 },
+        {  1,                     1,       1970,  0,  1,  0,  0,  0,   1 },
+        { -1,                     1,       1969, 11, 31, 23, 59, 59, 999 },
+        {  9223372036828800000LL, 1, 292278994,  7, 17,  0,  0,  0,   0 },
+        { -9223372036794351616LL, 0, 292269055, 11,  3,  9, 34,  8, 384 },
+        { -9223372036828800000LL, 0, 292269055, 11,  3,  0,  0,  0,   0 },
+        {  9223372036854775000LL, 1, 292278994,  7, 17,  7, 12, 55,   0 },
+        { -9223372036854775000LL, 0, 292269055, 11,  2, 16, 47,  5,   0 }
+    };
+
+    for (Integer i = 0;
+         i < (Integer)(sizeof(JAVA_ANSWERED) / sizeof(JAVA_ANSWERED[0]));  i++) {
+        const EdgeOfALong& row = JAVA_ANSWERED[i];
+        AutoPtr<ICalendar> calendar = NewCalendar();
+        ASSERT_NE(nullptr, calendar.Get());
+
+        // Everything below is read in GMT, the way the rows were taken.
+        AutoPtr<ITimeZone> zone;
+        EXPECT_EQ(NOERROR, CSimpleTimeZone::New(0, String("GMT"),
+                IID_ITimeZone, (IInterface**)&zone));
+        EXPECT_EQ(NOERROR, calendar->SetTimeZone(zone));
+
+        EXPECT_EQ(NOERROR, calendar->SetTimeInMillis(row.millis)) << "row " << i;
+        Long back = 0;
+        EXPECT_EQ(NOERROR, calendar->GetTimeInMillis(back));
+        EXPECT_EQ(row.millis, back) << "the moment of row " << i;
+        EXPECT_EQ(row.era,         Get(calendar, ICalendar::ERA))         << "era, row " << i;
+        EXPECT_EQ(row.year,        Get(calendar, ICalendar::YEAR))        << "year, row " << i;
+        EXPECT_EQ(row.month,       Get(calendar, ICalendar::MONTH))       << "month, row " << i;
+        EXPECT_EQ(row.day,         Get(calendar, ICalendar::DAY_OF_MONTH))<< "day, row " << i;
+        EXPECT_EQ(row.hour,        Get(calendar, ICalendar::HOUR_OF_DAY)) << "hour, row " << i;
+        EXPECT_EQ(row.minute,      Get(calendar, ICalendar::MINUTE))      << "minute, row " << i;
+        EXPECT_EQ(row.second,      Get(calendar, ICalendar::SECOND))      << "second, row " << i;
+        EXPECT_EQ(row.millisecond, Get(calendar, ICalendar::MILLISECOND)) << "millisecond, row " << i;
+    }
+}

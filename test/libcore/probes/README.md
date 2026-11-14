@@ -32,6 +32,7 @@ place is not.
 | `util/locale/LC121.java` | the codes and the English names of a few locales, and what an unknown tag answers | (none: see §6.78) | 31 | §6.78 |
 | `util/calendar/CA119.java` | the least and the greatest of each calendar field, and the weeks of a year, pinned to Greenwich | `test/libcore/como/util/calendar` | 29 | §6.76 |
 | `util/gregoriancalendar/GC118.java` | a run of settings and questions on one Gregorian calendar, pinned to Greenwich | `test/libcore/como/util/gregoriancalendar` | 18 | §6.75 |
+| `util/gregoriancalendar/EdgeOfALong.java` | the moments at the edge of a long, where java's calendar arithmetic wraps | `test/libcore/como/util/gregoriancalendar` | 10 | B314 |
 | `util/bitset/BS95.java` | a run of asks over one `BitSet` | `test/libcore/como/util/bitset` | 39 | §6.53 |
 | `util/treemap/TN147.java` | a window of a window of a `java.util.TreeMap` (`subMap`/`headMap`/`tailMap`/`descendingMap` of a window), and the key set, values and entry set of a window read as collections | `test/libcore/como/util/treemap` | 1583 | §6.107 |
 | `io/pushbackinputstream/PB96.java` | a run over one `PushbackInputStream`: the room, the bytes underneath, then reads and pushes back | `test/libcore/como/io/pushbackinputstream` | 36 | §6.54 |

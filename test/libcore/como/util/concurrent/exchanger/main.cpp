@@ -762,7 +762,9 @@ TEST(ExchangerTest, ADeadlineThatLostTheRaceWithAMeetingWasStillAMeeting)
     Integer missed = 0;
 
     for (Integer round = 0; round < ROUNDS; round++) {
-        seed = (seed * 1103515245) + 12345;
+        // A linear congruential step, which is defined on an int in java and
+        // undefined on a signed one in C++: the product is taken unsigned.
+        seed = (Integer)((unsigned int)seed * 1103515245U + 12345U);
         Integer delay = 30 + ((seed >> 16) & 0x1F);
 
         AutoPtr<IInterface> mine = NewNumber(round);

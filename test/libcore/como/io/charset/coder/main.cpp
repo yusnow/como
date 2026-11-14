@@ -43,6 +43,9 @@
 #include "como.io.IBuffer.h"
 #include "como.io.IByteBuffer.h"
 #include "como.io.ICharBuffer.h"
+#include <cstdio>
+#include <cstdlib>
+#include <random>
 #include "como.io.charset.ICoderResult.h"
 #include "como.io.charset.ICodingErrorAction.h"
 #include "como.io.charset.ICharset.h"
@@ -2732,4 +2735,130 @@ TEST(CharsetTest, WhatACharsetThatRefusesAnswersComesBack)
     EXPECT_EQ(E_IO_EXCEPTION,
             StringFactory::NewStringFromBytes(bytes, 0, bytes.GetLength(),
                     asCharset.Get(), &str));
+}
+
+/**
+ * Bytes that are not text at all, given to the decoders of seven charsets:
+ * whatever comes of it, the answer is a text or a refusal. Nothing may crash,
+ * nothing may hang, and a text that is answered may not hold more characters
+ * than the bytes could carry - a decoder does not make characters out of thin
+ * air (UTF-8 carries at most one character per byte, the sixteen bit charsets
+ * one per two bytes, and a replacement character stands for at least one byte
+ * it replaces).
+ *
+ * The seed is a fixed one and printed, so a run that finds something can be
+ * run again with CHARSET_FUZZ_SEED; the sweep that found nothing is the same
+ * number run over and over.
+ */
+TEST(CharsetCoderFuzz, RandomBytesGivenToADecoderAreEitherReadOrRefused)
+{
+    unsigned long long seed = 0x5EEDC0DEULL;
+    const char* asked = ::getenv("CHARSET_FUZZ_SEED");
+    if (nullptr != asked) {
+        seed = ::strtoull(asked, nullptr, 10);
+    }
+    printf("CharsetCoderFuzz seed = %llu (CHARSET_FUZZ_SEED to run it again)\n", seed);
+    std::mt19937_64 random(seed);
+
+    struct Kind {
+        const char* name;
+        Integer bytesPerChar;
+    };
+    static const Kind KINDS[] = {
+        { "UTF-8", 1 }, { "UTF-16", 2 }, { "UTF-16LE", 2 }, { "UTF-16BE", 2 },
+        { "GB18030", 1 }, { "ISO-8859-1", 1 }, { "US-ASCII", 1 }
+    };
+
+    for (const Kind& kind : KINDS) {
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf(kind.name);
+        ASSERT_TRUE(decoder != nullptr) << kind.name;
+        for (Integer round = 0;  round < 200;  round++) {
+            Integer length = (Integer)(random() % 65);
+            Array<Byte> bytes(length);
+            for (Integer i = 0;  i < length;  i++) {
+                bytes[i] = (Byte)(random() & 0xFF);
+            }
+            AutoPtr<IByteBuffer> in;
+            ASSERT_EQ(NOERROR, ByteBufferFactory::Wrap(bytes, &in)) << kind.name;
+
+            AutoPtr<ICharBuffer> out;
+            ECode ec = decoder->Decode(in, out);
+            /**
+             * A refusal may come with the text read up to the byte it refused
+             * (the whole decode builds its buffer first and hands the refusal
+             * back through the answer of the call), so what is asked of a
+             * refusal is only that a text, if there is one, still obeys the
+             * bound below - not that there is none.
+             */
+            if (FAILED(ec) && (nullptr == out)) {
+                continue;
+            }
+            ASSERT_TRUE(out != nullptr) << kind.name << " round " << round
+                                        << " (ec=0x" << std::hex << ec << ")";
+            Integer chars = CharsLeftIn(out).GetLength();
+            EXPECT_LE(chars * kind.bytesPerChar, length + kind.bytesPerChar)
+                << kind.name << " round " << round << ": " << chars
+                << " characters out of " << length << " bytes";
+        }
+    }
+}
+
+/**
+ * The other direction: characters that are text given to the encoders of the
+ * same seven charsets. What is asked is that the answer is bytes or a refusal,
+ * and that the bytes it answers are no more than the character could take (six
+ * at the very most, for the GB18030 sequences), and that reading them back
+ * with the decoder of the same charset does not crash.
+ */
+TEST(CharsetCoderFuzz, RandomTextGivenToAnEncoderIsEitherWrittenOrRefused)
+{
+    unsigned long long seed = 0x5EEDF00DULL;
+    const char* asked = ::getenv("CHARSET_FUZZ_SEED");
+    if (nullptr != asked) {
+        seed = ::strtoull(asked, nullptr, 10) + 1;
+    }
+    printf("CharsetCoderFuzz encode seed = %llu (CHARSET_FUZZ_SEED to run it again)\n", seed);
+    std::mt19937_64 random(seed);
+
+    static const char* NAMES[] = {
+        "UTF-8", "UTF-16", "UTF-16LE", "UTF-16BE", "GB18030", "ISO-8859-1", "US-ASCII"
+    };
+
+    for (const char* name : NAMES) {
+        AutoPtr<ICharsetEncoder> encoder = EncoderOf(name);
+        ASSERT_TRUE(encoder != nullptr) << name;
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf(name);
+        ASSERT_TRUE(decoder != nullptr) << name;
+
+        for (Integer round = 0;  round < 200;  round++) {
+            Integer length = (Integer)(random() % 33);
+            // Characters a text can hold: below the surrogate range and above
+            // it, but never a lone surrogate (that is not a character).
+            Array<Char> chars(length);
+            for (Integer i = 0;  i < length;  i++) {
+                unsigned value = (unsigned)(random() % 0x10FFFF);
+                if ((value >= 0xD800) && (value <= 0xDFFF)) {
+                    value = 0x20;
+                }
+                chars[i] = (Char)value;
+            }
+            AutoPtr<ICharBuffer> cb;
+            ASSERT_EQ(NOERROR, CharBufferFactory::Wrap(chars, &cb)) << name;
+
+            AutoPtr<IByteBuffer> out;
+            ECode ec = encoder->Encode(cb, out);
+            if (FAILED(ec)) {
+                continue;
+            }
+            ASSERT_TRUE(out != nullptr) << name << " round " << round;
+            Integer written = RemainingOf(IBuffer::Probe(out));
+            EXPECT_LE(written, length * 6 + 8)
+                << name << " round " << round << ": " << written
+                << " bytes out of " << length << " characters";
+
+            // What was written, read back: bytes or a refusal, never a crash.
+            AutoPtr<ICharBuffer> back;
+            decoder->Decode(out, back);
+        }
+    }
 }

@@ -1305,14 +1305,22 @@ static Long CountIn(
 {
     Boolean minus = text.StartsWith("-");
     Integer from = minus ? 1 : 0;
-    Long value = 0;
+    /**
+     * The digits are put together on the unsigned value: a count may be as low
+     * as Long.MIN_VALUE, whose magnitude is one past what a signed Long holds,
+     * and `-value` of it is undefined behaviour as well (the negation of the
+     * most negative value cannot be represented). java's parseLong reads it by
+     * accumulating negatively; building the magnitude unsigned and taking it
+     * away from nothing gives the same bits.
+     */
+    unsigned long long value = 0;
     for (Integer i = from; i < text.GetLength(); i++) {
         Char c = text.GetChar(i);
         if (c >= '0' && c <= '9') {
-            value = value * 10 + (c - '0');
+            value = value * 10ULL + (unsigned long long)(c - '0');
         }
     }
-    return minus ? -value : value;
+    return (Long)(minus ? (0ULL - value) : value);
 }
 
 

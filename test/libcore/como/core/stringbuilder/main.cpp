@@ -1809,3 +1809,27 @@ TEST(StringBuilderTest, WhatARefusingSequenceComesOutOfTheAppendAndTheInsert)
     ASSERT_EQ(NOERROR, sb->ToString(said));
     EXPECT_STREQ("keptadded", said.string());
 }
+
+/**
+ * java's replace(start, end, (String) null) is a NullPointerException, and the
+ * text stands as it was: the range is not taken out and nothing is put in its
+ * place. Its siblings are the other way round - append(null) and insert(at,
+ * null) write the four characters "null" - which is why this one is easy to
+ * get wrong by copying them, and why the text is asked for after the refusal
+ * as well as the answer.
+ */
+TEST(StringBuilderTest, NothingIsNotATextToReplaceWith)
+{
+    AutoPtr<IStringBuilder> sb = NewStringBuilder();
+    ASSERT_NE(nullptr, sb.Get());
+    ASSERT_EQ(NOERROR, sb->Append(String("abcdef")));
+
+    String text;
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    ASSERT_STREQ("abcdef", text.string());
+
+    EXPECT_EQ(E_NULL_POINTER_EXCEPTION, sb->Replace(1, 3, String()));
+
+    ASSERT_EQ(NOERROR, sb->ToString(text));
+    EXPECT_STREQ("abcdef", text.string()) << "a refusal leaves the text as it was";
+}

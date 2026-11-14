@@ -5727,3 +5727,44 @@ TEST(CollectionsTest, WhatJavaAnswersOfTheViewsAndTheLastInFirstOutQueue)
         EXPECT_STREQ("[]", said.string());
     }
 }
+
+//---- mutation testing: what Fill was never asked -------------------------
+//
+// Two mutations of Collections::Fill (dropping the null test of the list, and
+// dropping the refusal of the list's own Set) left the whole binary green when
+// this case was written, so neither refusal had ever been asked for. They are
+// what is asked below, and the same two mutations turn red with it.
+
+namespace {
+
+/**
+ * A list whose places are there to be read but not written: every Set comes
+ * back as a refusal, which is what Fill has to carry out of the call.
+ */
+class RefusingToSet302
+    : public RefusingContents197
+{
+public:
+    ECode Set(
+        /* [in] */ Integer index,
+        /* [in] */ IInterface* object,
+        /* [out] */ IInterface** prevObject) override
+    {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+};
+
+}  // namespace
+
+TEST(CollectionTest, WhatIsFilledMustBeAListAndWhatItRefusesComesOut)
+{
+    AutoPtr<IInterface> nine = CoreUtils::Box(9);
+
+    EXPECT_EQ(como::core::E_NULL_POINTER_EXCEPTION,
+            Collections::Fill(nullptr, nine));
+
+    AutoPtr<RefusingToSet302> stub = new RefusingToSet302();
+    AutoPtr<IList> asList = static_cast<IList*>(stub);
+    EXPECT_EQ(E_ILLEGAL_STATE_EXCEPTION, Collections::Fill(asList, nine))
+            << "the refusal of the list's own Set must come out of Fill";
+}
