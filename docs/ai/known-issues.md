@@ -927,3 +927,48 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     2 skipped / 4157 例。
 ```
 
+
+### B322（已修）：四十二处「局部变量未初始化 + 逗号取回答」，被调方拒答时读的是未初始化的值　`Fixed`
+
+```text
+位置：libcore/src 下 27 个文件（io/、io/charset/、text/、util/、util/regex/、
+      util/calendar/、util/concurrent/），代表性的几处：
+    libcore/src/como/io/charset/Charset.cpp:256        Boolean hasNext;
+    libcore/src/como/io/File.cpp:1068                  Boolean succeeded;
+    libcore/src/como/util/Locale.cpp:520               Boolean hasExt;
+    libcore/src/como/util/regex/Matcher.cpp:483        Boolean found;
+    libcore/src/como/util/JapaneseImperialCalendar.cpp:2450  Boolean set;
+
+形态（全是同一种写法）：
+
+    Boolean hasNext;
+    if (GetNext(hasNext), !hasNext) { ... }      // 逗号表达式：GetNext 的回答被丢掉
+
+    Boolean set;
+    return (IsSet(ERA, set), set) ? ... : ...;   // 同一个形态，写在表达式里
+
+根因：
+    这类私有 helper 的签名是 ECode Helper(Boolean& out)，失败时不写 out；
+    调用方用逗号把「调用」与「读 out」串在一起，回答就丢了。被调方一旦拒答
+    （例如 GetNext 遇到已经变过的集合、GetBooleanAttributes 遇到 EACCES），
+    读的就是一个没有初始化的自动变量 —— C++ 里是未定义行为。
+
+证据（为什么说「拒答时确实不写」是有具体代码的）：
+    UnixFileSystem::CreateFileExclusively0 在 errno 不是 EEXIST 时
+    “return E_IO_EXCEPTION;”，而 *succeeded = rv 在那之后才有；
+    File::CreateTempFile 正是 if (CreateFileExclusively(path, &succeeded), !succeeded)
+    —— 于是要回答「临时目录建不出来」时，它读的是没写过的 succeeded。
+
+修法：
+    把 42 处局部变量初始化成安全值（Boolean 为 false、Integer 为 0），一处一个
+    token，不改任何判断逻辑。行为只在「被调方拒答」那一条路上变化，而那条路
+    原来读的是未定义的值。
+
+判据（如实）：
+    这一类**没有可观察的行为判据** —— 未初始化读的结果取决于栈上原来有什么，
+    本机 gcc -O3 下没有观察到变化（全套 263 二进制 / 261 passed / 0 failed /
+    2 skipped / 4163 例，与改前逐字相同）。它修的是「不许读没写过的内存」这条
+    底线，与 B317（元数据未对齐读）同一性质：能证明「这条路上确实没写」，
+    但不宣称有回归用例守着它。本机没有 MSan/valgrind，无法在运行时把这一读抓出来。
+```
+
