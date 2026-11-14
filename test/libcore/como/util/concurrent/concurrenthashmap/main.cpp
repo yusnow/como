@@ -6820,3 +6820,50 @@ TEST(ConcurrentHashMapTest, WhatARefusingMapComesOutOfEquals)
               map->Equals((IInterface*)(IMap*)refusing.Get(), same))
             << "the other map refuses and the equals says so";
 }
+
+//---- mutation testing: the capacities no case had built ------------------
+//
+// Two mutations of TableSizeFor left the whole binary green when this case was
+// written: rounding up from c - 2 instead of c - 1 (which only shows at the
+// smallest capacities - two places rounds up to two either way from three up)
+// and stopping the fold at 8 bits (which only shows above 256 places). Neither
+// capacity is built anywhere else here, so both are built and asked below.
+
+TEST(CConcurrentHashMapTest, ATableOfTwoPlacesAndOnePastTwoHundredAndFiftySix)
+{
+    AutoPtr<IConcurrentHashMap> small;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(2, IID_IConcurrentHashMap,
+            (IInterface**)&small));
+    for (Integer i = 1;  i <= 8;  i++) {
+        EXPECT_EQ(NOERROR, small->Put(CoreUtils::Box(i), CoreUtils::Box(i * 10)));
+    }
+    Integer size = -1;
+    EXPECT_EQ(NOERROR, small->GetSize(size));
+    EXPECT_EQ(8, size);
+    for (Integer i = 1;  i <= 8;  i++) {
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, small->Get(CoreUtils::Box(i), value));
+        ASSERT_TRUE(value != nullptr) << "key " << i;
+        Boolean same = false;
+        EXPECT_EQ(NOERROR, IObject::Probe(value)->Equals(CoreUtils::Box(i * 10), same));
+        EXPECT_TRUE(same) << "key " << i << " answers the wrong value";
+    }
+
+    AutoPtr<IConcurrentHashMap> big;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(300, IID_IConcurrentHashMap,
+            (IInterface**)&big));
+    for (Integer i = 0;  i < 700;  i++) {
+        EXPECT_EQ(NOERROR, big->Put(CoreUtils::Box(i), CoreUtils::Box(i * 2)));
+    }
+    Long count = -1;
+    EXPECT_EQ(NOERROR, big->GetMappingCount(count));
+    EXPECT_EQ(700ll, count);
+    for (Integer i = 0;  i < 700;  i += 7) {
+        AutoPtr<IInterface> value;
+        EXPECT_EQ(NOERROR, big->Get(CoreUtils::Box(i), value));
+        ASSERT_TRUE(value != nullptr) << "key " << i;
+        Boolean same = false;
+        EXPECT_EQ(NOERROR, IObject::Probe(value)->Equals(CoreUtils::Box(i * 2), same));
+        EXPECT_TRUE(same) << "key " << i << " answers the wrong value";
+    }
+}
