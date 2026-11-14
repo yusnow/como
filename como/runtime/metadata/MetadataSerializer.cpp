@@ -841,7 +841,27 @@ void MetadataSerializer::DeserializeMetaType(
 uintptr_t MetadataSerializer::DeserializeAdjust(
     /* [in] */ void* addr)
 {
-    return DeserializeAdjust(addr, 1);
+    /**
+     * A text in the block: a name of characters, which may stand anywhere, so
+     * this one asks nothing of the alignment (see the other overload, which
+     * reaches a structure or an array of pointers). The answer is the same
+     * one it gives for a byte: the place, if it is inside the block.
+     */
+    if (addr == nullptr) {
+        return 0;
+    }
+    size_t room = mMetadataSize + sizeof(char*);
+    ptrdiff_t off = reinterpret_cast<ptrdiff_t>(addr);
+    if ((off < 0) || ((size_t)off > room)) {
+        if (mValid) {
+            Logger_E("MetadataSerializer",
+                      "Metadata is not the size it says: an offset of %td is past "
+                      "the %zu bytes there are.", off, mMetadataSize);
+            mValid = false;
+        }
+        return 0;
+    }
+    return static_cast<uintptr_t>(off) + mBasePtr;
 }
 uintptr_t MetadataSerializer::DeserializeAdjust(
     /* [in] */ void* addr,
@@ -865,7 +885,29 @@ uintptr_t MetadataSerializer::DeserializeAdjust(
         }
         return 0;
     }
-    return static_cast<uintptr_t>(off) + mBasePtr;
+
+    /**
+     * What is reached through this one is a structure or an array of pointers,
+     * and both are read through a pointer of their own type. The place they
+     * stand at is a number taken from the block itself, so metadata that has
+     * been changed can name a place where such a thing may not stand - and
+     * reading one there is undefined behaviour on the architectures that mind
+     * the alignment (B317). A byte offset that is not a multiple of the width
+     * of a pointer is not the start of either, and the block is refused rather
+     * than read. (A text is put together through the other overload, which
+     * asks for no alignment: a name of characters may stand anywhere.)
+     */
+    uintptr_t adjusted = static_cast<uintptr_t>(off) + mBasePtr;
+    if (0 != (adjusted & (alignof(void*) - 1))) {
+        if (mValid) {
+            Logger_E("MetadataSerializer",
+                      "Metadata names a place %lu that is not where a structure may stand.",
+                      (unsigned long)off);
+            mValid = false;
+        }
+        return 0;
+    }
+    return adjusted;
 }
 size_t MetadataSerializer::ArrayBytes(
     /* [in] */ int count,
