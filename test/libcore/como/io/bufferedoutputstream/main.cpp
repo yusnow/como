@@ -16,6 +16,7 @@
 
 #include "como.io.CBufferedOutputStream.h"
 #include "como.io.CByteArrayOutputStream.h"
+#include "como.io.CFileOutputStream.h"
 #include "como.io.IBufferedOutputStream.h"
 #include "como.io.IByteArrayOutputStream.h"
 #include "como.io.ICloseable.h"
@@ -27,6 +28,7 @@ using namespace como;
 using como::core::E_INDEX_OUT_OF_BOUNDS_EXCEPTION;
 using como::core::E_NULL_POINTER_EXCEPTION;
 using como::io::CBufferedOutputStream;
+using como::io::CFileOutputStream;
 using como::io::IByteArrayOutputStream;
 using como::io::IID_IBufferedOutputStream;
 using como::io::IID_IByteArrayOutputStream;
@@ -652,3 +654,33 @@ TEST(BufferedOutputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+
+//---- flushing onto a device that refuses every byte ----------------------
+//
+// The bytes of a buffered stream sit in its own array until the flush. A device
+// that answers ENOSPC to every write cannot be told about them any earlier, so
+// the flush is where the refusal has to come out: answering success there loses
+// the bytes and tells the caller nothing.
+
+TEST(BufferedOutputStreamTest, AFlushThatTheDeviceRefusesIsNotAnsweredSuccess)
+{
+    AutoPtr<IOutputStream> file;
+    ASSERT_TRUE(SUCCEEDED(CFileOutputStream::New(String("/dev/full"),
+            IID_IOutputStream, (IInterface**)&file)));
+
+    AutoPtr<IOutputStream> buffered;
+    ASSERT_TRUE(SUCCEEDED(CBufferedOutputStream::New(file,
+            IID_IOutputStream, (IInterface**)&buffered)));
+
+    Array<Byte> bytes(4);
+    for (Integer i = 0;  i < 4;  i++) {
+        bytes[i] = (Byte)('a' + i);
+    }
+    EXPECT_TRUE(SUCCEEDED(buffered->Write(bytes)))
+            << "four bytes fit in the buffer of a stream of the default size";
+
+    ECode ec = buffered->Flush();
+    EXPECT_TRUE(FAILED(ec)) << "the device refused the bytes, the flush said success";
+
+    buffered->Close();
+}

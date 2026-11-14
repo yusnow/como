@@ -25,6 +25,7 @@
 #include <comotypes.h>
 #include <string.h>
 #include <test/gtest.h>
+#include <sys/resource.h>
 
 using namespace como;
 using como::core::E_ARRAY_INDEX_OUT_OF_BOUNDS_EXCEPTION;
@@ -634,3 +635,80 @@ TEST(FileInputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+
+//---- what cannot be read at all -----------------------------------------
+//
+// java answers IOException (a FileNotFoundException) for a place that is a
+// directory rather than a file, and for a file the process may not read. A
+// fallback that hands back a stream with nothing behind it is worse than a
+// refusal: the caller reads it as "an empty file" and loses the difference
+// between "nothing there" and "not allowed to look".
+
+TEST(FileInputStreamTest, APlaceThatIsNotAFileCannotBeRead)
+{
+    AutoPtr<IInputStream> in;
+    ECode ec = CFileInputStream::New(String("/tmp"), IID_IInputStream,
+            (IInterface**)&in);
+    EXPECT_TRUE(FAILED(ec)) << "a directory was opened as a file";
+    EXPECT_TRUE(in == nullptr) << "a refusal came with a stream";
+}
+
+TEST(FileInputStreamTest, AFileTheProcessMayNotReadCannotBeRead)
+{
+    AutoPtr<IInputStream> in;
+    ECode ec = CFileInputStream::New(String("/etc/shadow"), IID_IInputStream,
+            (IInterface**)&in);
+    if (SUCCEEDED(ec)) {
+        // Only a privileged run can read it; what is asked then is that the
+        // stream really reads and not that it was refused.
+        EXPECT_TRUE(in != nullptr);
+        return;
+    }
+    EXPECT_TRUE(in == nullptr) << "a refusal came with a stream";
+}
+
+//---- nothing left to open with -----------------------------------------
+//
+// A process that has used up its file descriptors cannot open a file, and the
+// answer has to be an error: a stream with nothing behind it is read as an
+// empty file. The limit is put down for the length of the case and put back
+// afterwards, because the rest of the binary needs its descriptors.
+
+TEST(FileInputStreamTest, WithNoDescriptorLeftTheAnswerIsARefusal)
+{
+    struct rlimit old;
+    ASSERT_EQ(0, getrlimit(RLIMIT_NOFILE, &old));
+    struct rlimit low = old;
+    low.rlim_cur = 32;
+    if (low.rlim_max < 32) {
+        GTEST_SKIP() << "the hard limit is below 32 here";
+    }
+    ASSERT_EQ(0, setrlimit(RLIMIT_NOFILE, &low));
+
+    // Nothing in the loop may leave early: the limit has to be put back here,
+    // and a test that failed in the middle would leave the rest of the binary
+    // with too few descriptors.
+    std::vector<AutoPtr<IInputStream>> opened;
+    Integer refused = 0;
+    Integer openedCount = 0;
+    for (Integer i = 0;  i < 64;  i++) {
+        AutoPtr<IInputStream> in;
+        ECode ec = CFileInputStream::New(String("/dev/null"), IID_IInputStream,
+                (IInterface**)&in);
+        if (FAILED(ec)) {
+            EXPECT_TRUE(in == nullptr) << "a refusal came with a stream";
+            refused++;
+            continue;
+        }
+        EXPECT_TRUE(in != nullptr);
+        openedCount++;
+        opened.push_back(in);
+    }
+
+    opened.clear();
+    setrlimit(RLIMIT_NOFILE, &old);
+
+    EXPECT_GT(openedCount, 0) << "not one descriptor was handed out";
+
+    EXPECT_GT(refused, 0) << "64 descriptors were opened with 32 allowed";
+}

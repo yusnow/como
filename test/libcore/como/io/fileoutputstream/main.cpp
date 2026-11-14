@@ -716,3 +716,24 @@ TEST(FileOutputStreamTest, WhatJavaAnswersToEachOfTheseRuns)
     }
 }
 
+
+//---- a device that refuses every byte ------------------------------------
+//
+// /dev/full is a file that answers ENOSPC to every write. A stream that hands
+// the answer back is what java does (an IOException out of write); a stream
+// that answers NOERROR says the bytes were written when they were not, and a
+// caller that checks the answer has no way to know.
+
+TEST(FileOutputStreamTest, AWriteThatTheDeviceRefusesIsNotAnsweredSuccess)
+{
+    AutoPtr<IOutputStream> out;
+    ASSERT_TRUE(SUCCEEDED(CFileOutputStream::New(String("/dev/full"),
+            IID_IOutputStream, (IInterface**)&out)));
+
+    Array<Byte> bytes = TextBytes("hello");
+    ECode ec = out->Write(bytes);
+    EXPECT_TRUE(FAILED(ec))
+            << "the device refused every byte, the answer was success";
+
+    out->Close();
+}
