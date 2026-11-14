@@ -35,6 +35,7 @@ State: **Current**（第一阶段完成；第二至第四阶段按 §8 的计划
 | `Libcore_Compiler_Matrix_Report.md` | **已落地（第一批）** | gcc -O2 / gcc -O3 / clang 各一套，见 §13.8 |
 | `Libcore_Fault_Injection_Report.md` | **已落地（第一批）** | 写失败 / 打开失败 / fd 耗尽，见 §13.9 |
 | `Libcore_Bug_Knowledge_Base.md` | **已落地（第一批）** | 六族 + 可执行检索，见 §13.11 |
+| `Libcore_Reflection_Driven_Prototype.md` | **已落地（第一版原型）** | 208 coclass × 292 接口，见 §13.12 |
 | `Libcore_Quality_Improvement_Plan.md` | 待第四阶段 | 与本文 §8 的计划首尾相接 |
 
 ### 0.3 与既有 `docs/audit/` 系列的关系
@@ -765,7 +766,22 @@ Android 换过实现的类，真值必须取 Android 源码。
 B322 的性质与 B317 一样：能证明「这条路上被调方确实不写出参」，修掉的是读未初始化的 UB，
 但**没有可观察的行为判据**（全套 4163 例与改前逐字相同），如实记在条目里。
 
-### 13.12 还没做的（按 §8 的顺序）
+### 13.12 反射驱动原型（优先级 10，第一版）
+
+产物：`docs/Libcore_Reflection_Driven_Prototype.md`、`test/bug_hunting/reflectdriven`。
+
+不写任何类名、不写任何参数：从元数据出发遍历 **208 个 coclass、292 个接口**，
+用 `IMetaCoclass::CreateObject` 造出 292 个对象，问每个对象都欠的五问
+（有对象面、承认被问的 iid、hash 稳定、自己等于自己、ToString 答得出来）。
+
+结果：**五问全过**；240 次拒绝都是「构造器要参数」；0 个对象没有对象面。
+一条元数据观察记档：`IClassLoader` 在本组件元数据里只有名字没有 id
+（另一个构件声明的接口，IID 本身可用）。
+
+第二版要接的不是「另起一套」，而是 `test/bug_hunting/libcoreargs` 已有的
+「按元数据造参数」那一半：调用前后各问一次五问，就能抓「调用把对象弄坏了」。
+
+### 13.13 还没做的（按 §8 的顺序）
 
 差分补齐（优先级 1 的剩余部分：50 个没有 Java 对照的目录）、故障注入（优先级 6：分配失败、
 fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
