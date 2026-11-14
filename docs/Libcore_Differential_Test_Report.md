@@ -1,0 +1,88 @@
+# COMO Libcore 差分测试报告（第二阶段 · 优先级 1）
+
+State: **Current**（第一批：Charset 逐步解码 196 行真值；一行未差）
+
+- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
+- 方法：仓库内写 Java 探针（`test/libcore/probes/`）→ 跑出真值 → 把它变成 C++ 的表驱动用例 →
+  逐行比对「结果 + 产出的字符」
+- 判据：先让改前的实现跑一遍（能红才说明表是真的），再修；修不了的要写成「已记档的偏离」
+
+---
+
+## 1. 为什么从 Charset 开始
+
+第一阶段的清点里，`io` 是缺陷最集中的目录（历史 5 条，且都是「一处修完、同族的其它类漏掉」），
+而 `io/charset/coder` 这 46 个用例里**一行 java 真值都没有**，全靠人手写的期望。
+字符集解码又恰好是「照 java 移植最容易走样」的地方：坏字节的长度、代理对、
+截断序列该答 underflow 还是 malformed，每一条都能差一格。
+
+## 2. 探针与真值
+
+`test/libcore/probes/io/coder/CoderDiff.java`：七个字符集（UTF-8 / UTF-16 / UTF-16LE /
+UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII）× 28 个字节序列（空、单独一个续字节、
+过长编码 2/3/4 字节、三个截断序列、两个代理半区、超出 U+10FFFF、非法字节 0xFF/0xF8、
+两种 BOM、NUL、GB18030 的两字节与四字节合法/截断/非法尾、以及「好字节夹坏字节」）。
+
+每个组合问一次 java 的 `CharsetDecoder.decode(bb, cb, true)`，写下：
+
+- 这一步的结果种类（underflow / malformed / unmappable / overflow）；
+- 写出的字符（按码点十六进制，逗号分隔）。
+
+共 **196 行**。
+
+## 3. 用例
+
+`test/libcore/como/io/charset/coder/main.cpp` 新增
+`CharsetCoderDiff.WhatJavaAnswersForBytesThatAreNotText`，表驱动、每行问两件事：
+结果种类与写出的字符。表就是探针的输出，逐行贴在用例里。
+
+## 4. 结果
+
+| 列 | 196 行里不同的行数 |
+|---|---:|
+| 结果种类（malformed / unmappable / underflow） | **0** |
+| 写出的字符 | **0** |
+| 输入的 position（不比较，见 §5） | 113 |
+
+也就是说：七个字符集在 28 个刁钻输入上，**「答什么」与「写出什么」与 java 逐行相同**。
+这一批**没有找到缺陷**。
+
+## 5. 一行「看起来是缺陷、其实不是」的差别（重要）
+
+`consumed`（这一步走掉了几个字节）有 113 行不同：桌面 JDK 在拒绝时把 position 停在
+**坏序列的第一个字节**，而 COMO 停在**坏序列的末尾**。
+
+一开始我把它当成缺陷（把 COMO 的实现改成「不吃掉」），改完发现**既有的
+`CharsetDecoderTest.AMalformedByteIsBehindThePositionThatIsAnswered` 立刻转红** ——
+那条用例的注释（B292）写得很清楚：这一族解码器是 ICU 支撑的，
+**Android 的 `CharsetDecoderICU.decodeLoop` 在 `finally` 里按 ICU 的消耗量回写 position**，
+所以 Android 也停在末尾。去 `/home/xilong/Android80/libcore/luni/src/main/java/java/nio/charset/CharsetDecoderICU.java`
+核对过，确实如此（`setPosition(in)` 在 finally 里，`data[INPUT_OFFSET]` 是 ICU 走过的字节数）。
+
+结论：**这里不能拿桌面 JDK 当参考**。于是：
+
+- 回退了那次「修复」；
+- 用例里不比较 position，并在注释里写明两种行为各自的依据；
+- position 的 Android 行为仍由既有用例守着。
+
+这条经验值得记住：`java.nio.charset` 这一族在 Android 上是**换过实现**的
+（`CharsetDecoderICU`），差分时必须用 Android 的源码当参考，否则会把一个「与 Android 一致」
+的地方改成「与桌面 JDK 一致」，反而是回退。
+
+## 6. 这一批留下了什么
+
+1. **196 行真值**进套件：以后改任何解码器（尤其是错误分支）都会被它抓住；
+2. 一个**可复用的差分流程**：Java 探针在仓库里（`probes/`），真值可以由任何人重跑；
+3. 一条**参考实现的纪律**：Android 换过实现的类，真值必须取 Android 源码（见 §5）。
+
+## 7. 下一批的目标（按风险排序）
+
+| 目标 | 理由 |
+|---|---|
+| `io/socketchannel` + `io/channels`（42 + 5 例，无 java 对照） | 窗口/边界族的历史高发区；`Pipe`/`ServerSocketChannel` 单机可测 |
+| `util/dataview`（49 例，无对照） | ECMAScript 语义，java 侧要用 `ByteBuffer` 且只比对数值转换 |
+| `libcore/io`（61 例，无对照） | `Memory`/`Os`/`IoBridge`，可对 `/proc` 与 errno 做对照 |
+| `util/stdvector` / `util/stdstring`（75 例） | 没有 java 对应物，只能做「性质判据」（长度、边界、迭代器失效） |
+
+每批的产出方式与这一批相同：先写探针、再生成表、先验证改前能红（如果期望能红），
+最后把真值贴进用例。

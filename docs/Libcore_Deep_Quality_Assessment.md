@@ -30,9 +30,10 @@ State: **Current**（第一阶段完成；第二至第四阶段按 §8 的计划
 | `Libcore_Fuzz_Test_Report.md` | **已落地（第一批）** | 3400 次既有种子 + 两个新入口，见 §13.2 |
 | `Libcore_API_Contract_Audit.md` | **已落地（静态面）** | 三项扫描零缺陷 + 契约块覆盖，见 §13.5 |
 | `Libcore_Concurrency_Test_Report.md` | **已落地（第一批）** | aubsan 6 种子 × 120 s，见 §13.6 |
-| `Libcore_Differential_Test_Report.md` | 待第二阶段 | 已有 95 张真值表可复用（§4.1） |
+| `Libcore_Differential_Test_Report.md` | **已落地（第一批）** | Charset 逐步解码 196 行真值，见 §13.10 |
 | `Libcore_Mutation_Test_Report.md` | **已落地（第一批）** | 驱动入库 + 12 组，Score 9/12 → 11/12，见 §13.7 |
 | `Libcore_Compiler_Matrix_Report.md` | **已落地（第一批）** | gcc -O2 / gcc -O3 / clang 各一套，见 §13.8 |
+| `Libcore_Fault_Injection_Report.md` | **已落地（第一批）** | 写失败 / 打开失败 / fd 耗尽，见 §13.9 |
 | `Libcore_Bug_Knowledge_Base.md` | 待第二阶段 | B1–B320 与审计 44 条是原料（§6） |
 | `Libcore_Quality_Improvement_Plan.md` | 待第四阶段 | 与本文 §8 的计划首尾相接 |
 
@@ -721,7 +722,34 @@ gcc 取最后一个，所以「-Os 的发布构建」一直是 -O3（最小例�
 试过给 Logger 加 `__attribute__((format))`：一次报出 904 条 `-Wformat`（多数是
 `%d` 对 `TypeKind`、`%ld` 对 `Long`），量太大，记成下一批的入口，本轮没留下。
 
-### 13.9 还没做的（按 §8 的顺序）
+### 13.9 故障注入（优先级 6，第一批）—— 三类故障，没有缺陷
+
+产物：`docs/Libcore_Fault_Injection_Report.md`。
+
+用 `/dev/full`（每次写都 ENOSPC）、目录/无权读的文件、`RLIMIT_NOFILE=32` 三种手段，
+问五件事：写到会拒绝的设备的答复、缓冲流 flush 的答复、打开目录的答复、打开无权读的
+文件、fd 耗尽时打开的答复。**五条全部正确**（都答失败、都不交回「背后没有东西的流」），
+五条判据入库（`testFileInputStream` 12→15、`testFileOutputStream` 15→16、
+`testBufferedOutputStream` 16→17）。
+
+没做的：分配失败（要 `LD_PRELOAD` 的失败器或子进程装置）、RPC 对端半途死亡、
+部分写（tmpfs 限额）、线程创建失败。
+
+### 13.10 差分补齐（优先级 1 的第一批）—— 196 行真值，一行未差
+
+产物：`docs/Libcore_Differential_Test_Report.md`、探针 `probes/io/coder/CoderDiff.java`。
+
+七个字符集 × 28 个刁钻字节序列（过长编码、截断序列、代理半区、BOM、GB18030 四字节…），
+问逐步解码的结果种类与写出的字符，共 196 行：**两列都与桌面 JDK 逐行相同，没有缺陷**。
+
+一处「看起来是缺陷、其实不是」：position 有 113 行不同（桌面 JDK 停在坏序列起点，
+COMO/Android 停在末尾）。我按桌面 JDK 改过一次，随即被既有的
+`AMalformedByteIsBehindThePositionThatIsAnswered`（B292）挡住；去
+`Android80/libcore/luni/.../CharsetDecoderICU.java` 核对，Android 确实也停在末尾
+（`setPosition(in)` 在 finally 里）。**已回退，并把这条纪律写进报告**：
+Android 换过实现的类，真值必须取 Android 源码。
+
+### 13.11 还没做的（按 §8 的顺序）
 
 差分补齐（优先级 1 的剩余部分：50 个没有 Java 对照的目录）、故障注入（优先级 6：分配失败、
 fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
