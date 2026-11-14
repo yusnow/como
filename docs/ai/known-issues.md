@@ -851,3 +851,79 @@ aubsan 树 testConcurrentHashMap 54/54、该用例 2 副本 × 20 轮零失败�
     改这种热路径必须马上跑该模块的差分用例，不能只看「编译过了」。
 ```
 
+
+### B319（已修）：发布构建声明的是 -Os，实际一直是 -O3　`Fixed`
+
+```text
+位置：build/como_linux.cmake
+
+现象（改前，out/target/como.linux.x64.rls/libcore/src/CMakeFiles/libcore.dir/
+flags.make）：
+
+    CXX_FLAGS = ... -fvisibility=hidden -Os -O3 -DNDEBUG
+
+gcc 取最后一个优化选项，所以「-Os 的小体积发布构建」实际是 -O3。
+
+根因：
+    工具链文件把优化级写在 CMAKE_C_FLAGS / CMAKE_CXX_FLAGS 里，而
+    CMAKE_BUILD_TYPE=Release 又会把 CMAKE_CXX_FLAGS_RELEASE（默认 "-O3 -DNDEBUG"）
+    接在后面。两处都写，后写的那个说了算 —— 于是 -Os 是一句死话。
+
+修法（一处）：
+    优化级只写一处：新增 COMO_OPT_FLAG（rls 默认 -O3，即原来事实上的级别；其它
+    默认 -O0），CMAKE_C_FLAGS_RELEASE / CMAKE_CXX_FLAGS_RELEASE 只留 -DNDEBUG。
+    同时把级别做成可选的：$COMO_OPT 可覆盖（-O2/-O3/-Os），build/envsetup.sh 新增
+    como_linux_x64_o2 / como_linux_x64_o3 两个目标，各进自己的目录
+    （como.linux.x64.rls.o2 / .o3），不与发布构建互相覆盖。
+
+判据：
+    改后 flags.make 为 `... -fvisibility=hidden -O3 -DNDEBUG`（只有一个 -O）；
+    最小例子证明这条规则（同一段代码 `-Os -O3` 与 `-O3` 生成的汇编逐字节相同，
+    而 `-Os` 单独生成的不同）；
+    rls 全套重跑 263 二进制 / 261 passed / 0 failed / 2 skipped / 4157 例，
+    与改前逐字相同 —— 这次改动不改变生成的代码。
+
+注：这是一条「构建配置说谎」的缺陷，没有运行时后果，但它让「-Os 与 -O3 哪个
+在跑」这个问题无法从构建产物回答，也给第二阶段的优化级矩阵设了陷阱。
+```
+
+
+### B320（已修）：六处把 como::String 交给可变参数日志，gcc 下打出来是乱码、clang 下直接编不过　`Fixed`
+
+```text
+位置：
+    como/runtime/rpc/ZeroMQ/CZMQChannel.cpp:502/571/631/746/1031
+    servicemanager/exe/linux/RpcOverZeroMQ.cpp:184
+
+现象（clang 14，全量构建）：
+    error: cannot pass object of non-trivial type 'como::String' through
+    variadic function; call will abort at runtime [-Wnon-pod-varargs]
+    六处，全部是 Logger::E(tag, "... %s", someString)。
+
+gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡类型）：
+    g++ 只给一句 warning，运行时装进去的是一个「按不可见引用传参」的地址，
+    printf 把那个地址上的字节当字符串读 —— 打出来是乱码（实测 "[^DM-0e^]M-sd]"），
+    不是那个 endpoint。也就是说这六条错误日志一直是坏的，只是走到它们要
+    ZMQ socket 出错或收到坏服务名，平时看不见。
+
+根因：
+    把非平凡可复制类型交给「...」在 C++ 里是未定义行为；gcc 静默接受，
+    clang 编译期拒绝。而 Logger 的四个入口没有 __attribute__((format))，
+    gcc 连 %s 与 String 的不匹配都不会提示。
+
+修法：
+    六处改传 .string()。
+
+    试过的另一条（本轮没留下）：给 Logger::D/E/V/W 与 Log(level, tag, format, ...)
+    加 __attribute__((format(printf, 2, 3))) / (printf, 3, 4)，让 gcc 也能看见这一类
+    不匹配。加了之后 gcc 一次报出 904 条 -Wformat，绝大多数是 %d 对 como::TypeKind、
+    %ld 对 como::Long（long long）—— 都是真的可变参数类型不匹配，但数量太大，
+    属于另一批工作（要么逐条改成 %lld / (int) 转换，要么先用宏统一）。所以这一轮
+    只留下六处 String 的修复，属性的事记在这里当下一批的入口。
+
+判据：
+    clang 全量构建：改前 6 处 error，改后 0，且 268 个测试二进制全部编出；
+    clang 树与 gcc 树的全套逐字相同：263 二进制 / 261 passed / 0 failed /
+    2 skipped / 4157 例。
+```
+

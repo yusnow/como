@@ -31,8 +31,9 @@ State: **Current**（第一阶段完成；第二至第四阶段按 §8 的计划
 | `Libcore_API_Contract_Audit.md` | **已落地（静态面）** | 三项扫描零缺陷 + 契约块覆盖，见 §13.5 |
 | `Libcore_Concurrency_Test_Report.md` | **已落地（第一批）** | aubsan 6 种子 × 120 s，见 §13.6 |
 | `Libcore_Differential_Test_Report.md` | 待第二阶段 | 已有 95 张真值表可复用（§4.1） |
-| `Libcore_Mutation_Test_Report.md` | **已落地（第一批）** | 驱动入库 + 12 组，Score 9/12 → 11/12，见 §13.8 |
-| `Libcore_Bug_Knowledge_Base.md` | 待第二阶段 | B1–B318 与审计 44 条是原料（§6） |
+| `Libcore_Mutation_Test_Report.md` | **已落地（第一批）** | 驱动入库 + 12 组，Score 9/12 → 11/12，见 §13.7 |
+| `Libcore_Compiler_Matrix_Report.md` | **已落地（第一批）** | gcc -O2 / gcc -O3 / clang 各一套，见 §13.8 |
+| `Libcore_Bug_Knowledge_Base.md` | 待第二阶段 | B1–B320 与审计 44 条是原料（§6） |
 | `Libcore_Quality_Improvement_Plan.md` | 待第四阶段 | 与本文 §8 的计划首尾相接 |
 
 ### 0.3 与既有 `docs/audit/` 系列的关系
@@ -682,7 +683,7 @@ aubsan 树、16 线程、**6 个种子 × 120 秒**：全部 rc=0、`lost from m
 B59（CHM 概率性 UAF）**没有复现**，状态仍是未闭环 —— 报告里写明了「要判死需要 20 种子 × 120 s
 的统计窗口」，不把这一轮当修复证据。
 
-### 13.8 变异测试（优先级 7，第一批）—— 驱动入库，抓到两个判据缺口
+### 13.7 变异测试（优先级 7，第一批）—— 驱动入库，抓到两个判据缺口
 
 产物：`docs/Libcore_Mutation_Test_Report.md`、`test/libcore/probes/python/mutate.py`、
 `test/libcore/probes/python/mut60_collections.py`。
@@ -692,7 +693,39 @@ B59（CHM 概率性 UAF）**没有复现**，状态仍是未闭环 —— 报告
 补一条用例（`testCollections` 107 → 108）后两组转红，**11/12**，剩下的
 `binary-search-midpoint-up` 是等价变异（上下取整都收敛到同一下标）。
 
-### 13.7 还没做的（按 §8 的顺序）
+### 13.8 编译器与优化级矩阵（优先级 8，第一批）—— 抓到一条真 UB
 
-差分补齐（优先级 1 的剩余部分）、变异测试（优先级 7）、编译器矩阵（`-O2/-O3` 与 clang x64，
-优先级 8）、故障注入（优先级 6）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
+产物：`docs/Libcore_Compiler_Matrix_Report.md`，新增三个构建目标
+`como_linux_x64_o2` / `como_linux_x64_o3` / `como_linux_x64_clang`。
+
+先修正了一处配置缺陷 **B319**：发布构建的 `flags.make` 原来是 `-Os -O3 -DNDEBUG`，
+gcc 取最后一个，所以「-Os 的发布构建」一直是 -O3（最小例子证明 `-Os -O3` 与 `-O3`
+汇编逐字节相同）。改成优化级只写一处，rls 默认 -O3（即原来事实上的级别），
+`CMAKE_*_FLAGS_RELEASE` 只留 -DNDEBUG；改后全套结果与改前逐字相同。
+
+矩阵（每套都跑完整套）：
+
+| 构建 | 结果 |
+|---|---|
+| gcc -O3（rls，修正后） | 263 / 261 passed / 0 failed / 2 skipped / 4157 例 |
+| gcc -O2（新） | 263 / 261 / 0 / 2 / 4157 |
+| clang 14 -O3（新） | 263 / 261 / 0 / 2 / 4157 |
+| gcc -O0 + ASan/UBSan | 261 / 259 / 0 / 2 / 4159，报告 0 条 |
+
+三套的行为完全一致，但 clang 在编译期抓出 **B320**：六处
+`Logger::E(tag, "... %s", someString)` 把 `como::String` 交给了可变参数 ——
+这在 C++ 里是未定义行为（clang 直接拒绝并会插运行时 abort），而 gcc 只是警告、
+运行时把那个地址上的字节当字符串读，**打出来是乱码**：所以这六条错误日志一直是坏的。
+改成 `.string()` 后两棵树全套逐字相同。
+
+试过给 Logger 加 `__attribute__((format))`：一次报出 904 条 `-Wformat`（多数是
+`%d` 对 `TypeKind`、`%ld` 对 `Long`），量太大，记成下一批的入口，本轮没留下。
+
+### 13.9 还没做的（按 §8 的顺序）
+
+差分补齐（优先级 1 的剩余部分：50 个没有 Java 对照的目录）、故障注入（优先级 6：分配失败、
+fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
+
+已做但还可以再往下的：变异测试（现在只有 Collections 12 组，下一批是并发容器与 io 各 20 组）、
+编译器矩阵（`-O2/-O3/clang` 已各跑一套，还可以加 `-Os`、ThinLTO、以及 clang 的
+`-Wnon-pod-varargs` 之外的 UB 检查）。
