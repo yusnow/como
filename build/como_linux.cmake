@@ -1,8 +1,17 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_VERSION 1)
 
-set(CMAKE_C_COMPILER /usr/bin/gcc)
-set(CMAKE_CXX_COMPILER /usr/bin/g++)
+# The compiler. gcc unless $COMO_CC names another one (clang, for the
+# cross-check of the same sources against a second front end): the two are
+# looked for with the same flags, so a difference between their builds is a
+# difference in what the code says, not in how it is built.
+if("$ENV{COMO_CC}" STREQUAL "")
+    set(CMAKE_C_COMPILER /usr/bin/gcc)
+    set(CMAKE_CXX_COMPILER /usr/bin/g++)
+else()
+    set(CMAKE_C_COMPILER "$ENV{COMO_CC}")
+    set(CMAKE_CXX_COMPILER "$ENV{COMO_CXX}")
+endif()
 
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
 set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY NEVER)
@@ -47,20 +56,43 @@ set(COMMON_SHARED_LINKER_FLAGS
 set(COMMON_EXE_LINKER_FLAGS
     "-Bdynamic -pie ${CMAKE_EXE_LINKER_FLAGS} -Wl,--gc-sections -Wl,-z,nocopyreloc")
 
+# The optimization level. A release build has always really been -O3:
+# CMAKE_<LANG>_FLAGS_RELEASE brings an -O3 of its own and a compiler takes the
+# last optimization flag it is given, so the -Os that used to stand here was
+# never used. The level is named once now, and the flags of the build type keep
+# only -DNDEBUG, so what a build was made at is what its flags say.
+#
+# $COMO_OPT names another level (-O2, -O3, -Os). -O2 and -O3 are where an
+# optimizer is allowed to assume what the language leaves undefined, so a build
+# at one of them is how a use of undefined behaviour that only shows up once the
+# code is optimized gets found. Each level has a directory of its own (see
+# build/envsetup.sh).
+if("$ENV{COMO_OPT}" STREQUAL "")
+    if("$ENV{VERSION}" STREQUAL "rls")
+        set(COMO_OPT_FLAG "-O3")
+    else()
+        set(COMO_OPT_FLAG "-O0")
+    endif()
+else()
+    set(COMO_OPT_FLAG "$ENV{COMO_OPT}")
+endif()
+
+set(CMAKE_C_FLAGS_RELEASE "-DNDEBUG" CACHE STRING "" FORCE)
+set(CMAKE_CXX_FLAGS_RELEASE "-DNDEBUG" CACHE STRING "" FORCE)
 if("$ENV{VERSION}" STREQUAL "rls")
     set(CMAKE_C_FLAGS
-        "${COMMON_C_FLAGS} -fvisibility=hidden -Os" CACHE STRING "" FORCE)
+        "${COMMON_C_FLAGS} -fvisibility=hidden ${COMO_OPT_FLAG}" CACHE STRING "" FORCE)
     set(CMAKE_CXX_FLAGS
-        "${COMMON_CXX_FLAGS} -fvisibility=hidden -Os" CACHE STRING "" FORCE)
+        "${COMMON_CXX_FLAGS} -fvisibility=hidden ${COMO_OPT_FLAG}" CACHE STRING "" FORCE)
     set(CMAKE_SHARED_LINKER_FLAGS
         "${COMMON_SHARED_LINKER_FLAGS} -Wl,--strip-all" CACHE STRING "" FORCE)
     set(CMAKE_EXE_LINKER_FLAGS
         "${COMMON_EXE_LINKER_FLAGS} -Wl,--strip-all" CACHE STRING "" FORCE)
 else()
     set(CMAKE_C_FLAGS
-        "${COMMON_C_FLAGS} -O0 -g -D __DEBUG__" CACHE STRING "" FORCE)
+        "${COMMON_C_FLAGS} ${COMO_OPT_FLAG} -g -D __DEBUG__" CACHE STRING "" FORCE)
     set(CMAKE_CXX_FLAGS
-        "${COMMON_CXX_FLAGS} -O0 -g -D __DEBUG__" CACHE STRING "" FORCE)
+        "${COMMON_CXX_FLAGS} ${COMO_OPT_FLAG} -g -D __DEBUG__" CACHE STRING "" FORCE)
     set(CMAKE_SHARED_LINKER_FLAGS
         "${COMMON_SHARED_LINKER_FLAGS}" CACHE STRING "" FORCE)
     set(CMAKE_EXE_LINKER_FLAGS

@@ -134,6 +134,20 @@ function como_linux_common()
         export BUILD=$BUILD.fs
     fi
 
+    # And so is the same code built at another optimization level: -O2 and -O3
+    # are built to be compared with -Os, and compiling one over the other would
+    # make both useless.
+    if [ -n "${COMO_OPT:-}" ]; then
+        export BUILD=$BUILD.$(echo "${COMO_OPT#-}" | tr 'A-Z' 'a-z')
+    fi
+
+    # A build with another compiler in it is a build of its own too: the same
+    # sources through a second front end is how a difference between what the
+    # code says and what one compiler makes of it gets found.
+    if [ -n "${COMO_CC:-}" ]; then
+        export BUILD=$BUILD.$(basename "${COMO_CC}" | tr -d '0-9.' )
+    fi
+
     export OUT_PATH=$ROOT/out/target/$BUILD
     export BIN_PATH=$ROOT/bin/target/$BUILD
     export DATA_PATH=$ROOT/data
@@ -182,6 +196,49 @@ function como_linux_x64()
 {
     export ARCH=x64
     export COMO_SANITIZE=
+    export COMO_OPT=
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The same sources at another optimization level. What is looked for here is a
+# use of what the language leaves undefined that the optimizer is allowed to
+# assume away: it says nothing at -O0 and it changes the answer, or crashes,
+# once the code is optimized. The two levels are built into directories of
+# their own (como.linux.x64.rls.o2 and .o3) so they can be run side by side
+# with the release build.
+function como_linux_x64_o2()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=
+    export COMO_OPT=-O2
+    export VERSION=rls
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+function como_linux_x64_o3()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=
+    export COMO_OPT=-O3
+    export VERSION=rls
+    como_linux_common
+    export COMO_WITH_RPC=rpc
+}
+
+# The same sources through clang, with the flags the gcc build uses. What is
+# looked for is a place where the two disagree about code both accept: an
+# extension one of them allows, a warning the other raises, or a construct the
+# language leaves undefined that they read differently.
+function como_linux_x64_clang()
+{
+    export ARCH=x64
+    export COMO_SANITIZE=
+    export COMO_OPT=
+    export COMO_CC=/usr/bin/clang
+    export COMO_CXX=/usr/bin/clang++
+    export VERSION=rls
     como_linux_common
     export COMO_WITH_RPC=rpc
 }
