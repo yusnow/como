@@ -256,7 +256,13 @@ Long ThreadLocalRandom::NextSeed()
     AutoPtr<IThread> t;
     CThread::GetCurrentThread(&t);
     Long r = GET_LONG(CThread::From(t), mThreadLocalRandomSeed);
-    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed, r + GAMMA);
+    /**
+     * java adds the gamma to the seed and lets a Long wrap; a C++ signed sum
+     * that runs past what a Long holds is undefined behaviour, and the mixers
+     * that read the seed back are built to work on any pattern (B318).
+     */
+    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed,
+             (Long)((unsigned long long)r + (unsigned long long)GAMMA));
     return r;
 }
 

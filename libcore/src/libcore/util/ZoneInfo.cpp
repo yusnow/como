@@ -581,17 +581,25 @@ ECode ZoneInfo::Equals(
 ECode ZoneInfo::GetHashCode(
     /* [out] */ Long& hash)
 {
-    constexpr Integer prime = 31;
-    hash = 1;
+    /**
+     * The sum is the one java's hash arithmetic makes: a hash multiplied by 31
+     * and added to, again and again. java's ints wrap there, and so do the
+     * Longs this one is asked of; a C++ signed product that runs past what the
+     * type holds is undefined behaviour instead, and the compiler may take the
+     * wrap to be impossible (B318). The sum is done on the unsigned value,
+     * which is defined to wrap, and cast back at the end.
+     */
+    unsigned long long h = 1;
     String id;
     GetID(id);
-    hash = prime * hash + id.GetHashCode();
-    hash = prime * hash + Arrays::GetHashCode(mOffsets);
-    hash = prime * hash + Arrays::GetHashCode(mIsDsts);
-    hash = prime * hash + mRawOffset;
-    hash = prime * hash + Arrays::GetHashCode(mTransitions);
-    hash = prime * hash + Arrays::GetHashCode(mTypes);
-    hash = prime * hash + (mUseDst ? 1231 : 1237);
+    h = 31ULL * h + (unsigned long long)id.GetHashCode();
+    h = 31ULL * h + (unsigned long long)Arrays::GetHashCode(mOffsets);
+    h = 31ULL * h + (unsigned long long)Arrays::GetHashCode(mIsDsts);
+    h = 31ULL * h + (unsigned long long)(Long)mRawOffset;
+    h = 31ULL * h + (unsigned long long)Arrays::GetHashCode(mTransitions);
+    h = 31ULL * h + (unsigned long long)Arrays::GetHashCode(mTypes);
+    h = 31ULL * h + (unsigned long long)(mUseDst ? 1231 : 1237);
+    hash = (Long)h;
     return NOERROR;
 }
 

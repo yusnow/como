@@ -128,7 +128,16 @@ ECode FieldPosition::Equals(
 ECode FieldPosition::GetHashCode(
     /* [out] */ Long& hash)
 {
-    hash = (mField << 24) | (mBeginIndex << 16) | mEndIndex;
+    /**
+     * java's hashCode puts three ints together with shifts that wrap, and a
+     * negative one among them (a begin index of -1, say) shifts as its two's
+     * complement pattern does. A C++ left shift that runs into the sign bit,
+     * or of a negative value, is undefined behaviour (B318): the shifts are
+     * done on the unsigned value, and the three are put together as an
+     * Integer, which keeps the answer java gives.
+     */
+    hash = (Long)(Integer)(((unsigned int)mField << 24) | ((unsigned int)mBeginIndex << 16)
+                           | (unsigned int)mEndIndex);
     return NOERROR;
 }
 

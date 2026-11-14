@@ -192,7 +192,16 @@ ECode AbstractCalendar::GetTime(
 
     Long gd;
     GetFixedDate(date, gd);
-    Long ms = (gd - EPOCH_OFFSET) * DAY_IN_MILLIS + GetTimeOfDay(date);
+    /**
+     * java's long arithmetic wraps, and the fixed date a calendar is asked
+     * about can stand far enough out for `days * DAY_IN_MILLIS` to run past
+     * the end of a long: java wraps there, while the same product on signed
+     * C++ longs is undefined behaviour. The multiply is done on the unsigned
+     * value (which is defined to wrap) and cast back.
+     */
+    Long ms = (Long)(((unsigned long long)(gd - EPOCH_OFFSET))
+                     * (unsigned long long)DAY_IN_MILLIS
+                     + (unsigned long long)GetTimeOfDay(date));
     Integer zoneOffset = 0;
     AutoPtr<ITimeZone> zi;
     date->GetZone(zi);

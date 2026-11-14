@@ -663,6 +663,19 @@ ECode AbstractStringBuilder::Replace(
         return E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
     }
 
+    /**
+     * java asks the text for its length before anything else, so a text that
+     * is not there is a NullPointerException, and the builder stands as it was.
+     * Its siblings are the other way round - append(null) and insert(at, null)
+     * write the four characters "null" - which is why this one is not the same
+     * as "an empty text": taking it as one removed the range and answered
+     * success (B316). The range check above comes first, as it does in java.
+     */
+    if (str.IsNull()) {
+        Logger::E("AbstractStringBuilder", "The text must not be null.");
+        return E_NULL_POINTER_EXCEPTION;
+    }
+
     if (end > mCount) {
         end = mCount;
     }

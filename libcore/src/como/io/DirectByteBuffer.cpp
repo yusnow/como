@@ -24,6 +24,7 @@
 #include "como/io/CDirectByteBuffer.h"
 #include "libcore/io/Memory.h"
 #include <comolog.h>
+#include <limits>
 
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
 using como::core::Math;
@@ -37,7 +38,20 @@ DirectByteBuffer::MemoryRef::MemoryRef(
     /* [in] */ Integer capacity)
     : mIsAccessible(true), mIsFreed(false)
 {
-    mBuffer = Array<Byte>::Allocate(capacity + 7);
+    /**
+     * The room asked for, plus the seven bytes the address is rounded up by.
+     * The sum is worked out in 64 bits: a capacity near the top of an Integer
+     * would wrap in 32 bit arithmetic and ask for a small negative number of
+     * bytes instead, which is undefined behaviour and, on a compiler that
+     * takes the wrap as impossible, room for the whole capacity out of a much
+     * smaller array (B315). Nothing is allocated in that case, and the caller
+     * answers out of memory - which is what java answers for such a capacity
+     * too.
+     */
+    Long wanted = (Long)capacity + 7;
+    if (wanted <= (Long)std::numeric_limits<Integer>::max()) {
+        mBuffer = Array<Byte>::Allocate((Integer)wanted);
+    }
     mAllocatedAddress = reinterpret_cast<HANDLE>(mBuffer.GetPayload());
     mOffset = (Integer)(((mAllocatedAddress + 7) & ~(HANDLE)7) - mAllocatedAddress);
 }

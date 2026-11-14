@@ -57,7 +57,8 @@ TWO52[2]={
 	        w = TWO52[sx]+x;
 	        t =  w-TWO52[sx];
 	        i0 = __HI(t);
-	        __HI(t) = (i0&0x7fffffff)|(sx<<31);
+	        /* sx is 0 or 1; the shift into the sign bit is done unsigned */
+	        __HI(t) = (i0&0x7fffffff)|((unsigned)sx<<31);
 	        return t;
 	    } else {
 		i = (0x000fffff)>>j0;

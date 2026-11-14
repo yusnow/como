@@ -210,7 +210,15 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow52(
 
                 return value;
             } else {
-                Array<Integer> data{pow5 << bitcount,
+                /**
+                 * java's `pow5 << bitcount` is a 32 bit shift that wraps, and
+                 * the value is a magnitude word rather than a number: the
+                 * shift is done on the unsigned value and cast back, because
+                 * a left shift of a signed int into the sign bit (or past it)
+                 * is undefined behaviour in C++ and a compiler may take the
+                 * result to be the one it would be without wrapping.
+                 */
+                Array<Integer> data{(Integer)(((UInteger)pow5) << bitcount),
                                     (Integer)(((UInteger)pow5) >> (32 - bitcount))};
                 if (data.IsNull())
                     return nullptr;
@@ -349,7 +357,9 @@ AutoPtr<IFDBigInteger> FDBigInteger::ValueOfPow2(
 {
     Integer wordcount = p2 >> 5;
     Integer bitcount = p2 & 0x1f;
-    Array<Integer> data{1 << bitcount};
+    // java's `1 << bitcount` is 2^31 for bitcount 31, which is INT_MIN as a
+    // signed int; the same shift on a signed int is undefined in C++.
+    Array<Integer> data{(Integer)(((UInteger)1) << bitcount)};
     if (data.IsNull())
         return nullptr;
 
@@ -867,7 +877,9 @@ ECode FDBigInteger::CmpPow52(
             return NOERROR;
         }
         Integer a = mData[mNWords - 1];
-        Integer b = 1 << bitcount;
+        // 2^31 as a signed int is INT_MIN, which is what java's `1 << 31`
+        // is; the signed shift would be undefined in C++.
+        Integer b = (Integer)(((UInteger)1) << bitcount);
         if (a != b) {
             result = ((a & LONG_MASK) < (b & LONG_MASK)) ? -1 : 1;
             return NOERROR;
@@ -1171,20 +1183,33 @@ void FDBigInteger::Mult(
     /* [in] */ Integer v1,
     /* [out] */ Array<Integer>& dst)
 {
+    /**
+     * The two magnitudes being multiplied are 32 bit words held in Longs, so
+     * their product is a 64 bit value that java keeps in a long by letting it
+     * wrap; the carry is taken out of it with an unsigned shift. A C++ signed
+     * product of that size is undefined behaviour (B318), so the products and
+     * the sums are done on the unsigned value and cast back - the bits, and
+     * the carry, are the ones java gets.
+     */
     Long v = v0 & LONG_MASK;
     Long carry = 0;
     for (Integer j = 0; j < srcLen; j++) {
-        Long product = v * (src[j] & LONG_MASK) + carry;
+        Long product = (Long)((unsigned long long)v
+                              * (unsigned long long)(src[j] & LONG_MASK)
+                              + (unsigned long long)carry);
         dst[j] = product;
-        carry = ((ULong)product) >> 32;
+        carry = (Long)(((ULong)product) >> 32);
     }
     dst[srcLen] = carry;
     v = v1 & LONG_MASK;
     carry = 0;
     for (Integer j = 0; j < srcLen; j++) {
-        Long product = (dst[j + 1] & LONG_MASK) + v * (src[j] & LONG_MASK) + carry;
+        Long product = (Long)((unsigned long long)(dst[j + 1] & LONG_MASK)
+                              + (unsigned long long)v
+                                * (unsigned long long)(src[j] & LONG_MASK)
+                              + (unsigned long long)carry);
         dst[j + 1] = product;
-        carry = ((ULong)product) >> 32;
+        carry = (Long)(((ULong)product) >> 32);
     }
     dst[srcLen + 1] = carry;
 }

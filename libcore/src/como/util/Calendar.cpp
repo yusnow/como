@@ -823,8 +823,16 @@ ECode Calendar::Equals(
 ECode Calendar::GetHashCode(
     /* [out] */ Long& hash)
 {
+    /**
+     * java's hash arithmetic is int sized and wraps; this one shifts a hash
+     * that is a Long, so the shift runs past what a signed Long holds and a
+     * C++ left shift there is undefined behaviour (B318). The shifts are done
+     * on the unsigned value and the pieces are put together as an Integer,
+     * which is the width java puts them together in.
+     */
     Integer otheritems = (mLenient ? 1 : 0) | (mFirstDayOfWeek << 1) |
-                         (mMinimalDaysInFirstWeek << 4) | (Object::GetHashCode(mZone) << 7);
+                         (mMinimalDaysInFirstWeek << 4) |
+                         (Integer)(((unsigned long long)Object::GetHashCode(mZone)) << 7);
     Long t = GetMillisOf(this);
     hash = (Integer)t ^ (Integer)(t >> 32) ^ otheritems;
     return NOERROR;

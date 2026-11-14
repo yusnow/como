@@ -450,7 +450,13 @@ ECode LocalGregorianCalendar::GetCalendarDateFromFixedDate(
 {
     BaseCalendar::GetCalendarDateFromFixedDate(date, fixedDate);
     LocalGregorianCalendar::Date* ldate = (LocalGregorianCalendar::Date*)date;
-    AdjustYear(ldate, (fixedDate - EPOCH_OFFSET) * DAY_IN_MILLIS, 0);
+    /**
+     * The same wrapping product as AbstractCalendar::GetTime: java's long
+     * arithmetic wraps and this one can run past the end of a long for a date
+     * far enough out, so the multiply is done unsigned and cast back.
+     */
+    AdjustYear(ldate, (Long)(((unsigned long long)(fixedDate - EPOCH_OFFSET))
+                            * (unsigned long long)DAY_IN_MILLIS), 0);
     return NOERROR;
 }
 

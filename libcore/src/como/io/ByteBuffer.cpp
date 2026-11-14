@@ -82,6 +82,15 @@ ECode ByteBuffer::AllocateDirect(
     AutoPtr<DirectByteBuffer::MemoryRef> memoryRef = new DirectByteBuffer::MemoryRef(capacity);
     if (nullptr == memoryRef)
         return E_OUT_OF_MEMORY_ERROR;
+    /**
+     * A memory reference holds nothing when the room asked for is one the
+     * seven byte slack cannot be added to (see MemoryRef's constructor), and
+     * also when the array of that size could not be made: either way no
+     * buffer is built over nothing, and the answer is java's OutOfMemoryError.
+     */
+    if (memoryRef->mBuffer.IsNull()) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
 
     return CDirectByteBuffer::New(capacity, memoryRef, IID_IByteBuffer, (IInterface**)buffer);
 }

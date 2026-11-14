@@ -516,8 +516,16 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             }
             while (!low && !high) {
                 q = b / s;
-                b = 10 * (b % s);
-                m *= 10;
+                /**
+                 * java's int arithmetic wraps, and this walk leans on it: the
+                 * `m > 0` below is the test for the product having run past
+                 * what an int holds. A C++ signed product that overflows is
+                 * undefined behaviour, and the compiler may take the wrap to
+                 * be impossible, so both products are done on the unsigned
+                 * value and cast back (B318).
+                 */
+                b = (Integer)((UInteger)(b % s) * 10U);
+                m = (Integer)((UInteger)m * 10U);
                 CHECK(q < 10);
                 if (m > 0LL) {
                     low = (b < m);
@@ -534,7 +542,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
                 }
                 mDigits[ndigit++] = (Char)(U'0' + q);
             }
-            lowDigitDifference = (b << 1) - tens;
+            lowDigitDifference = (Long)(Integer)(((UInteger)b << 1) - (UInteger)tens);
             mExactDecimalConversion = (b == 0);
         }
         else {
@@ -574,8 +582,9 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
             }
             while (!low && !high) {
                 q = (Integer)(b / s);
-                b = 10 * (b % s);
-                m *= 10;
+                // The same wrap as above, a width wider (B318).
+                b = (Long)((unsigned long long)(b % s) * 10ULL);
+                m = (Long)((unsigned long long)m * 10ULL);
                 CHECK(q < 10);
                 if (m > 0LL) {
                     low = (b < m);
@@ -592,7 +601,7 @@ void FloatingDecimal::BinaryToASCIIBuffer::Dtoa(
                 }
                 mDigits[ndigit++] = (Char)(U'0' + q);
             }
-            lowDigitDifference = (b << 1) - tens;
+            lowDigitDifference = (Long)(((unsigned long long)b << 1) - (unsigned long long)tens);
             mExactDecimalConversion = (b == 0);
         }
     }
