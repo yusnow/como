@@ -206,3 +206,26 @@ JDK 17 探针（`/home/xilong/hd8t/tmp/jprobe/sc2/K.java`，回环 + java 自己
 
 **两个名字差别**（不算缺陷，与前面的「子类与父类」同类）：`ClosedChannelException` →
 `E_ILLEGAL_STATE_EXCEPTION`，`ConnectException` → `E_CONNECT_EXCEPTION`。
+
+## 9. 第五批：IStdString 的二十九问（与 node 相同），三处不符记档
+
+`util/stdstring` 的 33 个用例没有一句「脚本那边怎么答」。它的 CDL 逐个方法写着
+「Corresponds to JavaScript's String.prototype.x」，所以对照物不是 java，而是 **node**。
+
+二十九问（`len`、`indexOf`/`lastIndexOf`（含找不到）、`substring` 三个界内窗口、
+`repeat` 0 与 3、`replace` 两问、`padStart` 三问与 `padEnd`、`trim` 四问、
+大小写、`contains` 两问、`startsWith` 三问与 `endsWith`、`charAt`/`charCodeAt`）
+**全部相同**，已写成 `testStdString` 的
+`WhatTheScriptLanguageAnswersForTheSameCalls`（34 例全过）。
+
+三处**不符**没有写进用例，记在 `known-issues` 的 B326 里等一句确认：
+
+| 调用 | node 18 | 本树 |
+|---|---|---|
+| `substring(-2, 3)` / `(3, 1)` / `(2, 99)` | 钳位与交换（`abc` / `bc` / `cdef`） | `E_STRING_INDEX_OUT_OF_BOUNDS` |
+| `replaceAll('', '-')` | `-a-b-c-` | `E_ILLEGAL_ARGUMENT` |
+| `padStart(5, '')` / `padEnd(5, '')` | 原样返回 | `E_ILLEGAL_ARGUMENT` |
+
+两条纪律在这里体现：**对照物要先问清楚是谁**（这一族是脚本语义，不是 java），
+**契约与实现打架时先取证、不擅自改哪一边**（上一轮 B321 就是急着「照 java 改」，
+改完与真值表冲突又回退）。

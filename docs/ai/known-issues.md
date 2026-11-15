@@ -1061,3 +1061,38 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     改前对照：把 Remove 换回一句 return E_UNSUPPORTED_OPERATION_EXCEPTION，两条用例都红。
 ```
 
+
+### B326（待确认）：IStdString 三处「拒绝」与文档声明的 JS 语义不符　`Needs confirmation`
+
+```text
+位置：libcore/src/como/util/CStdString.cpp 的 Substring / Replace / PadStart / PadEnd
+契约：libcore/cdl/como/util/IStdString.cdl 逐个写着「Corresponds to JavaScript's
+      String.prototype.<name>」
+
+与 node 18 的对照（探针 /home/xilong/hd8t/tmp/jprobe/stdstr/s.js）：
+
+  'abcdef'.substring(-2, 3)   -> "abc"        本树：E_STRING_INDEX_OUT_OF_BOUNDS
+  'abcdef'.substring(3, 1)    -> "bc"         本树：E_STRING_INDEX_OUT_OF_BOUNDS
+  'abcdef'.substring(2, 99)   -> "cdef"       本树：E_STRING_INDEX_OUT_OF_BOUNDS
+  'abc'.replaceAll('', '-')   -> "-a-b-c-"    本树：E_ILLEGAL_ARGUMENT
+  'abc'.padStart(5, '')       -> "abc"        本树：E_ILLEGAL_ARGUMENT
+  'abc'.padEnd(5, '')         -> "abc"        本树：E_ILLEGAL_ARGUMENT
+
+性质：脚本那边「越界的窗口」是钳位与交换，「空目标」是逐字插入，「空垫子」是原样
+      返回；本树三种都当成参数错误拒掉。**两种行为都是自洽的**，问题在于 CDL 说它们
+      对应 JS —— 要么改实现（且要改三条既有的断言，它们是照「拒绝」写的），
+      要么改文档说清「本树对越界窗口更严」。
+
+为什么没有直接改：
+  1. 这是公开 API 的行为，改哪一边是设计决定；
+  2. 现有用例 SubstringTest 有 3 条、ReplaceTest/PadStartTest 各有 1 条正锁着「拒绝」；
+  3. 上一轮已经因为「照 java 改」踩过 B321 的坑（SDK 的编码器语义与 Android 不同，
+     改完与真值表冲突又回退），这一条同样先取证再定。
+
+同一批对照里 29 条「一致的」已经写成用例
+（testStdString 的 WhatTheScriptLanguageAnswersForTheSameCalls，34 例全过）。
+
+建议：按 ArkTS 使用者预期，改实现（钳位/交换、逐字插入、空垫子原样返回），
+      同时把三条旧断言改成新语义并披露 —— 但需要一句「改」的确认。
+```
+
