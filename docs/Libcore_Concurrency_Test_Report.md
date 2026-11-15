@@ -190,3 +190,62 @@ B59 是 ConcurrentHashMap 的概率性 UAF（账本在 `docs/ai/known-issues.md`
    aubsan 窗口内不可复现」，而不是「已修」；
 3. 给 `SynchronousQueue`/`LinkedTransferQueue`/`Exchanger` 补「错峰到达」用例（这三个类的
    语义就是「谁来接、谁先到」，同时到达测不出来）。
+
+## 7. TSan 扩面（第二批，11 个二进制）
+
+上一批把 16 个并发容器补进了 tsan 树；这一批补的是**跨线程用的类**：管道流、文件/套接字
+通道、集合、Scanner、Formatter、StringBuilder、Class。
+
+| 二进制 | 报告 | 备注 |
+|---|---:|---|
+| testPiped | 23 | 17 data race + **3 double lock** + **3 lock-order-inversion** |
+| testCollections | 2 | 1 double lock（`Timer::Cancel`）+ 1 data race |
+| testHashMap | 2 | **测量不完整**：进程被 OOM killer 杀掉（TSan 内存放大） |
+| testFileChannel / testSocketChannel / testScanner / testArrayList / testDataView / testFormatter / testStringBuilder / testClass | **0** | 用例全过 |
+
+### 7.1 位置分解（testPiped 的 23 条）
+
+| 次数 | 位置 | 判断 |
+|---:|---|---|
+| 6 | `NativeThread.cpp:1253` | 运行时线程表（既有） |
+| 6 + 2 | `NativeMutex.cpp:122 / :119` | 运行时互斥量（既有） |
+| 2 + 2 | `PipedInputStream.cpp:150 / :366` | 两处都是 `mWakers.wait_for(held, …)`，**读代码在锁内** |
+| 1 + 1 | `PipedReader.cpp:154 / :295` | 同上 |
+| 2 | `ThreadPoolZmqActor.cpp:798` | 运行时线程池（既有） |
+
+### 7.2 唯一值得跟的新信号：`Timer::Cancel` 的双锁
+
+`testCollections` 的 `WhatIsNotATaskOrNotADelayIsRefused` 单独跑也能复现（不是跨用例的
+栈地址复用）：
+
+```text
+WARNING: ThreadSanitizer: double lock of a mutex
+  #3 std::lock_guard<std::mutex>::lock_guard
+  #4 como::util::Timer::Cancel()   Timer.cpp:199
+  #5 ... TestBody()
+  Mutex M1148 created at:
+  #4 como::util::Timer::PutIn()    Timer.cpp:94
+  #5 como::util::Timer::Schedule() Timer.cpp:55
+```
+
+读代码（`PutIn` 的 `lock_guard` 是作用域内的、`Cancel` 只有一个 `lock_guard`、`Run` 用
+`unique_lock`）看不出同一线程两次加锁的路径；而 `std::mutex` 双锁会死锁，这条用例却
+跑完了。所以要么是 TSan 对「栈上的 `Timer` 反复构造/析构、互斥量地址被复用」的记账，
+要么是一条更细的路径。**记档，不判**：要判得有一个带调试信息的 `comort.so`/`libcore.so`
+把 `M1148` 的两次加锁都走一遍。
+
+### 7.3 三条 lock-order-inversion
+
+同一批里还有 3 条锁序倒置（`mMutex` 与 `mWakers` 所在的两把锁之间）。管道流的读侧与写侧
+本来就各持一把锁再等对方，这正是死锁的形状；用例没死锁说明实际路径还没走到那个交错。
+**记档**：要判得构造「两侧同时等对方」的用例（比如读侧持锁等写、写侧持锁等读，且两侧
+都只等 1 秒就重试 —— 现有实现的重试设计把死锁变成了慢，这也是它至今没炸的原因）。
+
+### 7.4 这一批的做法（可复用）
+
+```bash
+como_linux_x64_tsan && cd $OUT_PATH && make -j20 <targets>
+TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/tsan-<name> setarch x86_64 -R ./test/...
+```
+`setarch -R` 必须有（否则 `unexpected memory mapping`）；`testHashMap` 这类内存吃紧的
+二进制要放宽 `ulimit -v` 或分批跑。
