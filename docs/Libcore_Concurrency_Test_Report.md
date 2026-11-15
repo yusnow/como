@@ -230,9 +230,26 @@ WARNING: ThreadSanitizer: double lock of a mutex
 
 读代码（`PutIn` 的 `lock_guard` 是作用域内的、`Cancel` 只有一个 `lock_guard`、`Run` 用
 `unique_lock`）看不出同一线程两次加锁的路径；而 `std::mutex` 双锁会死锁，这条用例却
-跑完了。所以要么是 TSan 对「栈上的 `Timer` 反复构造/析构、互斥量地址被复用」的记账，
-要么是一条更细的路径。**记档，不判**：要判得有一个带调试信息的 `comort.so`/`libcore.so`
-把 `M1148` 的两次加锁都走一遍。
+跑完了。
+
+**判定：TSan 的记账，不是真双锁。** 做法是把这条用例缩成 10 行独立程序
+（`/home/xilong/hd8t/tmp/timerprobe/`，只 `#include` 两个头、直接链 tsan 树的构件），
+二分到「**只调一次 `Schedule` 也会报**」：
+
+```cpp
+Timer timer;  Task task;
+timer.Schedule(&task, 50);      // 就这一句
+```
+
+而报告里两侧的栈**都是同一处** `Timer::PutIn` (Timer.cpp:94)：一侧是主线程真的在锁，
+另一侧是 `mWaking.notify_one()` 之后被唤醒的**定时器线程**在 `Run()` 里 `unique_lock`。
+TSan 把这个新线程的加锁记在了创建它的线程（main）头上 —— 于是看起来像双锁。
+
+**决定性判据**：如果主线程在 `Schedule` 返回后仍持有 `mMutex`，紧接着的
+`timer.Cancel()`（它要锁同一把）必然死锁；实测 `Cancel` 正常返回（变体 b）。
+
+所以这一条**不是缺陷**，是一条「TSan 不认 `std::thread` 起的线程」的假报告 —— 记在这里，
+以后再看到 `Timer`/`std::thread` 组合的 double lock 不必重查。
 
 ### 7.3 三条 lock-order-inversion
 
