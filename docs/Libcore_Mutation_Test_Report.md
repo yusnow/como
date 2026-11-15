@@ -94,11 +94,34 @@ seen 3 / 3 applied; baseline after restore: green
 但顺带补了一条「容量 2 与容量 300」的用例（这两种容量原来一个用例都没有建过），
 它守的是「小表与大表都能装下 700 个键」而不是那两个变异。
 
+## 4.2 第三批：CharsetDecoderICU 8 组（5 红、3 绿 → 补判据后 6 红）
+
+清单 `test/libcore/probes/python/mut62_decoder.py`，判据是那 196 行 Charset 真值。
+
+| 组 | 第一次 |
+|---|---|
+| 空输入仍去读 / 逐次解码不重置 / 拒绝的种类互换（malformed ↔ unmappable）/ 截断被答成 unmappable / 待交付的数目不减 | 红（5 组，其中「不减」是段错误） |
+| `!endOfInput` 那一支去掉 | 绿 → 查过是**等价**（空区间交给 ICU 也答 underflow） |
+| 拒绝的长度一律答 1 | 绿 → **判据缺口**（真值表只记种类不记长度） |
+| 待交付的字符无视调用方缓冲余量 | 绿 → **判据缺口**（表里的调用输出缓冲都足够大） |
+
+第二个缺口当场补上：`testCharsetCoder` 新增
+`CharsetDecoderTest.WhatJavaAnswersAboutAnEmptyInputAndACutSequence`，七行真值
+（空输入 end=false / end=true、`e282` 两种 end、`e28241`、`ff`、`f09f92`，
+种类与长度都记），取自 JDK 的
+`CharsetDecoder.decode(ByteBuffer, CharBuffer, boolean)` 探针。补完复跑，
+「拒绝的长度一律答 1」转红（**6/8**）。
+
+第三个缺口没有补：要造出「已解出但装不下」的待交付字符，需要「一个字符要两个
+char」的输入配一个只剩一个位置的输出缓冲（代理对），用例要按步推进；这一条留在
+下一批。
+
 ## 5. 结论与下一步
 
 - 变异测试在这份代码上是**有产出的**：12 组里抓出两个真实的判据缺口，而且补的都是
   「拒绝路径」——与第一阶段 §11 的判断一致（现有判据强在正常路径）；
-- 两批合计 23 组（Collections 12 + ConcurrentHashMap 11），红 19、等价 4；
+- 三批合计 31 组（Collections 12 + ConcurrentHashMap 11 + CharsetDecoder 8），
+  红 25、等价 5、还剩 1 个缺口（待交付字符与缓冲余量）；
 - 驱动与清单都进了仓库，下一批不用重写；
 - 下一批建议（按风险）：`util/concurrent/ConcurrentHashMap.cpp`（20 组，判据
   `testConcurrentHashMap` + soak）、`io/BlockingQueue.cpp`（20 组，判据 `testArrayBlockingQueue`
