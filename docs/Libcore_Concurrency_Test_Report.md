@@ -150,6 +150,27 @@ B59 是 ConcurrentHashMap 的概率性 UAF（账本在 `docs/ai/known-issues.md`
 - 值得优先看的三个容器侧位置：`CHM.cpp:672`（回收时释放引用）、
   `SynchronousQueue.cpp:63/287`（等待队列的遍历与增删）、`CHM` 的扩容交接（§6.2）。
 
+
+### 6.4 两处容器位置查过了：一处是 TSan 的账，一处是运行时
+
+**`SynchronousQueue.cpp:61/63`（18 + 36 条）**：报告的两侧都写着「持有同一把
+`mutexes: write M1103`」——读是 `WhoIsWaiting` 里的 `vector::size()`，写是
+`Meet` 里的 `push_back` 引起的重新分配；读代码，`WhoIsWaiting` 只有**一个**调用点
+（`Meet:105`），就在 `std::unique_lock<std::mutex> guard(mMutex)` 之后，`push_back`
+也在同一把锁里。把同样的形状（一把 `std::mutex` + 一个 `vector<Waiter*>` +
+一个 `condition_variable`，一条线程 push 一条 size）单独编成 30 行程序跑 TSan，
+**零报告**。所以这一处要么是 TSan 在
+`calloc` + placement-new 出来的对象里跟踪 `std::mutex` 的账，要么是更细的时序；
+**没有可判的现象，不动它**。
+
+**`ConcurrentHashMap.cpp:672`（97 条）**：`TakeBack` 里回收时对每个到期的 Node 做
+`REFCOUNT_RELEASE`，另一侧是 `comoref.cpp:920` 在强计数归零时 `delete mRefs`。
+这与 B59（回收与读者的窗口）同一族，本轮没有把它判成新缺陷：报告里看不到
+「读者还在用」的证据，只是计数与删除的时序重叠。
+
+**结论**：这两处都不在「读代码能定性」的范围内，记档；要判需要「一条线程释放、
+另一条线程正在读同一 Node」的确定性装置（B59 的账本探针那条路）。
+
 ## 5. 建议的下一步
 
 1. 给 TSan 树补编 `util/concurrent` + `rpc` 约 30 个二进制，先跑一次把「新增竞争」计数出来；
