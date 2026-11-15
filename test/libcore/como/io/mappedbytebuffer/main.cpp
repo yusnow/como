@@ -31,6 +31,7 @@
 #include <gtest/gtest.h>
 #include <fcntl.h>
 #include <sys/mman.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <cstdio>
 #include <cstring>
@@ -77,7 +78,17 @@ public:
             return false;
         }
         mPageSize = pageSize;
-        snprintf(mName, sizeof(mName), "/home/xilong/hd8t/tmp/gb140/mbbXXXXXX");
+        /**
+         * Where a temporary file may stand is the machine's business: it is
+         * asked for, and the directory the test runs in is the answer when
+         * nothing says otherwise. A path written into the source makes the
+         * test one machine's.
+         */
+        const char* room = getenv("TMPDIR");
+        if ((nullptr == room) || ('\0' == room[0])) {
+            room = ".";
+        }
+        snprintf(mName, sizeof(mName), "%s/mbbXXXXXX", room);
         mFd = mkstemp(mName);
         if (mFd < 0) {
             return false;

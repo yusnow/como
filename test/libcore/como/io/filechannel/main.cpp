@@ -31,6 +31,7 @@
 #include "como.io.channels.IFileChannel.h"
 #include <gtest/gtest.h>
 #include <fcntl.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <cstdio>
 #include <cstring>
@@ -68,7 +69,17 @@ public:
 
     Boolean Make()
     {
-        snprintf(mName, sizeof(mName), "/home/xilong/hd8t/tmp/gb140/fcXXXXXX");
+        /**
+         * Where a temporary file may stand is the machine's business: it is
+         * asked for, and the directory the test runs in is the answer when
+         * nothing says otherwise. A path written into the source makes the
+         * test one machine's.
+         */
+        const char* room = getenv("TMPDIR");
+        if ((nullptr == room) || ('\0' == room[0])) {
+            room = ".";
+        }
+        snprintf(mName, sizeof(mName), "%s/fcXXXXXX", room);
         mFd = mkstemp(mName);
         return mFd >= 0;
     }
@@ -913,4 +924,194 @@ TEST(FileChannelTest, ACountOfNothingMovesNothing)
     ASSERT_EQ(NOERROR, target->TransferFrom(source.Get(), 0, 0, moved));
     EXPECT_EQ(0, moved);
     EXPECT_STREQ("", to.WhatTheDiskHolds().c_str());
+}
+
+//---- what java answers about positions, windows and the end of a file ------
+//
+// Fifteen questions put to java.nio.channels.FileChannel over the same file
+// (a probe in /home/xilong/hd8t/tmp/jprobe/fc/F.java), answered here one by one.
+// What java's ClosedChannelException is answered as E_ILLEGAL_STATE_EXCEPTION
+// is the tree's way of saying it: there is no closed-channel code of its own.
+
+namespace {
+
+/** The bytes on the disk behind the file, as hex, read without any channel. */
+std::string HexOf(AFile& f)
+{
+    static const char* DIGITS = "0123456789abcdef";
+    std::string bytes = f.WhatTheDiskHolds();
+    std::string out;
+    for (size_t i = 0; i < bytes.size(); i++) {
+        unsigned char b = (unsigned char)bytes[i];
+        out.push_back(DIGITS[b >> 4]);
+        out.push_back(DIGITS[b & 0xF]);
+    }
+    return out;
+}
+
+/** The bytes the file was made to hold: written behind the channel's back. */
+void Fill(AFile& f, const char* text)
+{
+    size_t n = strlen(text);
+    (void)!pwrite(f.mFd, text, n, 0);
+    (void)ftruncate(f.mFd, (off_t)n);
+}
+
+/** What is in the buffer, from its start to where it is. */
+std::string TakenOut(IByteBuffer* buffer)
+{
+    IBuffer* b = IBuffer::Probe(buffer);
+    Integer pos = 0;
+    b->GetPosition(pos);
+    std::string out;
+    Byte one = 0;
+    for (Integer i = 0; i < pos; i++) {
+        if (FAILED(buffer->Get(i, one))) {
+            return std::string("?");
+        }
+        out.push_back((char)one);
+    }
+    return out;
+}
+
+String NameOfCode(ECode ec)
+{
+    switch (ec) {
+        case E_ILLEGAL_ARGUMENT_EXCEPTION: return String("!E_ILLEGAL_ARGUMENT_EXCEPTION");
+        case E_ILLEGAL_STATE_EXCEPTION:    return String("!E_ILLEGAL_STATE_EXCEPTION");
+        default: break;
+    }
+    return String::Format("!0x%x", (Integer)ec);
+}
+
+}  // namespace
+
+TEST(FileChannelTest, WhatJavaAnswersAboutPositionsWindowsAndTheEndOfAFile)
+{
+    AFile f;
+    ASSERT_TRUE(f.Make());
+
+    std::vector<String> said;
+    auto say = [&said](const String& line) { said.push_back(line); };
+
+    // 1, 2: what the channel says of itself at the start.
+    Fill(f, "hello world");
+    AutoPtr<IFileChannel> ch = AChannelOver(f, true, true);
+    ASSERT_TRUE(ch != nullptr);
+
+    Long size = -1;
+    Long pos = -1;
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    say(String::Format("size=%lld", size));
+    say(String::Format("pos=%lld", pos));
+
+    // 3, 4: eight bytes read, and where the position stands afterwards.
+    AutoPtr<IByteBuffer> b;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(8, b));
+    Integer got = -1;
+    ASSERT_EQ(NOERROR, ch->Read(b, got));
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    say(String::Format("read8=%d:%s", got, TakenOut(b).c_str()));
+    say(String::Format("pos=%lld", pos));
+
+    // 5: a read at the end of the file.
+    ASSERT_EQ(NOERROR, ch->SetPosition(size));
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(8, b));
+    ASSERT_EQ(NOERROR, ch->Read(b, got));
+    say(String::Format("eof=%d", got));
+
+    // 6: a buffer with no room.
+    ASSERT_EQ(NOERROR, ch->SetPosition(0));
+    AutoPtr<IByteBuffer> none;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(0, none));
+    ASSERT_EQ(NOERROR, ch->Read(none, got));
+    say(String::Format("noroom=%d", got));
+
+    // 7: a read at a place does not move the position.
+    ASSERT_EQ(NOERROR, ch->SetPosition(1));
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(8, b));
+    ASSERT_EQ(NOERROR, ch->Read(b, 6, got));
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    say(String::Format("at=%d:%s pos=%lld", got, TakenOut(b).c_str(), pos));
+
+    // 8: a write over the start, and what the size and the position become.
+    ASSERT_EQ(NOERROR, ch->SetPosition(0));
+    AutoPtr<IByteBuffer> w = ABufferOf("XYZ");
+    ASSERT_TRUE(w != nullptr);
+    Integer wrote = -1;
+    ASSERT_EQ(NOERROR, ch->Write(w, wrote));
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    say(String::Format("wrote=%d size=%lld pos=%lld", wrote, size, pos));
+
+    // 9: a write past the end fills the gap with zeros.
+    Fill(f, "ab");
+    ASSERT_EQ(NOERROR, ch->SetPosition(5));
+    AutoPtr<IByteBuffer> z = ABufferOf("Z");
+    ASSERT_TRUE(z != nullptr);
+    ASSERT_EQ(NOERROR, ch->Write(z, wrote));
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    say(String::Format("gap size=%lld bytes=%s", size, HexOf(f).c_str()));
+
+    // 10: truncate to something smaller.
+    Fill(f, "hello world");
+    ASSERT_EQ(NOERROR, ch->Truncate(5));
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    say(String::Format("trunc size=%lld bytes=%s", size, HexOf(f).c_str()));
+
+    // 11: truncate to something larger leaves the file alone.
+    Fill(f, "abc");
+    ASSERT_EQ(NOERROR, ch->Truncate(10));
+    ASSERT_EQ(NOERROR, ch->GetSize(size));
+    say(String::Format("bigtrunc size=%lld", size));
+
+    // 12: a write at a place does not move the position.
+    Fill(f, "abcd");
+    ASSERT_EQ(NOERROR, ch->SetPosition(2));
+    AutoPtr<IByteBuffer> q = ABufferOf("Q");
+    ASSERT_TRUE(q != nullptr);
+    ASSERT_EQ(NOERROR, ch->Write(q, 0ll, wrote));
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    say(String::Format("poswrite pos=%lld bytes=%s", pos, HexOf(f).c_str()));
+
+    // 13: what went to another channel, and where the two are afterwards.
+    Fill(f, "hello world");
+    // The probe in java opens a fresh channel for this question, and a fresh
+    // channel stands at the start.
+    ASSERT_EQ(NOERROR, ch->SetPosition(0));
+    AFile to;
+    ASSERT_TRUE(to.Make());
+    AutoPtr<IFileChannel> other = AChannelOver(to, true, true);
+    ASSERT_TRUE(other != nullptr);
+    Long moved = -1;
+    ASSERT_EQ(NOERROR, ch->TransferTo(0ll, 5ll, other, moved));
+    Long toSize = -1;
+    ASSERT_EQ(NOERROR, ch->GetPosition(pos));
+    ASSERT_EQ(NOERROR, other->GetSize(toSize));
+    say(String::Format("moved=%lld pos=%lld tosize=%lld", moved, pos, toSize));
+
+    // 14: a negative position is refused.
+    Fill(f, "abc");
+    say(NameOfCode(ch->SetPosition(-1)));
+
+    // 15: a read after close is refused.
+    ASSERT_EQ(NOERROR, ch->Close());
+    AutoPtr<IByteBuffer> one;
+    ASSERT_EQ(NOERROR, ABufferOfCapacity(1, one));
+    say(NameOfCode(ch->Read(one, got)));
+
+    // What the probe in java answered for the same fifteen questions.
+    static const char* EXPECTED[] = {
+        "size=11", "pos=0", "read8=8:hello wo", "pos=8", "eof=-1",
+        "noroom=0", "at=5:world pos=1", "wrote=3 size=11 pos=3",
+        "gap size=6 bytes=61620000005a", "trunc size=5 bytes=68656c6c6f",
+        "bigtrunc size=3", "poswrite pos=2 bytes=51626364",
+        "moved=5 pos=0 tosize=5", "!E_ILLEGAL_ARGUMENT_EXCEPTION",
+        "!E_ILLEGAL_STATE_EXCEPTION",
+    };
+    ASSERT_EQ((size_t)(sizeof(EXPECTED) / sizeof(EXPECTED[0])), said.size());
+    for (size_t i = 0; i < said.size(); i++) {
+        EXPECT_STREQ(EXPECTED[i], said[i].string()) << "question " << (i + 1);
+    }
 }

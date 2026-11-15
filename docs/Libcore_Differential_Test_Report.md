@@ -61,6 +61,37 @@ UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII）× 28 个字节序列（空、单�
 `CharBuffer` 容量当口径** —— 本树一位等于 java 的两位，凡是「代理对」的用例都要
 按码点算。这也解释了为什么解码器里 `mPending` 的容量按「一位 = 至多两位码元」算。
 
+
+## 6. 第二批：FileChannel 的十五问（全部相同）
+
+`test/libcore/como/io/filechannel` 有 23 个用例、**没有一句 java 对照**，而它守的正是
+窗口与文件尾这一类历史高发点。补一组十五问，真值取自 java 探针
+（`/home/xilong/hd8t/tmp/jprobe/fc/F.java`，JDK 17），一问一行比：
+
+| # | 问 | java 的答案 | COMO |
+|---|---|---|---|
+| 1-2 | 新通道的 size / position | `11` / `0` | 同 |
+| 3-4 | 读 8 字节，读后的位置 | `8:hello wo` / `8` | 同 |
+| 5 | 在文件尾读 | `-1` | 同 |
+| 6 | 缓冲没有余量时读 | `0` | 同 |
+| 7 | 在位置 6 读 5 字节 | `5:world`，位置仍是 `1` | 同 |
+| 8 | 从 0 写 3 字节 | `3`，size `11`，位置 `3` | 同 |
+| 9 | 在位置 5 写一字节 | size `6`，字节 `61620000005a`（中间补零） | 同 |
+| 10 | `truncate(5)` | size `5`，字节 `68656c6c6f` | 同 |
+| 11 | `truncate(10)`（比文件大） | size `3`（不动） | 同 |
+| 12 | 在位置 0 写一字节（定位写） | 位置仍 `2`，字节 `51626364` | 同 |
+| 13 | `transferTo(0, 5)` | 交出 `5`，位置不动，对端 size `5` | 同 |
+| 14 | `position(-1)` | `IllegalArgumentException` | 同（`E_ILLEGAL_ARGUMENT_EXCEPTION`） |
+| 15 | 关闭之后读 | `ClosedChannelException` | `E_ILLEGAL_STATE_EXCEPTION` |
+
+十五问**逐字相同**（第 15 问的差别只是错误码的名字：本树里没有「通道已关闭」这个码，
+`E_ILLEGAL_STATE_EXCEPTION` 是它唯一能说的话，与「`ArrayIndexOutOfBounds` 与
+`IndexOutOfBounds` 之别」同一类，记档不算缺陷）。
+
+**一处测试自己的问题顺带修掉**：`filechannel` 与 `mappedbytebuffer` 两个用例把临时
+文件名写死成 `/home/xilong/hd8t/tmp/gb140/...`，换一台机器就跑不起来。改成按
+`TMPDIR` 找、没有就用当前目录（套件是在 `OUT_PATH` 里跑的），两个二进制各自重跑
+都过（24 / 3 例）。
 ## 5. 一行「看起来是缺陷、其实不是」的差别（重要）
 
 `consumed`（这一步走掉了几个字节）有 113 行不同：桌面 JDK 在拒绝时把 position 停在
