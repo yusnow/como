@@ -1005,3 +1005,30 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     （改前 58 条 OpenImpl + 7 条既有的）。
 ```
 
+
+### B324（已修）：没连上的 socket 通道被问「本端地址」时答了一个 0.0.0.0:0，java 答 null　`Fixed`
+
+```text
+位置：libcore/src/como/io/ch/CSocketChannel.cpp 的 GetLocalSocketAddress
+
+现象（与 java 的 20 问对照里第 3 问）：
+    java:  SocketChannel.open().getLocalAddress()      -> null
+    本树:  CSocketChannel::New(...)->GetLocalSocketAddress -> 一个地址（0.0.0.0:0）
+
+根因：
+    实现直接把 getsockname 的答案交回去。socket 刚建出来时它确实有一个地址
+    （0.0.0.0:0），但 java 的契约是「尚未绑定时答 null」——Android 的实现同样
+    先问 isBound()。而本树的通道只有在 connect（或连接正在路上）之后才绑定，
+    所以「没连上」与「没绑定」是同一件事。
+
+修法（一处）：
+    if (!mConnected && !mPending) 就把出参留成 nullptr 并答 NOERROR。
+
+判据：
+    testSocketChannel 新增 WhatJavaAnswersAboutTheDefaultsAndTheState（42 → 43 例），
+    20 问逐条来自 JDK 17 探针（/home/xilong/hd8t/tmp/jprobe/sc2/K.java）。
+    改前对照：把那三行守卫摘掉重编，第 3 问立刻红
+        expected "localBefore=[null]"  actual "localBefore=[a place]"
+    修好后 43/43。
+```
+

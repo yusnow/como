@@ -196,6 +196,16 @@ ECode SocketChannel::GetLocalSocketAddress(
 {
     address = nullptr;
     FAIL_RETURN(CheckOpen());
+    /**
+     * A channel that has neither been connected nor has a connection on its way
+     * has no local address to answer: java answers null there, and the socket
+     * this one stands behind is not bound until one of the two happened (the
+     * address the system would give for it now is 0.0.0.0:0, which is a place
+     * nobody asked to be at).
+     */
+    if (!mConnected && !mPending) {
+        return NOERROR;
+    }
     IInetSocketAddress* local = nullptr;
     FAIL_RETURN(IoBridge::GetLocalInetSocketAddress(mFd, &local));
     address = local;

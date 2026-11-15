@@ -175,3 +175,34 @@ UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII）× 28 个字节序列（空、单�
 **一处问不出来**：不换行空格（U+00A0，java 不把它当分隔符）—— 这个测试的 reader
 按字节当字符交给 scanner（文件里自己写着「这些文本都是 ASCII」），两字节的字符会
 变成两个字符，问不到。要问得先把 reader 换成按 UTF-8 解码的那一种。
+
+## 8. 第四批：SocketChannel 的二十问（19 同、1 处真偏离）
+
+`io/socketchannel` 的 42 个用例都是照 java 语义写的，但没有一句「java 这么答」的对照。
+补二十问，只挑最容易偏的两块：**socket 选项的默认值**与**通道自称的状态**。真值取自
+JDK 17 探针（`/home/xilong/hd8t/tmp/jprobe/sc2/K.java`，回环 + java 自己的
+`ServerSocketChannel`）。
+
+| # | 问 | java 与 COMO |
+|---|---|---|
+| 1-2 | 刚 open 的 isOpen / isConnected | `true` / `false` |
+| 3 | 还没绑定的本端地址 | java `null`，**COMO 给了一个地址（B324，已修）** |
+| 4-5 | TCP_NODELAY 默认 / 设过之后 | `false` / `true` |
+| 6-7 | SO_KEEPALIVE 默认 / 设过之后 | `false` / `true` |
+| 8-10 | 收缓冲默认、设 8192 后、发缓冲设 8192 后 | 都至少是请求的那个数 |
+| 11-13 | 连上之后 isConnected / isConnectionPending / 本端端口 > 0 | `true` / `false` / `true` |
+| 14-16 | 写 5 字节 / 对端读到什么 / 非阻塞读空的 | `5` / `5:hello` / `0` |
+| 17 | 本端 shutdownOutput 之后对端读 | java 的通道答 `-1`；这里用 POSIX 的 `read`，答 `0`（同一件事的两种约定） |
+| 18-19 | 关闭后 isOpen / 关闭后读 | `false` / 拒答（`E_ILLEGAL_STATE_EXCEPTION`，java 是 `ClosedChannelException`） |
+| 20 | 连一个没人听的端口 | 拒答（`E_CONNECT_EXCEPTION`，java 是 `ConnectException`） |
+
+**唯一真偏离是第 3 问（B324）**：`SocketChannel.open().getLocalAddress()` 在 java
+（以及 Android 的实现）里答 null，本树答 `0.0.0.0:0` —— 因为实现直接交回
+`getsockname` 的答案，没有先问「绑定了没有」。修法是加一句 `!mConnected && !mPending`
+就把出参留空；判据是这条二十问用例（去掉守卫，第 3 问立刻红）。
+
+**问不出来的一问**：java 的 `getRemoteAddress()`。本树的 `ISocketChannel` 只有
+`GetLocalSocketAddress`，所以「对端端口就是被连的那个」这一问没有对应物（记档）。
+
+**两个名字差别**（不算缺陷，与前面的「子类与父类」同类）：`ClosedChannelException` →
+`E_ILLEGAL_STATE_EXCEPTION`，`ConnectException` → `E_CONNECT_EXCEPTION`。

@@ -2092,3 +2092,147 @@ int main(int argc, char** argv)
     testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }
+
+//---- a fixed run of questions, answered by java first ---------------------
+//
+// Twenty questions put to java.nio.channels.SocketChannel over the loopback
+// (probe in /home/xilong/hd8t/tmp/jprobe/sc2/K.java, JDK 17), answered here one
+// by one. The run covers the defaults of the socket options and the state the
+// channel says it is in - the two things a hand-written channel most easily
+// gets a little different.
+//
+// Two names differ, and the difference is the tree's: java's
+// ClosedChannelException is answered E_ILLEGAL_STATE_EXCEPTION (there is no
+// closed-channel code), and java's ConnectException is E_CONNECT_EXCEPTION.
+//
+// One question of java's cannot be put here: getRemoteAddress(). The interface
+// has GetLocalSocketAddress only, so "the remote port is the one asked for" is
+// not askable.
+
+TEST(SocketChannelTest, WhatJavaAnswersAboutTheDefaultsAndTheState)
+{
+    std::vector<String> said;
+    auto say = [&said](const String& line) { said.push_back(line); };
+
+    AListener listener;
+    ASSERT_TRUE(listener.Make());
+
+    AutoPtr<ISocketChannel> channel = AnOpenChannel();
+    ASSERT_TRUE(channel != nullptr);
+
+    Boolean open = false;
+    Boolean connected = true;
+    Boolean yes = false;
+    Integer number = -1;
+    AutoPtr<IInetSocketAddress> local;
+
+    ASSERT_EQ(NOERROR, channel->IsOpen(open));
+    say(String::Format("open=%d", open ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    say(String::Format("connectedBefore=%d", connected ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->GetLocalSocketAddress(local));
+    say(String::Format("localBefore=[%s]", (nullptr == local) ? "null" : "a place"));
+
+    ASSERT_EQ(NOERROR, channel->GetTcpNoDelay(yes));
+    say(String::Format("nodelayDefault=%d", yes ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->SetTcpNoDelay(true));
+    ASSERT_EQ(NOERROR, channel->GetTcpNoDelay(yes));
+    say(String::Format("nodelayAfter=%d", yes ? 1 : 0));
+
+    ASSERT_EQ(NOERROR, channel->GetKeepAlive(yes));
+    say(String::Format("keepaliveDefault=%d", yes ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->SetKeepAlive(true));
+    ASSERT_EQ(NOERROR, channel->GetKeepAlive(yes));
+    say(String::Format("keepaliveAfter=%d", yes ? 1 : 0));
+
+    ASSERT_EQ(NOERROR, channel->GetReceiveBufferSize(number));
+    say(String::Format("recvDefaultAtLeast1=%d", (number >= 1) ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->SetReceiveBufferSize(8192));
+    ASSERT_EQ(NOERROR, channel->GetReceiveBufferSize(number));
+    say(String::Format("recvAfterAtLeast8192=%d", (number >= 8192) ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->SetSendBufferSize(8192));
+    ASSERT_EQ(NOERROR, channel->GetSendBufferSize(number));
+    say(String::Format("sendAfterAtLeast8192=%d", (number >= 8192) ? 1 : 0));
+
+    AutoPtr<IInetSocketAddress> place = ThePlaceAt(listener.mPort);
+    ASSERT_TRUE(place != nullptr);
+    ASSERT_EQ(NOERROR, channel->Connect(place.Get()));
+    int peer = listener.Accept();
+    ASSERT_LE(0, peer);
+
+    ASSERT_EQ(NOERROR, channel->IsConnected(connected));
+    say(String::Format("connectedAfter=%d", connected ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->IsConnectionPending(yes));
+    say(String::Format("pendingAfter=%d", yes ? 1 : 0));
+    ASSERT_EQ(NOERROR, channel->GetLocalSocketAddress(local));
+    ASSERT_TRUE(local != nullptr);
+    ASSERT_EQ(NOERROR, local->GetPort(number));
+    say(String::Format("localPortPositive=%d", (number > 0) ? 1 : 0));
+
+    Integer n = -1;
+    ASSERT_EQ(NOERROR, channel->Write(ABufferOf("hello").Get(), n));
+    say(String::Format("wrote=%d", n));
+    char room[16] = {0};
+    Integer took = (Integer)read(peer, room, sizeof(room) - 1);
+    say(String::Format("peerGot=[%d:%s]", took, room));
+
+    AutoPtr<ISelectableChannel> selectable = ISelectableChannel::Probe(channel.Get());
+    ASSERT_TRUE(selectable != nullptr);
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(false));
+    IByteBuffer* empty = nullptr;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Allocate(4, &empty));
+    AutoPtr<IByteBuffer> dst = empty;
+    empty->Release();
+    ASSERT_EQ(NOERROR, channel->Read(dst.Get(), n));
+    say(String::Format("nonBlockingReadNothing=%d", n));
+    ASSERT_EQ(NOERROR, selectable->ConfigureBlocking(true));
+
+    ASSERT_EQ(NOERROR, channel->ShutdownOutput());
+    Integer tail = (Integer)read(peer, room, sizeof(room) - 1);
+    /**
+     * java answers -1 there and this is a POSIX read, which answers 0 at the
+     * end of a stream: the same fact in two conventions, not a difference.
+     */
+    say(String::Format("peerAfterShutdown=%d", tail));
+    close(peer);
+
+    ASSERT_EQ(NOERROR, channel->Close());
+    ASSERT_EQ(NOERROR, channel->IsOpen(open));
+    say(String::Format("openAfterClose=%d", open ? 1 : 0));
+    IByteBuffer* one = nullptr;
+    ASSERT_EQ(NOERROR, ByteBufferFactory::Allocate(1, &one));
+    AutoPtr<IByteBuffer> single = one;
+    one->Release();
+    say(String::Format("readAfterClose=!%s",
+            (como::core::E_ILLEGAL_STATE_EXCEPTION == channel->Read(single.Get(), n)) ?
+            "E_ILLEGAL_STATE_EXCEPTION" : "something else"));
+
+    // Where nothing listens.
+    AListener none;
+    ASSERT_TRUE(none.Make());
+    Integer deadPort = none.mPort;
+    (void)none.~AListener();
+    AutoPtr<ISocketChannel> dead = AnOpenChannel();
+    ASSERT_TRUE(dead != nullptr);
+    AutoPtr<IInetSocketAddress> nowhere = ThePlaceAt(deadPort);
+    ASSERT_TRUE(nowhere != nullptr);
+    say(String::Format("deadPort=!%s",
+            (como::net::E_CONNECT_EXCEPTION == dead->Connect(nowhere.Get())) ?
+            "E_CONNECT_EXCEPTION" : "something else"));
+
+    static const char* EXPECTED[] = {
+        "open=1", "connectedBefore=0", "localBefore=[null]",
+        "nodelayDefault=0", "nodelayAfter=1",
+        "keepaliveDefault=0", "keepaliveAfter=1",
+        "recvDefaultAtLeast1=1", "recvAfterAtLeast8192=1", "sendAfterAtLeast8192=1",
+        "connectedAfter=1", "pendingAfter=0", "localPortPositive=1",
+        "wrote=5", "peerGot=[5:hello]", "nonBlockingReadNothing=0",
+        "peerAfterShutdown=0", "openAfterClose=0",
+        "readAfterClose=!E_ILLEGAL_STATE_EXCEPTION",
+        "deadPort=!E_CONNECT_EXCEPTION",
+    };
+    ASSERT_EQ((size_t)(sizeof(EXPECTED) / sizeof(EXPECTED[0])), said.size());
+    for (size_t i = 0; i < said.size(); i++) {
+        EXPECT_STREQ(EXPECTED[i], said[i].string()) << "question " << (i + 1);
+    }
+}
