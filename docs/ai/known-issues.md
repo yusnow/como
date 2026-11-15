@@ -1062,7 +1062,7 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
 ```
 
 
-### B326（待确认）：IStdString 三处「拒绝」与文档声明的 JS 语义不符　`Needs confirmation`
+### B326（已修）：IStdString 三处「拒绝」与文档声明的 JS 语义不符　`Fixed`
 
 ```text
 位置：libcore/src/como/util/CStdString.cpp 的 Substring / Replace / PadStart / PadEnd
@@ -1083,11 +1083,18 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
       对应 JS —— 要么改实现（且要改三条既有的断言，它们是照「拒绝」写的），
       要么改文档说清「本树对越界窗口更严」。
 
-为什么没有直接改：
-  1. 这是公开 API 的行为，改哪一边是设计决定；
-  2. 现有用例 SubstringTest 有 3 条、ReplaceTest/PadStartTest 各有 1 条正锁着「拒绝」；
-  3. 上一轮已经因为「照 java 改」踩过 B321 的坑（SDK 的编码器语义与 Android 不同，
-     改完与真值表冲突又回退），这一条同样先取证再定。
+定夺与修法（已改实现）：
+  查过调用方：IStdString 在 libcore/src 与 como/runtime 里**没有内部调用方**（只有测试与外部
+  脚本），所以改实现不会碰到内部代码；而 CDL 逐个方法写着对应 JS 的方法，脚本调用方按 JS
+  的钳位/交换用。于是改实现：
+    Substring      —— 越界钳到 [0, len]，start > end 交换；
+    Replace("")    —— 在每两个字符之间与两端插入替换文本（"abc" + "-" → "-a-b-c-"）；
+    PadStart/End("") —— 原样返回。
+  旧断言 3 + 1 + 1 条按新语义改并写明「这是随实现一起改的」（不静默改）。
+
+判据：testStdString 34 例全过；与 node 的对照表把原先排除的三问也加进去了
+（subNeg=[abc]、subSwapped=[bc]、subPastEnd=[cdef]、replaceEmpty=[-a-b-c-]、
+padEmpty=[abc]），逐字相同。
 
 同一批对照里 29 条「一致的」已经写成用例
 （testStdString 的 WhatTheScriptLanguageAnswersForTheSameCalls，34 例全过）。
@@ -1197,12 +1204,23 @@ TSan 的锁序图（testPiped，3 条）：
       NeitherSideWaitsForTheOtherForeverWhenRoomComesSlowly   （写快等空间、读慢）
     两条现在都过（7–21 ms）；它们守的是「将来不会挂」，不是「已经证明不会挂」。
 
-修法（要改就得动结构，风险中）：
-    1. 最小改法：每次 notify_all 都挪到锁外（先把「要不要通知」记下来，解锁后再通知）；
-       涉及 Read:150、KickWaiters:320、ReceivedLast:326、CheckStateForReceive:366 等；
-    2. 更彻底：把 recursive_mutex + condition_variable_any 换成
-       std::mutex + std::condition_variable（后者没有内部锁，不存在这个循环），
-       但要连带改「重入」的假设（现在用 recursive_mutex 正是因为同一线程会重复加锁）。
-    没改：要动就得先确认「哪一处重入是设计需要的」。
+做了什么（本轮）：
+
+    1. **最小改法已落地**：把 PipedInputStream / PipedReader 里的每处 notify_all 都挪到
+       锁外（Read/AwaitSpace 用 held.unlock() → notify → held.lock()；
+       ReceivedLast 把 notify 放到 guard 作用域之后；KickWaiters 本来就不需要锁）。
+       效果（tsan 树，testPiped）：lock-order-inversion 从 10 条降到 5 条，
+       通知这一半的环消掉了。
+    2. **更彻底的那条试过，行不通**：把 recursive_mutex + condition_variable_any 整体换成
+       std::mutex + std::condition_variable 之后，testPiped **直接挂住**（rc=124，
+       跑不动 18 例）—— 说明树里确实存在同一线程重复加锁的路径，recursive 是必需的。
+       已还原。
+
+还剩下什么（如实）：
+    tsz 报的 5 条环，两侧都在 `condition_variable_any::wait` 内部：
+    进入时「持用户锁 → 拿内部锁」，退出时「持内部锁 → 回锁用户锁」。
+    这是 `condition_variable_any` + 递归锁的结构性问题，**只靠挪 notify 消不掉**；
+    要消掉必须换成 `std::condition_variable`，而那要求先把「哪一处重入」找出来拆掉
+    —— 下一轮的第一件事是拿到那个 hang 的 backtrace（`gdb -p` 抓卡住的两个线程）。
 ```
 

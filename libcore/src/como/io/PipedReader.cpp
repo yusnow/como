@@ -149,9 +149,11 @@ ECode PipedReader::Read(
             // waiting beside a writing thread that is gone.
             return E_IO_EXCEPTION;
         }
-        // There may be a writer waiting for room: kick it, the way
-        // java.io's notifyAll does.
+        // There may be a writer waiting for room: kick it outside this lock,
+        // for the reason told in PipedInputStream::Read (B329).
+        held.unlock();
         mWakers.notify_all();
+        held.lock();
         mWakers.wait_for(held, std::chrono::seconds(1));
     }
     c = mBuffer[mOut];
@@ -290,14 +292,17 @@ ECode PipedReader::Receive(
 
 void PipedReader::ReceivedLast()
 {
-    std::lock_guard<std::recursive_mutex> held(mMutex);
-    mClosedByWriter = true;
+    {
+        std::lock_guard<std::recursive_mutex> held(mMutex);
+        mClosedByWriter = true;
+    }
+    // Woken after the lock is given back (B329).
     mWakers.notify_all();
 }
 
 void PipedReader::KickWaiters()
 {
-    std::lock_guard<std::recursive_mutex> held(mMutex);
+    // Nothing of the pipe is read or written here, so nothing is held (B329).
     mWakers.notify_all();
 }
 

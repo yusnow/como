@@ -423,14 +423,24 @@ TEST(StdStringTest, SubstringTest)
     EXPECT_EQ(NOERROR, ec);
     EXPECT_STREQ("world", out.string());
 
+    /**
+     * A window that lies outside, or that was given the other way round, is
+     * clamped and turned round, which is what the script answers — the CDL
+     * says this corresponds to String.prototype.substring (B326). The three
+     * answers were refusals before; they were changed together with the
+     * implementation, on purpose.
+     */
     ec = str->Substring(-1, 5, out);
-    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello", out.string());
 
     ec = str->Substring(3, 2, out);
-    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("l", out.string());
 
     ec = str->Substring(0, 100, out);
-    EXPECT_EQ(core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION, ec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("hello world", out.string());
 }
 
 TEST(StdStringTest, ToLowerCaseTest)
@@ -519,8 +529,11 @@ TEST(StdStringTest, ReplaceTest)
     ec = str->Replace(String("hello"), String(nullptr), out);
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 
-    ec = str->Replace(String(""), String("abc"), out);
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+    // An empty target puts the replacement between every character and at both
+    // ends, which is what the script answers (B326).
+    ec = str->Replace(String(""), String("_"), out);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("_h_e_l_l_o_ _w_o_r_l_d_ _h_e_l_l_o_", out.string());
 }
 
 TEST(StdStringTest, PadStartTest)
@@ -544,8 +557,11 @@ TEST(StdStringTest, PadStartTest)
     ec = str->PadStart(3, String(nullptr), out);
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 
+    // Nothing to pad with: the string as it stands, which is what the script
+    // answers (B326).
     ec = str->PadStart(3, String(""), out);
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("5", out.string());
 }
 
 TEST(StdStringTest, PadEndTest)
@@ -569,8 +585,10 @@ TEST(StdStringTest, PadEndTest)
     ec = str->PadEnd(3, String(nullptr), out);
     EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
 
+    // Nothing to pad with: the string as it stands (B326).
     ec = str->PadEnd(3, String(""), out);
-    EXPECT_EQ(E_ILLEGAL_ARGUMENT_EXCEPTION, ec);
+    EXPECT_EQ(NOERROR, ec);
+    EXPECT_STREQ("5", out.string());
 }
 
 int main(int argc, char **argv)
@@ -684,6 +702,19 @@ TEST(StdStringTest, WhatTheScriptLanguageAnswersForTheSameCalls)
     ASSERT_EQ(NOERROR, abc->GetCharCodeAt(1, number));
     say(String::Format("charCodeAt=%d", number));
 
+    // The three that were left out while the contract and the code disagreed
+    // now answer what node answers (B326).
+    ASSERT_EQ(NOERROR, abcdef->Substring(-2, 3, text));
+    say(String::Format("subNeg=[%s]", text.string()));
+    ASSERT_EQ(NOERROR, abcdef->Substring(3, 1, text));
+    say(String::Format("subSwapped=[%s]", text.string()));
+    ASSERT_EQ(NOERROR, abcdef->Substring(2, 99, text));
+    say(String::Format("subPastEnd=[%s]", text.string()));
+    ASSERT_EQ(NOERROR, abc->Replace(String(""), String("-"), text));
+    say(String::Format("replaceEmpty=[%s]", text.string()));
+    ASSERT_EQ(NOERROR, abc->PadStart(5, String(""), text));
+    say(String::Format("padEmpty=[%s]", text.string()));
+
     static const char* EXPECTED[] = {
         "len=3", "indexOf=1", "lastIndexOf=4", "indexOfMissing=-1",
         "sub13=[bc]", "sub44=[]", "sub06=[abcdef]",
@@ -696,6 +727,8 @@ TEST(StdStringTest, WhatTheScriptLanguageAnswersForTheSameCalls)
         "containsEmpty=1", "contains=1",
         "startsWithEmpty=1", "startsWith=1", "startsWithWrong=0", "endsWith=1",
         "charAt=b", "charCodeAt=98",
+        "subNeg=[abc]", "subSwapped=[bc]", "subPastEnd=[cdef]",
+        "replaceEmpty=[-a-b-c-]", "padEmpty=[abc]",
     };
     ASSERT_EQ((size_t)(sizeof(EXPECTED) / sizeof(EXPECTED[0])), said.size());
     for (size_t i = 0; i < said.size(); i++) {

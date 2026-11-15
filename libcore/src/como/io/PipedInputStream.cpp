@@ -145,9 +145,16 @@ ECode PipedInputStream::Read(
             // waiting beside a writing thread that is gone.
             return E_IO_EXCEPTION;
         }
-        // There may be a writer waiting for room: kick it, the way
-        // java.io's notifyAll does.
+        /**
+         * There may be a writer waiting for room: kick it, the way java.io's
+         * notifyAll does — but outside this lock. A waiter comes back through
+         * this mutex while it holds the one inside the condition variable, so
+         * a notifier that held this mutex while asking for that one would be
+         * the other half of a lock order the sanitizer found (B329).
+         */
+        held.unlock();
         mWakers.notify_all();
+        held.lock();
         mWakers.wait_for(held, std::chrono::seconds(1));
     }
     value = mBuffer[mOut] & 0xFF;
@@ -315,14 +322,18 @@ ECode PipedInputStream::Receive(
 
 void PipedInputStream::ReceivedLast()
 {
-    std::lock_guard<std::recursive_mutex> held(mMutex);
-    mClosedByWriter = true;
+    {
+        std::lock_guard<std::recursive_mutex> held(mMutex);
+        mClosedByWriter = true;
+    }
+    // Woken after the lock is given back: see Read (B329).
     mWakers.notify_all();
 }
 
 void PipedInputStream::KickWaiters()
 {
-    std::lock_guard<std::recursive_mutex> held(mMutex);
+    // Nothing of the pipe is read or written here, so nothing is held: the
+    // waking itself asks for the condition variable's own lock (B329).
     mWakers.notify_all();
 }
 
@@ -362,8 +373,11 @@ ECode PipedInputStream::AwaitSpace(
         // The room may never come: the pipe may have been closed or the
         // reading half may be gone while the wait stood.
         FAIL_RETURN(CheckStateForReceive());
-        // The buffer is full: kick any reader that waits for bytes.
+        // The buffer is full: kick any reader that waits for bytes, outside
+        // this lock, for the reason told in Read (B329).
+        held.unlock();
         mWakers.notify_all();
+        held.lock();
         mWakers.wait_for(held, std::chrono::seconds(1));
     }
     return NOERROR;

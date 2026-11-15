@@ -194,10 +194,22 @@ ECode CStdString::Substring(
     /* [in] */ Integer end,
     /* [out] */ String& str)
 {
-    if ((start < 0) || (end < start) || (end > static_cast<Integer>(mString.length()))) {
-        return como::core::E_STRING_INDEX_OUT_OF_BOUNDS_EXCEPTION;
+    /**
+     * What the script answers: a window that lies outside the string is
+     * clamped to it, and one that is given the other way round is turned
+     * round - neither is a refusal. The CDL says this corresponds to
+     * String.prototype.substring, and what a script hands over is whatever its
+     * numbers worked out to be (B326).
+     */
+    Integer length = static_cast<Integer>(mString.length());
+    Integer low = (start < 0) ? 0 : ((start > length) ? length : start);
+    Integer high = (end < 0) ? 0 : ((end > length) ? length : end);
+    if (low > high) {
+        Integer turn = low;
+        low = high;
+        high = turn;
     }
-    str = mString.substr(start, end - start).c_str();
+    str = mString.substr(low, high - low).c_str();
     return NOERROR;
 }
 
@@ -283,7 +295,19 @@ ECode CStdString::Replace(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
     if (target.string()[0] == '\0') {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        /**
+         * The script puts the replacement between every character and at both
+         * ends when what is looked for is nothing: "abc" with "-" is "-a-b-c-",
+         * and an empty string with "-" is "-" (B326).
+         */
+        std::string done;
+        for (size_t i = 0;  i < mString.length();  i++) {
+            done.append(replacement.string());
+            done.push_back(mString[i]);
+        }
+        done.append(replacement.string());
+        str = done.c_str();
+        return NOERROR;
     }
     std::string result;
     const char* targetStr = target.string();
@@ -320,7 +344,10 @@ ECode CStdString::PadStart(
     const char* pad = padString.string();
     size_t padLen = strlen(pad);
     if (0 == padLen) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // Nothing to pad with: the script answers the string as it stands
+        // rather than refusing (B326).
+        str = mString.c_str();
+        return NOERROR;
     }
 
     size_t need = static_cast<size_t>(targetLength) - mString.length();
@@ -351,7 +378,10 @@ ECode CStdString::PadEnd(
     const char* pad = padString.string();
     size_t padLen = strlen(pad);
     if (0 == padLen) {
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        // Nothing to pad with: the script answers the string as it stands
+        // rather than refusing (B326).
+        str = mString.c_str();
+        return NOERROR;
     }
 
     size_t need = static_cast<size_t>(targetLength) - mString.length();
