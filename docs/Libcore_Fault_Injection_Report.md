@@ -159,6 +159,21 @@ addr2line -> CoSetRuntimeID  （相邻符号，非精确函数名；无行号）
 
 它比 abort 更糟的地方在于**一句日志都没有**：abort 至少留下 `terminate called ...`。
 
+### 5.4.1 已修（B328）：`HashMap` 的桶数被置 0 之后，四处查表都除零
+
+顺着这条 `div` 找到了源码：`como/runtime/util/hashmap.h` 的构造函数在 `calloc` 桶数组
+失败时把 `mBucketSize` 置 0，而 `Get`/`ContainsKey`/`Remove`/`Put` 四处直接算
+`hash % mBucketSize`。`Put` 会先试 `Rehash`（那里分配失败会把尺寸还原，是对的），
+`Get`/`ContainsKey`/`Remove` 没有这一步 —— 于是「查一下表」就 SIGFPE。实际触发点是
+`CBootClassLoader::LoadComponent` 开头那句 `mComponents.Get(compId.mUuid)`。
+
+四处各加一句「没有桶」的守卫（答它本来该答的「没有」）之后：
+
+| 命令 | 改前 | 改后 |
+|---|---|---|
+| `FAIL_AT=10` × 5 个二进制 | SIGFPE（rc=136）全崩 | 全过（35/108/59/51/8 例），rc=0 |
+| `FAIL_AT=200` | abort | abort（既定语义，不是这一条） |
+
 ### 5.5 结论
 
 - 分配失败这条路上，「干净的拒答」几乎不存在：早失败 → SIGFPE，中失败 → abort，

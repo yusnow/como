@@ -1129,3 +1129,41 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     （实测 EAGAIN）。改前对照：把那一行换回 return NOERROR，用例 SIGSEGV。
 ```
 
+
+### B328（已修）：运行时的 HashMap 在桶数组分配失败后，下一次查表就是除零　`Fixed`
+
+```text
+位置：como/runtime/util/hashmap.h（CBootClassLoader 的 mComponents 就是它）
+
+现象（分配失败注入，FAIL_AT=10，五个二进制都一样）：
+    SIGFPE，指令是 `div %rsi`（除数为 0），栈：
+        #0 comort.so（div %rsi）
+        #1 CoAcquireClassFactory()
+        #2 CoCreateObjectInstance()
+        #3 como::core::ThreadGroup::GetSystemThreadGroup()
+        #4 ... libcore 的静态初始化（call_init -> _dl_init）
+    比 abort 更糟的地方：一句日志都没有（abort 至少留一句 terminate）。
+
+根因（一处）：
+    构造函数 calloc 桶数组失败时把 mBucketSize 置 0（这是对的：没有表），但
+    Get / ContainsKey / Remove / Put 四处都直接算 `hash % mBucketSize`：
+        mBuckets = calloc(...);  if (nullptr == mBuckets) mBucketSize = 0u;
+        ...
+        unsigned int index = hash % mBucketSize;    // 0 → SIGFPE
+    Put 会先试 Rehash（那里在 calloc 失败时会把尺寸还原，是正确的），所以 Put
+    有机会自己恢复；Get/ContainsKey/Remove 没有这一步，于是「查一下表」就炸了。
+    实际触发点正是 LoadComponent 开头那句 mComponents.Get(compId.mUuid)。
+
+修法（四处）：
+    在这四处算出下标之前加一句「没有桶」的守卫，各自答它本来该答的「没有」：
+    Put 答 -2（与它原来分配失败的答案一致）、Get 答 Val(0)、ContainsKey 答 false、
+    Remove 答 0。
+
+判据（如实）：这一条没有 in-suite 判据 —— 要复现必须先让 calloc 失败，只有注入器
+能做到。判据是注入前后同一个命令的对照：
+    改前：FAIL_AT=10 → SIGFPE（rc=136），五个二进制全崩；
+    改后：FAIL_AT=10 → 五个二进制全过（35 / 108 / 59 / 51 / 8 例），rc=0。
+    改后 FAIL_AT=200 仍然是 abort（那是既定语义：new 失败即致命，见故障注入报告 §5.6），
+    不是这一条要修的东西。
+```
+

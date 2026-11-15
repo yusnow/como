@@ -132,6 +132,16 @@ public:
             Rehash();
         }
 
+    /**
+     * A map whose room for buckets could not be had when it was made has no
+     * place to look in and no place to put anything: working one out would be
+     * dividing by the width of a table that does not exist, which is a crash
+     * (B328). There being nothing to answer is the answer.
+     */
+    if (0u == mBucketSize) {
+        return -2;
+    }
+
         unsigned long hash = HashKey(key);
         unsigned int index = hash % mBucketSize;
         if (mBuckets[index] == nullptr) {
@@ -183,6 +193,16 @@ public:
     {
         CompareFunc<Key> compareF;
 
+    /**
+     * A map whose room for buckets could not be had when it was made has no
+     * place to look in and no place to put anything: working one out would be
+     * dividing by the width of a table that does not exist, which is a crash
+     * (B328). There being nothing to answer is the answer.
+     */
+    if (0u == mBucketSize) {
+        return false;
+    }
+
         unsigned long hash = HashKey(key);
         unsigned int index = hash % mBucketSize;
         Bucket* curr = mBuckets[index];
@@ -201,6 +221,16 @@ public:
     {
         CompareFunc<Key> compareF;
 
+    /**
+     * A map whose room for buckets could not be had when it was made has no
+     * place to look in and no place to put anything: working one out would be
+     * dividing by the width of a table that does not exist, which is a crash
+     * (B328). There being nothing to answer is the answer.
+     */
+    if (0u == mBucketSize) {
+        return Val(0);
+    }
+
         unsigned long hash = HashKey(key);
         unsigned int index = hash % mBucketSize;
         Bucket* curr = mBuckets[index];
@@ -218,6 +248,16 @@ public:
         /* [in] */ const Key& key)
     {
         CompareFunc<Key> compareF;
+
+    /**
+     * A map whose room for buckets could not be had when it was made has no
+     * place to look in and no place to put anything: working one out would be
+     * dividing by the width of a table that does not exist, which is a crash
+     * (B328). There being nothing to answer is the answer.
+     */
+    if (0u == mBucketSize) {
+        return 0;
+    }
 
         unsigned long hash = HashKey(key);
         unsigned int index = hash % mBucketSize;
