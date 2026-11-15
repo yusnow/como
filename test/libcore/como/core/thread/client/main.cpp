@@ -31,6 +31,8 @@
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
 #include <atomic>
+#include <stdio.h>
+#include <sys/resource.h>
 #include <chrono>
 #include <string.h>
 #include <gtest/gtest.h>
@@ -1098,4 +1100,100 @@ TEST(ThreadTest, WhatEveryThreadDoesWithAFailureOfItsWork)
     ASSERT_EQ(NOERROR, klass->SetDefaultUncaughtExceptionHandler(nullptr));
     ASSERT_EQ(NOERROR, klass->GetDefaultUncaughtExceptionHandler(before));
     EXPECT_TRUE(before == nullptr) << "a default handler was left stated";
+}
+
+namespace {
+
+/** How many threads this process has now, from what it says of itself. */
+long ThreadsNow()
+{
+    FILE* status = fopen("/proc/self/status", "r");
+    if (nullptr == status) {
+        return -1;
+    }
+    char line[256] = {0};
+    long number = -1;
+    while (fgets(line, sizeof(line), status) != nullptr) {
+        if (0 == strncmp(line, "Threads:", 8)) {
+            number = atol(line + 8);
+            break;
+        }
+    }
+    fclose(status);
+    return number;
+}
+
+/** Puts the limit back however the case ends. */
+class ThreadLimit
+{
+public:
+    ThreadLimit()
+    {
+        mGot = (0 == getrlimit(RLIMIT_NPROC, &mBefore));
+    }
+
+    ~ThreadLimit()
+    {
+        Restore();
+    }
+
+    /** Allows no more threads than the process has right now. */
+    Boolean Squeeze()
+    {
+        if (!mGot) {
+            return false;
+        }
+        long now = ThreadsNow();
+        if (now <= 0) {
+            return false;
+        }
+        struct rlimit low = mBefore;
+        low.rlim_cur = (rlim_t)now;
+        return (0 == setrlimit(RLIMIT_NPROC, &low));
+    }
+
+    void Restore()
+    {
+        if (mGot && !mRestored) {
+            mRestored = true;
+            (void)setrlimit(RLIMIT_NPROC, &mBefore);
+        }
+    }
+
+private:
+    struct rlimit mBefore;
+    Boolean mGot = false;
+    Boolean mRestored = false;
+};
+
+}  // namespace
+
+/**
+ * A thread that the system will not make is answered as such: java throws
+ * OutOfMemoryError from start() there. This one used to answer NOERROR whatever
+ * came of it, so a caller that could not have a thread believed it had one and
+ * waited for a run that would never happen (B327).
+ *
+ * The system is made to refuse a thread here by lowering what the process may
+ * have to what it has: the next pthread_create fails with EAGAIN, which is the
+ * same refusal a machine out of threads gives.
+ */
+TEST(ThreadTest, AThreadThatTheSystemWillNotMakeIsSaidSo)
+{
+    ThreadLimit limit;
+    if (!limit.Squeeze()) {
+        // The process is not allowed to lower its own limit here: nothing asked.
+        return;
+    }
+
+    AutoPtr<IThread> thread;
+    CThread::New(IID_IThread, (IInterface**)&thread);
+    ASSERT_TRUE(thread != nullptr);
+    ECode ec = thread->Start();
+
+    // Given back at once: nothing after this runs under the squeezed limit.
+    limit.Restore();
+
+    EXPECT_EQ(E_OUT_OF_MEMORY_ERROR, ec)
+            << "a thread that was not made must not answer that it was";
 }

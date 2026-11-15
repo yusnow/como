@@ -402,7 +402,15 @@ ECode Thread::Start()
         NativeInterrupt();
     }
 
-    return NOERROR;
+    /**
+     * A thread that could not be made is said so: java answers OutOfMemoryError
+     * from start() when the system will not give a thread, and the same answer
+     * here is E_OUT_OF_MEMORY_ERROR. It used to be answered NOERROR whatever
+     * came of the making of it, so a caller that could not have a thread was
+     * told it had one and waited for something that would never run (B327).
+     */
+    return ec;
+
 }
 
 

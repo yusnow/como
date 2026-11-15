@@ -1096,3 +1096,36 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
       同时把三条旧断言改成新语义并披露 —— 但需要一句「改」的确认。
 ```
 
+
+### B327（已修）：线程创建失败时 Thread::Start 答成功，随后用到它的地方段错误　`Fixed`
+
+```text
+位置：libcore/src/como/core/Thread.cpp 的 Start()
+
+现象：
+    让系统拒绝一个线程（把 RLIMIT_NPROC 压到「进程当前有这么多线程」），
+    pthread_create 返回 EAGAIN，NativeThread::Start 把它收拾干净并答
+    E_OUT_OF_MEMORY_ERROR —— 但 Thread::Start 结尾是 `return NOERROR;`，
+    不管 ec 是什么都答成功。
+
+    改前（本条用例 AThreadThatTheSystemWillNotMakeIsSaidSo）：
+        E/[NativeThread]: pthread_create (2113536 stack) failed: Resource temporarily unavailable
+        随后 SIGSEGV（rc=139）：调用方按「线程已经起来」用它，而 native 线程是空的
+    改后：Start 答 E_OUT_OF_MEMORY_ERROR，用例通过，进程干净退出。
+
+根因：
+    Start 把「造线程」交给 NativeCreate，把「造失败要做什么」交给
+    mGroup->ThreadStartFailed()，唯独把答案本身丢了 —— 与「回答被丢弃」那一族
+    （B322）同形，只是后果更硬：调用方唯一能据以判断的那个返回值是假的。
+
+修法（一行）：结尾返回 ec。java 的 start() 在系统不给线程时抛 OutOfMemoryError，
+对应到本树就是 E_OUT_OF_MEMORY_ERROR。
+
+判据：
+    testThreadCli 新增 AThreadThatTheSystemWillNotMakeIsSaidSo（20 → 21 例）：
+    用 setrlimit(RLIMIT_NPROC) 把「还能不能再起一个线程」压成 false，调 Start，
+    断言答案是 E_OUT_OF_MEMORY_ERROR，然后立刻把限额还回去（RAII，不走也不漏）。
+    这条不需要注入器、不依赖机器有余量：限额压到当前线程数，下一把创建必失败
+    （实测 EAGAIN）。改前对照：把那一行换回 return NOERROR，用例 SIGSEGV。
+```
+
