@@ -39,6 +39,23 @@ class COM_PUBLIC Matcher final
     , public IMatcher
     , public IMatchResult
 {
+public:
+    /**
+     * What a matcher holds behind it - the compiled pattern's matcher and the
+     * text it reads - is let go of here. It used to be let go of only when the
+     * pattern was changed, so every matcher that was simply dropped kept its
+     * native state for the life of the process: a split creates one matcher
+     * per call, and none of them came back (B323).
+     */
+    ~Matcher();
+
+    /**
+     * How many matchers' native states are alive right now. For the tests: a
+     * matcher that has been let go of must not leave one behind, and that is a
+     * thing no answer of the interface can tell.
+     */
+    static Integer StatesAlive();
+
 private:
     class OffsetBasedMatchResult
         : public LightRefBase

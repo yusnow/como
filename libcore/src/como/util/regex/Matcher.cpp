@@ -14,6 +14,8 @@
 // limitations under the License.
 //=========================================================================
 
+#include <atomic>
+
 #include "como/core/AutoLock.h"
 #include "como/core/CoreUtils.h"
 #include "como/core/CStringBuffer.h"
@@ -39,11 +41,15 @@ namespace como {
 namespace util {
 namespace regex {
 
+/** How many matchers' native states are alive: asked by the tests (B323). */
+static std::atomic<Integer> gStatesAlive(0);
+
 class MatcherState {
 public:
     MatcherState(icu::RegexMatcher* matcher)
         : mMatcher(matcher), mUChars(nullptr), mUText(nullptr), mStatus(U_ZERO_ERROR)
     {
+        gStatesAlive.fetch_add(1);
     }
 
     Boolean updateInput(const String& input)
@@ -100,6 +106,7 @@ public:
         if (nullptr != mUText) {
             utext_close(mUText);
         }
+        gStatesAlive.fetch_sub(1);
     }
 
     icu::RegexMatcher* matcher()
@@ -166,6 +173,26 @@ ECode Matcher::ToMatchResult(
     }
 
     return NOERROR;
+}
+
+Matcher::~Matcher()
+{
+    /**
+     * The native state is this matcher's own: it was opened for it and nothing
+     * else holds it. Letting go of the matcher without letting go of the state
+     * kept a compiled matcher and its text alive for the life of the process,
+     * one per matcher ever made (B323).
+     */
+    if (0 != mNative) {
+        MatcherState* state = reinterpret_cast<MatcherState*>(mNative);
+        delete state;
+        mNative = 0;
+    }
+}
+
+Integer Matcher::StatesAlive()
+{
+    return gStatesAlive.load();
 }
 
 ECode Matcher::UsePattern(

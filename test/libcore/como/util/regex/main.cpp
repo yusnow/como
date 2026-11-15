@@ -1263,3 +1263,40 @@ TEST(MatcherTest, WhatAnInputThatIsNotThereIsRefusedAsNull)
 
     Integer at = -7;
 }
+
+//---- a matcher that is let go of gives its native state back --------------
+//
+// Every matcher opens a native state of its own (the compiled pattern's
+// matcher and the text it reads). That state used to be let go of only when
+// the pattern was changed, so a matcher that was simply dropped kept it for
+// the life of the process - one per matcher ever made, and a split makes one
+// per call. Under the address sanitizer a single run of this binary reported
+// 58 of them, one per case (B323).
+
+TEST(MatcherTest, AMatcherThatIsLetGoOfGivesItsNativeStateBack)
+{
+    Integer before = Matcher::StatesAlive();
+
+    for (Integer i = 0;  i < 200;  i++) {
+        AutoPtr<IPattern> pattern = Compile("a(b+)c");
+        ASSERT_TRUE(pattern != nullptr);
+        {
+            AutoPtr<IMatcher> matcher = MatcherOf(pattern, "abbbc");
+            ASSERT_TRUE(matcher != nullptr);
+            EXPECT_TRUE(Found(matcher));
+        }
+        EXPECT_EQ(before, Matcher::StatesAlive())
+                << "round " << i << ": the state of a matcher that was let go of stayed";
+    }
+
+    // And what a split does to them: one matcher per call, and none left over.
+    AutoPtr<IPattern> commas = Compile(",");
+    ASSERT_TRUE(commas != nullptr);
+    for (Integer i = 0;  i < 100;  i++) {
+        Array<String>* pieces = nullptr;
+        EXPECT_EQ(NOERROR, commas->Split(CoreUtils::Box(String("a,b,c")), &pieces));
+        delete pieces;
+    }
+    EXPECT_EQ(before, Matcher::StatesAlive())
+            << "the matchers a split makes are not given back";
+}

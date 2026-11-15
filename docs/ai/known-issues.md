@@ -972,3 +972,36 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     但不宣称有回归用例守着它。本机没有 MSan/valgrind，无法在运行时把这一读抓出来。
 ```
 
+
+### B323（已修）：每创建一个正则 Matcher 就漏一份原生状态，而 split 每次调用都创建一个　`Fixed`
+
+```text
+位置：libcore/src/como/util/regex/Matcher.cpp（OpenImpl 分配、没有析构收回）
+
+现象（aubsan 树，开 LeakSanitizer 跑 testRegex）：
+    58 个用例、58 条 "Direct leak"，每一条都指向
+        Matcher::OpenImpl  <-  Matcher::UsePattern  <-  Matcher::Constructor
+    也就是「一个 matcher 一条」。同一次运行还有 7 条别的（TPZA 的 Worker 表、
+    元数据里的字符串），那两条是既有的，只有这 58 条是新的。
+
+根因：
+    MatcherState（ICU 的 RegexMatcher + 读它用的 UText）是 OpenImpl 里 new 出来的、
+    交给 Matcher::mNative 的裸句柄。UsePattern 换模式时会把旧的删掉，但 Matcher
+    自己没有析构 —— 一个 matcher 被放掉时，句柄随对象一起消失，背后的状态没人删。
+    影响面不止「谁 new 谁漏」：Pattern::Split 每次调用都 p->Matcher(input, m) 建一个，
+    也就是 String.split 一次漏一份。
+
+修法：
+    给 Matcher 加 ~Matcher()，把 mNative 指向的 MatcherState 删掉（它自己的析构
+    会 utext_close）。另加一个 static Integer Matcher::StatesAlive()：活着几份状态，
+    这是接口的任何回答都说不出来的事，只有计数器能说。
+
+判据：
+    testRegex 新增 AMatcherThatIsLetGoOfGivesItsNativeStateBack：200 个 matcher 逐个
+    放下、100 次 Split，每轮断言计数器回到开始时。
+    把析构掏空（改前对照）→ 第 0 轮就红：
+        "round 0: the state of a matcher that was let go of stayed"
+    修好后：release 59/59；aubsan 开 LSan 跑同一二进制 **0 条 leak**
+    （改前 58 条 OpenImpl + 7 条既有的）。
+```
+
