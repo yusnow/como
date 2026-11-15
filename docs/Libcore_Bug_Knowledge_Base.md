@@ -144,6 +144,26 @@ ECode Xxx::Something(...)
 **纪律**：82 处里只有 1 处是真缺陷、4 处是真缺口、其余 77 处 java 也答不支持 ——
 **不要按「有就补」的直觉改**，先问 java。
 
+## 族 5.2：分配失败（OOM）在这棵树里是致命的
+
+**症状**：注入分配失败后进程 abort（`terminate called after throwing 'std::bad_alloc'`）
+或更糟（SIGFPE），而不是答回 `E_OUT_OF_MEMORY_ERROR`。
+
+**代码形态**（**不是缺陷，是既定语义**）
+
+```cpp
+AutoPtr<Node> n = new Node(...);
+if (nullptr == n)              // 走不到：new 失败时抛出，而树用 -fno-exceptions 编译
+    return E_OUT_OF_MEMORY_ERROR;
+```
+
+**检索**：`grep -rn "return E_OUT_OF_MEMORY_ERROR" libcore/src`（498 处），其中 `new` 后面的
+那 271 处是死的；`Array`/`SharedBuffer` 的失败返回是活的。
+
+**判据形态**：注入分配失败（`LD_PRELOAD` 失败器）看是 abort 还是干净拒答。
+**纪律**：不要把「`new` 后判空」当成需要补的缺陷 —— 全树 1031 个 `new` 只有 271 个判空，
+全铺 `nothrow` 会让 760 个未判空的点变成空指针解引用，比 abort 更糟（见故障注入报告 §5.6）。
+
 ## 族 6：生成物与构建面
 
 **症状**：改了 `.cdl` 但测试拿的是旧生成物；公共头没 COPY；优化级说了不算。

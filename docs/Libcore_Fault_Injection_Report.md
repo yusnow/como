@@ -151,3 +151,32 @@ Thread 1 received signal SIGFPE, Arithmetic exception
 - 想让 OOM 可测，先得把 §5.3 的方向定下来（nothrow / 边界 catch / 接受 abort）；
 - 下一批要做的另外两条故障：**线程创建失败**（`pthread_create` 返回 EAGAIN）与
   **RPC 对端中途死亡**（调用进行中 kill 服务），都用同一套「不改代码」的装置。
+
+## 5.6 方向决定：接受 abort，不铺 `nothrow`（附证据）
+
+三条候选各自的证据：
+
+| 方案 | 可行性 | 依据 |
+|---|---|---|
+| 构件边界 `catch (std::bad_alloc)` | **不可行** | 项目用 `-fno-exceptions` 编译（`build/como_linux.cmake:48`），异常根本不可捕获：`throw` 一进到没有 landing pad 的代码就 `terminate` —— 这正是实测到的 `terminate called after throwing 'std::bad_alloc'` |
+| 191 处（实为 271 处带判空）改成 `new (std::nothrow)` | 全铺**有害** | `libcore`+`runtime` 共 **1031 个 `new`**，其中 **271 个（26%）** 后面有判空、**760 个没有**。只改带判空的那批 → 语义不一致；全改 → 760 处拿到空指针，把「立刻 abort（有信息）」换成「稍后空指针解引用（没信息）」 |
+| 接受 abort | **推荐** | 与 `-fno-exceptions` 的语义一致；`SharedBuffer::Alloc`（`malloc` + 判空返回 nullptr）与 `Array<T>::Alloc`（判空返回 false）已经把「按调用方给的尺寸分配」这条路做对了 —— `E_OUT_OF_MEMORY_ERROR` 真正可达的地方就在这里 |
+| 全局替换 `operator new` 返回空 | 不推荐 | 标准要求它失败时抛；返回空违反契约，且与方案二同样把问题推给 760 个没判空的点 |
+
+**决定**（本次记录，不改代码）：
+
+1. **OOM 是致命的**，与 `-fno-exceptions` 一致：文档写明「分配失败 → `terminate` → abort」，
+   不要从那 271 处判空读出「OOM 可恢复」的暗示；
+2. **271 处判空保留**（无害，且是将来某处改用 `nothrow` 时唯一能生效的东西），
+   但不再新增「`new` 后判空返回 `E_OUT_OF_MEMORY_ERROR`」这种写法；
+3. **规则**：尺寸来自调用方的分配必须走 `SharedBuffer`/`malloc` 那条路（判空返回 nullptr），
+   这是唯一承诺 OOM 可恢复的路径；对象本身的 `new` 不承诺；
+4. 唯一**必须修**的是 OOM 下给出比 abort 更差结果的地方：静态初始化时类加载器里的
+   **SIGFPE**（§5.4），它连一句日志都没有。这一处在带符号的树里才能定位，排队做。
+
+### 5.7 这条决定的副作用（记下来，免得以后当缺陷报）
+
+- `if (nullptr == newNode) return E_OUT_OF_MEMORY_ERROR;` 这类写法仍然散落在树里（271 处），
+  它们是**走不到**的，但**不是缺陷** —— 只有在「new 改成 nothrow」之后才会变成活代码；
+- `E_OUT_OF_MEMORY_ERROR` 在 `libcore/src` 里出现 498 次，其中大部分由
+  `Array`/`SharedBuffer` 的失败返回驱动，是**活的**；只有 `new` 后面的那批是死的。
