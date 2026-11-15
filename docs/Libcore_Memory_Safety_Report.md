@@ -171,3 +171,46 @@ export ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0
 
 未纳入这套的两项（见 §5）：`testBugHuntLibcoreArgs`（ASan 下跑满 900 s）与 `bug_hunting/soak`
 （自带时长）。前者本轮单独跑过，正是它把 B315/B316 交出来的。
+
+## 6. LSan 清扫（17 个二进制，B323）
+
+套件一直用 `detect_leaks=0` 跑（元数据常驻的泄漏是既有的），所以**从没有人把 LSan 打开
+逐个数过**。本轮打开跑了一批：
+
+| 二进制 | 直接泄漏 | 其中「新」的 |
+|---|---:|---:|
+| testRegex | 65 → 7 | 58 → 0（B323） |
+| testFile | 6 | 0 |
+| testCollections / testHashMap / testTreeMap | 6 / 6 / 6 | 0 |
+| testStringBuilder | 9 | 0 |
+| testArrayList / testLinkedList / testRandomAccessFile / testDataStream / testURI | 7 / 6 / 6 / 6 / 6 | 0 |
+| testStreams / testString / testFormatter | 0 | 0 |
+
+### 6.1 唯一的真泄漏：B323
+
+`Matcher` 没有析构：`OpenImpl` 里 `new` 出来的 `MatcherState`（ICU 的
+`RegexMatcher` + 读它用的 `UText`）在 matcher 被放掉时没有人删。`UsePattern` 换模式时
+会删旧的，所以「换模式」这条路看不出来，只有「放掉 matcher」这条路漏。
+
+**影响面**：`Pattern::Split` 每次调用都建一个 matcher —— 也就是 `String.split` 一次漏
+一份。修法是给 `Matcher` 加析构（删 `mNative`），判据是计数器回到基线
+（`Matcher::StatesAlive()`，200 个 matcher + 100 次 Split，每轮断言）。改前对照：把析构
+掏空，判据第 0 轮就红。
+
+### 6.2 剩下的一直是那几份（不是缺陷）
+
+| 分配点 | 是什么 | 为什么留着 |
+|---|---|---|
+| `TPZA_Executor::Worker` 的 `std::vector` | ZeroMQ 线程池的 worker 表 | 设计上进程内不销毁（`StopAll` 只停线程） |
+| `SharedBuffer::Alloc`（`AllocFromUTF8`） | 元数据里的名字与签名 | 元数据常驻，进程活多久它在多久 |
+| `como::Array<IMetaConstant>` | 元数据里的常量表 | 同上 |
+
+这四份在每个二进制里都有，数量固定、不随调用次数增长 —— 与 B323 的区别正在这里：
+B323 是**一个 matcher 一条**，随调用增长。
+
+### 6.3 一个操作上的坑（记下来）
+
+改完 `libcore` 的源码后，aubsan 树里的测试是通过 `LIB_PATH=$BIN_PATH` 找 `libcore.so` 的，
+而 `make libcore` 只更新 `out/target/...`，**`bin/target/...` 那份要手工 `cp`**。
+本轮第一次量 B323 时就是因为没 `cp`，量到的还是旧库（58 条），差点把「已修」当成没修。
+判据：`md5sum out/.../libcore.so bin/.../libcore.so` 必须相同。
