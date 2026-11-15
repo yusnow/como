@@ -3236,3 +3236,63 @@ TEST(CharsetDecoderTest, WhatJavaAnswersAboutAnEmptyInputAndACutSequence)
         }
     }
 }
+
+//---- what was decoded but did not fit waits for room ----------------------
+//
+// The decoder decodes into a scratch area that holds twice the caller's room
+// and hands back whole chars; what does not fit stays in mPending and is
+// delivered on the next call. A mutation that hands out mPending without
+// looking at the room the caller has left went unseen: every call in the table
+// brings a buffer with room to spare. Two chars read into a buffer of one
+// place, then a call with no room at all, is what is asked here.
+
+TEST(CharsetDecoderTest, WhatWasDecodedButDidNotFitWaitsForRoom)
+{
+    AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+    ASSERT_TRUE(decoder != nullptr);
+
+    // "AB" is two chars; the buffer holds one.
+    AutoPtr<IByteBuffer> in = BytesOfHex("4142");
+    ASSERT_TRUE(in != nullptr);
+    AutoPtr<ICharBuffer> out = CharsOf(1);
+    ASSERT_TRUE(out != nullptr);
+
+    AutoPtr<ICoderResult> result;
+    ASSERT_EQ(NOERROR, decoder->Decode(in, out, true, result));
+    ASSERT_TRUE(result != nullptr);
+    Boolean overflow = false;
+    Boolean underflow = true;
+    ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+    EXPECT_TRUE(overflow) << "the second char has nowhere to go, so half waits";
+    EXPECT_EQ(1, PositionOf(IBuffer::Probe(out)));
+    EXPECT_EQ(2, PositionOf(IBuffer::Probe(in)));
+
+    // No room at all now: what is waiting must not be written anyway.
+    IBuffer* room = IBuffer::Probe(out);
+    ASSERT_TRUE(room != nullptr);
+    ASSERT_EQ(NOERROR, ClearOf(room));
+    ASSERT_EQ(NOERROR, room->SetLimit(0));
+
+    EXPECT_EQ(NOERROR, decoder->Decode(in, out, true, result))
+            << "a buffer with no room is not a refusal";
+    ASSERT_TRUE(result != nullptr);
+    ASSERT_EQ(NOERROR, result->IsOverflow(overflow));
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(overflow) << "with no room the answer is overflow, not underflow";
+    EXPECT_EQ(0, PositionOf(room));
+
+    /**
+     * And when room comes back, the char that was decoded but did not fit is
+     * handed over before anything is read: the input it came from has already
+     * been read.
+     */
+    AutoPtr<ICharBuffer> later = CharsOf(2);
+    ASSERT_TRUE(later != nullptr);
+    ASSERT_EQ(NOERROR, decoder->Decode(in, later, true, result));
+    ASSERT_TRUE(result != nullptr);
+    ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+    EXPECT_TRUE(underflow) << "nothing is left once the waiting char is handed over";
+    EXPECT_EQ(1, PositionOf(IBuffer::Probe(later)))
+            << "the char that did not fit never arrived";
+    EXPECT_STREQ("B", WrittenIn(later).string()) << "the wrong char was kept back";
+}

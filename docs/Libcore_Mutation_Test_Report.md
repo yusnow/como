@@ -112,16 +112,21 @@ seen 3 / 3 applied; baseline after restore: green
 `CharsetDecoder.decode(ByteBuffer, CharBuffer, boolean)` 探针。补完复跑，
 「拒绝的长度一律答 1」转红（**6/8**）。
 
-第三个缺口没有补：要造出「已解出但装不下」的待交付字符，需要「一个字符要两个
-char」的输入配一个只剩一个位置的输出缓冲（代理对），用例要按步推进；这一条留在
-下一批。
+第三个缺口也补上了：`CharsetDecoderTest.WhatWasDecodedButDidNotFitWaitsForRoom` ——
+两个字符读进一位的缓冲（`"AB"` 进容量 1），第二次调用时缓冲一位也没有，再给一个
+新缓冲把留住的那一个字符接回来。补完复跑，「待交付字符无视缓冲余量」转红
+（**7/8**，剩下的一组是上面那个等价）。
+
+（第一版用例想用代理对造这个情形，实测两边不同：java 答 OVERFLOW 且一个字不读，
+COMO 答 UNDERFLOW 且整条读掉 —— 因为 COMO 的 `Char` 是 32 位码点，一位就装得下
+一个码点。这是模型差异不是缺陷，记在差分报告 §4.1。）
 
 ## 5. 结论与下一步
 
 - 变异测试在这份代码上是**有产出的**：12 组里抓出两个真实的判据缺口，而且补的都是
   「拒绝路径」——与第一阶段 §11 的判断一致（现有判据强在正常路径）；
 - 三批合计 31 组（Collections 12 + ConcurrentHashMap 11 + CharsetDecoder 8），
-  红 25、等价 5、还剩 1 个缺口（待交付字符与缓冲余量）；
+  红 26、等价 5；
 - 驱动与清单都进了仓库，下一批不用重写；
 - 下一批建议（按风险）：`util/concurrent/ConcurrentHashMap.cpp`（20 组，判据
   `testConcurrentHashMap` + soak）、`io/BlockingQueue.cpp`（20 组，判据 `testArrayBlockingQueue`
