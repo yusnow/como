@@ -121,12 +121,28 @@ seen 3 / 3 applied; baseline after restore: green
 COMO 答 UNDERFLOW 且整条读掉 —— 因为 COMO 的 `Char` 是 32 位码点，一位就装得下
 一个码点。这是模型差异不是缺陷，记在差分报告 §4.1。）
 
+
+## 4.3 第四批：HashMap 9 组（7 红、2 等价）
+
+清单 `test/libcore/probes/python/mut63_hashmap.py`，判据 `testHashMap`（61 例，
+自带 3640 行 Java 真值）。
+
+| 组 | 结果 |
+|---|---|
+| 取的时候桶掩码少一位 / 放的时候桶掩码少一位 / get 忽略键的哈希 / get 不比较桶里第一个 / 计数每次都多加 / 删除不减计数 | 红 |
+| 删除交给调用方的那份引用不再加引用计数 | 崩（SIGABRT） |
+| `TableSizeFor` 从 `cap - 2` 起算 | 绿 —— 与 CHM 那批同一条：表的大小只改变分布，不改变答案 |
+| `PutAll` 不拒空 | 绿 —— `PutMapEntries` 自己还有一句（防御性检查，底下还有一层） |
+
+「删除不加引用计数」是这一批唯一「不崩就查不到」的一类：它让调用方拿到一份
+借来的引用，之后谁再用谁崩 —— 由 SIGABRT 报出来，不是断言。
+
 ## 5. 结论与下一步
 
 - 变异测试在这份代码上是**有产出的**：12 组里抓出两个真实的判据缺口，而且补的都是
   「拒绝路径」——与第一阶段 §11 的判断一致（现有判据强在正常路径）；
-- 三批合计 31 组（Collections 12 + ConcurrentHashMap 11 + CharsetDecoder 8），
-  红 26、等价 5；
+- 四批合计 40 组（Collections 12 + ConcurrentHashMap 11 + CharsetDecoder 8 +
+  HashMap 9），红 33、等价 7；
 - 驱动与清单都进了仓库，下一批不用重写；
 - 下一批建议（按风险）：`util/concurrent/ConcurrentHashMap.cpp`（20 组，判据
   `testConcurrentHashMap` + soak）、`io/BlockingQueue.cpp`（20 组，判据 `testArrayBlockingQueue`
