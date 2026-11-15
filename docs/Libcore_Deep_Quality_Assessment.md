@@ -798,3 +798,31 @@ fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 
 已做但还可以再往下的：变异测试（现在只有 Collections 12 组，下一批是并发容器与 io 各 20 组）、
 编译器矩阵（`-O2/-O3/clang` 已各跑一套，还可以加 `-Os`、ThinLTO、以及 clang 的
 `-Wnon-pod-varargs` 之外的 UB 检查）。
+
+---
+
+## 14. 第二阶段缺陷总账（B313–B322）
+
+| 编号 | 模块 | 一句话 | 判据（改前会不会红） | 等级 |
+|---|---|---|---|---|
+| **B315** | `io/DirectByteBuffer` | `AllocateDirect(INT_MAX)` 答 NOERROR 却交回容量 2 GiB、背后没有内存的缓冲 | testDirectByteBuffer 新例：改前 `NOERROR` + 非空，改后 `E_OUT_OF_MEMORY_ERROR` | **高** |
+| B316 | `core/AbstractStringBuilder` | `replace(1,3,null)` 答 NOERROR、把 nullptr 交给 memcpy，并把 `"abcdef"` 变成 `"adef"` | testStringBuilder 新例：改前 `"adef"`，改后 NPE 且文本不动 | 中 |
+| B313 | `misc/FDBigInteger` | `pow5 << 23` 有符号左移溢出 | UBSan 报告（改前有、改后无） | 中 |
+| B314 | `util/calendar/AbstractCalendar` | `days * 86400000` 在 Long 上溢出（含 `Long.MAX` 的日历） | testGregorianCalendar 新例 + UBSan | 中 |
+| B317 | `runtime/metadata` | 被改过的元数据指向未对齐处，按结构体读是 UB | testBugHuntMetaData 40 条报告 → 0 | 中 |
+| B318 | 七处回绕算术 + fdlibm + 两处测试 | java 的回绕写成 C++ 有符号运算 | 12 条 UBSan → 0；值级由既有真值表守 | 中 |
+| B319 | 构建 | `-Os` 与 `-O3` 同时给，gcc 取后者，声明 `-Os` 的构建一直是 `-O3` | 最小例：两种写法的汇编逐字节相同；改后 flags 只剩一个 `-O` | 中 |
+| B320 | 六处日志 | `String` 交给可变参数：gcc 下乱码、clang 下编不过 | clang 全量 6 error → 0；最小复现乱码 | 中 |
+| B321 | （未采纳） | 想把「截断输入」的类别改成 unmappable，实测与 java 不同 | 196 行真值：改后 5 行不同 → 已回退 | — |
+| **B322** | 27 个文件、42 处 | 局部变量未初始化 + 逗号取回答，被调方拒答时读未初始化内存 | 无行为判据（如实）；有代码级证据（`CreateFileExclusively0` 在写 `*succeeded` 前 return） | 中 |
+
+另有四条**观察**（不是缺陷，已记档）：
+
+| 观察 | 事实 |
+|---|---|
+| `Char` 的宽度 | COMO 的 `Char` 是 32 位码点：代理对在一位缓冲里就装得下，java 要两位。写代理对用例不能用 java 的 `CharBuffer` 容量当口径 |
+| `IClassLoader` 的元数据 | 本组件元数据里只有名字没有 id（另一构件声明的接口），`IID` 本身可用 |
+| SDK 编码器的终止语义 | SDK 截断的输入答 `Malformed`、Android 答「到这儿算结束」；本库照 Android，差分表按 Android 生成 |
+| TSan 的报告 | 16 个二进制 1620 条，绝大多数是运行时引用计数/线程表/监视器；SQ 那一处的两侧都在同一把锁里，最小复现是零报告 |
+
+**没有修的六个历史条目**仍是 B13、B14、B288、B59、A1、A2（各自原因见 `known-issues`）。
