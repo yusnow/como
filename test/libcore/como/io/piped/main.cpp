@@ -20,7 +20,10 @@
 // without closing leaves behind.
 //=========================================================================
 
+#include <future>
 #include <gtest/gtest.h>
+#include <functional>
+#include <thread>
 #include "como/core/Thread.h"
 #include "como.io.CPipedInputStream.h"
 #include "como.io.CPipedOutputStream.h"
@@ -742,3 +745,122 @@ int main(int argc, char** argv)
     return RUN_ALL_TESTS();
 }
 
+
+namespace {
+
+/**
+ * Runs the two sides of a pipe, each on a thread of its own, and says whether
+ * both were done within the time given.
+ *
+ * What is looked for is a deadlock: one side holding what the other one wants
+ * and the other way round. A deadlock cannot be seen any other way - the two
+ * threads simply never come back - so the two of them stand in a thread that is
+ * let go of, and the case waits on a promise instead of joining them: a case
+ * that hangs would hang the whole binary.
+ */
+Boolean BothSidesFinish(
+    /* [in] */ std::function<void()> reading,
+    /* [in] */ std::function<void()> writing,
+    /* [in] */ Integer seconds)
+{
+    auto done = std::make_shared<std::promise<void>>();
+    auto signal = done->get_future();
+    std::thread([reading, writing, done] {
+        std::thread here(reading);
+        std::thread there(writing);
+        here.join();
+        there.join();
+        done->set_value();
+    }).detach();
+    return (std::future_status::ready == signal.wait_for(std::chrono::seconds(seconds)));
+}
+
+}  // namespace
+
+/**
+ * The writing side is slow and the reading side stands waiting for bytes: what
+ * the reader waits on and what the writer holds are the same two things the
+ * other way round in the next case, and a handover that holds one while asking
+ * for the other is a deadlock (the sanitizer's lock-order graph says so: the
+ * pipe's mutex and the one inside its condition variable are taken in both
+ * orders).
+ *
+ * Both sides must come back. What is measured is only that they do - the
+ * interleaving that would deadlock is not something a case can be made to
+ * happen on purpose, so this is a guard and not a proof.
+ */
+TEST(PipedTest, NeitherSideWaitsForTheOtherForeverWhenBytesComeSlowly)
+{
+    AutoPtr<IInputStream> in;
+    AutoPtr<IOutputStream> out;
+    ASSERT_NO_FATAL_FAILURE(TieBytes(0, in, out));
+
+    const Integer COUNT = 200;
+    Boolean finished = BothSidesFinish(
+        [&]() {                       // the reading side
+            Array<Byte> room(8);
+            Integer got = 0;
+            Integer taken = 0;
+            while (taken < COUNT) {
+                if (FAILED(in->Read(room, 0, 8, got)) || (got <= 0)) {
+                    break;
+                }
+                taken += got;
+            }
+        },
+        [&]() {                       // the writing side, one byte at a time
+            for (Integer i = 0;  i < COUNT;  i++) {
+                if (FAILED(out->Write((Byte)(i & 0x7F)))) {
+                    break;
+                }
+                if (0 == (i % 7)) {
+                    std::this_thread::sleep_for(std::chrono::microseconds(200));
+                }
+            }
+            AutoPtr<ICloseable> end = ICloseable::Probe(out.Get());
+            if (end != nullptr) {
+                end->Close();
+            }
+        }, 30);
+
+    EXPECT_TRUE(finished) << "the two sides waited for each other and did not come back";
+}
+
+/**
+ * The other way round: the writing side is fast and has to wait for room, the
+ * reading side takes its time. Same guard, opposite direction.
+ */
+TEST(PipedTest, NeitherSideWaitsForTheOtherForeverWhenRoomComesSlowly)
+{
+    AutoPtr<IInputStream> in;
+    AutoPtr<IOutputStream> out;
+    ASSERT_NO_FATAL_FAILURE(TieBytes(8, in, out));
+
+    const Integer COUNT = 400;
+    Boolean finished = BothSidesFinish(
+        [&]() {                       // the reading side, taking its time
+            Array<Byte> room(4);
+            Integer got = 0;
+            Integer taken = 0;
+            while (taken < COUNT) {
+                if (FAILED(in->Read(room, 0, 4, got)) || (got <= 0)) {
+                    break;
+                }
+                taken += got;
+                std::this_thread::sleep_for(std::chrono::microseconds(150));
+            }
+        },
+        [&]() {                       // the writing side, never waiting by itself
+            for (Integer i = 0;  i < COUNT;  i++) {
+                if (FAILED(out->Write((Byte)(i & 0x7F)))) {
+                    break;
+                }
+            }
+            AutoPtr<ICloseable> end = ICloseable::Probe(out.Get());
+            if (end != nullptr) {
+                end->Close();
+            }
+        }, 30);
+
+    EXPECT_TRUE(finished) << "the two sides waited for each other and did not come back";
+}

@@ -1167,3 +1167,42 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     不是这一条要修的东西。
 ```
 
+
+### B329（待确认）：管道流的「通知」在锁内，「等待」在内部锁里回锁 —— ABBA　`Needs confirmation`
+
+```text
+位置：libcore/src/como/io/PipedInputStream.cpp（mWakers 的每次 notify_all 都在
+      mMutex 里）、libcore/inc/como/io/PipedInputStream.h:207
+      （mWakers 是 std::condition_variable_any）
+
+TSan 的锁序图（testPiped，3 条）：
+    Cycle in lock order graph: M1257 (管道的 mMutex) => M1265 (条件变量内部的锁) => M1257
+    M1265 acquired here while holding M1257:
+      #4 std::_V2::condition_variable_any::notify_all()  condition_variable:299
+      #5 como::io::PipedInputStream::Read(int&)          PipedInputStream.cpp:150
+
+为什么这是真的（不是记账）：
+    libstdc++ 的 condition_variable_any::wait(lock) 是「先锁内部锁、再放用户的锁」，
+    醒来时**在仍持有内部锁的情况下把用户的锁重新拿回来**（_Unlock 的析构），
+    也就是 内部锁 -> 用户锁；而 notify_all 在用户锁里调用，是 用户锁 -> 内部锁。
+    两条路都在代码里，方向相反 —— 经典的 ABBA。
+
+为什么现在没炸：
+    读写两侧「等 1 秒就重试」，把长时间的对峙变成了一次又一次的短窗口；
+    撞上需要「读侧刚醒、正要回锁」与「写侧正好在通知」重合，窗口是微秒级。
+
+判据（已加，都是「护栏」不是「证明」）：
+    testPiped 新增两条，各自两个方向、30 秒看门狗（死锁时用例失败而不是把二进制挂住）：
+      NeitherSideWaitsForTheOtherForeverWhenBytesComeSlowly   （写慢、读等）
+      NeitherSideWaitsForTheOtherForeverWhenRoomComesSlowly   （写快等空间、读慢）
+    两条现在都过（7–21 ms）；它们守的是「将来不会挂」，不是「已经证明不会挂」。
+
+修法（要改就得动结构，风险中）：
+    1. 最小改法：每次 notify_all 都挪到锁外（先把「要不要通知」记下来，解锁后再通知）；
+       涉及 Read:150、KickWaiters:320、ReceivedLast:326、CheckStateForReceive:366 等；
+    2. 更彻底：把 recursive_mutex + condition_variable_any 换成
+       std::mutex + std::condition_variable（后者没有内部锁，不存在这个循环），
+       但要连带改「重入」的假设（现在用 recursive_mutex 正是因为同一线程会重复加锁）。
+    没改：要动就得先确认「哪一处重入是设计需要的」。
+```
+

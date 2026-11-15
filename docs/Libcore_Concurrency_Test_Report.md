@@ -271,3 +271,22 @@ TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/tsan-<name> setarch x86_64 -R ./test/
 `--gtest_filter=<Suite>.<Name>` 跑一遍并把每个 `log_path` 分开。`testHashMap` 就是这样
 测完的：24 个用例、24 次运行、全部 rc=0、0 条报告 —— 它原来那「2 条」是被杀之前的部分
 输出，不是它的账。
+
+### 7.5 顺带发现的假失败（记档，免得以后重查）
+
+跑全套时 `bug_hunting/zeromq/testBugHuntZeroMQ` 的
+`ASocketThatAskedAndWasNeverAnsweredGivesEverythingBack` 失败过一次：
+
+```text
+open before 30 (eventfd 5), after 35 (eventfd 7)
+Expected: (afterEventfds) <= (beforeEventfds + 1), actual: 7 vs 6
+eight sockets have been closed and their mailboxes are still here
+```
+
+同一二进制单独跑 3/3 通过，紧接的第二遍全套 0 失败 —— 是**假失败**：那条用例数
+`/proc/self/fd` 里的 eventfd，而关闭 socket 后的邮箱清理是另一条线程在做，数的时候
+还没收干净。
+
+要修得让判据等一个确定的点（例如把「邮箱已经没了」做成可查询的状态），而不是靠
+「数一遍 fd」；本轮只记档，不改那条用例 —— 它守的是「关掉的东西要还回来」，改弱了
+就失去意义。
