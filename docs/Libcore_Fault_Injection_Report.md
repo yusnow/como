@@ -140,9 +140,24 @@ Thread 1 received signal SIGFPE, Arithmetic exception
 ```
 
 也就是「进程起来时的一次分配失败 → 类加载器拿 0 当除数 → SIGFPE」。这一段在
-`como/runtime`（不是 libcore），且只在 OOM 下出现；`CoAcquireClassFactory` 本身没有除法，
-除零在它内联进去的 `LoadComponent` 里（大概率是哈希表 `% 桶数`，桶数因分配失败为 0）。
-**记档不修**：要修先要把「类加载表在分配失败时的空表」定义清楚。
+`como/runtime`（不是 libcore），且只在 OOM 下出现。
+
+定位到的指令与符号（release 的 `comort.so` 已 strip，只有最近符号）：
+
+```text
+=> 0x7ffff7e6e7fa:  div  %rsi          <- 除数是 rsi，为 0 时触发 SIGFPE
+   0x7ffff7e6e7fd:  mov  0x80(%rbp),%rax
+addr2line -> CoSetRuntimeID  （相邻符号，非精确函数名；无行号）
+```
+
+`como/runtime` 自己的源码里没有「对容量/计数取模或作除数」的写法（全目录扫过），
+所以这条 `div` 要么在同一 runtime 的某个 inline 头里，要么是 `CoSetRuntimeID` 之后那个
+函数体里的常量除法被优化成了变量。**记档不修**，两件事没定之前改不了：
+
+1. 类加载表在「分配失败、表还没建起来」时应该是什么（空表 / 表长为 0 时早退 / 别的）；
+2. 这条 `div` 究竟在哪个函数里 —— 要一个带调试信息的 `comort.so`（本机只有 strip 过的）。
+
+它比 abort 更糟的地方在于**一句日志都没有**：abort 至少留下 `terminate called ...`。
 
 ### 5.5 结论
 
