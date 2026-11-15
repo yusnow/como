@@ -208,6 +208,19 @@ export ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0
 这四份在每个二进制里都有，数量固定、不随调用次数增长 —— 与 B323 的区别正在这里：
 B323 是**一个 matcher 一条**，随调用增长。
 
+
+### 6.4 LSan 顺带查出的「测试自己没删」
+
+`testChoiceFormat` 的 `WhatEveryPatternIsReadAsAndWrittenBackAs` 对每个行都调用
+`GetLimits(&limits)` / `GetFormats(&texts)`（两者在 CDL 里都是 `[out, callee]`，
+调用方拥有），却没有 `delete` —— 26 行的表各漏一个数组（LSan 报 624 字节 / 26 个对象）。
+这是**测试自己的泄漏**，不是 libcore 的缺陷；已按同一文件里其它用例的写法补上
+`delete`，改后该二进制的直接泄漏从 9 条降到 7 条（剩下都是 §6.2 那四份常驻的）。
+
+顺带把「声明了 `Array<T>* p` 交给 `&p` 却没有 `delete`」的 11 处全查了一遍：
+其余 10 处都是**失败路径**（`GetLimits` 之类在拒答时不写出参，调用方本来就拿不到东西）
+或指向栈上数组的指针，不是泄漏。
+
 ### 6.3 一个操作上的坑（记下来）
 
 改完 `libcore` 的源码后，aubsan 树里的测试是通过 `LIB_PATH=$BIN_PATH` 找 `libcore.so` 的，

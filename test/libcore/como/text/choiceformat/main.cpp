@@ -500,15 +500,27 @@ TEST(ChoiceFormatTest, WhatEveryPatternIsReadAsAndWrittenBackAs)
         EXPECT_EQ(NOERROR, format->ToPattern(written)) << c.pattern;
         EXPECT_STREQ(c.written, written.string()) << c.pattern;
 
+        /**
+         * What is asked for comes back as an array the caller owns (the CDL
+         * says [out, callee]): not letting go of it leaves one array behind for
+         * every row of the table, which is what a leak check of this binary
+         * found.
+         */
         Array<Double>* limits = nullptr;
         EXPECT_EQ(NOERROR, format->GetLimits(&limits)) << c.pattern;
         EXPECT_TRUE(limits != nullptr) << c.pattern;
-        EXPECT_STREQ(c.limits, LimitsOf(*limits).string()) << c.pattern;
+        if (nullptr != limits) {
+            EXPECT_STREQ(c.limits, LimitsOf(*limits).string()) << c.pattern;
+            delete limits;
+        }
 
         Array<String>* texts = nullptr;
         EXPECT_EQ(NOERROR, format->GetFormats(&texts)) << c.pattern;
         EXPECT_TRUE(texts != nullptr) << c.pattern;
-        EXPECT_STREQ(c.texts, TextsOf(*texts).string()) << c.pattern;
+        if (nullptr != texts) {
+            EXPECT_STREQ(c.texts, TextsOf(*texts).string()) << c.pattern;
+            delete texts;
+        }
     }
 }
 
