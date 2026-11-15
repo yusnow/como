@@ -543,6 +543,17 @@ struct Outcome
     int         code = 0;
 };
 
+/**
+ * What a call left behind, as the exit code of its child. Zero is "answered and
+ * the object is as it was"; the numbers below are the three ways an object can
+ * be broken without anything crashing.
+ */
+enum {
+    ExitLostObjectFace = 10,
+    ExitHashChanged = 11,
+    ExitNotEqualToItself = 12,
+};
+
 Outcome InChildOfItsOwn(
     /* [in] */ IMetaMethod* method,
     /* [in] */ IInterface* object,
@@ -566,6 +577,30 @@ Outcome InChildOfItsOwn(
                 }
             }
             (void)method->Invoke(object, args);
+
+            /**
+             * What every object owes is asked again after the call. A method
+             * that leaves the object unable to say what it is, or saying a
+             * different hash each time, or no longer equal to itself, has
+             * broken it in a way that does not crash and would otherwise go
+             * unseen: the call answered, the process lived, and the damage
+             * stays in the object. The answer travels out as the exit code so
+             * the parent can name it.
+             */
+            AutoPtr<IObject> asObject = IObject::Probe(object);
+            if (nullptr == asObject) {
+                _exit(ExitLostObjectFace);
+            }
+            Long first = 0;
+            Long second = -1;
+            if (FAILED(asObject->GetHashCode(first)) ||
+                    FAILED(asObject->GetHashCode(second)) || (first != second)) {
+                _exit(ExitHashChanged);
+            }
+            Boolean same = false;
+            if (FAILED(asObject->Equals(object, same)) || (! same)) {
+                _exit(ExitNotEqualToItself);
+            }
         }
         _exit(0);
     }
@@ -589,6 +624,18 @@ Outcome InChildOfItsOwn(
 const char* NameOf(
     /* [in] */ const Outcome& oc)
 {
+    if (Outcome::Left == oc.sort) {
+        switch (oc.code) {
+            case ExitLostObjectFace:
+                return "the object lost its object face";
+            case ExitHashChanged:
+                return "the object's hash changed while it was asked";
+            case ExitNotEqualToItself:
+                return "the object is no longer equal to itself";
+            default:
+                break;
+        }
+    }
     switch (oc.sort) {
         case Outcome::Answered: return "answered";
         case Outcome::Died:     return strsignal(oc.signal);
