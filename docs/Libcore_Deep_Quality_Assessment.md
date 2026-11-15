@@ -804,7 +804,31 @@ NULL，6 个二进制 × 5 个失败点：早失败 → **SIGFPE**（类加载�
 - OOM 下没有任何一条路能干净地答一个错误码 —— 要让 OOM 可测，先定方向
   （`new (std::nothrow)` / 边界 `catch (bad_alloc)` / 接受 abort 并删掉死判）。
 
-### 13.15 还没做的（按 §8 的顺序）
+### 13.15 差分与故障注入继续（B326–B328）
+
+| 编号 | 一句话 | 判据 | 状态 |
+|---|---|---|---|
+| **B328** | 运行时 `HashMap` 构造时桶数组分配失败把 `mBucketSize` 置 0，`Get/ContainsKey/Remove/Put` 四处仍算 `hash % mBucketSize` → **除零（SIGFPE）**；实际触发点是 `CBootClassLoader::LoadComponent` 开头那句 `mComponents.Get` | 注入对照：改前 `FAIL_AT=10` 五个二进制全 SIGFPE；改后全过（35/108/59/51/8 例） | 已修 |
+| **B327** | `Thread::Start` 把 `NativeCreate` 的答案丢掉，线程创建失败仍答 NOERROR，随后用到它的地方**段错误** | `testThreadCli` 新例：把 `RLIMIT_NPROC` 压到当前线程数，断言答 `E_OUT_OF_MEMORY_ERROR`；改前 SIGSEGV | 已修 |
+| **B326** | `IStdString` 的 `substring` 钳位/交换、`replaceAll('')` 逐字插入、`padStart/padEnd('')` 原样返回三处与 CDL 声明的 JS 语义不符 | 29 问与 node 相同（已入用例）；三处不符未写进用例 | **待确认** |
+
+同一批另有两项取证：`IStdString` 与 node 的 29 问全同；OOM 方向定为「接受 abort」
+（`-fno-exceptions` 下 `catch` 不可行、1031 个 `new` 只有 271 个判空、`SharedBuffer`/`Array`
+已把可恢复的那条路做对），见故障注入报告 §5.6。
+
+### 13.16 数字汇总（截至 B328）
+
+| 项 | 值 |
+|---|---|
+| release 全套 | 264 二进制 / 262 passed / 0 failed / 2 skipped / **4175 例** |
+| aubsan 全套 | 见 §13.17（B328 之后重跑） |
+| 第二阶段新发现缺陷 | B313–B328 共 14 条（其中 B326 待确认、B321 试过并回退） |
+| 差分批次 | 5 批（Charset 196 行、FileChannel 15 问、Scanner 23 问、SocketChannel 20 问、IStdString 29 问） |
+| 变异批次 | 4 批 40 组（红 33、等价 7） |
+| LSan 清扫 | 20 个二进制，唯一真泄漏 B323 |
+| 故障注入 | 分配失败 6 个二进制 × 5 点；两条系统结论 + B328 |
+
+### 13.17 还没做的（按 §8 的顺序）
 
 差分补齐（优先级 1 的剩余部分：50 个没有 Java 对照的目录）、故障注入（优先级 6：分配失败、
 fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
