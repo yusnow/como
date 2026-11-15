@@ -790,7 +790,21 @@ B322 的性质与 B317 一样：能证明「这条路上被调方确实不写出
 - **P2 第三批**：CharsetDecoder 8 组，5 红 → 补七行「空输入 / 截断序列」真值后 6 红；
 - 三批变异合计 31 组：红 25、等价 5、剩 1 个已定位缺口。
 
-### 13.14 还没做的（按 §8 的顺序）
+### 13.14 故障注入（优先级 6，第一批）—— 分配失败
+
+产物：`docs/Libcore_Fault_Injection_Report.md` §5。`LD_PRELOAD` 的失败器在第 N 次分配返回
+NULL，6 个二进制 × 5 个失败点：早失败 → **SIGFPE**（类加载器把 0 当除数，栈在 `comort.so`
+的 `LoadComponent` → `CoAcquireClassFactory`），中失败 → **abort**（`std::bad_alloc` 没人接），
+晚失败 → 用例红。
+
+两个可量化的结论：
+
+- 树里 **191 处**「`new` 之后判空返回 `E_OUT_OF_MEMORY_ERROR`」是**死代码**（`new` 抛出而不
+  返回空），`libcore/src` 里 `E_OUT_OF_MEMORY_ERROR` 出现 **498 次**；
+- OOM 下没有任何一条路能干净地答一个错误码 —— 要让 OOM 可测，先定方向
+  （`new (std::nothrow)` / 边界 `catch (bad_alloc)` / 接受 abort 并删掉死判）。
+
+### 13.15 还没做的（按 §8 的顺序）
 
 差分补齐（优先级 1 的剩余部分：50 个没有 Java 对照的目录）、故障注入（优先级 6：分配失败、
 fd 耗尽、磁盘满、RPC 对端死亡）、缺陷模式知识库（优先级 9）、反射驱动原型（优先级 10）。
