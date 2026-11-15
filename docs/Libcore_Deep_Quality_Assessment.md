@@ -821,7 +821,7 @@ NULL，6 个二进制 × 5 个失败点：早失败 → **SIGFPE**（类加载�
 | 项 | 值 |
 |---|---|
 | release 全套 | 264 二进制 / 262 passed / 0 failed / 2 skipped / **4175 例** |
-| aubsan 全套 | 见 §13.17（B328 之后重跑） |
+| aubsan 全套（B327/B328 之后重跑） | 262 二进制 / 260 passed / 0 failed / 2 skipped / **4178 例 / sanitizer 报告 0 条** |
 | 第二阶段新发现缺陷 | B313–B328 共 14 条（其中 B326 待确认、B321 试过并回退） |
 | 差分批次 | 5 批（Charset 196 行、FileChannel 15 问、Scanner 23 问、SocketChannel 20 问、IStdString 29 问） |
 | 变异批次 | 4 批 40 组（红 33、等价 7） |
