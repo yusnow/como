@@ -857,14 +857,16 @@ AutoPtr<IIterator> LinkedBlockingDeque::WalkOver(
     // A walk over what was in the deque when it was asked for: what goes in or
     // comes out afterwards is none of its business, which is what
     // java.util.concurrent calls a weakly consistent iterator.
-    return new Itr(snapshot);
+    return new Itr(snapshot, (IInterface*)(ICollection*)this);
 }
 
 COMO_INTERFACE_IMPL_LIGHT_1(LinkedBlockingDeque::Itr, LightRefBase, IIterator);
 
 LinkedBlockingDeque::Itr::Itr(
-    /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot)
+    /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot,
+    /* [in] */ IInterface* deque)
     : mCursor(0)
+    , mDeque(deque)
 {
     for (AutoPtr<IInterface>& e : snapshot) {
         mSnapshot.push_back(e);
@@ -884,15 +886,31 @@ ECode LinkedBlockingDeque::Itr::Next(
     if (mCursor >= mSnapshot.size()) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
+    mLastRet = (Integer)mCursor;
     object = mSnapshot[mCursor++];
     return NOERROR;
 }
 
 ECode LinkedBlockingDeque::Itr::Remove()
 {
-    // The walk is over what was in the deque, not over the deque, so there is
-    // nothing here that taking something out of it could mean.
-    return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    /**
+     * What the walk handed out last is taken out of the deque itself: java's
+     * walk over one of these is weakly consistent, but taking something out by
+     * way of it is taking something out, and asking before anything was handed
+     * out is java's IllegalStateException (B325).
+     */
+    if (mLastRet < 0) {
+        return como::core::E_ILLEGAL_STATE_EXCEPTION;
+    }
+    AutoPtr<IInterface> gone = mSnapshot[mLastRet];
+    mLastRet = -1;
+
+    ICollection* held = ICollection::Probe(mDeque.Get());
+    if (nullptr == held) {
+        return NOERROR;
+    }
+    Boolean removed = false;
+    return held->Remove(gone, &removed);
 }
 
 }

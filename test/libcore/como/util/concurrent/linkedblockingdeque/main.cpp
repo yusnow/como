@@ -842,12 +842,21 @@ TEST(LinkedBlockingDequeTest, WhatAWalkOverItSees)
 
     e = nullptr;
     EXPECT_EQ(E_NO_SUCH_ELEMENT_EXCEPTION, it->Next(e));
-    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove());
 
-    // The deque itself still holds both.
+    /**
+     * Taking something out by way of the walk takes it out of the deque: java's
+     * walk over one of these is weakly consistent, but remove() is not one of
+     * the things it refuses. What the walk handed out last is what goes (B325).
+     */
+    EXPECT_EQ(NOERROR, it->Remove());
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove())
+            << "nothing was handed out since the one that went";
+
+    // The one that was taken out is gone, and the one that went in afterwards
+    // is still there.
     Integer size = -1;
     EXPECT_EQ(NOERROR, asCollection->GetSize(size));
-    EXPECT_EQ(2, size);
+    EXPECT_EQ(1, size);
 }
 
 
@@ -1719,4 +1728,48 @@ ECode Main(Array<String>& args)
     testing::InitGoogleTest(args);
     ECode ec = RUN_ALL_TESTS() == 0 ? NOERROR : E_FAILED_EXCEPTION;
     return ec;
+}
+
+//---- what java answers about taking something out by way of the walk ------
+//
+// java.util.concurrent.LinkedBlockingDeque: a walk over [1, 2, 3] that hands out
+// 1 and then removes takes 1 out (the deque becomes [2, 3]); asking remove()
+// before anything was handed out is IllegalStateException.
+TEST(LinkedBlockingDequeTest, WhatJavaAnswersAboutTakingSomethingOutByTheWalk)
+{
+    AutoPtr<IBlockingDeque> deque = NewDeque();
+    AutoPtr<IDeque> asDeque = IDeque::Probe(deque);
+    AutoPtr<ICollection> asCollection = ICollection::Probe(deque);
+    ASSERT_TRUE(asDeque != nullptr);
+    ASSERT_TRUE(asCollection != nullptr);
+
+    for (Integer i = 1;  i <= 3;  i++) {
+        EXPECT_EQ(NOERROR, asDeque->AddLast(NewIntegerObject(i)));
+    }
+
+    AutoPtr<IIterator> it;
+    ASSERT_EQ(NOERROR, asCollection->GetIterator(it));
+    ASSERT_TRUE(it != nullptr);
+
+    // Nothing has been handed out yet: java answers IllegalStateException.
+    EXPECT_EQ(como::core::E_ILLEGAL_STATE_EXCEPTION, it->Remove())
+            << "remove before next";
+
+    AutoPtr<IInterface> e;
+    ASSERT_EQ(NOERROR, it->Next(e));
+    EXPECT_EQ(1, ValueOf(e));
+    EXPECT_EQ(NOERROR, it->Remove());
+
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, asCollection->GetSize(size));
+    EXPECT_EQ(2, size);
+    // What is left are the two that were not taken out.
+    for (Integer want = 2;  want <= 3;  want++) {
+        IInterface* raw = nullptr;
+        ASSERT_EQ(NOERROR, asDeque->RemoveFirst(&raw));
+        ASSERT_TRUE(raw != nullptr);
+        AutoPtr<IInterface> taken = raw;
+        raw->Release();
+        EXPECT_EQ(want, ValueOf(taken));
+    }
 }

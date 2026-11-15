@@ -309,7 +309,8 @@ private:
     {
     public:
         Itr(
-            /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot);
+            /* [in] */ std::vector<AutoPtr<IInterface>>& snapshot,
+            /* [in] */ IInterface* deque);
 
         COMO_INTERFACE_DECL();
 
@@ -324,6 +325,12 @@ private:
     private:
         std::vector<AutoPtr<IInterface>> mSnapshot;
         size_t mCursor;
+
+        /** The deque this walk was asked of: taking something out goes there. */
+        AutoPtr<IInterface> mDeque;
+
+        /** The place in the snapshot the walk handed out last, or -1. */
+        Integer mLastRet = -1;
     };
 
 private:

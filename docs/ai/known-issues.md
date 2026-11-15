@@ -1032,3 +1032,32 @@ gcc 下的真实后果（最小复现，/tmp/vp.cpp：同样形状的非平凡�
     修好后 43/43。
 ```
 
+
+### B325（已修）：LinkedBlockingDeque 的走法被问「把它拿出来」时答不支持，java 是真拿出来　`Fixed`
+
+```text
+位置：libcore/src/como/util/concurrent/LinkedBlockingDeque.cpp 的 Itr::Remove
+
+现象（与 JDK 17 对照）：
+    java:  走法交出 1 之后 remove()  -> 成功，双端队列变成 [2, 3]
+           还没交出任何东西就 remove() -> IllegalStateException
+    本树:  两者都答 E_UNSUPPORTED_OPERATION_EXCEPTION
+
+根因：
+    这一族的走法是「问它的时候那一份快照」，写的人按「走的是快照、不是队列，所以
+    没有『拿出来』可做」下的判断。java 的契约正相反：走法是 weakly consistent（不
+    会因为别人改动而拒绝），但 remove() 从队列里拿走刚才交出的那一个。这与
+    ArrayBlockingQueue 那一处（第五十批）是同一个判断，只是这个类没有跟上。
+
+修法：
+    Itr 记住自己被问的那个队列（mDeque）与上一回交出的位置（mLastRet）；Next 记位置，
+    Remove 先看 mLastRet（-1 答 E_ILLEGAL_STATE_EXCEPTION），再把那一个从队列里
+    Remove 掉。
+
+判据：
+    testLinkedBlockingDeque 16 → 17 例：新增 WhatJavaAnswersAboutTakingSomethingOutByTheWalk
+    （[1,2,3] 交出 1、remove 后剩 2 个且剩下的是 2 与 3；交出任何东西之前 remove 答 ISE）。
+    既有 WhatAWalkOverItSees 锁的正是旧的「答不支持」，已改成新语义并披露。
+    改前对照：把 Remove 换回一句 return E_UNSUPPORTED_OPERATION_EXCEPTION，两条用例都红。
+```
+
