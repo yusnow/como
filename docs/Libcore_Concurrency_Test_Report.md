@@ -80,6 +80,76 @@ B59 是 ConcurrentHashMap 的概率性 UAF（账本在 `docs/ai/known-issues.md`
 3. **死锁**：判据只有「超时跑不完」。没有 wait-for 图或锁序检查。
 4. **线程创建/销毁的极端频率**：`test/stress` 有（30 万条/轮量级），但它不进日常套件。
 
+
+## 6. TSan 基线（第一批，16 个二进制）
+
+`como_linux_x64_tsan` 树补编了 16 个并发测试，逐个在 `setarch x86_64 -R` 下跑
+（`TSAN_OPTIONS=halt_on_error=0:log_path=...`）。**所有用例本身都通过**，退出码 66
+只表示 TSan 记了竞争。
+
+| 二进制 | 竞争报告数 | 用例 |
+|---|---:|---:|
+| testConcurrentHashMap | 892 | 55 |
+| testSynchronousQueue | 246 | 17 |
+| testConcurrentLinkedQueue | 118 | 37 |
+| testLinkedTransferQueue | 91 | 18 |
+| testExchanger | 55 | 11 |
+| testPriorityBlockingQueue | 44 | 17 |
+| testReentrantLock | 27 | 21 |
+| testArrayBlockingQueue | 24 | 12 |
+| testDelayQueue | 23 | 20 |
+| testStampedLock | 22 | 16 |
+| testLinkedBlockingDeque | 19 | 16 |
+| testPhaser | 18 | 17 |
+| testSemaphore | 17 | 18 |
+| testCyclicBarrier | 16 | 9 |
+| testCountDownLatch | 8 | 11 |
+| testConcurrentSkipListMap | **0** | 3 |
+
+合计 **1620 条**（另有一次全量的 1959 条，含重复计数的日志）。
+
+### 6.1 报告压在哪些位置（全部 16 个二进制聚合）
+
+| 次数 | 位置 | 性质 |
+|---:|---|---|
+| 264 | `libcore/src/como/core/NativeThread.cpp:170` | 线程入口读线程自己的字段 |
+| 236 | `como/runtime/util/comoref.cpp:920` | 引用计数归零时 `delete mRefs` |
+| 203 | `ConcurrentHashMap.h:60`（`Node : SyncObject` 那一行） | Node 的基类状态 |
+| 185 + 88 + 74 | `SyncObject.cpp:30/32/33` | 监视器对象的构造/析构 |
+| 97 | `ConcurrentHashMap.cpp:672` | 回收时 `REFCOUNT_RELEASE` |
+| 69 / 57 / 41 | `NativeThread.cpp:1276/1253/909` | 线程表与世代号 |
+| 46 + 34 | `NativeMutex.cpp:122/119` | 互斥量内部 |
+| 36 + 18 | `SynchronousQueue.cpp:287/63` | 等待队列 `mWaiting` |
+
+### 6.2 唯一看清了形状的一处（与 B288 同族）
+
+`testConcurrentHashMap.PutsFromManyThreadsAtOnce` 里有这样一对访问：
+
+```text
+读：Array<Node*>::operator=  ← ConcurrentHashMap::ReadTheNextTable()   (:1337)
+写：Array<Node*>::operator=  ← PutTableIn()                            (:1206)
+                                 ↑ ConcurrentHashMap::PutTheNextTableIn (:1346)
+                                 ↑ Transfer                             (:2388)
+```
+
+`Array` 是 `mData + mSize` 两条腿，`mNextTable` 在扩容线程与帮忙扩容的线程之间
+用一次**普通结构赋值**交接：读者可能拿到「旧指针 + 新长度」或「新指针 + 旧长度」。
+这与 B288（Array 句柄不可跨线程读写）是同一件事，只是这里具体到扩容交接。
+**这一处没有任何用例能判**（x86 上两条腿各 8 字节、结构赋值多是两次 mov），
+所以记在报告里，不当作已修。
+
+### 6.3 结论与门禁怎么建
+
+- TSan 现在**能用**：16 个二进制都能跑完、用例全过，`testConcurrentSkipListMap` 零报告
+  说明抑制表之外也有干净的实现；
+- 但 1620 条报告里**绝大多数是运行时层的引用计数、线程表与监视器**（合计约 900 条），
+  它们是既有设计（同一把监视器下的非原子字段）与 TSan 的可见性之间的差，
+  不是这一轮能清的；
+- 因此门禁只能是「**每个二进制的报告数不超过基线**」，而不是「零报告」。
+  基线就是上面那张表；下一批修掉一处就把那个数调低一格。
+- 值得优先看的三个容器侧位置：`CHM.cpp:672`（回收时释放引用）、
+  `SynchronousQueue.cpp:63/287`（等待队列的遍历与增删）、`CHM` 的扩容交接（§6.2）。
+
 ## 5. 建议的下一步
 
 1. 给 TSan 树补编 `util/concurrent` + `rpc` 约 30 个二进制，先跑一次把「新增竞争」计数出来；
