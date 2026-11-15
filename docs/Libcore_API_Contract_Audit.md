@@ -126,13 +126,22 @@ State: **Current**（第一批静态审计完成；动态契约用例见 §6 的
 把「函数体只有一句 `return E_UNSUPPORTED_OPERATION_EXCEPTION;`」的方法全扫出来
 （82 处），按 java 的答案分四类：
 
+按类名精确统计共 **81 处**（修复 B325 之后）：
+
 | 类 | 处数 | 例子 | 与 java |
 |---|---:|---|---|
-| 不可变 / 只读视图 | ~54 | `Collections::Unmodifiable*`、`EmptyListIterator::Add`、`ImmutableGregorianDate::Set*`、`IdentityHashMap::AnEntrySet::Add` | java 同样答 `UnsupportedOperationException` |
-| java 也答不支持 | ~17 | `CopyOnWriteArrayList::Itr::Remove`、`ConcurrentHashMap::ValuesView::Add`、`StampedLock` 两视图的 `NewCondition`、`CharsetDecoder::IsCharsetDetected`（非自动检测的编码器）、`Thread::Stop/Suspend/Resume/Destroy` | 同 |
-| 基类占位、子类实现 | 3 | `Calendar::GetWeekYear/GetWeeksInWeekYear/SetWeekDate`（`GregorianCalendar` 有实现） | 基类答 UOE，子类照 java |
-| 真缺口 | 4 | `NumberFormat::GetCurrency/SetCurrency/GetRoundingMode/SetRoundingMode` | java 有答案（`Currency`、默认 `HALF_EVEN`）；本树没有货币数据 |
-| **真缺陷** | **1** | `LinkedBlockingDeque::Itr::Remove`（B325） | java 真把它拿出来 |
+| 不可变 / 只读视图 | 29 | `ImmutableGregorianDate` 的 `Set*`/`Add*`（日历的只读投影） | java 同样答 `UnsupportedOperationException` |
+| 只读集合视图 | 21 | `Collections::UnmodifiableCollection/List/Map/SortedMap/SortedSet/EntrySet/EntryIterator`、`EmptyListIterator::Add`、`EmptyMap::PutIfAbsent` | 同 |
+| 抽象基类 | 6 | `AbstractList::Set/Add/Remove`、`AbstractMap::Put`、`AbstractCollection::Add`、`SimpleImmutableEntry::SetValue` | 同 |
+| java 也答不支持 | 11 | `Thread::Stop/Suspend/Resume/Destroy`、`CopyOnWriteArrayList::Itr::Remove`、`ConcurrentHashMap::ValuesView::Add`、`IdentityHashMap::AnEntrySet::Add`、`StampedLock` 两视图的 `NewCondition`、`CharsetDecoder::IsCharsetDetected`（非自动检测的编码器）、`AttributeEntry::SetValue`、`Arrays` 的走法 | 同 |
+| 基类占位、子类实现 | 7 | `Calendar::GetWeekYear/GetWeeksInWeekYear/SetWeekDate`（`GregorianCalendar` 有实现）、`NumberFormat::GetCurrency/SetCurrency/GetRoundingMode/SetRoundingMode`（`DecimalFormat` 有实现） | 基类答 UOE，子类照 java |
+| 树内实现细节 | 2 | `ByteBuffer::SetAccessible`、`ConcurrentHashMap::Node::SetValue`（对外的是 `MapEntry::SetValue`，已实现有判据） | 不对外 |
+| **真缺陷** | **1** | `LinkedBlockingDeque::Itr::Remove`（B325，已修） | java 真把它拿出来 |
+
+`NumberFormat` 那四个原本被我记成「真缺口」，核对后是**基类占位**：`GetInstance` 返回的是
+`CDecimalFormat`，`GetCurrency/SetCurrency/GetRoundingMode/SetRoundingMode` 在
+`DecimalFormat.cpp:820/826/845/852` 都有实现，通过 `INumberFormat` 调用会分派过去。
+`Calendar` 的三个同理（`GregorianCalendar::GetWeekYear` 在 `:1431`）。
 
 `ByteBuffer::SetAccessible` 与 `ConcurrentHashMap::Node::SetValue` 是树内实现细节
 （后者不对外：公开的是 `MapEntry::SetValue`，已实现并有判据）。
