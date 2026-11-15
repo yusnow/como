@@ -200,7 +200,7 @@ B59 是 ConcurrentHashMap 的概率性 UAF（账本在 `docs/ai/known-issues.md`
 |---|---:|---|
 | testPiped | 23 | 17 data race + **3 double lock** + **3 lock-order-inversion** |
 | testCollections | 2 | 1 double lock（`Timer::Cancel`）+ 1 data race |
-| testHashMap | 2 | **测量不完整**：进程被 OOM killer 杀掉（TSan 内存放大） |
+| testHashMap | **0** | 整二进制跑被 OOM killer 杀掉（TSan 内存放大），改为**24 个用例逐个跑**，全部 rc=0、0 报告 |
 | testFileChannel / testSocketChannel / testScanner / testArrayList / testDataView / testFormatter / testStringBuilder / testClass | **0** | 用例全过 |
 
 ### 7.1 位置分解（testPiped 的 23 条）
@@ -264,5 +264,10 @@ TSan 把这个新线程的加锁记在了创建它的线程（main）头上 —�
 como_linux_x64_tsan && cd $OUT_PATH && make -j20 <targets>
 TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/tsan-<name> setarch x86_64 -R ./test/...
 ```
-`setarch -R` 必须有（否则 `unexpected memory mapping`）；`testHashMap` 这类内存吃紧的
-二进制要放宽 `ulimit -v` 或分批跑。
+`setarch -R` 必须有（否则 `unexpected memory mapping`）。
+
+内存吃紧的二进制（`testHashMap` 整跑在 15 GB 机器上也会被 OOM killer 杀掉，rc=137）
+要**按用例分批**跑：先 `--gtest_list_tests` 取名字，再逐个
+`--gtest_filter=<Suite>.<Name>` 跑一遍并把每个 `log_path` 分开。`testHashMap` 就是这样
+测完的：24 个用例、24 次运行、全部 rc=0、0 条报告 —— 它原来那「2 条」是被杀之前的部分
+输出，不是它的账。
