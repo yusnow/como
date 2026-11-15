@@ -131,3 +131,47 @@ UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII）× 28 个字节序列（空、单�
 
 每批的产出方式与这一批相同：先写探针、再生成表、先验证改前能红（如果期望能红），
 最后把真值贴进用例。
+
+## 7. 第三批：Scanner 的二十三问（全部相同）
+
+`util/scanner` 只有 7 个用例，而 `Scanner` 是词法 + 数字解析 + 行语义三合一，
+历史上出过 B267/B271 两条。补一组二十三问，真值取自 java 探针
+（`/home/xilong/hd8t/tmp/jprobe/sc/S.java` 与 `S2.java`，JDK 17）。
+
+一次连续的问与答（输入 `"1 22 foo 3.5\nbar 0x10"`）：
+
+| # | 问 | java 与 COMO |
+|---|---|---|
+| 1-4 | hasNext / next / nextInt / hasNextInt | `true` / `[1]` / `22` / `false` |
+| 5-7 | next / nextDouble / nextLine | `[foo]` / `3.5` / `[]`（空行） |
+| 8-11 | next / next / hasNext / next | `[bar]` / `[0x10]` / `false` / 拒答 |
+| 12 | 关闭之后再问 | 拒答 |
+
+各自一台 scanner 的七问：
+
+| 问 | java 与 COMO |
+|---|---|
+| `"+5"` 的 nextInt | `5` |
+| `"a\tb"` 的 next | `[a]`（制表符是分隔符） |
+| 取走一个 token 之后的 nextLine（`"x 1 2\n3"`） | `[ 1 2]` |
+| 只有空白与换行的输入 hasNext | `false` |
+| `" 5 "` 的 nextInt | `5` |
+| `"99999999999"` 的 nextInt | 拒答（超出 Integer） |
+| `"1.5f"` 的 nextDouble | 拒答（不接受后缀） |
+
+**二十三问逐字相同。** 三处拒答的名字与 java 不同，按本树的码记：
+
+| java | 本树 |
+|---|---|
+| `NoSuchElementException` | `E_NO_SUCH_ELEMENT_EXCEPTION` |
+| `IllegalStateException` | `E_ILLEGAL_STATE_EXCEPTION` |
+| `InputMismatchException` | `E_NUMBER_FORMAT_EXCEPTION` |
+
+最后一条是**模型缺口**：本树没有「输入不匹配」这个错误码，`nextInt` 对不是数的 token
+只能答「数字格式不对」。java 里这两个是不同的类（`InputMismatchException` 与
+`NumberFormatException`），调用方分别捕获；移植的调用方按 java 捕获会落空。
+不动实现（要改就得先加错误码），记档。
+
+**一处问不出来**：不换行空格（U+00A0，java 不把它当分隔符）—— 这个测试的 reader
+按字节当字符交给 scanner（文件里自己写着「这些文本都是 ASCII」），两字节的字符会
+变成两个字符，问不到。要问得先把 reader 换成按 UTF-8 解码的那一种。

@@ -414,3 +414,139 @@ TEST(ScannerTest, WhatTheEndOfTheInputAnswersToALine)
     }
 }
 
+
+//---- a fixed run of questions, answered by java first ---------------------
+//
+// The same run put to java.util.Scanner (probe in /home/xilong/hd8t/tmp/jprobe/sc/S.java,
+// JDK 17) over the same input. Two refusals are named differently here than in
+// java, and the difference is recorded rather than papered over:
+//   java NoSuchElementException      -> E_NO_SUCH_ELEMENT_EXCEPTION
+//   java IllegalStateException       -> E_ILLEGAL_STATE_EXCEPTION
+//   java InputMismatchException      -> E_NUMBER_FORMAT_EXCEPTION
+// The last one is the tree's only refusal for "this token is not the number it
+// was asked for": there is no input-mismatch code of its own.
+
+TEST(ScannerTest, WhatJavaAnswersForAFixedRunOfQuestions)
+{
+    std::vector<String> said;
+    auto say = [&said](const String& line) { said.push_back(line); };
+
+    Scanner* sc = Over("1 22 foo 3.5\nbar 0x10");
+    ASSERT_TRUE(sc != nullptr);
+    say(String::Format("hasNext=%d", sc->HasNext() ? 1 : 0));
+    String token;
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    say(String::Format("next=[%s]", token.string()));
+    Integer whole = 0;
+    ASSERT_EQ(NOERROR, sc->NextInt(whole));
+    say(String::Format("nextInt=%d", whole));
+    say(String::Format("hasNextInt=%d", sc->HasNextInt() ? 1 : 0));
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    say(String::Format("next=[%s]", token.string()));
+    Double number = 0.0;
+    ASSERT_EQ(NOERROR, sc->NextDouble(number));
+    say(String::Format("nextDouble=%g", number));
+    String line;
+    ASSERT_EQ(NOERROR, sc->NextLine(line));
+    say(String::Format("nextLine=[%s]", line.string()));
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    say(String::Format("next=[%s]", token.string()));
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    say(String::Format("next=[%s]", token.string()));
+    say(String::Format("hasNext=%d", sc->HasNext() ? 1 : 0));
+    say(String::Format("next=!%s",
+            SUCCEEDED(sc->Next(token)) ? "answered" : "E_NO_SUCH_ELEMENT_EXCEPTION"));
+    delete sc;
+
+    // A scanner that was closed answers IllegalStateException for everything.
+    sc = Over("a b");
+    sc->Close();
+    say(String::Format("closed=!%s",
+            (como::core::E_ILLEGAL_STATE_EXCEPTION == sc->Next(token)) ?
+            "E_ILLEGAL_STATE_EXCEPTION" : "something else"));
+    delete sc;
+
+    // A token that is not the number it was asked for: java answers
+    // InputMismatch, this tree answers E_NUMBER_FORMAT_EXCEPTION, and the token
+    // stands where it was.
+    sc = Over("abc");
+    say(String::Format("badInt=!%s",
+            (como::core::E_NUMBER_FORMAT_EXCEPTION == sc->NextInt(whole)) ?
+            "E_NUMBER_FORMAT_EXCEPTION" : "something else"));
+    say(String::Format("afterBadHas=%d", sc->HasNext() ? 1 : 0));
+    delete sc;
+
+    // Blank input: nothing to take, and java still says nothing was there.
+    sc = Over("  ");
+    say(String::Format("emptyHas=%d", sc->HasNext() ? 1 : 0));
+    delete sc;
+
+    // A number written with an exponent.
+    sc = Over("1e5");
+    ASSERT_EQ(NOERROR, sc->NextDouble(number));
+    say(String::Format("dbl=%g", number));
+    delete sc;
+
+    /**
+     * Seven more, each on a scanner of its own, where java's answer is easy to
+     * get wrong: a leading plus, a tab, what a line holds after a token has
+     * been taken out of it, an input of nothing but whitespace and a line
+     * ending, a number with room around it, one too big for an Integer, and one
+     * written with a float suffix.
+     *
+     * A no-break space (which java does NOT take for a delimiter) cannot be
+     * asked through this reader: it hands out the bytes of the text as chars,
+     * so a two-byte character would reach the scanner as two chars.
+     */
+    sc = Over("+5");
+    ASSERT_EQ(NOERROR, sc->NextInt(whole));
+    say(String::Format("plus=%d", whole));
+    delete sc;
+
+    sc = Over("a	b");
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    say(String::Format("tab=[%s]", token.string()));
+    delete sc;
+
+    sc = Over("x 1 2\n3");
+    ASSERT_EQ(NOERROR, sc->Next(token));
+    ASSERT_EQ(NOERROR, sc->NextLine(line));
+    say(String::Format("lineAfterToken=[%s]", line.string()));
+    delete sc;
+
+    sc = Over("  \n  ");
+    say(String::Format("blankHas=%d", sc->HasNext() ? 1 : 0));
+    delete sc;
+
+    sc = Over(" 5 ");
+    ASSERT_EQ(NOERROR, sc->NextInt(whole));
+    say(String::Format("spaceInt=%d", whole));
+    delete sc;
+
+    sc = Over("99999999999");
+    say(String::Format("bigInt=!%s",
+            (como::core::E_NUMBER_FORMAT_EXCEPTION == sc->NextInt(whole)) ?
+            "E_NUMBER_FORMAT_EXCEPTION" : "something else"));
+    delete sc;
+
+    sc = Over("1.5f");
+    say(String::Format("floatSuffix=!%s",
+            (como::core::E_NUMBER_FORMAT_EXCEPTION == sc->NextDouble(number)) ?
+            "E_NUMBER_FORMAT_EXCEPTION" : "something else"));
+    delete sc;
+
+    static const char* EXPECTED[] = {
+        "hasNext=1", "next=[1]", "nextInt=22", "hasNextInt=0", "next=[foo]",
+        "nextDouble=3.5", "nextLine=[]", "next=[bar]", "next=[0x10]",
+        "hasNext=0", "next=!E_NO_SUCH_ELEMENT_EXCEPTION",
+        "closed=!E_ILLEGAL_STATE_EXCEPTION", "badInt=!E_NUMBER_FORMAT_EXCEPTION",
+        "afterBadHas=1", "emptyHas=0", "dbl=100000",
+        "plus=5", "tab=[a]", "lineAfterToken=[ 1 2]",
+        "blankHas=0", "spaceInt=5", "bigInt=!E_NUMBER_FORMAT_EXCEPTION",
+        "floatSuffix=!E_NUMBER_FORMAT_EXCEPTION",
+    };
+    ASSERT_EQ((size_t)(sizeof(EXPECTED) / sizeof(EXPECTED[0])), said.size());
+    for (size_t i = 0; i < said.size(); i++) {
+        EXPECT_STREQ(EXPECTED[i], said[i].string()) << "question " << (i + 1);
+    }
+}
