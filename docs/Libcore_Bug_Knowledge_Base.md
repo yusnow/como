@@ -119,6 +119,31 @@ hash = hash * 31 + c                 // 64 位不回绕，java 是 32 位回绕
 
 **已知例子**：B246、B263、B273、B300、B318、B320。
 
+## 族 5.1：API 面写着有，实现整段只答「不支持」
+
+**症状**：调用方按文档用某个方法，拿到 `E_UNSUPPORTED_OPERATION_EXCEPTION`。
+
+**代码形态**
+
+```cpp
+ECode Xxx::Something(...)
+{
+    return E_UNSUPPORTED_OPERATION_EXCEPTION;   // 整段就这一句
+}
+```
+
+**检索**（本轮用的）：把 `libcore/src` 里「函数体只有这一句 return」的方法全扫出来
+（82 处），再逐个问「java 这里答什么」。
+
+**判据形态**：按 java 的答案写一条真值用例；java 也答不支持的那些用一个表列着，不要
+逐个补用例。
+
+**已知例子**：`LinkedBlockingDeque::Itr::Remove`（B325，java 真拿出来）、
+`File::ToURI`/`ToURL`、`XMLUtils::Save`/`Load`（更早两批）。
+
+**纪律**：82 处里只有 1 处是真缺陷、4 处是真缺口、其余 77 处 java 也答不支持 ——
+**不要按「有就补」的直觉改**，先问 java。
+
 ## 族 6：生成物与构建面
 
 **症状**：改了 `.cdl` 但测试拿的是旧生成物；公共头没 COPY；优化级说了不算。

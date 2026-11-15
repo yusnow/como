@@ -120,3 +120,22 @@ State: **Current**（第一批静态审计完成；动态契约用例见 §6 的
 - 契约的**可审计性**是弱的：契约块只覆盖 6.5% 的方法、537 处重载没有块；
 - 真正需要改的是四处**模型层**（B13、B288、`HasNext` 无通道、静态 helper 丢 ECode），
   它们不能靠「照 java 改」解决。
+
+## 5.1 整段只答「不支持」的 82 处（逐类定性）
+
+把「函数体只有一句 `return E_UNSUPPORTED_OPERATION_EXCEPTION;`」的方法全扫出来
+（82 处），按 java 的答案分四类：
+
+| 类 | 处数 | 例子 | 与 java |
+|---|---:|---|---|
+| 不可变 / 只读视图 | ~54 | `Collections::Unmodifiable*`、`EmptyListIterator::Add`、`ImmutableGregorianDate::Set*`、`IdentityHashMap::AnEntrySet::Add` | java 同样答 `UnsupportedOperationException` |
+| java 也答不支持 | ~17 | `CopyOnWriteArrayList::Itr::Remove`、`ConcurrentHashMap::ValuesView::Add`、`StampedLock` 两视图的 `NewCondition`、`CharsetDecoder::IsCharsetDetected`（非自动检测的编码器）、`Thread::Stop/Suspend/Resume/Destroy` | 同 |
+| 基类占位、子类实现 | 3 | `Calendar::GetWeekYear/GetWeeksInWeekYear/SetWeekDate`（`GregorianCalendar` 有实现） | 基类答 UOE，子类照 java |
+| 真缺口 | 4 | `NumberFormat::GetCurrency/SetCurrency/GetRoundingMode/SetRoundingMode` | java 有答案（`Currency`、默认 `HALF_EVEN`）；本树没有货币数据 |
+| **真缺陷** | **1** | `LinkedBlockingDeque::Itr::Remove`（B325） | java 真把它拿出来 |
+
+`ByteBuffer::SetAccessible` 与 `ConcurrentHashMap::Node::SetValue` 是树内实现细节
+（后者不对外：公开的是 `MapEntry::SetValue`，已实现并有判据）。
+
+**这一类扫描值得留着**：它是「API 面写着有、实现没做」的唯一系统性入口 ——
+B325 与早期的 `File::ToURI`、`XMLUtils::Save/Load` 都是这么找出来的。
