@@ -3172,3 +3172,67 @@ TEST(CharsetCoderDiff, WhatJavaAnswersForBytesThatAreNotText)
                 << row.charset << " " << row.bytes << ": chars written";
     }
 }
+
+//---- what java answers about an empty input and a cut sequence -------------
+//
+// The 196 rows of the table all go through the whole-input Decode, which reads
+// to the end and flushes: they never ask what a step answers when there is
+// nothing left to read, nor how long the sequence it refuses was (the table
+// records the kind of the refusal, not its length). Two mutations of
+// DecodeLoop left the whole binary green because of it: dropping the
+// "not at the end" underflow, and answering a refused sequence as one byte
+// long. The seven rows below are what the JDK answers for the same calls
+// (a probe of java.nio.charset.CharsetDecoder.decode(ByteBuffer, CharBuffer,
+// boolean) over the same inputs).
+
+TEST(CharsetDecoderTest, WhatJavaAnswersAboutAnEmptyInputAndACutSequence)
+{
+    struct Row {
+        const char* bytes;
+        Boolean endOfInput;
+        const char* kind;
+        Integer length;
+    };
+    static const Row ROWS[] = {
+        { "",       false, "underflow", 0 },
+        { "",       true,  "underflow", 0 },
+        { "e282",   true,  "malformed", 2 },
+        { "e282",   false, "underflow", 0 },
+        { "e28241", false, "malformed", 2 },
+        { "ff",     false, "malformed", 1 },
+        { "f09f92", true,  "malformed", 3 },
+    };
+
+    for (size_t i = 0;  i < sizeof(ROWS) / sizeof(ROWS[0]);  i++) {
+        const Row& row = ROWS[i];
+        SCOPED_TRACE(row.bytes);
+
+        // A fresh decoder for each row: a step does not reset the one before it.
+        AutoPtr<ICharsetDecoder> decoder = DecoderOf("UTF-8");
+        ASSERT_TRUE(decoder != nullptr);
+
+        AutoPtr<IByteBuffer> in = BytesOfHex(row.bytes);
+        ASSERT_TRUE(in != nullptr);
+        AutoPtr<ICharBuffer> out = CharsOf(8);
+        ASSERT_TRUE(out != nullptr);
+
+        AutoPtr<ICoderResult> result;
+        ASSERT_EQ(NOERROR, decoder->Decode(in, out, row.endOfInput, result));
+        ASSERT_TRUE(result != nullptr);
+
+        Boolean underflow = false;
+        Boolean malformed = false;
+        ASSERT_EQ(NOERROR, result->IsUnderflow(underflow));
+        ASSERT_EQ(NOERROR, result->IsMalformed(malformed));
+
+        if (0 == strcmp(row.kind, "underflow")) {
+            EXPECT_TRUE(underflow) << "java answers underflow here";
+        }
+        else {
+            EXPECT_TRUE(malformed) << "java answers a malformed sequence here";
+            Integer length = -1;
+            ASSERT_EQ(NOERROR, result->GetLength(length));
+            EXPECT_EQ(row.length, length) << "the length java puts on the refusal";
+        }
+    }
+}
