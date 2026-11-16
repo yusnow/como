@@ -94,7 +94,7 @@ interface IReader
      */
     //@IReader_2#
     Read(
-        [out] Array<Char>& buffer,
+        [in, out] Array<Char>& buffer,
         [out] Integer& number);
 
     /**
@@ -109,7 +109,7 @@ interface IReader
      */
     //@IReader_3#
     Read(
-        [out] Array<Char>& buffer,
+        [in, out] Array<Char>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);

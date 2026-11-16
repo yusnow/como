@@ -187,7 +187,7 @@ interface IByteBuffer
      * memory of a direct buffer was already given back.
      */
     Get(
-        [out] Array<Byte>& dst);
+        [in, out] Array<Byte>& dst);
 
     //@IByteBuffer_4#
     /**
@@ -199,7 +199,7 @@ interface IByteBuffer
      * buffer was already given back.
      */
     Get(
-        [out] Array<Byte>& dst,
+        [in, out] Array<Byte>& dst,
         [in] Integer offset,
         [in] Integer length);
 

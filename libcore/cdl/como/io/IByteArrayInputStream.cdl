@@ -117,7 +117,7 @@ interface IByteArrayInputStream
      * answers NOERROR.
      */
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [out] Integer& number);
 
     //@IByteArrayInputStream_3#
@@ -130,7 +130,7 @@ interface IByteArrayInputStream
      * answers NOERROR.
      */
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);

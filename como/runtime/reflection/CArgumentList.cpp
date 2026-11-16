@@ -171,6 +171,20 @@ static inline Boolean ArgumentComesOut(
            (attr == IOAttribute::OUT_CALLEE);
 }
 
+/*
+ * An argument that comes in is seeded before the call: [in] is the plain case,
+ * and [in, out] is the same value going in and coming back changed. A setter
+ * that only took [in] therefore refused every [in, out] argument - which is
+ * how a stream's `Read(Array<Byte>& buffer, off, len)` became impossible to
+ * call from anywhere: its buffer is the caller's, so it has to be [in, out].
+ */
+static inline Boolean ArgumentComesIn(
+    /* [in] */ IOAttribute attr)
+{
+    return (attr == IOAttribute::IN) ||
+           (attr == IOAttribute::IN_OUT);
+}
+
 ECode CArgumentList::GetInputArgumentOfByte(
     /* [in] */ Integer index,
     /* [out] */ Byte& value)
@@ -207,7 +221,7 @@ ECode CArgumentList::SetInputArgumentOfByte(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -252,7 +266,7 @@ ECode CArgumentList::SetInputArgumentOfShort(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -711,7 +725,7 @@ ECode CArgumentList::SetInputArgumentOfCoclassID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -757,7 +771,7 @@ ECode CArgumentList::SetInputArgumentOfComponentID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -803,7 +817,7 @@ ECode CArgumentList::SetInputArgumentOfInterfaceID(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -849,7 +863,7 @@ ECode CArgumentList::SetInputArgumentOfArray(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -894,7 +908,7 @@ ECode CArgumentList::SetInputArgumentOfEnumeration(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }
@@ -939,7 +953,7 @@ ECode CArgumentList::SetInputArgumentOfInterface(
             return E_TYPE_MISMATCH_EXCEPTION;
         }
 
-        if (mParameterInfos->mInfos[index].mIOAttr != IOAttribute::IN) {
+        if (! ArgumentComesIn(mParameterInfos->mInfos[index].mIOAttr)) {
             return E_IOATTRIBUTE_MISMATCH_EXCEPTION;
         }
     }

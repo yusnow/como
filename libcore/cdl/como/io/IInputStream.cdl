@@ -117,7 +117,7 @@ interface IInputStream
      */
     //@IInputStream_2#
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [out] Integer& number);
 
     /**
@@ -137,7 +137,7 @@ interface IInputStream
      */
     //@IInputStream_3#
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);

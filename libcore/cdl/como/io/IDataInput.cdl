@@ -63,7 +63,7 @@ interface IDataInput
      * full, and E_IO_EXCEPTION when the input fails.
      */
     ReadFully(
-        [out] Array<Byte>& buffer);
+        [in, out] Array<Byte>& buffer);
 
     //@IDataInput_2#
     /**
@@ -74,7 +74,7 @@ interface IDataInput
      * read, and E_IO_EXCEPTION when the input fails.
      */
     ReadFully(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size);
 

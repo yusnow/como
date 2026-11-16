@@ -116,7 +116,7 @@ interface IBufferedInputStream
      * E_IO_EXCEPTION when the underlying stream fails.
      */
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [out] Integer& number);
 
     //@IBufferedInputStream_3#
@@ -129,7 +129,7 @@ interface IBufferedInputStream
      * E_IO_EXCEPTION when the underlying stream fails.
      */
     Read(
-        [out] Array<Byte>& buffer,
+        [in, out] Array<Byte>& buffer,
         [in] Integer offset,
         [in] Integer size,
         [out] Integer& number);

@@ -110,7 +110,7 @@ interface ICharBuffer
      * of the array are left.
      */
     Get(
-        [out] Array<Char>& dst);
+        [in, out] Array<Char>& dst);
 
     //@ICharBuffer_4#
     /**
@@ -121,7 +121,7 @@ interface ICharBuffer
      * are left.
      */
     Get(
-        [out] Array<Char>& dst,
+        [in, out] Array<Char>& dst,
         [in] Integer offset,
         [in] Integer length);
 
