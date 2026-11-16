@@ -62,7 +62,7 @@ static const char* kThreadNameDuringStartup = "<native thread without managed pe
 
 NativeThread::NativeThread(
     /* [in] */ Boolean daemon)
-    : mTls32(daemon), mWaitMonitor(nullptr), mAltSigStack(nullptr), mInterrupted(false)
+    : mTls32(daemon), mWaitMonitor(nullptr), mAltSigStack(nullptr), mInterrupted(false), mAttachedHere(false)
 {
     mWaitMutex = new NativeMutex(String("a thread wait mutex"));
     if (nullptr != mWaitMutex) {
@@ -105,6 +105,41 @@ NativeThread::~NativeThread()
 
     delete mWaitMutex;
     mWaitMutex = nullptr;
+}
+
+/*
+ * Whether the thread that is running is inside AttachCurrentThread already.
+ * Attach() calls Init(), which asks Current() whether the thread is in yet;
+ * without this the question would be answered by attaching the thread that is
+ * in the middle of being attached, for ever.
+ */
+static thread_local Boolean gAttaching = false;
+
+NativeThread* NativeThread::AttachCurrentThread()
+{
+    if (gAttaching) {
+        return nullptr;
+    }
+
+    if (nullptr == NativeRuntime::Current()) {
+        // Nothing to be brought into.
+        return nullptr;
+    }
+
+    /*
+     * A runtime on its way down takes no more threads; Attach says so itself,
+     * under the shutdown lock, and answers nullptr.
+     */
+    gAttaching = true;
+    NativeThread* self = Attach(String("attached"), true /* daemon */,
+                                nullptr /* no group */, false /* no peer */);
+    gAttaching = false;
+
+    if (nullptr != self) {
+        self->mAttachedHere = true;
+    }
+
+    return self;
 }
 
 void NativeThread::InitTid()
@@ -471,7 +506,18 @@ NativeThread* NativeThread::Current()
     }
     void* thread = pthread_getspecific(NativeThread::sPthreadKeySelf);
     if (nullptr == thread) {
-        return nullptr;
+        /**
+         * A pthread this library has never been told about - one the host
+         * runtime made, which is how every caller of this library that is not
+         * part of it arrives. It is taken in here rather than refused: a
+         * monitor writes down the id of the thread that holds it, and a
+         * caller without one could not take a lock, which is to say it could
+         * not call anything of this library at all.
+         *
+         * It is a daemon without a como thread of its own; ThreadExitCallback
+         * takes it out again when the pthread exits.
+         */
+        return AttachCurrentThread();
     }
     NativeThread* nt = reinterpret_cast<NativeThread*>(thread);
     // Cross-check the TLS value against the calling pthread. A mismatch
@@ -1183,6 +1229,24 @@ void NativeThread::ThreadExitCallback(
     /* [in] */ void* arg)
 {
     NativeThread* self = reinterpret_cast<NativeThread*>(arg);
+
+    /**
+     * A thread this library brought in itself is taken out again here: the
+     * pthread is over, and what stands for it in the thread list has no peer
+     * to be told about and nobody to wait for it. Anything still written down
+     * with this thread as its owner is told the owner is gone by Unregister
+     * itself (see NativeMonitor::ThreadStillKnown), so nothing is left locked
+     * for good.
+     */
+    if (self->mAttachedHere) {
+        self->mAttachedHere = false;
+        NativeRuntime* runtime = NativeRuntime::Current();
+        if ((nullptr != runtime) && !runtime->IsShuttingDown(self)) {
+            runtime->GetThreadList()->Unregister(self);
+            return;
+        }
+    }
+
     if (self->mTls32.mThreadExitCheckCount == 0) {
         Logger::W("NativeThread",
                   "Native thread exiting without having called "

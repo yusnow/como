@@ -65,6 +65,28 @@ public:
         /* [in] */ Boolean createPeer);
 
     /**
+     * Takes the calling pthread in, if it is not one already.
+     *
+     * A thread this library did not make - one of a host runtime's, say, which
+     * is how a Python or a C++ caller arrives here - has no thread id, and a
+     * monitor writes the id of its owner down: without one it cannot take a
+     * lock at all. The library used to refuse such a thread at the monitor and
+     * leave the caller to fend for itself, which for a host that has no way of
+     * asking for a thread means every call that takes a lock failed.
+     *
+     * The thread brought in this way is a daemon without a como thread of its
+     * own: it can take a monitor and be waited for, but nothing of the managed
+     * world names it. It is taken out again when its pthread exits (see
+     * ThreadExitCallback), so a host that makes threads and lets them go does
+     * not grow this library's thread list.
+     *
+     * Answers nullptr when there is no runtime to attach to, when it is
+     * shutting down, and when this call is itself happening while a thread is
+     * being attached (Init asks Current() whether the thread is in yet).
+     */
+    static NativeThread* AttachCurrentThread();
+
+    /**
      * Gives this thread a como thread of its own (see GetPeerThread), and
      * puts it in the group it is told - or in the main one when it is told
      * nothing. Attach() does this for a thread it is bringing in; a thread
@@ -534,6 +556,10 @@ private:
 
     // Thread "interrupted" status; stays raised until queried or thrown.
     Boolean mInterrupted;
+
+    // Whether this thread was brought in by AttachCurrentThread, and is
+    // therefore to be taken out again when its pthread exits.
+    Boolean mAttachedHere;
 
     static constexpr Boolean DEBUG = false;
 };

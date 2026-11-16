@@ -760,19 +760,22 @@ ECode NativeMonitor::MonitorEnter(
     /* [in] */ Boolean trylock)
 {
     if (nullptr == self) {
-        // Who is holding a monitor is written down in its lock word as a
-        // thread, so a thread this library has never been told about - one
-        // made some other way, by std::thread, say - is not one that can be
-        // written down as holding one. CHECK is what says so, but the build
-        // that is shipped leaves CHECK out altogether (see comodef.h), and
-        // the line that follows then reads the id of a thread that is not
-        // there. What that gave was a process going down on the spot with
-        // nothing said about why. Stop here instead, and say who asked.
-        Logger::E("NativeMonitor", "a thread that is not one made here "
-                "(pthread %lu) asked to lock a monitor; a thread that locks "
-                "anything in this library has to be one it was told about",
-                (unsigned long)pthread_self());
-        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        /**
+         * Who is holding a monitor is written down in its lock word as a
+         * thread, so a caller this library has never been told about - one
+         * made by the host runtime, by std::thread, say - has no id that
+         * could be written there. It is taken in here, once, and the call
+         * goes on with it: refusing would make every method that takes a lock
+         * uncallable from a host that has no way of announcing its threads.
+         */
+        self = NativeThread::AttachCurrentThread();
+        if (nullptr == self) {
+            Logger::E("NativeMonitor", "a thread that is not one made here "
+                    "(pthread %lu) asked to lock a monitor, and could not be "
+                    "taken in (no runtime, or one that is shutting down)",
+                    (unsigned long)pthread_self());
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+        }
     }
     CHECK(nullptr != obj);
     uint32_t threadId = self->GetThreadId();
