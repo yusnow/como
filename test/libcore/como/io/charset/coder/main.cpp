@@ -941,9 +941,15 @@ std::string HexOfText(const String& text)
 {
     std::string out;
     Integer length = text.GetLength();
-    char pair[3];
+    /**
+     * A char is a code point, which needs at most six hex digits (U+10FFFF),
+     * and the room has to be for that many plus the end of the string: the
+     * three bytes this stood at cut every one of them down to two digits.
+     * Six of them, always, so that the answer can be read back in pieces.
+     */
+    char pair[16] = {0};
     for (Integer i = 0; i < length; i++) {
-        snprintf(pair, sizeof(pair), "%04x", (unsigned int)text.GetChar(i));
+        snprintf(pair, sizeof(pair), "%06x", (unsigned int)text.GetChar(i));
         out += pair;
     }
     return out;
