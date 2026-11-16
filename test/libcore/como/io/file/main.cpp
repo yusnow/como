@@ -842,6 +842,37 @@ TEST(FileTest, WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava)
     if (nullptr != listOfFile) {
         delete listOfFile;
     }
+    /**
+     * And the same question asked of a place that is not there, with the
+     * listing of files rather than of names: java answers null for both, and
+     * this is the one the cases had never asked (B330).
+     */
+    Array<IFile*>* filesOfMissing = nullptr;
+    EXPECT_EQ(NOERROR, missing->ListFiles(&filesOfMissing));
+    sayText("listFiles-of-missing",
+            ((nullptr == filesOfMissing) || filesOfMissing->IsNull()) ? "~" : "not-null");
+    if (nullptr != filesOfMissing) {
+        delete filesOfMissing;
+    }
+
+    /**
+     * The other side of the same question: a directory that is there and holds
+     * nothing answers an empty array - [] - and not null. Both answers matter:
+     * "nothing to say" (null) and "nothing inside" ([]) are what java tells
+     * apart, and a caller that confuses them walks a directory that is not
+     * there as if it were empty (B330).
+     */
+    AutoPtr<IFile> hollow = of("hollow");
+    EXPECT_EQ(NOERROR, hollow->Mkdir(flag));
+    Array<IFile*>* filesOfHollow = nullptr;
+    EXPECT_EQ(NOERROR, hollow->ListFiles(&filesOfHollow));
+    sayText("listFiles-of-empty-dir",
+            ((nullptr == filesOfHollow) || filesOfHollow->IsNull())
+                ? "null" : std::to_string(filesOfHollow->GetLength()));
+    if (nullptr != filesOfHollow) {
+        delete filesOfHollow;
+    }
+
     Array<String>* listOfMissing = nullptr;
     EXPECT_EQ(NOERROR, missing->List(&listOfMissing));
     sayText("list-of-missing",
@@ -975,6 +1006,8 @@ TEST(FileTest, WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava)
         "listFiles-count=2",
         "listFiles-of-file=~",
         "list-of-file=~",
+        "listFiles-of-missing=~",
+        "listFiles-of-empty-dir=0",
         "list-of-missing=~",
         "delete-nonempty-dir=false",
         "delete-file=true",
@@ -1023,7 +1056,7 @@ TEST(FileTest, WhatTheSameRunOfQuestionsIsAnsweredAsItIsByJava)
     // and its directory is still writable, which is enough to remove it.
     of("t.txt")->SetWritable(true, flag);
     const char* left[] = {
-        ".hidden", "t.txt", "r3.txt", "a.txt", "d1/y", "d1", "d2/d3", "d2"
+        ".hidden", "t.txt", "r3.txt", "a.txt", "d1/y", "d1", "d2/d3", "d2", "hollow"
     };
     for (const char* one : left) {
         Boolean gone = false;
