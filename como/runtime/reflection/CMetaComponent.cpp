@@ -588,17 +588,32 @@ ECode CMetaComponent::BuildAllInterfaces()
         String fullName = String::Format("%s::%s", mi->mNamespace, mi->mName);
         if (! mInterfaceNameMap.ContainsKey(fullName)) {
             AutoPtr<CMetaInterface> miObj = new CMetaInterface(this, mMetadata, mi);
-            if ((nullptr != miObj) && (! miObj->mMethods.IsEmpty()) &&
-                                                        (! fullName.IsEmpty())) {
-                mInterfaces.Set(index, miObj);
-                mInterfaceNameMap.Put(fullName, miObj);
-                mInterfaceIdMap.Put(miObj->mIid.mUuid, miObj);
-                index++;
-            }
-            else {
+            if (nullptr == miObj) {
                 // roll back this transaction?
                 return E_OUT_OF_MEMORY_ERROR;
             }
+
+            if (fullName.IsEmpty()) {
+                continue;
+            }
+
+            /**
+             * An interface that declares no method of its own is still an
+             * interface: what it answers it inherits, and a caller reaches
+             * that through Probe - ISet is exactly like that, and so are the
+             * marker interfaces of the collections.
+             *
+             * Not building one used to stop the whole build: the loop returned
+             * E_OUT_OF_MEMORY_ERROR at the first such interface, so every
+             * interface after it in the metadata was missing from the
+             * component's list (measured on libcore: 337 of 511 built, ISet
+             * among the missing), and a view object could answer ISet to a
+             * Probe and still be invisible to anyone walking the list.
+             */
+            mInterfaces.Set(index, miObj);
+            mInterfaceNameMap.Put(fullName, miObj);
+            mInterfaceIdMap.Put(miObj->mIid.mUuid, miObj);
+            index++;
         }
     }
     // Written last, for the same reason as the constants.

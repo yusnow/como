@@ -466,6 +466,23 @@ interface IMetaParameter
 
     GetTypeKind(
         [out] TypeKind& kind);
+    /**
+     * Whether the contract gives this parameter a value to be used when the
+     * caller leaves it out (`[in] Integer id = 0`).
+     */
+    HasDefaultValue(
+        [out] Boolean& has);
+
+    /**
+     * That value. Answers E_ILLEGAL_STATE_EXCEPTION when there is none.
+     *
+     * A caller that can leave an argument out - a language binding, say, whose
+     * own language has defaults - has no other way of knowing what to put in
+     * its place, and refusing the call instead turns every such method into
+     * one that can only be called in full.
+     */
+    GetDefaultValue(
+        [out] IMetaValue&& value);
 }
 
 [

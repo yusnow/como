@@ -16,6 +16,7 @@
 
 #include "reflection/CMetaParameter.h"
 #include "reflection/CMetaType.h"
+#include "reflection/CMetaValue.h"
 
 namespace como {
 
@@ -88,6 +89,84 @@ ECode CMetaParameter::GetType(
     /* [out] */ AutoPtr<IMetaType>& type)
 {
     type = mType;
+    return NOERROR;
+}
+
+ECode CMetaParameter::HasDefaultValue(
+    /* [out] */ Boolean& has)
+{
+    has = (nullptr != mMetadata) &&
+          ((mMetadata->mProperties & PARAMETER_VALUE_DEFAULT) != 0);
+    return NOERROR;
+}
+
+/*
+ * The value a parameter falls back on when the caller leaves it out.
+ *
+ * The contract writes it into the metadata right behind the parameter itself
+ * (`[in] Integer id = 0` becomes a MetaValue at ALIGN(parameter + size)), which
+ * is the same place MetadataSerializer looks when it relocates the string of
+ * one. Nothing exposed it until now, so a caller that can leave an argument out
+ * had no way of knowing what to put in its place.
+ */
+ECode CMetaParameter::GetDefaultValue(
+    /* [out] */ AutoPtr<IMetaValue>& value)
+{
+    value = nullptr;
+    if ((nullptr == mMetadata) ||
+            (0 == (mMetadata->mProperties & PARAMETER_VALUE_DEFAULT))) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+    if (nullptr == mType) {
+        // A parameter whose type the metadata does not carry cannot say what
+        // kind of value its default is.
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    MetaValue* mv = reinterpret_cast<MetaValue*>(
+            ALIGN((uintptr_t)mMetadata + sizeof(MetaParameter)));
+
+    AutoPtr<CMetaValue> built = new CMetaValue();
+    if (nullptr == built) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    built->mType = mType;
+    TypeKind kind;
+    mType->GetTypeKind(kind);
+    switch (kind) {
+        case TypeKind::Boolean:
+            built->mBooleanValue = mv->mBooleanValue;
+            break;
+        case TypeKind::Char:
+        case TypeKind::Byte:
+        case TypeKind::Short:
+        case TypeKind::Integer:
+        case TypeKind::Enum:
+            built->mIntegerValue = static_cast<Integer>(mv->mIntegralValue);
+            break;
+        case TypeKind::Long:
+            built->mLongValue = mv->mIntegralValue;
+            break;
+        case TypeKind::Float:
+            built->mFloatValue = static_cast<Float>(mv->mFloatingPointValue);
+            break;
+        case TypeKind::Double:
+            built->mDoubleValue = mv->mFloatingPointValue;
+            break;
+        case TypeKind::String:
+            built->mStringValue = mv->mStringValue;
+            break;
+        default:
+            /**
+             * A pointer or an interface default is written as a null value,
+             * and that is what a caller should be given: there is no object
+             * for the metadata to name.
+             */
+            return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    value = built;
     return NOERROR;
 }
 

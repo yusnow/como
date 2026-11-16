@@ -56,6 +56,12 @@ public:
     ECode GetTypeKind(
         /* [out] */ TypeKind& kind) override;
 
+    ECode HasDefaultValue(
+        /* [out] */ Boolean& has) override;
+
+    ECode GetDefaultValue(
+        /* [out] */ AutoPtr<IMetaValue>& value) override;
+
     inline static CMetaParameter *From(
         /* [in] */ IMetaParameter *comp);
 
