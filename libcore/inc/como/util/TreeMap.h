@@ -75,7 +75,7 @@ private:
         ECode Clear() override;
 
     private:
-        TreeMap* mOwner;
+        AutoPtr<TreeMap> mOwner;   // held (see AbstractList.h)
     };
 
     class EntrySet
@@ -103,7 +103,7 @@ private:
         ECode Clear() override;
 
     private:
-        TreeMap* mOwner;
+        AutoPtr<TreeMap> mOwner;   // held (see AbstractList.h)
     };
 
     class KeySet
@@ -211,7 +211,7 @@ private:
             /* [out] */ Boolean* modified = nullptr) override;
 
     private:
-        INavigableMap* mMap;
+        INavigableMap* mMap;   // held by hand, see mHoldRef
         Boolean mHoldRef;
     };
 

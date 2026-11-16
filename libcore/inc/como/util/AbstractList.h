@@ -54,7 +54,14 @@ private:
         ECode CheckForComodification();
 
     protected:
-        AbstractList* mOwner;
+        /**
+         * The list this walk stands on, held: java's ListItr is an inner class
+         * and keeps its list alive, and a walk whose list was destroyed under
+         * it hands out whatever the freed memory now says. Taking the
+         * reference here is what makes `it` keep `list` alive, which is the
+         * lifetime a caller of a collection expects.
+         */
+        AutoPtr<AbstractList> mOwner;
 
         /**
          * Index of element to be returned by subsequent call to next.

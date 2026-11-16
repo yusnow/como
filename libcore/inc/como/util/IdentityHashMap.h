@@ -78,7 +78,7 @@ public:
             /* [out] */ IInterface** prevValue = nullptr) override;
 
     private:
-        IdentityHashMap* mOwner;
+        AutoPtr<IdentityHashMap> mOwner;   // held (see AbstractList.h)
         Integer mPlace;
     };
 
@@ -102,7 +102,7 @@ public:
         ECode Remove() override;
 
     private:
-        IdentityHashMap* mOwner;
+        AutoPtr<IdentityHashMap> mOwner;   // held (see AbstractList.h)
         Integer mWhere = 0;
         Integer mLast = -1;
     };
@@ -172,7 +172,7 @@ public:
             /* [out, callee] */ Array<IInterface*>** objs) override;
 
     private:
-        IdentityHashMap* mOwner;
+        AutoPtr<IdentityHashMap> mOwner;   // held (see AbstractList.h)
     };
 
     IdentityHashMap();

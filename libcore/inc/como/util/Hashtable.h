@@ -74,7 +74,7 @@ private:
         ECode Clear() override;
 
     private:
-        Hashtable* mOwner;
+        AutoPtr<Hashtable> mOwner;   // held (see AbstractList.h)
     };
 
     class EntrySet
@@ -106,7 +106,7 @@ private:
         ECode Clear() override;
 
     private:
-        Hashtable* mOwner;
+        AutoPtr<Hashtable> mOwner;   // held (see AbstractList.h)
     };
 
     class ValueCollection
@@ -130,7 +130,7 @@ private:
         ECode Clear() override;
 
     private:
-        Hashtable* mOwner;
+        AutoPtr<Hashtable> mOwner;   // held (see AbstractList.h)
     };
 
     class HashtableEntry

@@ -117,7 +117,7 @@ public:
             /* [out] */ Boolean* contained = nullptr) override;
 
     private:
-        HashMap* mOwner;
+        AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class Values
@@ -141,7 +141,7 @@ public:
             /* [out] */ Boolean& result) override;
 
     private:
-        HashMap* mOwner;
+        AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class EntrySet
@@ -169,7 +169,7 @@ public:
             /* [out] */ Boolean* contained = nullptr) override;
 
     private:
-        HashMap* mOwner;
+        AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class HashIterator
@@ -191,7 +191,7 @@ public:
         ECode Remove() override;
 
     private:
-        HashMap* mOwner;
+        AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
         AutoPtr<Node> mNext;
         AutoPtr<Node> mCurrent;
         Integer mExpectedModCount;

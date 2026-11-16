@@ -385,7 +385,7 @@ public:
         ECode Remove();
 
     public:
-        ConcurrentHashMap* mMap;
+        AutoPtr<ConcurrentHashMap> mMap;   // held (see AbstractList.h)
         AutoPtr<Node> mLastReturned;
     };
 
@@ -511,7 +511,7 @@ public:
     public:
         AutoPtr<IInterface> mKey;
         AutoPtr<IInterface> mVal;
-        ConcurrentHashMap* mMap;
+        AutoPtr<ConcurrentHashMap> mMap;   // held (see AbstractList.h)
     };
 
     class CollectionView
@@ -560,7 +560,7 @@ public:
         using SyncObject::GetHashCode;
 
     public:
-        ConcurrentHashMap* mMap;
+        AutoPtr<ConcurrentHashMap> mMap;   // held (see AbstractList.h)
     };
 
     class KeySetView

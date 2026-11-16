@@ -70,7 +70,7 @@ public:
             /* [out] */ Boolean* contained = nullptr) override;
 
     private:
-        LinkedHashMap* mOwner;
+        AutoPtr<LinkedHashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class LinkedValues
@@ -94,7 +94,7 @@ public:
             /* [out] */ Boolean& result) override;
 
     private:
-        LinkedHashMap* mOwner;
+        AutoPtr<LinkedHashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class LinkedEntrySet
@@ -122,7 +122,7 @@ public:
             /* [out] */ Boolean* contained = nullptr) override;
 
     private:
-        LinkedHashMap* mOwner;
+        AutoPtr<LinkedHashMap> mOwner;   // held (see AbstractList.h)
     };
 
     class LinkedHashIterator
@@ -146,7 +146,7 @@ public:
             /* [out] */ LinkedHashMapEntry** node);
 
     private:
-        LinkedHashMap* mOwner;
+        AutoPtr<LinkedHashMap> mOwner;   // held (see AbstractList.h)
         AutoPtr<LinkedHashMapEntry> mNext;
         AutoPtr<LinkedHashMapEntry> mCurrent;
         Integer mExpectedModCount;

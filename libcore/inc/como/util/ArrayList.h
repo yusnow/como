@@ -60,7 +60,7 @@ private:
         ECode Remove() override;
 
     protected:
-        ArrayList* mOwner;
+        AutoPtr<ArrayList> mOwner;   // held, as java's inner Itr holds its list
         Integer mLimit;
         Integer mCursor = 0;
         Integer mLastRet = -1;
@@ -175,7 +175,7 @@ private:
             /* [in] */ Integer index);
 
     private:
-        ArrayList* mOwner;
+        AutoPtr<ArrayList> mOwner;
         AutoPtr<AbstractList> mParent;
         Integer mParentOffset;
         Integer mOffset;

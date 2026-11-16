@@ -117,7 +117,7 @@ private:
         ECode Remove() override;
 
     private:
-        ConcurrentLinkedDeque* mOwner;
+        AutoPtr<ConcurrentLinkedDeque> mOwner;   // held (see AbstractList.h)
         std::vector<AutoPtr<IInterface>> mThings;
         Integer mAt;
         AutoPtr<IInterface> mLastHandedOut;
