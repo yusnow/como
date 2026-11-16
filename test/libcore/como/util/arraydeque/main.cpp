@@ -353,11 +353,12 @@ TEST(ArrayDequeTest, TestAWalkIsRefusedOnceTheDequeIsChanged)
     EXPECT_EQ(NOERROR, it->Next(obj));
     EXPECT_EQ(NOERROR, deque->AddLast(Box(9)));
 
-    // The walk says there is more to hand over; the change is reported at the
-    // moment the next one is asked for, which is where java reports it.
+    // The change is reported by the ask that would have said there is more to
+    // hand over, which is what the .cdl of IIterator promises: java's hasNext
+    // answers true here and its next answers the change, so a for-each meets
+    // the same exception one call earlier.
     Boolean hasNext = false;
-    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
-    EXPECT_TRUE(hasNext);
+    EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->HasNext(hasNext));
     EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->Next(obj));
 
     // Emptying it is a change like any other.

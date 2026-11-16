@@ -699,6 +699,19 @@ COMO_INTERFACE_IMPL_LIGHT_1(ArrayList::Itr, LightRefBase, IIterator);
 ECode ArrayList::Itr::HasNext(
     /* [out] */ Boolean& result)
 {
+    /*
+     * The ask that ends a walk also has to tell the caller when the walk is
+     * standing on a collection that was changed behind it: java's hasNext is
+     * asked by every for-each before it takes the next element, and answering
+     * "nothing left" there turns a concurrent modification into a walk that
+     * simply stopped. What the .cdl of IIterator promises - "what java answers
+     * from the same ask is the concurrent modification, and so is what this
+     * answers" - is what this does.
+     */
+    if (mOwner->mModCount != mExpectedModCount) {
+        return E_CONCURRENT_MODIFICATION_EXCEPTION;
+    }
+
     result = mCursor < mLimit;
     return NOERROR;
 }

@@ -43,6 +43,7 @@ using como::core::ICharSequence;
 using como::core::ICloneable;
 using como::core::IInteger;
 using como::util::CArrayList;
+using como::util::E_CONCURRENT_MODIFICATION_EXCEPTION;
 using como::util::CHashSet;
 using como::util::ICollection;
 using como::util::IArrayList;
@@ -1446,9 +1447,14 @@ TEST(ArrayListTest, AFinishedWalkIsNotStartedAgainByWhatIsAddedBehindIt)
      * Whether there is anything left is one question, and it has been answered
      * once: it must not start answering the other way because somebody added
      * something. Were it to answer true, the walk would go on nowhere.
+     *
+     * What it answers now is the concurrent modification: the collection the
+     * walk stands on was changed behind it, and the .cdl of IIterator says
+     * that is what this ask answers. java's hasNext happens to answer true
+     * here, and its next then answers the concurrent modification - a for-each
+     * sees the same exception either way, one call earlier.
      */
-    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
-    EXPECT_FALSE(hasNext);
+    EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->HasNext(hasNext));
 }
 
 /** Android ArrayListTest.testHasNextAfterRemoval */
@@ -1493,7 +1499,7 @@ TEST(ArrayListTest, AfterWhatWasAnsweredIsTakenOutTheWalkKnowsWhatFollows)
 }
 
 /** Android ArrayListTest.testRemoveAllDuringIteration */
-TEST(ArrayListTest, EverythingTakenOutDuringTheWalkEndsIt)
+TEST(ArrayListTest, EverythingTakenOutDuringTheWalkIsReportedAsAChange)
 {
     AutoPtr<IArrayList> list = NewArrayList();
     ASSERT_NE(nullptr, list.Get());
@@ -1509,9 +1515,13 @@ TEST(ArrayListTest, EverythingTakenOutDuringTheWalkEndsIt)
 
     EXPECT_EQ(NOERROR, list->Clear());
 
+    /**
+     * Emptying the list behind the walk is a change like any other: the ask
+     * that would have said there is nothing left answers the concurrent
+     * modification instead, which is what the .cdl of IIterator promises.
+     */
     Boolean hasNext = true;
-    EXPECT_EQ(NOERROR, it->HasNext(hasNext));
-    EXPECT_FALSE(hasNext);
+    EXPECT_EQ(E_CONCURRENT_MODIFICATION_EXCEPTION, it->HasNext(hasNext));
 }
 
 /**
