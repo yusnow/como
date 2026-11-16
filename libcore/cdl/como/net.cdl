@@ -19,6 +19,7 @@ include "como/net/IDatagramPacket.cdl"
 include "como/net/IDatagramSocket.cdl"
 include "como/net/IInetAddress.cdl"
 include "como/net/IInetSocketAddress.cdl"
+include "como/net/InetAddressClass.cdl"
 include "como/net/ISocket.cdl"
 include "como/net/ISocketAddress.cdl"
 include "como/net/IURI.cdl"
@@ -48,7 +49,21 @@ coclass CInetAddress
         [in] Integer family,
         [in] String hostName);
 
+    /**
+     * Builds it from the text of an address, which is java's
+     * InetAddress.getByName in the shape a COMO caller can use: the statics of
+     * this coclass are on Class, and a method of Class is asked of an object -
+     * so without a way to make the first one, none of them could be called at
+     * all.
+     *
+     * Returns E_UNKNOWN_HOST_EXCEPTION when a name cannot be resolved, and
+     * E_NULL_POINTER_EXCEPTION for a text that is not there.
+     */
+    Constructor(
+        [in] String host);
+
     interface IInetAddress;
+    interface como::net::InetAddressStatic::Class;
 }
 
 /**

@@ -1,0 +1,85 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/**
+ * The static members of java.net.InetAddress (see libcore/luni
+ * java/net/InetAddress.java), declared on the interface COMO sets aside for
+ * the purpose: Class, served by coclass CInetAddress in net.cdl.
+ *
+ * Why their own namespace: como::net holds more than one coclass, and the one
+ * reserved name cannot serve two masters at once. This one keeps to the
+ * statics of CInetAddress.
+ *
+ * Why this exists at all: a CInetAddress is built from the bytes of an address
+ * and the family those bytes belong to, which is what a socket is given but not
+ * what a caller has. java's way of getting one - InetAddress.getByName("..."),
+ * which reads either a literal address or a name and looks it up - was not
+ * declared anywhere, so a caller had no way of making one from a name and
+ * every address-taking method of this component was out of reach.
+ */
+
+namespace como {
+namespace net {
+
+namespace InetAddressStatic {
+
+[
+    version(0.1.0)
+]
+interface Class
+{
+    /**
+     * Answers the address the text names: a literal address in the notation
+     * of its family (four numbers with dots, or the colon form), or a name
+     * that is looked up.
+     *
+     * A literal address never goes out to a resolver, which is what makes
+     * this usable where there is no network - "127.0.0.1" is read on the
+     * spot, the way java reads it.
+     *
+     * Returns E_NULL_POINTER_EXCEPTION for a text that is not there, and
+     * E_UNKNOWN_HOST_EXCEPTION when a name cannot be resolved.
+     */
+    GetByName(
+        [in] String host,
+        [out] como::net::IInetAddress&& address);
+
+    /**
+     * Answers the address whose bytes are the ones given: four bytes for the
+     * four-number family, sixteen for the colon one. Nothing is looked up,
+     * and the name is the text of the address itself, as java answers it.
+     *
+     * Returns E_ILLEGAL_ARGUMENT_EXCEPTION for a length that is neither 4 nor
+     * 16, and E_NULL_POINTER_EXCEPTION for bytes that are not there.
+     */
+    GetByAddress(
+        [in] Array<Byte> address,
+        [out] como::net::IInetAddress&& result);
+
+    /**
+     * Answers the address of the machine this code is running on, looked up
+     * from the host name.
+     *
+     * Returns E_UNKNOWN_HOST_EXCEPTION when the local name cannot be
+     * resolved.
+     */
+    GetLocalHost(
+        [out] como::net::IInetAddress&& address);
+}
+
+} // namespace InetAddressStatic
+} // namespace net
+} // namespace como

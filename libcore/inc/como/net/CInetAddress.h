@@ -18,13 +18,15 @@
 #define COMO_NET_CINETADDRESS_H_
 
 #include "como.net.IInetAddress.h"
+#include "como.net.InetAddressStatic.Class.h"
 #include "_como_net_CInetAddress.h"
 #include <comoobj.h>
 
 namespace como {
 namespace net {
 
-Coclass(CInetAddress), public Object, public IInetAddress {
+Coclass(CInetAddress), public Object, public IInetAddress,
+    public InetAddressStatic::Class {
 public:
     COMO_INTERFACE_DECL();
 
@@ -35,6 +37,9 @@ public:
         /* [in] */ Integer family,
         /* [in] */ const String& hostName);
 
+    ECode Constructor(
+        /* [in] */ const String& host);
+
     ECode GetAddress(
         /* [out] */ Array<Byte>& address) override;
 
@@ -43,6 +48,17 @@ public:
 
     ECode GetHostName(
         /* [out] */ String& hostName) override;
+
+    ECode GetByName(
+        /* [in] */ const String& host,
+        /* [out] */ AutoPtr<IInetAddress>& address) override;
+
+    ECode GetByAddress(
+        /* [in] */ const Array<Byte>& address,
+        /* [out] */ AutoPtr<IInetAddress>& result) override;
+
+    ECode GetLocalHost(
+        /* [out] */ AutoPtr<IInetAddress>& address) override;
 
     ECode Equals(
         /* [in] */ IInterface* obj,

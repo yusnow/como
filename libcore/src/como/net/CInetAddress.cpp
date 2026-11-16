@@ -16,12 +16,19 @@
 
 #include "como/net/CInetAddress.h"
 
+#include <arpa/inet.h>
+#include <netdb.h>
 #include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+using como::net::InetAddressStatic::Class;
+using como::net::InetAddressStatic::IID_Class;
 
 namespace como {
 namespace net {
 
-COMO_INTERFACE_IMPL_1(CInetAddress, Object, IInetAddress);
+COMO_INTERFACE_IMPL_2(CInetAddress, Object, IInetAddress, Class);
 
 COMO_OBJECT_IMPL(CInetAddress);
 
@@ -33,6 +40,26 @@ ECode CInetAddress::Constructor(
     mAddress = address;
     mFamily = family;
     mHostName = hostName;
+    return NOERROR;
+}
+
+ECode CInetAddress::Constructor(
+    /* [in] */ const String& host)
+{
+    AutoPtr<IInetAddress> resolved;
+    ECode ec = GetByName(host, resolved);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    /*
+     * What was resolved is an object of this coclass - GetByName makes it with
+     * CInetAddress::New - so its fields are this object's to copy.
+     */
+    CInetAddress* address = static_cast<CInetAddress*>(resolved.Get());
+    mAddress = address->mAddress;
+    mFamily = address->mFamily;
+    mHostName = address->mHostName;
     return NOERROR;
 }
 
@@ -55,6 +82,146 @@ ECode CInetAddress::GetHostName(
 {
     hostName = mHostName;
     return NOERROR;
+}
+
+/*
+ * The statics: java's InetAddress.getByName / getByAddress / getLocalHost.
+ *
+ * A literal address is read where it stands - inet_pton - and never goes to a
+ * resolver, which is both what java does and what makes these usable in a test
+ * with no network. Anything else is looked up once, and the first result of the
+ * family is the answer.
+ */
+ECode CInetAddress::GetByName(
+    /* [in] */ const String& host,
+    /* [out] */ AutoPtr<IInetAddress>& address)
+{
+    address = nullptr;
+
+    const char* name = host.string();
+    if (nullptr == name) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Array<Byte> four(4);
+    if ((nullptr != four.GetPayload()) &&
+            (1 == inet_pton(AF_INET, name, four.GetPayload()))) {
+        IInterface* made = nullptr;
+        ECode ec = CInetAddress::New(four, AF_INET, host, IID_IInetAddress, &made);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        address = static_cast<IInetAddress*>(made);
+        return NOERROR;
+    }
+
+    Array<Byte> sixteen(16);
+    if ((nullptr != sixteen.GetPayload()) &&
+            (1 == inet_pton(AF_INET6, name, sixteen.GetPayload()))) {
+        IInterface* made = nullptr;
+        ECode ec = CInetAddress::New(sixteen, AF_INET6, host, IID_IInetAddress, &made);
+        if (FAILED(ec)) {
+            return ec;
+        }
+        address = static_cast<IInetAddress*>(made);
+        return NOERROR;
+    }
+
+    struct addrinfo hints;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_STREAM;
+
+    struct addrinfo* resolved = nullptr;
+    if (0 != getaddrinfo(name, nullptr, &hints, &resolved)) {
+        return E_UNKNOWN_HOST_EXCEPTION;
+    }
+    if (nullptr == resolved) {
+        return E_UNKNOWN_HOST_EXCEPTION;
+    }
+
+    ECode ec = E_UNKNOWN_HOST_EXCEPTION;
+    for (struct addrinfo* one = resolved;  nullptr != one;  one = one->ai_next) {
+        Array<Byte> bytes;
+        Integer family = 0;
+
+        if (AF_INET == one->ai_family) {
+            bytes = Array<Byte>(4);
+            memcpy(bytes.GetPayload(), &reinterpret_cast<struct sockaddr_in*>(one->ai_addr)->sin_addr, 4);
+            family = AF_INET;
+        }
+        else if (AF_INET6 == one->ai_family) {
+            bytes = Array<Byte>(16);
+            memcpy(bytes.GetPayload(), &reinterpret_cast<struct sockaddr_in6*>(one->ai_addr)->sin6_addr, 16);
+            family = AF_INET6;
+        }
+        else {
+            continue;
+        }
+
+        IInterface* made = nullptr;
+        ec = CInetAddress::New(bytes, family, host, IID_IInetAddress, &made);
+        if (SUCCEEDED(ec)) {
+            address = static_cast<IInetAddress*>(made);
+            break;
+        }
+    }
+
+    freeaddrinfo(resolved);
+    return ec;
+}
+
+ECode CInetAddress::GetByAddress(
+    /* [in] */ const Array<Byte>& address_,
+    /* [out] */ AutoPtr<IInetAddress>& result)
+{
+    result = nullptr;
+
+    if (address_.IsNull()) {
+        return como::core::E_NULL_POINTER_EXCEPTION;
+    }
+
+    Integer length = address_.GetLength();
+    Integer family = 0;
+    if (4 == length) {
+        family = AF_INET;
+    }
+    else if (16 == length) {
+        family = AF_INET6;
+    }
+    else {
+        // Neither of the two families: java refuses this rather than guess.
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    char text[INET6_ADDRSTRLEN];
+    if (nullptr == inet_ntop(family, address_.GetPayload(), text, sizeof(text))) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    IInterface* made = nullptr;
+    ECode ec = CInetAddress::New(address_, family, String(text),
+                                 IID_IInetAddress, &made);
+    if (FAILED(ec)) {
+        return ec;
+    }
+
+    result = static_cast<IInetAddress*>(made);
+    return NOERROR;
+}
+
+ECode CInetAddress::GetLocalHost(
+    /* [out] */ AutoPtr<IInetAddress>& address)
+{
+    address = nullptr;
+
+    char name[256];
+    if (0 != gethostname(name, sizeof(name) - 1)) {
+        return E_UNKNOWN_HOST_EXCEPTION;
+    }
+    name[sizeof(name) - 1] = '\0';
+
+    return GetByName(String(name), address);
 }
 
 ECode CInetAddress::Equals(
