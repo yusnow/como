@@ -48,6 +48,13 @@ class COM_PUBLIC HashMap
     , public ISerializable
 {
 public:
+    /**
+     * Drops the reference mTable holds on every slot's head node. Without it
+     * the nodes of a destroyed map are never given back: mTable is an array of
+     * raw Node* and its own destruction does not Release them.
+     */
+    ~HashMap();
+
     class Node
         : public Object
         , public IMapEntry

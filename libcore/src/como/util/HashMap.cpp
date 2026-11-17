@@ -33,6 +33,22 @@ namespace util {
 
 COMO_INTERFACE_IMPL_3(HashMap, AbstractMap, IHashMap, ICloneable, ISerializable);
 
+HashMap::~HashMap()
+{
+    if (mTable.IsNull()) {
+        return;
+    }
+
+    for (Integer i = 0;  i < mTable.GetLength();  i++) {
+        Node *node = mTable[i];
+        if (nullptr != node) {
+            // The reference the table took in Put()/Resize().
+            node->Release();
+            mTable.Set(i, nullptr);
+        }
+    }
+}
+
 ECode HashMap::Hash(
     /* [in] */ IInterface* key,
     /* [out] */ Integer& hash)
