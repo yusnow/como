@@ -54,9 +54,8 @@ void TreeNode::MoveRootToFront(
         AutoPtr<TreeNode> first = (TreeNode*)tab[index];
         if (root != first) {
             AutoPtr<Node> rn;
-            // The slot takes over root; the reference it held on `first` is
-            // given back at the end of this block.
-            root->AddRef();
+            // Set() takes over root and gives back what the slot held on
+            // `first`; `first` is still held by the AutoPtr above.
             tab.Set(index, root);
             AutoPtr<TreeNode> rp = root->mPrev;
             if (rn = root->mNext, nullptr != rn) {
@@ -70,10 +69,6 @@ void TreeNode::MoveRootToFront(
             }
             root->mNext = first;
             root->mPrev = nullptr;
-            // The slot no longer holds `first`; root->mNext does now.
-            if (nullptr != first) {
-                first->Release();
-            }
         }
         CHECK(CheckInvariants(root));
     }
@@ -303,11 +298,7 @@ void TreeNode::RemoveTreeNode(
     TreeNode* pred = mPrev;
     if (nullptr == pred) {
         first = succ;
-        if (nullptr != first) {
-            // The slot takes over this node, so it needs the reference the
-            // slot used to hold on `this`.
-            first->AddRef();
-        }
+        // Set() gives `first` the slot's reference on this node.
         tab.Set(index, first);
     } else {
         // AutoPtr assignment moves the chain reference off `this`.
@@ -317,10 +308,7 @@ void TreeNode::RemoveTreeNode(
         succ->mPrev = pred;
     }
     if (nullptr == first) {
-        // Only a node that was the slot's head carries the slot's reference.
-        if (nullptr == pred) {
-            Release();
-        }
+        // Set() above gave back the slot's reference on this node.
         return;
     }
     if (nullptr != root->mParent) {
@@ -329,9 +317,7 @@ void TreeNode::RemoveTreeNode(
     if (nullptr == root || nullptr == root->mRight || (rl = root->mLeft, nullptr == rl) ||
         nullptr == rl->mLeft) {
         tab.Set(index, first->Untreeify(map));  // too small
-        if (nullptr == pred) {                  // only the slot's head holds it
-            Release();
-        }
+        // Set() gave back this node's slot reference.
         return;
     }
     TreeNode* p = this;
@@ -419,14 +405,13 @@ void TreeNode::RemoveTreeNode(
         MoveRootToFront(tab, r);
     }
 
-    // The slot holds a reference on its head only. When this node was that head
-    // the slot's reference is handed back here; a node in the middle of the
-    // chain never had one -- `pred->mNext = succ` already dropped the chain's.
-    // Either way the caller's AutoPtr keeps the node alive for the rest of
-    // RemoveNode.
-    if (nullptr == pred) {
-        Release();
-    }
+    /**
+     * Nothing is released here: the slot's reference was given back by
+     * `tab.Set` when the head was replaced, and a node in the middle of the
+     * chain lost the chain's reference through `pred->mNext = succ`. What is
+     * left is the caller's AutoPtr, which keeps the node alive for the rest of
+     * RemoveNode.
+     */
 }
 
 void TreeNode::Split(

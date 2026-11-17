@@ -40,10 +40,14 @@ HashMap::~HashMap()
     }
 
     for (Integer i = 0;  i < mTable.GetLength();  i++) {
-        Node *node = mTable[i];
-        if (nullptr != node) {
-            // The reference the table took in Put()/Resize().
-            node->Release();
+        if (nullptr != mTable[i]) {
+            /**
+             * Set() gives back the reference the table took in Put()/Resize():
+             * Array<T>::Set is AssignFunc, which releases what the slot held
+             * before it takes the new value. Releasing it by hand as well was
+             * one release too many - the node was freed here and then released
+             * again through the slot, which is the crash this cost at exit.
+             */
             mTable.Set(i, nullptr);
         }
     }
@@ -363,9 +367,9 @@ ECode HashMap::PutVal(
              * hand-over release the node out from under mTable.
              */
             AutoPtr<Node> node = NewNode(hash, key, value, nullptr);
-            Node *rawNode = nullptr;
-            node.MoveTo(&rawNode);
-            tab.Set(i, rawNode);
+            // Set() keeps a reference of its own; `node` gives back the one it
+            // was made with when this block ends, and the slot owns one.
+            tab.Set(i, node.Get());
         }
     } else {
         AutoPtr<Node> e;
@@ -567,17 +571,15 @@ void HashMap::TreeifyBin(
         e = e->mNext;
     } while (nullptr != e);
 
+    /**
+     * The slot takes the tree: Set() adds one reference to the new head and
+     * gives back the one it held on the old head, so `hd` drops out cleanly at
+     * the end and `oldHead` - still held by `e` - is not released again here.
+     */
     tab.Set(index, hd.Get());
     if (nullptr != hd) {
-        // The slot takes over the new head. Without this the AutoPtr `hd` drops
-        // its reference on return and the tree is destroyed while mTable still
-        // points at it (HashIterator then walks freed nodes).
-        hd->AddRef();
         hd->Treeify(tab);
     }
-
-    // The slot no longer holds the old linked-list head.
-    oldHead->Release();
 
 }
 
@@ -675,15 +677,15 @@ ECode HashMap::RemoveNode(
     if (TreeNode::IsTreeNode(found)) {
         static_cast<TreeNode*>(found.Get())->RemoveTreeNode(this, tab, movable);
     } else if (found == p) {
-        Node *next = found->mNext;
-        if (nullptr != next) {
-            // The slot takes over this node, so it needs the reference the
-            // slot used to hold on `found`.
-            next->AddRef();
-        }
+        Node *next = found->mNext.Get();
+        /**
+         * Set() does both halves of the hand-over: it gives the successor the
+         * reference the slot held on `found`, and gives back that same
+         * reference in the same call. Doing either by hand as well drops a
+         * reference too many - that is the segfault a random put/get/remove
+         * walk found.
+         */
         tab.Set(index, next);
-        // The slot no longer holds `found`.
-        found->Release();
     } else {
         // AutoPtr assignment moves the chain reference from p to found->mNext;
         // it releases `found` as it goes. A middle node has no slot reference of
@@ -706,10 +708,8 @@ ECode HashMap::Clear()
     if (!mTable.IsNull() && mSize > 0) {
         mSize = 0;
         for (Integer i = 0;  i < mTable.GetLength();  i++) {
-            Node *node = mTable[i];
-            if (nullptr != node) {
-                // Give back the reference the table took in Put()/Resize().
-                node->Release();
+            if (nullptr != mTable[i]) {
+                // Set() gives back the reference the table took (see ~HashMap).
                 mTable.Set(i, nullptr);
             }
         }
@@ -1187,7 +1187,7 @@ ECode HashMap::HashIterator::HasNext(
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
 
-    result = (nullptr != mNext);
+    result = (nullptr != mNext.Get());
     return NOERROR;
 }
 
@@ -1206,16 +1206,16 @@ ECode HashMap::HashIterator::GetNextNode(
     mCurrent = e;
     mNext = e->mNext.Get();
     Array<Node*>& t = mOwner->mTable;
-    if (nullptr == mNext && !t.IsNull()) {
+    if (nullptr == mNext.Get() && !t.IsNull()) {
         while (mIndex < t.GetLength()) {
             mNext = t[mIndex++];
-            if (nullptr != mNext) {
+            if (nullptr != mNext.Get()) {
                 break;
             }
         }
     }
 
-    // The caller receives a reference of its own; the iterator only borrows.
+    // The caller receives a reference of its own; the iterator keeps its own.
     e->AddRef();
     *node = e;
     return NOERROR;
@@ -1223,7 +1223,7 @@ ECode HashMap::HashIterator::GetNextNode(
 
 ECode HashMap::HashIterator::Remove()
 {
-    Node *p = mCurrent;
+    Node *p = mCurrent.Get();
     if (nullptr == p) {
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }

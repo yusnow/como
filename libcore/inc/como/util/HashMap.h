@@ -199,12 +199,23 @@ public:
 
     private:
         AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
-        // Borrowed: the table and the mNext chain own the nodes, the same way
-        // java.util.Iterator does not own its elements. Holding them here gave
-        // every node a second owner, and that extra reference was dropped at the
-        // wrong moment while the bucket was being treeified.
-        Node *mNext = nullptr;
-        Node *mCurrent = nullptr;
+
+        /**
+         * The element just handed out, and the one that will be handed out
+         * next - each held, as java's HashIterator holds its `current` and
+         * `next`.
+         *
+         * They were borrowed raw pointers on the argument that the table owns
+         * the nodes. The table does not always keep them: removing the head of
+         * a treeified bucket may untreeify it, which replaces the whole chain
+         * with new nodes and drops the old ones - and an iterator that was
+         * standing on one of them walked into freed memory (heap-use-after-free
+         * in GetNextNode, found by the random put/get/remove case). In java the
+         * same chain is kept alive by the reference the iterator holds; this is
+         * that reference.
+         */
+        AutoPtr<Node> mNext;
+        AutoPtr<Node> mCurrent;
         Integer mExpectedModCount;
         Integer mIndex;
     };
