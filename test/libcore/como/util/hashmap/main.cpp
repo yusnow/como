@@ -6257,3 +6257,47 @@ TEST(HashMapTest, WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBucket)
     EXPECT_EQ(como::util::E_CONCURRENT_MODIFICATION_EXCEPTION,
             map->Get(asker.Get(), out));
 }
+
+/**
+ * How many references an object has, read without leaving one of its own:
+ * AddRef answers the count after the one it takes, and the Release that
+ * follows puts that one back.
+ */
+static Integer ReferencesTo(
+    /* [in] */ IInterface* object)
+{
+    Integer taken = object->AddRef();
+    object->Release();
+    return taken - 1;
+}
+
+//---- The views a table answers do not keep it alive ------------------------
+//
+// A view holds the table it is a view of, so that a caller may keep the view
+// after letting the table go. The table must not hold the view back: the two
+// references would close a cycle that no count can break, and the table and
+// everything in it would never be destroyed. While somebody holds the view,
+// asking twice still answers that one.
+
+TEST(HashMapTest, AViewHoldsTheTableButTheTableDoesNotHoldTheView)
+{
+    AutoPtr<IHashMap> map = NewHashMap();
+    ASSERT_NE(nullptr, map.Get());
+    EXPECT_EQ(NOERROR, map->Put(BoxInt(1), BoxInt(2)));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+    // The caller's reference and the view's.
+    EXPECT_EQ(2, ReferencesTo(map.Get()));
+
+    // While it is held, the same view is answered again.
+    AutoPtr<ISet> again;
+    EXPECT_EQ(NOERROR, map->GetKeySet(again));
+    EXPECT_EQ((IInterface*)keys.Get(), (IInterface*)again.Get());
+
+    // Letting the views go lets the table go with them.
+    keys = nullptr;
+    again = nullptr;
+    EXPECT_EQ(1, ReferencesTo(map.Get()));
+}

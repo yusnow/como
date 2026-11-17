@@ -742,45 +742,91 @@ ECode HashMap::ContainsValue(
 ECode HashMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    AutoPtr<ISet> ks = mKeySet;
-    if (nullptr == ks) {
-        ks = new KeySet(this);
-        if (nullptr == ks) {
-            return E_OUT_OF_MEMORY_ERROR;
+    /**
+     * The view is made once and kept weakly (see the member's note).
+     *
+     * Held weakly, asking twice answers the same object for as long as
+     * anybody holds it, and a view nobody holds any more is made again; the
+     * table is never the one keeping the view alive, and so never kept alive
+     * by it either.
+     */
+    AutoPtr<IWeakReference> wr = mKeySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            keys = kept;
+            return NOERROR;
         }
-
-        mKeySet = ks;
     }
-    keys = std::move(ks);
+
+    AutoPtr<KeySet> view = new KeySet(this);
+    if (nullptr == view) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mKeySetView);
+    }
+    keys = (ISet*)view.Get();
+
     return NOERROR;
 }
 
 ECode HashMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
-    AutoPtr<ICollection> vs = mValues;
-    if (nullptr == vs) {
-        vs = new Values(this);
-        if (nullptr == vs) {
-            return E_OUT_OF_MEMORY_ERROR;
+    // Kept weakly, for the reason GetKeySet gives.
+    AutoPtr<IWeakReference> wr = mValuesView;
+    if (nullptr != wr) {
+        AutoPtr<ICollection> kept;
+        wr->Resolve(IID_ICollection, (IInterface**)&kept);
+        if (nullptr != kept) {
+            values = kept;
+            return NOERROR;
         }
-
-        mValues = vs;
     }
-    values = std::move(vs);
+
+    AutoPtr<Values> view = new Values(this);
+    if (nullptr == view) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ICollection*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mValuesView);
+    }
+    values = (ICollection*)view.Get();
+
     return NOERROR;
 }
 
 ECode HashMap::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
-    if (nullptr == mEntrySet) {
-        mEntrySet = new EntrySet(this);
-        if (nullptr == mEntrySet) {
-            return E_OUT_OF_MEMORY_ERROR;
+    // Kept weakly, for the reason GetKeySet gives.
+    AutoPtr<IWeakReference> wr = mEntrySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            entries = kept;
+            return NOERROR;
         }
     }
-    entries = mEntrySet;
+
+    AutoPtr<EntrySet> view = new EntrySet(this);
+    if (nullptr == view) {
+        return E_OUT_OF_MEMORY_ERROR;
+    }
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mEntrySetView);
+    }
+    entries = (ISet*)view.Get();
+
     return NOERROR;
 }
 
@@ -856,9 +902,6 @@ AutoPtr<TreeNode> HashMap::ReplacementTreeNode(
 void HashMap::Reinitialize()
 {
     mTable.Clear();
-    mEntrySet = nullptr;
-    mKeySet = nullptr;
-    mValues = nullptr;
     mModCount = 0;
     mThreshold = 0;
     mSize = 0;

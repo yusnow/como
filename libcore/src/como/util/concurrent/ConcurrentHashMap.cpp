@@ -1821,15 +1821,15 @@ ECode ConcurrentHashMap::ReplaceNode(
                             } else {
                                 FAIL_RETURN(ElementEquals(cv, pv, valueSame));
                             }
-                        if (valueSame) {
-                            oldVal = pv;
-                            if (nullptr != value) {
-                                VOLATILE_SET(p->mVal, value);
-                            } else if (t->RemoveTreeNode(p)) {
-                                VOLATILE_GET(AutoPtr<TreeNode> node, t->mFirst);
-                                SetTabAt(tab, i, Untreeify(node));
+                            if (valueSame) {
+                                oldVal = pv;
+                                if (nullptr != value) {
+                                    VOLATILE_SET(p->mVal, value);
+                                } else if (t->RemoveTreeNode(p)) {
+                                    VOLATILE_GET(AutoPtr<TreeNode> node, t->mFirst);
+                                    SetTabAt(tab, i, Untreeify(node));
+                                }
                             }
-                        }
                         }
                     } else if (nullptr != f->Probe(IID_ReservationNode)) {
                         Logger::E("ConcurrentHashMap", "Recursive update");
@@ -1896,52 +1896,91 @@ ECode ConcurrentHashMap::Clear()
 ECode ConcurrentHashMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    // The view is made once and handed out to everybody that asks for
-    // it. Without this lock two threads arriving together make one
-    // each: one of them is dropped as soon as the field is written
-    // over, and the two threads walk away with different views of one
-    // and the same map, which is published before it is finished.
+    /**
+     * The view is made once and kept weakly (see HashMap::GetKeySet), under
+     * this table's lock: two callers arriving together must not make one
+     * each, or they would walk away with different views of the one table.
+     */
     AutoLock lock(this);
 
-    if (nullptr == mKeySet) {
-        mKeySet = new KeySetView(this, nullptr);
-
-        if (nullptr == mKeySet)
-            return E_OUT_OF_MEMORY_ERROR;
+    AutoPtr<IWeakReference> wr = mKeySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            keys = kept;
+            return NOERROR;
+        }
     }
-    keys = mKeySet.Get();
+
+    AutoPtr<KeySetView> view = new KeySetView(this, nullptr);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mKeySetView);
+    }
+    keys = (ISet*)view.Get();
+
     return NOERROR;
 }
 
 ECode ConcurrentHashMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
-    // See GetKeySet: the view is made once, under this lock.
+    // Kept weakly and made under the lock, for the reason GetKeySet gives.
     AutoLock lock(this);
 
-    if (nullptr == mValues) {
-        mValues = new ValuesView(this);
-
-        if (nullptr == mValues)
-            return E_OUT_OF_MEMORY_ERROR;
+    AutoPtr<IWeakReference> wr = mValuesView;
+    if (nullptr != wr) {
+        AutoPtr<ICollection> kept;
+        wr->Resolve(IID_ICollection, (IInterface**)&kept);
+        if (nullptr != kept) {
+            values = kept;
+            return NOERROR;
+        }
     }
-    values = mValues.Get();
+
+    AutoPtr<ValuesView> view = new ValuesView(this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ICollection*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mValuesView);
+    }
+    values = (ICollection*)view.Get();
+
     return NOERROR;
 }
 
 ECode ConcurrentHashMap::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
-    // See GetKeySet: the view is made once, under this lock.
+    // Kept weakly and made under the lock, for the reason GetKeySet gives.
     AutoLock lock(this);
 
-    if (nullptr == mEntrySet) {
-        mEntrySet = new EntrySetView(this);
-
-        if (nullptr == mEntrySet)
-            return E_OUT_OF_MEMORY_ERROR;
+    AutoPtr<IWeakReference> wr = mEntrySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            entries = kept;
+            return NOERROR;
+        }
     }
-    entries = mEntrySet;
+
+    AutoPtr<EntrySetView> view = new EntrySetView(this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mEntrySetView);
+    }
+    entries = (ISet*)view.Get();
+
     return NOERROR;
 }
 

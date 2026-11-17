@@ -366,9 +366,14 @@ private:
 
     static constexpr Integer MAX_ARRAY_SIZE = IInteger::MAX_VALUE - 8;
 
-    VOLATILE AutoPtr<ISet> mKeySet;
-    VOLATILE AutoPtr<ISet> mEntrySet;
-    VOLATILE AutoPtr<ICollection> mValues;
+    /*
+     * The views, kept weakly: a view holds this table, so a table holding the
+     * view back would be a cycle no reference count can break. See
+     * HashMap::GetKeySet.
+     */
+    AutoPtr<IWeakReference> mKeySetView;
+    AutoPtr<IWeakReference> mValuesView;
+    AutoPtr<IWeakReference> mEntrySetView;
 
     static constexpr Integer KEYS = 0;
     static constexpr Integer VALUES = 1;

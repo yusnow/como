@@ -523,45 +523,89 @@ ECode Hashtable::ToString(
 ECode Hashtable::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    VOLATILE_GET(AutoPtr<ISet> keySet, mKeySet);
-    if (nullptr == keySet) {
-        keySet = Collections::CreateSynchronizedSet(new KeySet(this), this);
-        if (nullptr == keySet)
-            return E_OUT_OF_MEMORY_ERROR;
-
-        VOLATILE_SET(mKeySet, keySet);
+    /**
+     * The view is made once and kept weakly (see HashMap::GetKeySet).
+     *
+     * What is kept is the synchronised wrapper, because that is what the
+     * caller is answered; the wrapper holds the view, the view holds this
+     * table, and this table holds neither of them except by a count of its
+     * own that does not keep them alive.
+     */
+    AutoPtr<IWeakReference> wr = mKeySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            keys = kept;
+            return NOERROR;
+        }
     }
-    keys = std::move(keySet);
+
+    AutoPtr<ISet> view = Collections::CreateSynchronizedSet(new KeySet(this), this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe(view);
+    if (nullptr != source) {
+        source->GetWeakReference(mKeySetView);
+    }
+    keys = view;
+
     return NOERROR;
 }
 
 ECode Hashtable::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
-    VOLATILE_GET(AutoPtr<ISet> entrySet, mEntrySet);
-    if (nullptr == entrySet) {
-        entrySet = Collections::CreateSynchronizedSet(new EntrySet(this), this);
-        if (nullptr == entrySet)
-            return E_OUT_OF_MEMORY_ERROR;
-
-        VOLATILE_SET(mEntrySet, entrySet);
+    // Kept weakly, for the reason GetKeySet gives.
+    AutoPtr<IWeakReference> wr = mEntrySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            entries = kept;
+            return NOERROR;
+        }
     }
-    entries = std::move(entrySet);
+
+    AutoPtr<ISet> view = Collections::CreateSynchronizedSet(new EntrySet(this), this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe(view);
+    if (nullptr != source) {
+        source->GetWeakReference(mEntrySetView);
+    }
+    entries = view;
+
     return NOERROR;
 }
 
 ECode Hashtable::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
-    VOLATILE_GET(AutoPtr<ICollection> valueColl, mValues);
-    if (nullptr == valueColl) {
-        valueColl = Collections::CreateSynchronizedCollection(new ValueCollection(this), this);
-        if (nullptr == valueColl)
-            return E_OUT_OF_MEMORY_ERROR;
-
-        VOLATILE_SET(mValues, valueColl);
+    // Kept weakly, for the reason GetKeySet gives.
+    AutoPtr<IWeakReference> wr = mValuesView;
+    if (nullptr != wr) {
+        AutoPtr<ICollection> kept;
+        wr->Resolve(IID_ICollection, (IInterface**)&kept);
+        if (nullptr != kept) {
+            values = kept;
+            return NOERROR;
+        }
     }
-    values = std::move(valueColl);
+
+    AutoPtr<ICollection> view = Collections::CreateSynchronizedCollection(
+            new ValueCollection(this), this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe(view);
+    if (nullptr != source) {
+        source->GetWeakReference(mValuesView);
+    }
+    values = view;
+
     return NOERROR;
 }
 

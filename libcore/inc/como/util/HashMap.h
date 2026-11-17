@@ -456,7 +456,19 @@ protected:
      */
     Array<Node*> mTable;
 
-    AutoPtr<ISet> mEntrySet;
+    /**
+     * The views this table answers - a key set, a collection of the values,
+     * the entry set - kept weakly.
+     *
+     * A view holds this table, so a table holding the view back would be a
+     * cycle no reference count can break: a map a view had been asked of was
+     * never destroyed, and every pair it held went with it. Held weakly, a
+     * view somebody still holds is the one answered again, and one nobody
+     * holds any more is made again when it is next asked for.
+     */
+    AutoPtr<IWeakReference> mKeySetView;
+    AutoPtr<IWeakReference> mValuesView;
+    AutoPtr<IWeakReference> mEntrySetView;
 
     /**
      * The number of key-value mappings contained in this map.

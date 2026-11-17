@@ -301,39 +301,80 @@ Boolean LinkedHashMap::RemoveEldestEntry(
 ECode LinkedHashMap::GetKeySet(
     /* [out] */ AutoPtr<ISet>& keys)
 {
-    if (nullptr == mKeySet) {
-        mKeySet = new LinkedKeySet(this);
-
-        if (nullptr == mKeySet)
-            return E_OUT_OF_MEMORY_ERROR;
+    // Kept weakly, for the reason HashMap::GetKeySet gives: the view holds
+    // this table, so this table must not hold the view.
+    AutoPtr<IWeakReference> wr = mKeySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            keys = kept;
+            return NOERROR;
+        }
     }
-    keys = mKeySet;
+
+    AutoPtr<LinkedKeySet> view = new LinkedKeySet(this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mKeySetView);
+    }
+    keys = (ISet*)view.Get();
+
     return NOERROR;
 }
 
 ECode LinkedHashMap::GetValues(
     /* [out] */ AutoPtr<ICollection>& values)
 {
-    if (nullptr == mValues) {
-        mValues = new LinkedValues(this);
-
-        if (nullptr == mValues)
-            return E_OUT_OF_MEMORY_ERROR;
+    AutoPtr<IWeakReference> wr = mValuesView;
+    if (nullptr != wr) {
+        AutoPtr<ICollection> kept;
+        wr->Resolve(IID_ICollection, (IInterface**)&kept);
+        if (nullptr != kept) {
+            values = kept;
+            return NOERROR;
+        }
     }
-    values = mValues;
+
+    AutoPtr<LinkedValues> view = new LinkedValues(this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ICollection*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mValuesView);
+    }
+    values = (ICollection*)view.Get();
+
     return NOERROR;
 }
 
 ECode LinkedHashMap::GetEntrySet(
     /* [out] */ AutoPtr<ISet>& entries)
 {
-    if (nullptr == mEntrySet) {
-        mEntrySet = new LinkedEntrySet(this);
-
-        if (nullptr == mEntrySet)
-            return E_OUT_OF_MEMORY_ERROR;
+    AutoPtr<IWeakReference> wr = mEntrySetView;
+    if (nullptr != wr) {
+        AutoPtr<ISet> kept;
+        wr->Resolve(IID_ISet, (IInterface**)&kept);
+        if (nullptr != kept) {
+            entries = kept;
+            return NOERROR;
+        }
     }
-    entries = mEntrySet;
+
+    AutoPtr<LinkedEntrySet> view = new LinkedEntrySet(this);
+    if (nullptr == view)
+        return E_OUT_OF_MEMORY_ERROR;
+
+    AutoPtr<IWeakReferenceSource> source = IWeakReferenceSource::Probe((ISet*)view.Get());
+    if (nullptr != source) {
+        source->GetWeakReference(mEntrySetView);
+    }
+    entries = (ISet*)view.Get();
+
     return NOERROR;
 }
 
