@@ -1817,7 +1817,16 @@ ECode ConcurrentHashMap::ReplaceNode(
                             VOLATILE_GET(AutoPtr<IInterface> pv, p->mVal);
                             Boolean valueSame = false;
                             if (nullptr == cv) {
-                                valueSame = (nullptr == pv);
+                                /**
+                                 * An empty cv is the "by the key alone" agreement,
+                                 * the same rule the chain branch above keeps: the
+                                 * pair matches whatever it holds. Asking whether
+                                 * the value is nothing answers no for every pair
+                                 * this table can hold (it holds no nothing), so a
+                                 * key that had been through a tree could not be
+                                 * removed or replaced at all.
+                                 */
+                                valueSame = true;
                             } else {
                                 FAIL_RETURN(ElementEquals(cv, pv, valueSame));
                             }

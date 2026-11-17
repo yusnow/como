@@ -6867,3 +6867,106 @@ TEST(CConcurrentHashMapTest, ATableOfTwoPlacesAndOnePastTwoHundredAndFiftySix)
         EXPECT_TRUE(same) << "key " << i << " answers the wrong value";
     }
 }
+
+/**
+ * How many references an object has, read without leaving one of its own:
+ * AddRef answers the count after the one it takes, and the Release that
+ * follows puts that one back.
+ */
+static Integer ReferencesTo(
+    /* [in] */ IInterface* object)
+{
+    Integer taken = object->AddRef();
+    object->Release();
+    return taken - 1;
+}
+
+/** A table to drive, made the way the cases make one. */
+static AutoPtr<IConcurrentHashMap> NewConcurrentHashMap()
+{
+    AutoPtr<IConcurrentHashMap> map;
+    EXPECT_EQ(NOERROR, CConcurrentHashMap::New(IID_IConcurrentHashMap,
+            (IInterface**)&map));
+    return map;
+}
+
+//---- The views a table answers do not keep it alive ------------------------
+//
+// A view holds the table it is a view of, so that a caller may keep the view
+// after letting the table go. The table must not hold the view back: the two
+// references would close a cycle that no count can break, and the table and
+// everything in it would never be destroyed. While somebody holds the view,
+// asking twice still answers that one.
+
+TEST(CConcurrentHashMapTest, AViewHoldsTheTableButTheTableDoesNotHoldTheView)
+{
+    AutoPtr<IConcurrentHashMap> map = NewConcurrentHashMap();
+    ASSERT_NE(nullptr, map.Get());
+    EXPECT_EQ(NOERROR, map->Put(CoreUtils::Box(1), CoreUtils::Box(2)));
+
+    AutoPtr<ISet> keys;
+    EXPECT_EQ(NOERROR, map->GetKeySet(keys));
+    ASSERT_NE(nullptr, keys.Get());
+    // The caller's reference and the view's.
+    EXPECT_EQ(2, ReferencesTo(map.Get()));
+
+    // While it is held, the same view is answered again.
+    AutoPtr<ISet> again;
+    EXPECT_EQ(NOERROR, map->GetKeySet(again));
+    EXPECT_EQ((IInterface*)keys.Get(), (IInterface*)again.Get());
+
+    // Letting the views go lets the table go with them.
+    keys = nullptr;
+    again = nullptr;
+    EXPECT_EQ(1, ReferencesTo(map.Get()));
+}
+
+//---- A key that went through a tree comes out again ------------------------
+//
+// A bin holding eight keys of one hash, in a table large enough to allow it,
+// is kept as a tree rather than as a chain. A key that lives in such a bin
+// has to answer like any other: taken out by its key alone, and replaced by
+// its key alone. The tree branch used to ask whether the value it found was
+// nothing - which no pair of this table can be - so the pair stayed where it
+// was and the caller was told there had been nothing there.
+
+TEST(CConcurrentHashMapTest, AKeyThatWentThroughATreeComesOutAndIsReplaced)
+{
+    AutoPtr<IConcurrentHashMap> map;
+    ASSERT_EQ(NOERROR, CConcurrentHashMap::New(IID_IConcurrentHashMap,
+            (IInterface**)&map));
+
+    // A bin is only allowed to become a tree once the table itself holds
+    // MIN_TREEIFY_CAPACITY (64) slots; below that a crowded bin is grown.
+    for (Integer i = 0; i < 64; i++) {
+        ASSERT_EQ(NOERROR, map->Put(CoreUtils::Box(1000000 + i),
+                CoreUtils::Box(i), nullptr));
+    }
+
+    // Every key of this family folds to one bin: the table takes
+    // `h ^ (h >>> 16)` for the bucket, and `(s << 16) | (base ^ s)` folds to
+    // `base` for every `s`.
+    const Integer COUNT = 12;
+    AutoPtr<IInterface> keys[COUNT];
+    for (Integer i = 0; i < COUNT; i++) {
+        keys[i] = CoreUtils::Box((i << 16) | (777 ^ i));
+        ASSERT_EQ(NOERROR, map->Put(keys[i], CoreUtils::Box(i), nullptr));
+    }
+
+    AutoPtr<IInterface> gone;
+    EXPECT_EQ(NOERROR, map->Remove(keys[3], &gone));
+    ASSERT_NE(nullptr, gone.Get()) << "the value the key held comes back";
+    EXPECT_EQ(3, CoreUtils::Unbox(IInteger::Probe(gone)));
+    Boolean there = true;
+    EXPECT_EQ(NOERROR, map->ContainsKey(keys[3], there));
+    EXPECT_FALSE(there) << "the pair is really gone";
+
+    AutoPtr<IInterface> before;
+    EXPECT_EQ(NOERROR, map->Replace(keys[4], CoreUtils::Box(4444), &before));
+    ASSERT_NE(nullptr, before.Get()) << "the value it held comes back";
+    EXPECT_EQ(4, CoreUtils::Unbox(IInteger::Probe(before)));
+    AutoPtr<IInterface> now;
+    EXPECT_EQ(NOERROR, map->Get(keys[4], now));
+    ASSERT_NE(nullptr, now.Get());
+    EXPECT_EQ(4444, CoreUtils::Unbox(IInteger::Probe(now)));
+}
