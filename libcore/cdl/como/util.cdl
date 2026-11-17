@@ -2773,6 +2773,25 @@ coclass CFutureTask
     interface como::core::IRunnable;
 }
 
+/**
+ * The coclass of an element that comes due at a time, the kind CDelayQueue
+ * keeps: java's `Delayed`. It is what the queue orders by and waits for.
+ */
+coclass CDelayed
+{
+    //@CDelayed_1#
+    /**
+     * Due after `delay` of `unit` from now.
+     *
+     * Returns E_POINTER_NULL_EXCEPTION when unit is null.
+     */
+    Constructor(
+        [in] Long delay,
+        [in] como::util::concurrent::ITimeUnit* unit);
+
+    interface IDelayed;
+}
+
 coclass CCountDownLatch
 {
     //@CCountDownLatch_1#
