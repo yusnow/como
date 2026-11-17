@@ -336,7 +336,19 @@ ECode HashMap::PutVal(
     Integer i = (n - 1) & hash;
     AutoPtr<Node> p = tab[i];
     if (nullptr == p) {
-        tab.Set(i, NewNode(hash, key, value, nullptr));
+        {
+            /**
+             * The table keeps a reference of its own.
+             *
+             * NewNode() answers an AutoPtr, so the count is one while the
+             * temporary lives and drops to zero the moment it goes out of
+             * scope -- leaving mTable pointing at a destroyed node. Walking the
+             * map twice then dereferences it (HashIterator's mNext = t[index]).
+             */
+            AutoPtr<Node> node = NewNode(hash, key, value, nullptr);
+            node->AddRef();
+            tab.Set(i, node.Get());
+        }
     } else {
         AutoPtr<Node> e;
         AutoPtr<IInterface> k = p->mKey;
@@ -653,7 +665,12 @@ ECode HashMap::Clear()
     if (!mTable.IsNull() && mSize > 0) {
         mSize = 0;
         for (Integer i = 0;  i < mTable.GetLength();  i++) {
-            mTable.Set(i, nullptr);
+            Node *node = mTable[i];
+            if (nullptr != node) {
+                // Give back the reference the table took in Put()/Resize().
+                node->Release();
+                mTable.Set(i, nullptr);
+            }
         }
     }
     return NOERROR;
