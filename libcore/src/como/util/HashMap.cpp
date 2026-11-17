@@ -322,6 +322,7 @@ ECode HashMap::Put(
     if (nullptr != prevValue) {
         v.MoveTo(prevValue);
     }
+
     return NOERROR;
 }
 
@@ -354,16 +355,17 @@ ECode HashMap::PutVal(
     if (nullptr == p) {
         {
             /**
-             * The table keeps a reference of its own.
+             * The table takes over the one strong reference NewNode() produced.
              *
-             * NewNode() answers an AutoPtr, so the count is one while the
-             * temporary lives and drops to zero the moment it goes out of
-             * scope -- leaving mTable pointing at a destroyed node. Walking the
-             * map twice then dereferences it (HashIterator's mNext = t[index]).
+             * Moving it out (instead of AddRef'ing and letting the AutoPtr drop
+             * its own reference) keeps exactly one owner for the slot: the
+             * previous code left two, and the extra one made Clear()/treeify's
+             * hand-over release the node out from under mTable.
              */
             AutoPtr<Node> node = NewNode(hash, key, value, nullptr);
-            node->AddRef();
-            tab.Set(i, node.Get());
+            Node *rawNode = nullptr;
+            node.MoveTo(&rawNode);
+            tab.Set(i, rawNode);
         }
     } else {
         AutoPtr<Node> e;
@@ -543,7 +545,10 @@ void HashMap::TreeifyBin(
     }
 
     Integer index = (n - 1) & hash;
-    AutoPtr<Node> e = tab[index];
+    // Keep the old head around: the slot holds a reference on it that must be
+    // given back once the slot points at the tree instead.
+    Node *oldHead = tab[index];
+    AutoPtr<Node> e = oldHead;
     if (nullptr == e) {
         return;
     }
@@ -562,10 +567,18 @@ void HashMap::TreeifyBin(
         e = e->mNext;
     } while (nullptr != e);
 
-    tab.Set(index, hd);
+    tab.Set(index, hd.Get());
     if (nullptr != hd) {
+        // The slot takes over the new head. Without this the AutoPtr `hd` drops
+        // its reference on return and the tree is destroyed while mTable still
+        // points at it (HashIterator then walks freed nodes).
+        hd->AddRef();
         hd->Treeify(tab);
     }
+
+    // The slot no longer holds the old linked-list head.
+    oldHead->Release();
+
 }
 
 ECode HashMap::PutAll(
@@ -672,10 +685,11 @@ ECode HashMap::RemoveNode(
         // The slot no longer holds `found`.
         found->Release();
     } else {
-        // AutoPtr assignment moves the chain reference from p to found->mNext.
+        // AutoPtr assignment moves the chain reference from p to found->mNext;
+        // it releases `found` as it goes. A middle node has no slot reference of
+        // its own -- only the slot's head does -- so releasing it here would
+        // drop one reference too many.
         p->mNext = found->mNext;
-        // The slot's reference to `found` goes away with it.
-        found->Release();
     }
 
     ++mModCount;
@@ -1184,13 +1198,13 @@ ECode HashMap::HashIterator::GetNextNode(
         return E_CONCURRENT_MODIFICATION_EXCEPTION;
     }
 
-    AutoPtr<Node> e = mNext;
+    Node *e = mNext;
     if (nullptr == e) {
         return E_NO_SUCH_ELEMENT_EXCEPTION;
     }
 
     mCurrent = e;
-    mNext = e->mNext;
+    mNext = e->mNext.Get();
     Array<Node*>& t = mOwner->mTable;
     if (nullptr == mNext && !t.IsNull()) {
         while (mIndex < t.GetLength()) {
@@ -1201,13 +1215,15 @@ ECode HashMap::HashIterator::GetNextNode(
         }
     }
 
-    e.MoveTo(node);
+    // The caller receives a reference of its own; the iterator only borrows.
+    e->AddRef();
+    *node = e;
     return NOERROR;
 }
 
 ECode HashMap::HashIterator::Remove()
 {
-    AutoPtr<Node> p = mCurrent;
+    Node *p = mCurrent;
     if (nullptr == p) {
         return como::core::E_ILLEGAL_STATE_EXCEPTION;
     }

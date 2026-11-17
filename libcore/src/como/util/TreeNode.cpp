@@ -54,6 +54,9 @@ void TreeNode::MoveRootToFront(
         AutoPtr<TreeNode> first = (TreeNode*)tab[index];
         if (root != first) {
             AutoPtr<Node> rn;
+            // The slot takes over root; the reference it held on `first` is
+            // given back at the end of this block.
+            root->AddRef();
             tab.Set(index, root);
             AutoPtr<TreeNode> rp = root->mPrev;
             if (rn = root->mNext, nullptr != rn) {
@@ -67,6 +70,10 @@ void TreeNode::MoveRootToFront(
             }
             root->mNext = first;
             root->mPrev = nullptr;
+            // The slot no longer holds `first`; root->mNext does now.
+            if (nullptr != first) {
+                first->Release();
+            }
         }
         CHECK(CheckInvariants(root));
     }
@@ -310,8 +317,10 @@ void TreeNode::RemoveTreeNode(
         succ->mPrev = pred;
     }
     if (nullptr == first) {
-        // The slot no longer holds `this`; the caller still does.
-        Release();
+        // Only a node that was the slot's head carries the slot's reference.
+        if (nullptr == pred) {
+            Release();
+        }
         return;
     }
     if (nullptr != root->mParent) {
@@ -320,7 +329,9 @@ void TreeNode::RemoveTreeNode(
     if (nullptr == root || nullptr == root->mRight || (rl = root->mLeft, nullptr == rl) ||
         nullptr == rl->mLeft) {
         tab.Set(index, first->Untreeify(map));  // too small
-        Release();                              // the slot no longer holds `this`
+        if (nullptr == pred) {                  // only the slot's head holds it
+            Release();
+        }
         return;
     }
     TreeNode* p = this;
@@ -408,9 +419,14 @@ void TreeNode::RemoveTreeNode(
         MoveRootToFront(tab, r);
     }
 
-    // The slot no longer holds `this`; the caller still does, so the node stays
-    // alive for the rest of RemoveNode.
-    Release();
+    // The slot holds a reference on its head only. When this node was that head
+    // the slot's reference is handed back here; a node in the middle of the
+    // chain never had one -- `pred->mNext = succ` already dropped the chain's.
+    // Either way the caller's AutoPtr keeps the node alive for the rest of
+    // RemoveNode.
+    if (nullptr == pred) {
+        Release();
+    }
 }
 
 void TreeNode::Split(

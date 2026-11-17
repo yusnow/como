@@ -199,8 +199,12 @@ public:
 
     private:
         AutoPtr<HashMap> mOwner;   // held (see AbstractList.h)
-        AutoPtr<Node> mNext;
-        AutoPtr<Node> mCurrent;
+        // Borrowed: the table and the mNext chain own the nodes, the same way
+        // java.util.Iterator does not own its elements. Holding them here gave
+        // every node a second owner, and that extra reference was dropped at the
+        // wrong moment while the bucket was being treeified.
+        Node *mNext = nullptr;
+        Node *mCurrent = nullptr;
         Integer mExpectedModCount;
         Integer mIndex;
     };
