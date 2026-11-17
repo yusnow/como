@@ -42,7 +42,7 @@ namespace concurrent {
 // FutureTask
 //=========================================================================
 
-COMO_INTERFACE_IMPL_2(FutureTask, SyncObject, IFuture, IRunnable);
+COMO_INTERFACE_IMPL_3(FutureTask, SyncObject, IFuture, IRunnable, IRunningFuture);
 
 ECode FutureTask::Constructor(
     /* [in] */ IRunnable* task)
@@ -58,11 +58,12 @@ ECode FutureTask::Constructor(
     return NOERROR;
 }
 
-void FutureTask::SetRunner(
+ECode FutureTask::SetRunner(
     /* [in] */ IThread* runner)
 {
     std::unique_lock<std::mutex> guard(mMutex);
     mRunner = runner;
+    return NOERROR;
 }
 
 ECode FutureTask::Cancel(
@@ -1280,9 +1281,17 @@ void ThreadPoolExecutor::Work(
          * (runWorker() calls task.run()), and a body handed in as itself is
          * run as it is.
          */
-        FutureTask* task = static_cast<FutureTask*>(IFuture::Probe(head));
-        IRunnable* plain = (nullptr != task) ? nullptr : IRunnable::Probe(head.Get());
-        if (nullptr == task && nullptr == plain) {
+        /**
+         * What answers IFuture is not necessarily the FutureTask above: a body
+         * may be a future of its own (a CFutureTask, which runs a callable and
+         * keeps what it answered), and casting one to the other reads SetRunner
+         * out of the wrong vtable. What is asked instead is whether the body
+         * answers IRunningFuture, which only this pool's own future does;
+         * anything else is run as the runnable it is.
+         */
+        IRunningFuture* task = IRunningFuture::Probe(head);
+        IRunnable* plain = IRunnable::Probe(head.Get());
+        if ((nullptr == task) && (nullptr == plain)) {
             head = nullptr;
             continue;
         }
@@ -1301,7 +1310,7 @@ void ThreadPoolExecutor::Work(
          */
         if (nullptr != task) {
             task->SetRunner(mine);
-            task->Run(nullptr);
+            plain->Run();
             task->SetRunner(nullptr);
         }
         else {

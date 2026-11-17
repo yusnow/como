@@ -54,6 +54,7 @@
 #include "como/util/concurrent/atomic/CAtomicBoolean.h"
 #include "como/util/concurrent/CTimeUnit.h"
 #include "como/util/concurrent/CCountDownLatch.h"
+#include "como/util/concurrent/CFutureTask.h"
 #include "como/util/concurrent/CCyclicBarrier.h"
 #include "como/util/concurrent/CDelayQueue.h"
 #include "como/util/concurrent/CExchanger.h"
@@ -917,6 +918,7 @@ COMO_OBJECT_IMPL(CLinkedTransferQueue);
 COMO_OBJECT_IMPL(CConcurrentLinkedQueue);
 COMO_OBJECT_IMPL(CConcurrentHashMap);
 COMO_OBJECT_IMPL(CCountDownLatch);
+COMO_OBJECT_IMPL(CFutureTask);
 COMO_OBJECT_IMPL(CCyclicBarrier);
 COMO_OBJECT_IMPL(CDelayQueue);
 COMO_OBJECT_IMPL(CExchanger);

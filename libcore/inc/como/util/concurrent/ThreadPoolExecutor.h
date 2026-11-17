@@ -20,6 +20,7 @@
 #include "como.util.concurrent.IExecutor.h"
 #include "como.util.concurrent.IExecutorService.h"
 #include "como.util.concurrent.IFuture.h"
+#include "como.util.concurrent.IRunningFuture.h"
 #include "como.util.concurrent.IRejectedExecutionHandler.h"
 #include "como.util.concurrent.ITimeUnit.h"
 #include "como.util.concurrent.IThreadPoolExecutor.h"
@@ -59,6 +60,7 @@ class COM_PUBLIC FutureTask
     : public SyncObject
     , public IFuture
     , public IRunnable
+    , public IRunningFuture
 {
 public:
     COMO_INTERFACE_DECL();
@@ -121,8 +123,8 @@ public:
      * interrupt finds it. Set and cleared by the pool's threads; nothing else
      * has any business saying it.
      */
-    void SetRunner(
-        /* [in] */ IThread* runner);
+    ECode SetRunner(
+        /* [in] */ IThread* runner) override;
 
     /**
      * Answers whether this one was stopped before its body was run.

@@ -94,6 +94,32 @@ interface IFuture
         [out] IInterface&& result);
 }
 
+/**
+ * A future that knows which thread is running it: what a pool needs in order to
+ * reach the body it took out of its queue.
+ *
+ * java has no such interface because it has `instanceof`: ThreadPoolExecutor
+ * asks whether what it took out is a `FutureTask` and, being one, tells it which
+ * thread runs it, so that a stop that may interrupt has somewhere to reach.
+ * Here the pool used to assume that anything answering IFuture *was* its own
+ * FutureTask and cast it - and a body that answers IFuture without being that
+ * class (a CFutureTask, which runs a callable and keeps what it answered) was
+ * then handed to SetRunner through the wrong vtable, which took the process
+ * down. What the pool asks now is this, and a body that does not answer it is
+ * simply run as the runnable it is.
+ */
+[
+    version(0.1.0)
+]
+interface IRunningFuture
+{
+    /**
+     * Says which thread is running this body, or nothing when it is over.
+     */
+    SetRunner(
+        [in] como::core::IThread* runner);
+}
+
 }
 }
 }

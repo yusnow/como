@@ -97,6 +97,7 @@ include "como/util/concurrent/IDelayed.cdl"
 include "como/util/concurrent/Exceptions.cdl"
 include "como/util/concurrent/IExecutor.cdl"
 include "como/util/concurrent/IFuture.cdl"
+include "como/util/concurrent/ICallable.cdl"
 include "como/util/concurrent/IExecutorService.cdl"
 include "como/util/concurrent/ExecutorsClass.cdl"
 include "como/util/concurrent/ICopyOnWriteArrayList.cdl"
@@ -2756,6 +2757,22 @@ coclass CSemaphore
 [
     version(0.1.0)
 ]
+/**
+ * The coclass of a body whose result can be waited for, the counterpart of
+ * java.util.concurrent.FutureTask: it is a body (a pool or a thread runs it)
+ * and it is a future (whoever handed it over can wait for what it answered,
+ * ask whether it is done, and call it off before it has started).
+ */
+coclass CFutureTask
+{
+    //@CFutureTask_1#
+    Constructor(
+        [in] como::util::concurrent::ICallable* callable);
+
+    interface IFuture;
+    interface como::core::IRunnable;
+}
+
 coclass CCountDownLatch
 {
     //@CCountDownLatch_1#
@@ -3179,6 +3196,7 @@ coclass CThreadPoolExecutor
     interface IExecutorService;
     interface IExecutor;
     interface IThreadPoolExecutor;
+    interface IRunningFuture;
 }
 
 /**
