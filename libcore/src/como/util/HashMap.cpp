@@ -646,9 +646,20 @@ ECode HashMap::RemoveNode(
     if (TreeNode::IsTreeNode(found)) {
         static_cast<TreeNode*>(found.Get())->RemoveTreeNode(this, tab, movable);
     } else if (found == p) {
-        tab.Set(index, found->mNext);
+        Node *next = found->mNext;
+        if (nullptr != next) {
+            // The slot takes over this node, so it needs the reference the
+            // slot used to hold on `found`.
+            next->AddRef();
+        }
+        tab.Set(index, next);
+        // The slot no longer holds `found`.
+        found->Release();
     } else {
+        // AutoPtr assignment moves the chain reference from p to found->mNext.
         p->mNext = found->mNext;
+        // The slot's reference to `found` goes away with it.
+        found->Release();
     }
 
     ++mModCount;
