@@ -184,9 +184,20 @@ ECode TimeZoneNames::GetZoneStrings(
         aLocale = como::util::Locale::GetDefault();
     }
     AutoPtr<IInterface> v;
-    GetCachedZoneStrings()->Get(aLocale, v);
+    FAIL_RETURN(GetCachedZoneStrings()->Get(aLocale, v));
     AutoPtr<IArrayHolder> zoneStringsHolder = std::move(v);
     *zoneStrings = new Array<Array<String>>();
+    if (nullptr == zoneStringsHolder) {
+        /**
+         * A cache answers nothing for a place whose table it could not build -
+         * in a tree without tzdata there is nothing to read - and what came
+         * next read through that nothing. An empty table is what a caller gets
+         * for a place with no names: the table holds a row per zone, and no
+         * rows say the same thing as no names without a crash.
+         */
+        return NOERROR;
+    }
+
     return zoneStringsHolder->GetArray(*zoneStrings);
 }
 

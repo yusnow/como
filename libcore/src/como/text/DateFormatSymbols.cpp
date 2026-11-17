@@ -604,27 +604,39 @@ Array<Array<String>> DateFormatSymbols::InternalZoneStrings()
             mZoneStrings = *mZoneStringsHeld;
             delete mZoneStringsHeld;
         }
+        /**
+         * A row is the id of a zone and its four names, and a zone this tree
+         * has no data for cannot be made - `GetTimeZone` then answers nothing,
+         * which used to be read through. A name it could not be given stays
+         * nothing, which is what the caller reads as "no name" anyway.
+         */
         for (Array<String> zone : mZoneStrings) {
+            if (zone.GetLength() < 5) {
+                continue;
+            }
             String id = zone[0];
-            if (zone[1].IsNull()) {
-                AutoPtr<ITimeZone> tz;
-                TimeZone::GetTimeZone(id, &tz);
-                tz->GetDisplayName(false, ITimeZone::LONG, mLocale, zone[1]);
+            if (id.IsNull()) {
+                continue;
             }
-            if (zone[2].IsNull()) {
+            if (zone[1].IsNull() || zone[2].IsNull() ||
+                    zone[3].IsNull() || zone[4].IsNull()) {
                 AutoPtr<ITimeZone> tz;
                 TimeZone::GetTimeZone(id, &tz);
-                tz->GetDisplayName(false, ITimeZone::SHORT, mLocale, zone[2]);
-            }
-            if (zone[3].IsNull()) {
-                AutoPtr<ITimeZone> tz;
-                TimeZone::GetTimeZone(id, &tz);
-                tz->GetDisplayName(true, ITimeZone::LONG, mLocale, zone[3]);
-            }
-            if (zone[4].IsNull()) {
-                AutoPtr<ITimeZone> tz;
-                TimeZone::GetTimeZone(id, &tz);
-                tz->GetDisplayName(true, ITimeZone::SHORT, mLocale, zone[4]);
+                if (nullptr == tz) {
+                    continue;
+                }
+                if (zone[1].IsNull()) {
+                    tz->GetDisplayName(false, ITimeZone::LONG, mLocale, zone[1]);
+                }
+                if (zone[2].IsNull()) {
+                    tz->GetDisplayName(false, ITimeZone::SHORT, mLocale, zone[2]);
+                }
+                if (zone[3].IsNull()) {
+                    tz->GetDisplayName(true, ITimeZone::LONG, mLocale, zone[3]);
+                }
+                if (zone[4].IsNull()) {
+                    tz->GetDisplayName(true, ITimeZone::SHORT, mLocale, zone[4]);
+                }
             }
         }
     }
