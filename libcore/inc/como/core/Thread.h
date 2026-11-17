@@ -59,6 +59,13 @@ public:
     ECode Constructor();
 
     ECode Constructor(
+        /* [in] */ IRunnable* target);
+
+    ECode Constructor(
+        /* [in] */ IRunnable* target,
+        /* [in] */ const String& name);
+
+    ECode Constructor(
         /* [in] */ IThreadGroup* group,
         /* [in] */ const String& name,
         /* [in] */ Integer priority,

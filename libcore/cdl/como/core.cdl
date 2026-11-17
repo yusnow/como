@@ -177,6 +177,25 @@ coclass CThread
     Constructor();
 
     /**
+     * Creates a thread that runs `target` when it is started, and is named
+     * "Thread-n". This is java's Thread(Runnable): what a thread pool, or
+     * anything else that has a thing to run and no thread to run it on, asks
+     * for. The thread is not started; answers NOERROR.
+     */
+    //@CThread_4#
+    Constructor(
+        [in] IRunnable* target);
+
+    /**
+     * Creates a thread that runs `target` when it is started, with the given
+     * name. java's Thread(Runnable, String).
+     */
+    //@CThread_5#
+    Constructor(
+        [in] IRunnable* target,
+        [in] String name);
+
+    /**
      * Creates a thread in the given group, with the given name, priority
      * and daemon flag. The group must not be null. The thread is not
      * started; answers NOERROR.

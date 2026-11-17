@@ -296,6 +296,30 @@ ECode Thread::Constructor()
 }
 
 ECode Thread::Constructor(
+    /* [in] */ IRunnable* target)
+{
+    String name = String::Format("Thread-%d", GetNextThreadNum());
+    return Init(nullptr, target, name, 0);
+}
+
+ECode Thread::Constructor(
+    /* [in] */ IRunnable* target,
+    /* [in] */ const String& name)
+{
+    /**
+     * A thread made of something to run is java's Thread(Runnable): the runnable
+     * is what the native thread's body runs, so it is handed to Init here and
+     * from there to the start of the thread. A name of nothing is what java
+     * answers for a thread named nothing - it keeps the default one.
+     */
+    String called = name;
+    if (called.IsNull()) {
+        called = String::Format("Thread-%d", GetNextThreadNum());
+    }
+    return Init(nullptr, target, called, 0);
+}
+
+ECode Thread::Constructor(
     /* [in] */ IThreadGroup* group,
     /* [in] */ const String& name,
     /* [in] */ Integer priority,
