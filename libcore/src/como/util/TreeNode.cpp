@@ -296,14 +296,22 @@ void TreeNode::RemoveTreeNode(
     TreeNode* pred = mPrev;
     if (nullptr == pred) {
         first = succ;
+        if (nullptr != first) {
+            // The slot takes over this node, so it needs the reference the
+            // slot used to hold on `this`.
+            first->AddRef();
+        }
         tab.Set(index, first);
     } else {
+        // AutoPtr assignment moves the chain reference off `this`.
         pred->mNext = succ;
     }
     if (nullptr != succ) {
         succ->mPrev = pred;
     }
     if (nullptr == first) {
+        // The slot no longer holds `this`; the caller still does.
+        Release();
         return;
     }
     if (nullptr != root->mParent) {
@@ -312,6 +320,7 @@ void TreeNode::RemoveTreeNode(
     if (nullptr == root || nullptr == root->mRight || (rl = root->mLeft, nullptr == rl) ||
         nullptr == rl->mLeft) {
         tab.Set(index, first->Untreeify(map));  // too small
+        Release();                              // the slot no longer holds `this`
         return;
     }
     TreeNode* p = this;
@@ -398,6 +407,10 @@ void TreeNode::RemoveTreeNode(
     if (movable) {
         MoveRootToFront(tab, r);
     }
+
+    // The slot no longer holds `this`; the caller still does, so the node stays
+    // alive for the rest of RemoveNode.
+    Release();
 }
 
 void TreeNode::Split(
