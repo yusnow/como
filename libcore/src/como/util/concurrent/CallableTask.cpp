@@ -79,15 +79,27 @@ ECode CallableTask::Run()
 
     AutoPtr<IInterface> result;
     if (SUCCEEDED(ec)) {
+        /**
+         * The answer is carried as a number and the box for it is made here, so
+         * what that box says has to be looked at: by the time it is made the
+         * body has already answered, and a failure from New is this side's, not
+         * the body's. Letting it pass would leave `result` empty beside a
+         * failure code, and Get() would answer the failure as though the body
+         * had failed - neither what happened nor what a caller can act on.
+         */
         if ((value >= (Long)IInteger::MIN_VALUE) && (value <= (Long)IInteger::MAX_VALUE)) {
             AutoPtr<IInteger> boxed;
             ec = CInteger::New((Integer)value, IID_IInteger, (IInterface**)&boxed);
-            result = boxed;
+            if (SUCCEEDED(ec)) {
+                result = boxed;
+            }
         }
         else {
             AutoPtr<ILong> boxed;
             ec = CLong::New(value, IID_ILong, (IInterface**)&boxed);
-            result = boxed;
+            if (SUCCEEDED(ec)) {
+                result = boxed;
+            }
         }
     }
 
