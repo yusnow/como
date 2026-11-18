@@ -135,11 +135,15 @@ public:
 protected:
     virtual AutoPtr<IInterface> InitialValue();
 
-    virtual AutoPtr<ThreadLocalMap> GetMap(
-        /* [in] */ IThread* t);
+    /**
+     * The values of the thread that is asking, kept with the thread itself
+     * rather than on a Thread object: a caller's own thread has no such object
+     * on its first call, and a value put then must be the same one that is read
+     * back once the runtime has given it one.
+     */
+    static AutoPtr<ThreadLocalMap>& MapOfThisThread();
 
     virtual void CreateMap(
-        /* [in] */ IThread* t,
         /* [in] */ IInterface* firstValue);
 
 private:

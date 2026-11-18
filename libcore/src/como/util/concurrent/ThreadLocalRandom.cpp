@@ -119,52 +119,30 @@ Long SeedForThisThread()
  */
 Long CurrentSeed()
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    if (nullptr == t) {
-        if (0 == tlSeed) {
-            tlSeed = SeedForThisThread();
-        }
-        return tlSeed;
+    if (0 == tlSeed) {
+        tlSeed = SeedForThisThread();
     }
-    return GET_LONG(CThread::From(t), mThreadLocalRandomSeed);
+    return tlSeed;
 }
 
 void PutSeed(
     /* [in] */ Long seed)
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    if (nullptr == t) {
-        tlSeed = seed;
-        return;
-    }
-    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed, seed);
+    tlSeed = seed;
 }
 
 Integer CurrentProbe()
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    if (nullptr == t) {
-        if (0 == tlProbe) {
-            tlProbe = ProbeForThisThread();
-        }
-        return tlProbe;
+    if (0 == tlProbe) {
+        tlProbe = ProbeForThisThread();
     }
-    return GET_INT(CThread::From(t), mThreadLocalRandomProbe);
+    return tlProbe;
 }
 
 void PutProbe(
     /* [in] */ Integer probe)
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    if (nullptr == t) {
-        tlProbe = probe;
-        return;
-    }
-    PUT_INT(CThread::From(t), mThreadLocalRandomProbe, probe);
+    tlProbe = probe;
 }
 
 }  // namespace
@@ -664,33 +642,15 @@ Integer ThreadLocalRandom::NextSecondarySeed()
     pthread_once(&sThreadLocalRandomIsStaticInitialized, StaticInitialize);
     Integer r;
     Long seed;
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-
-    // The same as the probe and the seed: a thread the runtime did not make
-    // keeps its secondary seed itself, or nothing would be kept at all - and
-    // reading it through the null Thread is what used to take the process down.
-    if (nullptr == t) {
-        if ((r = tlSecondarySeed) != 0) {
-            r ^= r << 13;  // xorshift
-            r ^= (UInteger)r >> 17;
-            r ^= r << 5;
-        }
-        else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed), (r = Mix32(seed)) == 0) {
-            r = 1;  // avoid zero
-        }
-        tlSecondarySeed = r;
-        return r;
-    }
-
-    if ((r = GET_INT(CThread::From(t), mThreadLocalRandomSecondarySeed)) != 0) {
+    if ((r = tlSecondarySeed) != 0) {
         r ^= r << 13;  // xorshift
         r ^= (UInteger)r >> 17;
         r ^= r << 5;
-    } else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed), (r = Mix32(seed)) == 0) {
+    }
+    else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed), (r = Mix32(seed)) == 0) {
         r = 1;  // avoid zero
     }
-    PUT_INT(CThread::From(t), mThreadLocalRandomSecondarySeed, r);
+    tlSecondarySeed = r;
     return r;
 }
 

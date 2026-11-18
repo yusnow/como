@@ -381,7 +381,12 @@ private:
     /** The handler called for a thread that has none of its own. */
     static AutoPtr<IUncaughtExceptionHandler> sDefaultUncaughtHandler;
 
-    AutoPtr<ThreadLocal::ThreadLocalMap> mThreadLocals;
+    /**
+     * The thread-local values used to live here, on the thread object. They live
+     * with the thread now (see ThreadLocal::MapOfThisThread): a thread that came
+     * in from outside has no thread object on its first call, and a value put
+     * then has to be the same one that is read back afterwards.
+     */
 
     Long mStackSize;
 

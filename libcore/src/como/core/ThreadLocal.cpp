@@ -25,6 +25,27 @@ using como::util::concurrent::atomic::IID_IAtomicInteger;
 namespace como {
 namespace core {
 
+namespace {
+
+/*
+ * This thread's values, kept with the thread itself.
+ *
+ * java keeps them on the Thread object, and so did this at first. A thread that
+ * came in from outside - every Python thread is one - has no such object on its
+ * first call: the runtime gives it one during that call, after this point. A
+ * value put before that was either dropped (`CreateMap` had nowhere to put it)
+ * or landed in a second store made for threads without an object, and was not
+ * to be found again once the thread had one. One store per thread, from the
+ * first call on, is what makes both halves the same place.
+ */
+}  // namespace
+
+/*static*/ AutoPtr<ThreadLocal::ThreadLocalMap>& ThreadLocal::MapOfThisThread()
+{
+    thread_local AutoPtr<ThreadLocalMap> map;
+    return map;
+}
+
 COMO_INTERFACE_IMPL_1(ThreadLocal, SyncObject, IThreadLocal);
 
 static AutoPtr<IAtomicInteger> CreateGenerator()
@@ -67,9 +88,7 @@ AutoPtr<IInterface> ThreadLocal::InitialValue()
 ECode ThreadLocal::Get(
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    AutoPtr<IThread> t;
-    Thread::GetCurrentThread(&t);
-    AutoPtr<ThreadLocalMap> map = GetMap(t);
+    AutoPtr<ThreadLocalMap> map = MapOfThisThread();
     if (nullptr != map) {
         AutoPtr<ThreadLocalMap::Entry> e = map->GetEntry(this);
         if (nullptr != e) {
@@ -84,13 +103,12 @@ ECode ThreadLocal::SetInitialValue(
     /* [out] */ AutoPtr<IInterface>& value)
 {
     value = InitialValue();
-    AutoPtr<IThread> t;
-    Thread::GetCurrentThread(&t);
-    AutoPtr<ThreadLocalMap> map = GetMap(t);
+    AutoPtr<ThreadLocalMap> map = MapOfThisThread();
     if (nullptr != map) {
         map->Set(this, value);
-    } else {
-        CreateMap(t, value);
+    }
+    else {
+        CreateMap(value);
     }
     return NOERROR;
 }
@@ -98,53 +116,29 @@ ECode ThreadLocal::SetInitialValue(
 ECode ThreadLocal::Set(
     /* [in] */ IInterface* value)
 {
-    AutoPtr<IThread> t;
-    Thread::GetCurrentThread(&t);
-    AutoPtr<ThreadLocalMap> map = GetMap(t);
+    AutoPtr<ThreadLocalMap> map = MapOfThisThread();
     if (nullptr != map) {
         map->Set(this, value);
-    } else {
-        CreateMap(t, value);
+    }
+    else {
+        CreateMap(value);
     }
     return NOERROR;
 }
 
 ECode ThreadLocal::Remove()
 {
-    AutoPtr<IThread> t;
-    Thread::GetCurrentThread(&t);
-    AutoPtr<ThreadLocalMap> map = GetMap(t);
+    AutoPtr<ThreadLocalMap> map = MapOfThisThread();
     if (nullptr != map) {
         map->Remove(this);
     }
     return NOERROR;
 }
 
-AutoPtr<ThreadLocal::ThreadLocalMap> ThreadLocal::GetMap(
-    /* [in] */ IThread* t)
-{
-    Thread* thread = Thread::From(t);
-    // The current native thread is not necessarily backed by a managed Thread
-    // (for instance when a plain C++ program drives the runtime). In that case
-    // there is no map to look into.
-    if (nullptr == thread) {
-        return nullptr;
-    }
-    return thread->mThreadLocals;
-}
-
 void ThreadLocal::CreateMap(
-    /* [in] */ IThread* t,
     /* [in] */ IInterface* firstValue)
 {
-    Thread* thread = Thread::From(t);
-    if (nullptr == thread) {
-        // Nowhere to store the value, so the thread local simply behaves as if
-        // it had not been set. InitialValue() has already been returned to the
-        // caller by SetInitialValue().
-        return;
-    }
-    thread->mThreadLocals = new ThreadLocalMap(this, firstValue);
+    MapOfThisThread() = new ThreadLocalMap(this, firstValue);
 }
 
 //-------------------------------------------------------------------------
