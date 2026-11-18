@@ -19,6 +19,7 @@
 
 #include "como/core/SyncObject.h"
 #include "como.util.concurrent.IDelayed.h"
+#include "como.util.concurrent.IDelayedItem.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
 #include <chrono>
@@ -40,6 +41,7 @@ namespace concurrent {
 class COM_PUBLIC Delayed
     : public SyncObject
     , public IDelayed
+    , public IDelayedItem
 {
 public:
     COMO_INTERFACE_DECL();
@@ -47,6 +49,14 @@ public:
     ECode Constructor(
         /* [in] */ Long delay,
         /* [in] */ ITimeUnit* unit);
+
+    ECode Constructor(
+        /* [in] */ Long delay,
+        /* [in] */ ITimeUnit* unit,
+        /* [in] */ IInterface* value);
+
+    ECode GetValue(
+        /* [out] */ AutoPtr<IInterface>& value);
 
     ECode GetDelay(
         /* [in] */ ITimeUnit* unit,
@@ -58,6 +68,7 @@ public:
 
 private:
     std::chrono::steady_clock::time_point mDue;
+    AutoPtr<IInterface>                   mValue;
 };
 
 }  // namespace concurrent

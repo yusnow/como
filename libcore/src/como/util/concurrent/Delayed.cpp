@@ -23,11 +23,19 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-COMO_INTERFACE_IMPL_1(Delayed, SyncObject, IDelayed);
+COMO_INTERFACE_IMPL_2(Delayed, SyncObject, IDelayed, IDelayedItem);
 
 ECode Delayed::Constructor(
     /* [in] */ Long delay,
     /* [in] */ ITimeUnit* unit)
+{
+    return Constructor(delay, unit, nullptr);
+}
+
+ECode Delayed::Constructor(
+    /* [in] */ Long delay,
+    /* [in] */ ITimeUnit* unit,
+    /* [in] */ IInterface* value)
 {
     if (nullptr == unit) {
         return E_POINTER_NULL_EXCEPTION;
@@ -37,6 +45,14 @@ ECode Delayed::Constructor(
     FAIL_RETURN(unit->ToNanos(delay, nanos));
 
     mDue = std::chrono::steady_clock::now() + std::chrono::nanoseconds(nanos);
+    mValue = value;
+    return NOERROR;
+}
+
+ECode Delayed::GetValue(
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    value = mValue;
     return NOERROR;
 }
 

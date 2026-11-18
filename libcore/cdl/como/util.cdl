@@ -2789,7 +2789,20 @@ coclass CDelayed
         [in] Long delay,
         [in] como::util::concurrent::ITimeUnit* unit);
 
+    /**
+     * Due after `delay` of `unit` from now, carrying `value` - the thing that
+     * comes due, which the queue hands back with the element.
+     *
+     * Returns E_POINTER_NULL_EXCEPTION when unit is null.
+     */
+    //@CDelayed_2#
+    Constructor(
+        [in] Long delay,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [in] IInterface* value);
+
     interface IDelayed;
+    interface IDelayedItem;
 }
 
 coclass CCountDownLatch

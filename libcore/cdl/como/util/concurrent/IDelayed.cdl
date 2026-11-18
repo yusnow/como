@@ -64,6 +64,27 @@ interface IDelayed
         [out] Integer& result);
 }
 
+/**
+ * Something that comes due carrying something: what a CDelayQueue hands back
+ * with the element that came due, so that the queue can carry work and not only
+ * time.
+ *
+ * java gets this from the element's type - whatever a `Delayed` is, it is - and
+ * from the queue being generic. Here the value is an interface of its own, so
+ * that the queue can be asked for it without knowing what the element is.
+ */
+[
+    version(0.1.0)
+]
+interface IDelayedItem
+{
+    /**
+     * What this element carries, or nothing when it carries nothing.
+     */
+    GetValue(
+        [out] IInterface&& value);
+}
+
 }
 }
 }
