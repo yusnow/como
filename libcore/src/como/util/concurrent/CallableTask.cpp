@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -79,8 +79,7 @@ ECode CallableTask::Run()
 
     AutoPtr<IInterface> result;
     if (SUCCEEDED(ec)) {
-        if ((value >= (Long)IInteger::MIN_VALUE) &&
-                (value <= (Long)IInteger::MAX_VALUE)) {
+        if ((value >= (Long)IInteger::MIN_VALUE) && (value <= (Long)IInteger::MAX_VALUE)) {
             AutoPtr<IInteger> boxed;
             ec = CInteger::New((Integer)value, IID_IInteger, (IInterface**)&boxed);
             result = boxed;

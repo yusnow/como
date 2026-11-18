@@ -18,6 +18,8 @@
 #include "como/core/volatile.h"
 #include "como/util/concurrent/locks/LockSupport.h"
 
+#include <thread>
+
 using como::core::CThread;
 
 namespace como {
@@ -46,6 +48,22 @@ ECode LockSupport::Park(
 {
     AutoPtr<IThread> t;
     CThread::GetCurrentThread(&t);
+
+    /**
+     * A thread the runtime did not make cannot be parked through the runtime's
+     * Thread: `GetCurrentThread` answers null for it, and parking it means
+     * naming it so that Unpark can find it again - which is exactly what a
+     * caller's own thread (every Python thread is one) cannot be. There is
+     * nothing to park on, so nothing is parked: yielding keeps a caller that
+     * came in through the binding from spinning flat out, and the caller's own
+     * scheduling takes it from there. Blocking such a thread would need a
+     * parking lot of its own, which this port does not have.
+     */
+    if (nullptr == t) {
+        std::this_thread::yield();
+        return NOERROR;
+    }
+
     SetBlocker(t, blocker);
     t->ParkFor(0ll);
     SetBlocker(t, nullptr);
