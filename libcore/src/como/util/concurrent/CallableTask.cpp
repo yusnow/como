@@ -100,7 +100,16 @@ ECode CallableTask::Run()
     }
     mArrived.notify_all();
 
-    return ec;
+    /**
+     * Whatever the body answered, and whatever it failed with, are the futures
+     * to keep and answer: java's FutureTask.run() captures the failure and
+     * answers Get() with it, so that a caller that was not the one to run the
+     * body still finds out what happened. A run() that answered the failure
+     * instead would make the same failure reach two callers in two shapes -
+     * thrown at whoever ran it, and stored for whoever asks - and there would be
+     * no way to tell an execution failure from a body that never ran.
+     */
+    return NOERROR;
 }
 
 ECode CallableTask::Cancel(

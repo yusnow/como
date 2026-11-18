@@ -30,6 +30,7 @@
 #include "como.core.IBoolean.h"
 #include "como.core.IDouble.h"
 #include "como.security.IPrivilegedAction.h"
+#include <atomic>
 #include <comolog.h>
 #include <pthread.h>
 
@@ -57,6 +58,115 @@ using como::util::concurrent::atomic::IID_IAtomicLong;
 namespace como {
 namespace util {
 namespace concurrent {
+
+/*
+ * What a thread the runtime did not make has of its own.
+ *
+ * java keeps the probe and the seed on the Thread object. A thread that came
+ * into the component from outside - a caller's own thread, which is what every
+ * Python thread is - has no Thread object here: `Thread::GetCurrentThread`
+ * answers null for it on purpose ("not every thread that asks is one that was
+ * made here"). Reading a field through null is what took the process down in
+ * the middle of ConcurrentHashMap's counter cells:
+ *
+ *     ThreadLocalRandom::GetProbe()   &null->mThreadLocalRandomProbe
+ *     ConcurrentHashMap::FullAddCount()
+ *     ConcurrentHashMap::AddCount()
+ *     ConcurrentHashMap::PutVal()
+ *
+ * What is kept instead is per-thread storage of the same two numbers, made the
+ * first time they are asked for. The values come from the same generators the
+ * runtime uses, so a caller's thread takes part in the same spread of probes
+ * and seeds as a thread the runtime made.
+ */
+namespace {
+
+thread_local Long    tlSeed = 0;
+thread_local Integer tlProbe = 0;
+
+// A probe for a thread nobody else knows: non-zero, and mixed so that the low
+// bits the map reads are not all the same.
+Integer ProbeForThisThread()
+{
+    static std::atomic<UInteger> counter{0x9e3779b9U};
+
+    UInteger x = counter.fetch_add(0x9e3779b9U);
+    x ^= x >> 16;  x *= 0x7feb352dU;
+    x ^= x >> 15;  x *= 0x846ca68bU;
+    x ^= x >> 16;
+    return (Integer)(x | 1U);
+}
+
+// The start of that thread's sequence: any value will do, as long as two
+// threads do not start from the same one.
+Long SeedForThisThread()
+{
+    static std::atomic<unsigned long long> counter{0x2545f4914f6cdd1dULL};
+
+    unsigned long long x = counter.fetch_add(0x9e3779b97f4a7c15ULL);
+    x ^= x >> 30;  x *= 0xbf58476d1ce4e5b9ULL;
+    x ^= x >> 27;  x *= 0x94d049bb133111ebULL;
+    x ^= x >> 31;
+    return (Long)x;
+}
+
+/*
+ * The seed and the probe of the thread that is asking, wherever it keeps them:
+ * on the runtime's Thread when there is one, in this thread's own storage when
+ * there is not. Both answer and store, so no caller has to know which of the
+ * two it got.
+ */
+Long CurrentSeed()
+{
+    AutoPtr<IThread> t;
+    CThread::GetCurrentThread(&t);
+    if (nullptr == t) {
+        if (0 == tlSeed) {
+            tlSeed = SeedForThisThread();
+        }
+        return tlSeed;
+    }
+    return GET_LONG(CThread::From(t), mThreadLocalRandomSeed);
+}
+
+void PutSeed(
+    /* [in] */ Long seed)
+{
+    AutoPtr<IThread> t;
+    CThread::GetCurrentThread(&t);
+    if (nullptr == t) {
+        tlSeed = seed;
+        return;
+    }
+    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed, seed);
+}
+
+Integer CurrentProbe()
+{
+    AutoPtr<IThread> t;
+    CThread::GetCurrentThread(&t);
+    if (nullptr == t) {
+        if (0 == tlProbe) {
+            tlProbe = ProbeForThisThread();
+        }
+        return tlProbe;
+    }
+    return GET_INT(CThread::From(t), mThreadLocalRandomProbe);
+}
+
+void PutProbe(
+    /* [in] */ Integer probe)
+{
+    AutoPtr<IThread> t;
+    CThread::GetCurrentThread(&t);
+    if (nullptr == t) {
+        tlProbe = probe;
+        return;
+    }
+    PUT_INT(CThread::From(t), mThreadLocalRandomProbe, probe);
+}
+
+}  // namespace
 
 COMO_INTERFACE_IMPL_1(ThreadLocalRandom, Random, IThreadLocalRandom);
 
@@ -221,11 +331,8 @@ void ThreadLocalRandom::LocalInit()
     GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed);
     seed = Mix64(seed);
 
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-
-    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed, seed);
-    PUT_INT(CThread::From(t), mThreadLocalRandomProbe, probe);
+    PutSeed(seed);
+    PutProbe(probe);
 }
 
 AutoPtr<IThreadLocalRandom> ThreadLocalRandom::GetCurrent()
@@ -234,9 +341,7 @@ AutoPtr<IThreadLocalRandom> ThreadLocalRandom::GetCurrent()
 
     static const AutoPtr<IThreadLocalRandom> sInstance = new ThreadLocalRandom();
 
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    if (GET_INT(CThread::From(t), mThreadLocalRandomProbe) == 0) {
+    if (0 == CurrentProbe()) {
         LocalInit();
     }
     return sInstance;
@@ -253,16 +358,13 @@ ECode ThreadLocalRandom::SetSeed(
 
 Long ThreadLocalRandom::NextSeed()
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    Long r = GET_LONG(CThread::From(t), mThreadLocalRandomSeed);
+    Long r = CurrentSeed();
     /**
      * java adds the gamma to the seed and lets a Long wrap; a C++ signed sum
      * that runs past what a Long holds is undefined behaviour, and the mixers
      * that read the seed back are built to work on any pattern (B318).
      */
-    PUT_LONG(CThread::From(t), mThreadLocalRandomSeed,
-             (Long)((unsigned long long)r + (unsigned long long)GAMMA));
+    PutSeed((Long)((unsigned long long)r + (unsigned long long)GAMMA));
     return r;
 }
 
@@ -539,9 +641,7 @@ ECode ThreadLocalRandom::NextGaussian(
 
 Integer ThreadLocalRandom::GetProbe()
 {
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    return GET_INT(CThread::From(t), mThreadLocalRandomProbe);
+    return CurrentProbe();
 }
 
 Integer ThreadLocalRandom::AdvanceProbe(
@@ -554,9 +654,7 @@ Integer ThreadLocalRandom::AdvanceProbe(
     up ^= up >> 17;
     up ^= up << 5;
     probe = (Integer)up;
-    AutoPtr<IThread> t;
-    CThread::GetCurrentThread(&t);
-    PUT_INT(CThread::From(t), mThreadLocalRandomProbe, probe);
+    PutProbe(probe);
     return probe;
 }
 

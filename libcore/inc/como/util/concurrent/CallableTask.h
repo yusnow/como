@@ -60,6 +60,11 @@ public:
     ECode Constructor(
         /* [in] */ ICallable* callable);
 
+    /**
+     * Runs the body once, and answers NOERROR whatever it did: what it answered,
+     * and what it failed with, are kept for Get() - java's FutureTask.run() does
+     * not throw either (see the implementation for why).
+     */
     ECode Run() override;
 
     ECode Cancel(
