@@ -683,6 +683,15 @@ ECode Thread::ActiveCount(
 {
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
+
+    // A thread the runtime did not make has no group to count in here, and
+    // reading one out of the null Thread is not a count of nothing - it is a
+    // crash. What it gets is the count of the threads of no group: none.
+    if (nullptr == t) {
+        count = 0;
+        return NOERROR;
+    }
+
     AutoPtr<IThreadGroup> g;
     t->GetThreadGroup(g);
     if (nullptr == g) {
@@ -698,6 +707,11 @@ ECode Thread::Enumerate(
 {
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
+    if (nullptr == t) {
+        count = 0;
+        return NOERROR;          // nothing of ours to enumerate
+    }
+
     AutoPtr<IThreadGroup> g;
     t->GetThreadGroup(g);
     if (nullptr == g) {
@@ -783,6 +797,10 @@ ECode Thread::DumpStack()
 {
     AutoPtr<IThread> t;
     GetCurrentThread(&t);
+    if (nullptr == t) {
+        return NOERROR;          // no stack of ours to print
+    }
+
     Array<IStackTraceElement*> frames;
     Array<IStackTraceElement*>* framesHeld = nullptr;
     t->GetStackTrace(&framesHeld);

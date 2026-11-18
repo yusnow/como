@@ -66,6 +66,16 @@ ECode ThreadGroup::Constructor(
 {
     AutoPtr<IThread> t;
     Thread::GetCurrentThread(&t);
+
+    /**
+     * A group is made in the group of the thread that makes it. A caller's own
+     * thread - every Python thread is one - has no group here, so there is none
+     * to make this one in: that is said, rather than read out of a null Thread.
+     */
+    if (nullptr == t) {
+        return E_ILLEGAL_STATE_EXCEPTION;
+    }
+
     AutoPtr<IThreadGroup> tg;
     t->GetThreadGroup(tg);
     return Constructor(tg, name);
@@ -385,6 +395,9 @@ ECode ThreadGroup::Stop()
     if (StopOrSuspend(false)) {
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
+        if (nullptr == t) {
+            return NOERROR;      // nothing of ours to stop
+        }
         return t->Stop();
     }
     return NOERROR;
@@ -424,6 +437,9 @@ ECode ThreadGroup::Suspend()
     if (StopOrSuspend(true)) {
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
+        if (nullptr == t) {
+            return NOERROR;      // nothing of ours to suspend
+        }
         return t->Suspend();
     }
     return NOERROR;

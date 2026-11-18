@@ -83,6 +83,7 @@ namespace {
 
 thread_local Long    tlSeed = 0;
 thread_local Integer tlProbe = 0;
+thread_local Integer tlSecondarySeed = 0;
 
 // A probe for a thread nobody else knows: non-zero, and mixed so that the low
 // bits the map reads are not all the same.
@@ -665,6 +666,23 @@ Integer ThreadLocalRandom::NextSecondarySeed()
     Long seed;
     AutoPtr<IThread> t;
     CThread::GetCurrentThread(&t);
+
+    // The same as the probe and the seed: a thread the runtime did not make
+    // keeps its secondary seed itself, or nothing would be kept at all - and
+    // reading it through the null Thread is what used to take the process down.
+    if (nullptr == t) {
+        if ((r = tlSecondarySeed) != 0) {
+            r ^= r << 13;  // xorshift
+            r ^= (UInteger)r >> 17;
+            r ^= r << 5;
+        }
+        else if (GetSeeder()->GetAndAdd(SEEDER_INCREMENT, seed), (r = Mix32(seed)) == 0) {
+            r = 1;  // avoid zero
+        }
+        tlSecondarySeed = r;
+        return r;
+    }
+
     if ((r = GET_INT(CThread::From(t), mThreadLocalRandomSecondarySeed)) != 0) {
         r ^= r << 13;  // xorshift
         r ^= (UInteger)r >> 17;

@@ -155,7 +155,9 @@ void PrintStream::HandleError(
     if (ec == E_INTERRUPTED_IO_EXCEPTION) {
         AutoPtr<IThread> t;
         Thread::GetCurrentThread(&t);
-        t->Interrupt();
+        if (nullptr != t) {
+            t->Interrupt();
+        }
     } else if (ec == E_IO_EXCEPTION) {
         mTrouble = true;
     }
