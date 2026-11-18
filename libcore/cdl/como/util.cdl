@@ -98,6 +98,7 @@ include "como/util/concurrent/Exceptions.cdl"
 include "como/util/concurrent/IExecutor.cdl"
 include "como/util/concurrent/IFuture.cdl"
 include "como/util/concurrent/ICallable.cdl"
+include "como/util/concurrent/IThreadFactory.cdl"
 include "como/util/concurrent/IExecutorService.cdl"
 include "como/util/concurrent/ExecutorsClass.cdl"
 include "como/util/concurrent/ICopyOnWriteArrayList.cdl"
@@ -2803,6 +2804,18 @@ coclass CDelayed
 
     interface IDelayed;
     interface IDelayedItem;
+}
+
+/**
+ * The coclass of a factory that makes plain threads around the bodies it is
+ * given: java's default thread factory.
+ */
+coclass CThreadFactory
+{
+    //@CThreadFactory_1#
+    Constructor();
+
+    interface IThreadFactory;
 }
 
 coclass CCountDownLatch

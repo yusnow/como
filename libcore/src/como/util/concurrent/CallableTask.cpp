@@ -156,10 +156,9 @@ ECode CallableTask::Get(
     FAIL_RETURN(unit->ToMillis(timeout, millis));
 
     if (! Await(millis)) {
-        // java answers TimeoutException here; this port has no code of its own
-        // for that, and a caller that gave a deadline and did not get an answer
-        // in it is told the same way any other failure is told.
-        return E_RUNTIME_EXCEPTION;
+        // The deadline came before the answer: a code of its own, so that a
+        // caller can tell it from a body that failed (see the header).
+        return E_TIMEOUT_EXCEPTION;
     }
 
     return Answer(result);

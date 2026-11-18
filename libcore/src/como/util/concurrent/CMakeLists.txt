@@ -28,6 +28,7 @@ set(SOURCES
     BlockingQueue.cpp
     ConcurrentHashMap.cpp
     CopyOnWriteArrayList.cpp
+    ThreadFactory.cpp
     Delayed.cpp
     CallableTask.cpp
     CountDownLatch.cpp
