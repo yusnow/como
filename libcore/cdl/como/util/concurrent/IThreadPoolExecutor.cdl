@@ -166,6 +166,13 @@ interface IThreadPoolExecutor
         [out] como::util::concurrent::IBlockingQueue&& queue);
 
     /**
+     * The factory the pool asks for a thread when it needs one, or nothing when
+     * it makes them itself. java's ThreadPoolExecutor.getThreadFactory().
+     */
+    GetThreadFactory(
+        [out] como::util::concurrent::IThreadFactory&& threadFactory);
+
+    /**
      * Makes a thread that is not running anything, so that one is ready for
      * the next body handed in, and answers whether one was made. Nothing is
      * made when this one already keeps as many as it keeps, or when it has

@@ -15,6 +15,11 @@
  */
 #include "como/util/concurrent/ThreadPoolExecutor.h"
 
+#include "como/core/CThread.h"
+
+using como::core::CThread;
+using como::core::IID_IThread;
+
 #include "como/core/Thread.h"
 #include "como/util/CArrayList.h"
 #include "como/util/concurrent/CTimeUnit.h"
@@ -329,8 +334,10 @@ ThreadPoolExecutor::~ThreadPoolExecutor()
             if (allGone) {
                 // Nothing is going any more, so what is left in their places
                 // is nobody's to hand over and can be waited for here.
-                for (AutoPtr<IThread>& thread : mThreads) {
-                    thread->Join();
+                for (AutoPtr<PoolWorker>& worker : mThreads) {
+                    if (nullptr != worker->mThread) {
+                        worker->mThread->Join();
+                    }
                 }
                 mThreads.clear();
             }
@@ -359,6 +366,18 @@ ECode ThreadPoolExecutor::Constructor(
     /* [in] */ ITimeUnit* unit,
     /* [in] */ IBlockingQueue* workQueue)
 {
+    return Constructor(corePoolSize, maximumPoolSize, keepAliveTime, unit,
+                       workQueue, nullptr);
+}
+
+ECode ThreadPoolExecutor::Constructor(
+    /* [in] */ Integer corePoolSize,
+    /* [in] */ Integer maximumPoolSize,
+    /* [in] */ Long keepAliveTime,
+    /* [in] */ ITimeUnit* unit,
+    /* [in] */ IBlockingQueue* workQueue,
+    /* [in] */ IThreadFactory* threadFactory)
+{
     if (nullptr == unit || nullptr == workQueue) {
         return E_NULL_POINTER_EXCEPTION;
     }
@@ -383,6 +402,7 @@ ECode ThreadPoolExecutor::Constructor(
     mIdleCount = 0;
     mHandover = nullptr;
     mLargestPoolSize = 0;
+    mThreadFactory = threadFactory;
     mCompletedTasks = 0;
     mAllowCoreThreadTimeOut = false;
     mHandler = NewRefusingHandler();
@@ -575,10 +595,9 @@ ECode ThreadPoolExecutor::Shutdown()
          * The ones that are running something are left alone: java only
          * interrupts those when the pool is stopped outright.
          */
-        for (AutoPtr<IThread>& one : mThreads) {
-            PoolThread* mine = static_cast<PoolThread*>(one.Get());
-            if (!mine->mRunning) {
-                idle.push_back(one);
+        for (AutoPtr<PoolWorker>& mine : mThreads) {
+            if (!mine->mRunning && (nullptr != mine->mThread)) {
+                idle.push_back(mine->mThread);
             }
         }
     }
@@ -623,8 +642,10 @@ ECode ThreadPoolExecutor::ShutdownNow(
          * comes out of it; one that never looks at the flag runs to its end,
          * as it does in java.
          */
-        for (AutoPtr<IThread>& one : mThreads) {
-            all.push_back(one);
+        for (AutoPtr<PoolWorker>& mine : mThreads) {
+            if (nullptr != mine->mThread) {
+                all.push_back(mine->mThread);
+            }
         }
     }
 
@@ -826,10 +847,9 @@ ECode ThreadPoolExecutor::SetCorePoolSize(
      * one kept all four for the whole hour they were kept for).
      */
     if (mThreadCount > mCorePoolSize) {
-        for (AutoPtr<IThread>& one : mThreads) {
-            PoolThread* mine = static_cast<PoolThread*>(one.Get());
-            if (!mine->mRunning) {
-                one->Interrupt();
+        for (AutoPtr<PoolWorker>& mine : mThreads) {
+            if (!mine->mRunning && (nullptr != mine->mThread)) {
+                mine->mThread->Interrupt();
             }
         }
     }
@@ -862,10 +882,9 @@ ECode ThreadPoolExecutor::SetMaximumPoolSize(
     // Fewer than it has: the idle ones are woken to look again and go, the
     // same way java's setMaximumPoolSize() interrupts them.
     if (mThreadCount > mMaximumPoolSize) {
-        for (AutoPtr<IThread>& one : mThreads) {
-            PoolThread* mine = static_cast<PoolThread*>(one.Get());
-            if (!mine->mRunning) {
-                one->Interrupt();
+        for (AutoPtr<PoolWorker>& mine : mThreads) {
+            if (!mine->mRunning && (nullptr != mine->mThread)) {
+                mine->mThread->Interrupt();
             }
         }
     }
@@ -961,6 +980,14 @@ ECode ThreadPoolExecutor::GetCompletedTaskCount(
 {
     std::unique_lock<std::mutex> guard(mMutex);
     count = mCompletedTasks;
+    return NOERROR;
+}
+
+ECode ThreadPoolExecutor::GetThreadFactory(
+    /* [out] */ AutoPtr<IThreadFactory>& threadFactory)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    threadFactory = mThreadFactory;
     return NOERROR;
 }
 
@@ -1099,7 +1126,7 @@ ECode ThreadPoolExecutor::SetRejectedExecutionHandler(
 
 //---- The threads --------------------------------------------------------
 
-ThreadPoolExecutor::PoolThread::PoolThread(
+ThreadPoolExecutor::PoolWorker::PoolWorker(
     /* [in] */ ThreadPoolExecutor* pool,
     /* [in] */ AutoPtr<IInterface> firstTask)
     : mRunning(false)
@@ -1107,14 +1134,14 @@ ThreadPoolExecutor::PoolThread::PoolThread(
     , mFirstTask(firstTask)
 {}
 
-ECode ThreadPoolExecutor::PoolThread::Run()
+ECode ThreadPoolExecutor::PoolWorker::Run()
 {
     mPool->Work(this, mFirstTask);
     return NOERROR;
 }
 
 void ThreadPoolExecutor::Work(
-    /* [in] */ PoolThread* mine,
+    /* [in] */ PoolWorker* mine,
     /* [in] */ AutoPtr<IInterface> firstTask)
 {
     /**
@@ -1187,7 +1214,7 @@ void ThreadPoolExecutor::Work(
             // one in the queue: no thread goes while there is one here.
             if (mShutdown && empty && (nullptr == mHandover.Get())) {
                 mThreadCount--;
-                LetGoOf(mine);
+                LetGoOf(mine->mThread);
                 mFinished.notify_all();
                 return;
             }
@@ -1201,7 +1228,7 @@ void ThreadPoolExecutor::Work(
             // straight away, where this one kept all four).
             if (mThreadCount > mMaximumPoolSize) {
                 mThreadCount--;
-                LetGoOf(mine);
+                LetGoOf(mine->mThread);
                 mFinished.notify_all();
                 return;
             }
@@ -1242,7 +1269,7 @@ void ThreadPoolExecutor::Work(
                     || mAllowCoreThreadTimeOut;
             if (mayBeLetGo && timedOut && (nullptr == mHandover.Get())) {
                 mThreadCount--;
-                LetGoOf(mine);
+                LetGoOf(mine->mThread);
                 mFinished.notify_all();
                 return;
             }
@@ -1309,7 +1336,12 @@ void ThreadPoolExecutor::Work(
          * while it was being started would find nobody to interrupt.
          */
         if (nullptr != task) {
-            task->SetRunner(mine);
+            /**
+             * What runs the body is the thread the worker was given, not the
+             * worker: a stop that may interrupt reaches for a thread, and the
+             * worker is only the body it is running.
+             */
+            task->SetRunner(mine->mThread);
             plain->Run();
             task->SetRunner(nullptr);
         }
@@ -1377,11 +1409,25 @@ Boolean ThreadPoolExecutor::MakeAThread(
     }
 
     Boolean made = false;
-    AutoPtr<PoolThread> mine = new PoolThread(this, firstTask);
+    AutoPtr<PoolWorker> mine = new PoolWorker(this, firstTask);
     if (nullptr != mine) {
-        if (SUCCEEDED(mine->Constructor())) {
+        /**
+         * The thread is made around the worker, by whoever the pool was told to
+         * ask: the factory, when it has one, and CThread when it has not. What
+         * is asked of it is a thread that will run the worker, and what comes
+         * back is started here - a factory makes a thread, it does not start it,
+         * which is java's bargain too.
+         */
+        AutoPtr<IThread> thread;
+        ECode ec = (nullptr != mThreadFactory)
+                ? mThreadFactory->NewThread((IRunnable*)mine.Get(), thread)
+                : CThread::New((IRunnable*)mine.Get(), IID_IThread,
+                               (IInterface**)&thread);
+
+        if (SUCCEEDED(ec) && (nullptr != thread)) {
+            mine->mThread = thread;
             mThreads.push_back(mine);
-            if (SUCCEEDED(mine->Start())) {
+            if (SUCCEEDED(thread->Start())) {
                 made = true;
                 mThreadCount++;
                 if (mThreadCount > mLargestPoolSize) {
@@ -1412,8 +1458,10 @@ void ThreadPoolExecutor::LetGoOf(
     // runs. Two hundred of them left unwaited for was measured at sixteen
     // hundred megabytes against thirty-five.
     for (auto it = mThreads.begin(); it != mThreads.end(); ++it) {
-        if ((*it).Get() == mine) {
-            mGone.push_back(*it);
+        if (((*it)->mThread.Get() == mine) || (nullptr == (*it)->mThread)) {
+            if (nullptr != (*it)->mThread) {
+                mGone.push_back((*it)->mThread);
+            }
             mThreads.erase(it);
             return;
         }

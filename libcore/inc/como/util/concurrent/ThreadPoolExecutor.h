@@ -24,6 +24,7 @@
 #include "como.util.concurrent.IRejectedExecutionHandler.h"
 #include "como.util.concurrent.ITimeUnit.h"
 #include "como.util.concurrent.IThreadPoolExecutor.h"
+#include "como.util.concurrent.IThreadFactory.h"
 #include "como.util.concurrent.ExecutorsStatic.Class.h"
 
 #include "como/core/SyncObject.h"
@@ -37,6 +38,7 @@
 #include <vector>
 
 using como::core::IRunnable;
+using como::core::Runnable;
 using como::core::IThread;
 using como::core::Thread;
 using como::core::SyncObject;
@@ -193,6 +195,17 @@ public:
         /* [in] */ ITimeUnit* unit,
         /* [in] */ IBlockingQueue* workQueue);
 
+    ECode Constructor(
+        /* [in] */ Integer corePoolSize,
+        /* [in] */ Integer maximumPoolSize,
+        /* [in] */ Long keepAliveTime,
+        /* [in] */ ITimeUnit* unit,
+        /* [in] */ IBlockingQueue* workQueue,
+        /* [in] */ IThreadFactory* threadFactory);
+
+    ECode GetThreadFactory(
+        /* [out] */ AutoPtr<IThreadFactory>& threadFactory);
+
     //---- IExecutor -------------------------------------------------------
 
     ECode Execute(
@@ -298,14 +311,22 @@ private:
      * is answered no for ever (see Thread::Interrupted()) and nobody holds
      * anything to interrupt it by.
      */
-    class PoolThread : public Thread
+    class PoolWorker : public Runnable
     {
     public:
-        PoolThread(
+        PoolWorker(
             /* [in] */ ThreadPoolExecutor* pool,
             /* [in] */ AutoPtr<IInterface> firstTask);
 
         ECode Run() override;
+
+        /**
+         * The thread this worker runs on. Made around the worker, rather than
+         * being the worker: a thread factory makes a thread around a body, and
+         * the body has to be something other than the thread for that to mean
+         * anything (see MakeAThread).
+         */
+        AutoPtr<IThread> mThread;
 
         /**
          * Whether it is running a body right now, which is what tells a thread
@@ -328,12 +349,12 @@ private:
      * had nothing to do for longer than it is kept and there are more
      * threads than the pool keeps.
      *
-     * mine is where this thread's own std::thread stands, given to it so that
-     * it may hand it over when it goes: a thread nobody is ever going to wait
-     * for keeps its place - and the room it was given - in this process.
+     * mine is the worker this thread is running, given to it so that it may
+     * hand it over when it goes: a thread nobody is ever going to wait for
+     * keeps its place - and the room it was given - in this process.
      */
     void Work(
-        /* [in] */ PoolThread* mine,
+        /* [in] */ PoolWorker* mine,
         /* [in] */ AutoPtr<IInterface> firstTask);
 
     /**
@@ -422,7 +443,14 @@ private:
      * place in it, and a vector would move that place out from under it when
      * it grew.
      */
-    std::deque<AutoPtr<IThread>> mThreads;
+    std::deque<AutoPtr<PoolWorker>> mThreads;
+
+
+    /**
+     * Who the threads are asked of: the factory the pool was made with, or
+     * nothing, in which case it makes them itself (see MakeAThread).
+     */
+    AutoPtr<IThreadFactory> mThreadFactory;
 
 
     /**

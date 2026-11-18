@@ -3238,6 +3238,25 @@ coclass CThreadPoolExecutor
         [in] como::util::concurrent::ITimeUnit* unit,
         [in] como::util::concurrent::IBlockingQueue* workQueue);
 
+    /**
+     * Creates a pool of threads made by `threadFactory` - java's
+     * ThreadPoolExecutor(corePoolSize, maximumPoolSize, keepAliveTime, unit,
+     * workQueue, threadFactory). What a factory is for is the thread a body
+     * runs on: a name, a group, a priority, whatever the caller's threads are
+     * made of; the pool asks it for one per worker, and starts it itself.
+     *
+     * Returns E_POINTER_NULL_EXCEPTION when unit, workQueue or threadFactory is
+     * null.
+     */
+    //@CThreadPoolExecutor_2#
+    Constructor(
+        [in] Integer corePoolSize,
+        [in] Integer maximumPoolSize,
+        [in] Long keepAliveTime,
+        [in] como::util::concurrent::ITimeUnit* unit,
+        [in] como::util::concurrent::IBlockingQueue* workQueue,
+        [in] como::util::concurrent::IThreadFactory* threadFactory);
+
     interface IExecutorService;
     interface IExecutor;
     interface IThreadPoolExecutor;
