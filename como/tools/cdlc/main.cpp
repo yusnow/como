@@ -58,7 +58,9 @@ static bool is_so_name(const char *name)
 
 int main(int argc, char** argv)
 {
-    Logger::SetLevel(Logger::ERROR);
+    // The hints a module earns (see the checker below) are worth seeing, so the
+    // level stands at warning: what is said is said, what is debugged is not.
+    Logger::SetLevel(Logger::WARNING);
 
     Options options(argc, argv);
 

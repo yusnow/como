@@ -23,6 +23,7 @@ include_directories(
 set(SOURCES
     BuildinTypeBuilder.cpp
     ClassObjectInterfaceBuilder.cpp
+    CoclassDefaultConstructorChecker.cpp
     ComoRTMetadataLoader.cpp
     InterfaceIntegrityChecker.cpp
     ParameterTypeChecker.cpp)

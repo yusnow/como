@@ -56,6 +56,23 @@ void Logger::E(
     fprintf(sStream, "\n");
 }
 
+void Logger::W(
+    /* [in] */ const char* tag,
+    /* [in] */ const char* format, ...)
+{
+    if (WARNING < sLevel) {
+        return;
+    }
+
+    va_list args;
+
+    fprintf(sStream, "[WARNING] %s : ", tag);
+    va_start(args, format);
+    vfprintf(sStream, format, args);
+    va_end(args);
+    fprintf(sStream, "\n");
+}
+
 void Logger::V(
     /* [in] */ const char* tag,
     /* [in] */ const char* format, ...)

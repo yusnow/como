@@ -26,6 +26,7 @@
 #include "parser/TokenInfo.h"
 #include "phase/BuildinTypeBuilder.h"
 #include "phase/ClassObjectInterfaceBuilder.h"
+#include "phase/CoclassDefaultConstructorChecker.h"
 #include "phase/ComoRTMetadataLoader.h"
 #include "phase/InterfaceIntegrityChecker.h"
 #include "phase/ParameterTypeChecker.h"
@@ -57,6 +58,14 @@ Parser::Parser(Options *options)
                                      (! options->GetSourceFile().IsEmpty()) )) {
         mBeforePhases.push_back(new ComoRTMetadataLoader());
     }
+    /**
+     * Before the class object builder: that one rewrites every constructor
+     * into a "CreateObject" taking the interface id and the object to fill in,
+     * and after it has run no constructor takes none any more, so what is
+     * asked here - whether the coclass can be made without arguments - could
+     * not be told from the constructors any longer.
+     */
+    AddPhase(new CoclassDefaultConstructorChecker());
     AddPhase(new ClassObjectInterfaceBuilder());
     AddPhase(new InterfaceIntegrityChecker());
     AddPhase(new ParameterTypeChecker());

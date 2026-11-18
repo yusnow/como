@@ -1,0 +1,75 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+interface IFoo
+{
+    GetValue(
+        [out] Integer& value);
+}
+
+namespace StaticCheck {
+
+/**
+ * The reserved interface the static methods stand in - the one a coclass that
+ * carries static methods puts in its interface list.
+ */
+interface Class
+{
+    Twice(
+        [in] Integer value,
+        [out] Integer& result);
+}
+
+}
+
+/**
+ * Carries static methods and cannot be made without arguments: cdlc has to say
+ * so about this one.
+ */
+coclass CFoo
+{
+    Constructor(
+        [in] Integer value);
+
+    interface IFoo;
+    interface StaticCheck::Class;
+}
+
+/**
+ * Carries static methods and can be made without arguments: nothing to say.
+ */
+coclass CBar
+{
+    Constructor();
+
+    Constructor(
+        [in] Integer value);
+
+    interface IFoo;
+    interface StaticCheck::Class;
+}
+
+/**
+ * Cannot be made without arguments but carries no static methods: nothing to
+ * say either - an object of it is made with the argument it asks for.
+ */
+coclass CBaz
+{
+    Constructor(
+        [in] Integer value);
+
+    interface IFoo;
+}

@@ -72,6 +72,21 @@ add_custom_target(cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave ALL
 # which takes the whole build down with it.
 add_dependencies(cdlcDraftcodeOverAModuleThatNamesAnInterfaceItDoesNotHave comort)
 
+# A coclass that carries static methods - the reserved interface "Class" - has
+# to be made without arguments: the static methods are reached through an object
+# of it, and one whose every constructor takes arguments cannot be made at all.
+# cdlc says so about such a coclass, and this target keeps it saying so: the
+# module below has one coclass like that (CFoo), one that can be made without
+# arguments (CBar) and one that carries no statics (CBaz), and what is asked is
+# that exactly the first one is named.
+add_custom_target(cdlcSaysACoclassWithStaticMethodsNeedsAConstructorTakingNone ALL
+    COMMAND sh -c "'$ENV{CDLC}' -gen -mode-draftcode -i '${COMPILER_SRC_DIR}' -d '${COMPILER_OBJ_DIR}/staticcheck' -c '${COMPILER_SRC_DIR}/StaticModule.cdl' > '${COMPILER_OBJ_DIR}/staticcheck.txt' 2>&1; grep -q 'coclass \"CFoo\" carries static methods' '${COMPILER_OBJ_DIR}/staticcheck.txt' && ! grep -q 'coclass \"CBar\"' '${COMPILER_OBJ_DIR}/staticcheck.txt' && ! grep -q 'coclass \"CBaz\"' '${COMPILER_OBJ_DIR}/staticcheck.txt' || { echo 'what cdlc said about StaticModule.cdl:'; cat '${COMPILER_OBJ_DIR}/staticcheck.txt'; exit 1; }"
+    COMMENT
+        "cdlc says a coclass with static methods needs a constructor taking none"
+    VERBATIM)
+
+add_dependencies(cdlcSaysACoclassWithStaticMethodsNeedsAConstructorTakingNone comort)
+
 IMPORT_LIBRARY(comort.so)
 
 add_executable(testCompiler

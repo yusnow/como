@@ -1,0 +1,35 @@
+//=========================================================================
+// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+// What cdlc is asked to say about coclasses that carry static methods: the one
+// that cannot be made without arguments is the one to say it about, and the two
+// that can - one that declares a constructor taking none, one that carries no
+// static methods at all - are not.
+//
+// Nothing of this is compiled into anything: the target that runs it says what
+// it answered.
+
+[
+    uuid(6c69c8bc-b62d-4dad-811b-26f73cd2aa99),
+    uri("http://como.org/components/test/static_check.so"),
+    description("A module for the default constructor check of cdlc.")
+]
+module StaticModule
+{
+
+include "Static.cdl"
+
+}
