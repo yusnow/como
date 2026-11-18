@@ -17,12 +17,14 @@
 #include "como/util/concurrent/CallableTask.h"
 
 #include "como/core/CInteger.h"
+#include "como/core/Thread.h"
 #include "como/core/CLong.h"
 
 using como::core::CInteger;
 using como::core::CLong;
 using como::core::IInteger;
 using como::core::ILong;
+using como::core::Thread;
 using como::core::IID_IInteger;
 using como::core::IID_ILong;
 using como::core::E_ILLEGAL_STATE_EXCEPTION;
@@ -31,7 +33,7 @@ namespace como {
 namespace util {
 namespace concurrent {
 
-COMO_INTERFACE_IMPL_1(CallableTask, Runnable, IFuture);
+COMO_INTERFACE_IMPL_2(CallableTask, Runnable, IFuture, IRunningFuture);
 
 ECode CallableTask::Constructor(
     /* [in] */ ICallable* callable)
@@ -53,6 +55,18 @@ ECode CallableTask::Run()
             return NOERROR;
         }
         mState = RUNNING;
+
+        /**
+         * The thread that is running it, kept so that a cancel that may
+         * interrupt can reach it. Whoever runs the body may have said so
+         * already (a pool does, see IRunningFuture); when nobody has, this is
+         * the thread, if it is one of the runtime's.
+         */
+        if (nullptr == mRunner) {
+            AutoPtr<IThread> self;
+            Thread::GetCurrentThread(&self);
+            mRunner = self;
+        }
     }
 
     /**
@@ -93,24 +107,55 @@ ECode CallableTask::Cancel(
     /* [in] */ Boolean mayInterruptIfRunning,
     /* [out] */ Boolean* result)
 {
-    std::unique_lock<std::mutex> guard(mMutex);
+    AutoPtr<IThread> runner;
 
-    Boolean taken = false;
-    if ((DONE == mState) || (CANCELLED == mState) || (RUNNING == mState)) {
-        // Nothing to call off: it is over, or it has already begun.
-        taken = false;
-    }
-    else {
+    {
+        std::unique_lock<std::mutex> guard(mMutex);
+
+        if ((DONE == mState) || (CANCELLED == mState)) {
+            // Over, or called off already: there is nothing left to take back.
+            if (nullptr != result) {
+                *result = false;
+            }
+            return NOERROR;
+        }
+
+        if (RUNNING == mState) {
+            /**
+             * A body that has begun is not taken back - it is running, and what
+             * it has done is done. What a cancel that may interrupt can do, and
+             * what java's FutureTask.cancel(true) does, is interrupt the thread
+             * it runs on: a body waiting on something comes out of the wait and
+             * finds out. One that does not look keeps going, as in java.
+             */
+            if (! mayInterruptIfRunning || (nullptr == mRunner)) {
+                if (nullptr != result) {
+                    *result = false;
+                }
+                return NOERROR;
+            }
+            runner = mRunner;
+        }
+
         mState = CANCELLED;
-        taken = true;
+        if (nullptr != result) {
+            *result = true;
+        }
     }
 
-    if (nullptr != result) {
-        *result = taken;
+    mArrived.notify_all();
+
+    if (nullptr != runner) {
+        runner->Interrupt();
     }
-    if (taken) {
-        mArrived.notify_all();
-    }
+    return NOERROR;
+}
+
+ECode CallableTask::SetRunner(
+    /* [in] */ IThread* runner)
+{
+    std::unique_lock<std::mutex> guard(mMutex);
+    mRunner = runner;
     return NOERROR;
 }
 

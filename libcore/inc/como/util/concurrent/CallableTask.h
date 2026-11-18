@@ -18,14 +18,17 @@
 #define COMO_UTIL_CONCURRENT_CALLABLETASK_H_
 
 #include "como/core/Runnable.h"
+#include "como.core.IThread.h"
 #include "como.util.concurrent.ICallable.h"
 #include "como.util.concurrent.IFuture.h"
+#include "como.util.concurrent.IRunningFuture.h"
 #include "como.util.concurrent.ITimeUnit.h"
 
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
 
+using como::core::IThread;
 using como::core::Runnable;
 
 namespace como {
@@ -49,6 +52,7 @@ namespace concurrent {
 class COM_PUBLIC CallableTask
     : public Runnable
     , public IFuture
+    , public IRunningFuture
 {
 public:
     COMO_INTERFACE_DECL();
@@ -64,6 +68,14 @@ public:
 
     ECode IsCancelled(
         /* [out] */ Boolean& result) override;
+
+    /**
+     * Told by whoever runs this body which thread that is, so that a cancel
+     * that may interrupt has somewhere to reach. java's FutureTask knows the
+     * thread the same way, through the runner its run() records.
+     */
+    ECode SetRunner(
+        /* [in] */ IThread* runner) override;
 
     ECode IsDone(
         /* [out] */ Boolean& result) override;
@@ -98,6 +110,7 @@ private:
     ECode                   mError = NOERROR;
     AutoPtr<IInterface>     mResult;
     AutoPtr<ICallable>      mCallable;
+    AutoPtr<IThread>        mRunner;
 };
 
 }  // namespace concurrent
