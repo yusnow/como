@@ -1,5 +1,5 @@
 //=========================================================================
-// Copyright (C) 2018 The C++ Component Model(COMO) Open Source Project
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -50,8 +50,7 @@ bool CoclassDefaultConstructorChecker::Process()
                 "stand behind those static methods and they cannot be reached. "
                 "Add a constructor that takes none, e.g. \"Constructor();\", or "
                 "move the static methods somewhere they do not need an object of "
-                "this kind. (A hint: nothing was refused and nothing was "
-                "changed.)",
+                "this kind.",
                 mModule->GetName().string(),
                 coclass->GetName().string(),
                 STATIC_INTERFACE_NAME);
@@ -65,7 +64,7 @@ bool CoclassDefaultConstructorChecker::HasStaticMethods(
 {
     for (int i = 0;  i < coclass->GetInterfaceNumber();  i++) {
         AutoPtr<InterfaceType> interface = coclass->GetInterface(i);
-        if (interface == nullptr) {
+        if (nullptr == interface) {
             continue;
         }
         if (interface->GetName().Equals(STATIC_INTERFACE_NAME)) {
@@ -94,7 +93,7 @@ bool CoclassDefaultConstructorChecker::CanBeMadeWithoutArguments(
 
     for (int i = 0;  i < number;  i++) {
         AutoPtr<Method> constructor = coclass->GetConstructor(i);
-        if (constructor == nullptr) {
+        if (nullptr == constructor) {
             continue;
         }
         if (constructor->IsDeleted()) {
