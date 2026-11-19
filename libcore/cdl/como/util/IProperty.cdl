@@ -84,15 +84,85 @@ interface IProperty
         [out] Boolean& removed);
 
     /**
-     * Empties the table, releasing every reference it holds.
+     * Empties every scope of the table, releasing every reference they hold.
+     * One scope at a time is ClearIn().
      */
     Clear();
 
     /**
-     * How many keys the table holds.
+     * How many keys the table holds, across every scope.
      */
     GetSize(
         [out] Integer& size);
+
+    /**
+     * The scopes a key can live in.
+     *
+     * A key is a name in a scope, not a name in the process: the same name in
+     * two scopes is two entries that do not see each other. The five calls
+     * above work in SCOPE_PROCESS, which is what they always answered; these
+     * ones say which scope they mean.
+     *
+     * SCOPE_PROCESS   the whole program - what every runtime in the process
+     *                 sees, and what a handle made anywhere reads.
+     * SCOPE_RUNTIME   the COMO runtime the handle belongs to. One process has
+     *                 one runtime today, so this scope is one table; what it
+     *                 buys is isolation - a key published here is not visible
+     *                 to SCOPE_PROCESS lookups and the other way round. When a
+     *                 process can hold more than one runtime, this is the scope
+     *                 that becomes one table per runtime, and nothing outside
+     *                 this file has to change for that.
+     * SCOPE_CONTEXT   the context a handle was made in (ComoContext today).
+     */
+    const Integer SCOPE_PROCESS = 0;
+    const Integer SCOPE_RUNTIME = 1;
+    const Integer SCOPE_CONTEXT = 2;
+
+    /**
+     * Publishes value under key in a scope, with the same ownership as Set():
+     * the table takes a reference of its own, and what the key had before is
+     * released outside the table's lock.
+     *
+     * Returns E_POINTER_NULL_EXCEPTION for a null value, E_ILLEGAL_ARGUMENT_
+     * EXCEPTION for an empty key, and the same for a scope that is not one of
+     * the constants above.
+     */
+    SetIn(
+        [in] Integer scope,
+        [in] String key,
+        [in] IInterface* value);
+
+    /**
+     * Answers what is under key in a scope, with a reference the caller owns.
+     * E_NOT_FOUND_EXCEPTION when the key is not there - including when it is
+     * there in another scope, which is the point of scopes.
+     */
+    GetIn(
+        [in] Integer scope,
+        [in] String key,
+        [out] IInterface&& value);
+
+    /**
+     * Takes key out of a scope and releases that scope's reference.
+     */
+    RemoveIn(
+        [in] Integer scope,
+        [in] String key,
+        [out] Boolean& removed);
+
+    /**
+     * How many keys one scope holds.
+     */
+    GetSizeIn(
+        [in] Integer scope,
+        [out] Integer& size);
+
+    /**
+     * Empties one scope, releasing the references it holds and leaving the
+     * other scopes alone.
+     */
+    ClearIn(
+        [in] Integer scope);
 }
 
 }  // namespace util

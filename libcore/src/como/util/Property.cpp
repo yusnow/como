@@ -24,26 +24,44 @@ namespace como {
 namespace util {
 
 /**
- * The one table, and the one lock.
+ * The tables, one per scope, and the one lock over them.
  *
  * Function-local statics rather than namespace-scope ones: they are made when
- * first asked for, they are one per loaded image, and they are the same table
+ * first asked for, they are one per loaded image, and they are the same tables
  * for every CProperty in this process. A process maps libcore.so once however
- * many language runtimes use it, which is what makes this process scope rather
- * than runtime scope.
+ * many language runtimes use it, which is what makes SCOPE_PROCESS the whole
+ * program and not one runtime's copy of it.
+ *
+ * One lock for all three: a key is never moved between scopes, so nothing is
+ * gained by three, and one keeps the "which scope does this name live in"
+ * question from being answered twice.
  */
 namespace {
 
-std::map<std::string, AutoPtr<IInterface>>& Table()
+const Integer SCOPE_COUNT = 3;
+
+typedef std::map<std::string, AutoPtr<IInterface>> KeyTable;
+
+KeyTable* Tables()
 {
-    static std::map<std::string, AutoPtr<IInterface>> table;
-    return table;
+    static KeyTable tables[SCOPE_COUNT];
+    return tables;
 }
 
 std::mutex& TableLock()
 {
     static std::mutex lock;
     return lock;
+}
+
+/*
+ * A scope that is one of IProperty's constants. Anything else is refused rather
+ * than folded into zero: a caller that passed the wrong number wants to know.
+ */
+Boolean KnownScope(
+    /* [in] */ Integer scope)
+{
+    return (scope >= 0) && (scope < SCOPE_COUNT);
 }
 
 }  // namespace
@@ -76,6 +94,18 @@ ECode Property::Set(
     /* [in] */ const String& key,
     /* [in] */ IInterface* value)
 {
+    return SetIn(IProperty::SCOPE_PROCESS, key, value);
+}
+
+ECode Property::SetIn(
+    /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [in] */ IInterface* value)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     if (nullptr == value) {
         return E_POINTER_NULL_EXCEPTION;
     }
@@ -95,10 +125,10 @@ ECode Property::Set(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        std::map<std::string, AutoPtr<IInterface>>::iterator it =
-                Table().find(wanted);
-        if (it == Table().end()) {
-            Table()[wanted] = value;
+        KeyTable& table = Tables()[scope];
+        KeyTable::iterator it = table.find(wanted);
+        if (it == table.end()) {
+            table[wanted] = value;
         }
         else {
             displaced = it->second;
@@ -113,6 +143,18 @@ ECode Property::Get(
     /* [in] */ const String& key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
+    return GetIn(IProperty::SCOPE_PROCESS, key, value);
+}
+
+ECode Property::GetIn(
+    /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     std::string wanted;
     if (! KeyOf(key, wanted)) {
         return E_NOT_FOUND_EXCEPTION;
@@ -123,9 +165,9 @@ ECode Property::Get(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        std::map<std::string, AutoPtr<IInterface>>::iterator it =
-                Table().find(wanted);
-        if (it == Table().end()) {
+        KeyTable& table = Tables()[scope];
+        KeyTable::iterator it = table.find(wanted);
+        if (it == table.end()) {
             return E_NOT_FOUND_EXCEPTION;
         }
 
@@ -142,7 +184,19 @@ ECode Property::Remove(
     /* [in] */ const String& key,
     /* [out] */ Boolean& removed)
 {
+    return RemoveIn(IProperty::SCOPE_PROCESS, key, removed);
+}
+
+ECode Property::RemoveIn(
+    /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [out] */ Boolean& removed)
+{
     removed = false;
+
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
 
     std::string wanted;
     if (! KeyOf(key, wanted)) {
@@ -154,14 +208,14 @@ ECode Property::Remove(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        std::map<std::string, AutoPtr<IInterface>>::iterator it =
-                Table().find(wanted);
-        if (it == Table().end()) {
+        KeyTable& table = Tables()[scope];
+        KeyTable::iterator it = table.find(wanted);
+        if (it == table.end()) {
             return NOERROR;
         }
 
         gone = it->second;
-        Table().erase(it);
+        table.erase(it);
         removed = true;
     }
 
@@ -171,14 +225,33 @@ ECode Property::Remove(
 ECode Property::Clear()
 {
     /*
-     * Emptied by swapping the table out: what was in it is released after the
-     * lock is dropped, one object at a time.
+     * Emptied by swapping the tables out: what was in them is released after
+     * the lock is dropped, one object at a time.
      */
-    std::map<std::string, AutoPtr<IInterface>> emptied;
+    KeyTable emptied[SCOPE_COUNT];
 
     {
         std::lock_guard<std::mutex> guard(TableLock());
-        emptied.swap(Table());
+        for (Integer scope = 0;  scope < SCOPE_COUNT;  scope++) {
+            emptied[scope].swap(Tables()[scope]);
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode Property::ClearIn(
+    /* [in] */ Integer scope)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    KeyTable emptied;
+
+    {
+        std::lock_guard<std::mutex> guard(TableLock());
+        emptied.swap(Tables()[scope]);
     }
 
     return NOERROR;
@@ -187,8 +260,29 @@ ECode Property::Clear()
 ECode Property::GetSize(
     /* [out] */ Integer& size)
 {
+    Integer total = 0;
+
+    {
+        std::lock_guard<std::mutex> guard(TableLock());
+        for (Integer scope = 0;  scope < SCOPE_COUNT;  scope++) {
+            total += (Integer)Tables()[scope].size();
+        }
+    }
+
+    size = total;
+    return NOERROR;
+}
+
+ECode Property::GetSizeIn(
+    /* [in] */ Integer scope,
+    /* [out] */ Integer& size)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     std::lock_guard<std::mutex> guard(TableLock());
-    size = (Integer)Table().size();
+    size = (Integer)Tables()[scope].size();
     return NOERROR;
 }
 

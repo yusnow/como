@@ -73,6 +73,28 @@ public:
     ECode GetSize(
         /* [out] */ Integer& size) override;
 
+    ECode SetIn(
+        /* [in] */ Integer scope,
+        /* [in] */ const String& key,
+        /* [in] */ IInterface* value) override;
+
+    ECode GetIn(
+        /* [in] */ Integer scope,
+        /* [in] */ const String& key,
+        /* [out] */ AutoPtr<IInterface>& value) override;
+
+    ECode RemoveIn(
+        /* [in] */ Integer scope,
+        /* [in] */ const String& key,
+        /* [out] */ Boolean& removed) override;
+
+    ECode GetSizeIn(
+        /* [in] */ Integer scope,
+        /* [out] */ Integer& size) override;
+
+    ECode ClearIn(
+        /* [in] */ Integer scope) override;
+
 private:
     /*
      * The key as the table keeps it. A String that is nothing and a String that
