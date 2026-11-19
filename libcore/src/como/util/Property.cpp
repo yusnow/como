@@ -141,16 +141,23 @@ Boolean Property::KeyOf(
     /* [in] */ const String& key,
     /* [out] */ std::string& found)
 {
-    if (key.IsNull() || (key.GetLength() <= 0)) {
+    if (key.IsNull()) {
         return false;
     }
 
+    /*
+     * A name is the bytes the String holds, and not only those before the
+     * first NUL: a key of three bytes with one of them 0 is a key of its own,
+     * and the text before that 0 is another. Reading the name as a C string
+     * would make the two one key, which is what this used to do.
+     */
     const char *text = key.string();
-    if (nullptr == text) {
+    Integer bytes = key.GetByteLength();
+    if ((nullptr == text) || (bytes <= 0)) {
         return false;
     }
 
-    found.assign(text);
+    found.assign(text, (size_t)bytes);
     return true;
 }
 

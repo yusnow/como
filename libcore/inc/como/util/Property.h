@@ -143,9 +143,10 @@ private:
     Long mSession;
 
     /*
-     * The key as the table keeps it. A String that is nothing and a String that
-     * is empty are both refused by Set and both miss in Get; the conversion is
-     * the one place that says so.
+     * The key as the table keeps it: every byte the String holds, a NUL among
+     * them being a byte like any other. A String that is nothing and a String
+     * that is empty are both refused by Set and both miss in Get; the
+     * conversion is the one place that says so.
      */
     static Boolean KeyOf(
         /* [in] */ const String& key,
