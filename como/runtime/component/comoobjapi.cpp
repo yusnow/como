@@ -153,4 +153,14 @@ ECode CoSetRuntimeID(Short iRuntimeID)
     return NOERROR;
 }
 
+ECode CoGetRuntimeID(Short* iRuntimeID)
+{
+    if (nullptr == iRuntimeID) {
+        return E_POINTER_NULL_EXCEPTION;
+    }
+
+    *iRuntimeID = g_iRuntimeID;
+    return NOERROR;
+}
+
 } // namespace como

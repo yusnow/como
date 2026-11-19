@@ -46,6 +46,14 @@ EXTERN_C COM_PUBLIC ECode CoClassForName(
 EXTERN_C COM_PUBLIC ECode CoSetRuntimeID(
     /* [in] */ Short iRuntimeID);
 
+/**
+ * The id this COMO runtime was given, which is what tells one running instance
+ * from another (see the note on g_iRuntimeID). It is 0 until something sets it,
+ * and it is what IProperty's SCOPE_RUNTIME is keyed by.
+ */
+EXTERN_C COM_PUBLIC ECode CoGetRuntimeID(
+    /* [out] */ Short* iRuntimeID);
+
 } // namespace como
 
 #endif // __COMO_COMOOBJECTAPI_H__

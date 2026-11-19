@@ -14,8 +14,12 @@
 // limitations under the License.
 //=========================================================================
 
+#include <atomic>
 #include <map>
 #include <mutex>
+#include <utility>
+
+#include <comoobjapi.h>
 
 #include "como/util/CProperty.h"
 #include "como/util/Property.h"
@@ -24,7 +28,7 @@ namespace como {
 namespace util {
 
 /**
- * The tables, one per scope, and the one lock over them.
+ * The tables: one per (scope, owner), and one lock over all of them.
  *
  * Function-local statics rather than namespace-scope ones: they are made when
  * first asked for, they are one per loaded image, and they are the same tables
@@ -32,19 +36,25 @@ namespace util {
  * many language runtimes use it, which is what makes SCOPE_PROCESS the whole
  * program and not one runtime's copy of it.
  *
- * One lock for all three: a key is never moved between scopes, so nothing is
- * gained by three, and one keeps the "which scope does this name live in"
- * question from being answered twice.
+ * A scope is not one table but a family of them, keyed by an owner: the runtime
+ * scope by the runtime's id (CoGetRuntimeID - the same id the runtime stamps
+ * into object ids), the session scope by the session id, the other two by a
+ * single owner each. That is what makes "one table per runtime" a property of
+ * the key rather than of the code: a process with two runtimes has two owners
+ * and therefore two tables, and nothing here changes.
  */
 namespace {
 
-const Integer SCOPE_COUNT = 3;
+const Integer SCOPE_COUNT = 4;
 
 typedef std::map<std::string, AutoPtr<IInterface>> KeyTable;
 
-KeyTable* Tables()
+/* (scope, owner) - the pair a table belongs to. */
+typedef std::pair<Integer, Long> ScopeOwner;
+
+std::map<ScopeOwner, KeyTable>& Tables()
 {
-    static KeyTable tables[SCOPE_COUNT];
+    static std::map<ScopeOwner, KeyTable> tables;
     return tables;
 }
 
@@ -52,6 +62,17 @@ std::mutex& TableLock()
 {
     static std::mutex lock;
     return lock;
+}
+
+/*
+ * Session ids, handed out once and never reused. 0 is not a session - it is
+ * what a scope that is not the session scope answers for an owner - so the
+ * counter starts at 1.
+ */
+std::atomic<Long>& Sessions()
+{
+    static std::atomic<Long> next(1);
+    return next;
 }
 
 /*
@@ -64,13 +85,56 @@ Boolean KnownScope(
     return (scope >= 0) && (scope < SCOPE_COUNT);
 }
 
+/*
+ * The id of the runtime this code is running in. It is 0 until something calls
+ * CoSetRuntimeID, which is the runtime's own business (it is what a runtime
+ * stamps into the ids of the objects it makes).
+ */
+Long RuntimeOwner()
+{
+    Short id = 0;
+    if (FAILED(CoGetRuntimeID(&id))) {
+        return 0;
+    }
+    return (Long)id;
+}
+
 }  // namespace
 
 COMO_INTERFACE_IMPL_1(Property, SyncObject, IProperty);
 
 ECode Property::Constructor()
 {
+    /*
+     * A session of its own, so that SCOPE_SESSION means "mine" without the
+     * caller having to name one: a handle that wants to share what it puts
+     * there hands the id out (GetOwnerId) or uses a session it made
+     * (NewSession).
+     */
+    mSession = Sessions().fetch_add(1);
     return NOERROR;
+}
+
+Long Property::OwnerOf(
+    /* [in] */ Integer scope)
+{
+    switch (scope) {
+        case IProperty::SCOPE_PROCESS:
+            return 0;
+        case IProperty::SCOPE_RUNTIME:
+        case IProperty::SCOPE_CONTEXT:
+            /*
+             * One runtime and one context per process today, so both answer the
+             * runtime's id. When a runtime can have more than one context, the
+             * context scope's owner becomes the context's own - the tables are
+             * already keyed this way.
+             */
+            return RuntimeOwner();
+        case IProperty::SCOPE_SESSION:
+            return mSession;
+        default:
+            return 0;
+    }
 }
 
 Boolean Property::KeyOf(
@@ -94,11 +158,24 @@ ECode Property::Set(
     /* [in] */ const String& key,
     /* [in] */ IInterface* value)
 {
-    return SetIn(IProperty::SCOPE_PROCESS, key, value);
+    return SetInOwner(IProperty::SCOPE_PROCESS, 0, key, value);
 }
 
 ECode Property::SetIn(
     /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [in] */ IInterface* value)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return SetInOwner(scope, OwnerOf(scope), key, value);
+}
+
+ECode Property::SetInOwner(
+    /* [in] */ Integer scope,
+    /* [in] */ Long owner,
     /* [in] */ const String& key,
     /* [in] */ IInterface* value)
 {
@@ -125,7 +202,7 @@ ECode Property::SetIn(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        KeyTable& table = Tables()[scope];
+        KeyTable& table = Tables()[ScopeOwner(scope, owner)];
         KeyTable::iterator it = table.find(wanted);
         if (it == table.end()) {
             table[wanted] = value;
@@ -143,11 +220,24 @@ ECode Property::Get(
     /* [in] */ const String& key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
-    return GetIn(IProperty::SCOPE_PROCESS, key, value);
+    return GetInOwner(IProperty::SCOPE_PROCESS, 0, key, value);
 }
 
 ECode Property::GetIn(
     /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [out] */ AutoPtr<IInterface>& value)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return GetInOwner(scope, OwnerOf(scope), key, value);
+}
+
+ECode Property::GetInOwner(
+    /* [in] */ Integer scope,
+    /* [in] */ Long owner,
     /* [in] */ const String& key,
     /* [out] */ AutoPtr<IInterface>& value)
 {
@@ -165,9 +255,14 @@ ECode Property::GetIn(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        KeyTable& table = Tables()[scope];
-        KeyTable::iterator it = table.find(wanted);
-        if (it == table.end()) {
+        std::map<ScopeOwner, KeyTable>::iterator table =
+                Tables().find(ScopeOwner(scope, owner));
+        if (table == Tables().end()) {
+            return E_NOT_FOUND_EXCEPTION;
+        }
+
+        KeyTable::iterator it = table->second.find(wanted);
+        if (it == table->second.end()) {
             return E_NOT_FOUND_EXCEPTION;
         }
 
@@ -184,11 +279,25 @@ ECode Property::Remove(
     /* [in] */ const String& key,
     /* [out] */ Boolean& removed)
 {
-    return RemoveIn(IProperty::SCOPE_PROCESS, key, removed);
+    return RemoveInOwner(IProperty::SCOPE_PROCESS, 0, key, removed);
 }
 
 ECode Property::RemoveIn(
     /* [in] */ Integer scope,
+    /* [in] */ const String& key,
+    /* [out] */ Boolean& removed)
+{
+    if (! KnownScope(scope)) {
+        removed = false;
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    return RemoveInOwner(scope, OwnerOf(scope), key, removed);
+}
+
+ECode Property::RemoveInOwner(
+    /* [in] */ Integer scope,
+    /* [in] */ Long owner,
     /* [in] */ const String& key,
     /* [out] */ Boolean& removed)
 {
@@ -208,14 +317,19 @@ ECode Property::RemoveIn(
     {
         std::lock_guard<std::mutex> guard(TableLock());
 
-        KeyTable& table = Tables()[scope];
-        KeyTable::iterator it = table.find(wanted);
-        if (it == table.end()) {
+        std::map<ScopeOwner, KeyTable>::iterator table =
+                Tables().find(ScopeOwner(scope, owner));
+        if (table == Tables().end()) {
+            return NOERROR;
+        }
+
+        KeyTable::iterator it = table->second.find(wanted);
+        if (it == table->second.end()) {
             return NOERROR;
         }
 
         gone = it->second;
-        table.erase(it);
+        table->second.erase(it);
         removed = true;
     }
 
@@ -228,13 +342,11 @@ ECode Property::Clear()
      * Emptied by swapping the tables out: what was in them is released after
      * the lock is dropped, one object at a time.
      */
-    KeyTable emptied[SCOPE_COUNT];
+    std::map<ScopeOwner, KeyTable> emptied;
 
     {
         std::lock_guard<std::mutex> guard(TableLock());
-        for (Integer scope = 0;  scope < SCOPE_COUNT;  scope++) {
-            emptied[scope].swap(Tables()[scope]);
-        }
+        emptied.swap(Tables());
     }
 
     return NOERROR;
@@ -247,11 +359,47 @@ ECode Property::ClearIn(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    std::map<ScopeOwner, KeyTable> emptied;
+
+    {
+        std::lock_guard<std::mutex> guard(TableLock());
+
+        std::map<ScopeOwner, KeyTable>::iterator table = Tables().begin();
+        while (table != Tables().end()) {
+            if (table->first.first == scope) {
+                emptied[table->first].swap(table->second);
+                table = Tables().erase(table);
+            }
+            else {
+                ++table;
+            }
+        }
+    }
+
+    return NOERROR;
+}
+
+ECode Property::ClearInOwner(
+    /* [in] */ Integer scope,
+    /* [in] */ Long owner)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     KeyTable emptied;
 
     {
         std::lock_guard<std::mutex> guard(TableLock());
-        emptied.swap(Tables()[scope]);
+
+        std::map<ScopeOwner, KeyTable>::iterator table =
+                Tables().find(ScopeOwner(scope, owner));
+        if (table == Tables().end()) {
+            return NOERROR;
+        }
+
+        emptied.swap(table->second);
+        Tables().erase(table);
     }
 
     return NOERROR;
@@ -264,8 +412,10 @@ ECode Property::GetSize(
 
     {
         std::lock_guard<std::mutex> guard(TableLock());
-        for (Integer scope = 0;  scope < SCOPE_COUNT;  scope++) {
-            total += (Integer)Tables()[scope].size();
+
+        std::map<ScopeOwner, KeyTable>::iterator table = Tables().begin();
+        for (;  table != Tables().end();  ++table) {
+            total += (Integer)table->second.size();
         }
     }
 
@@ -281,8 +431,56 @@ ECode Property::GetSizeIn(
         return E_ILLEGAL_ARGUMENT_EXCEPTION;
     }
 
+    Integer total = 0;
+
+    {
+        std::lock_guard<std::mutex> guard(TableLock());
+
+        std::map<ScopeOwner, KeyTable>::iterator table = Tables().begin();
+        for (;  table != Tables().end();  ++table) {
+            if (table->first.first == scope) {
+                total += (Integer)table->second.size();
+            }
+        }
+    }
+
+    size = total;
+    return NOERROR;
+}
+
+ECode Property::GetSizeInOwner(
+    /* [in] */ Integer scope,
+    /* [in] */ Long owner,
+    /* [out] */ Integer& size)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
     std::lock_guard<std::mutex> guard(TableLock());
-    size = (Integer)Tables()[scope].size();
+
+    std::map<ScopeOwner, KeyTable>::iterator table =
+            Tables().find(ScopeOwner(scope, owner));
+    size = (table == Tables().end()) ? 0 : (Integer)table->second.size();
+    return NOERROR;
+}
+
+ECode Property::GetOwnerId(
+    /* [in] */ Integer scope,
+    /* [out] */ Long& owner)
+{
+    if (! KnownScope(scope)) {
+        return E_ILLEGAL_ARGUMENT_EXCEPTION;
+    }
+
+    owner = OwnerOf(scope);
+    return NOERROR;
+}
+
+ECode Property::NewSession(
+    /* [out] */ Long& session)
+{
+    session = Sessions().fetch_add(1);
     return NOERROR;
 }
 

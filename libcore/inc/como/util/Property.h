@@ -95,7 +95,53 @@ public:
     ECode ClearIn(
         /* [in] */ Integer scope) override;
 
+    ECode GetOwnerId(
+        /* [in] */ Integer scope,
+        /* [out] */ Long& owner) override;
+
+    ECode NewSession(
+        /* [out] */ Long& session) override;
+
+    ECode SetInOwner(
+        /* [in] */ Integer scope,
+        /* [in] */ Long owner,
+        /* [in] */ const String& key,
+        /* [in] */ IInterface* value) override;
+
+    ECode GetInOwner(
+        /* [in] */ Integer scope,
+        /* [in] */ Long owner,
+        /* [in] */ const String& key,
+        /* [out] */ AutoPtr<IInterface>& value) override;
+
+    ECode RemoveInOwner(
+        /* [in] */ Integer scope,
+        /* [in] */ Long owner,
+        /* [in] */ const String& key,
+        /* [out] */ Boolean& removed) override;
+
+    ECode GetSizeInOwner(
+        /* [in] */ Integer scope,
+        /* [in] */ Long owner,
+        /* [out] */ Integer& size) override;
+
+    ECode ClearInOwner(
+        /* [in] */ Integer scope,
+        /* [in] */ Long owner) override;
+
 private:
+    /*
+     * The owner this handle belongs to in a scope: the runtime id for the
+     * runtime and context scopes, the handle's own session for the session
+     * scope, and 0 for the process scope - which is what makes the *In calls
+     * mean "this handle's view" of a scope.
+     */
+    Long OwnerOf(
+        /* [in] */ Integer scope);
+
+    /* The session this handle was given when it was made. */
+    Long mSession;
+
     /*
      * The key as the table keeps it. A String that is nothing and a String that
      * is empty are both refused by Set and both miss in Get; the conversion is

@@ -113,10 +113,21 @@ interface IProperty
      *                 that becomes one table per runtime, and nothing outside
      *                 this file has to change for that.
      * SCOPE_CONTEXT   the context a handle was made in (ComoContext today).
+     * SCOPE_SESSION   a session: a handle has one of its own from the moment it
+     *                 is made, and NewSession() makes more to be named
+     *                 explicitly. Two handles have two sessions, so what is
+     *                 published here is private until the id is handed out.
+     *
+     * Every scope is (scope, owner) underneath: the runtime scope is keyed by
+     * the id the runtime was given (CoGetRuntimeID), which is what tells one
+     * running instance from another; the session scope by the session id; the
+     * other two have one owner each. The *In calls above use the owner this
+     * handle belongs to (GetOwnerId); the *InOwner calls say it.
      */
     const Integer SCOPE_PROCESS = 0;
     const Integer SCOPE_RUNTIME = 1;
     const Integer SCOPE_CONTEXT = 2;
+    const Integer SCOPE_SESSION = 3;
 
     /**
      * Publishes value under key in a scope, with the same ownership as Set():
@@ -163,6 +174,58 @@ interface IProperty
      */
     ClearIn(
         [in] Integer scope);
+
+    /**
+     * The owner this handle's *In calls use for a scope: 0 for the process
+     * scope, the runtime id for the runtime and context scopes, and this
+     * handle's own session for the session scope.
+     */
+    GetOwnerId(
+        [in] Integer scope,
+        [out] Long& owner);
+
+    /**
+     * A session id that is not any handle's own, to be passed to the *InOwner
+     * calls of SCOPE_SESSION. Ids are never reused, and nothing has to be given
+     * back: the keys of a session are released by ClearInOwner(SCOPE_SESSION,
+     * id), which is what "ending a session" is here.
+     */
+    NewSession(
+        [out] Long& session);
+
+    /**
+     * Set/Get/Remove/GetSize/Clear in a scope, for one named owner.
+     *
+     * Same ownership and the same lock-external release as SetIn. A scope that
+     * is not one of the constants, or a key that is empty, is
+     * E_ILLEGAL_ARGUMENT_EXCEPTION; a null value is E_POINTER_NULL_EXCEPTION.
+     */
+    SetInOwner(
+        [in] Integer scope,
+        [in] Long owner,
+        [in] String key,
+        [in] IInterface* value);
+
+    GetInOwner(
+        [in] Integer scope,
+        [in] Long owner,
+        [in] String key,
+        [out] IInterface&& value);
+
+    RemoveInOwner(
+        [in] Integer scope,
+        [in] Long owner,
+        [in] String key,
+        [out] Boolean& removed);
+
+    GetSizeInOwner(
+        [in] Integer scope,
+        [in] Long owner,
+        [out] Integer& size);
+
+    ClearInOwner(
+        [in] Integer scope,
+        [in] Long owner);
 }
 
 }  // namespace util
