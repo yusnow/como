@@ -57,7 +57,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${STRESS_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(rpcStress ${STRESS_OBJ_DIR}/rpcStress ${BIN_DIR})
 

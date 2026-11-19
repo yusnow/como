@@ -51,7 +51,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_CONCURRENT_TIMEUNIT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testTimeUnit ${LIBCORE_COMO_UTIL_CONCURRENT_TIMEUNIT_OBJ_DIR}/testTimeUnit ${BIN_DIR})
 

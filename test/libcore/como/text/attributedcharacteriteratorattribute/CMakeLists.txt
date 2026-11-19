@@ -49,7 +49,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_TEXT_ACIATTRIBUTE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testAttributedCharacterIteratorAttribute ${LIBCORE_COMO_TEXT_ACIATTRIBUTE_OBJ_DIR}/testAttributedCharacterIteratorAttribute ${BIN_DIR})
 

@@ -50,6 +50,7 @@ add_custom_command(OUTPUT ${STRESS_OBJ_DIR}/RPCTestUnit.cpp
 # and the concurrency are in there.
 add_custom_command(OUTPUT ${STRESS_OBJ_DIR}/libcore.cpp
     COMMAND "$ENV{CDLC}" -gen -mode-client -split -d ${STRESS_OBJ_DIR} -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS "${BIN_DIR}/libcore.so" "$ENV{CDLC}"
 )
 
 COPY(stressTest ${STRESS_OBJ_DIR}/stressTest ${BIN_DIR})

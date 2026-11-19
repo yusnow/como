@@ -49,7 +49,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/IDfromName_FooBar_demo.so")
+        -metadata-so "${BIN_DIR}/IDfromName_FooBar_demo.so"
+    DEPENDS
+        "${BIN_DIR}/IDfromName_FooBar_demo.so"
+        "$ENV{CDLC}")
 
 COPY(testIDfromName ${CLIENT_OBJ_DIR}/testIDfromName ${BIN_DIR})
 

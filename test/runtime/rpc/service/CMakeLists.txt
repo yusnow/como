@@ -47,7 +47,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${SERVICE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testRPCSrv ${SERVICE_OBJ_DIR}/testRPCSrv ${BIN_DIR})
 

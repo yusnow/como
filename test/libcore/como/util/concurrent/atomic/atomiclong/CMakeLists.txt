@@ -50,7 +50,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_ATOMICLONG_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testAtomicLong ${LIBCORE_COMO_UTIL_CONCURRENT_ATOMIC_ATOMICLONG_OBJ_DIR}/testAtomicLong ${BIN_DIR})
 

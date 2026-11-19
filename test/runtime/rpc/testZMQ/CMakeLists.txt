@@ -49,7 +49,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${SERVICE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testZMQ ${SERVICE_OBJ_DIR}/testZMQ ${BIN_DIR})
 

@@ -52,7 +52,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/HelloWorld_demo.so")
+        -metadata-so "${BIN_DIR}/HelloWorld_demo.so"
+    DEPENDS
+        "${BIN_DIR}/HelloWorld_demo.so"
+        "$ENV{CDLC}")
 
 COPY(testHelloWorld ${CLIENT_OBJ_DIR}/testHelloWorld ${BIN_DIR})
 

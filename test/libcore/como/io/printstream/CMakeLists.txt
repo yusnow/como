@@ -55,7 +55,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_IO_PS_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testPrintStream ${LIBCORE_COMO_IO_PS_OBJ_DIR}/testPrintStream ${BIN_DIR})
 

@@ -49,7 +49,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_IO_SW_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testStringWriter ${LIBCORE_COMO_IO_SW_OBJ_DIR}/testStringWriter ${BIN_DIR})
 

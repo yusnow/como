@@ -49,7 +49,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_IO_LNIS_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testLineNumberInputStream ${LIBCORE_COMO_IO_LNIS_OBJ_DIR}/testLineNumberInputStream ${BIN_DIR})
 

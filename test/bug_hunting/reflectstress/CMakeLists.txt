@@ -60,7 +60,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_META_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 add_custom_command(
     OUTPUT
@@ -70,7 +73,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${REFLUNIT_META_DIR}
-        -metadata-so "${BIN_DIR}/ReflectionTestUnit.so")
+        -metadata-so "${BIN_DIR}/ReflectionTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/ReflectionTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntReflectStress ${BUGHUNT_REFLECTSTRESS_OBJ_DIR}/testBugHuntReflectStress ${BIN_DIR})
 

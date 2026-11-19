@@ -48,7 +48,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_LIBCORE_UTIL_BASICLRUCACHE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testBasicLruCache ${LIBCORE_LIBCORE_UTIL_BASICLRUCACHE_OBJ_DIR}/testBasicLruCache ${BIN_DIR})
 

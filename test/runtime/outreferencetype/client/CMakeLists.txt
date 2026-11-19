@@ -48,7 +48,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/ReferenceTypeTest.so")
+        -metadata-so "${BIN_DIR}/ReferenceTypeTest.so"
+    DEPENDS
+        "${BIN_DIR}/ReferenceTypeTest.so"
+        "$ENV{CDLC}")
 
 COPY(testReferenceType ${CLIENT_OBJ_DIR}/testReferenceType ${BIN_DIR})
 

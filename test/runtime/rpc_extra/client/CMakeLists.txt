@@ -48,7 +48,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit2.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit2.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit2.so"
+        "$ENV{CDLC}")
 
 COPY(testRPCCli2 ${CLIENT_OBJ_DIR}/testRPCCli2 ${BIN_DIR})
 

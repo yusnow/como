@@ -51,7 +51,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_CONCURRENT_EXCHANGER_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testExchanger ${LIBCORE_COMO_UTIL_CONCURRENT_EXCHANGER_OBJ_DIR}/testExchanger ${BIN_DIR})
 

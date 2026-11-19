@@ -53,7 +53,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_TIMEZONE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testTimeZone ${LIBCORE_COMO_UTIL_TIMEZONE_OBJ_DIR}/testTimeZone ${BIN_DIR})
 

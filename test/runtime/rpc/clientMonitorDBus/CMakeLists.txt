@@ -53,7 +53,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnitMonitor.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnitMonitor.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnitMonitor.so"
+        "$ENV{CDLC}")
 
 COPY(testMonitorDBusCli ${CLIENT_OBJ_DIR}/testMonitorDBusCli ${BIN_DIR})
 

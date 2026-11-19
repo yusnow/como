@@ -48,7 +48,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${CLIENT_OBJ_SPEED_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testRPCZmqCliSpeed ${CLIENT_OBJ_SPEED_DIR}/testRPCZmqCliSpeed ${BIN_DIR})
 

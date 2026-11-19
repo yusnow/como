@@ -57,7 +57,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${BUGHUNT_MONITOR_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntMonitor ${BUGHUNT_MONITOR_OBJ_DIR}/testBugHuntMonitor ${BIN_DIR})
 

@@ -48,7 +48,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${BUGHUNT_SOAK_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntSoak ${BUGHUNT_SOAK_OBJ_DIR}/testBugHuntSoak ${BIN_DIR})
 

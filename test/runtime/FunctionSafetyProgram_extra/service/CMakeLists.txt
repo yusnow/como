@@ -47,7 +47,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${SERVICE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/ExpiresTestUnit.so")
+        -metadata-so "${BIN_DIR}/ExpiresTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/ExpiresTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testFSP2Srv ${SERVICE_OBJ_DIR}/testFSP2Srv ${BIN_DIR})
 

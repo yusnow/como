@@ -51,7 +51,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_HASHMAP_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testHashMap ${LIBCORE_COMO_UTIL_HASHMAP_OBJ_DIR}/testHashMap ${BIN_DIR})
 

@@ -57,7 +57,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_SECURITY_CCA_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testSecurityCca ${LIBCORE_COMO_SECURITY_CCA_OBJ_DIR}/testSecurityCca ${BIN_DIR})
 

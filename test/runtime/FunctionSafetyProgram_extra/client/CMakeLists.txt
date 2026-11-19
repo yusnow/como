@@ -50,7 +50,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/ExpiresTestUnit.so")
+        -metadata-so "${BIN_DIR}/ExpiresTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/ExpiresTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testFSP2Cli ${CLIENT_OBJ_DIR}/testFSP2Cli ${BIN_DIR})
 

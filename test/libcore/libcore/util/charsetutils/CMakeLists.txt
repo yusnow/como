@@ -50,7 +50,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_LIBCORE_UTIL_CHARSETUTILS_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testCharsetUtils ${LIBCORE_LIBCORE_UTIL_CHARSETUTILS_OBJ_DIR}/testCharsetUtils ${BIN_DIR})
 

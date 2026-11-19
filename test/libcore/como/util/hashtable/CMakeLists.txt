@@ -50,7 +50,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_UTIL_HASHTABLE_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testHashtable ${LIBCORE_COMO_UTIL_HASHTABLE_OBJ_DIR}/testHashtable ${BIN_DIR})
 

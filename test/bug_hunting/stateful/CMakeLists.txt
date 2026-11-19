@@ -53,7 +53,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${BUGHUNT_STATEFUL_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntStateful ${BUGHUNT_STATEFUL_OBJ_DIR}/testBugHuntStateful ${BIN_DIR})
 

@@ -47,7 +47,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/FooBarDemo.so")
+        -metadata-so "${BIN_DIR}/FooBarDemo.so"
+    DEPENDS
+        "${BIN_DIR}/FooBarDemo.so"
+        "$ENV{CDLC}")
 
 COPY(demo ${CLIENT_OBJ_DIR}/demo ${BIN_DIR})
 

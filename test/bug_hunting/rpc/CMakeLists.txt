@@ -48,7 +48,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${BUGHUNT_RPC_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntRPC ${BUGHUNT_RPC_OBJ_DIR}/testBugHuntRPC ${BIN_DIR})
 

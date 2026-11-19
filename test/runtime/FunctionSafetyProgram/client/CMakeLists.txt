@@ -49,7 +49,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/FunctionSafetyProgram_FooBar_demo.so")
+        -metadata-so "${BIN_DIR}/FunctionSafetyProgram_FooBar_demo.so"
+    DEPENDS
+        "${BIN_DIR}/FunctionSafetyProgram_FooBar_demo.so"
+        "$ENV{CDLC}")
 
 COPY(testFunctionSafetyProgram ${CLIENT_OBJ_DIR}/testFunctionSafetyProgram ${BIN_DIR})
 

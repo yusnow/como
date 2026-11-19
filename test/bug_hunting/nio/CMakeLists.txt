@@ -53,7 +53,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${BUGHUNT_NIO_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testBugHuntNio ${BUGHUNT_NIO_OBJ_DIR}/testBugHuntNio ${BIN_DIR})
 

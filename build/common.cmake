@@ -21,6 +21,24 @@ macro(COPY target file dest)
         COMMAND
             "${CMAKE_COMMAND}"
             -E copy_if_different ${file} ${dest})
+
+    # A library handed to the rest of the tree is also a file a custom command
+    # may name as a dependency - the client stubs of a component are generated
+    # from the metadata in it, and have to be generated again whenever it
+    # changes. A file that no rule makes stops a build that reaches it before
+    # its copy has run ("No rule to make target ..."), so the copy is given a
+    # rule of its own here: this is how the file is made, and what it is made
+    # from. Only the libraries, and only where a file-level dependency can be
+    # written: the headers are handed out at configure time as well.
+    if (("${dest}" STREQUAL "${BIN_DIR}") AND ("${file}" MATCHES "\\.so$"))
+        get_filename_component(copied "${file}" NAME)
+        add_custom_command(
+            OUTPUT ${dest}/${copied}
+            COMMAND
+                "${CMAKE_COMMAND}"
+                -E copy_if_different ${file} ${dest}/${copied}
+            DEPENDS ${file})
+    endif()
 endmacro()
 
 macro(MKDIR target dir)

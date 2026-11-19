@@ -52,7 +52,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${DEVICE_AGENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 IMPORT_LIBRARY(comort.so)
 IMPORT_GTEST()

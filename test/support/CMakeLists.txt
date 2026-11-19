@@ -52,7 +52,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${SUPPORT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 MKDIR(libsupport ${INC_DIR}/test/support)
 

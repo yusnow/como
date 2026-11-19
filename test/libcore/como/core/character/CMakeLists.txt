@@ -33,7 +33,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_CORE_CHARACTER_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testCharacter ${LIBCORE_COMO_CORE_CHARACTER_OBJ_DIR}/testCharacter ${BIN_DIR})
 

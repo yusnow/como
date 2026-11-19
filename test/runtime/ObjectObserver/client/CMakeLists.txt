@@ -48,7 +48,10 @@ add_custom_command(
         -gen
         -mode-client
         -d ${CLIENT_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/ObjectObserverTestUnit.so")
+        -metadata-so "${BIN_DIR}/ObjectObserverTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/ObjectObserverTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(testObjectObserver ${CLIENT_OBJ_DIR}/testObjectObserver ${BIN_DIR})
 

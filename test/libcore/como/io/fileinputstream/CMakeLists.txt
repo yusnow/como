@@ -51,7 +51,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${LIBCORE_COMO_IO_FILEINPUTSTREAM_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 COPY(testFileInputStream ${LIBCORE_COMO_IO_FILEINPUTSTREAM_OBJ_DIR}/testFileInputStream ${BIN_DIR})
 COPY(testFileInputStream ${LIBCORE_COMO_IO_FILEINPUTSTREAM_SRC_DIR}/testfile ${BIN_DIR})

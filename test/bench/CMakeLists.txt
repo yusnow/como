@@ -61,7 +61,10 @@ add_custom_command(
         -mode-client
         -split
         -d ${BENCH_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/libcore.so")
+        -metadata-so "${BIN_DIR}/libcore.so"
+    DEPENDS
+        "${BIN_DIR}/libcore.so"
+        "$ENV{CDLC}")
 
 add_custom_command(
     OUTPUT
@@ -71,6 +74,9 @@ add_custom_command(
         -gen
         -mode-client
         -d ${BENCH_OBJ_DIR}
-        -metadata-so "${BIN_DIR}/RPCTestUnit.so")
+        -metadata-so "${BIN_DIR}/RPCTestUnit.so"
+    DEPENDS
+        "${BIN_DIR}/RPCTestUnit.so"
+        "$ENV{CDLC}")
 
 COPY(comoBench ${BENCH_OBJ_DIR}/comoBench ${BIN_DIR})
