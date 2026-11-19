@@ -415,9 +415,12 @@ elseif($ENV{PLATFORM} STREQUAL "android")
         fdlibm.a)
 endif()
 
-# Regenerate the component metadata whenever one of the interface
-# definition files changes.
-file(GLOB_RECURSE LIBCORE_CDL_SOURCES "${LIBCORE_DIR}/cdl/*.cdl")
+# Regenerate the component metadata whenever one of the interface definition
+# files changes. Every one of them counts: libcore.cdl includes como/core.cdl,
+# como/util.cdl and the rest, and those include the per-type files below them,
+# so the glob has to reach all the way down - and CONFIGURE_DEPENDS so that a
+# file added to the tree is one of them without somebody reconfiguring first.
+file(GLOB_RECURSE LIBCORE_CDL_SOURCES CONFIGURE_DEPENDS "${LIBCORE_DIR}/cdl/*.cdl")
 
 add_custom_command(
     OUTPUT
@@ -432,7 +435,8 @@ add_custom_command(
         -c "${LIBCORE_DIR}/src/libcore.cdl"
     DEPENDS
         ${LIBCORE_CDL_SOURCES}
-        "${LIBCORE_DIR}/src/libcore.cdl")
+        "${LIBCORE_DIR}/src/libcore.cdl"
+        "$ENV{CDLC}")
 
 MKDIR(libcore ${INC_DIR}/core)
 

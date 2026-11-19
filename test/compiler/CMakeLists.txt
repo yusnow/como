@@ -38,6 +38,8 @@ set(GENERATED_SOURCES
     ${COMPILER_OBJ_DIR}/TestModulePub.cpp
     ${COMPILER_OBJ_DIR}/MetadataWrapper.cpp)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPILER_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -47,7 +49,10 @@ add_custom_command(
         -mode-component
         -i "${COMPILER_SRC_DIR}"
         -d ${COMPILER_OBJ_DIR}
-        -c "${COMPILER_SRC_DIR}/Module.cdl")
+        -c "${COMPILER_SRC_DIR}/Module.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 # Coclasses.cdl names two interfaces this module does not have (they are
 # declared without a body), so the coclass CFooBar is given the index -1 for

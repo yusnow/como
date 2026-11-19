@@ -42,6 +42,8 @@ add_executable(testNestedInterface
 target_link_libraries(testNestedInterface comort.so ${GTEST_LIBS})
 add_dependencies(testNestedInterface comort gtest gtest_main)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${NESTEDINTERFACE_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -51,7 +53,10 @@ add_custom_command(
         -mode-component
         -split
         -d ${NESTEDINTERFACE_OBJ_DIR}
-        -c "${NESTEDINTERFACE_SRC_DIR}/nestedinterface.cdl")
+        -c "${NESTEDINTERFACE_SRC_DIR}/nestedinterface.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(testNestedInterface ${NESTEDINTERFACE_OBJ_DIR}/testNestedInterface ${BIN_DIR})
 

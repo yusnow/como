@@ -43,6 +43,8 @@ add_library(IDfromName_FooBar_demo
 target_link_libraries(IDfromName_FooBar_demo comort.so)
 add_dependencies(IDfromName_FooBar_demo comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPONENT_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -53,7 +55,10 @@ add_custom_command(
         -split
         -d ${COMPONENT_OBJ_DIR}
         -i "${COMPONENT_SRC_DIR}"
-        -c "${COMPONENT_SRC_DIR}/FooBarDemo.cdl")
+        -c "${COMPONENT_SRC_DIR}/FooBarDemo.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(IDfromName_FooBar_demo ${COMPONENT_OBJ_DIR}/IDfromName_FooBar_demo.so ${BIN_DIR})
 

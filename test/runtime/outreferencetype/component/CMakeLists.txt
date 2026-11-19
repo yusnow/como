@@ -41,6 +41,8 @@ add_library(ReferenceTypeTest
 target_link_libraries(ReferenceTypeTest comort.so)
 add_dependencies(ReferenceTypeTest comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPONENT_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -50,7 +52,10 @@ add_custom_command(
         -mode-component
         -split
         -d ${COMPONENT_OBJ_DIR}
-        -c "${COMPONENT_SRC_DIR}/outreferencetype.cdl")
+        -c "${COMPONENT_SRC_DIR}/outreferencetype.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(ReferenceTypeTest ${COMPONENT_OBJ_DIR}/ReferenceTypeTest.so ${BIN_DIR})
 

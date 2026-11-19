@@ -30,6 +30,12 @@ set(GENERATED_SOURCES
 add_library(cdl STATIC
     ${GENERATED_SOURCES})
 
+# What the runtime's metadata is generated from: the .cdl files beside the one
+# named below (every one of them, the includes as well) and cdlc itself. Without
+# this the metadata is written once, and a change to a .cdl then silently does
+# not happen.
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${CDL_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -42,7 +48,10 @@ add_custom_command(
         -c "${CDL_SRC_DIR}/comort.cdl"
     COMMAND
         "${CMAKE_COMMAND}"
-        -E copy ${CDL_OBJ_DIR}/_comointfs.h ${INC_DIR})
+        -E copy ${CDL_OBJ_DIR}/_comointfs.h ${INC_DIR}
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 # The header above is handed out by the command that generates it, so it only
 # reaches $INC_DIR when that command runs - and it does not run again once its

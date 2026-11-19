@@ -41,6 +41,8 @@ add_library(HelloWorld_demo
 target_link_libraries(HelloWorld_demo comort.so)
 add_dependencies(HelloWorld_demo comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPONENT_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -50,7 +52,10 @@ add_custom_command(
         -mode-component
         -d ${COMPONENT_OBJ_DIR}
         -i "${COMPONENT_SRC_DIR}"
-        -c "${COMPONENT_SRC_DIR}/CFoo.cdl")
+        -c "${COMPONENT_SRC_DIR}/CFoo.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(HelloWorld_demo ${COMPONENT_OBJ_DIR}/HelloWorld_demo.so ${BIN_DIR})
 

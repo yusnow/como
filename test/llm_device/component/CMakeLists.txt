@@ -43,6 +43,8 @@ add_library(DeviceCapability
 target_link_libraries(DeviceCapability comort.so)
 add_dependencies(DeviceCapability comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${DEVICE_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -52,7 +54,10 @@ add_custom_command(
         -mode-component
         -i "${DEVICE_SRC_DIR}"
         -d ${DEVICE_OBJ_DIR}
-        -c "${DEVICE_SRC_DIR}/DeviceCapability.cdl")
+        -c "${DEVICE_SRC_DIR}/DeviceCapability.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(DeviceCapability ${DEVICE_OBJ_DIR}/DeviceCapability.so ${BIN_DIR})
 

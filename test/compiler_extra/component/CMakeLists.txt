@@ -43,6 +43,8 @@ add_library(CompilerExtraUnit
 target_link_libraries(CompilerExtraUnit comort.so)
 add_dependencies(CompilerExtraUnit comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPONENT_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -52,7 +54,10 @@ add_custom_command(
         -mode-component
         -d ${COMPONENT_OBJ_DIR}
         -i ${COMPONENT_SRC_DIR}
-        -c "${COMPONENT_SRC_DIR}/RPCTestUnit2.cdl")
+        -c "${COMPONENT_SRC_DIR}/RPCTestUnit2.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(CompilerExtraUnit ${COMPONENT_OBJ_DIR}/CompilerExtraUnit.so ${BIN_DIR})
 

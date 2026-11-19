@@ -43,6 +43,8 @@ add_library(ReflectionTestUnit
 target_link_libraries(ReflectionTestUnit comort.so)
 add_dependencies(ReflectionTestUnit comort)
 
+file(GLOB COMPONENT_CDL_SOURCES CONFIGURE_DEPENDS "${COMPONENT_SRC_DIR}/*.cdl")
+
 add_custom_command(
     OUTPUT
         ${GENERATED_SOURCES}
@@ -52,7 +54,10 @@ add_custom_command(
         -mode-component
         -i "${COMPONENT_SRC_DIR}"
         -d ${COMPONENT_OBJ_DIR}
-        -c "${COMPONENT_SRC_DIR}/ReflectionTestUnit.cdl")
+        -c "${COMPONENT_SRC_DIR}/ReflectionTestUnit.cdl"
+    DEPENDS
+        ${COMPONENT_CDL_SOURCES}
+        "$ENV{CDLC}")
 
 COPY(ReflectionTestUnit ${COMPONENT_OBJ_DIR}/ReflectionTestUnit.so ${BIN_DIR})
 

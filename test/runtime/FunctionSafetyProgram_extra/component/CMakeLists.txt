@@ -54,7 +54,8 @@ add_custom_command(
         -c "${COMPONENT_SRC_DIR}/ExpiresTestUnit.cdl"
     DEPENDS
         "${COMPONENT_SRC_DIR}/ExpiresTestUnit.cdl"
-        "${COMPONENT_SRC_DIR}/IExpiresTest.cdl")
+        "${COMPONENT_SRC_DIR}/IExpiresTest.cdl"
+        "$ENV{CDLC}")
 
 COPY(ExpiresTestUnit ${COMPONENT_OBJ_DIR}/ExpiresTestUnit.so ${BIN_DIR})
 

@@ -62,7 +62,8 @@ add_custom_command(
         -c "${COMPONENT_SRC_DIR}/RPCTestUnit.cdl"
     DEPENDS
         "${COMPONENT_SRC_DIR}/RPCTestUnit.cdl"
-        "${COMPONENT_SRC_DIR}/Service.cdl")
+        "${COMPONENT_SRC_DIR}/Service.cdl"
+        "$ENV{CDLC}")
 
 COPY(RPCTestUnit ${COMPONENT_OBJ_DIR}/RPCTestUnit.so ${BIN_DIR})
 
