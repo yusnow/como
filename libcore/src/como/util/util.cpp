@@ -55,6 +55,7 @@
 #include "como/util/concurrent/CTimeUnit.h"
 #include "como/util/concurrent/CCountDownLatch.h"
 #include "como/util/concurrent/CThreadFactory.h"
+#include "como/util/CProperty.h"
 #include "como/util/concurrent/CDelayed.h"
 #include "como/util/concurrent/CFutureTask.h"
 #include "como/util/concurrent/CCyclicBarrier.h"
@@ -614,6 +615,7 @@ COMO_OBJECT_IMPL(CObservable);
 
 COMO_OBJECT_IMPL(CPriorityQueue);
 COMO_OBJECT_IMPL(CProperties);
+COMO_OBJECT_IMPL(CProperty);
 ECode CProperties::Clone(
     /* [in] */ const InterfaceID& iid,
     /* [out] */ IInterface** obj)

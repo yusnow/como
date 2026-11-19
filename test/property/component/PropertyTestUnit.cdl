@@ -1,0 +1,35 @@
+//=========================================================================
+// Copyright (C) 2026 The C++ Component Model(COMO) Open Source Project
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//      http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//=========================================================================
+
+/**
+ * The object two language runtimes share in the property tests: a small table
+ * of numbers, a count of how often it was called, and an identity that says
+ * which object a caller is holding.
+ *
+ * It is a component of the tests, not of libcore: what is being tested is that
+ * one object can be reached from two runtimes at once through IProperty, and a
+ * coclass of libcore would have to be about something else anyway.
+ */
+[
+    uuid(c2c3e98c-06e6-4d25-b836-71dce653f4d4),
+    uri("http://como.org/component/test/property/PropertyTestUnit.so")
+]
+module PropertyTestUnit
+{
+
+include "DataService.cdl"
+
+}

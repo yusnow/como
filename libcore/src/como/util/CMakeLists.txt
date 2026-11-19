@@ -37,6 +37,7 @@ add_subdirectory(typescript)
 
 set(SOURCES
     AbstractCollection.cpp
+    Property.cpp
     AbstractList.cpp
     AbstractMap.cpp
     AbstractQueue.cpp

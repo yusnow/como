@@ -98,6 +98,7 @@ include "como/util/concurrent/Exceptions.cdl"
 include "como/util/concurrent/IExecutor.cdl"
 include "como/util/concurrent/IFuture.cdl"
 include "como/util/concurrent/ICallable.cdl"
+include "como/util/IProperty.cdl"
 include "como/util/concurrent/IThreadFactory.cdl"
 include "como/util/concurrent/IExecutorService.cdl"
 include "como/util/concurrent/ExecutorsClass.cdl"
@@ -1151,6 +1152,21 @@ coclass CPriorityQueue
     interface IQueue;
     interface ICollection;
     interface IIterable;
+}
+
+/**
+ * A handle to the process's table of names to COMO objects, see IProperty.
+ *
+ * Every CProperty in a process is a handle to the same table: the table lives
+ * in this component, which a process maps once however many language runtimes
+ * are talking to COMO.
+ */
+coclass CProperty
+{
+    //@CProperty_1#
+    Constructor();
+
+    interface IProperty;
 }
 
 /**
