@@ -1329,6 +1329,24 @@ void ThreadPoolExecutor::Work(
                 mBusyCount++;
             }
             mine->mRunning = true;
+
+            /**
+             * An interrupt that came while this thread was idle is used up here,
+             * and not before the body: Shutdown() takes this same lock to decide
+             * which threads are idle, so an interrupt it aimed at an idle thread
+             * either lands before this point - and is used up here - or finds
+             * the flag set and leaves it alone. Without this, a thread that had
+             * just taken a body out of the queue but was still marked idle could
+             * be interrupted, and the body would then begin with an interrupt
+             * standing, which is what a timed wait inside it reports as
+             * E_INTERRUPTED_EXCEPTION (measured: a pool feeding a bounded queue
+             * failed that way once in a full run, never on its own).
+             *
+             * java does the same thing in the same place: its getTask() clears
+             * the interrupt it took for being idle before it hands the body on
+             * (ThreadPoolExecutor.runWorker / getTask).
+             */
+            Thread::Interrupted();
         }
         /**
          * Said before the body is run and not after: what is running it is
