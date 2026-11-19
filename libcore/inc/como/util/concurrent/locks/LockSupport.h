@@ -26,7 +26,7 @@ namespace util {
 namespace concurrent {
 namespace locks {
 
-class LockSupport {
+class COM_PUBLIC LockSupport {
 public:
     static ECode Unpark(
         /* [in] */ IThread* thread);

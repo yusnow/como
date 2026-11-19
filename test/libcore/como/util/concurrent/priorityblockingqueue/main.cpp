@@ -72,6 +72,7 @@ using como::util::concurrent::IID_ITimeUnit;
 using como::util::concurrent::ITimeUnit;
 using como::util::E_NO_SUCH_ELEMENT_EXCEPTION;
 using como::util::ICollection;
+using como::util::IID_ICollection;
 using como::util::IID_IList;
 using como::util::IIterator;
 using como::util::IList;
@@ -1592,16 +1593,12 @@ TEST(PriorityBlockingQueueTest, ARemoveAsksEqualsNotTheOrder)
 {
     AutoPtr<IBlockingQueue> queue = NewQueue();
     ASSERT_TRUE(nullptr != queue.Get());
-    fprintf(stderr, "DEBUG: before put\n");
     ASSERT_EQ(NOERROR, queue->Put(NewSameLength201("ab")));
-    fprintf(stderr, "DEBUG: put ok\n");
 
     // The comparator holds "ab" and "cd" as the same order, but equals says
     // they are different: remove("cd") takes nothing out.
     Boolean changed = true;
-    fprintf(stderr, "DEBUG: before remove cd\n");
     EXPECT_EQ(NOERROR, ICollection::Probe(queue.Get())->Remove(NewSameLength201("cd"), &changed));
-    fprintf(stderr, "DEBUG: remove cd done, changed=%d\n", (int)changed);
     EXPECT_FALSE(changed) << "equals, not the order, is what remove asks";
 
     Integer size = -1;
@@ -1609,10 +1606,74 @@ TEST(PriorityBlockingQueueTest, ARemoveAsksEqualsNotTheOrder)
     EXPECT_EQ(1, size) << "ab stays";
 
     // And remove("ab") takes the one that equals the one named.
-    fprintf(stderr, "DEBUG: before remove ab\n");
     EXPECT_EQ(NOERROR, ICollection::Probe(queue.Get())->Remove(NewSameLength201("ab"), &changed));
-    fprintf(stderr, "DEBUG: remove ab done, changed=%d\n", (int)changed);
     EXPECT_TRUE(changed);
     ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
     EXPECT_EQ(0, size);
+}
+
+//---- A drain that is refused leaves what was in it ------------------------
+//
+// java's drainTo adds each element to the collection before it dequeues it,
+// so a collection that refuses the element (a read-only view, for instance)
+// is answered by leaving the element in the queue. This one used to take the
+// head out first and only then ask the collection; what would not take it was
+// lost, and the queue came out one short.
+
+namespace {
+
+/** A collection that will take nothing, the way AbstractCollection refuses. */
+class RefusingCollection
+    : public como::util::AbstractCollection
+{
+public:
+    COMO_INTERFACE_DECL();
+
+    ECode GetIterator(
+        /* [out] */ AutoPtr<IIterator>& it) override
+    {
+        it = nullptr;
+        return E_UNSUPPORTED_OPERATION_EXCEPTION;
+    }
+
+    ECode GetSize(
+        /* [out] */ Integer& size) override
+    {
+        size = 0;
+        return NOERROR;
+    }
+};
+
+COMO_INTERFACE_IMPL_2(RefusingCollection, como::util::AbstractCollection,
+        ICollection, IIterable);
+
+}  // namespace
+
+TEST(PriorityBlockingQueueTest, ADrainThatIsRefusedLeavesWhatWasInIt)
+{
+    AutoPtr<IBlockingQueue> queue = NewQueue();
+    ASSERT_TRUE(nullptr != queue.Get());
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(3)));
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(1)));
+    ASSERT_EQ(NOERROR, queue->Put(NewIntegerObject(2)));
+
+    AutoPtr<RefusingCollection> refusing = new RefusingCollection();
+
+    Integer number = -1;
+    EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION,
+            queue->DrainTo(static_cast<ICollection*>(refusing.Get()), &number));
+
+    // Nothing was taken out: the element the collection would not take is
+    // still in the queue and comes out, least first, afterwards.
+    Integer size = -1;
+    ASSERT_EQ(NOERROR, ICollection::Probe(queue.Get())->GetSize(size));
+    EXPECT_EQ(3, size);
+
+    AutoPtr<IInterface> head;
+    EXPECT_EQ(NOERROR, queue->Take(head));
+    EXPECT_EQ(1, ValueOf(head));
+    EXPECT_EQ(NOERROR, queue->Take(head));
+    EXPECT_EQ(2, ValueOf(head));
+    EXPECT_EQ(NOERROR, queue->Take(head));
+    EXPECT_EQ(3, ValueOf(head));
 }

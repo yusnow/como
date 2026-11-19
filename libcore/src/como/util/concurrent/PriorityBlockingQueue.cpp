@@ -379,10 +379,22 @@ ECode PriorityBlockingQueue::DrainTo(
             }
         }
 
+        // The head is taken out first, and the collection is asked for it
+        // without this queue's lock (pouring one queue into another that pours
+        // back into the first is why). What will not take it is answered by
+        // putting it back, which is what java answers for a collection that
+        // refuses it: its drainTo adds before it dequeues, so the element is
+        // still there. The heap was put back together above, so pushing the
+        // element onto the end and sifting it up is the same walk LetIn does.
         guard.unlock();
         ECode ec = c->Add(head);
         guard.lock();
         if (NOERROR != ec) {
+            mHeap.push_back(head);
+            ECode back = SiftUp(mHeap.size() - 1);
+            if (NOERROR != back) {
+                mHeap.pop_back();
+            }
             return ec;
         }
         (*number)++;

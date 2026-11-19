@@ -310,6 +310,15 @@ private:
 
 public:
     /**
+     * A park without a time is one that waits until somebody wakes the
+     * thread; the park that is handed a time answers that there is nothing
+     * left to wait for when it is handed none. LockSupport::Park is the
+     * caller that needs the first of those, and the member is for it.
+     */
+    ECode ParkWithoutATime();
+
+public:
+    /**
      * The argument supplied to the current call to
      * como::util::concurrent::locks::LockSupport::Park.
      * Set by como::util::concurrent::locks::LockSupport::SetBlocker

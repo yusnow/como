@@ -65,7 +65,18 @@ ECode LockSupport::Park(
     }
 
     SetBlocker(t, blocker);
-    t->ParkFor(0ll);
+
+    /**
+     * A park that says no time is a park until somebody wakes the thread.
+     * ParkFor(0) is not that - it answers that there is nothing left to
+     * wait for and comes straight back, which is right for the timed park
+     * asked of no time and wrong for this one. What was parked here before
+     * was therefore not parked at all, and an algorithm built on this
+     * spinning (ConcurrentHashMap's TreeBin does) turned a wait into a
+     * busy loop of however long the lock was held.
+     */
+    CThread::From(t.Get())->ParkWithoutATime();
+
     SetBlocker(t, nullptr);
     return NOERROR;
 }

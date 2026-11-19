@@ -507,15 +507,28 @@ Boolean Thread::Interrupted()
 ECode Thread::IsInterrupted(
     /* [out] */ Boolean& interrupted)
 {
+    // The answer is asked of another thread's flag most of the time, and of
+    // this thread's own when it asks for itself; the flag itself is written
+    // under the thread list lock, so this is the lock it is read under. The
+    // thread that asks has to be one of ours to take that lock, and the one
+    // that is not - the runtime has not started, or is on its way down and
+    // will take no more threads in - is answered the way Interrupted() above
+    // answers it, which never needs the lock: nothing ever held such a
+    // thread to interrupt it (Interrupt() would have had to attach it
+    // first), and the flag kept for a thread that is not started yet is
+    // asked without the lock the same way NativeInterrupt sets it.
     NativeThread* self = NativeThread::Current();
-    NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
-    NativeThread* thread = NativeThread::FromManagedThread(this);
-    if (nullptr != thread) {
-        interrupted = thread->IsInterrupted();
-    } else {
-        VOLATILE_GET(Boolean pending, mInterruptedPending);
-        interrupted = pending;
+    if (nullptr != self) {
+        NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
+        NativeThread* thread = NativeThread::FromManagedThread(this);
+        if (nullptr != thread) {
+            interrupted = thread->IsInterrupted();
+            return NOERROR;
+        }
     }
+
+    VOLATILE_GET(Boolean pending, mInterruptedPending);
+    interrupted = pending;
     return NOERROR;
 }
 
@@ -1057,19 +1070,26 @@ ThreadState Thread::NativeGetStatus(
 
 ECode Thread::NativeInterrupt()
 {
+    // Interrupt needs the thread list lock to reach a native thread's flag,
+    // and only a thread of this runtime can take it. One that is not - the
+    // runtime has not started, or refuses to take the asker in because it is
+    // shutting down - cannot be holding anybody's flag, and the flag kept
+    // here for a thread that has not been started yet is written without the
+    // lock; the pending case is the whole of what is left to it.
     NativeThread* self = NativeThread::Current();
-
-    NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
-
-    NativeThread* thread = NativeThread::FromManagedThread(this);
-    if (nullptr != thread) {
-        thread->Interrupt(self);
-    } else {
-        // There is no native thread yet - this one has not been started - and
-        // the flag is kept here until it asks (java interrupts the thread
-        // object, not a native thread, so this is the same answer).
-        VOLATILE_SET(mInterruptedPending, true);
+    if (nullptr != self) {
+        NativeMutex::AutoLock lock(self, *Locks::sThreadListLock);
+        NativeThread* thread = NativeThread::FromManagedThread(this);
+        if (nullptr != thread) {
+            thread->Interrupt(self);
+            return NOERROR;
+        }
     }
+
+    // There is no native thread yet - this one has not been started - and
+    // the flag is kept here until it asks (java interrupts the thread
+    // object, not a native thread, so this is the same answer).
+    VOLATILE_SET(mInterruptedPending, true);
     return NOERROR;
 }
 
@@ -1131,6 +1151,43 @@ ECode Thread::ParkFor(
              * PREEMPTIVELY_UNPARKED before hitting this
              * code, it should left in that state.
              */
+            if (mParkState == ParkState::PARKED) {
+                mParkState = ParkState::UNPARKED;
+            }
+            break;
+        }
+        default: {
+            Logger::E("Thread", "Attempt to repark.");
+            return E_ASSERTION_ERROR;
+        }
+    }
+    return NOERROR;
+}
+
+ECode Thread::ParkWithoutATime()
+{
+    /**
+     * LockSupport::Park is a park that says no time at all, and the park
+     * above is one that was given a time: handed no nanoseconds, it would
+     * answer that there is nothing left to wait for and come straight back
+     * (a caller built on it counted ten million turns of a loop that was
+     * built to turn once). What a park without a time was always meant to
+     * do is wait until somebody wakes the thread, which is what the
+     * monitor's own untimed wait answers - and a monitor wait keeps the
+     * park state machine and the permit accounting exactly as they are.
+     */
+    AutoLock lock(mLock);
+    switch (mParkState) {
+        case ParkState::PREEMPTIVELY_UNPARKED: {
+            mParkState = ParkState::UNPARKED;
+            break;
+        }
+        case ParkState::UNPARKED: {
+            mParkState = ParkState::PARKED;
+            ECode ec = mLock.Wait();
+            if (ec == E_INTERRUPTED_EXCEPTION) {
+                Interrupt();
+            }
             if (mParkState == ParkState::PARKED) {
                 mParkState = ParkState::UNPARKED;
             }

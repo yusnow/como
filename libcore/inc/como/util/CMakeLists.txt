@@ -19,6 +19,7 @@ add_dependencies(deploy_libcore_util_headers comort)
 
 MKDIR(deploy_libcore_util_headers ${INC_DIR}/como/util)
 MKDIR(deploy_libcore_util_headers ${INC_DIR}/como/util/calendar)
+MKDIR(deploy_libcore_util_headers ${INC_DIR}/como/util/concurrent/locks)
 MKDIR(deploy_libcore_util_headers ${INC_DIR}/como/util/regex)
 MKDIR(deploy_libcore_util_headers ${INC_DIR}/como/util/typescript)
 
@@ -50,6 +51,7 @@ COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/Currency.h ${INC_D
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/UUIDFactory.h ${INC_DIR}/como/util)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarSystemFactory.h ${INC_DIR}/como/util/calendar)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/calendar/CalendarUtils.h ${INC_DIR}/como/util/calendar)
+COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/concurrent/locks/LockSupport.h ${INC_DIR}/como/util/concurrent/locks)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/regex/PatternFactory.h ${INC_DIR}/como/util/regex)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/regex/Matcher.h ${INC_DIR}/como/util/regex)
 COPY(deploy_libcore_util_headers ${LIBCORE_COMO_INC_DIR}/util/typescript/COMODataView.h ${INC_DIR}/como/util/typescript)

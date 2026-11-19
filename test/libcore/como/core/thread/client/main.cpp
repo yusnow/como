@@ -27,6 +27,7 @@
 #include "como.core.ThreadStatic.Class.h"
 #include "como.core.IUncaughtExceptionHandler.h"
 #include "como.io.IInterruptible.h"
+#include "como/util/concurrent/locks/LockSupport.h"
 #include "como.util.concurrent.atomic.CAtomicBoolean.h"
 #include "como.util.concurrent.atomic.IAtomicBoolean.h"
 #include <comosp.h>
@@ -68,6 +69,7 @@ using como::core::Thread;
 using como::util::concurrent::atomic::CAtomicBoolean;
 using como::util::concurrent::atomic::IAtomicBoolean;
 using como::util::concurrent::atomic::IID_IAtomicBoolean;
+using como::util::concurrent::locks::LockSupport;
 
 class WakupTestThread
     : public Thread
@@ -1196,4 +1198,65 @@ TEST(ThreadTest, AThreadThatTheSystemWillNotMakeIsSaidSo)
 
     EXPECT_EQ(E_OUT_OF_MEMORY_ERROR, ec)
             << "a thread that was not made must not answer that it was";
+}
+
+/**
+ * A park that says no time is a park until somebody wakes the thread, and
+ * it used to be no wait at all: LockSupport::Park handed ParkFor(0), and a
+ * park asked of no nanoseconds was answered as "nothing left to wait for",
+ * so a thread that asked to be parked came straight back (an algorithm
+ * built on park/unpark - ConcurrentHashMap's TreeBin is one - turned into a
+ * busy loop for as long as the thing it waited for was held). The untimed
+ * park is its own member now, and it waits on the monitor: this asks it of
+ * a thread the way LockSupport::Park does.
+ *
+ * The judgement is the one the old code could not pass: a thread that
+ * parks while nobody unparks it stays parked, and the unpark that comes
+ * later is what brings it back.
+ */
+TEST(ThreadTest, AParkWithoutATimeIsWaitedOutUntilSomebodyUnparks)
+{
+    AutoPtr<IAtomicBoolean> cameBack;
+    CAtomicBoolean::New(false, IID_IAtomicBoolean, (IInterface**)&cameBack);
+
+    class ParkedThread
+        : public Thread
+    {
+    public:
+        explicit ParkedThread(
+            /* [in] */ IAtomicBoolean* cameBack)
+            : mCameBack(cameBack)
+        {}
+
+        ECode Run() override
+        {
+            LockSupport::Park((IObject*)nullptr);
+            mCameBack->Set(true);
+            return NOERROR;
+        }
+
+    private:
+        IAtomicBoolean* mCameBack;
+    };
+
+    AutoPtr<ParkedThread> parked = new ParkedThread(cameBack);
+    parked->Constructor();
+    parked->Start();
+
+    // Long enough that a busy loop of the old kind would have turned it
+    // tens of thousands of times, and short enough that the test is quick.
+    Thread::Sleep(2000);
+
+    Boolean value;
+    cameBack->Get(value);
+    EXPECT_FALSE(value) << "a park with nobody to unpark it did not wait";
+
+    // Only now, with the thread shown to have stayed parked through the
+    // window, is the unpark sent; what the thread does after it comes back
+    // is not part of the question.
+    parked->Unpark();
+    parked->Join(10000);
+
+    cameBack->Get(value);
+    EXPECT_TRUE(value) << "an unpark did not bring the parked thread back";
 }
