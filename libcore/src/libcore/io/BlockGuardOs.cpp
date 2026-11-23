@@ -522,9 +522,9 @@ ECode BlockGuardOs::Realpath(
 
 ECode BlockGuardOs::Readv(
     /* [in] */ IFileDescriptor* fd,
-    /* [out] */ Array<IInterface*>& buffers,
-    /* [out] */ Array<Integer>& offsets,
-    /* [out] */ Array<Integer>& byteCounts,
+    /* [in] */ const Array<IInterface*>& buffers,
+    /* [in, out] */ Array<Integer>& offsets,
+    /* [in, out] */ Array<Integer>& byteCounts,
     /* [out] */ Integer* num)
 {
     VALIDATE_NOT_NULL(num);

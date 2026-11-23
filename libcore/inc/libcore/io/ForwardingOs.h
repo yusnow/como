@@ -475,9 +475,9 @@ public:
 
     ECode Readv(
         /* [in] */ IFileDescriptor* fd,
-        /* [out] */ Array<IInterface*>& buffers,
-        /* [out] */ Array<Integer>& offsets,
-        /* [out] */ Array<Integer>& byteCounts,
+        /* [in] */ const Array<IInterface*>& buffers,
+        /* [in, out] */ Array<Integer>& offsets,
+        /* [in, out] */ Array<Integer>& byteCounts,
         /* [out] */ Integer* num) override;
 
     ECode Recvfrom(

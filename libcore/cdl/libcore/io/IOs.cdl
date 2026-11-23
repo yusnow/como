@@ -927,7 +927,7 @@ interface IOs
      */
     Readv(
         [in] IFileDescriptor* fd,
-        [in, out] Array<IInterface*>& buffers,
+        [in] Array<IInterface*>& buffers,
         [in, out] Array<Integer>& offsets,
         [in, out] Array<Integer>& byteCounts,
         [out] Integer* num);
