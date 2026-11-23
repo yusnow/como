@@ -231,7 +231,7 @@ interface IStringBuffer
     GetChars(
         [in] Integer start,
         [in] Integer end,
-        [out] Array<Char>& dst,
+        [in, out] Array<Char>& dst,
         [in] Integer dstStart);
 
     /**

@@ -144,7 +144,7 @@ interface IVector
      * enough to hold every element.
      */
     CopyInto(
-        [out] Array<IInterface*>& anArray);
+        [in, out] Array<IInterface*>& anArray);
 
     /**
      * Makes room for at least the given number of elements.

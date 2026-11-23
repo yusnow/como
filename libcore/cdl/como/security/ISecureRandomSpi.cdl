@@ -48,7 +48,7 @@ interface ISecureRandomSpi
      * Always answers NOERROR.
      */
     EngineNextBytes(
-        [out] Array<Byte>& bytes);
+        [in, out] Array<Byte>& bytes);
 
     /**
      * Adds the given bytes to what this working is seeded with.

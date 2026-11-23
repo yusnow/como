@@ -55,7 +55,7 @@ interface IBufferIterator
      * Returns E_EOF_EXCEPTION when the reading has come to the end.
      */
     ReadByteArray(
-        [out] Array<Byte>& dst,
+        [in, out] Array<Byte>& dst,
         [in] Integer dstOffset,
         [in] Integer byteCount);
 
@@ -76,7 +76,7 @@ interface IBufferIterator
      * Returns E_EOF_EXCEPTION when the reading has come to the end.
      */
     ReadIntegerArray(
-        [out] Array<Integer>& dst,
+        [in, out] Array<Integer>& dst,
         [in] Integer dstOffset,
         [in] Integer intCount);
 

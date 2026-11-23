@@ -102,7 +102,7 @@ interface IDoubleBuffer
      * size of the array are left.
      */
     Get(
-        [out] Array<Double>& dst);
+        [in, out] Array<Double>& dst);
 
     //@IDoubleBuffer_4#
     /**
@@ -113,7 +113,7 @@ interface IDoubleBuffer
      * are left.
      */
     Get(
-        [out] Array<Double>& dst,
+        [in, out] Array<Double>& dst,
         [in] Integer offset,
         [in] Integer length);
 
