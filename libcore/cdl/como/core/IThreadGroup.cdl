@@ -105,7 +105,7 @@ interface IThreadGroup
      */
     //@IThreadGroup_1#
     Enumerate(
-        [out] Array<IThread*>& list,
+        [in, out] Array<IThread*>& list,
         [out] Integer& count);
 
     /**
@@ -115,7 +115,7 @@ interface IThreadGroup
      */
     //@IThreadGroup_2#
     Enumerate(
-        [out] Array<IThread*>& list,
+        [in, out] Array<IThread*>& list,
         [in] Boolean recurse,
         [out] Integer& count);
 
@@ -126,7 +126,7 @@ interface IThreadGroup
      */
     //@IThreadGroup_3#
     Enumerate(
-        [out] Array<IThreadGroup*>& list,
+        [in, out] Array<IThreadGroup*>& list,
         [out] Integer& count);
 
     /**
@@ -136,7 +136,7 @@ interface IThreadGroup
      */
     //@IThreadGroup_4#
     Enumerate(
-        [out] Array<IThreadGroup*>& list,
+        [in, out] Array<IThreadGroup*>& list,
         [in] Boolean recurse,
         [out] Integer& count);
 

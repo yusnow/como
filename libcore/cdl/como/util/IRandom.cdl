@@ -53,7 +53,7 @@ interface IRandom
      * Always answers NOERROR.
      */
     NextBytes(
-        [out] Array<Byte>& bytes);
+        [in, out] Array<Byte>& bytes);
 
     /**
      * Answers a number chosen without a rule from 0.0 up to but not

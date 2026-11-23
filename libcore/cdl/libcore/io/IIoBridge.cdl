@@ -163,7 +163,7 @@ interface IIoBridge
      */
     Read(
         [in] IFileDescriptor* fd,
-        [out] Array<Byte>& bytes,
+        [in, out] Array<Byte>& bytes,
         [in] Integer byteOffset,
         [in] Integer byteCount,
         [out] Integer* number);
@@ -179,7 +179,7 @@ interface IIoBridge
     Recvfrom(
         [in] Boolean isRead,
         [in] IFileDescriptor* fd,
-        [out] Array<Byte>& bytes,
+        [in, out] Array<Byte>& bytes,
         [in] Integer byteOffset,
         [in] Integer byteCount,
         [in] Integer flags,

@@ -102,7 +102,7 @@ interface IFloatBuffer
      * size of the array are left.
      */
     Get(
-        [out] Array<Float>& dst);
+        [in, out] Array<Float>& dst);
 
     //@IFloatBuffer_4#
     /**
@@ -113,7 +113,7 @@ interface IFloatBuffer
      * are left.
      */
     Get(
-        [out] Array<Float>& dst,
+        [in, out] Array<Float>& dst,
         [in] Integer offset,
         [in] Integer length);
 

@@ -117,7 +117,7 @@ interface IIntegerBuffer
      */
     //@IIntegerBuffer_3#
     Get(
-        [out] Array<Integer>& dst);
+        [in, out] Array<Integer>& dst);
 
     /**
      * Reads length elements, from the current position, into dst
@@ -129,7 +129,7 @@ interface IIntegerBuffer
      */
     //@IIntegerBuffer_4#
     Get(
-        [out] Array<Integer>& dst,
+        [in, out] Array<Integer>& dst,
         [in] Integer offset,
         [in] Integer length);
 
