@@ -1,113 +1,113 @@
-# COMO Libcore 故障注入与异常恢复报告（第二阶段 · 优先级 6）
+# COMO Libcore Fault Injection and Exception-Recovery Report (phase 2 · priority 6)
 
-State: **Current**（第一批：写失败、打开失败、fd 耗尽三类；未发现缺陷，四条判据入库）
+State: **Current** (first batch: the three kinds write failure, open failure, and fd exhaustion; no defect found, four criteria checked in)
 
-- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
-- 判据形态：**「环境拒绝时，回答必须是拒绝，且不留下一个看似可用的对象」** ——
-  不要求特定的错误码（java 在这一层的错误码种类与本树不同），只要求「不是成功」。
+- Subject: HEAD `d4fb020a` plus this round's fixes (working tree, not committed)
+- Criterion shape: **"when the environment refuses, the answer must be a refusal, and it must not leave behind an object that looks usable"** —
+  a specific error code is not required (the kinds of error code Java uses at this layer differ from this tree). The only requirement is "not success".
 
 ---
 
-## 1. 为什么选这三类
+## 1. Why these three kinds
 
-故障注入的价值取决于「这条路径平时有没有人走」。按这个标准，最值得先做的是：
+The value of fault injection depends on "whether anyone walks this path in ordinary use". By that standard, the ones most worth doing first are:
 
-1. **写失败**：设备对每一次写都答 ENOSPC —— 覆盖 `FileOutputStream`、
-   `BufferedOutputStream`（缓冲区里的字节要到 flush 才碰到设备）；
-2. **打开失败**：路径是目录、文件无权读、没有 fd 可用 —— 覆盖 `FileInputStream`
-   与它底下的 `IoBridge`/`Os`；
-3. **资源耗尽（fd）**：把 `RLIMIT_NOFILE` 压到 32，再连续开 64 个文件。
+1. **Write failure**: the device answers ENOSPC on every write — covers `FileOutputStream` and
+   `BufferedOutputStream` (bytes in the buffer meet the device only at flush);
+2. **Open failure**: the path is a directory, the file may not be read, no fd is available — covers `FileInputStream`
+   and the `IoBridge`/`Os` underneath it;
+3. **Resource exhaustion (fd)**: press `RLIMIT_NOFILE` down to 32, then open 64 files in a row.
 
-没有做的：内存分配失败（要在 `libcore.so` 之外插一层 malloc，见 §5）、
-RPC 对端中途死亡（要专用服务进程，见 §5）。
+Not done: memory-allocation failure (a malloc layer has to be inserted outside `libcore.so`; see §5),
+and an RPC peer dying mid-call (needs a dedicated service process; see §5).
 
-## 2. 用的手段
+## 2. The means used
 
-| 手段 | 怎么造 | 为什么稳 |
+| Means | How it is built | Why it is stable |
 |---|---|---|
-| `/dev/full` | Linux 提供的设备，**每一次 write 都答 ENOSPC** | 不需要任何权限、不会写坏磁盘、行为恒定 |
-| 目录当文件 | `FileInputStream("/tmp")` | `/tmp` 一定存在且一定是目录 |
-| 无权读的文件 | `FileInputStream("/etc/shadow")` | 非 root 运行时一定 EACCES；root 运行时用例退化为「能读就检查能读」 |
-| fd 耗尽 | `setrlimit(RLIMIT_NOFILE, 32)` + 连开 64 个 `/dev/null` | 用例结束前恢复限制；循环里不用 `ASSERT`（否则中途退出会把限制留给后面的用例） |
+| `/dev/full` | A device Linux provides. **Every write answers ENOSPC** | Needs no privilege, cannot corrupt the disk, and the behavior is constant |
+| A directory used as a file | `FileInputStream("/tmp")` | `/tmp` certainly exists and is certainly a directory |
+| A file that may not be read | `FileInputStream("/etc/shadow")` | Certainly EACCES when not run as root; when run as root the case degrades to "if it can be read, check that it can be read" |
+| fd exhaustion | `setrlimit(RLIMIT_NOFILE, 32)` plus 64 opens of `/dev/null` in a row | The limit is restored before the case ends; the loop does not use `ASSERT` (otherwise an early exit would leave the limit for the cases that follow) |
 
-## 3. 结果
+## 3. Results
 
-| 用例 | 期望 | 实测 |
+| Case | Expected | Measured |
 |---|---|---|
-| `FileOutputStreamTest.AWriteThatTheDeviceRefusesIsNotAnsweredSuccess` | 写 `/dev/full` 答失败 | **通过**（改前未测过） |
-| `BufferedOutputStreamTest.AFlushThatTheDeviceRefusesIsNotAnsweredSuccess` | 4 字节进缓冲成功、flush 答失败 | **通过** |
-| `FileInputStreamTest.APlaceThatIsNotAFileCannotBeRead` | 打开目录答失败且不交回流 | **通过** |
-| `FileInputStreamTest.AFileTheProcessMayNotReadCannotBeRead` | 无权读答失败且不交回流 | **通过** |
-| `FileInputStreamTest.WithNoDescriptorLeftTheAnswerIsARefusal` | 至少有一次被拒、被拒时不交回流 | **通过**（32 个 fd 上限下连开 64 个） |
+| `FileOutputStreamTest.AWriteThatTheDeviceRefusesIsNotAnsweredSuccess` | Writing `/dev/full` answers failure | **Passed** (not tested before the change) |
+| `BufferedOutputStreamTest.AFlushThatTheDeviceRefusesIsNotAnsweredSuccess` | 4 bytes enter the buffer successfully, and flush answers failure | **Passed** |
+| `FileInputStreamTest.APlaceThatIsNotAFileCannotBeRead` | Opening a directory answers failure and does not hand a stream back | **Passed** |
+| `FileInputStreamTest.AFileTheProcessMayNotReadCannotBeRead` | No permission to read answers failure and does not hand a stream back | **Passed** |
+| `FileInputStreamTest.WithNoDescriptorLeftTheAnswerIsARefusal` | At least one refusal, and a refusal does not hand a stream back | **Passed** (64 opens in a row under a limit of 32 fds) |
 
-**没有找到缺陷。** 这五条路径在当前的实现里都是正确的：写失败会传到调用方，
-flush 也会，打开失败不交出「背后什么都没有的流」，fd 耗尽时也不会给出一个假流。
+**No defect was found.** All five of these paths are correct in the current implementation: a write failure reaches the caller,
+flush does too, an open failure does not hand over "a stream with nothing behind it", and fd exhaustion does not hand over a fake stream either.
 
-这本身是一条有用的结论：`FileOutputStream`/`BufferedOutputStream`/`FileInputStream`
-这三个类的拒绝路径是干净的 —— 而 `io` 目录在历史上是缺陷最多的地方（B280/B282/B283/B289），
-所以这里值得留判据。
+This itself is a useful conclusion: the refusal paths of the three classes `FileOutputStream`/`BufferedOutputStream`/`FileInputStream`
+are clean — and the `io` directory is historically where the most defects were (B280/B282/B283/B289),
+so it is worth leaving criteria here.
 
-## 4. 顺带记下的一条环境事实
+## 4. One environment fact recorded along the way
 
-`/dev/full` 上的写入在 `FileOutputStream::Write(Array<Byte>)` 上花 13 ms，在
-`BufferedOutputStream` 的 flush 上花 10 ms —— 都是 `write(2)` 返回 ENOSPC 之后
-`IoBridge` 走错误分支的成本，不是重试。用例里没有时间判据，所以不影响稳定性。
+A write on `/dev/full` takes 13 ms on `FileOutputStream::Write(Array<Byte>)` and
+10 ms on the flush of `BufferedOutputStream` — both are the cost of `IoBridge` taking the error branch after `write(2)` returns ENOSPC,
+not a retry. The cases have no timing criterion, so this does not affect stability.
 
-## 5. 没做的（下一批）
+## 5. What was not done (the next batch)
 
-1. **内存分配失败**：`libcore.so` 与 `comort.so` 里的 `malloc` 绑定在 libc 上，
-   测试二进制里定义同名函数拦不到它们（`-Wl,--wrap` 只影响链接到该可执行文件的对象）。
-   可行的两条路：
-   - 一个 `LD_PRELOAD` 的失败器 + 一个「拉起子进程跑真实入口」的用例（子进程里失败，
-     父进程判返回码与对象状态）；
-   - 利用 COMO 已有的 `funComoMalloc`/`MemPool`（`COMO_FUNCTION_SAFETY` 树）——
-     那一块的内存取自内存池，池取不到时会答 `E_OUT_OF_MEMORY_ERROR`，
-     已有 `testFunctionSafetyProgram` 覆盖。
-2. **RPC 对端中途死亡**：需要一个能被 kill 的服务进程。`test/runtime/rpc` 里已有
-   起服务、拿服务、调用的全套件，缺的是「调用进行中把对端杀掉」的那一步；
-   判据应是「错误码 + 对象仍能回收 + 进程不崩」。
-3. **磁盘满**：`/dev/full` 已经覆盖「写失败」，但「写到一半失败」（部分写成功）
-   需要 `tmpfs` 限额，本轮没做。
-4. **线程创建失败**：`pthread_create` 返回 EAGAIN 的路径，需要与内存失败同一套
-   `LD_PRELOAD` 手段。
+1. **Memory-allocation failure**: `malloc` inside `libcore.so` and `comort.so` is bound to libc,
+   and a function of the same name defined in the test binary cannot intercept them (`-Wl,--wrap` affects only the objects linked into that executable).
+   Two feasible paths:
+   - an `LD_PRELOAD` failer plus a case that "launches a subprocess to run the real entry" (the subprocess fails,
+     and the parent judges the return code and the object state);
+   - use the `funComoMalloc`/`MemPool` COMO already has (the `COMO_FUNCTION_SAFETY` tree) —
+     that memory is taken from a pool, and when the pool cannot provide it the answer is `E_OUT_OF_MEMORY_ERROR`.
+     `testFunctionSafetyProgram` already covers it.
+2. **An RPC peer dying mid-call**: needs a service process that can be killed. `test/runtime/rpc` already has
+   the full set of starting a service, obtaining a service, and calling. What is missing is the step "kill the peer while a call is in progress".
+   The criterion should be "an error code + the object can still be reclaimed + the process does not crash".
+3. **A full disk**: `/dev/full` already covers "write failure", but "failure halfway through a write" (a partial write succeeds)
+   needs a `tmpfs` quota. Not done this round.
+4. **Thread-creation failure**: the path where `pthread_create` returns EAGAIN needs the same
+   `LD_PRELOAD` means as memory failure.
 
-## 6. 结论
+## 6. Conclusions
 
-- 三类故障注入（写失败、打开失败、fd 耗尽）**都没有缺陷**，五条判据入库，覆盖
-  `FileOutputStream`/`BufferedOutputStream`/`FileInputStream` 的拒绝路径；
-- 最值得继续的是「分配失败」与「RPC 对端死亡」这两条：前者要一层 `LD_PRELOAD`，
-  后者要一个能被杀掉的真实服务进程，两者都需要单独搭一个子进程的装置，
-  不适合塞进现有的 gtest 二进制里。
+- The three kinds of fault injection (write failure, open failure, fd exhaustion) **have no defect**. Five criteria are checked in, covering
+  the refusal paths of `FileOutputStream`/`BufferedOutputStream`/`FileInputStream`;
+- the two most worth continuing are "allocation failure" and "the RPC peer dies": the former needs an `LD_PRELOAD` layer,
+  the latter needs a real service process that can be killed, and both need a subprocess harness built separately.
+  They do not fit inside the existing gtest binaries.
 
-## 5. 第一批：分配失败（`LD_PRELOAD` 失败器）
+## 5. First batch: allocation failure (an `LD_PRELOAD` failer)
 
-### 5.1 装置
+### 5.1 The harness
 
-`/home/xilong/hd8t/tmp/failmalloc/fm.c`（30 行）：把 `malloc`/`calloc`/`realloc` 包一层，
-第 `FAIL_AT` 次分配返回 `NULL`，其余照常。选这个做法是因为它不需要改任何代码、不需要
-重新编译，也不挑二进制。
+`/home/xilong/hd8t/tmp/failmalloc/fm.c` (30 lines): wrap `malloc`/`calloc`/`realloc`,
+return `NULL` on the `FAIL_AT`-th allocation, and pass the rest through. This approach was chosen because it needs no code change, no
+recompile, and it does not pick its binary.
 
-### 5.2 结果（6 个二进制 × 5 个失败点）
+### 5.2 Results (6 binaries × 5 failure points)
 
-| 二进制 | 10 | 50 | 200 | 800 | 3000 |
+| Binary | 10 | 50 | 200 | 800 | 3000 |
 |---|---|---|---|---|---|
 | testStringBuilder | **SIGFPE** | ok | abort | ok | ok |
-| testCollections | **SIGFPE** | ok | abort | ok | 用例失败 |
-| testRegex | **SIGFPE** | ok | abort | ok | 用例失败 |
+| testCollections | **SIGFPE** | ok | abort | ok | case failure |
+| testRegex | **SIGFPE** | ok | abort | ok | case failure |
 | testCharsetCoder | **SIGFPE** | ok | abort | ok | ok |
-| testScanner | **SIGFPE** | ok | abort | ok | 用例失败 |
+| testScanner | **SIGFPE** | ok | abort | ok | case failure |
 
-`ok` = 35/… 例全过（那次分配失败落在不关键的地方）；`abort` = `std::bad_alloc` 没人接；
-`用例失败` = 断言红但进程活着（这是**最理想**的一种：错误传出来了）。
+`ok` = all 35/… cases passed (that allocation failure landed somewhere that does not matter); `abort` = `std::bad_alloc` with nobody to catch it;
+`case failure` = the assertion is red but the process is alive (this is the **best** kind: the error came out).
 
-### 5.3 发现一：`std::bad_alloc` 直接 abort，树里 191 处空判是死代码
+### 5.3 Finding one: `std::bad_alloc` aborts directly, and 191 null checks in the tree are dead code
 
 ```text
 terminate called after throwing an instance of 'std::bad_alloc'
   what():  std::bad_alloc
 ```
 
-代码里到处是这种写法（`ConcurrentHashMap::PutVal` 等）：
+This form is everywhere in the code (`ConcurrentHashMap::PutVal` and others):
 
 ```cpp
 AutoPtr<Node> newNode = new Node(hash, key, value, nullptr);
@@ -115,98 +115,98 @@ if (nullptr == newNode)
     return E_OUT_OF_MEMORY_ERROR;
 ```
 
-`new` 在失败时**抛出**而不是返回空，所以这个 `if` 永远不成立、`E_OUT_OF_MEMORY_ERROR`
-永远答不出来，进程在 `terminate` 里 abort。全库（`libcore` + `runtime`）扫出
-**191 处**这种「new 之后判空」的配对，`libcore/src` 里 `return E_OUT_OF_MEMORY_ERROR`
-出现 **498 次** —— 它们守的是一条走不到的路径。
+On failure, `new` **throws** rather than returning null, so this `if` never holds and `E_OUT_OF_MEMORY_ERROR`
+can never be answered. The process aborts inside `terminate`. A sweep of the whole library (`libcore` + `runtime`) found
+**191** such "null check after new" pairs, and `return E_OUT_OF_MEMORY_ERROR`
+appears **498 times** in `libcore/src` — they guard a path that cannot be reached.
 
-三种改法各有代价：把 191 处改成 `new (std::nothrow)`（改动面大）；在构件边界
-`catch (std::bad_alloc&)` 统一答 `E_OUT_OF_MEMORY_ERROR`（一处，但要把异常编译选项
-考虑进来）；或者接受「OOM 即 abort」并把这些死判删掉（承认语义）。**本轮不改**，
-记档等一句方向。
+Each of the three changes has a cost: change the 191 sites to `new (std::nothrow)` (a large surface); `catch (std::bad_alloc&)` at the component boundary
+and answer `E_OUT_OF_MEMORY_ERROR` uniformly (one site, but the exception compile options have to be
+taken into account); or accept "OOM means abort" and delete these dead checks (admit the semantics). **Not changed this round.**
+Recorded, waiting for one direction.
 
-### 5.4 发现二：OOM 时类加载器里出现除零（SIGFPE）
+### 5.4 Finding two: a division by zero appears in the class loader under OOM (SIGFPE)
 
-`FAIL_AT=10`（静态初始化阶段的一次分配）在 5 个二进制上都崩在同一个地方：
+`FAIL_AT=10` (one allocation during static initialization) crashes all 5 binaries at the same place:
 
 ```text
 Thread 1 received signal SIGFPE, Arithmetic exception
-#0 comort.so (+0x...)            <- 除零发生在运行时里
+#0 comort.so (+0x...)            <- the division by zero happens inside the runtime
 #1 CoAcquireClassFactory()      comort.so
 #2 CoCreateObjectInstance()     comort.so
 #3 como::core::ThreadGroup::GetSystemThreadGroup()   libcore.so
 #4 como::core::ThreadGroup::GetMainThreadGroup()     libcore.so
-#5 ... libcore.so 的静态初始化    call_init -> _dl_init
+#5 ... static initialization of libcore.so    call_init -> _dl_init
 ```
 
-也就是「进程起来时的一次分配失败 → 类加载器拿 0 当除数 → SIGFPE」。这一段在
-`como/runtime`（不是 libcore），且只在 OOM 下出现。
+That is, "one allocation failure while the process is coming up → the class loader uses 0 as a divisor → SIGFPE". This stretch is in
+`como/runtime` (not libcore), and it appears only under OOM.
 
-定位到的指令与符号（release 的 `comort.so` 已 strip，只有最近符号）：
+The instruction and symbol that were located (the release `comort.so` is stripped, so only the nearest symbol):
 
 ```text
-=> 0x7ffff7e6e7fa:  div  %rsi          <- 除数是 rsi，为 0 时触发 SIGFPE
+=> 0x7ffff7e6e7fa:  div  %rsi          <- the divisor is rsi; SIGFPE fires when it is 0
    0x7ffff7e6e7fd:  mov  0x80(%rbp),%rax
-addr2line -> CoSetRuntimeID  （相邻符号，非精确函数名；无行号）
+addr2line -> CoSetRuntimeID  (the neighboring symbol, not the exact function name; no line number)
 ```
 
-`como/runtime` 自己的源码里没有「对容量/计数取模或作除数」的写法（全目录扫过），
-所以这条 `div` 要么在同一 runtime 的某个 inline 头里，要么是 `CoSetRuntimeID` 之后那个
-函数体里的常量除法被优化成了变量。**记档不修**，两件事没定之前改不了：
+`como/runtime`'s own source has no form that "takes a modulus or a divisor of a capacity or a count" (the whole directory was swept),
+so this `div` is either in some inline header of the same runtime, or a constant division in the function body after `CoSetRuntimeID`
+was optimized into a variable. **Recorded, not fixed.** It cannot be changed until two things are settled:
 
-1. 类加载表在「分配失败、表还没建起来」时应该是什么（空表 / 表长为 0 时早退 / 别的）；
-2. 这条 `div` 究竟在哪个函数里 —— 要一个带调试信息的 `comort.so`（本机只有 strip 过的）。
+1. what the class-load table should be when "allocation failed and the table has not been built yet" (an empty table / an early return when the table length is 0 / something else);
+2. which function this `div` is actually in — that needs a `comort.so` with debug information (this machine has only a stripped one).
 
-它比 abort 更糟的地方在于**一句日志都没有**：abort 至少留下 `terminate called ...`。
+Where it is worse than abort is that **there is not one line of log**: abort at least leaves `terminate called ...`.
 
-### 5.4.1 已修（B328）：`HashMap` 的桶数被置 0 之后，四处查表都除零
+### 5.4.1 Fixed (B328): after `HashMap`'s bucket count is set to 0, four lookups all divide by zero
 
-顺着这条 `div` 找到了源码：`como/runtime/util/hashmap.h` 的构造函数在 `calloc` 桶数组
-失败时把 `mBucketSize` 置 0，而 `Get`/`ContainsKey`/`Remove`/`Put` 四处直接算
-`hash % mBucketSize`。`Put` 会先试 `Rehash`（那里分配失败会把尺寸还原，是对的），
-`Get`/`ContainsKey`/`Remove` 没有这一步 —— 于是「查一下表」就 SIGFPE。实际触发点是
-`CBootClassLoader::LoadComponent` 开头那句 `mComponents.Get(compId.mUuid)`。
+Following this `div` led to the source: the constructor in `como/runtime/util/hashmap.h` sets
+`mBucketSize` to 0 when `calloc` of the bucket array fails, while `Get`/`ContainsKey`/`Remove`/`Put` all compute
+`hash % mBucketSize` directly. `Put` first tries `Rehash` (there, an allocation failure restores the size, which is correct).
+`Get`/`ContainsKey`/`Remove` do not have that step — so "look something up in the table" is a SIGFPE. The actual trigger is
+the `mComponents.Get(compId.mUuid)` at the start of `CBootClassLoader::LoadComponent`.
 
-四处各加一句「没有桶」的守卫（答它本来该答的「没有」）之后：
+After one "there are no buckets" guard was added at each of the four sites (answering the "not there" they were supposed to answer):
 
-| 命令 | 改前 | 改后 |
+| Command | Before the fix | After the fix |
 |---|---|---|
-| `FAIL_AT=10` × 5 个二进制 | SIGFPE（rc=136）全崩 | 全过（35/108/59/51/8 例），rc=0 |
-| `FAIL_AT=200` | abort | abort（既定语义，不是这一条） |
+| `FAIL_AT=10` × 5 binaries | All crash with SIGFPE (rc=136) | All pass (35/108/59/51/8 cases), rc=0 |
+| `FAIL_AT=200` | abort | abort (the settled semantics, not this item) |
 
-### 5.5 结论
+### 5.5 Conclusions
 
-- 分配失败这条路上，「干净的拒答」几乎不存在：早失败 → SIGFPE，中失败 → abort，
-  晚失败 → 用例红；
-- 想让 OOM 可测，先得把 §5.3 的方向定下来（nothrow / 边界 catch / 接受 abort）；
-- 下一批要做的另外两条故障：**线程创建失败**（`pthread_create` 返回 EAGAIN）与
-  **RPC 对端中途死亡**（调用进行中 kill 服务），都用同一套「不改代码」的装置。
+- On the allocation-failure path, a "clean refusal" barely exists: an early failure → SIGFPE, a middle failure → abort,
+  a late failure → the case is red;
+- to make OOM testable, the direction in §5.3 has to be settled first (nothrow / a catch at the boundary / accept abort);
+- the other two faults the next batch should do, **thread-creation failure** (`pthread_create` returns EAGAIN) and
+  **an RPC peer dying mid-call** (kill the service while a call is in progress), both use the same "do not change the code" harness.
 
-## 5.6 方向决定：接受 abort，不铺 `nothrow`（附证据）
+## 5.6 Direction decided: accept abort, and do not spread `nothrow` (with evidence)
 
-三条候选各自的证据：
+The evidence for each of the three candidates:
 
-| 方案 | 可行性 | 依据 |
+| Option | Feasibility | Basis |
 |---|---|---|
-| 构件边界 `catch (std::bad_alloc)` | **不可行** | 项目用 `-fno-exceptions` 编译（`build/como_linux.cmake:48`），异常根本不可捕获：`throw` 一进到没有 landing pad 的代码就 `terminate` —— 这正是实测到的 `terminate called after throwing 'std::bad_alloc'` |
-| 191 处（实为 271 处带判空）改成 `new (std::nothrow)` | 全铺**有害** | `libcore`+`runtime` 共 **1031 个 `new`**，其中 **271 个（26%）** 后面有判空、**760 个没有**。只改带判空的那批 → 语义不一致；全改 → 760 处拿到空指针，把「立刻 abort（有信息）」换成「稍后空指针解引用（没信息）」 |
-| 接受 abort | **推荐** | 与 `-fno-exceptions` 的语义一致；`SharedBuffer::Alloc`（`malloc` + 判空返回 nullptr）与 `Array<T>::Alloc`（判空返回 false）已经把「按调用方给的尺寸分配」这条路做对了 —— `E_OUT_OF_MEMORY_ERROR` 真正可达的地方就在这里 |
-| 全局替换 `operator new` 返回空 | 不推荐 | 标准要求它失败时抛；返回空违反契约，且与方案二同样把问题推给 760 个没判空的点 |
+| `catch (std::bad_alloc)` at the component boundary | **Not feasible** | The project compiles with `-fno-exceptions` (`build/como_linux.cmake:48`), so an exception cannot be caught at all: a `throw` that enters code with no landing pad is `terminate` — which is exactly the measured `terminate called after throwing 'std::bad_alloc'` |
+| Change the 191 sites (actually 271 that check for null) to `new (std::nothrow)` | Spreading it everywhere is **harmful** | `libcore`+`runtime` have **1031 `new`s** in total, of which **271 (26%)** are followed by a null check and **760 are not**. Changing only the ones that check for null → inconsistent semantics; changing all of them → 760 sites receive a null pointer, trading "abort immediately (with information)" for "a null-pointer dereference later (with no information)" |
+| Accept abort | **Recommended** | Consistent with the semantics of `-fno-exceptions`. `SharedBuffer::Alloc` (`malloc` plus a null check that returns nullptr) and `Array<T>::Alloc` (a null check that returns false) already do the "allocate the size the caller gave" path correctly — the places where `E_OUT_OF_MEMORY_ERROR` is truly reachable are here |
+| Replace `operator new` globally so it returns null | Not recommended | The standard requires it to throw on failure. Returning null violates the contract, and like option two it pushes the problem onto the 760 sites that do not check for null |
 
-**决定**（本次记录，不改代码）：
+**Decision** (recorded this time; no code change):
 
-1. **OOM 是致命的**，与 `-fno-exceptions` 一致：文档写明「分配失败 → `terminate` → abort」，
-   不要从那 271 处判空读出「OOM 可恢复」的暗示；
-2. **271 处判空保留**（无害，且是将来某处改用 `nothrow` 时唯一能生效的东西），
-   但不再新增「`new` 后判空返回 `E_OUT_OF_MEMORY_ERROR`」这种写法；
-3. **规则**：尺寸来自调用方的分配必须走 `SharedBuffer`/`malloc` 那条路（判空返回 nullptr），
-   这是唯一承诺 OOM 可恢复的路径；对象本身的 `new` 不承诺；
-4. 唯一**必须修**的是 OOM 下给出比 abort 更差结果的地方：静态初始化时类加载器里的
-   **SIGFPE**（§5.4），它连一句日志都没有。这一处在带符号的树里才能定位，排队做。
+1. **OOM is fatal**, consistent with `-fno-exceptions`: the documentation states "allocation failure → `terminate` → abort".
+   Do not read "OOM is recoverable" out of those 271 null checks;
+2. **the 271 null checks stay** (harmless, and they are the only thing that would take effect if some site later switches to `nothrow`),
+   but no new form "check for null after `new` and return `E_OUT_OF_MEMORY_ERROR`" is added;
+3. **Rule**: an allocation whose size comes from the caller must go through the `SharedBuffer`/`malloc` path (a null check returns nullptr).
+   That is the only path that promises OOM is recoverable. `new` of the object itself makes no such promise;
+4. the only thing that **must be fixed** is a place that, under OOM, gives a worse result than abort: the
+   **SIGFPE** in the class loader during static initialization (§5.4). It does not even leave one line of log. That site can be located only on a tree with symbols, and it is queued.
 
-### 5.7 这条决定的副作用（记下来，免得以后当缺陷报）
+### 5.7 A side effect of this decision (recorded, so it is not reported as a defect later)
 
-- `if (nullptr == newNode) return E_OUT_OF_MEMORY_ERROR;` 这类写法仍然散落在树里（271 处），
-  它们是**走不到**的，但**不是缺陷** —— 只有在「new 改成 nothrow」之后才会变成活代码；
-- `E_OUT_OF_MEMORY_ERROR` 在 `libcore/src` 里出现 498 次，其中大部分由
-  `Array`/`SharedBuffer` 的失败返回驱动，是**活的**；只有 `new` 后面的那批是死的。
+- Forms such as `if (nullptr == newNode) return E_OUT_OF_MEMORY_ERROR;` are still scattered through the tree (271 sites).
+  They **cannot be reached**, but they **are not defects** — they become live code only after "`new` is changed to nothrow";
+- `E_OUT_OF_MEMORY_ERROR` appears 498 times in `libcore/src`. Most of them are driven by
+  the failure returns of `Array`/`SharedBuffer` and are **live**. Only the batch that follows `new` is dead.

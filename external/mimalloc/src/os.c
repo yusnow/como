@@ -761,7 +761,7 @@ static void* mi_os_mem_alloc_aligned(size_t size, size_t alignment, bool commit,
     size = _mi_align_up(size, _mi_os_page_size());
 
     // try first with a hint (this will be aligned directly on Win 10+ or BSD)
-    // qjy : 回到了底层调用mmap
+    // qjy : this reaches the low-level mmap call
     void* p = mi_os_mem_alloc(size, alignment, commit, allow_large, is_large, stats);
     if (p == NULL)
         return NULL;

@@ -1777,8 +1777,9 @@ ECode ConcurrentHashMap::ReplaceNode(
                             }
                             if (e->mHash == hash && keySame) {
                                 VOLATILE_GET(AutoPtr<IInterface> ev, e->mVal);
-                                // cv 为空是「只按 key 删/换」的约定（matchValue
-                                // 走不到这里）：无条件命中；cv 非空才问 equals。
+                                // An empty cv is the "delete or replace by key only" convention
+                                // (matchValue cannot reach here): it matches unconditionally.
+                                // A non-empty cv asks equals.
                                 if (nullptr == cv) {
                                     valueSame = true;
                                 } else {

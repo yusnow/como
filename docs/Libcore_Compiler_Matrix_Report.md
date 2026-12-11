@@ -1,115 +1,115 @@
-# COMO Libcore 编译器与优化级交叉验证报告（第二阶段 · 优先级 8）
+# COMO Libcore Compiler and Optimization-Level Cross-Check Report (phase 2 · priority 8)
 
-State: **Current**（第一批：gcc -O2 / gcc -O3 / clang 三个新构建各跑一次全套；抓到 1 条 UB、1 条配置缺陷）
+State: **Current** (first batch: one full-suite run each on three new builds, gcc -O2 / gcc -O3 / clang; caught 1 UB and 1 configuration defect)
 
-- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
-- 新增构建目标：`como_linux_x64_o2`、`como_linux_x64_o3`、`como_linux_x64_clang`
-- 判据：同一份用例在每一棵树上都必须 0 失败；任何差异都要先定性为「UB」还是「实现假设」
+- Subject: HEAD `d4fb020a` plus this round's fixes (working tree, not committed)
+- New build targets: `como_linux_x64_o2`, `como_linux_x64_o3`, `como_linux_x64_clang`
+- Criterion: the same cases must have 0 failures on every tree; any difference is classified first as "UB" or "an implementation assumption"
 
 ---
 
-## 1. 先修正的一件事：发布构建声称 -Os，实际是 -O3（B319）
+## 1. One thing fixed first: the shipping build claims -Os and is actually -O3 (B319)
 
-改前 `out/target/como.linux.x64.rls/libcore/src/CMakeFiles/libcore.dir/flags.make`：
+Before the fix, `out/target/como.linux.x64.rls/libcore/src/CMakeFiles/libcore.dir/flags.make`:
 
 ```text
 CXX_FLAGS = ... -fvisibility=hidden -Os -O3 -DNDEBUG
 ```
 
-工具链文件把优化级写在 `CMAKE_CXX_FLAGS` 里，而 `CMAKE_BUILD_TYPE=Release` 又会把
-`CMAKE_CXX_FLAGS_RELEASE`（`-O3 -DNDEBUG`）接在后面；gcc 取最后一个，于是 `-Os` 是一句死话。
+The toolchain file writes the optimization level into `CMAKE_CXX_FLAGS`, and `CMAKE_BUILD_TYPE=Release` then appends
+`CMAKE_CXX_FLAGS_RELEASE` (`-O3 -DNDEBUG`) after it. gcc takes the last one, so `-Os` is a dead flag.
 
-最小复现（同一段代码）：
+Minimal reproduction (the same piece of code):
 
 ```text
 $ g++ -O3 -DNDEBUG -S d.cpp -o b.s
 $ g++ -Os -O3 -DNDEBUG -S d.cpp -o a.s
-$ cmp a.s b.s   ->  相同（-Os 没有任何作用）
+$ cmp a.s b.s   ->  identical (-Os has no effect)
 $ g++ -Os -DNDEBUG -S d.cpp -o c.s
-$ cmp c.s b.s   ->  不同（-Os 单独用是有作用的）
+$ cmp c.s b.s   ->  different (-Os used alone does have an effect)
 ```
 
-修法：优化级只写一处（`COMO_OPT_FLAG`，rls 默认 `-O3`，与原来事实上的级别相同），
-`CMAKE_*_FLAGS_RELEASE` 只留 `-DNDEBUG`。改后 `flags.make` 是
-`... -fvisibility=hidden -O3 -DNDEBUG`，**只有一个 -O**。
+Fix: the optimization level is written in only one place (`COMO_OPT_FLAG`; rls defaults to `-O3`, the same level it effectively had),
+and `CMAKE_*_FLAGS_RELEASE` keeps only `-DNDEBUG`. After the change, `flags.make` is
+`... -fvisibility=hidden -O3 -DNDEBUG`, **with only one -O**.
 
-判据：rls 全套重跑与改前逐字相同（263 二进制 / 261 passed / 0 failed / 2 skipped / 4157 例），
-说明这次改动不改变生成的代码。
+Criterion: a full-suite re-run of rls is identical to before the change (263 binaries / 261 passed / 0 failed / 2 skipped / 4157 cases),
+which shows this change does not alter the generated code.
 
-## 2. 矩阵与结果
+## 2. Matrix and results
 
-| 构建 | 编译器 | 优化级 | 目录 | 全套结果 |
+| Build | Compiler | Optimization level | Directory | Full-suite result |
 |---|---|---|---|---|
-| `como_linux_x64` | gcc 11.4 | -O3（修正后） | `out/target/como.linux.x64.rls` | **263 / 261 passed / 0 failed / 2 skipped / 4157 例** |
+| `como_linux_x64` | gcc 11.4 | -O3 (after the correction) | `out/target/como.linux.x64.rls` | **263 / 261 passed / 0 failed / 2 skipped / 4157 cases** |
 | `como_linux_x64_o2` | gcc 11.4 | -O2 | `...rls.o2` | **263 / 261 / 0 / 2 / 4157** |
 | `como_linux_x64_clang` | clang 14 | -O3 | `...rls.clang` | **263 / 261 / 0 / 2 / 4157** |
-| `como_linux_x64_aubsan` | gcc 11.4 | -O0 + ASan/UBSan | `...dbg.address-undefined` | 261 / 259 / 0 / 2 / 4159（排除两个 ASan 下超时的探针），报告 0 条 |
+| `como_linux_x64_aubsan` | gcc 11.4 | -O0 + ASan/UBSan | `...dbg.address-undefined` | 261 / 259 / 0 / 2 / 4159 (excluding two probes that time out under ASan), 0 reports |
 
-结论：**三套优化级/两套编译器在整套用例上答得完全一样**（例数、通过数、失败数逐项相同）。
-这说明：现有用例没有踩到「优化级敏感」或「编译器差异」的行为，也说明这套代码在这两个维度上
-目前是稳的 —— 但**不能**据此说没有 UB（见下）。
+Conclusion: **three optimization levels / two compilers answer identically across the whole suite** (case count, pass count, and failure count match item by item).
+This says the existing cases do not hit behavior that is "sensitive to the optimization level" or "different across compilers", and that this code is
+currently stable on both dimensions. Whether any UB remains is a separate question (see below).
 
-## 3. 编译器这一维抓到的真问题（B320）
+## 3. A real problem caught on the compiler dimension (B320)
 
-clang 14 第一次全量构建在 `como/runtime/rpc/ZeroMQ/CZMQChannel.cpp` 与
-`servicemanager/exe/linux/RpcOverZeroMQ.cpp` 上报了 6 处：
+The first full clang 14 build reported 6 sites in `como/runtime/rpc/ZeroMQ/CZMQChannel.cpp` and
+`servicemanager/exe/linux/RpcOverZeroMQ.cpp`:
 
 ```text
 error: cannot pass object of non-trivial type 'como::String' through variadic
 function; call will abort at runtime [-Wnon-pod-varargs]
 ```
 
-六处全部是 `Logger::E(tag, "... endpoint: %s", mServerName)` 这种写法。
+All six are of the form `Logger::E(tag, "... endpoint: %s", mServerName)`.
 
-**在 gcc 下它不是「没事」，而是「一直打错」**：用同样形状的非平凡类型做最小复现，
-gcc 只给一句 `-Wformat` 警告，运行时把按不可见引用传进去的那个地址当字符串读，
-打出来是乱码：
+**Under gcc this is not "fine"; it has "always printed the wrong thing"**: a minimal reproduction with a non-trivial type of the same shape
+gets only a `-Wformat` warning from gcc. At run time it reads, as a string, the address that was passed as an invisible reference,
+and what it prints is garbage:
 
 ```text
 $ g++ -O2 vp.cpp && ./vpg | cat -v
 [^DM-0e^]M-sd]
 ```
 
-也就是说这六条错误日志一直是坏的（它们只在 ZMQ socket 出错或收到坏服务名时走到，
-平时看不见）。修法是把参数改成 `.string()`，六处。
+That is, these six error logs have always been broken (they are reached only when a ZMQ socket fails or a bad service name is received,
+so they are not visible in normal operation). The fix is to change the argument to `.string()`, at all six sites.
 
-判据：clang 全量构建改前 6 处 error、改后 0；clang 与 gcc 两棵树的全套结果逐字相同。
+Criterion: the full clang build had 6 errors before the fix and 0 after; the full-suite results of the clang tree and the gcc tree are identical.
 
-### 3.1 试过但没留下的：给 Logger 加 format 属性
+### 3.1 Tried and not kept: a format attribute on Logger
 
-给 `Logger::D/E/V/W` 与 `Log(level, tag, format, ...)` 加上
-`__attribute__((format(printf, 2, 3)))` / `(printf, 3, 4)` 之后，gcc 一次报出 **904 条**
-`-Wformat`，绝大多数是 `%d` 对 `como::TypeKind`、`%ld` 对 `como::Long`（`long long`）。
-它们都是真的可变参数类型不匹配，但数量太大，属于另一批工作：要么逐条改成 `%lld` /
-显式转换，要么先用一层宏统一。本轮只留下六处 `String` 的修复，属性这件事记在
-known-issues 的 B320 条目里当下一批的入口。
+After adding
+`__attribute__((format(printf, 2, 3)))` / `(printf, 3, 4)` to `Logger::D/E/V/W` and `Log(level, tag, format, ...)`, gcc reported **904**
+`-Wformat` diagnostics at once. Most are `%d` against `como::TypeKind` and `%ld` against `como::Long` (`long long`).
+They are real variadic type mismatches, but the volume is too large and belongs to another batch: either change them one by one to `%lld` /
+an explicit cast, or unify them behind a macro first. This round kept only the six `String` fixes. The attribute is recorded in
+the B320 entry of known-issues as the entry point of the next batch.
 
-## 4. 环境事实（会再遇到）
+## 4. Environment facts (they will be met again)
 
-1. **冷树第一次 `make` 会在 `test/bench/libcore.cpp` 上失败（Error 255）**：cdlc 生成
-   bench 的接口代码要读 `$BIN_PATH/libcore.so`，而冷树里它还没生成。再跑一次 `make` 就好。
-2. **重新 `cmake .` 必须带上 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`**，否则 ZeroMQ 源被
-   从构建里摘掉，`comort.so` 从 1.7 MB 掉到 644 KB、服务起不来，整套 RPC 段报
-   "did not come up"（本轮我自己踩了一次，重配重建后恢复）。判断方法：
-   `nm -D comort.so | grep -ci zmq`（正常是四位数）。
-3. clang 14 会把 `-Wnon-pod-varargs` 当**错误**，所以它是这一族缺陷最快的发现手段；
-   gcc 侧要看到它只能靠 `-Wformat` + `__attribute__((format))`。
-4. `-O2` 与 `-O3` 两棵树的用例数完全相同（4157），所以「例数不同」不能当作优化级差异的判据，
-   要看具体的失败项。
+1. **The first `make` on a cold tree fails on `test/bench/libcore.cpp` (Error 255)**: the interface code cdlc generates for
+   bench has to read `$BIN_PATH/libcore.so`, and a cold tree has not produced it yet. Running `make` once more succeeds.
+2. **A fresh `cmake .` must carry `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`**, otherwise the ZeroMQ sources are
+   dropped from the build, `comort.so` falls from 1.7 MB to 644 KB, the service does not come up, and the whole RPC stage reports
+   "did not come up" (I hit this once this round; it recovered after reconfigure and rebuild). How to tell:
+   `nm -D comort.so | grep -ci zmq` (a healthy build is four digits).
+3. clang 14 treats `-Wnon-pod-varargs` as an **error**, so it is the fastest way to find this family of defects;
+   on the gcc side the only way to see it is `-Wformat` plus `__attribute__((format))`.
+4. The `-O2` and `-O3` trees have exactly the same case count (4157), so "the case counts differ" cannot be used as a criterion of an optimization-level difference.
+   Look at the specific failing items.
 
-## 5. 没有做的
+## 5. What was not done
 
-| 项 | 原因 |
+| Item | Reason |
 |---|---|
-| `-Os` 构建 | 目标已就绪（`COMO_OPT=-Os`），本轮没跑；`-Os` 与 `-O3` 的差别主要在体积 |
-| aarch64 / riscv64 / x32 / aarch32 | 需要交叉工具链与真机/模拟器，本轮只做宿主 x64 |
-| ThinLTO | 需要改链接方式（`-flto`），本轮先把「编译器 × 优化级」这一层做完 |
-| MSan（未初始化读） | 需要全部依赖（含 libstdc++）都带 MSan 编，本机不具备 |
-| clang 的 `-Weverything` 裁剪 | 先只吃 `-Wnon-pod-varargs` 这一条（它是 UB），不引入大量风格警告 |
+| `-Os` build | The target is ready (`COMO_OPT=-Os`); this round did not run it. The difference between `-Os` and `-O3` is mainly size |
+| aarch64 / riscv64 / x32 / aarch32 | Needs a cross toolchain and real hardware or an emulator. This round did only the host x64 |
+| ThinLTO | Needs a change to the link (`-flto`). This round finished the "compiler × optimization level" layer first |
+| MSan (uninitialized reads) | Every dependency (including libstdc++) has to be built with MSan. This machine does not have that |
+| Trimming clang's `-Weverything` | Take only `-Wnon-pod-varargs` for now (it is UB). Do not bring in a large set of style warnings |
 
-## 6. 结论
+## 6. Conclusions
 
-- 优化级与编译器这两个维度**没有行为差异**（三套全套结果逐字相同），这是好消息；
-- 但编译器交叉验证仍然抓到一条真 UB（B320，六处），它同时暴露了「gcc 下日志一直打错」
-  这个一直没人看见的后果；
-- 顺带修正了发布构建的优化级声明（B319），现在「这棵树是什么级别」可以从 flags 直接回答。
+- The optimization-level and compiler dimensions **show no behavioral difference** (three full-suite results are identical);
+- the compiler cross-check still caught one real UB (B320, six sites), and it also exposed the consequence that "under gcc the logs have always printed the wrong thing",
+  which nobody had seen;
+- the shipping build's optimization-level claim was corrected along the way (B319). "What level this tree is" can now be answered directly from the flags.

@@ -1,41 +1,40 @@
-# 尚存风险及后续改进建议
+# Remaining Risks and Follow-up Recommendations
 
-## 尚存风险
+## Remaining risks
 
-1. **无通道静态工具的语义分歧**（模型限制，已记档）：Objects::Equals/GetHashCode/
-   ToString、Arrays::BinarySearch0(Object[])（对 null 元素答 SEGV 而非 NPE）、
-   FieldPosition::MatchesField、Arrays::GetHashCode(Object[])、TimerTask::Run。
-   风险：调用方依赖 java 语义（异常传播）时不可见地得到「否定/垃圾」答案。
-   建议：若将来做 CDL 层面重构，为这些静态面补 ECode+out 签名或 provokes 设计讨论。
-2. **Timer 无失败通道**：任务「失败」静默继续。建议：文档写明；或给 TimerTask 增加可覆盖的
-   OnFailure 钩子（不改 Run 签名）。
-3. **未差分的模块**：Scanner、NativeDecimalFormat/ICU 深处、BigInteger/BigDecimal
-   （native）、NIO Buffer 家族的极限形状。风险：未知；建议按本审计的三主线方法继续。
-4. **B59 UAF（历史遗留）**：概率性崩溃未闭环，与本审计模块无交集，仍在 known-issues。
-5. **Timer 覆盖刚起步**：9 例钉合同；节奏精度、多任务竞争、Cancel 与运行竞态可再深化。
+1. **Semantic divergence of static utilities with no channel** (model limitation, recorded): Objects::Equals/GetHashCode/
+   ToString, Arrays::BinarySearch0(Object[]) (answers SEGV rather than NPE for a null element),
+   FieldPosition::MatchesField, Arrays::GetHashCode(Object[]), TimerTask::Run.
+   Risk: a caller that depends on Java semantics (exception propagation) silently receives a "negative/garbage" answer.
+   Recommendation: if a CDL-level redesign is done later, add ECode+out signatures for these static surfaces, or open a provokes design discussion.
+2. **Timer has no failure channel**: a task "failure" continues silently. Recommendation: state this in the documentation; or add an overridable
+   OnFailure hook on TimerTask (do not change the Run signature).
+3. **Modules not differentially tested**: Scanner, the deep parts of NativeDecimalFormat/ICU, BigInteger/BigDecimal
+   (native), and extreme shapes of the NIO Buffer family. Risk: unknown; continue with the three main lines of this audit.
+4. **B59 UAF (historical leftover)**: the probabilistic crash is not closed. It does not intersect the modules of this audit and remains in known-issues.
+5. **Timer coverage has just started**: 9 cases pin the contract; timing precision, multi-task contention, and the Cancel-versus-running race can go deeper.
 
-6. **B287（已修，2026-11-12）**：ConcurrentHashMap 在并发 Put+Remove 之后
-   `GetSize()` 比实际能问到的多 1~3 —— 根因是 `Transfer` 里拿锁后重读桶头失败时
-   写了 `advance = true`，外层 `--i` 把**还没搬**的桶跨过去，提交时旧表仍留着它、
-   随旧表释放，整个桶的键值对消失。已改成 `continue;`（i 不动、下一轮重读）。
-   判据：改前 4 副本×60 轮 12~18 轮失败，改后 0 轮。
-   教训：并发容器的「推进」标志与「这个单元做完了没有」是两件事，别用一个变量表达。
+6. **B287 (fixed, 2026-11-12)**: after concurrent Put+Remove, ConcurrentHashMap
+   `GetSize()` is 1–3 larger than what can actually be asked for. The cause is that `Transfer`, when the bucket head re-read after taking the lock fails,
+   wrote `advance = true`, and the outer `--i` skipped a bucket that **had not been moved**. At publication the old table still held it,
+   and it was released with the old table, so the whole bucket's key-value pairs disappeared. Changed to `continue;` (i does not move; the next round re-reads).
+   Criterion: before the change, 4 replicas × 60 rounds failed on 12–18 rounds; after the change, 0 rounds.
+   Lesson: for a concurrent container, the "advance" flag and "this unit is finished" are two different facts. Do not express both with one variable.
 
-## 改进建议（工程级）
+## Recommendations (engineering)
 
-1. **基线（2026-11-10 终态）**：release 全套 248 二进制 / 247 passed /
-   0 failed / 8 skipped / 4022 例零失败（审计系列累计 +43 判据：
-   3948→3988；testTimer/testScanner/testPermissions 三个新目录、
-   testSequenceInputStream 的 5→8、两处哈希的 69→70 与 52→53、素性的 70→71、Math 的 24→29、29→30、缩放 30→31、Scanner 5→6）。
-   遗留清单全部闭账（B59 的 ASan 证据、五类注入路径清零），开放项
-   仅剩两处 CDL 设计级扩展（B240 的 IsStatic、InetSocketAddress 的
-   hostname 构造变体）。
-1. **判据纪律已成文**：判据先行、改前对照实测红、变异/差分证明检出能力、
-   「自己人不一致」与「分支阈值可达性」先算后写——建议作为新模块走查的标准流程
-   （模板见 docs/libcore/jsr166_tests_migration.md 编年各批）。
-2. **套件环境**：启动套件的 shell 不得携带其它树的 env 残留（LD_PRELOAD/ASAN_OPTIONS/
-   LIB_PATH/LD_LIBRARY_PATH），日志头 `Build dir` 行是第一判据；dbus 独有名消失属
-   环境性失败，清残留单跑复核。
-3. **生成器**：cdlc 改动的 A/B 方法（新旧二进制各生成一份、嵌入路径归一化后逐文件
-   diff）已验证可将波及面证明收窄到单文件级，建议保留为 cdlc 批次的标准对照。
-4. **回归基线**：当前 248/247/0/8 skipped/3991（B267 后实测）；**注意环境差异**：配置期未设 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`、或 `external/libzmq` 未构建时，`testMonitorDBusCli` 的 5 例不纳入，实测为 **4000**（246 passed / 0 failed）；**注意 B276**：`testConcurrentHashMap` 偶发崩溃（并行 repeat 下 4/8），崩的那一轮会少算 51 例（实测出现过 3949），所以例数先看 `Failed` 再看总数——两个数都是对的，比基线前先看这一行；此后每批的 +N 应可逐条对应到新增判据。
+1. **Baseline (final state on 2026-11-10)**: release full suite 248 binaries / 247 passed /
+   0 failed / 8 skipped / 4022 cases with zero failures (the audit series added +43 criteria in total:
+   3948→3988; three new directories testTimer/testScanner/testPermissions,
+   testSequenceInputStream 5→8, the two hash suites 69→70 and 52→53, primality 70→71, Math 24→29, 29→30, scaling 30→31, Scanner 5→6).
+   The leftover list is fully closed (ASan evidence for B59, the five injection paths cleared to zero). The only open items
+   are two CDL design-level extensions (IsStatic of B240, and the hostname constructor variant of InetSocketAddress).
+1. **Criterion discipline is written down**: criteria first, a before-fix control that is measured red, mutation/differential proof of detection power,
+   and "inconsistency within our own code" and "branch-threshold reachability" computed before writing. Recommended as the standard flow for reviewing a new module
+   (the template is the per-batch chronicle in docs/libcore/jsr166_tests_migration.md).
+2. **Suite environment**: the shell that starts the suite must not carry leftover env from another tree (LD_PRELOAD/ASAN_OPTIONS/
+   LIB_PATH/LD_LIBRARY_PATH). The `Build dir` line in the log header is the first criterion; a disappearing dbus unique name is an
+   environmental failure. Clear the leftover and re-run that case alone to confirm.
+3. **Generator**: the A/B method for cdlc changes (generate once with the old binary and once with the new, normalize embedded paths, then diff file by file)
+   has been shown to narrow the blast radius to a single file. Keep it as the standard control for cdlc batches.
+4. **Regression baseline**: currently 248/247/0/8 skipped/3991 (measured after B267). **Environment difference**: if `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` is not set at configure time, or `external/libzmq` is not built, the 5 cases of `testMonitorDBusCli` are not included, and the measured total is **4000** (246 passed / 0 failed). **B276**: `testConcurrentHashMap` crashes intermittently (4/8 under parallel repeat). A crashed round under-counts by 51 cases (3949 has been observed), so read `Failed` before the total — both numbers are correct. Look at that line before comparing against the baseline. Each later batch's +N should map, line by line, to a new criterion.

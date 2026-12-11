@@ -1,129 +1,129 @@
-# memory-and-concurrency.md —— 所有权、线程、锁
+# memory-and-concurrency.md — ownership, threads, locks
 
-State: **Current**。
+State: **Current**.
 
 ---
 
-## 1. Runtime 内部用什么同步设施
+## 1. What synchronization facilities the Runtime uses internally
 
 ```text
-Runtime（comort.so）内部：原生 pthread（pthread_mutex_t / pthread_cond_t）、Mutex（util/mutex.h）、
-                         以及通道相关的固定槽线程池。
-应用能用的 Thread / SyncObject / Monitor 语义：在 libcore 里，落在 NativeThread / NativeMonitor 上。
+Inside the Runtime (comort.so): native pthread (pthread_mutex_t / pthread_cond_t), Mutex (util/mutex.h),
+                         and the fixed-slot thread pools related to channels.
+The Thread / SyncObject / Monitor semantics an application can use: they are in libcore, and they land on NativeThread / NativeMonitor.
 ```
 
-两者**不是同一套东西**，别混。`Threading/Monitor` 的实现细节见 `libcore.md`。
+The two **are not the same set of things**. Do not mix them. The implementation details of `Threading/Monitor` are in `libcore.md`.
 
-### 1.1 三个线程池 / 池（名字很容易混）
+### 1.1 Three thread pools / pools (the names are easy to mix up)
 
-| 名字 | 位置 | 谁用 | 备注 |
+| Name | Where | Who uses it | Notes |
 |---|---|---|---|
-| `ThreadPoolChannelInvoke`（TPCI） | `rpc/ThreadPoolChannelInvoke.*` | CProxy：**声明了超时**的调用 | 固定槽位的 vector<AutoPtr<Worker>>；worker 由槽持有引用（曾经由 AddTask 的一个 `delete` 造成还在跑的任务被放掉） |
-| `ThreadPoolZmqActor`（TPZA） | `rpc/ZeroMQ/ThreadPoolZmqActor.*` | ZMQ 服务端（每个 worker 一份 REP socket）+ 它的管理者线程 | 静态单例必须是裸指针且永不析构（见 §4） |
-| dispatcher / connection 池 | `rpc/dbus/` | DBus 通道 | `ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM`（10→20）是并发上限之一 |
+| `ThreadPoolChannelInvoke` (TPCI) | `rpc/ThreadPoolChannelInvoke.*` | CProxy: calls that **declare a timeout** | a fixed-slot vector<AutoPtr<Worker>>; a worker is held by a slot (a `delete` inside AddTask once released a task that was still running) |
+| `ThreadPoolZmqActor` (TPZA) | `rpc/ZeroMQ/ThreadPoolZmqActor.*` | the ZMQ server (one REP socket per worker) plus its manager thread | the static singleton must be a raw pointer and must never be destroyed (see §4) |
+| dispatcher / connection pool | `rpc/dbus/` | the DBus channel | `ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM` (10→20) is one of the concurrency ceilings |
 
 ```text
-Invariant:  凡是 pthread_cond_timedwait 的地方，条件变量的时钟必须与 deadline 的时钟一致。
-Violation:  deadline 用 CLOCK_MONOTONIC 算，而 pthread_cond 是 PTHREAD_COND_INITIALIZER（默认 CLOCK_REALTIME）
-            → MONOTONIC 的 deadline 在 REALTIME 时钟上永远已经过去 → timedwait 立刻 ETIMEDOUT → 忙转。
-             而且即使时钟对了，「超时后回到同一个已过期的 deadline 上继续等」也会把整个「等 5 分钟然后走一遍列表」的循环变成空转。
-Fix:        构造 Worker / 池时 pthread_condattr_setclock(&attr, CLOCK_MONOTONIC)（必须在任何 pthread_create 之前）；
-            等待循环里 timedwait 返回非 0 时 break 出来真的去走列表。
-当前状态:   ThreadPoolZmqActor.cpp / ThreadPoolChannelInvoke.cpp 里都有 setclock（已在树中）。
-证据:       10 秒的独立对照：MONOTONIC deadline + 默认 cond = 等 0.000 s；REALTIME deadline + 默认 cond = 等 2.000 s；
-            MONOTONIC deadline + 设置了时钟的 cond = 等 2.000 s。
+Invariant:  Wherever pthread_cond_timedwait is used, the condition variable's clock must match the deadline's clock.
+Violation:  the deadline is computed with CLOCK_MONOTONIC, while pthread_cond is PTHREAD_COND_INITIALIZER (CLOCK_REALTIME by default)
+            → a MONOTONIC deadline has always already passed on the REALTIME clock → timedwait returns ETIMEDOUT immediately → a busy spin.
+             And even when the clocks match, "after a timeout, go back and keep waiting on the same deadline that has already expired" turns the whole "wait 5 minutes and then walk the list" loop into a spin.
+Fix:        When constructing a Worker / the pool, pthread_condattr_setclock(&attr, CLOCK_MONOTONIC) (it must happen before any pthread_create);
+            inside the wait loop, when timedwait returns non-zero, break out and actually walk the list.
+Current state: setclock is present in both ThreadPoolZmqActor.cpp and ThreadPoolChannelInvoke.cpp (already in the tree).
+Evidence:   an independent 10-second comparison: a MONOTONIC deadline + the default cond = waited 0.000 s; a REALTIME deadline + the default cond = waited 2.000 s;
+            a MONOTONIC deadline + a cond whose clock was set = waited 2.000 s.
 ```
 
-## 2. 线程身份：三条不要相信的东西
+## 2. Thread identity: three things not to believe
 
 ```text
-Bug pattern   用一把不可能失败的理解去判断「这个线程还在不在」
-① pthread_self() 会被复用（独立 glibc 实验：300 条线程拿到同一个值）→ `mPthreadSelf != pthread_self()` 拦不住复用栈的残留指针
-② 线程号只有 16 位，会被后来者拿到 → 拿着号去查，查出的是别人的线程（可能正是你自己的号）
-③ TSD/TLS 在线程退出时会被 glibc 清掉（即使析构函数又写了回去）→ 「TSD 里有上一任的残留」这个猜测不成立
+Bug pattern   judging "is this thread still there" with an understanding that cannot fail
+① pthread_self() gets reused (an independent glibc experiment: 300 threads received the same value) → `mPthreadSelf != pthread_self()` cannot stop a leftover pointer on a reused stack
+② a thread number is only 16 bits, and a latercomer can receive it → looking it up by number finds someone else's thread (it may be your own number)
+③ glibc clears TSD/TLS when a thread exits (even if the destructor writes it back) → the guess "TSD still holds the previous holder's leftover" does not hold
 
-Fix:  「号 + 世代」打包成一个 token：NativeThreadList::mIdGeneration（每号一个计数），
-      AllocThreadId 返回「号 | 世代<<16」；NativeThread 记住自己的 mTls32.mThreadToken；
-      查 monitor 的主人是否还在时用 FindThreadByToken（号与世代都对才算）。
-Test: test/bug_hunting/monitor（一条线程持锁不还就走；随后连起 8 条「占着号不动」的线程，让 2 号被后来的线程拿走）
+Fix:  pack "number + generation" into one token: NativeThreadList::mIdGeneration (one counter per number),
+      AllocThreadId returns "number | generation<<16"; NativeThread remembers its own mTls32.mThreadToken;
+      when asking whether a monitor's owner is still there, use FindThreadByToken (it counts only when both the number and the generation match).
+Test: test/bug_hunting/monitor (one thread takes a lock and leaves without returning it; then 8 threads are started in a row that "hold the number and do not move", so that number 2 is taken by a later thread)
 ```
 
-## 3. Monitor 的持有者模型（libcore）
+## 3. The holder model of a Monitor (libcore)
 
 ```text
-Invariant:  监视器只记「上一个主人写下的一句话」，不记主人本身。
-            需要答复「主人还在不在」时，去问 NativeThreadList，绝不为此解引用 owner 指针。
-Violation:  NativeMonitor::Lock 的孤儿分支（等待满 kOrphanCheckAfterMs = 3000 ms 才走）读 owner->GetThreadId()；
-            Unlock 的 FailedUnlock 诊断读 owner->GetThreadId() + owner->ShortDump()；trace 读 mOwner->GetTid()。
-Reason:     线程一死，这些就是 heap-use-after-free —— 主人线程走的时候没有任何人去清理 mOwner。
-Fix:        mOwnerToken（写 owner 的同时写下）；OwnedBy(self)（指针与 token 都对才算自己的）；
-            FailedUnlock 按 token 在 thread list 里查，查不到就说 "a thread that is gone"。
-残留一处:  Install 里 CHECK(... || mOwner->IsSuspended()) 仍会解引用 owner —— 那是 inflate 的契约
-            （owner 只能是 self 或已被挂起的活线程），故意未动。
+Invariant:  A monitor records only "one sentence the previous owner wrote down". It does not record the owner itself.
+            When an answer is needed to "is the owner still there", ask NativeThreadList. Never dereference the owner pointer for this.
+Violation:  the orphan branch of NativeMonitor::Lock (taken only after waiting a full kOrphanCheckAfterMs = 3000 ms) reads owner->GetThreadId();
+            the FailedUnlock diagnostics of Unlock read owner->GetThreadId() + owner->ShortDump(); trace reads mOwner->GetTid().
+Reason:     Once the thread is dead, these are a heap-use-after-free — when the owner thread leaves, nobody clears mOwner.
+Fix:        mOwnerToken (written at the same time as the owner); OwnedBy(self) (it counts as one's own only when both the pointer and the token match);
+            FailedUnlock looks the token up in the thread list, and when it cannot find it, it says "a thread that is gone".
+One site left: the CHECK(... || mOwner->IsSuspended()) inside Install still dereferences owner — that is the contract of inflate
+            (the owner can only be self, or a live thread that has already been suspended). It was left untouched on purpose.
 ```
 
-## 4. 静态期：初始化顺序与析构顺序
+## 4. The static period: initialization order and destruction order
 
 ```text
-Bug pattern   静态初始化期的动态初始化顺序
-Root cause    AutoPtr<TPZA_Executor> TPZA_Executor::sInstance = nullptr; 是动态初始化；
-              另一个 TU 的全局对象（Remote 工厂）在 main() 之前就索取实例（那时指针还是 null → 建了池 #1）；
-              之后本 TU 的初始化把指针写回 null → 从那时起所有人拿到池 #2，池 #1 成为孤儿
-Why missed    症状是「线程还在跑 / CoStopAll 停不干净 / 退出期 UAF」这类看起来毫不相干的现象；
-              而且池 #1 与池 #2 共用静态的 pthreadCond / signal_ 与同一个静态 mWorkerList
-Fix           裸指针（零初始化、永远不会写到）+ 永不析构；顺便改成 REFCOUNT_ADD/REFCOUNT_RELEASE
-同类          要在静态析构期做事，唯一靠谱的位置是「同一 TU 内、声明在被测静态量之后」的守卫对象
-              （ThreadPoolZmqActor::sStopTheThreads 就是这么写的）；atexit 处理器在库静态析构之前就跑完了
-Test          确定性计数：每个进程里池构造函数的次数（2 → 1）；退出期 /proc/self/task 里还剩的线程数（11 → 9）
+Bug pattern   the dynamic-initialization order during static initialization
+Root cause    AutoPtr<TPZA_Executor> TPZA_Executor::sInstance = nullptr; is dynamic initialization;
+              a global object in another TU (the Remote factory) asks for the instance before main() (the pointer is still null then → pool #1 is built);
+              afterwards this TU's initialization writes the pointer back to null → from then on everyone gets pool #2, and pool #1 becomes an orphan
+Why missed    the symptoms are things that look unrelated, such as "threads are still running / CoStopAll cannot stop them cleanly / an exit-time UAF";
+              and pool #1 and pool #2 share the static pthreadCond / signal_ and the same static mWorkerList
+Fix           a raw pointer (zero-initialized, and it will never be written to) + never destroyed; and, while there, change it to REFCOUNT_ADD/REFCOUNT_RELEASE
+Siblings      work that must be done during static destruction has only one reliable place: a guard object "in the same TU, declared after the static under test"
+              (ThreadPoolZmqActor::sStopTheThreads is written exactly this way); an atexit handler finishes before the library's static destructors
+Test          a deterministic count: how many times the pool constructor runs in each process (2 → 1); how many threads remain in /proc/self/task at exit time (11 → 9)
 ```
 
 ## 5. `CoStopAll`
 
-`comorpc.cpp` 的 `CoStopAll()` 逐个询问每一个池，不 early return。
+`CoStopAll()` in `comorpc.cpp` asks every pool, one by one. It does not return early.
 
 ```text
-History:  曾经先只判 dbus 池并在它为 null 时提前返回 —— 而每个池都是惰性创建的，
-          因此在一个只用 ZeroMQ 的进程里（包括所有开过通道的测试二进制）整个 TPZA 池都被跳过了；
-          再往下，TPZA / TPCI 两个 StopAll 又没有判空 → 没有 ZMQ 池的进程反而解引用空指针。
-Test:     test/bug_hunting/zeromq 的 EveryThreadIsStoppedWhenEverythingIsToldToStop
-          （它必须是那个二进制的最后一个用例：CoStopAll() 会把整个进程停下来）
-          判据是从 /proc/self/task 数的线程数：修前 11 → 11；修后 11 → 6/7。
+History:  it once checked only the dbus pool and returned early when that pool was null — and every pool is created lazily,
+          so in a process that uses only ZeroMQ (including every test binary that has ever opened a channel) the whole TPZA pool was skipped;
+          further down, the two StopAll calls of TPZA / TPCI did not test for null → a process with no ZMQ pool instead dereferenced a null pointer.
+Test:     EveryThreadIsStoppedWhenEverythingIsToldToStop in test/bug_hunting/zeromq
+          (it must be the last case of that binary: CoStopAll() stops the whole process)
+          the criterion is the thread count taken from /proc/self/task: before the fix 11 → 11; after the fix 11 → 6/7.
 ```
 
-## 6. 所有权清单（改这些地方之前先看这里）
+## 6. An ownership list (look here before you change these places)
 
-| 持有者 | 持有 | 释放 |
+| Holder | What it holds | Release |
 |---|---|---|
-| `AutoPtr<T>` | 一份强引用 | 析构/覆盖时 Release |
-| TPCI 的槽（`vector<AutoPtr<Worker>>`） | Worker 的引用（= 所有者） | `CleanTask(pos, task)` 认身份后才清空；`AddTask` 不再 delete 旧任务 |
-| ZMQ 的 `mWorkerList` | 每 worker 一份引用（`AddTask` 里 REFCOUNT_ADD） | 到期清理 / CleanTask / CleanWorkerByChannelHandle / PickWorkerByChannelHandle(!isDaemon) 都在持锁下把槽置空 |
-| `PickWorkerByChannelHandle(hChannel, true)` | **不给引用**，给裸指针 | 「拿着 worker 超过一次请求的人，必须自己持一份引用」—— 这是一个洞：持有期间管理者可能把该 worker 到期清理掉 |
-| parcel 里的 out 对象 | 由 stub 注册到导出表 | 回答写回后交回调用方（CStub 里那段注释专门讲了这个） |
+| `AutoPtr<T>` | one strong reference | Release on destruction / overwrite |
+| a TPCI slot (`vector<AutoPtr<Worker>>`) | the Worker's reference (= the owner) | `CleanTask(pos, task)` clears it only after it recognizes the identity; `AddTask` no longer deletes the old task |
+| ZMQ's `mWorkerList` | one reference per worker (`REFCOUNT_ADD` inside `AddTask`) | expiry cleanup / CleanTask / CleanWorkerByChannelHandle / PickWorkerByChannelHandle(!isDaemon) all set the slot to null while holding the lock |
+| `PickWorkerByChannelHandle(hChannel, true)` | **does not give a reference**. It gives a raw pointer | "Whoever holds a worker past one request must hold a reference of their own" — this is a hole: while it is held, the manager may expire-clean that worker |
+| an out-object inside a parcel | registered into the export table by the stub | handed back to the caller after the answer is written back (the comment in that stretch of CStub is specifically about this) |
 
-## 7. 长时间运行：怎么验证
-
-```text
-1. soak（test/bug_hunting/soak，`--duration 240`）：
-   反复 CoCreateObjectInstance + CoGetCoclassMetadata + GetAllInterfaces，看三条曲线：
-   failures、/proc/self/task 的线程数、/proc/self/fd 的条目数、RSS。
-   本机基线：240 s / 1.1357 亿次 / failures=0 / fds 恒 25 / threads 恒 6 / RSS 从 190 s 起稳定不涨。
-2. libcore THREAD 相关的大压力用 test/stress（用法见 docs/StressTest.md）。
-3. 退出期还剩什么：见 context.md §5 的几个计数方法 —— 这比「崩溃率」可靠得多。
-```
-
-## 8. 判定「改动有没有用」的方法论（踩过太多次）
+## 7. A long run: how to verify it
 
 ```text
-Rejected:  用崩溃率（n/20）比改动前后。
-Reason:    同一份代码在不同时间可以是 3/10、6/10、9/20 —— 机器负载改变一切。
-替代:      确定性量：(a) 前面列的那些计数；(b) 打印出来的地址与 Asan 报的故障地址做匹配
-           （这样可以分辨两个不同的 teardown UAF，而依赖栈完全做不到）；(c) 专门的、成功率够高的最小复现。
-警告:      「0 报告」有可能是「功能已经死了」—— 曾经有一个版本把 Asan 报告降到 0，
-           实际是 UBSan 报 member call on null pointer（全局对象在静态初始化前索取实例），套件 177/177 FAILED。
-           每次看到变好，先确认那个功能还活着。
+1. soak (test/bug_hunting/soak, `--duration 240`):
+   repeat CoCreateObjectInstance + CoGetCoclassMetadata + GetAllInterfaces, and watch three curves:
+   failures, the thread count in /proc/self/task, the entry count in /proc/self/fd, and RSS.
+   The baseline on this machine: 240 s / 1.1357×10^8 times / failures=0 / fds steady at 25 / threads steady at 6 / RSS stable and not rising from 190 s on.
+2. The large stress related to libcore THREAD uses test/stress (usage is in docs/StressTest.md).
+3. What remains at exit time: see the counting methods in context.md §5 — they are far more reliable than "a crash rate".
 ```
 
-## 9. 待确认
+## 8. The method for judging "did the change help" (stepped on too many times)
 
-* 全局的锁顺序有没有成文规定：**待确认**（源码里没找到这类说明）。改涉及多把锁的路径时，自己先把顺序写下来。
-* TSan 树里还有几十条既存竞争（`context.md` §3），它们没有清单，**不要默认任何一条是自己的改动带来的**。
+```text
+Rejected:  comparing before and after a change by a crash rate (n/20).
+Reason:    the same code at different times can be 3/10, 6/10, 9/20 — machine load changes everything.
+Substitute: deterministic quantities: (a) the counts listed above; (b) matching a printed address against the fault address Asan reports
+           (this can tell two different teardown UAFs apart, which relying on the stack cannot do at all); (c) a dedicated minimal reproduction whose success rate is high enough.
+Warning:   "0 reports" can be "the function is already dead" — one version once brought the Asan reports down to 0,
+           and what it actually was is UBSan reporting a member call on a null pointer (a global object asked for the instance before static initialization). The suite was 177/177 FAILED.
+           Every time you see an improvement, first confirm that the function is still alive.
+```
+
+## 9. Unconfirmed
+
+* Whether there is a written rule for the global lock order: **Unconfirmed** (no such statement was found in the source). When you change a path that involves several locks, write the order down yourself first.
+* The TSan tree still has dozens of pre-existing races (`context.md` §3). They have no inventory. **Do not assume any one of them was brought in by your own change.**

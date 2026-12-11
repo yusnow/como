@@ -1,276 +1,276 @@
-# design-decisions.md —— 为什么是这样
+# design-decisions.md — why it is this way
 
-本文只写「**为什么**」，因为这是最难从源码恢复的东西。每条都带状态标记；
-被否掉的方案（Rejected）同样重要：它们是会重蹈的坑。
+This document writes only the "**why**", because that is the hardest thing to recover from the source. Every item carries a status mark.
+Rejected approaches matter just as much: they are pits that get stepped into again.
 
 ---
 
-## 目录
+## Contents
 
-| # | 决策 | 状态 |
+| # | Decision | Status |
 |---|---|---|
-| 1 | CDL + 代码生成 | Current |
-| 2 | ID 由名字派生 | Current |
-| 3 | 两套引用计数（RefBase / LightRefBase） | Current |
-| 4 | 基础类型用 builtin typedef | Current |
-| 5 | ID 相等只看 UUID | Current（有风险） |
-| 6 | 数组 / 动态值用 Triple + SharedBuffer | Current |
-| 7 | Char 用 UTF-32 | Current |
-| 8 | ECode 位布局 | Current |
-| 9 | 元数据随 .so 走、惰性构建 | Current |
-| 10 | 惰性构建用 atomic 标志 | Current |
-| 11 | 线程号会复用 → token（号 + 世代） | Current |
-| 12 | ZMQ 每线程一只 REQ socket | Current |
-| 13 | 单例用裸指针、永不析构 | Current |
-| 14 | 日志：thread_local 缓存 tid 与日期串 | Current |
-| 15 | `mHotCode` 是方法级热度 | Current |
-| 16 | 出货配置默认日志级别 DEBUG | Current（代价已知） |
-| 17 | 服务不被 ReleaseStub 注销 | Current |
-| 18 | 24 字节调用头、`methodIndex + 4` | Current |
-| — | 曾经试过并被否掉的方案（清单） | 见文末表格 |
+| 1 | CDL + code generation | Current |
+| 2 | An ID is derived from a name | Current |
+| 3 | Two reference counts (RefBase / LightRefBase) | Current |
+| 4 | Basic types use builtin typedefs | Current |
+| 5 | ID equality looks only at the UUID | Current (there is a risk) |
+| 6 | Arrays / dynamic values use Triple + SharedBuffer | Current |
+| 7 | Char uses UTF-32 | Current |
+| 8 | ECode bit layout | Current |
+| 9 | Metadata travels with the .so, and is built lazily | Current |
+| 10 | Lazy construction uses an atomic flag | Current |
+| 11 | A thread number gets reused → a token (number + generation) | Current |
+| 12 | ZMQ: one REQ socket per thread | Current |
+| 13 | A singleton is a raw pointer, and is never destroyed | Current |
+| 14 | Logging: a thread_local cache of the tid and the date string | Current |
+| 15 | `mHotCode` is method-level heat | Current |
+| 16 | The shipping configuration defaults the log level to DEBUG | Current (the cost is known) |
+| 17 | A service is not unregistered by ReleaseStub | Current |
+| 18 | A 24-byte call header, `methodIndex + 4` | Current |
+| — | Approaches that were tried and rejected (the list) | see the table at the end |
 
 ---
 
-## 1. CDL + 代码生成　`Current`
+## 1. CDL + code generation　`Current`
 
-**要解决**：C++ 没有反射、没有统一的 ABI/签名字节；手写一套「既能在本地直接调、又能被 FFI/ArkTS/RPC 调用」的边界样板，规模一上来就写不动也写不对。
+**The problem**: C++ has no reflection and no uniform ABI or signature bytes. Hand-writing a boundary template that "can be called directly on the spot, and can also be called by FFI/ArkTS/RPC" cannot be written, and cannot be written correctly, once the scale grows.
 
-**方案**：契约写在 `.cdl`（类 Java 形状的接口描述），`cdlc` 生成：接口抽象类、`coclass` 的 `CreateObject`、`Component` 所需元数据字节、以及 `_comointfs.h`。
+**The approach**: the contract is written in `.cdl` (an interface description in a Java-like shape). `cdlc` generates the interface abstract classes, the coclass's `CreateObject`, the metadata bytes that `Component` needs, and `_comointfs.h`.
 
-**为什么不手写**：CDL 注释里写明了目标——同一份能力要能「穿过 C++、FFI、ArkTS 和 RPC」同一形状。手写不可能保证四种消费者看到同一份签名。
+**Why it is not handwritten**: a comment in the CDL states the goal — the same capability must be able to "pass through C++, FFI, ArkTS, and RPC" in the same shape. Handwriting cannot guarantee that the four consumers see the same signature.
 
-**代价**：改生成逻辑必须重建宿主 `cdlc` 并重编所有树（`context.md` §4）；`cdlc` 的 `add_custom_command` 缺 `DEPENDS`，改了 `.cdl` 常常不重新生成元数据。
+**The cost**: changing the generation logic requires rebuilding the host `cdlc` and rebuilding every tree (`context.md` §4). cdlc's `add_custom_command` is missing `DEPENDS`, so changing a `.cdl` often does not regenerate the metadata.
 
-## 2. ID 由名字派生　`Current`
+## 2. An ID is derived from a name　`Current`
 
-`ComponentIDfromName` / `CoclassIDfromName` / `InterfaceIDfromName` 从「模块名 / namespace::name」算出 UUID（内部用 CityHash128）。
+`ComponentIDfromName` / `CoclassIDfromName` / `InterfaceIDfromName` compute a UUID from "module name / namespace::name" (internally CityHash128).
 
-**为什么**：跨进程、跨语言都要一致地指认同一个接口；给每个接口手搓 UUID 不可维护，而名字本来就必须唯一。
-**代价**：UUID 是由 `int/short/char` 组成的结构，对齐是 4，不是 8 也不是 16。
+**Why**: across processes and across languages, the same interface must be named consistently. Hand-making a UUID for every interface cannot be maintained, and a name already has to be unique.
+**The cost**: a UUID is a structure made of `int/short/char`. Its alignment is 4, not 8 and not 16.
 
-> **由此产生的典型 bug**：`HashUUID` 曾写 `*(Long*)&key.mData4`，`comoobj.cpp` 四处写 `*(uint128*)&cid.mUuid.mData1`——只有自己恰好对齐时才合法。现一律 `memcpy`（`comouuid.cpp`、`comoobj.cpp`）。
-> **规则**：不要对 UUID 做任何类型双关/取地址强转，用 `memcpy`。
+> **The typical bug this produces**: `HashUUID` once wrote `*(Long*)&key.mData4`, and `comoobj.cpp` wrote `*(uint128*)&cid.mUuid.mData1` in four places — legal only when it happened to be aligned. They are now uniformly `memcpy` (`comouuid.cpp`, `comoobj.cpp`).
+> **Rule**: do not type-pun a UUID or cast through its address. Use `memcpy`.
 
-## 3. 两套引用计数　`Current`
+## 3. Two reference counts　`Current`
 
-* `RefBase`：带 weak 引用实现（类似 Android `RefBase`），有 `AttemptIncStrong` / `OnFirstRef` / `OnLastStrongRef`，支持 `OBJECT_LIFETIME_WEAK`。`Object` 拿它。
-* `LightRefBase`：只有一个 `std::atomic<Integer> mCount`，便宜，也是绝大多数 coclass 的选择。
+* `RefBase`: an implementation with weak references (similar to Android `RefBase`). It has `AttemptIncStrong` / `OnFirstRef` / `OnLastStrongRef`, and it supports `OBJECT_LIFETIME_WEAK`. `Object` uses it.
+* `LightRefBase`: only one `std::atomic<Integer> mCount`. It is cheap, and it is the choice of the great majority of coclasses.
 
-**为什么留两套**：Runtime/平台层那少数对象需要「能被弱引用、并且最后一刻才终结」的语义（`OnLastStrongRef` / `OBJECT_LIFETIME_WEAK`）；普通 coclass 不需要，中间那层 indirection 就是纯开销。
-**来源**：RefBase 是从 Android 移植来的（头文件里有 AOSP 版权块：Copyright 2016 The Android Open Source Project），不是本项目的发明。
-**代价**：`AddRef(HANDLE id)` 里的 `id` 是给调试/追踪用的标记（`DEBUG_REFS`），不是 owner 标识，别指望它参与语义。
+**Why both are kept**: the few objects at the Runtime/platform layer need the semantics "it can be weakly referenced, and it is finalized only at the last moment" (`OnLastStrongRef` / `OBJECT_LIFETIME_WEAK`). An ordinary coclass does not. The indirection in the middle is pure overhead.
+**Origin**: RefBase was ported from Android (the header contains an AOSP copyright block: Copyright 2016 The Android Open Source Project). It is not an invention of this project.
+**The cost**: the `id` in `AddRef(HANDLE id)` is a mark for debugging and tracing (`DEBUG_REFS`). It is not an owner identity. Do not expect it to take part in the semantics.
 
-## 4. 基础类型用 builtin typedef　`Current`
+## 4. Basic types use builtin typedefs　`Current`
 
-`comotypes.h` 明确写了为什么不写 `typedef int32_t Integer;`：
+`comotypes.h` states explicitly why it does not write `typedef int32_t Integer;`:
 
-> 「直接这么定义会造成与使用标准 C/C++ 类型定义的函数签名不匹配。」
+> "Defining it that way directly makes the signature fail to match functions that use the standard C/C++ type definitions."
 
-所以系列别名是 `typedef int Integer; typedef int ECode; typedef bool Boolean; typedef uintptr_t HANDLE; typedef char32_t Char;`
+So the family of aliases is `typedef int Integer; typedef int ECode; typedef bool Boolean; typedef uintptr_t HANDLE; typedef char32_t Char;`
 
-**代价 / 约束**：`Boolean` 是 `bool` 而不是 `uint8_t`——写 JSON/parcel/printf 时按 1 字节处理就会错位；
-不要用 `intN_t` 去「修正」这些别名，签名会裂。
+**Cost / constraint**: `Boolean` is `bool`, not `uint8_t` — treating it as 1 byte when writing JSON/parcel/printf shifts the layout.
+Do not use `intN_t` to "correct" these aliases. The signatures will split.
 
-## 5. ID 相等只看 UUID　`Current`（有风险）
+## 5. ID equality looks only at the UUID　`Current` (there is a risk)
 
 ```cpp
 inline bool operator==(const CoclassID& a, const CoclassID& b) {
-    return !memcmp(&a.mUuid, &b.mUuid, sizeof(UUID));   // mCid 不参与
+    return !memcmp(&a.mUuid, &b.mUuid, sizeof(UUID));   // mCid does not take part
 }
 ```
 
-`CoclassID` / `InterfaceID` 里都有 `const ComponentID* mCid`，但 `operator==` 只比 UUID。
+Both `CoclassID` and `InterfaceID` contain `const ComponentID* mCid`, but `operator==` compares only the UUID.
 
-**为什么（推测）**：这样跨进程、跨组件加载的 ID 才可比：同一 UUID 在另一进程里 `mCid` 指针必然不同。 *Status: 推测——源码没有写理由。*
-**风险**：同一 UUID 分属两个不同组件时会判为相等。**还没有遇到过**，但改 ID 语义前先确认这条是否还成立。
+**Why (conjecture)**: this is what makes an ID comparable across processes and across component loads: the same UUID in another process necessarily has a different `mCid` pointer. *Status: conjecture — the source does not state a reason.*
+**The risk**: the same UUID belonging to two different components is judged equal. **This has not been encountered yet**, but before you change ID semantics, first confirm whether this still holds.
 
-## 6. 数组 / 动态值用 Triple + SharedBuffer　`Current`
+## 6. Arrays / dynamic values use Triple + SharedBuffer　`Current`
 
-`Triple { void* mData; Long mSize; TypeKind mType; }` 承载一切动态类型值（反射调用的参数、容器元素）。
-数组本体是 `SharedBuffer`（`comoshbuf.h`）：`Array<T>` 的 `mData` 指向 `SharedBuffer` 的数据区，引用计数共享。
+`Triple { void* mData; Long mSize; TypeKind mType; }` carries every dynamically typed value (a parameter of a reflective call, an element of a container).
+The array body is a `SharedBuffer` (`comoshbuf.h`): the `mData` of `Array<T>` points at the data area of the `SharedBuffer`, and the reference count is shared.
 
-**为什么不每个值各自 `new`**：同一个数组要在 proxy / stub / 多个容器之间传递而不深拷贝；`Triple` 的 `AllocData` / `FreeData` 与 `Array` 的析构（`DeleteTriple`）都走这条共享路径。
+**Why each value is not `new`'d on its own**: the same array has to be passed among a proxy, a stub, and several containers without a deep copy. `Triple`'s `AllocData` / `FreeData` and `Array`'s destructor (`DeleteTriple`) all go through this shared path.
 
 **Invariant**
 
 ```text
-Invariant:  Triple::mSize 是「元素个数」，不是字节数；字节数 = mSize * sizeof(元素类型)。
-            元素类型以 triple.mType（数组自己说的 kind）为准，不是以方法声明的 kind 为准。
-Violation:  TripleHexDump 曾按方法声明的 elemSize 走 mSize 次：声明比实际宽 → 越过缓冲区读别人的字节（ASan heap-buffer-overflow）；
-            声明比实际窄 → 只显示前 1/8（Long）/1/4（Integer）；且 switch 按 elemSize 分支，
-            TypeKindSizeOf(Float/Double) 返回 4/8（正数）→ case -4/-8 永不可达 → 浮点数组被当十六进制打印。
-Reason:     两者不一致时（动态类型参数、.cdl 声明与实收不符）声明不可信；字节必须按实际 kind 算。
-Fix:        unit = TypeKindSizeOf(triple.mType)；bytes = mSize * unit；按 kind 格式化。
-Regression: test/bug_hunting/monitor（4 例）。
+Invariant:  Triple::mSize is the "element count", not the byte count. The byte count = mSize * sizeof(element type).
+            The element type follows triple.mType (the kind the array itself states), not the kind declared by the method.
+Violation:  TripleHexDump once walked mSize times using the elemSize declared by the method: a declaration wider than the actual value → reads past the buffer into someone else's bytes (ASan heap-buffer-overflow);
+            a declaration narrower than the actual value → shows only the first 1/8 (Long) / 1/4 (Integer); and the switch branches on elemSize,
+            TypeKindSizeOf(Float/Double) returns 4/8 (positive) → case -4/-8 is never reachable → a floating-point array is printed as hexadecimal.
+Reason:     When the two disagree (a dynamically typed parameter, a .cdl declaration that does not match what actually arrived), the declaration cannot be trusted. Bytes must be computed from the actual kind.
+Fix:        unit = TypeKindSizeOf(triple.mType); bytes = mSize * unit; format by kind.
+Regression: test/bug_hunting/monitor (4 cases).
 ```
 
-**关联陷阱**：空数组也要让出原先持有的一切——`FreeData` 必须在 size==0 时仍然释放旧缓冲（提交 `ba9a7e8c`）。
+**A related trap**: an empty array must also give up everything it previously held — `FreeData` must still release the old buffer when size==0 (commit `242bf7e1`).
 
-## 7. Char 用 UTF-32　`Current`
+## 7. Char uses UTF-32　`Current`
 
-`typedef char32_t Char`。**为什么**：随机访问 O(1) 且不需要代理对处理；COMO 的字符串模型都以它为前提：一个元素就是一个完整的字符单元，随机访问不需要解码。
-**代价**：外部是 UTF-8/16 时要转换（`ucase*.h`、`comostring.cpp`），存储成本 4 倍。别在 I/O 边界上假设两者同构。
+`typedef char32_t Char`. **Why**: random access is O(1) and surrogate-pair handling is not required. COMO's string model is built on that premise: one element is one complete character unit, and random access does not need to decode.
+**The cost**: when the outside is UTF-8/16, a conversion is required (`ucase*.h`, `comostring.cpp`). Storage costs 4 times as much. Do not assume the two are isomorphic on an I/O boundary.
 
-## 8. ECode 位布局　`Current`
+## 8. ECode bit layout　`Current`
 
 ```text
-bit31 严重位(0成功/1失败) │ bit30 COMO/自定义 │ 27..16 Facility │ 15..8 Namespace │ 7..0 Code
-NOERROR = 0；SUCCEEDED(E) = !(E & 0x80000000)
+bit31 severity bit (0 success / 1 failure) │ bit30 COMO/custom │ 27..16 Facility │ 15..8 Namespace │ 7..0 Code
+NOERROR = 0; SUCCEEDED(E) = !(E & 0x80000000)
 ```
 
-**为什么**：所有错误都走返回值，不用异常；位布局让「哪个子系统/命名空间」能从一个 int 里读出来，
-库 authors 用 `MAKE_LIBC_ECODE_ERRNO(ns)` 直接把 errno 打包进去。
-**约束**：`FAILED(ec)` 必须显式检查；见 `coding-rules.md`「不许丢弃别人的回答」。
+**Why**: every error goes through a return value. Exceptions are not used. The bit layout lets "which subsystem / namespace" be read out of one int.
+Library authors use `MAKE_LIBC_ECODE_ERRNO(ns)` to pack errno in directly.
+**Constraint**: `FAILED(ec)` must be checked explicitly. See `coding-rules.md`, "Do not throw away someone else's answer".
 
-## 9. 元数据随 .so 走、惰性构建　`Current`
+## 9. Metadata travels with the .so, and is built lazily　`Current`
 
-cdlc 生成的元数据是**字节**（序列化形式），编进组件的 `.so`；运行时反序列化（`MetadataSerializer`），
-但 Coclass/Method/Parameter 这些子结构是**用到才建**的。
+The metadata cdlc generates is **bytes** (a serialized form), compiled into the component's `.so`. The runtime deserializes them (`MetadataSerializer`),
+but the sub-structures Coclass/Method/Parameter are **built only when they are used**.
 
-**为什么**：`.so` 里如果有数百个 coclass 与数千个方法，加载时全部实例化代价过高，多数进程一辈子用不到几个。
-**代价 / 由此产生的一整类 bug**：惰性构建的并发正确性。见下条——它是本仓库被反复踩到的模式。
+**Why**: if a `.so` contains hundreds of coclasses and thousands of methods, instantiating all of them at load time costs too much. Most processes never use more than a few in their whole life.
+**The cost / the whole class of bugs this produces**: the concurrency correctness of lazy construction. See the next item — it is a pattern this repository has stepped on repeatedly.
 
-## 10. 惰性构建必须用独立的 atomic 标志　`Current`
+## 10. Lazy construction must use a separate atomic flag　`Current`
 
-正确的模式（`CMetaMethod::BuildAllParameters`，`CMetaInterface` / `CMetaCoclass` 同）：
+The correct pattern (`CMetaMethod::BuildAllParameters`; `CMetaInterface` / `CMetaCoclass` are the same):
 
 ```cpp
-if (! mParametersBuilt.load(std::memory_order_acquire)) {   // 快路径：一次 relaxed 读
+if (! mParametersBuilt.load(std::memory_order_acquire)) {   // fast path: one relaxed read
     lock();
     if (! mParametersBuilt.load(std::memory_order_relaxed)) {
-        …逐槽填…
-        mParametersBuilt.store(true, std::memory_order_release);   // 最后一个槽填完才写！
+        …fill slot by slot…
+        mParametersBuilt.store(true, std::memory_order_release);   // written only after the last slot is filled!
     }
     unlock();
 }
 ```
 
-**为什么不采用更自然的写法**：早先的模式是「看第 0 个槽有没有填」当标志，且第一个检查在锁外。
-槽 0 是**最先**填的：构建者刚写好槽 0、槽 1..N-1 还是空，别的线程就跳过加锁拿着半截列表去用了。
+**Why the more natural spelling is not used**: the earlier pattern used "is slot 0 filled?" as the flag, and the first check was outside the lock.
+Slot 0 is filled **first**: the builder has just written slot 0, slots 1..N-1 are still empty, and another thread skips the lock and uses the half-built list.
 
 ```text
-Bug pattern   无效双重检查加锁（invalid double-checked locking）
-Root cause    把「容器第一个元素非空」当作「容器已建好」
-Why missed    多数情况下测不出来：单线程、以及多线程同时到达，都是绿的；只有「错峰到达」才会有人撞进那个窗口
-Fix           std::atomic<bool> 标志 + acquire/relaxed/release，最后一个槽填完才 release 写（提交 da83fd5e）
-Regression    test/bug_hunting/reflect 的 ReflectConcurrent.ParametersAskedForTheFirstTimeByManyThreadsAtOnce
-Similar code  CMetaConstructor::BuildAllParameters、CMetaEnumeration::BuildAllEnumerators（同模式，一起修的）
+Bug pattern   invalid double-checked locking
+Root cause    treating "the first element of the container is non-null" as "the container is already built"
+Why missed    most of the time it cannot be measured: a single thread, and many threads arriving together, are both green; only "staggered arrival" walks someone into that window
+Fix           a std::atomic<bool> flag + acquire/relaxed/release; the release store is written only after the last slot is filled (commit 8374f4b6)
+Regression    ReflectConcurrent.ParametersAskedForTheFirstTimeByManyThreadsAtOnce in test/bug_hunting/reflect
+Similar code  CMetaConstructor::BuildAllParameters, CMetaEnumeration::BuildAllEnumerators (the same pattern, fixed together)
 ```
 
-**另一半约束**：`CMetaMethod::BuildAllParameters` 还必须判 `nullptr != mMetadata`。
-`como::IInterface` 的四个方法（`AddRef/Release/Probe/GetInterfaceID`）是 `CMetaComponent::BuildIInterface()` 手工造的，
-没有元数据但槽位已填好；只判标志会让它们去解引用空元数据（与 `CMetaInterface::BuildAllMethods` 里那个 `if (nullptr != mMetadata)` 同理）。
+**The other half of the constraint**: `CMetaMethod::BuildAllParameters` must also test `nullptr != mMetadata`.
+The four methods of `como::IInterface` (`AddRef/Release/Probe/GetInterfaceID`) are built by hand in `CMetaComponent::BuildIInterface()`.
+They have no metadata, but the slots are already filled. Judging only the flag makes them dereference null metadata (the same reason as the `if (nullptr != mMetadata)` inside `CMetaInterface::BuildAllMethods`).
 
-## 11. 线程号会复用 → token（号 + 世代）　`Current`
+## 11. A thread number gets reused → a token (number + generation)　`Current`
 
-线程号只有 16 位会被回收再利用；持有监视器的线程一走，下一批线程可能拿到同一个号。
+A thread number is only 16 bits and is recycled for reuse. Once the thread that holds a monitor leaves, the next batch of threads may receive the same number.
 
-**方案**：`NativeThreadList` 里每个号一个世代号；`AllocThreadId` 返回「号 | 世代<<16」的 token，
-`NativeThread` 记住自己的 `mTls32.mThreadToken`，`NativeMonitor` 只在写 owner 的那一刻把它写下（`mOwnerToken`）。
-此后任何人（包括持有者的 destruction 路径）都不许为此去解引用 owner 指针。
+**The approach**: `NativeThreadList` keeps one generation number per number. `AllocThreadId` returns a token of "number | generation<<16".
+`NativeThread` remembers its own `mTls32.mThreadToken`. `NativeMonitor` writes it down only at the moment it writes the owner (`mOwnerToken`).
+After that, nobody (including the holder's destruction path) may dereference the owner pointer for this purpose.
 
-**为什么不那么写会出事**：见下面的 Bug pattern。
+**Why writing it the other way goes wrong**: see the Bug pattern below.
 
 ```text
-Bug pattern   监视器的主人已经死了，代码还去问它的话（use-after-free）
-Root cause    NativeMonitor::mOwner 是裸指针，线程死亡时无人清理；孤儿分支（等待满 3 s 后走）
-              与 FailedUnlock 诊断会读 owner->GetThreadId() / owner->ShortDump()
-Why missed    只在「长时间高并发 + 线程大量起落 + 等待者真的熬过 3 s」时才出现；
-              而且容易误诊：多数人先怀疑 TLS/TSD 残留；本项目三代探针证明那条路是干净的
-Fix           (a) 不再问 owner（4b42c82d）；(b) 判「还在不在」按 token（号+世代），不按号（3265cf78）
-Regression    test/bug_hunting/monitor 的 AMonitorLeftBehindByAThreadThatIsGone… / …WhoseNumberHasBeenGivenAway…
-待确认        docs/issues/libcore-native-thread-uaf.md 记的是另一份猜测（TLS 残留在 sPthreadKeySelf），
-              该文状态仍写「未修」；它与上面这条已确定的复现路径各是什么关系，见 known-issues.md —— Needs confirmation
+Bug pattern   the owner of the monitor is already dead, and the code still goes and asks it something (use-after-free)
+Root cause    NativeMonitor::mOwner is a raw pointer, and nobody clears it when the thread dies. The orphan branch (taken after waiting a full 3 s)
+              and the FailedUnlock diagnostics read owner->GetThreadId() / owner->ShortDump()
+Why missed    it appears only under "long-running high concurrency + threads starting and dying in large numbers + a waiter that really lasts past 3 s";
+              and it is easy to misdiagnose: most people first suspect leftover TLS/TSD. Three generations of probes in this project proved that path is clean
+Fix           (a) stop asking the owner (ff84befb); (b) judge "is it still there" by token (number+generation), not by number (6c7e9689)
+Regression    AMonitorLeftBehindByAThreadThatIsGone… / …WhoseNumberHasBeenGivenAway… in test/bug_hunting/monitor
+Unconfirmed   docs/issues/libcore-native-thread-uaf.md records a different guess (TLS left behind in sPthreadKeySelf).
+              That document's status still says "not fixed". How that guess relates to the reproduction path already established above is in known-issues.md — Needs confirmation
 ```
 
-## 12. ZMQ 每线程一只 REQ socket　`Current`
+## 12. ZMQ: one REQ socket per thread　`Current`
 
-* **旧实现**（已废）：`CZMQChannel::Invoke` 第一句 `ZmqTransactionLock transaction(mServerName.string())`，把打包+发送+等回答+解包整个来回罩在 endpoint 级锁里。
-* **为什么那是不对的**：限制不是「第二个调用得等着」，而是「两个调用不能共用一只 socket」——REQ 要求严格 send→recv 交替。N 只 REQ 各自连同一 peer，各自维护一来一回，完全没问题。
-* **现在**：`static thread_local PerThreadRequestSockets`（`CZMQChannel.cpp`），线程走了不能留连接；发送失败/收不到回答时丢弃重建（半包状态的 REQ 此后只答 EFSM）。
-* **硬约束**：**不要写 `mSocket` 成员**——多线程共用一个 channel 对象时会互相覆盖。
-* **证据**（release 树，跨进程 ZeroMQ，最小调用 TestMethod1）：线程数 1/4/8/16 的吞吐，改前 23.3k / 16.2k / 20.1k / 21.9k per second（线程加多少都不涨，p99 一路到 3.3 ms）；改后 17.3k / 67.2k / 131.4k / 122.8k，p99 降到 97 / 53 / 160 µs。单线程基本不变，多线程 4-6 倍。
+* **The old implementation** (already retired): the first line of `CZMQChannel::Invoke` was `ZmqTransactionLock transaction(mServerName.string())`, covering the whole round trip of pack + send + wait for the answer + unpack with an endpoint-level lock.
+* **Why that was wrong**: the limit is not "the second call has to wait". It is "two calls cannot share one socket" — REQ requires a strict send→recv alternation. N REQ sockets, each connected to the same peer, each maintaining its own round trip, is entirely fine.
+* **Now**: `static thread_local PerThreadRequestSockets` (`CZMQChannel.cpp`). A connection cannot be left behind when the thread leaves. On a send failure or a missing answer, discard it and build it again (a REQ in a half-packet state answers only EFSM from then on).
+* **Hard constraint**: **do not write an `mSocket` member** — when many threads share one channel object, they overwrite each other.
+* **Evidence** (release tree, cross-process ZeroMQ, the minimal call TestMethod1): throughput at 1/4/8/16 threads, before the change 23.3k / 16.2k / 20.1k / 21.9k per second (adding threads never raised it; p99 went all the way to 3.3 ms); after the change 17.3k / 67.2k / 131.4k / 122.8k, and p99 dropped to 97 / 53 / 160 µs. A single thread is basically unchanged. Multiple threads are 4-6 times.
 
-## 13. 单例用裸指针、永不析构　`Current`
+## 13. A singleton is a raw pointer, and is never destroyed　`Current`
 
 ```text
-曾被否掉：AutoPtr<TPZA_Executor> TPZA_Executor::sInstance = nullptr;   ← Deprecated 写法
-症状：另一个 TU 的全局对象（Remote 工厂）在 main() 之前索取实例 → 池被建一次；
-      随后本 TU 的动态初始化把指针写回 null → 从那时起所有人拿到第二个池；第一个成为孤儿
-      （它的 handler 线程、管理线程都还在跑，而且 CoStopAll 永远停不到它）
-现在：TPZA_Executor* sInstance（零初始化的裸指针）+ 从不析构（静态析构期再也看不见它）
+Once rejected: AutoPtr<TPZA_Executor> TPZA_Executor::sInstance = nullptr;   ← the Deprecated spelling
+Symptom: a global object in another TU (the Remote factory) asks for the instance before main() → the pool is built once;
+         then this TU's dynamic initialization writes the pointer back to null → from then on everyone gets a second pool; the first one becomes an orphan
+         (its handler threads and its manager thread are still running, and CoStopAll can never stop it)
+Now: TPZA_Executor* sInstance (a zero-initialized raw pointer) + never destroyed (static destruction can no longer see it)
 ```
 
-**连带**：要在「静态析构期」做事，唯一可靠的位置是**同一 TU 内、声明在被测静态量之后**的守卫对象的析构函数
-（`ThreadPoolZmqActor::sStopTheThreads`）。`atexit` 处理器在库静态析构之前就跑完了，放那儿没用。
+**What comes with it**: work that must be done during "static destruction" has only one reliable place, the destructor of a guard object **in the same TU, declared after the static under test**
+(`ThreadPoolZmqActor::sStopTheThreads`). An `atexit` handler finishes before the library's static destructors. Putting it there does nothing.
 
-## 14. 日志：thread_local 缓存 tid 与日期串　`Current`
+## 14. Logging: a thread_local cache of the tid and the date string　`Current`
 
-每次写一行日志都要 `syscall(SYS_gettid)` + 两次 `strftime` + `localtime_r`。改后：tid 用 `thread_local`，
-日期/时区按秒变化时重算（`comolog.cpp`）。
+Every line of log used to do `syscall(SYS_gettid)` + two `strftime` calls + `localtime_r`. After the change: the tid uses `thread_local`,
+and the date/time zone is recomputed when it changes by the second (`comolog.cpp`).
 
-**为什么值得改动**：出货配置默认 DEBUG，stub 每次调用写一行；这一行一度占一次 local RPC 的六成以上。
-见 `performance.md`。
+**Why the change is worth it**: the shipping configuration defaults to DEBUG, and the stub writes one line per call. That one line once took more than sixty percent of one local RPC.
+See `performance.md`.
 
-## 15. `mHotCode` 是方法级热度　`Current`
+## 15. `mHotCode` is method-level heat　`Current`
 
-`CMetaMethod::mHotCode`（当前是普通 `Integer`，见下面的差异说明）表示**这个方法**已被完整调过一次。写点是 `CStub.cpp`（一次调用成功之后写 1），读点是本次调用清单（`CStub.cpp:85` 继承给清单）。
-它跳过的是三项检查（index 越界、`TypeKind`、`IOAttribute`），三者答案都来自方法自己的元数据，与这一次请求无关。
+`CMetaMethod::mHotCode` (currently an ordinary `Integer`; see the difference note below) means **this method** has been called through completely once. The write site is `CStub.cpp` (it writes 1 after a call succeeds). The read site is this call's argument list (`CStub.cpp:85` inherits it onto the list).
+What it skips is three checks (index out of range, `TypeKind`, `IOAttribute`). The answer of all three comes from the method's own metadata, and has nothing to do with this particular request.
 
-> **曾经犯过的错（Rejected）**：把它改成「写在本次请求清单上、用完即弃」并删掉这个字段——等于让此后所有调用方永远从头问起。已撤回（`804d6e56`）。
-> **边界**：热度由 stub 自己填的那份清单继承；`CreateArgumentList` 交给普通调用方的清单仍从零问起。用例 `ReflectHot.WhatACallOverRPCLeavesBehindForTheNextCaller` 守的就是这一点。
+> **A mistake that was once made (Rejected)**: changing it to "written on this request's argument list, and discarded after use", and deleting the field — which means every later caller asks from scratch forever. It was withdrawn (`815eccf1`).
+> **The boundary**: the heat is inherited by the list that the stub fills itself. The list that `CreateArgumentList` hands to an ordinary caller still asks from zero. The case `ReflectHot.WhatACallOverRPCLeavesBehindForTheNextCaller` guards exactly this point.
 >
-> **差异（Status: Needs confirmation）**：历史结论写的是「已改成 `std::atomic<Integer>`」（提交 `fa957f92`，有 TSan 前后对照），
-> 但 `fa957f92` 在 11 分钟后被 `32f65ec0` 原样回滚（回滚没写理由），**当前代码是普通 `Integer`**。
-> 于是「多条线程同时写同一个 int」这个形式上的数据竞争仍然存在。详见 `reflection.md` §6。
+> **Difference (Status: Needs confirmation)**: the historical conclusion says "it has been changed to `std::atomic<Integer>`" (commit `8e10d400`, with a TSan before/after comparison),
+> but `8e10d400` was rolled back as-is by `e1fbc0a9` 11 minutes later (the rollback states no reason). **The current code is an ordinary `Integer`.**
+> So the formal data race "several threads write the same int at the same time" still exists. See `reflection.md` §6.
 
-## 16. 出货配置默认日志级别 DEBUG　`Current`（代价已知）
+## 16. The shipping configuration defaults the log level to DEBUG　`Current` (the cost is known)
 
-默认级别是 DEBUG，stub 每次调用写一行。**量的时候先 `Logger::SetLevel(0)` 再看结构成本，否则测出的是日志成本。**
-（曾经的优化把这一行的成本从每调用 265 ns 压下来；不关日志就永远量不到真正的结构成本。）
+The default level is DEBUG, and the stub writes one line per call. **When you measure, first `Logger::SetLevel(0)`, then look at the structural cost. Otherwise what you measure is the cost of logging.**
+(An earlier optimization brought the cost of that one line down from 265 ns per call. With logging left on, the real structural cost can never be measured.)
 
-## 17. 服务不被 ReleaseStub 注销　`Current`
+## 17. A service is not unregistered by ReleaseStub　`Current`
 
-客户端放开一个远端对象会走 `Object_Release` / `ReleasePeer`（`IProxy::ReleaseStub`），
-早先两条路径都会 `UnregisterExportObjectById`，连 `AddRemoteService` 放上去的服务也删。
+When a client lets go of a remote object, it goes through `Object_Release` / `ReleasePeer` (`IProxy::ReleaseStub`).
+Both paths used to call `UnregisterExportObjectById`, which also deleted a service that `AddRemoteService` had put there.
 
-**症状**：「先跑一遍普通客户端、再跑并发客户端」时后者全红——servicemanager 里名字还在、服务进程还活着，
-但服务端答 `GetComponentMetadata: Bad eventCode 0x80000007`。
+**The symptom**: "run an ordinary client once, then run a concurrent client" and the latter is entirely red — the name is still in servicemanager, the service process is still alive,
+but the server answers `GetComponentMetadata: Bad eventCode 0x80000007`.
 
-**为什么服务必须留下**：服务是**多个调用方共用**的导出对象，一个调用方放开它不等于不存在别人还在用；
-它的生命周期属于把它注册进来的那个人（`AddRemoteService`），不属于任何调用方。
+**Why a service must stay**: a service is an exported object **shared by many callers**. One caller letting go of it does not mean nobody else is still using it.
+Its lifetime belongs to the one who registered it (`AddRemoteService`). It does not belong to any caller.
 
-**怎么知道谁是服务**：唯一说得准的地方是 `CZMQInterfacePack::SetServerName`（`AddRemoteService` 正是这么做的），
-注册表据此打标 `MarkExportObjectAsService` / `IsExportObjectService`（RPCType::Remote 的 set）。
-服务是 daemon，也不再按非 daemon 规则去挑 worker。（提交 `37e577a5`）
+**How you know which one is a service**: the only place that can say it accurately is `CZMQInterfacePack::SetServerName` (that is exactly what `AddRemoteService` does).
+The registry marks it from that: `MarkExportObjectAsService` / `IsExportObjectService` (the set for RPCType::Remote).
+A service is a daemon, and it is no longer picked as a worker under the non-daemon rules. (Commit `5563fa60`)
 
-## 18. 24 字节调用头与 `methodIndex + 4`　`Current`
+## 18. The 24-byte call header and `methodIndex + 4`　`Current`
 
-请求包布局（`CProxy::ProxyEntry`）：
+The request-packet layout (`CProxy::ProxyEntry`):
 
 ```text
-[Integer RPC_MAGIC_NUMBER][Integer interfaceIndex][Integer methodIndex + 4][Long uuid64][…参数]
-       scalars 在 parcel 里按 8 对齐 → 三个 Integer 之后 Long 从 16 开始 → 无参数时调用头 24 字节
+[Integer RPC_MAGIC_NUMBER][Integer interfaceIndex][Integer methodIndex + 4][Long uuid64][…parameters]
+       scalars are aligned to 8 inside a parcel → after three Integers the Long starts at 16 → with no parameters the call header is 24 bytes
 ```
 
-回包：`[Integer magic][Long uuid64][…返回值]`，stub 侧 `SetDataPosition(8*2)`，unmarshal 侧走 `8*3`。
+The reply packet: `[Integer magic][Long uuid64][…return values]`. The stub side does `SetDataPosition(8*2)`. The unmarshal side goes through `8*3`.
 
-* **`+4` 的来源**：每个接口的方法表前四个是 `IInterface` 自己那四个（`AddRef/Release/Probe/GetInterfaceID`），
-  调用方拿到的 index 从这之后的第一个算起，所以到元数据里要 +4。
-* **而且这个值在代理建成时就缓存在 `InterfaceProxy::mMethods` 里**：每次调用都去问元数据等于两份虚调用 + 一次「列表是否建好」 + 两次引用计数写入。
-* **20 字节调用头曾经看起来「能用」**，只是因为服务端当时把那次失败的 `ReadLong` 忽略掉了——这类「这样写也能过」的假象是本 Repository 反复出现的坑。
+* **Where `+4` comes from**: the first four entries of every interface's method table are the four that belong to `IInterface` itself (`AddRef/Release/Probe/GetInterfaceID`).
+  The index a caller receives is counted from the first one after those, so reaching into the metadata requires +4.
+* **And this value is cached in `InterfaceProxy::mMethods` when the proxy is built**: asking the metadata on every call is two virtual calls plus one "is the list built" plus two reference-count writes.
+* **A 20-byte call header once looked like it "worked"**, only because the server ignored that failed `ReadLong` at the time — this kind of illusion that "written this way it still passes" is a pit this repository steps into repeatedly.
 
 ---
 
-## rejected.md —— 曾经试过、并被证据否掉的方案
+## rejected.md — approaches that were tried and rejected by evidence
 
-| 方案 | 结论 | 否掉的理由 |
+| Approach | Conclusion | Why it was rejected |
 |---|---|---|
-| `CPCI` 的 `RunnableKeepAlive`（runnable 自己 RAII 持值） | Rejected | 探针上的 UAF 消失了，但套件变红：释放发生在 `Run()` 末尾，之后线程池 `Worker::~Worker` → `AutoPtr<Runnable>` → `LightRefBase::Release` 写进已释放内存。**引用属于池（Worker），不属于 runnable 自己。** |
-| 把静态容器改成「永不析构的引用 / union」治 ZMQ teardown UAF | Rejected（对本场景无效） | 报告率维持 4/10；而且早期那个「0 报告」版本其实是**功能已死**（UBSan: member call on null pointer，全局对象在静态初始化前索取实例），套件 177/177 FAILED。**0 报告有可能意味着「东西用不了了」，一定要先确认功能还活着。** |
-| atexit 里收 ZMQ 池的线程 | Rejected | 位置不对：库静态析构在 atexit 之后。正确的位置是同 TU 内声明顺序在后的守卫对象。 |
-| 跟着客户端并行度放宽服务端处理线程数（`ThreadPoolZmqActor_MAX_THREAD_NUM`） | Rejected | 客户端还在排队时，服务端 1→8 吞吐毫无变化；客户端修好后，服务端保持 1 也照样 4-6 倍；调到 4 每进程多占 3 线程+若干 socket 却无收益，且立刻让 soak 变红（filesBefore 25→27）。默认值保持 1。 |
-| 认为 `HashUUID` 只用 UUID 后 8 字节会把元数据哈希到一个桶 | Rejected | 实测 libcore.so 全部 ID：uuids=527、distinct HashUUID=316、distinct low8=316、map size=316 → 527 项里只有 316 个不同 UUID（同一 interface 被多个 coclass 实现会重复收集），**零碰撞**；100 万次 Get = 5.3 ns/次。不是瓶颈，别动。 |
-| 用崩溃率（n/20）衡量改动效果 | Rejected（方法层面） | 同一份代码在不同时间可以是 3/10、6/10、9/20。**不要跨时间比崩溃率**；改用确定性计数（`/proc/self/task` 的线程数、`/proc/self/fd` 的条目数、故障地址比对）。 |
-| gdb 跟 teardown 崩溃 | Rejected | gdb 自身扰动时序，4 次都没复现；且 Asan 退出期的报告永远只有三行 header+ERROR+READ 行（`symbolize=0`、`halt_on_error=0`、`sleep_before_dying` 都没用，别再试）。 |
-| 靠读 Asan 栈定位 teardown 的 UAF | 部分失效 | 栈经常不可用；有效替代是把**故障地址**与代码打印出来的地址做匹配（`&mWorkerList[i]`、`&worker->lastAccessTime` 之类）。 |
+| `CPCI`'s `RunnableKeepAlive` (the runnable itself RAII-holds the value) | Rejected | The UAF on the probe disappeared, but the suite turned red: the release happens at the end of `Run()`, and after that the thread pool's `Worker::~Worker` → `AutoPtr<Runnable>` → `LightRefBase::Release` writes into memory that has already been freed. **The reference belongs to the pool (the Worker). It does not belong to the runnable itself.** |
+| Changing a static container into "a reference / union that is never destroyed" to fix the ZMQ teardown UAF | Rejected (ineffective for this case) | The report rate stayed at 4/10. And that early "0 reports" version was in fact **already functionally dead** (UBSan: member call on null pointer; a global object asked for the instance before static initialization). The suite was 177/177 FAILED. **"0 reports" can mean "the thing no longer works". You must first confirm that the function is still alive.** |
+| Collecting the ZMQ pool's threads inside atexit | Rejected | The place is wrong: library static destruction happens after atexit. The right place is a guard object declared later in the same TU. |
+| Widening the server's processing-thread count to follow the client's parallelism (`ThreadPoolZmqActor_MAX_THREAD_NUM`) | Rejected | While the client was still queueing, the server going from 1 to 8 changed throughput not at all. After the client was fixed, keeping the server at 1 still gave 4-6 times. Raising it to 4 costs 3 extra threads plus several sockets per process and gains nothing, and it immediately turns soak red (filesBefore 25→27). The default stays 1. |
+| Believing that `HashUUID` using only the last 8 bytes of a UUID hashes metadata into one bucket | Rejected | Measured, every ID in libcore.so: uuids=527, distinct HashUUID=316, distinct low8=316, map size=316 → of 527 entries only 316 are distinct UUIDs (the same interface implemented by several coclasses is collected repeatedly), **zero collisions**; 1 million Gets = 5.3 ns each. It is not a bottleneck. Leave it alone. |
+| Measuring the effect of a change by a crash rate (n/20) | Rejected (at the method level) | The same code at different times can be 3/10, 6/10, 9/20. **Do not compare crash rates across time.** Use a deterministic count instead (the thread count in `/proc/self/task`, the entry count in `/proc/self/fd`, a comparison of fault addresses). |
+| Following a teardown crash with gdb | Rejected | gdb itself disturbs the timing. Four attempts never reproduced it. And an Asan report at exit time is always only three lines, header+ERROR+READ (`symbolize=0`, `halt_on_error=0`, and `sleep_before_dying` all do nothing. Do not try them again). |
+| Locating a teardown UAF by reading the Asan stack | partly ineffective | The stack is often unavailable. The effective substitute is matching **the fault address** against addresses the code prints (`&mWorkerList[i]`, `&worker->lastAccessTime`, and the like). |

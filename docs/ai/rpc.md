@@ -1,291 +1,291 @@
-# rpc.md —— Proxy / Stub / Parcel / 通道
+# rpc.md — Proxy / Stub / Parcel / channel
 
-State: **Current**。
+State: **Current**.
 
 ---
 
-## 1. 三种调用形态
+## 1. Three shapes of a call
 
-| 形态 | 路径 | 用了 parcel 吗 | 用途 |
+| Shape | Path | Does it use a parcel | Use |
 |---|---|---|---|
-| 本地直调 | 调用方 → 虚函数 → 实现 | 否 | 进程内的常规调用 |
-| Local RPC | `CoCreateStub(obj, RPCType::Local, stub)` → `stub->Invoke(argParcel, resParcel)` | 是 | 序列化边界测试、带 monitor 记录的调用 |
-| 跨进程 RPC | `CProxy` → 通道（DBus / ZeroMQ / Binder）→ 服务端捕捉线程 → `CStub` | 是 | 真正的跨进程 |
+| Local direct call | caller → virtual function → implementation | no | an ordinary call inside a process |
+| Local RPC | `CoCreateStub(obj, RPCType::Local, stub)` → `stub->Invoke(argParcel, resParcel)` | yes | serialization-boundary tests, and a call that carries a monitor record |
+| Cross-process RPC | `CProxy` → channel (DBus / ZeroMQ / Binder) → the server-side catching thread → `CStub` | yes | a real cross-process call |
 
-**三者共享同一套 proxy/stub + parcel**，所以改 parcel 布局或 unmarshal 逻辑时，三种形态都要考虑。
+**The three share the same proxy/stub + parcel**, so when you change the parcel layout or the unmarshal logic, all three shapes have to be considered.
 
-## 2. 包格式（已与当前代码核对）
+## 2. Packet format (already checked against the current code)
 
-请求（`CProxy::ProxyEntry`）：
+The request (`CProxy::ProxyEntry`):
 
 ```text
-[Integer RPC_MAGIC_NUMBER][Integer interfaceIndex][Integer methodIndex + 4][Long uuid64][参数…]
+[Integer RPC_MAGIC_NUMBER][Integer interfaceIndex][Integer methodIndex + 4][Long uuid64][parameters…]
              4               4                       4                        8
-   parcel 里标量按 8 对齐 → 三个 Integer 之后 Long 从偏移 16 开始 → 没有参数时调用头是 24 字节
+   scalars inside a parcel are aligned to 8 → after three Integers the Long starts at offset 16 → with no parameters the call header is 24 bytes
 ```
 
-回包（`CStub` 侧）：
+The reply packet (the `CStub` side):
 
 ```text
-[Integer RPC_MAGIC_NUMBER][Long uuid64][返回值/出参…]
-   读取结果时 SetDataPosition(0) 读 magic，然后 SetDataPosition(8 * 2) 才开始读结果
-   （unmarshal 那边自己是 SetDataPosition(8 * 3)）
+[Integer RPC_MAGIC_NUMBER][Long uuid64][return values / out-parameters…]
+   when reading the result, SetDataPosition(0) reads the magic, and only SetDataPosition(8 * 2) starts reading the result
+   (the unmarshal side itself is SetDataPosition(8 * 3))
 ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  调用头的长度是 24 字节（不是 20）。
-> Violation:  手写 parcel 只写 20 字节头（Integer+Integer+Integer 然后立刻 Long）。
-> Reason:     标量 8 对齐；20 字节的写法「看起来能用」只是因为服务端把那次失败的 ReadLong 忽略掉了。
+> Invariant:  The length of the call header is 24 bytes (not 20).
+> Violation:  A hand-written parcel writes only a 20-byte header (Integer+Integer+Integer and then a Long immediately).
+> Reason:     Scalars are aligned to 8. The 20-byte spelling "looks like it works" only because the server ignored that failed ReadLong.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  方法索引到元数据里要 + 4（methodIndex + 4）。
-> Violation:  用调用方给的 index 直接问元数据。
-> Reason:     每个接口的方法表前四个是 IInterface 自己那四个方法。
->             这个值在代理建成时就缓存在 InterfaceProxy::mMethods —— 不要在每次调用时重问元数据。
+> Invariant:  A method index has to be + 4 to reach the metadata (methodIndex + 4).
+> Violation:  Asking the metadata directly with the index the caller gave.
+> Reason:     The first four entries of every interface's method table are the four methods that belong to IInterface itself.
+>             This value is cached in InterfaceProxy::mMethods when the proxy is built — do not ask the metadata again on every call.
 > ```
 
-### 2.1 字节序与对齐（三条通道共用的唯一约定）
+### 2.1 Byte order and alignment (the only convention the three channels share)
 
-`CDBusParcel`、`CZMQParcel`、binder 侧的 parcel 共用同一套布局，`WriteAligned<T>() /
-ReadAligned<T>()` 与 `Write() / WriteInplace()` 分工如下：
+`CDBusParcel`, `CZMQParcel`, and the parcel on the binder side share the same layout. `WriteAligned<T>() /
+ReadAligned<T>()` and `Write() / WriteInplace()` divide the work as follows:
 
-* **标量**：先用 `ALIGN8` 把位置抬到 8 字节边界，再落 `sizeof(T)` 个字节
-  （`CDBusParcel.cpp:1344 / 1366`）；
-* **变长块**（String、Array、整块结构体）：写入后把位置按 `ALIGN4` 补尾
-  （`CDBusParcel.cpp:1105-1125` 的 `len <= ALIGN4(len)`、`1163` 的 `padded`）。
+* **A scalar**: first `ALIGN8` lifts the position to an 8-byte boundary, then `sizeof(T)` bytes are written
+  (`CDBusParcel.cpp:1344 / 1366`);
+* **A variable-length block** (String, Array, a whole struct): after the write, the position is padded to the tail by `ALIGN4`
+  (`len <= ALIGN4(len)` at `CDBusParcel.cpp:1105-1125`, and `padded` at `1163`).
 
-第 2 节那个 24 字节头就是这两条的直接后果：三个 Integer 占 12 字节，`WriteAligned<Long>`
-把位置抬到 16 才肯写。
+The 24-byte header in section 2 is the direct consequence of these two rules: three Integers occupy 12 bytes, and `WriteAligned<Long>`
+will not write until it has lifted the position to 16.
 
 > **Invariant**
 >
 > ```text
-> Invariant:  parcel 里的多字节标量是本机字节序 —— parcel 不做任何转换。
-> Violation:  以为落线的是网络字节序，或者反过来以为可以直接 memcpy 一个
->             #pragma pack(1) 的结构体当参数。
-> Reason:     `grep -rn 'ntohl\|htonl\|bswap' como/runtime/rpc/` 一条都命中不了。
->             同机跨进程因此从来不出事；不同字节序的机器之间至今没有转换器，
->             这是既存约束，见第 10 节。
+> Invariant:  A multi-byte scalar inside a parcel is in host byte order — a parcel does no conversion at all.
+> Violation:  Believing that what lands on the wire is network byte order, or, the other way around, believing that a
+>             #pragma pack(1) struct can be memcpy'd straight in as a parameter.
+> Reason:     `grep -rn 'ntohl\|htonl\|bswap' como/runtime/rpc/` hits nothing.
+>             Same-machine cross-process therefore never goes wrong. There is still no converter between machines of different byte order.
+>             This is a pre-existing constraint. See section 10.
 > ```
 
-> **注意**
+> **Note**
 >
-> `como/runtime/util/int64.h` 的 `Int64` 是 `#pragma pack(1)` 的 union，它说的
-> 是**内存里**一个 8 字节值内部的字节排布，跟上面的对齐规则不是一回事：拿它
-> 去推算 parcel 里的偏移是错的（parcel 的 `WriteAligned<Long>` 会抬到 8 字节边界，
-> 而 `Int64` 作为结构体成员只按 1 字节对齐）。它自身怎么用是安全的，见那个文件里的注释。
+> The `Int64` in `como/runtime/util/int64.h` is a `#pragma pack(1)` union. What it describes
+> is the byte arrangement **in memory** inside one 8-byte value. It is not the same thing as the alignment rules above: using it
+> to work out an offset inside a parcel is wrong (a parcel's `WriteAligned<Long>` lifts to an 8-byte boundary,
+> while `Int64` as a struct member is aligned only to 1 byte). How it is used itself is safe. See the comments in that file.
 
-### 2.2 `dbus_message_iter_append_fixed_array` 的第三个参数（实测，dbus 1.12.20）
+### 2.2 The third parameter of `dbus_message_iter_append_fixed_array` (measured, dbus 1.12.20)
 
-这条的形状是「看着该传数据，其实要传指针的地址」。全仓 11 处调用点都是后者，
-**不要去把它们"修"成前者**——那样会死在现场。
+The shape of this one is "it looks like the data should be passed, but what must be passed is the address of the pointer". All 11 call sites in the repository are the latter.
+**Do not go and "fix" them into the former** — that dies on the spot.
 
 ```text
-value == 「指向数据的那个指针」的地址，不是数据本身
-libdbus 对它做的是 *(void **)value
+value == the address of "the pointer that points at the data", not the data itself
+what libdbus does to it is *(void **)value
 ```
 
-实测（本机 libdbus 1.12.20，`DBUS_TYPE_BYTE`，`n_elements = 4`，payload = `"ABCD"`，
-探针 `/home/xilong/hd8t/tmp/como-probe/append_fixed_array.c`）：
+Measured (libdbus 1.12.20 on this machine, `DBUS_TYPE_BYTE`, `n_elements = 4`, payload = `"ABCD"`,
+probe `/home/xilong/hd8t/tmp/como-probe/append_fixed_array.c`):
 
-| 传进去的 | 结果 |
+| What was passed in | Result |
 |---|---|
-| `&ptr`（ptr 是指针变量，指向 payload） | ✓ 上线 `41 42 43 44` |
-| `ptr` | ✗ SEGV，崩在 `_dbus_string_copy_len` |
-| `payload`（数组名，值＝首址） | ✗ SEGV |
+| `&ptr` (ptr is a pointer variable, pointing at the payload) | ✓ goes on the wire as `41 42 43 44` |
+| `ptr` | ✗ SEGV, crashing in `_dbus_string_copy_len` |
+| `payload` (the array name; the value = the first address) | ✗ SEGV |
 | `&payload` | ✗ SEGV |
 
-于是：
+So:
 
-* **有指针/句柄变量**：传它的**地址**。`HANDLE resData`（`uintptr_t`）经 `GetData()`
-  拿到的是数据地址，`&resData` 正好是「装着地址的八字节」的地址，libdbus 解一次就到数据。
-* **有数组名**：先 `const void *p = arr;`，再传 `&p`。直接传 `arr` 或 `&arr` 一样错
-  （两者数值相同，所以犯的是同一种错）。
-* **`append_basic` 里是反的**：`append_basic(&iter, DBUS_TYPE_STRING, &str)` 要的就是值本身的地址。
-  两个 API 挨得很近，`DbusUtils::SendSignalWithArray` 里同一个 `data` 变量两种用法并存，
-  那是正确写法，别为了"统一"改掉一边。
+* **There is a pointer or handle variable**: pass its **address**. What `HANDLE resData` (`uintptr_t`) obtains through `GetData()`
+  is the address of the data. `&resData` is exactly the address of "the eight bytes that hold the address", and libdbus dereferences once and reaches the data.
+* **There is an array name**: first `const void *p = arr;`, then pass `&p`. Passing `arr` or `&arr` directly is the same mistake
+  (the two have the same numeric value, so the mistake made is the same one).
+* **Inside `append_basic` it is the reverse**: `append_basic(&iter, DBUS_TYPE_STRING, &str)` wants the address of the value itself.
+  The two APIs sit very close together. In `DbusUtils::SendSignalWithArray` the same `data` variable is used both ways,
+  and that is the correct spelling. Do not change one side in order to "unify" them.
 
-已逐个核对为正确形式的调用点：`CDBusChannel.cpp:613 / 782 / 1401 / 1516`、
-`monitor/DbusUtils.cpp:209`、`tools/comonitor/main.cpp:774`、
-`test/runtime/rpc/clientMonitorDBus/main.cpp:179`、
-`servicemanager/{lib,exe}/linux/ServiceManager.cpp`。
+Call sites already checked one by one as the correct form: `CDBusChannel.cpp:613 / 782 / 1401 / 1516`,
+`monitor/DbusUtils.cpp:209`, `tools/comonitor/main.cpp:774`,
+`test/runtime/rpc/clientMonitorDBus/main.cpp:179`,
+`servicemanager/{lib,exe}/linux/ServiceManager.cpp`.
 
 > **Invariant**
 >
 > ```text
-> Invariant:  append_fixed_array 的 value 传「指向数据的指针」的地址。
-> Violation:  传数据本身 —— 数组名，或 GetData() 给回来的句柄的值。
-> Reason:     libdbus 读 *(void **)value；给它数据，它就 deref 数据的头八个字节，
->             当场 SEGV 在 _dbus_string_copy_len 里（不是写出错的值，是直接炸）。
+> Invariant:  The value of append_fixed_array is passed as the address of "the pointer that points at the data".
+> Violation:  Passing the data itself — an array name, or the value of the handle that GetData() handed back.
+> Reason:     libdbus reads *(void **)value. Give it the data, and it derefs the first eight bytes of the data,
+>             and SEGVs on the spot inside _dbus_string_copy_len (it does not write a wrong value; it blows up directly).
 > ```
 
-## 3. Proxy 侧
+## 3. The Proxy side
 
 ```text
 InterfaceProxy::ProxyEntry()
-  GET_REG() 抓调用方的参数寄存器（compile 时必须 no_sanitize_address / no_sanitize("thread")，见 §9）
-  → 找到 interface(method) → 打包 argParcel → 选路径：
-      未声明超时（mTimeout == 0）：本线程直接 mChannel->Invoke，并用 CallTimeout 把截止期传给传输层
-      声明了超时：交给 ThreadPoolChannelInvoke（TPCI）的一个 worker
-  → 回包：resParcel->SetDataPosition(0) 读 magic，SetDataPosition(8*2) 读结果
-  → 数组类参数用 CheckArrayElementKind(param, array) 核对元素类型
+  GET_REG() grabs the caller's parameter registers (at compile time it must be no_sanitize_address / no_sanitize("thread"); see §9)
+  → find interface(method) → pack argParcel → choose a path:
+      no timeout declared (mTimeout == 0): this thread calls mChannel->Invoke directly, and passes the deadline to the transport with CallTimeout
+      a timeout was declared: hand it to a worker of ThreadPoolChannelInvoke (TPCI)
+  → the reply packet: resParcel->SetDataPosition(0) reads the magic, SetDataPosition(8*2) reads the result
+  → an array parameter is checked for its element type with CheckArrayElementKind(param, array)
 ```
 
-* 超时的单位是**微秒**（CDL 里 `const Long timeout`）。
-* 直发 vs 线程池是**量化后的决策**（`performance.md`）：24 个调用者，
-  线程池版 38k calls/s（worker 是并发上限，8 个 worker 让 24 个调用者排队），直发+连接数放宽后 55k。
-  声明了超时的调用**必须**走 worker：正在被阻塞的调用不可能「被收回」。
+* The unit of a timeout is **microseconds** (`const Long timeout` in the CDL).
+* Direct send versus the thread pool is a **decision made after measurement** (`performance.md`): 24 callers,
+  the thread-pool version at 38k calls/s (the worker is the concurrency ceiling; 8 workers make 24 callers queue), and 55k after direct send plus a widened connection count.
+  A call that declared a timeout **must** go through a worker: a call that is blocked cannot "be taken back".
 
-## 4. Stub 侧
+## 4. The Stub side
 
 ```text
 InterfaceStub::Invoke(argParcel, resParcel)
-   UnmarshalArguments → 每一项都要问 ECode；失败就返回，不要「记一条日志然后照常调用」
-  → 调用目标方法
-  → 把返回值/出参写进 resParcel：WriteInteger(RPC_MAGIC_NUMBER) + WriteLong(uuid64) + 值
+   UnmarshalArguments → every item must be asked for its ECode; on failure, return. Do not "log a line and then call through anyway"
+  → call the target method
+  → write the return value / out-parameters into resParcel: WriteInteger(RPC_MAGIC_NUMBER) + WriteLong(uuid64) + the values
 ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  每一个 Read* 的 ECode 都要接住；读不出来就是「这次调用没有参数/没有回答」。
-> Violation:  ReadInteger(magicParcel); （丢弃返回值）+ 变量不初始化 → 拿栈上的残留去比对，
->             还把它打出来：`Bad result packet: Magic Number: 0x...` 说的可能根本不是包里的数。
->             同理 stub 侧曾经「log 并且忽略」每次失败的读 → 缺参的请求照样被调，用的是未初始化的值。
-> Fix:        CStub::UnmarshalArguments 读失败就 return ec；CProxy 回包那两处（含 2085 行附近）
->             变量初始化 + 判 ECode。
-> Regression: test/bug_hunting/rpcproto。
-> Similar code: 任何 Read*/Write* 后面没问返回值的写法 —— 修完一处就全树搜裸调用，别只改一个地方。
+> Invariant:  The ECode of every Read* must be received. Failing to read it out means "this call has no parameters / has no answer".
+> Violation:  ReadInteger(magicParcel); (the return value is dropped) + the variable is not initialized → leftover stack contents are used for the comparison,
+>             and then printed: what `Bad result packet: Magic Number: 0x...` speaks of may not be a number from the packet at all.
+>             Likewise, the stub side once "logged and ignored" every failed read → a request missing parameters was still called, using uninitialized values.
+> Fix:        CStub::UnmarshalArguments returns ec when a read fails. The two reply-packet sites in CProxy (including near line 2085)
+>             initialize the variable and test the ECode.
+> Regression: test/bug_hunting/rpcproto.
+> Similar code: any spelling of Read*/Write* that does not ask the return value afterwards — after fixing one site, search the whole tree for the bare calls. Do not change only one place.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  答案是「一次写完整」的一类东西。头（RPC_MAGIC_NUMBER + uuid64）与每个出参的 Write*
->             都要被问 ECode；问到失败就把这次调用答成失败，并且一个字节都不交给调用方。
-> Violation:  写失败时原代码照样返回方法自己的返回值（NOERROR），把只剩半截的包交给调用方：而对端
->             是按偏移读结果的，短包里缺的那个值会被读成排在它后面的那个值的字节。
->             还有第二层：parcel 的 Write 把 GrowData 失败（超过 ComoConfig::MAX_SIZE_Parcel）
->             当成「没写进去、但没错」 —— 它返回 mError，而那一刻 mError 还是 NOERROR，
->             于是 caller 就算查了返回值，也会被告知「写成了」。两层都修了才有用。
-> Fix:        CStub::MarshalResults 记下第一个失败但把循环走完（出参还要交还，漏一个就是漏一辈子）；
->             头写失败时仍调 MarshalResults(noParcel) 好让参数被释放，再把 resParcel 置空返回失败；
->             CZMQParcel/CDBusParcel::WriteInplace 把失败原因写进 mError，Write 兜底绝不答 NOERROR。
-> Regression: test/bug_hunting/rpcproto 两个用例，见 testing.md §5.6。
-> Similar code: 三个 parcel 的 WriteInterface（先写一个「有没有」的 TAG 再写对象自己）与
->               servicemanager 的拼包处同一模式，已一并修；binder / android 子树本机不编。
+> Invariant:  An answer is the kind of thing that is "written complete in one go". The header (RPC_MAGIC_NUMBER + uuid64) and the Write* of every out-parameter
+>             must be asked for their ECode. When a failure is asked, answer this call as a failure, and hand the caller not a single byte.
+> Violation:  On a write failure the original code still returned the method's own return value (NOERROR), and handed the caller a packet with only half of it left. The other side
+>             reads the result by offset, so the value missing from a short packet is read as the bytes of the value that sits after it.
+>             There is a second layer: a parcel's Write treats a failed GrowData (past ComoConfig::MAX_SIZE_Parcel)
+>             as "it was not written, but it is not an error" — it returns mError, and at that moment mError is still NOERROR,
+>             so even if the caller checks the return value, it is told "it was written". Fixing both layers is what makes it useful.
+> Fix:        CStub::MarshalResults records the first failure but finishes the loop (out-parameters still have to be handed back; missing one means missing it for good);
+>             when the header write fails it still calls MarshalResults(noParcel) so that the parameters are released, then sets resParcel empty and returns failure;
+>             CZMQParcel/CDBusParcel::WriteInplace writes the cause of the failure into mError, and Write's fallback never answers NOERROR.
+> Regression: two cases in test/bug_hunting/rpcproto. See testing.md §5.6.
+> Similar code: WriteInterface of the three parcels (first write a "is there one" TAG, then write the object itself) and
+>               the packet-assembly site in servicemanager are the same pattern, and were fixed together. The binder / android subtree is not built on this machine.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  读回一个数组之后，必须按「方法声明的元素类型」核对字节里声称的 kind。
-> Violation:  字节里说是什么 kind 就按什么 kind 读 → 声明的字节数比实际宽 → 越界读。
-> Fix:        CheckArrayElementKind(param, array)（comorpc.h/.cpp），CProxy 与 CStub 读回数组后都调用；
->             MarshalUtils 里解嵌套数组的 GetElementType 循环也要在失败/空值时 break。
+> Invariant:  After an array is read back, the kind claimed in the bytes must be checked against "the element type the method declared".
+> Violation:  Reading by whatever kind the bytes say → the declared byte count is wider than the actual one → an out-of-range read.
+> Fix:        CheckArrayElementKind(param, array) (comorpc.h/.cpp). Both CProxy and CStub call it after reading an array back.
+>             The GetElementType loop that unwraps a nested array in MarshalUtils must also break on failure or on an empty value.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  空的 parcel / 空的 SetData 也要放过它先前持有的一切。
-> Violation:  Array 的 FreeData 在 size == 0 时直接返回 → 原来那块数据泄漏。
-> Fix:        提交 ba9a7e8c。
+> Invariant:  An empty parcel / an empty SetData must also let go of everything it held before.
+> Violation:  Array's FreeData returns immediately when size == 0 → the data that was there leaks.
+> Fix:        Commit 242bf7e1.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  调用方必须创建两份 parcel：argParcel 和 resParcel。
-> Violation:  resParcel 传 nullptr。
-> Reason:     InterfaceStub::Invoke 往 resParcel 里写回答并解引用它（空指针在 CStub.cpp 附近直接 SEGV）。
+> Invariant:  The caller must create two parcels: argParcel and resParcel.
+> Violation:  resParcel is passed as nullptr.
+> Reason:     InterfaceStub::Invoke writes the answer into resParcel and dereferences it (a null pointer SEGVs directly near CStub.cpp).
 > ```
 
-## 5. 通道与并把
+## 5. Channels, and who holds them
 
-| 通道 | 目录 | 线程由谁提供 |
+| Channel | Directory | Who provides the threads |
 |---|---|---|
-| D-Bus | `rpc/dbus/`（`CDBusChannel`） | dispatcher 池、TPCI；连接数上限 `ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM`（曾 10 → 20） |
-| ZeroMQ | `rpc/ZeroMQ/`（`CZMQChannel`、`CZMQUtils`、`ThreadPoolZmqActor`） | TPZA：每 worker 自己的 REP socket；客户端每线程一只 REQ socket |
-| Binder | `rpc/binder/` | 本树不构建 |
+| D-Bus | `rpc/dbus/` (`CDBusChannel`) | the dispatcher pool, TPCI; the connection-count ceiling `ComoConfig::DBUS_CLIENT_CONNECTION_MAX_NUM` (once 10 → 20) |
+| ZeroMQ | `rpc/ZeroMQ/` (`CZMQChannel`, `CZMQUtils`, `ThreadPoolZmqActor`) | TPZA: each worker's own REP socket; the client has one REQ socket per thread |
+| Binder | `rpc/binder/` | not built in this tree |
 
-**ZeroMQ 客户端**：`ZMQ_REQ` 要求严格 send→recv 交替，所以多个线程共用一只 socket 是不可能的；
-现在是 `static thread_local PerThreadRequestSockets`，不是 `mSocket` 成员（多线程共用一个 channel 对象时会互相覆盖）。
-服务端的处理线程数（`ThreadPoolZmqActor` 的 worker 数）**保持默认值 1**——改了没有收益且会让 soak 变红，见 `design-decisions.md` 的 rejected 表。
+**The ZeroMQ client**: `ZMQ_REQ` requires a strict send→recv alternation, so several threads sharing one socket is impossible.
+It is now `static thread_local PerThreadRequestSockets`, not an `mSocket` member (when many threads share one channel object, they overwrite each other).
+The server's processing-thread count (the worker count of `ThreadPoolZmqActor`) **keeps the default of 1** — changing it gains nothing and turns soak red. See the rejected table in `design-decisions.md`.
 
-## 6. 导出对象注册表与服务生命周期
+## 6. The exported-object registry and the service lifetime
 
-`rpc/registry.*`：`RegisterExportObject` / `UnregisterExportObject` / `UnregisterExportObjectById`，
-以及对系统服务的一个标记：`MarkExportObjectAsService` / `IsExportObjectService`。
+`rpc/registry.*`: `RegisterExportObject` / `UnregisterExportObject` / `UnregisterExportObjectById`,
+and one mark for a system service: `MarkExportObjectAsService` / `IsExportObjectService`.
 
 > **Invariant**
 >
 > ```text
-> Invariant:  一个调用方放开远端对象（Object_Release / ReleasePeer / IProxy::ReleaseStub）时，
->             注销的只是「它自己手上那一份」；如果这个导出对象是服务，条目必须留下。
-> Violation:  两条路径都 UnregisterExportObjectById → 连 AddRemoteService 放上去的服务也删。
->             症状：先跑一遍普通客户端、再跑并发客户端 → 后者全红；名字还在 servicemanager 里、
->             进程还活着，但服务端答 `GetComponentMetadata: Bad eventCode 0x80000007`。
-> Reason:     服务是daemon、是多个调用方共用的；它的生命由注册者负责，不属于任何一个调用方。
->             谁是服务，唯一说得准的地方是 CZMQInterfacePack::SetServerName（AddRemoteService 正是这么做的）。
-> Regression: ClientZmqConcurrentTest.AServiceIsStillThereAfterACallerHasLetGoOfIt（提交 37e577a5）
+> Invariant:  When a caller lets go of a remote object (Object_Release / ReleasePeer / IProxy::ReleaseStub),
+>             what is unregistered is only "the copy it holds itself". If this exported object is a service, the entry must stay.
+> Violation:  Both paths UnregisterExportObjectById → a service that AddRemoteService put there is deleted too.
+>             Symptom: run an ordinary client once, then run a concurrent client → the latter is entirely red. The name is still in servicemanager,
+>             the process is still alive, but the server answers `GetComponentMetadata: Bad eventCode 0x80000007`.
+> Reason:     A service is a daemon, and it is shared by many callers. Its life is the registrant's responsibility. It does not belong to any one caller.
+>             Who is a service: the only place that can say it accurately is CZMQInterfacePack::SetServerName (that is exactly what AddRemoteService does).
+> Regression: ClientZmqConcurrentTest.AServiceIsStillThereAfterACallerHasLetGoOfIt (commit 5563fa60)
 > ```
 
 ## 7. servicemanager
 
-服务端 `AddRemoteService(host, name, …)`，客户端 `GetRemoteService(name)`。它是独立进程，
-名字表与「服务还能兑现调用」是两件事（见上面那条 Invariant）。
+The server calls `AddRemoteService(host, name, …)`, and the client calls `GetRemoteService(name)`. It is a separate process.
+The name table and "the service can still honor a call" are two different things (see the Invariant above).
 
-**跨进程 bench 的坑**：客户端必须先 `ComoConfig::AddZeroMQEndpoint` 注册三个端点
-（默认 localhost 8085 / Service1 8082 / ServiceManager 8088），否则 `GetRemoteService` 拿不到东西。
+**A pit of a cross-process bench**: the client must first `ComoConfig::AddZeroMQEndpoint` and register three endpoints
+(by default localhost 8085 / Service1 8082 / ServiceManager 8088). Otherwise `GetRemoteService` obtains nothing.
 
-## 8. 进程内测试 RPC 层的办法（无需起第二个进程）
+## 8. How to test the RPC layer inside one process (no need to start a second process)
 
 ```text
-创建任一 libcore coclass 的对象
+Create an object of any libcore coclass
 → CoCreateStub(object, RPCType::Local, stub)
-→ CoCreateParcel(RPCType::Local, parcel)   // 两份：argParcel 与 resParcel
-→ parcel->SetData(bytes, size)（会拷贝）
+→ CoCreateParcel(RPCType::Local, parcel)   // two of them: argParcel and resParcel
+→ parcel->SetData(bytes, size) (it copies)
 → stub->Invoke(argParcel, resParcel)
 ```
 
-* 手工构造包时**必须在参数之前写 24 字节调用头**（magic / interfaceIndex / methodIndex+4 / uuid64），
-  否则第一个参数读失败、显示成 null。
-* 想遍历可以尝试的方法：`IMetaComponent::GetAllCoclasses` → `IMetaCoclass::GetAllInterfaces` /
-  `IMetaInterface::GetMethod`，用 `IMetaParameter::GetIOAttribute()` / `GetTypeKind()` 筛出有 IN 参数的方法。
-  已知的事実：libcore 里只有 `SetChoices([in] Array<Double> limits, [in] Array<String> formats)` 的首参是 IN 且元素宽于 1 字节的数组；
-  没有任何 IN `Array<Long>`；IN `Array<Char>` / `Array<Byte>` 很多。
+* When a packet is built by hand, **a 24-byte call header must be written before the parameters** (magic / interfaceIndex / methodIndex+4 / uuid64).
+  Otherwise the first parameter fails to read, and it shows up as null.
+* To walk the methods that can be tried: `IMetaComponent::GetAllCoclasses` → `IMetaCoclass::GetAllInterfaces` /
+  `IMetaInterface::GetMethod`, and use `IMetaParameter::GetIOAttribute()` / `GetTypeKind()` to filter out methods that have an IN parameter.
+  A known fact: in libcore, only the first parameter of `SetChoices([in] Array<Double> limits, [in] Array<String> formats)` is an IN array whose elements are wider than 1 byte.
+  There is no IN `Array<Long>`. There are many IN `Array<Char>` / `Array<Byte>`.
 
-## 9. 两条编译层面的硬约束
+## 9. Two hard constraints at the compilation level
 
-1. `InterfaceProxy::ProxyEntry()` 用 `GET_REG()` 抓调用方的参数寄存器，
-   因此必须 `__attribute__((no_sanitize_address, no_sanitize("thread")))`：
-   TSan 下的 `__tsan_func_entry()` 在第一个语句之前被调用并重写 rsi/rdx/rcx/r8/r9 →
-   第一次 RPC 调用在解回答包时 `DEADLYSIGNAL`（DBus 与 ZeroMQ 两个通道都是）。
-2. 把运行时 `.cpp` 编进测试二进制时，`Mutex` 不是 `COM_PUBLIC`（release 树 -fvisibility=hidden）→
-   链接不到 `Mutex::Lock`。这类二进制里只能用导出的东西或纯 pthread（TPCI 的 `sInstanceLock` 就是这么改成 `pthread_mutex_t` 的）。
+1. `InterfaceProxy::ProxyEntry()` uses `GET_REG()` to grab the caller's parameter registers,
+   so it must be `__attribute__((no_sanitize_address, no_sanitize("thread")))`:
+   under TSan, `__tsan_func_entry()` is called before the first statement and rewrites rsi/rdx/rcx/r8/r9 →
+   the first RPC call gets `DEADLYSIGNAL` while unpacking the reply packet (both the DBus channel and the ZeroMQ channel).
+2. When a runtime `.cpp` is compiled into a test binary, `Mutex` is not `COM_PUBLIC` (the release tree has -fvisibility=hidden) →
+   `Mutex::Lock` cannot be linked. Inside that kind of binary you may use only exported things, or plain pthread (TPCI's `sInstanceLock` was changed to `pthread_mutex_t` for exactly this reason).
 
-## 10. 已知遗留（详见 `known-issues.md`）
+## 10. Known leftovers (details in `known-issues.md`)
 
-* `CZMQUtils::get_monitor_event`（CZMQUtils.cpp 附近）读 zeromq monitor 首帧时不问 `zmq_msg_size`
-  就 `*(uint16_t*)` / `*(uint32_t*)` 读 6 个字节。
-* ZMQ 退出期 teardown UAF：还有一类地址没认出来。
-* ZeroMQ 退出现 noise：`Context was terminated` 这类 teardown ERROR 是既存的。
-* parcel 不做字节序转换（§2.1）：线上一律本机字节序，异种机器互通要靠尚未存在的转换器。
-  由它派生的两处：`mac.cpp` 用 `*(Short*)&uuid64` 覆写低 16 位（只在小端成立），
-  `int64.h` 的 `Int64` 是 `pack(1)` 的字节视图（按位权命名的成员字节序无关，按下标命名的不是）。
+* `CZMQUtils::get_monitor_event` (near CZMQUtils.cpp), when reading the first frame of a zeromq monitor, does not ask `zmq_msg_size`
+  and reads 6 bytes with `*(uint16_t*)` / `*(uint32_t*)`.
+* The ZMQ exit-time teardown UAF: there is still one class of address that has not been recognized.
+* ZeroMQ exit-time noise: a teardown ERROR such as `Context was terminated` is pre-existing.
+* A parcel does no byte-order conversion (§2.1): on the wire it is host byte order throughout. Interoperation between machines of different kinds depends on a converter that does not exist yet.
+  Two places derived from it: `mac.cpp` overwrites the low 16 bits with `*(Short*)&uuid64` (it holds only on little-endian),
+  and the `Int64` in `int64.h` is a `pack(1)` byte view (members named by bit weight are independent of byte order; members named by subscript are not).
 
-## 11. 监视开关：coclass 的 `monitor` 常量（2026-10-05）
+## 11. The monitoring switch: a coclass's `monitor` constant (2026-10-05)
 
 ```text
 coclass CServiceMonitor
 {
-    const Long monitor = 1;          // 就是这个：这个 coclass 的每一次调用都要被记下来
+    const Long monitor = 1;          // this is the one: every call of this coclass has to be recorded
     interface IServiceMonitor;
 }
 ```
@@ -293,145 +293,146 @@ coclass CServiceMonitor
 > **Invariant**
 >
 > ```text
-> Invariant:  一个 coclass 说自己要被看着，就是从它的**第一次调用**开始被看着，
->             而不是从某个进程碰巧发了「开始监视」这条命令开始。
-> Violation:  CStub/CProxy::CreateObject 读到这个常量后只置了 mMonitorInvokeMethod = true
->             就完事；可记录要写进去的那几条队列是 StartRuntimeMonitor() 建的，没建之前
->             每一次调用都被「写进没有的东西里」而静默丢掉 —— coclass 说得再明白也没用。
->             这就是「常量开关」和「命令开关」的分界：命令会自己把队列建好，常量不会。
-> Fix:        在读到常量的那两处（CStub.cpp / CProxy.cpp 的 CreateObject）调
->             RuntimeMonitor::StartMonitorOnce()；它每个进程只起一次，队列是进程共享的，
->             所以「每个对象调一次」不会重复建。
-> Regression: test/runtime/rpc/clientMonitorZMQ —— 一条命令都不发，直接调用，然后查
->             本进程的队列与**服务端进程的**队列（服务端那一份要留 200 ms 冷静期，否则
->             看到的是还没写进去的那一刻，用例假绿）。同一个构件的第二个 coclass 不声明
->             这个常量，那两例断言「一条记录都没有」，这样才算把这个开关单独钉住。
+> Invariant:  A coclass that says it wants to be watched is watched starting from its **first call**,
+>             and not starting from the moment some process happens to send the "start monitoring" command.
+> Violation:  After CStub/CProxy::CreateObject reads this constant it only sets mMonitorInvokeMethod = true
+>             and stops there. The queues that a record has to be written into are built by StartRuntimeMonitor(). Before they are built,
+>             every call is silently dropped because it is "written into something that is not there" — however clearly the coclass says it, it does no good.
+>             This is the dividing line between "the constant switch" and "the command switch": a command builds the queues itself. A constant does not.
+> Fix:        At the two places that read the constant (CreateObject in CStub.cpp / CProxy.cpp), call
+>             RuntimeMonitor::StartMonitorOnce(). It starts only once per process. The queues are shared by the process,
+>             so "every object calls it once" does not build them again.
+> Regression: test/runtime/rpc/clientMonitorZMQ — send not a single command, call directly, then look at
+>             this process's queue and **the server process's** queue (the server-side copy needs a 200 ms cooldown, otherwise
+>             what is seen is the moment before it has been written in, and the case is falsely green). The second coclass of the same component does not declare
+>             this constant, and those two cases assert "there is not a single record", which is what pins this switch down on its own.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  问一个构件要类厂，它交不出来的时候，要答失败，不能答 NOERROR 再给一个空对象。
-> Violation:  生成的 soGetClassObject() 在没有这个 coclass 时答 NOERROR 且对象为空
->             （RPCTestUnitPub.cpp 末尾：「办成了」和「没什么可交」是同一个回答），
->             CoAcquireClassFactory 紧接着 object->AttachMetadata() → SEGV at 0x0。
->             最常撞上它的情况是「问的那个 CID 不是这个构件算出来的那个」，见 testing.md §5.11。
-> Fix:        空对象就答 E_CLASS_NOT_FOUND_EXCEPTION 并记一行日志（把 coclass 的号打出来 ——
->             「这个构件没有它」和「这个构件读不出来」是两回事）。
+> Invariant:  When a component is asked for a class factory and it cannot hand one over, it must answer failure. It must not answer NOERROR and then give an empty object.
+> Violation:  The generated soGetClassObject() answers NOERROR when this coclass is absent, and the object is empty
+>             (at the end of RPCTestUnitPub.cpp: "it got done" and "there is nothing to hand over" are the same answer),
+>             and CoAcquireClassFactory immediately does object->AttachMetadata() → SEGV at 0x0.
+>             The situation that hits it most often is "the CID being asked is not the one this component computed". See testing.md §5.11.
+> Fix:        An empty object answers E_CLASS_NOT_FOUND_EXCEPTION and logs one line (print the coclass's number —
+>             "this component does not have it" and "this component cannot be read" are two different things).
 > ```
 
-`.cdl` 里**不写** `uuid(...)`，交给 cdlc 用 `CityHash128` 算（确定性，三处生成物一致）。
-一旦两侧不一致就是上面第二条那个崩，而崩之前唯一的提示是那条日志。
-清生成物与重编的做法见 `testing.md` §5.11。
+A `.cdl` **does not write** `uuid(...)`. That is left to cdlc, which computes it with `CityHash128` (deterministic; the three generated products agree).
+The moment the two sides disagree, it is the crash of the second item above, and the only hint before the crash is that log line.
+How to clean the generated products and rebuild is in `testing.md` §5.11.
 
-## 12. 监视命令走 D-Bus（`RuntimeMonitorDBusMessageProcessor`，2026-10-05）
+## 12. Monitoring commands go over D-Bus (`RuntimeMonitorDBusMessageProcessor`, 2026-10-05)
 
-监视命令有两条路：ZeroMQ 那条（一个 peer 点名问过来，`RuntimeMonitorMsgProcessor`）和
-D-Bus 这条（`DbusUtils::ListenForMsg` 收到信号 → `RuntimeMonitorDBusMessageProcessor`）。
-两条路问的是同一套命令，回答也是同一套回答 —— 命令的字节怎么变成回答在
-`RuntimeMonitor.cpp` 里只有一份（`AnswerRtmCommand`，两条路都调它）。
+A monitoring command has two paths: the ZeroMQ one (one peer asks by name, `RuntimeMonitorMsgProcessor`) and
+this D-Bus one (`DbusUtils::ListenForMsg` receives a signal → `RuntimeMonitorDBusMessageProcessor`).
+The two paths ask the same set of commands, and the answers are the same set of answers — how a command's bytes become an answer
+exists in only one copy inside `RuntimeMonitor.cpp` (`AnswerRtmCommand`, and both paths call it).
 
 ```text
-问（任何进程都能问，不是点对点）：
+The question (any process can ask; it is not point to point):
     signal  path=/como/monitor/CRuntime  interface=como.monitor.IRuntime
             member=COMO_Monitor_Command
-            ay     ← 一条命令的字节（RTM_Command 头 + 可选文本）
+            ay     ← the bytes of one command (an RTM_Command header + optional text)
 
-答（同一个进程回答，谁问谁自己收）：
+The answer (the same process answers; whoever asked receives it itself):
     signal  member=COMO_Monitor_Answer
-            ay     ← 命令的回答；不回答就是没办成
+            ay     ← the command's answer; not answering means it did not get done
 ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  问的和答的是**两个**信号名。
-> Violation:  同名的话，回答自己也是一条命令 —— 同一个进程听到自己的回答又去问一遍，
->             并且收下的人分不清哪条是自己问出去的。名字写在 DbusUtils 的
->             MONITOR_COMMAND_SIGNAL / MONITOR_ANSWER_SIGNAL 里，两边都取它。
+> Invariant:  What is asked and what is answered are **two** signal names.
+> Violation:  If they share a name, the answer itself is also a command — the same process hears its own answer and asks once more,
+>             and the one who receives them cannot tell which one is the question it sent out. The names are written in DbusUtils as
+>             MONITOR_COMMAND_SIGNAL / MONITOR_ANSWER_SIGNAL, and both sides take them from there.
 > ```
 
 > **Invariant**
 >
 > ```text
-> Invariant:  一条命令没办成就是**不回答**，不是回答一个空的。
-> Violation:  回答者把 ECode 丢掉、照样发一个 ay 出去 —— 问的人看到「有回答」就当办成了，
->             而实际上什么都没做。（同一条也管 `AnswerRtmCommand` 的 default 分支：
->             CMD_Server_Activate_InvokeMethod 这类是问**通道**的，不是问这几条队列的，
->             在这里答「办成了」就是在撒谎。）
-> Regression: test/runtime/rpc/clientMonitorDBus 把 default 分支临时改成 NOERROR，
->             那一例立刻红。
+> Invariant:  A command that did not get done is **not answering**, not answering with an empty one.
+> Violation:  The answerer drops the ECode and sends an ay out anyway — the one who asked sees "there is an answer" and treats it as done,
+>             while in fact nothing was done. (The same item also governs the default branch of `AnswerRtmCommand`:
+>             something such as CMD_Server_Activate_InvokeMethod asks the **channel**, not these queues,
+>             and answering "it got done" here is lying.)
+> Regression: test/runtime/rpc/clientMonitorDBus temporarily changes the default branch to NOERROR,
+>             and that one case goes red immediately.
 > ```
 
-三处容易漏的地方（都是真的漏过）：
+Three places that are easy to miss (all of them have actually been missed):
 
-1. **match rule**：一条连接没有 `dbus_bus_add_match` 就什么都收不到，`ListenForMsg` 会
-   安静地等到超时。规则在 `AddMatchRule()` 里加一次（同一个名字只加一次）。
-2. **drain**：`dbus_connection_pop_message` 必须弹到空为止并把不是自己的那些 unref 掉 ——
-   留在那里就是每来一条无关消息丢一条，而且等待会在第一条无关消息处提前结束。
-3. **不是命令的东西**：短于 `sizeof(RTM_Command)` 的、以及参数不是字节数组的（总线上
-   这种信号有的是）一律 `E_ILLEGAL_ARGUMENT_EXCEPTION`，不往下读一个字节。
+1. **The match rule**: a connection that has no `dbus_bus_add_match` receives nothing, and `ListenForMsg` waits
+   quietly until it times out. The rule is added once inside `AddMatchRule()` (the same name is added only once).
+2. **Drain**: `dbus_connection_pop_message` must pop until empty, and unref the ones that are not its own —
+   leaving them there means one unrelated message dropped for every one that arrives, and the wait ends early at the first unrelated message.
+3. **Something that is not a command**: anything shorter than `sizeof(RTM_Command)`, and anything whose parameter is not a byte array (the bus
+   has plenty of signals of that kind), is uniformly `E_ILLEGAL_ARGUMENT_EXCEPTION`. Do not read one more byte downward.
 
 > **Invariant**
 >
 > ```text
-> Invariant:  `RuntimeMonitor.cpp` 里 `#ifdef COMO_WITH_RPC` 罩住的代码是真的被编译的。
-> Violation:  `como/runtime/CMakeLists.txt` 的 add_definitions(-DCOMO_WITH_RPC) 写在
->             add_subdirectory(monitor) **之后**，而 add_definitions() 只管本目录和它之后
->             加进来的目录 —— monitor 目录一个字都没拿到。于是监视器往总线上写记录的那三处
->             SendSignalWithArray 从来没被编进过 comort.so。
-> Fix:        在 monitor/CMakeLists.txt 里、和它那两行 set(MonitorWithDbus_*) 同一个
->             if 分支里 add_definitions(-DCOMO_WITH_RPC)。
-> 判据:       nm -D comort.so | grep RuntimeMonitorDBusMessageProcessor 有输出；
->             以及 out/target/<树>/como/runtime/monitor/CMakeFiles/RuntimeMonitor.dir/flags.make
->             的 CXX_DEFINES 里要有 -DCOMO_WITH_RPC。
+> Invariant:  The code covered by `#ifdef COMO_WITH_RPC` inside `RuntimeMonitor.cpp` is actually compiled.
+> Violation:  add_definitions(-DCOMO_WITH_RPC) in `como/runtime/CMakeLists.txt` is written
+>             **after** add_subdirectory(monitor), and add_definitions() covers only this directory and the directories
+>             added after it — the monitor directory receives not a single character of it. So the three places where the monitor writes a record onto the bus,
+>             SendSignalWithArray, have never been compiled into comort.so.
+> Fix:        Inside monitor/CMakeLists.txt, in the same
+>             if branch as its two set(MonitorWithDbus_*) lines, add_definitions(-DCOMO_WITH_RPC).
+> Criterion:  nm -D comort.so | grep RuntimeMonitorDBusMessageProcessor produces output;
+>             and the CXX_DEFINES in out/target/<tree>/como/runtime/monitor/CMakeFiles/RuntimeMonitor.dir/flags.make
+>             must contain -DCOMO_WITH_RPC.
 > ```
 
-**测试技法**（`test/runtime/rpc/clientMonitorDBus`，一个进程把两边都演了）：
+**The test technique** (`test/runtime/rpc/clientMonitorDBus`; one process plays both sides):
 
-* 收和问必须是**两条**连接，都用 `dbus_bus_get_private()`：`dbus_bus_get()` 把同一条连接
-  交给所有问的人，而一条连接收不到自己发出去的信号（问的人因此永远等不到回答）。
-* 问出去之后要**重试**：监听那一侧的 match rule 可能还没加上，那一发就是丢的。
-  （`Ask()` 里发一次最多等 300 ms，重试 40 次。）
-* 断言「没有回答」之前，先问一个**肯定有回答**的命令（`CMD_Server_CpuMemoryStatus`）——
-  否则「什么都没来」可能只是没人听。
-* 不需要 servicemanager、不需要 peer 进程：对象在本地造（`CoGetComponentMetadata` +
-  `GetCoclass` + `CreateObject`），命令走总线，回答也走总线。
-* aubsan 树下别断言 `totalAllocdSpace > 0`：那里 `mallinfo2()` 全是 0（问到的分配器不是
-  那个在分配的），而一个在等总线的进程 cpu 占用率本来就是 0。断言形状（正好一个
-  `RTM_CpuMemoryStatus` 那么多字节）就够了。
-## 13. `tools/comonitor`：一直读监视数据的工具（2026-10-05）
+* Receiving and asking must be **two** connections, both using `dbus_bus_get_private()`: `dbus_bus_get()` hands the same connection
+  to everyone who asks, and one connection cannot receive a signal it sent itself (the one who asks therefore waits forever for an answer).
+* After asking, **retry**: the match rule on the listening side may not have been added yet, and that one send is dropped.
+  (Inside `Ask()`, one send waits at most 300 ms, and it retries 40 times.)
+* Before asserting "there is no answer", first ask a command that **certainly has an answer** (`CMD_Server_CpuMemoryStatus`) —
+  otherwise "nothing came" may only mean nobody is listening.
+* No servicemanager is needed, and no peer process is needed: the object is built locally (`CoGetComponentMetadata` +
+  `GetCoclass` + `CreateObject`), the command goes over the bus, and the answer goes over the bus too.
+* On the aubsan tree, do not assert `totalAllocdSpace > 0`: there `mallinfo2()` is all zeros (the allocator that was asked is not
+  the one that is allocating), and the cpu usage of a process that is waiting on the bus is 0 in the first place. Asserting the shape (exactly as many
+  bytes as one `RTM_CpuMemoryStatus`) is enough.
 
-两条路的命令是同一套，回答也是同一套，但**被问的是谁**不一样，这是用它时最容易弄错的
-地方：
+## 13. `tools/comonitor`: a tool that keeps reading monitoring data (2026-10-05)
 
-* `-t zmq` 是**点对点**：按 `--service` 起的那个名字去 servicemanager 拿服务的 proxy，
-  通过 `IProxy::MonitorRuntime` 问，只有那一个 peer 回答。问的是"这个服务在服务的调用"
-  （`invoke-server` / `dump-server`）。需要 servicemanager 在跑，名字要先用
-  `AddZeroMQEndpoint` 起好（工具默认起 `localhost` / `Service1` / `ServiceManager` 三个，
-  另外的用 `-e <name>=tcp://<host>:<port>`）。
-* `-t dbus` 是**广播**：命令是一条 `COMO_Monitor_Command` 信号，总线上每个在听的 COMO
-  进程都回答 `COMO_Monitor_Answer`，每条回答带发送者（输出里的 `from :1.234`）。所以
-  `--serve`（做回答那一半）加上一个问的进程就是最小的两端对跑 —— `test/runtime/rpc/
-  clientMonitorDBus` 是把两边演在一个进程里，这个工具是把它们拆成两个进程。
+The commands of the two paths are the same set, and the answers are the same set, but **who is being asked** is different. This is the place most easily gotten wrong
+when using it:
+
+* `-t zmq` is **point to point**: it takes the service's proxy from servicemanager by the name started with `--service`,
+  asks through `IProxy::MonitorRuntime`, and only that one peer answers. What is asked is "the calls this service is serving"
+  (`invoke-server` / `dump-server`). servicemanager needs to be running, and the name has to be set up first with
+  `AddZeroMQEndpoint` (the tool sets up `localhost` / `Service1` / `ServiceManager` by default,
+  and others use `-e <name>=tcp://<host>:<port>`).
+* `-t dbus` is a **broadcast**: the command is one `COMO_Monitor_Command` signal. Every COMO process on the bus that is listening
+  answers `COMO_Monitor_Answer`, and every answer carries the sender (`from :1.234` in the output). So
+  `--serve` (the half that does the answering) plus one asking process is the smallest two-end run against each other — `test/runtime/rpc/
+  clientMonitorDBus` plays both sides inside one process, and this tool splits them into two processes.
 
 > **Invariant**
 >
 > ```text
-> Invariant:  `activate` / `deactivate` 只能走 ZeroMQ 问，不能走总线问。
-> Violation:  它们是问**通道**的（让对端把经过这条通道的调用写下来），不是问那几条队列的；
->             `AnswerRtmCommand` 对它们答 E_NOT_IMPLEMENTED，而总线这一半是"没办成就不
->             回答"（见 §12 的 Invariant），所以走 dbus 问它们永远只是"没人回答"。
+> Invariant:  `activate` / `deactivate` can be asked only over ZeroMQ. They cannot be asked over the bus.
+> Violation:  They ask the **channel** (tell the other side to write down the calls that pass through this channel). They do not ask those queues.
+>             `AnswerRtmCommand` answers E_NOT_IMPLEMENTED for them, and this bus half is "if it did not get done, do not
+>             answer" (see the Invariant in §12), so asking them over dbus is forever only "nobody answers".
 > ```
 
-工具读回答时两处必须照 `#pragma pack(4)` 来：`RTM_CpuMemoryStatus` 与 `RTM_InvokeMethod`
-里的 `Long` 站在第 4 字节上，所以每个字段都是**拷出来再读**；`RTM_InvokeMethod` 的
-`coclassID.mCid` 是**偏移**不是指针，要先 `RuntimeMonitor::DeserializeRtmInvokeMethod`
-换回指针（工具先拷一份再交给它，翻的是自己那份拷贝）。
+When the tool reads an answer, two places must follow `#pragma pack(4)`: the `Long` inside `RTM_CpuMemoryStatus` and `RTM_InvokeMethod`
+stands on byte 4, so every field is **copied out and then read**. The `coclassID.mCid` of `RTM_InvokeMethod`
+is an **offset**, not a pointer. `RuntimeMonitor::DeserializeRtmInvokeMethod` has to turn it back into a pointer first
+(the tool copies one first and then hands that copy over; what gets rewritten is its own copy).
 
-`invoke-*` 一次只给一条记录，而**读走就没了** —— 同一个队列有两个读者时，各自只看到自己
-那份（所以 `testMonitorZMQCli` 那样"自己调完自己读"的进程会先把队列抽干）。队列空的时候
-`dump-*` 答 `[]`，`invoke-*` 答 `E_OUT_OF_MEMORY_ERROR`（现在代码里"一条记录都没做出来"
-就是这个说法），两样都不是"没人回答"，工具会把这三种情形分开打成不同的行。
+`invoke-*` gives only one record at a time, and **once it is read away it is gone** — when the same queue has two readers, each sees only its own
+share (so a process such as `testMonitorZMQCli` that "calls and then reads itself" drains the queue first). When the queue is empty,
+`dump-*` answers `[]`, and `invoke-*` answers `E_OUT_OF_MEMORY_ERROR` (in the current code, "not a single record was produced"
+is said this way). Neither of the two is "nobody answered". The tool prints these three situations as separate, different lines.
 
-详细用法见 `tools/comonitor/README.md`。
+See `tools/comonitor/README.md` for the detailed usage.

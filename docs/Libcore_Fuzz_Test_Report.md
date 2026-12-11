@@ -1,86 +1,84 @@
-# COMO Libcore 模糊测试报告（第二阶段 · 优先级 4）
+# COMO Libcore Fuzz Test Report (phase 2 · priority 4)
 
-State: **Current**（第一批：五个既有随机入口的种子放大 + 两个新入口；发现 0 条新缺陷）
+State: **Current** (first batch: seed amplification of five existing random entries plus two new entries; 0 new defects found)
 
-- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
-- 方法：**不引入 libFuzzer**。先用仓库里已经写好的「固定种子 + 打印种子 + 环境变量复现」的
-  随机入口做种子放大，再给没有随机入口的模块补入口（判据是**不变量**，不是具体答案）
-- 复现：每个入口都支持环境变量给种子，种子在运行时会打印出来
+- Subject: HEAD `d4fb020a` plus this round's fixes (working tree, not committed)
+- Method: **libFuzzer is not introduced**. First amplify seeds through the random entries the repository already has ("fixed seed + print the seed + reproduce from an environment variable"), then add entries for modules that have none (the criterion is an **invariant**, not a concrete answer)
+- Reproduction: every entry accepts a seed from an environment variable, and the seed is printed at run time
 
 ---
 
-## 1. 已有的随机入口（放大结果）
+## 1. Existing random entries (amplification results)
 
-| 入口 | 环境变量 | 覆盖 | 种子数 | 结果 |
+| Entry | Environment variable | Coverage | Seed count | Result |
 |---|---|---|---:|---|
-| `testDataView` | `DATAVIEW_SEED` | 16/32/64 位读写、两种字节序、Float16、非对齐偏移、Resize | 3000 | 0 失败 |
-| `testBugHuntParse` | `REGEX_SEED` | 正则的编译→匹配→替换→切分 | 500 | 0 失败 |
-| 同上 | `DATE_PATTERN_SEED` | 日期格式模式的小语言 | 500 | 0 失败 |
-| 同上 | `DECIMAL_PATTERN_SEED` | 小数格式模式的小语言 | 500 | 0 失败 |
-| 同上 | `CHOICE_PATTERN_SEED` | ChoiceFormat 模式 | 500 | 0 失败 |
-| 同上 | `URI_SEED` | URI 解析与重写 | 500 | 0 失败 |
-| `testBugHuntReflect` | `METAFUZZ_SEED` | 元数据字节的随机改动（类型/基接口/coclass 接口/方法） | 200 | 0 失败 |
+| `testDataView` | `DATAVIEW_SEED` | 16/32/64-bit reads and writes, both byte orders, Float16, unaligned offsets, Resize | 3000 | 0 failures |
+| `testBugHuntParse` | `REGEX_SEED` | Regex compile → match → replace → split | 500 | 0 failures |
+| same | `DATE_PATTERN_SEED` | The small language of date-format patterns | 500 | 0 failures |
+| same | `DECIMAL_PATTERN_SEED` | The small language of decimal-format patterns | 500 | 0 failures |
+| same | `CHOICE_PATTERN_SEED` | ChoiceFormat patterns | 500 | 0 failures |
+| same | `URI_SEED` | URI parse and rewrite | 500 | 0 failures |
+| `testBugHuntReflect` | `METAFUZZ_SEED` | Random edits of metadata bytes (type / base interface / coclass interface / method) | 200 | 0 failures |
 
-合计约 **3400 次运行、0 次崩溃 / 挂起 / 断言失败**。
+About **3400 runs in total, 0 crashes / hangs / assertion failures**.
 
-> 这 3400 次不是「跑一遍」：每次运行内部是几百到几千轮（例如 dataview 每次约 2 万次
-> 读写、metafuzz 每次约 290 万个「问」）。所以上面这张表说明的是**这些入口当前的
-> 输入空间已经被扫得比较干净**，再加种子收益递减 —— 下一批要加新入口。
+> These 3400 runs are not "run once": each run contains hundreds to thousands of rounds internally (for example dataview does about 20,000
+> reads and writes per run, and metafuzz asks about 2.9 million "questions" per run). So the table above says that **the input space of these entries has already been swept fairly clean**, and adding more seeds has diminishing returns — the next batch should add new entries.
 
-## 2. 新入口：Charset 的编解码（本轮新增）
+## 2. New entries: Charset encode and decode (added this round)
 
-`test/libcore/como/io/charset/coder` 此前有 46 个用例、**没有随机入口**。本轮加两个：
+`test/libcore/como/io/charset/coder` previously had 46 cases and **no random entry**. This round adds two:
 
-### 2.1 随机字节 → 解码器（`CharsetCoderFuzz.RandomBytesGivenToADecoderAreEitherReadOrRefused`）
+### 2.1 Random bytes → decoder (`CharsetCoderFuzz.RandomBytesGivenToADecoderAreEitherReadOrRefused`)
 
-- 七个字符集：UTF-8、UTF-16、UTF-16LE、UTF-16BE、GB18030、ISO-8859-1、US-ASCII；
-- 每次给 0–64 个随机字节，走 `ICharsetDecoder::Decode(ByteBuffer, out)`；
-- 判据（不变量）：**要么交出文本，要么拒答；拒答时若也交回了文本，那段文本仍要守下面这条**；
-  文本的字符数不得超过字节能承载的上限（`chars * bytesPerChar <= length + bytesPerChar`）——
-  解码器不会凭空造字符，替换字符也至少要占掉一个它替换的字节。
+- Seven charsets: UTF-8, UTF-16, UTF-16LE, UTF-16BE, GB18030, ISO-8859-1, US-ASCII;
+- Each time, 0–64 random bytes are given to `ICharsetDecoder::Decode(ByteBuffer, out)`;
+- Criterion (invariant): **either text is produced, or the call refuses; if a refusal also hands text back, that text must still obey the next rule**;
+  the number of characters in the text must not exceed what the bytes can carry (`chars * bytesPerChar <= length + bytesPerChar`) —
+  the decoder does not invent characters out of nothing, and a replacement character must occupy at least one of the bytes it replaces.
 
-### 2.2 随机文本 → 编码器（`CharsetCoderFuzz.RandomTextGivenToAnEncoderIsEitherWrittenOrRefused`）
+### 2.2 Random text → encoder (`CharsetCoderFuzz.RandomTextGivenToAnEncoderIsEitherWrittenOrRefused`)
 
-- 同一组字符集；0–32 个随机码点（跳过代理区，保证是合法字符）；
-- 走 `ICharsetEncoder::Encode(CharBuffer, out)`，再把它写出的字节用同一个字符集的解码器读回；
-- 判据：**要么写出字节，要么拒答；写出的字节数不超过 `6 * 字符数 + 8`**；
-  读回的过程不许崩。
+- The same set of charsets; 0–32 random code points (the surrogate range is skipped, so they are legal characters);
+- Goes through `ICharsetEncoder::Encode(CharBuffer, out)`, then the bytes it wrote are read back with a decoder of the same charset;
+- Criterion: **either bytes are written, or the call refuses; the number of bytes written does not exceed `6 * character count + 8`**;
+  the read-back must not crash.
 
-### 2.3 扫描结果
+### 2.3 Sweep results
 
-| 种子范围 | 结果 | 耗时 |
+| Seed range | Result | Time |
 |---|---|---|
-| 1–300 | 0 失败 | 14 s |
-| 301–3000 | 0 失败 | 119 s |
+| 1–300 | 0 failures | 14 s |
+| 301–3000 | 0 failures | 119 s |
 
-3000 个种子 × 每个种子 7 个字符集 × (200 次解码 + 200 次编码) ≈ **840 万次编解码**，零崩溃、
-零挂起、零不变量违反。
+3000 seeds × 7 charsets per seed × (200 decodes + 200 encodes) ≈ **8.4 million encode/decode operations**, zero crashes,
+zero hangs, zero invariant violations.
 
-### 2.4 一条放宽了的判据（如实记录）
+### 2.4 One criterion that was relaxed (recorded as it is)
 
-第一版的判据里有「拒答时不得交回文本」，实测**当场红**：`Decode(bb, out)` 是先按
-`averageCharsPerByte` 建好输出缓冲、再逐步解码，遇到坏字节时把「读到那儿为止」的文本留在
-出参里、用 ECode 报拒答。java 的 `decode(ByteBuffer)` 是抛异常、调用方拿不到部分结果，
-两者形状不同但**C++ 这一侧没有丢信息**（调用方仍然只看 ECode）。所以判据改成
-「拒答时若有文本，文本仍守上限」，并把这条差异写在这里，而不是把它当缺陷。
+The first version of the criterion said "a refusal must not hand text back". Measured, **it went red immediately**: `Decode(bb, out)` first builds the output buffer from
+`averageCharsPerByte`, then decodes step by step. On a bad byte it leaves the text "read up to there" in the
+out-parameter and reports the refusal with an ECode. Java's `decode(ByteBuffer)` throws, and the caller cannot obtain a partial result.
+The two shapes differ, but **the C++ side does not drop information** (the caller still looks only at the ECode). So the criterion was changed to
+"if a refusal has text, the text still obeys the upper bound", and the difference is written here rather than treated as a defect.
 
-## 3. 没有做的（以及为什么）
+## 3. What was not done (and why)
 
-1. **覆盖率引导的 fuzz（libFuzzer/AFL）**：本机没有把 libcore 编成 libFuzzer 目标的构建规则，
-   而 libcore 的入口几乎都要「构件已加载、对象已造好」的前置条件，直接套 libFuzzer 需要一层
-   harness；本轮先用「手写不变量 + 种子放大」拿到同样的东西，成本低得多。
-   要做的话第一步是给 `CharsetDecoder`/`Parcel`/`Formatter` 各写一个 `LLVMFuzzerTestOneInput`，
-   用 `COMO_WITH_FUZZ` 开关单独编一个二进制。
-2. **失败自动最小化**：现在失败会把种子打出来，人能复现，但没有「自动删一半输入」的缩减器。
-   下一批在 `seedsweep.sh` 上加：失败时对字节数组做贪心截断，直到仍失败的最短输入。
-3. **在 aubsan 树跑失败的种子**：本轮没有失败种子，所以这一步没有触发过。
+1. **Coverage-guided fuzz (libFuzzer/AFL)**: this machine has no build rule that compiles libcore into a libFuzzer target,
+   and almost every libcore entry requires the precondition "the component is loaded and the object is constructed". Putting libFuzzer on it directly needs a
+   harness. This round first obtained the same thing with "hand-written invariants + seed amplification", at much lower cost.
+   If it is done, the first step is to write an `LLVMFuzzerTestOneInput` each for `CharsetDecoder`/`Parcel`/`Formatter`,
+   and build a separate binary behind a `COMO_WITH_FUZZ` switch.
+2. **Automatic failure minimization**: a failure now prints the seed, and a person can reproduce it, but there is no reducer that "automatically deletes half the input".
+   The next batch adds this on `seedsweep.sh`: on failure, greedily truncate the byte array until the shortest input that still fails.
+3. **Running failing seeds on the aubsan tree**: this round had no failing seeds, so this step never triggered.
 
-## 4. 结论
+## 4. Conclusions
 
-- 五个既有入口在 3400 次种子放大下稳定：这些模块的「随机输入」这一面暂时没有新缺陷；
-- 新增的 Charset 入口跑通 840 万次编解码，**没有发现缺陷**，但把「解码器不得凭空造字符」
-  这条不变量钉进了套件（以后改解码器会被它抓住）；
-- 本轮真正找到的两条缺陷（B315 直连缓冲、B316 `replace(null)`）来自
-  `testBugHuntLibcoreArgs`（反射驱动的全库随机调用），不是来自这几个入口 ——
-  说明**「按元数据随机调方法」这一路比「按模块手写随机输入」更有效**，
-  这与第二阶段 §8.10 的原型方向一致。
+- The five existing entries are stable under 3400 seed-amplification runs: the "random input" side of these modules has no new defect for now;
+- The new Charset entries ran 8.4 million encode/decode operations and **found no defect**, but the invariant "a decoder must not invent characters"
+  is now pinned in the suite (a later decoder change will be caught by it);
+- The two defects actually found this round (B315 direct buffer, B316 `replace(null)`) came from
+  `testBugHuntLibcoreArgs` (reflection-driven random calls across the library), not from these entries —
+  which shows that **"calling methods at random from the metadata" is more effective than "hand-written random input per module"**,
+  consistent with the prototype direction in phase 2 §8.10.

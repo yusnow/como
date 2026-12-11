@@ -1,4 +1,4 @@
-|文件名                                  |描述|
+|File name                               |Description|
 |:-----                                  |:----|
-|flash.md                                |flash插件移植文档|
-|kernel.md                               |核心功能移植文档|
+|flash.md                                |Flash plugin porting document|
+|kernel.md                               |Core feature porting document|

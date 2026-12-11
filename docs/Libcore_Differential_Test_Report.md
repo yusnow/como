@@ -1,231 +1,231 @@
-# COMO Libcore 差分测试报告（第二阶段 · 优先级 1）
+# COMO Libcore Differential Test Report (phase 2 · priority 1)
 
-State: **Current**（第一批：Charset 逐步解码 196 行真值；一行未差）
+State: **Current** (first batch: 196 lines of ground truth for Charset step-by-step decode; not one line differed)
 
-- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
-- 方法：仓库内写 Java 探针（`test/libcore/probes/`）→ 跑出真值 → 把它变成 C++ 的表驱动用例 →
-  逐行比对「结果 + 产出的字符」
-- 判据：先让改前的实现跑一遍（能红才说明表是真的），再修；修不了的要写成「已记档的偏离」
+- Subject: HEAD `d4fb020a` plus this round's fixes (working tree, not committed)
+- Method: write a Java probe inside the repository (`test/libcore/probes/`) → run it to produce ground truth → turn that into a table-driven C++ case →
+  compare "the result + the characters produced" line by line
+- Criterion: first run the pre-change implementation once (it has to be able to go red, or the table is not real), then fix. What cannot be fixed is written as "a recorded divergence"
 
 ---
 
-## 1. 为什么从 Charset 开始
+## 1. Why start from Charset
 
-第一阶段的清点里，`io` 是缺陷最集中的目录（历史 5 条，且都是「一处修完、同族的其它类漏掉」），
-而 `io/charset/coder` 这 46 个用例里**一行 java 真值都没有**，全靠人手写的期望。
-字符集解码又恰好是「照 java 移植最容易走样」的地方：坏字节的长度、代理对、
-截断序列该答 underflow 还是 malformed，每一条都能差一格。
+In the phase-1 inventory, `io` is the directory where defects concentrate (5 historical ones, and every one is "one site fixed, the other classes of the same family missed"),
+and of the 46 cases in `io/charset/coder` **not one line is Java ground truth**. They all rely on expectations written by hand.
+Charset decoding is also exactly where "a port that follows Java" most easily drifts: the length of a bad byte sequence, surrogate pairs,
+and whether a truncated sequence should answer underflow or malformed. Each of those can be off by one.
 
-## 2. 探针与真值
+## 2. The probe and the ground truth
 
-`test/libcore/probes/io/coder/CoderDiff.java`：七个字符集（UTF-8 / UTF-16 / UTF-16LE /
-UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII）× 28 个字节序列（空、单独一个续字节、
-过长编码 2/3/4 字节、三个截断序列、两个代理半区、超出 U+10FFFF、非法字节 0xFF/0xF8、
-两种 BOM、NUL、GB18030 的两字节与四字节合法/截断/非法尾、以及「好字节夹坏字节」）。
+`test/libcore/probes/io/coder/CoderDiff.java`: seven charsets (UTF-8 / UTF-16 / UTF-16LE /
+UTF-16BE / GB18030 / ISO-8859-1 / US-ASCII) × 28 byte sequences (empty, a single continuation byte,
+overlong encodings of 2/3/4 bytes, three truncated sequences, two surrogate halves, past U+10FFFF, illegal bytes 0xFF/0xF8,
+two BOMs, NUL, GB18030's two-byte and four-byte legal/truncated/illegal tails, and "a good byte sandwiching a bad byte").
 
-每个组合问一次 java 的 `CharsetDecoder.decode(bb, cb, true)`，写下：
+Each combination asks Java's `CharsetDecoder.decode(bb, cb, true)` once, and writes down:
 
-- 这一步的结果种类（underflow / malformed / unmappable / overflow）；
-- 写出的字符（按码点十六进制，逗号分隔）。
+- the result kind of this step (underflow / malformed / unmappable / overflow);
+- the characters written (code points in hexadecimal, comma-separated).
 
-共 **196 行**。
+**196 lines** in total.
 
-## 3. 用例
+## 3. The case
 
-`test/libcore/como/io/charset/coder/main.cpp` 新增
-`CharsetCoderDiff.WhatJavaAnswersForBytesThatAreNotText`，表驱动、每行问两件事：
-结果种类与写出的字符。表就是探针的输出，逐行贴在用例里。
+`test/libcore/como/io/charset/coder/main.cpp` adds
+`CharsetCoderDiff.WhatJavaAnswersForBytesThatAreNotText`. It is table-driven, and each line asks two things:
+the result kind and the characters written. The table is the probe's output, pasted into the case line by line.
 
-## 4. 结果
+## 4. Results
 
-| 列 | 196 行里不同的行数 |
+| Column | Lines among the 196 that differ |
 |---|---:|
-| 结果种类（malformed / unmappable / underflow） | **0** |
-| 写出的字符 | **0** |
-| 输入的 position（不比较，见 §5） | 113 |
+| Result kind (malformed / unmappable / underflow) | **0** |
+| Characters written | **0** |
+| Input position (not compared; see §5) | 113 |
 
-也就是说：七个字符集在 28 个刁钻输入上，**「答什么」与「写出什么」与 java 逐行相同**。
-这一批**没有找到缺陷**。
+That is: on 28 awkward inputs, the seven charsets have **"what is answered" and "what is written" identical to Java, line by line**.
+This batch **found no defect**.
 
-## 4.1 一处**模型差异**（不是缺陷）：一个码点要两位的时候
+## 4.1 One **model difference** (not a defect): when one code point needs two units
 
-`CharsetDecoderTest.WhatWasDecodedButDidNotFitWaitsForRoom` 的第一版想用「一个代理对
-放进一位的输出缓冲」来造「已解出但装不下」的情形，结果与 java 不同：
+The first version of `CharsetDecoderTest.WhatWasDecodedButDidNotFitWaitsForRoom` tried to use "one surrogate pair
+placed into a one-slot output buffer" to build the situation "decoded, but it does not fit". The result differs from Java:
 
-| | java（`Char` 是 16 位码元） | COMO（`Char` 是 32 位码点） |
+| | Java (`Char` is a 16-bit code unit) | COMO (`Char` is a 32-bit code point) |
 |---|---|---|
-| `f09f9880` 解码进 1 位缓冲 | `OVERFLOW`，输入一个字节都不读 | `UNDERFLOW`，整条读掉，写出 1 个字符 |
+| `f09f9880` decoded into a 1-slot buffer | `OVERFLOW`, and not one input byte is read | `UNDERFLOW`, the whole sequence is read, and 1 character is written |
 
-两边都没有丢字：java 要求调用方再给地方，COMO 的一位就能装下整个码点。差别来自
-`Char` 的宽度（这是 COMO 的模型），不是实现缺陷。**写这类用例时不能用 java 的
-`CharBuffer` 容量当口径** —— 本树一位等于 java 的两位，凡是「代理对」的用例都要
-按码点算。这也解释了为什么解码器里 `mPending` 的容量按「一位 = 至多两位码元」算。
+Neither side drops a character: Java requires the caller to provide more room, and one slot of COMO can hold the whole code point. The difference comes from
+the width of `Char` (this is COMO's model), not from an implementation defect. **When writing this kind of case, Java's
+`CharBuffer` capacity cannot be used as the measure** — one slot on this tree equals two units of Java, and every "surrogate pair" case has to
+be counted in code points. This also explains why the capacity of `mPending` in the decoder is computed as "one slot = at most two code units".
 
 
-## 6. 第二批：FileChannel 的十五问（全部相同）
+## 6. Second batch: fifteen questions about FileChannel (all the same)
 
-`test/libcore/como/io/filechannel` 有 23 个用例、**没有一句 java 对照**，而它守的正是
-窗口与文件尾这一类历史高发点。补一组十五问，真值取自 java 探针
-（`/home/xilong/hd8t/tmp/jprobe/fc/F.java`，JDK 17），一问一行比：
+`test/libcore/como/io/filechannel` has 23 cases and **not one sentence of Java control**, and what it guards is exactly
+the historical high-incidence area of windows and end-of-file. A group of fifteen questions was added. The ground truth is taken from a Java probe
+(`/home/xilong/hd8t/tmp/jprobe/fc/F.java`, JDK 17), compared one question per line:
 
-| # | 问 | java 的答案 | COMO |
+| # | Question | Java's answer | COMO |
 |---|---|---|---|
-| 1-2 | 新通道的 size / position | `11` / `0` | 同 |
-| 3-4 | 读 8 字节，读后的位置 | `8:hello wo` / `8` | 同 |
-| 5 | 在文件尾读 | `-1` | 同 |
-| 6 | 缓冲没有余量时读 | `0` | 同 |
-| 7 | 在位置 6 读 5 字节 | `5:world`，位置仍是 `1` | 同 |
-| 8 | 从 0 写 3 字节 | `3`，size `11`，位置 `3` | 同 |
-| 9 | 在位置 5 写一字节 | size `6`，字节 `61620000005a`（中间补零） | 同 |
-| 10 | `truncate(5)` | size `5`，字节 `68656c6c6f` | 同 |
-| 11 | `truncate(10)`（比文件大） | size `3`（不动） | 同 |
-| 12 | 在位置 0 写一字节（定位写） | 位置仍 `2`，字节 `51626364` | 同 |
-| 13 | `transferTo(0, 5)` | 交出 `5`，位置不动，对端 size `5` | 同 |
-| 14 | `position(-1)` | `IllegalArgumentException` | 同（`E_ILLEGAL_ARGUMENT_EXCEPTION`） |
-| 15 | 关闭之后读 | `ClosedChannelException` | `E_ILLEGAL_STATE_EXCEPTION` |
+| 1-2 | size / position of a new channel | `11` / `0` | Same |
+| 3-4 | Read 8 bytes, and the position after the read | `8:hello wo` / `8` | Same |
+| 5 | Read at end of file | `-1` | Same |
+| 6 | Read when the buffer has no remaining | `0` | Same |
+| 7 | Read 5 bytes at position 6 | `5:world`, and the position is still `1` | Same |
+| 8 | Write 3 bytes from 0 | `3`, size `11`, position `3` | Same |
+| 9 | Write one byte at position 5 | size `6`, bytes `61620000005a` (zeros filled in the middle) | Same |
+| 10 | `truncate(5)` | size `5`, bytes `68656c6c6f` | Same |
+| 11 | `truncate(10)` (larger than the file) | size `3` (unchanged) | Same |
+| 12 | Write one byte at position 0 (a positioned write) | position still `2`, bytes `51626364` | Same |
+| 13 | `transferTo(0, 5)` | Hands over `5`, position unchanged, the peer's size is `5` | Same |
+| 14 | `position(-1)` | `IllegalArgumentException` | Same (`E_ILLEGAL_ARGUMENT_EXCEPTION`) |
+| 15 | Read after close | `ClosedChannelException` | `E_ILLEGAL_STATE_EXCEPTION` |
 
-十五问**逐字相同**（第 15 问的差别只是错误码的名字：本树里没有「通道已关闭」这个码，
-`E_ILLEGAL_STATE_EXCEPTION` 是它唯一能说的话，与「`ArrayIndexOutOfBounds` 与
-`IndexOutOfBounds` 之别」同一类，记档不算缺陷）。
+The fifteen questions are **identical character by character** (the difference on question 15 is only the name of the error code: this tree has no code for "the channel is closed",
+and `E_ILLEGAL_STATE_EXCEPTION` is the only thing it can say. Same class as "the difference between `ArrayIndexOutOfBounds` and
+`IndexOutOfBounds`". Recorded, and not counted as a defect).
 
-**一处测试自己的问题顺带修掉**：`filechannel` 与 `mappedbytebuffer` 两个用例把临时
-文件名写死成 `/home/xilong/hd8t/tmp/gb140/...`，换一台机器就跑不起来。改成按
-`TMPDIR` 找、没有就用当前目录（套件是在 `OUT_PATH` 里跑的），两个二进制各自重跑
-都过（24 / 3 例）。
-## 5. 一行「看起来是缺陷、其实不是」的差别（重要）
+**One problem of the tests themselves was fixed along the way**: the `filechannel` and `mappedbytebuffer` cases hard-coded the temporary
+file name as `/home/xilong/hd8t/tmp/gb140/...`, so they cannot run on another machine. Changed to look up
+`TMPDIR`, and to use the current directory when it is absent (the suite runs inside `OUT_PATH`). Each of the two binaries was re-run
+and passed (24 / 3 cases).
+## 5. A difference that "looks like a defect and is not" (important)
 
-`consumed`（这一步走掉了几个字节）有 113 行不同：桌面 JDK 在拒绝时把 position 停在
-**坏序列的第一个字节**，而 COMO 停在**坏序列的末尾**。
+`consumed` (how many bytes this step walked) differs on 113 lines: on a refusal, the desktop JDK stops position at
+**the first byte of the bad sequence**, while COMO stops at **the end of the bad sequence**.
 
-一开始我把它当成缺陷（把 COMO 的实现改成「不吃掉」），改完发现**既有的
-`CharsetDecoderTest.AMalformedByteIsBehindThePositionThatIsAnswered` 立刻转红** ——
-那条用例的注释（B292）写得很清楚：这一族解码器是 ICU 支撑的，
-**Android 的 `CharsetDecoderICU.decodeLoop` 在 `finally` 里按 ICU 的消耗量回写 position**，
-所以 Android 也停在末尾。去 `/home/xilong/Android80/libcore/luni/src/main/java/java/nio/charset/CharsetDecoderICU.java`
-核对过，确实如此（`setPosition(in)` 在 finally 里，`data[INPUT_OFFSET]` 是 ICU 走过的字节数）。
+At first I treated it as a defect (changing the COMO implementation to "do not consume it"). After the change, **the existing
+`CharsetDecoderTest.AMalformedByteIsBehindThePositionThatIsAnswered` went red immediately** —
+the comment on that case (B292) is clear: this family of decoders is backed by ICU,
+**Android's `CharsetDecoderICU.decodeLoop` writes position back from ICU's consumed amount inside `finally`**,
+so Android also stops at the end. Checked against `/home/xilong/Android80/libcore/luni/src/main/java/java/nio/charset/CharsetDecoderICU.java`,
+and it is so (`setPosition(in)` is inside finally, and `data[INPUT_OFFSET]` is the number of bytes ICU walked).
 
-结论：**这里不能拿桌面 JDK 当参考**。于是：
+Conclusion: **the desktop JDK cannot be the reference here**. So:
 
-- 回退了那次「修复」；
-- 用例里不比较 position，并在注释里写明两种行为各自的依据；
-- position 的 Android 行为仍由既有用例守着。
+- that "fix" was reverted;
+- the case does not compare position, and the comment states the basis of each of the two behaviors;
+- Android's behavior for position is still guarded by the existing case.
 
-这条经验值得记住：`java.nio.charset` 这一族在 Android 上是**换过实现**的
-（`CharsetDecoderICU`），差分时必须用 Android 的源码当参考，否则会把一个「与 Android 一致」
-的地方改成「与桌面 JDK 一致」，反而是回退。
+This experience is worth keeping: the `java.nio.charset` family **had its implementation replaced** on Android
+(`CharsetDecoderICU`). A differential must use the Android source as the reference. Otherwise a place that is "consistent with Android"
+gets changed into "consistent with the desktop JDK", which is a regression.
 
-## 6. 这一批留下了什么
+## 6. What this batch left behind
 
-1. **196 行真值**进套件：以后改任何解码器（尤其是错误分支）都会被它抓住；
-2. 一个**可复用的差分流程**：Java 探针在仓库里（`probes/`），真值可以由任何人重跑；
-3. 一条**参考实现的纪律**：Android 换过实现的类，真值必须取 Android 源码（见 §5）。
+1. **196 lines of ground truth** entered the suite: any later change to a decoder (especially an error branch) will be caught by them;
+2. a **reusable differential flow**: the Java probe is in the repository (`probes/`), and anyone can re-run the ground truth;
+3. one **discipline about the reference implementation**: for a class whose implementation Android replaced, the ground truth must be taken from the Android source (see §5).
 
-## 7. 下一批的目标（按风险排序）
+## 7. Targets for the next batch (ordered by risk)
 
-| 目标 | 理由 |
+| Target | Reason |
 |---|---|
-| `io/socketchannel` + `io/channels`（42 + 5 例，无 java 对照） | 窗口/边界族的历史高发区；`Pipe`/`ServerSocketChannel` 单机可测 |
-| `util/dataview`（49 例，无对照） | ECMAScript 语义，java 侧要用 `ByteBuffer` 且只比对数值转换 |
-| `libcore/io`（61 例，无对照） | `Memory`/`Os`/`IoBridge`，可对 `/proc` 与 errno 做对照 |
-| `util/stdvector` / `util/stdstring`（75 例） | 没有 java 对应物，只能做「性质判据」（长度、边界、迭代器失效） |
+| `io/socketchannel` + `io/channels` (42 + 5 cases, no Java control) | The historical high-incidence area of the window/bounds family; `Pipe`/`ServerSocketChannel` can be tested on one machine |
+| `util/dataview` (49 cases, no control) | ECMAScript semantics. The Java side has to use `ByteBuffer`, and only the numeric conversion is compared |
+| `libcore/io` (61 cases, no control) | `Memory`/`Os`/`IoBridge`, comparable against `/proc` and errno |
+| `util/stdvector` / `util/stdstring` (75 cases) | There is no Java counterpart. Only "property criteria" are possible (length, bounds, iterator invalidation) |
 
-每批的产出方式与这一批相同：先写探针、再生成表、先验证改前能红（如果期望能红），
-最后把真值贴进用例。
+Each batch is produced the same way as this one: write the probe first, then generate the table, first verify that the pre-change code can go red (if it is expected to),
+and finally paste the ground truth into the case.
 
-## 7. 第三批：Scanner 的二十三问（全部相同）
+## 7. Third batch: twenty-three questions about Scanner (all the same)
 
-`util/scanner` 只有 7 个用例，而 `Scanner` 是词法 + 数字解析 + 行语义三合一，
-历史上出过 B267/B271 两条。补一组二十三问，真值取自 java 探针
-（`/home/xilong/hd8t/tmp/jprobe/sc/S.java` 与 `S2.java`，JDK 17）。
+`util/scanner` has only 7 cases, and `Scanner` is three things at once: lexing, numeric parsing, and line semantics.
+Historically it produced B267 and B271. A group of twenty-three questions was added. The ground truth is taken from Java probes
+(`/home/xilong/hd8t/tmp/jprobe/sc/S.java` and `S2.java`, JDK 17).
 
-一次连续的问与答（输入 `"1 22 foo 3.5\nbar 0x10"`）：
+One continuous series of questions and answers (input `"1 22 foo 3.5\nbar 0x10"`):
 
-| # | 问 | java 与 COMO |
+| # | Question | Java and COMO |
 |---|---|---|
 | 1-4 | hasNext / next / nextInt / hasNextInt | `true` / `[1]` / `22` / `false` |
-| 5-7 | next / nextDouble / nextLine | `[foo]` / `3.5` / `[]`（空行） |
-| 8-11 | next / next / hasNext / next | `[bar]` / `[0x10]` / `false` / 拒答 |
-| 12 | 关闭之后再问 | 拒答 |
+| 5-7 | next / nextDouble / nextLine | `[foo]` / `3.5` / `[]` (an empty line) |
+| 8-11 | next / next / hasNext / next | `[bar]` / `[0x10]` / `false` / refusal |
+| 12 | Ask again after close | refusal |
 
-各自一台 scanner 的七问：
+Seven questions, each on its own scanner:
 
-| 问 | java 与 COMO |
+| Question | Java and COMO |
 |---|---|
-| `"+5"` 的 nextInt | `5` |
-| `"a\tb"` 的 next | `[a]`（制表符是分隔符） |
-| 取走一个 token 之后的 nextLine（`"x 1 2\n3"`） | `[ 1 2]` |
-| 只有空白与换行的输入 hasNext | `false` |
-| `" 5 "` 的 nextInt | `5` |
-| `"99999999999"` 的 nextInt | 拒答（超出 Integer） |
-| `"1.5f"` 的 nextDouble | 拒答（不接受后缀） |
+| nextInt of `"+5"` | `5` |
+| next of `"a\tb"` | `[a]` (a tab is a delimiter) |
+| nextLine after one token has been taken (`"x 1 2\n3"`) | `[ 1 2]` |
+| hasNext of an input that is only whitespace and newlines | `false` |
+| nextInt of `" 5 "` | `5` |
+| nextInt of `"99999999999"` | refusal (beyond Integer) |
+| nextDouble of `"1.5f"` | refusal (a suffix is not accepted) |
 
-**二十三问逐字相同。** 三处拒答的名字与 java 不同，按本树的码记：
+**The twenty-three questions are identical character by character.** The names of the three refusals differ from Java, and are recorded as this tree's codes:
 
-| java | 本树 |
+| Java | This tree |
 |---|---|
 | `NoSuchElementException` | `E_NO_SUCH_ELEMENT_EXCEPTION` |
 | `IllegalStateException` | `E_ILLEGAL_STATE_EXCEPTION` |
 | `InputMismatchException` | `E_NUMBER_FORMAT_EXCEPTION` |
 
-最后一条是**模型缺口**：本树没有「输入不匹配」这个错误码，`nextInt` 对不是数的 token
-只能答「数字格式不对」。java 里这两个是不同的类（`InputMismatchException` 与
-`NumberFormatException`），调用方分别捕获；移植的调用方按 java 捕获会落空。
-不动实现（要改就得先加错误码），记档。
+The last one is a **model gap**: this tree has no error code for "the input does not match", so `nextInt` on a token that is not a number
+can only answer "the number format is wrong". In Java these are different classes (`InputMismatchException` and
+`NumberFormatException`), and callers catch them separately. A ported caller that catches as Java does will miss. 
+The implementation is left unchanged (changing it would require adding an error code first). Recorded.
 
-**一处问不出来**：不换行空格（U+00A0，java 不把它当分隔符）—— 这个测试的 reader
-按字节当字符交给 scanner（文件里自己写着「这些文本都是 ASCII」），两字节的字符会
-变成两个字符，问不到。要问得先把 reader 换成按 UTF-8 解码的那一种。
+**One question that cannot be asked**: the no-break space (U+00A0, which Java does not treat as a delimiter) — this test's reader
+hands bytes to the scanner as characters (the file itself says "these texts are all ASCII"), so a two-byte character becomes
+two characters and cannot be asked. Asking it requires first switching the reader to the kind that decodes UTF-8.
 
-## 8. 第四批：SocketChannel 的二十问（19 同、1 处真偏离）
+## 8. Fourth batch: twenty questions about SocketChannel (19 the same, 1 real divergence)
 
-`io/socketchannel` 的 42 个用例都是照 java 语义写的，但没有一句「java 这么答」的对照。
-补二十问，只挑最容易偏的两块：**socket 选项的默认值**与**通道自称的状态**。真值取自
-JDK 17 探针（`/home/xilong/hd8t/tmp/jprobe/sc2/K.java`，回环 + java 自己的
-`ServerSocketChannel`）。
+The 42 cases of `io/socketchannel` are written to Java's semantics, but there is not one sentence of "Java answers like this" as a control.
+Twenty questions were added, picking only the two areas that drift most easily: **the default values of socket options** and **the state the channel claims**. The ground truth is taken from
+a JDK 17 probe (`/home/xilong/hd8t/tmp/jprobe/sc2/K.java`, loopback plus Java's own
+`ServerSocketChannel`).
 
-| # | 问 | java 与 COMO |
+| # | Question | Java and COMO |
 |---|---|---|
-| 1-2 | 刚 open 的 isOpen / isConnected | `true` / `false` |
-| 3 | 还没绑定的本端地址 | java `null`，**COMO 给了一个地址（B324，已修）** |
-| 4-5 | TCP_NODELAY 默认 / 设过之后 | `false` / `true` |
-| 6-7 | SO_KEEPALIVE 默认 / 设过之后 | `false` / `true` |
-| 8-10 | 收缓冲默认、设 8192 后、发缓冲设 8192 后 | 都至少是请求的那个数 |
-| 11-13 | 连上之后 isConnected / isConnectionPending / 本端端口 > 0 | `true` / `false` / `true` |
-| 14-16 | 写 5 字节 / 对端读到什么 / 非阻塞读空的 | `5` / `5:hello` / `0` |
-| 17 | 本端 shutdownOutput 之后对端读 | java 的通道答 `-1`；这里用 POSIX 的 `read`，答 `0`（同一件事的两种约定） |
-| 18-19 | 关闭后 isOpen / 关闭后读 | `false` / 拒答（`E_ILLEGAL_STATE_EXCEPTION`，java 是 `ClosedChannelException`） |
-| 20 | 连一个没人听的端口 | 拒答（`E_CONNECT_EXCEPTION`，java 是 `ConnectException`） |
+| 1-2 | isOpen / isConnected just after open | `true` / `false` |
+| 3 | The local address before bind | Java `null`; **COMO gave an address (B324, fixed)** |
+| 4-5 | TCP_NODELAY default / after it is set | `false` / `true` |
+| 6-7 | SO_KEEPALIVE default / after it is set | `false` / `true` |
+| 8-10 | Receive-buffer default, after setting 8192, after setting the send buffer to 8192 | Each is at least the number that was requested |
+| 11-13 | After connect, isConnected / isConnectionPending / local port > 0 | `true` / `false` / `true` |
+| 14-16 | Write 5 bytes / what the peer reads / a non-blocking read of empty | `5` / `5:hello` / `0` |
+| 17 | The peer's read after the local shutdownOutput | Java's channel answers `-1`; here POSIX `read` is used, and it answers `0` (two conventions for the same fact) |
+| 18-19 | isOpen after close / read after close | `false` / refusal (`E_ILLEGAL_STATE_EXCEPTION`; Java is `ClosedChannelException`) |
+| 20 | Connect to a port nobody is listening on | refusal (`E_CONNECT_EXCEPTION`; Java is `ConnectException`) |
 
-**唯一真偏离是第 3 问（B324）**：`SocketChannel.open().getLocalAddress()` 在 java
-（以及 Android 的实现）里答 null，本树答 `0.0.0.0:0` —— 因为实现直接交回
-`getsockname` 的答案，没有先问「绑定了没有」。修法是加一句 `!mConnected && !mPending`
-就把出参留空；判据是这条二十问用例（去掉守卫，第 3 问立刻红）。
+**The only real divergence is question 3 (B324)**: `SocketChannel.open().getLocalAddress()` answers null in Java
+(and in Android's implementation). This tree answers `0.0.0.0:0` — because the implementation hands back
+the answer of `getsockname` directly, without first asking "has it been bound". The fix is one line: if `!mConnected && !mPending`,
+leave the out-parameter empty. The criterion is this twenty-question case (remove the guard, and question 3 goes red immediately).
 
-**问不出来的一问**：java 的 `getRemoteAddress()`。本树的 `ISocketChannel` 只有
-`GetLocalSocketAddress`，所以「对端端口就是被连的那个」这一问没有对应物（记档）。
+**One question that cannot be asked**: Java's `getRemoteAddress()`. This tree's `ISocketChannel` has only
+`GetLocalSocketAddress`, so the question "the peer port is the one that was connected" has no counterpart (recorded).
 
-**两个名字差别**（不算缺陷，与前面的「子类与父类」同类）：`ClosedChannelException` →
-`E_ILLEGAL_STATE_EXCEPTION`，`ConnectException` → `E_CONNECT_EXCEPTION`。
+**Two name differences** (not defects, the same class as the earlier "subclass versus superclass"): `ClosedChannelException` →
+`E_ILLEGAL_STATE_EXCEPTION`, `ConnectException` → `E_CONNECT_EXCEPTION`.
 
-## 9. 第五批：IStdString 的二十九问（与 node 相同），三处不符记档
+## 9. Fifth batch: twenty-nine questions about IStdString (the same as node); three mismatches recorded
 
-`util/stdstring` 的 33 个用例没有一句「脚本那边怎么答」。它的 CDL 逐个方法写着
-「Corresponds to JavaScript's String.prototype.x」，所以对照物不是 java，而是 **node**。
+The 33 cases of `util/stdstring` have not one sentence of "what the script side answers". Its CDL writes, method by method,
+"Corresponds to JavaScript's String.prototype.x", so the control is not Java. It is **node**.
 
-二十九问（`len`、`indexOf`/`lastIndexOf`（含找不到）、`substring` 三个界内窗口、
-`repeat` 0 与 3、`replace` 两问、`padStart` 三问与 `padEnd`、`trim` 四问、
-大小写、`contains` 两问、`startsWith` 三问与 `endsWith`、`charAt`/`charCodeAt`）
-**全部相同**，已写成 `testStdString` 的
-`WhatTheScriptLanguageAnswersForTheSameCalls`（34 例全过）。
+The twenty-nine questions (`len`, `indexOf`/`lastIndexOf` including not found, three in-bounds windows of `substring`,
+`repeat` of 0 and of 3, two questions of `replace`, three questions of `padStart` and `padEnd`, four questions of `trim`,
+case, two questions of `contains`, three questions of `startsWith` and `endsWith`, `charAt`/`charCodeAt`)
+are **all the same**, and have been written as `testStdString`'s
+`WhatTheScriptLanguageAnswersForTheSameCalls` (34 cases, all passed).
 
-三处**不符**没有写进用例，记在 `known-issues` 的 B326 里等一句确认：
+Three **mismatches** were not written into cases. They are recorded in B326 of `known-issues`, waiting for one confirmation:
 
-| 调用 | node 18 | 本树 |
+| Call | node 18 | This tree |
 |---|---|---|
-| `substring(-2, 3)` / `(3, 1)` / `(2, 99)` | 钳位与交换（`abc` / `bc` / `cdef`） | `E_STRING_INDEX_OUT_OF_BOUNDS` |
+| `substring(-2, 3)` / `(3, 1)` / `(2, 99)` | Clamp and swap (`abc` / `bc` / `cdef`) | `E_STRING_INDEX_OUT_OF_BOUNDS` |
 | `replaceAll('', '-')` | `-a-b-c-` | `E_ILLEGAL_ARGUMENT` |
-| `padStart(5, '')` / `padEnd(5, '')` | 原样返回 | `E_ILLEGAL_ARGUMENT` |
+| `padStart(5, '')` / `padEnd(5, '')` | Returned unchanged | `E_ILLEGAL_ARGUMENT` |
 
-两条纪律在这里体现：**对照物要先问清楚是谁**（这一族是脚本语义，不是 java），
-**契约与实现打架时先取证、不擅自改哪一边**（上一轮 B321 就是急着「照 java 改」，
-改完与真值表冲突又回退）。
+Two disciplines show up here: **ask first who the control is** (this family is script semantics, not Java),
+and **when the contract and the implementation fight, take evidence first and do not change either side on your own** (the previous round's B321 rushed to "change it to match Java",
+and after the change it conflicted with the ground-truth table and was reverted).

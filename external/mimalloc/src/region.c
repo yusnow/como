@@ -143,7 +143,7 @@ static size_t mi_memid_create(mem_region_t* region, mi_bitmap_index_t bit_idx) {
     mi_assert_internal(bit_idx < MI_BITMAP_FIELD_BITS);
     size_t idx = region - regions;
     mi_assert_internal(&regions[idx] == region);
-    fprintf(stderr, "qjy debug memid生成: idx(%lu) MI_BITS(%u) bit_idx(%lu)\n", idx, MI_BITMAP_FIELD_BITS, bit_idx);
+    fprintf(stderr, "qjy debug memid generated: idx(%lu) MI_BITS(%u) bit_idx(%lu)\n", idx, MI_BITMAP_FIELD_BITS, bit_idx);
     return (idx * MI_BITMAP_FIELD_BITS + bit_idx) << 1;
 }
 
@@ -181,7 +181,7 @@ static bool mi_region_try_alloc_os(size_t blocks, bool commit, bool allow_large,
     bool is_zero = false;
     bool is_pinned = false;
     size_t arena_memid = 0;
-    // qjy : 一次region内存申请都是64blocks，应该是预期用于管理segment分配
+    // qjy : each region allocation is 64 blocks, intended for managing segment allocation
     //fprintf(stderr,"6 qjy debug mi_region_try_alloc_os: go into _mi_arena_alloc_aligned size(%llu)\n",MI_REGION_SIZE);
     void* const start = _mi_arena_alloc_aligned(MI_REGION_SIZE, MI_SEGMENT_ALIGN, &region_commit, &region_large, &is_pinned, &is_zero, &arena_memid, tld);
     if (start == NULL) return false;
@@ -277,8 +277,8 @@ static void* mi_region_try_alloc(size_t blocks, bool* commit, bool* large, bool*
         // otherwise try to allocate a fresh region and claim in there
         //fprintf(stderr,"5 qjy debug mi_region_try_alloc: go into mi_region_try_alloc_os blocks(%lu)\n",blocks);
         if (!mi_region_try_alloc_os(blocks, *commit, *large, &region, &bit_idx, tld)) {
-            // qjy : 一般不会失败，因为mi_region_try_alloc_os内部的_mi_arena_alloc_aligned最后都会fall to os
-            // qjy : 会从os申请64*segment_size的region用作使用
+            // qjy : this usually does not fail, because _mi_arena_alloc_aligned inside mi_region_try_alloc_os eventually falls through to the OS
+            // qjy : a region of 64*segment_size is requested from the OS for use
             // out of regions or memory
             return NULL;
         }
@@ -300,7 +300,7 @@ static void* mi_region_try_alloc(size_t blocks, bool* commit, bool* large, bool*
     *is_pinned = info.x.is_pinned;
     *memid     = mi_memid_create(region, bit_idx);
 
-    //qjy : 从上述申请的region(64blocks -> 64segments)进行分配
+    //qjy : allocate from the region requested above (64 blocks -> 64 segments)
     void* p = start + (mi_bitmap_index_bit_in_field(bit_idx) * MI_SEGMENT_SIZE);
     fprintf(stderr, "10 mi_region_try_alloc: get a segment(%p) bit_idx(%lu)\n", p, bit_idx);
 
@@ -369,15 +369,15 @@ void* _mi_mem_alloc_aligned(size_t size, size_t alignment, bool* commit, bool* l
     if (large == NULL) large = &default_large; // ensure `large != NULL`
     if (size == 0) return NULL;
 
-    //qjy : 对segment_size向上alignment(4M)对齐，仅有HUGE类型会实际进行对齐。
+    //qjy : align segment_size upward to alignment (4M). Only the HUGE type actually performs the alignment.
     size = _mi_align_up(size, _mi_os_page_size());
 
     // allocate from regions if possible
-    // qjy : 先从region（一些numa内存和保存使用的大内存）中尝试获取
-    // qjy : 实际认为初始时默认申请64个segment作为大内存region进行管理，后续优先从这里进行处理
+    // qjy : first try to obtain memory from a region (some NUMA memory and large memory kept for use)
+    // qjy : in practice, 64 segments are requested by default at the start and managed as a large-memory region; later allocations prefer this region
     void* p = NULL;
     size_t arena_memid;
-    // qjy : region中的block大小对应一个segment
+    // qjy : a block in the region corresponds to one segment
 
     if (mi_option_is_enabled(mi_option_fscp)) {
         int numArea = mi_option_get(mi_option_fscp_numArea);
@@ -402,7 +402,7 @@ void* _mi_mem_alloc_aligned(size_t size, size_t alignment, bool* commit, bool* l
         const size_t blocks = mi_region_block_count(size);
         if (blocks <= MI_REGION_MAX_OBJ_BLOCKS && alignment <= MI_SEGMENT_ALIGN) {
             //fprintf(stderr,"4 qjy debug _mi_mem_alloc_aligned: go into mi_region_try_alloc blocks(%lu)\n",blocks);
-            // qjy : mi_region_try_alloc实际内部当从region获取失败时，会继续从OS尝试。相当覆盖下面的_mi_arena_alloc_aligned
+            // qjy : inside mi_region_try_alloc, if obtaining memory from the region fails, it continues trying from the OS. This largely covers the _mi_arena_alloc_aligned call below
             p = mi_region_try_alloc(blocks, commit, large, is_pinned, is_zero, memid, tld);
             if (p == NULL) {
                 _mi_warning_message("unable to allocate from region: size %zu\n", size);
@@ -410,7 +410,7 @@ void* _mi_mem_alloc_aligned(size_t size, size_t alignment, bool* commit, bool* l
         }
         if (p == NULL) {
             // and otherwise fall back to the OS
-            // qjy ： 这种无region管理分配，直接利用mmap分配4M大小，应该为早期代码
+            // qjy : this path has no region management and allocates 4M directly with mmap. It appears to be earlier code
             p = _mi_arena_alloc_aligned(size, alignment, commit, large, is_pinned, is_zero, &arena_memid, tld);
             *memid = mi_memid_create_from_arena(arena_memid);
             //fprintf(stderr, "4.1 qjy debug _mi_mem_alloc_aligned: commit(%d),large(%d),is_pinned(%d),is_zero(%d),memid(%ld)\n",*commit,*large,*is_pinned,*is_zero,*memid);

@@ -594,7 +594,7 @@ static mi_segment_t* mi_segment_init(mi_segment_t* segment, size_t required, mi_
 
     // Try to get it from our thread local cache first
     if (segment != NULL) {
-        //qjy : 本函数进来时的segment非空，说明上一层从cache拿了脏数据segment用于使用
+        //qjy : this function is entered with a non-NULL segment, so the caller took a dirty segment from the cache for use
 
         // came from cache
         mi_assert_internal(segment->segment_size == segment_size);
@@ -702,11 +702,11 @@ static mi_segment_t* mi_segment_init(mi_segment_t* segment, size_t required, mi_
     return segment;
 }
 
-/* qjy: 参数required说明
-1. 当page类型为SMALL MEDIUM LARGE，SEGMENT的大小默认为4M
-2. 当page类型为HUGE时，SEGMENT大小根据PAGE大小而定，required参数即帮助segment结构初始化时动态调整大小
-因此情况1时，required==0，调用处mi_segment_reclaim_or_alloc
-情况2时，调用处mi_segment_huge_page_alloc
+/* qjy: notes on the required parameter
+1. When the page type is SMALL, MEDIUM, or LARGE, the SEGMENT size defaults to 4M
+2. When the page type is HUGE, the SEGMENT size depends on the PAGE size. The required parameter lets the segment structure adjust its size dynamically during initialization
+So in case 1, required==0, and the call site is mi_segment_reclaim_or_alloc
+In case 2, the call site is mi_segment_huge_page_alloc
 */
 static mi_segment_t* mi_segment_alloc(size_t required, mi_page_kind_t page_kind,
                 size_t page_shift, mi_segments_tld_t* tld, mi_os_tld_t* os_tld) {
@@ -1286,17 +1286,17 @@ static mi_segment_t* mi_segment_reclaim_or_alloc(mi_heap_t* heap, size_t block_s
     mi_assert_internal(block_size < MI_HUGE_BLOCK_SIZE);
 
     // 1. try to get a segment from our cache
-    // qjy: 这个segment cache不知道是从哪里来的
+    // qjy: it is not clear where this segment cache comes from
     mi_segment_t* segment = mi_segment_cache_pop(MI_SEGMENT_SIZE, tld);
     if (segment != NULL) {
-        //qjy : 获取到的segment应该是脏数据，重新init流程
+        //qjy : the segment obtained here should be dirty data; run the init flow again
         //fprintf(stderr,"qjy debug mi_segment_reclaim_or_alloc1: go into mi_segment_init\n" );
         mi_segment_init(segment, 0, page_kind, page_shift, tld, os_tld);
         return segment;
     }
 
     // 2. try to reclaim an abandoned segment
-    // qjy : 其他线程的abandoned segment复用
+    // qjy : reuse an abandoned segment from another thread
     bool reclaimed;
     segment = mi_segment_try_reclaim(heap, block_size, page_kind, &reclaimed, tld);
     if (reclaimed) {
@@ -1314,7 +1314,7 @@ static mi_segment_t* mi_segment_reclaim_or_alloc(mi_heap_t* heap, size_t block_s
     }
 
     // 3. otherwise allocate a fresh segment
-    // qjy : 其他方式获取一个新的segment（OS分配或Region分配）
+    // qjy : obtain a new segment by other means (OS allocation or region allocation)
     //fprintf(stderr,"1 qjy debug mi_segment_reclaim_or_alloc2: go into mi_segment_alloc,heap(%p)\n",heap);
     return mi_segment_alloc(0, page_kind, page_shift, tld, os_tld);
 }
@@ -1350,11 +1350,11 @@ static mi_page_t* mi_segment_page_alloc_in(mi_segment_t* segment, mi_segments_tl
 static mi_page_t* mi_segment_page_alloc(mi_heap_t* heap, size_t block_size, mi_page_kind_t kind,
                                 size_t page_shift, mi_segments_tld_t* tld, mi_os_tld_t* os_tld) {
     // find an available segment the segment free queue
-    // qjy : 查找目前线程管理的segments是否有符合page_kind的segment队列
+    // qjy : look for a segment queue, among the segments managed by the current thread, that matches page_kind
     mi_segment_queue_t* const free_queue = mi_segment_free_queue_of_kind(kind, tld);
     if (mi_segment_queue_is_empty(free_queue)) {
         // possibly allocate or reclaim a fresh segment
-        // qjy : 山穷水尽，需要从外部获取新的segment
+        // qjy : nothing suitable remains; a new segment must be obtained from outside
         mi_segment_t* const segment = mi_segment_reclaim_or_alloc(heap, block_size, kind,
                                                                         page_shift, tld, os_tld);
         if (segment == NULL)

@@ -1,155 +1,154 @@
-# ai-engineering-rules.md —— 任何 AI 修改 COMO 必须遵守的工作方式
+# ai-engineering-rules.md — how any AI must work when changing COMO
 
-这份文件是给 AI 的。如果你在读这一份，请先确认你已经读过 `README.md` 与 `context.md`。
-
----
-
-## 0. 开工前
-
-```text
-读 docs/ai/README.md → 读 context.md（怎么构建、怎么跑测试、环境陷阱）
-        → 读本次改动涉及的专题（runtime / reflection / rpc / object-model / libcore / …）
-        → 再读源码 → 才开始动手
-```
-
-**不要用「看类名猜他是干什么的」代替读代码。** 这个仓库里同名不同义的东西不少
-（`monitor` 有两个、`ThreadPool` 有好几个、`AutoPtr` 的行为不是每种都一样的默认值）。
+This file is for an AI. If you are reading this one, first confirm that you have already read `README.md` and `context.md`.
 
 ---
 
-## 1. Runtime 是核心，Libcore 建立在 Runtime 之上
+## 0. Before you start
 
 ```text
-依赖关系（不可反）：  应用 / libcore ──> comort.so ──> pthread / libzmq / dbus
+Read docs/ai/README.md → read context.md (how to build, how to run tests, environment traps)
+        → read the topic this change touches (runtime / reflection / rpc / object-model / libcore / …)
+        → then read the source → only then start changing code
 ```
 
-* 不许在 Runtime 里 `#include` libcore 的任何东西，也不许让 Runtime 依赖某个组件的初始化副作用。
-* 给应用用的 API（Thread / SyncObject / 容器 / 标准库形状）属于 libcore 或更高层，
-  不属于 Runtime 的职责 —— 想加东西先问一层：它是不是其实应该是 libcore 的一个 coclass？
-* Runtime 内部的同步设施一律原生（pthread / `Mutex`），不用 libcore 的 Thread/Monitor。
+**Do not replace reading the code with "guess what it does from the class name."** This repository has quite a few things that share a name and do not share a meaning
+(`monitor` has two, `ThreadPool` has several, and `AutoPtr`'s behavior is not the same default in every case).
 
-## 2. 修改之前先理解已有机制
+---
 
-动手前至少答得出来：
+## 1. The Runtime is the core. Libcore is built on top of the Runtime
 
 ```text
-① 这份数据在谁的仓库里？（引用 / 容器 / 静态量 / 槽）
-② 它会同时被几个线程看到？每一个 accesser 是怎么知道「它还在」的？
-③ 出错的路径是谁负责传播？（返回值？日志？都不管？）
-④ 这个功能的边界在哪里？（是否跨进程？是否会被 FFI/ArkTS 消费？RPC 到这里會不會过包？）
-⑤ 已经存在几种同类机制？（全树搜；例如 N 个池、N 个 static singleton）
+Dependency direction (must not be reversed):  application / libcore ──> comort.so ──> pthread / libzmq / dbus
 ```
 
-答不出来就先读 `design-decisions.md` 与相关专题的 Invariant 小节。
+* Do not `#include` anything from libcore inside the Runtime, and do not let the Runtime depend on a component's initialization side effects.
+* APIs meant for applications (Thread / SyncObject / containers / standard-library shape) belong to libcore or a higher layer.
+  They are not the Runtime's job — before adding something, ask this first: is it actually a coclass that belongs in libcore?
+* Synchronization inside the Runtime is always native (pthread / `Mutex`). Do not use libcore's Thread/Monitor.
 
-## 3. 不轻易引入新机制，优先复用
+## 2. Understand the existing mechanism before you change it
 
-| 想做的事 | 先看这里有没有 |
+Before you start, you must at least be able to answer:
+
+```text
+① Whose store does this data live in? (a reference / a container / a static / a slot)
+② How many threads can see it at the same time? How does each accesser know that "it is still there"?
+③ Who is responsible for propagating the error path? (a return value? a log? nobody?)
+④ Where is the boundary of this feature? (does it cross processes? will FFI/ArkTS consume it? when RPC reaches here, does it go through a parcel?)
+⑤ How many mechanisms of the same kind already exist? (search the whole tree; for example N pools, N static singletons)
+```
+
+If you cannot answer, first read `design-decisions.md` and the Invariant sections of the related topic.
+
+## 3. Do not introduce a new mechanism lightly. Reuse first
+
+| What you want to do | Look here first |
 |---|---|
-| 并行 / 异步 | 现有池：TPCI（有超时的调用）、TPZA（ZMQ 服务端）、dispatcher 池（DBus） |
-| 缓存 / 惰性构建 | `CMeta*` 的 atomic 标志模式（`reflection.md` §2） |
-| 引用计数容器 | `AutoPtr` / `SharedBuffer` / `SharedParameterInfos` |
-| 「这一年以来 tooling 记下来的一份」 | `ThreadStack`、`CCheckpoint`、`DebugUtils`、`CpuCoreUtils` |
-| 池化对象 | `ArgumentListModelPool`（`reflection.md` §3） |
+| Parallel / async | Existing pools: TPCI (calls that declare a timeout), TPZA (ZMQ server), dispatcher pool (DBus) |
+| Cache / lazy construction | The atomic-flag pattern of `CMeta*` (`reflection.md` §2) |
+| Reference-counted container | `AutoPtr` / `SharedBuffer` / `SharedParameterInfos` |
+| "A record that tooling has kept over the past year" | `ThreadStack`, `CCheckpoint`, `DebugUtils`, `CpuCoreUtils` |
+| Pooled object | `ArgumentListModelPool` (`reflection.md` §3) |
 
-**反例（已经做过并被否掉的）**：为了治一个 UAF 引入新的 RAII（`RunnableKeepAlive`）—— 它治的是
-「引用不属于 runnable」这个真问题的表象，套件因此变红。
+**Counterexample (already tried and rejected)**: introducing a new RAII (`RunnableKeepAlive`) in order to fix one UAF — what it treated was the surface of the real problem "the reference does not belong to the runnable", and the suite turned red because of it.
 
-## 4. 发现 Bug 之后必须走完五步
+## 4. After you find a bug, you must finish all five steps
 
 ```text
-Bug → 最小复现 → 定位根因 → 修复 → 回归测试
+Bug → minimal reproduction → locate the root cause → fix → regression test
 ```
 
-每一步的硬性要求：
+Hard requirements for each step:
 
-* **最小复现**：一个（最好不依赖随机种子的）脚本/用例，**改之前**先跑出失败输出，把它贴进提交说明。
-  「我改之前它是失败的」没有输出就不算。
-* **定位根因**：要说得出机制层面的为什么 —— 「槽 0 是最先填的那个，所以别的线程会把它当成整张列表已建好」
-  这种才算；「也许是竞争」不算。根因不明就先加探针把它挖出来，不要猜着改。
-* **修复**：改根因，不是改症状。不要让错误处理路径自己去解引用一个可能为 null 的东西。
-* **回归测试**：必须进永久回归套件（登记方式见 `testing.md` §2），例外要在提交说明里写清原因。
-* **还有一步**：下一节。
+* **Minimal reproduction**: a script or case (preferably one that does not depend on a random seed). **Before** the change, run it and get a failing output, and paste that output into the commit message.
+  "It was failing before I changed it" does not count without the output.
+* **Locate the root cause**: you must be able to say why, at the mechanism level — "slot 0 is the one filled first, so another thread treats it as the whole list already built"
+  counts; "maybe it is a race" does not. If the root cause is unclear, add a probe and dig it out first. Do not change code by guessing.
+* **Fix**: change the root cause, not the symptom. Do not let an error-handling path dereference something that may be null.
+* **Regression test**: it must enter the permanent regression suite (how to register it is in `testing.md` §2). An exception must state the reason clearly in the commit message.
+* **One more step**: the next section.
 
-## 5. 发现一个 Bug，全树搜同类
+## 5. Find one bug, then search the whole tree for the same kind
 
 ```text
-示例（都是真实发生过的）：
-· 发现 Read* 的返回值没接 → 全树搜 `->Read`、`->Write` 裸调用；-kind 分布 CProxy / CStub / CDBusChannel / CBinderChannel
-· 发现 `sscanf` 的返回值被丢 + 结构没初始化 → 同一个文件里所有读 `/proc` 的路径都过一遍
-· 发现某个 `BuildAll*` 的「列表已建好」标志不可靠 → 每一个同形状的 `BuildAll*` 都看一下
-· 发现静态单例被初始化覆盖 → 全树搜 static AutoPtr 单例
-· 发现 monitor 的 owner 被解引用 → trace 路径 / FailedUnlock 诊断 / GetOwnerThreadId 一起改
+Examples (all of these actually happened):
+· A Read* return value was not received → search the whole tree for bare `->Read` and `->Write` calls; the -kind spread is CProxy / CStub / CDBusChannel / CBinderChannel
+· An `sscanf` return value was dropped and a struct was not initialized → walk every path in the same file that reads `/proc`
+· Some `BuildAll*`'s "the list is already built" flag is unreliable → look at every `BuildAll*` of the same shape
+· A static singleton was overwritten during initialization → search the whole tree for static AutoPtr singletons
+· A monitor's owner was dereferenced → change the trace path, the FailedUnlock diagnostics, and GetOwnerThreadId together
 ```
 
-搜完之后，**改动一次提交**（「一处修复 + 它的同类」在同一个提交里），并在提交说明里列出「同类还有哪些、
-哪些改了、哪些没改以及为什么」。
+After the search, **commit the change once** ("one fix plus its siblings" go in the same commit), and list in the commit message "which siblings exist,
+which were changed, which were not, and why".
 
-## 6. 测试不许只走正常路径
+## 6. A test must not walk only the happy path
 
-每个 bug 的守护用例至少对着这张表过一遍（`testing.md` §4 有每一类的具体做法）：
+The guard case for each bug must be checked against this list at least once (`testing.md` §4 has the concrete method for each kind):
 
 ```text
-边界 / 异常路径 / 并发 / 随机组合 / RPC / 长时间运行 / 资源泄漏 / 压力
+boundary / error path / concurrency / random combination / RPC / long run / resource leak / stress
 ```
 
-有用的习惯：差分对照模型、**不依赖种子的最小复现**、错峰并发、`/proc/self/{fd,task}` 计数、
-soak（长时间运行）、`test/stress`。
+Useful habits: a differential reference model, **a minimal reproduction that does not depend on a seed**, staggered concurrency, `/proc/self/{fd,task}` counts,
+soak (a long run), `test/stress`.
 
-## 7. 不为了通过测试而改变测试的语义
+## 7. Do not change the meaning of a test in order to make it pass
 
 ```text
-看到红 → 先判断「是不是我把什么改坏了」→ 是：改代码
-        → 不是：先证明「这条断言本身不能被确定地判」
-              → 只有这种时候才改判据，而且判据要改得更准，不是更松
-反例：
-  「并发时有 24 次被拒」不是「把断言改成 failed<=24」的理由 ——
-  正确做法是「跑完之后单线程再问一次，只有『并发被拒、单线程答得上』的才算」。
+See red → first decide "did I break something" → yes: change the code
+        → no: first prove "this assertion itself cannot be judged with certainty"
+              → only then change the criterion, and change it so that it is more precise, not looser
+Counterexample:
+  "Rejected 24 times under concurrency" is not a reason to "change the assertion to failed<=24" —
+  the right approach is "after the run finishes, ask once more on a single thread; only 'rejected under concurrency, and the single thread can answer' counts".
 ```
 
-**不许**：把.assertTrue 改成注释、把循环次数改小到不再失败、给 flaky 的用例加 Sleep 而不是修 race、
-给会报 Asan 的探针登记进套件（它会被算 FAILED）。
+**Do not**: turn `.assertTrue` into a comment, shrink a loop count until it no longer fails, add a Sleep to a flaky case instead of fixing the race,
+or register a probe that reports Asan into the suite (it will be counted as FAILED).
 
-## 8. 优先白盒分析
+## 8. Prefer white-box analysis
 
-先读代码定位，再写测试去确认 hypothesis —— 反过来（先随机抡测试、靠崩溃定位）在这个仓库里效率很低：
-exit-time Asan 的报告永远只有三行，`perf` 不可用，gdb 会打乱时序。
-真正有效的是「打印出地址与计数」这种白盒观测，加上对着源码推演。
+Read the code and locate the problem first, then write a test to confirm the hypothesis. The reverse (swing tests at random first, and locate by crashes) is very inefficient in this repository:
+an exit-time Asan report is always only three lines, `perf` is unavailable, and gdb disturbs timing.
+What actually works is white-box observation such as "print the address and the count", plus reasoning against the source.
 
-## 9. 提交前自检清单
+## 9. Checklist before you commit
 
 ```text
-□ 每一个返回值都接住了（`ECode` / `sscanf` / `fclose` / `Read*` / `Write*` / `pthread_*`）
-□ 局部变量给了初值
-□ 早退路径上的资源都还了（FILE*、锁、引用）
-□ 没有对 UUID/结构做类型双关读取（用 memcpy）
-□ 「个数」与「字节」分清（Triple::mSize 是元素数）
-□ 没有新加全局锁 / 池 / 静态单例；新加的静态量考虑了初始化顺序与析构顺序
-□ 惰性初始化用了 atomic 标志且在最后一步之后 release 写
-□ 新加的跨库符号写了 COM_PUBLIC
-□ 热路径没有加日志 / 额外的元数据查询 / 额外的分配
-□ 新测试登记进 CMakeLists，跑过一遍，并且会 fail 在没有修复的代码上
-□ 全树搜过同模式（§5）
-□ 套件：至少在 aubsan 树跑一遍（177 二进制 / 174 passed / 0 failed / 2 skipped 是基线）
+□ Every return value is received (`ECode` / `sscanf` / `fclose` / `Read*` / `Write*` / `pthread_*`)
+□ Local variables were given initial values
+□ Resources on early-return paths were given back (FILE*, locks, references)
+□ No type-punning read of a UUID or a struct (use memcpy)
+□ "Count" and "bytes" are kept apart (Triple::mSize is the element count)
+□ No new global lock / pool / static singleton was added; a newly added static considers initialization order and destruction order
+□ Lazy initialization uses an atomic flag, and the release store is written after the last step
+□ A newly added cross-library symbol is marked COM_PUBLIC
+□ The hot path has no added log / extra metadata query / extra allocation
+□ The new test is registered in CMakeLists, has been run once, and fails on the code without the fix
+□ The same pattern has been searched across the whole tree (§5)
+□ Suite: run at least once on the aubsan tree (177 binaries / 174 passed / 0 failed / 2 skipped is the baseline)
 ```
 
-## 10. 性能优化必须有依据
+## 10. A performance change must have evidence
 
 ```text
-① 先有一支能重复的 bench（test/bench，见 performance.md §1）
-② 先量「改之前」的数字
-③ 量之前先 Logger::SetLevel(0) —— 否则量到的是日志的成本
-④ 不许为了更快改语义（`mHotCode` 在这上面被来回改错过两次 —— `design-decisions.md` §15）
-⑤ 不许为了更快砍掉正确性检查（改之前先分清：被跳过的那些检查的答案到底依不依赖于这一次调用）
-⑥ 不许为了更快牺牲可见性 / 导出性
+① First have a bench that can be repeated (test/bench; see performance.md §1)
+② First measure the "before the change" numbers
+③ Before measuring, Logger::SetLevel(0) — otherwise what you measure is the cost of logging
+④ Do not change semantics in order to go faster (`mHotCode` was changed back and forth wrongly twice on this point — `design-decisions.md` §15)
+⑤ Do not drop a correctness check in order to go faster (before the change, first settle this: does the answer of those skipped checks depend on this particular call, or not)
+⑥ Do not give up visibility / export in order to go faster
 ```
 
-## 11. 改完之后
+## 11. After the change
 
 ```text
-· 提交粒度：一个「修复」一个提交（同类一起改的算一个），测试单独一个提交也可以，但不要混不相关的东西
-· 提交说明用中文，写清：改之前是什么样（贴输出）/ 证据 / 修了什么 / 加的用例怎么守它
-· 如果这次踩到了新的坑、否掉了一个方案、或是发现本文里有错 —— 顺手更新 docs/ai/ 里的对应文件。
-  本文的价值在于它一直是对的；错了却不更新，它就比没有更糟。
-· 更新之后请重新做一遍「新人自检」（`README.md` §8）：只读 `docs/ai/` 的人能不能理解这件事。
+· Commit granularity: one "fix" is one commit (siblings changed together count as one). A test may be its own commit, but do not mix unrelated things
+· Write the commit message in Chinese. State clearly: what it looked like before the change (paste the output) / the evidence / what was fixed / how the added case guards it
+· If this time you stepped into a new pit, rejected an approach, or found that this document is wrong — update the corresponding file under docs/ai/ while you are here.
+  The value of this document is that it stays correct. If it is wrong and is not updated, it is worse than not having it.
+· After the update, do the "newcomer self-check" once more (`README.md` §8): can a person who reads only `docs/ai/` understand this.
 ```

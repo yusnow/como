@@ -1,69 +1,55 @@
-# test/llm_device —— 一个从来没见过这个设备的 agent
+# test/llm_device — an agent that has never seen this device
 
-这套测试不是为了测 LLM，也不是为了测 MCP。它借 LLM/MCP 这套壳做的事只有一件：
-把 COMO 的运行时放到一个**对它一无所知的调用方**面前，看它的东西能不能被问出来、
-被调用、被调用很久。
+This set of tests is not there to test an LLM, and it is not there to test MCP. Using the LLM/MCP shell, the only thing it does is one thing: put the COMO runtime in front of **a caller who knows nothing about it**, and see whether its things can be asked out, called, and called for a long time.
 
-整套代码里没有一个字写着某个 capability 叫什么、某个方法要什么参数。一切都从运行时的
-元数据里问出来。所以元数据任何一处说谎、反射层任何一处接不住自己的承诺，都会在这个
-agent 手上当场现形 —— 这就是它存在的理由。
+Not one word in the whole body of code writes what some capability is called, or what parameters some method wants. Everything is asked out of the runtime's metadata. So any place the metadata lies, and any place the reflection layer cannot keep a promise of its own, shows itself on the spot in this agent's hands — that is the reason it exists.
 
-三块：
+Three pieces:
 
 ```
-component/   设备：一个普通组件（CDL + C++ 实现），内容是虚构消费电子设备的十个能力
-agent/       桥：mcpbridge 把反射 API 翻成 JSON；其上两个东西
-                 testLlmDevice   进程内的 gtest 用例（11 组）
-                 mcpDeviceServer 同一套动作，走 stdio 管道
-arkts/       管道另一头的调用方（目前是 Node 孪生版 deviceAgent.js）
+component/   the device: an ordinary component (CDL + a C++ implementation), whose contents are ten capabilities of a fictional consumer-electronics device
+agent/       the bridge: mcpbridge turns the reflection API into JSON; two things sit on top of it
+                 testLlmDevice   in-process gtest cases (11 groups)
+                 mcpDeviceServer the same set of actions, over a stdio pipe
+arkts/       the caller at the other end of the pipe (currently the Node twin, deviceAgent.js)
 ```
 
-MCP 在这里就占这么点位置：一条 stdio 管道、一行一个 JSON-RPC。**任何能起子进程的东西
-都能接上来**；也正因为如此，"COMO 到底能被外面的人做成什么"这个问题才不必被写死在
-测试进程里。
+MCP takes up only this much room here: one stdio pipe, one JSON-RPC object per line. **Anything that can start a child process can connect**; and because of that, the question "what can people outside actually make of COMO" does not have to be hard-coded inside the test process.
 
 ---
 
-## 1. 怎么编
+## 1. How to build
 
-`test/llm_device` 已登记在 `test/CMakeLists.txt`（第 30 行）。三个目标：
+`test/llm_device` is already registered in `test/CMakeLists.txt` (line 30). Three targets:
 
 ```bash
-source build/envsetup.sh          # 注意：它会改当前目录
-como_linux_x64                    # 必须调一次目标函数，OUT_PATH 才有值
-export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable     # 只在需要重新 cmake 时要
+source build/envsetup.sh          # note: it changes the current directory
+como_linux_x64                    # the target function must be called once, or OUT_PATH has no value
+export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable     # needed only when cmake has to be run again
 
 cd "$OUT_PATH" && make -j16 DeviceCapability testLlmDevice mcpDeviceServer
 ```
 
-cmake 的 `COPY` 会把 `DeviceCapability.so`、`testLlmDevice`、`mcpDeviceServer` 放进
-`bin/target/como.linux.x64.rls/`（即 `BIN_PATH`）。运行时要用到：两个可执行文件通过
-`LIB_PATH` 找组件 `.so`，通过 `LD_LIBRARY_PATH` 找 `comort.so`。
+cmake's `COPY` puts `DeviceCapability.so`, `testLlmDevice`, and `mcpDeviceServer` into `bin/target/como.linux.x64.rls/` (that is, `BIN_PATH`). What is needed at run time: the two executables find the component `.so` through `LIB_PATH`, and find `comort.so` through `LD_LIBRARY_PATH`.
 
-## 2. 三种跑法
+## 2. Three ways to run
 
-### 2.1 进程内那一套（gtest）
+### 2.1 The in-process set (gtest)
 
 ```bash
 source build/envsetup.sh; como_linux_x64
 export LD_LIBRARY_PATH=$OUT_PATH:$OUT_PATH/system
-cd /home/xilong/como/como                 # 回到源码根
+cd /home/xilong/como/como                 # back to the source root
 ./bin/target/como.linux.x64.rls/testLlmDevice
 ```
 
-11 组、11 例：`LlmDiscovery`（能不能发现）、`LlmMetadata`（元数据说得清不清楚）、
-`LlmInvocation`（能不能调）、`LlmErrors`（拒绝了有没有说为什么）、`LlmRecovery`、
-`LlmTasks`、`LlmLifetime`（引用计数）、`LlmLongRun`、`LlmResources`（线程/fd/内存）、
-`LlmConcurrent`、`LlmReport`（一次跑完后的汇总报告）。
+11 groups, 11 cases: `LlmDiscovery` (can it be discovered), `LlmMetadata` (does the metadata say it clearly), `LlmInvocation` (can it be called), `LlmErrors` (when it refuses, does it say why), `LlmRecovery`, `LlmTasks`, `LlmLifetime` (reference counts), `LlmLongRun`, `LlmResources` (threads/fds/memory), `LlmConcurrent`, `LlmReport` (the summary report after one run finishes).
 
-跑完末尾那两行 `CzmqRecvMsg error, Context was terminated` 是 ZeroMQ 退出期的既存噪声，
-与本目录无关。
+The two lines at the end of a run, `CzmqRecvMsg error, Context was terminated`, are existing noise from the ZeroMQ shutdown, and have nothing to do with this directory.
 
-**为什么 server 不带 test 前缀**：`runAllTests.sh` 用 `-name 'test*'` 在
-`${OUT_PATH}/test/${TEST_NAME}` 下找二进制；而它是一条被别人驱动的 server，自己没有可断言
-的东西，不该进套件。
+**Why the server does not carry the test prefix**: `runAllTests.sh` looks for binaries with `-name 'test*'` under `${OUT_PATH}/test/${TEST_NAME}`; and this one is a server driven by someone else, has nothing of its own that can be asserted, and should not enter the suite.
 
-### 2.2 server 冒烟
+### 2.2 Server smoke
 
 ```bash
 source build/envsetup.sh; como_linux_x64
@@ -78,21 +64,13 @@ printf '%s\n' \
    ./bin/target/como.linux.x64.rls/mcpDeviceServer
 ```
 
-七个 tools：`device_list_capabilities`、`device_inspect_capability`、`device_inspect_type`、
-`device_create_object`、`device_release_object`、`device_invoke`、`device_runtime_account`
-（`tools/list` 里每条自带的 description 就是完整说明）。另有 12 个 resource：
-`device://capabilities`、`device://runtime`、`device://capability/<名字>`。
+Seven tools: `device_list_capabilities`, `device_inspect_capability`, `device_inspect_type`, `device_create_object`, `device_release_object`, `device_invoke`, `device_runtime_account` (the description each entry carries in `tools/list` is the complete account). There are also 12 resources: `device://capabilities`, `device://runtime`, `device://capability/<name>`.
 
-调用的形状：方法有几个参数，`arguments` 就有几个条目，顺序照 `device_inspect_capability`
-给的来；**只出来的参数给 `{}`**（它那个位置就是答案要放的地方），进去的参数给
-`{"kind": ..., "value": ...}`；`Array` 另带 `elementKind` 与 `items`；`Interface` 给一个
-已经建好的对象编号或 `null`。
+The shape of a call: however many parameters a method has, `arguments` has that many entries, in the order `device_inspect_capability` gives; **a parameter that only comes out is given `{}`** (that position is where the answer is to be placed), and a parameter that goes in is given `{"kind": ..., "value": ...}`; `Array` also carries `elementKind` and `items`; `Interface` is given the number of an object that has already been created, or `null`.
 
-stdout 是纯粹的协议信道，运行时的日志走 stderr。**启动时有几行日志写在 `main()` 之前**
-（全局对象构造），进程内的重定向够不着 —— 所以客户端必须能跳过不像 JSON 的行，
-孪生版就是这么做的。
+stdout is a pure protocol channel, and the runtime's logs go to stderr. **A few log lines at startup are written before `main()`** (construction of global objects), and redirection inside the process cannot reach them — so the client must be able to skip lines that do not look like JSON, and the twin does exactly that.
 
-### 2.3 管道另一头的长跑（可用性）
+### 2.3 A long run at the other end of the pipe (availability)
 
 ```bash
 source build/envsetup.sh; como_linux_x64
@@ -101,12 +79,11 @@ export LLMDEVICE_SERVER=$BIN_PATH/mcpDeviceServer
 node test/llm_device/arkts/deviceAgent.js --iterations 500000 --seed 0x2545f491
 ```
 
-缺省 2000 轮。种子固定，所以跑坏了的那一轮可以原样再来一次，而不是只在报告里被描述一遍。
-server 由 `deviceAgent.js` 自己起（子进程），全程三个往返：_make / invoke / release。
+The default is 2000 rounds. The seed is fixed, so the round that went bad can be run again as it was, instead of only being described once in the report. The server is started by `deviceAgent.js` itself (a child process), and the whole way is three round trips: _make / invoke / release.
 
-## 3. 它回答什么
+## 3. What it answers
 
-报告两半，对应两个能从事情外面回答的问题 —— **问了多少**与**剩下什么**：
+The report has two halves, corresponding to two questions that can be answered from outside the matter — **how much was asked** and **what is left**:
 
 ```
 ---- what this run asked of the device ----
@@ -138,110 +115,57 @@ objects   0 made -> 506590 made, 0 still held
 available
 ```
 
-剩下什么那三条之一就是长跑的理由：**同样是 50 万轮、同一台机器、同一粒种子，修之前的数字
-是 `memory 6272 -> 32420 kB`（+26 MB）** —— 桥里记着每个建过的对象的那张表只会长大：
-释放对象只是把一格标成"不活了"，那一格本身永远留着，50 万个空槽约 28 MB，与观测相合。
-现在 `ReleaseObject` 把槽擦掉，号码仍旧不复用（对一个废号不作答不会损害谁，而把老号码
-发给新对象会答给错对象）。这类东西只有"一直跑、一直被调用"才长得出来，跑一百次短测试
-也看不见。
+One of the three lines about what is left is the reason for the long run: **the same 500000 rounds, the same machine, the same seed, and the number before the fix was `memory 6272 -> 32420 kB` (+26 MB)** — the table in the bridge that records every object that was ever created only ever grows: releasing an object only marks a slot "no longer alive", and the slot itself stays forever. 500000 empty slots are about 28 MB, which agrees with what was observed. Now `ReleaseObject` erases the slot, and numbers are still not reused (refusing to answer a dead number harms nobody, while handing an old number to a new object would answer the wrong object). This kind of thing grows out only of "keep running, and keep being called"; a hundred short tests do not show it.
 
-其余拒绝全是设备自己的语义：`AddToPlaylist` 被给了一串随机曲名、`Cancel`/`ReadSensor`
-被给了一个不存在的编号。它们被逐条列出来（`which calls were refused`），是为了让"某一处
-总是被拒"这件事没法藏在总数里。
+The rest of the refusals are all the device's own semantics: `AddToPlaylist` was given a string of random song titles, and `Cancel`/`ReadSensor` were given a number that does not exist. They are listed one by one (`which calls were refused`), so that "some one place is always refused" cannot hide inside the total.
 
-## 4. 已经在这里量到并修过的
+## 4. Already measured here, and fixed
 
-| 症 | 根 | 现在的样子 |
+| Symptom | Root | What it looks like now |
 |---|---|---|
-| 反复调用，常驻内存单调增长 | 对象表的槽释放后不回收 | `std::map` + `ReleaseObject` 擦掉槽，号码不复用 |
-| 每个对象都有的 `Probe` / `GetInterfaceID` 走不通 | 桥的 `SetInput`/`SetOutput` 缺 `CoclassID`/`ComponentID`/`InterfaceID` 三支（运行时本身两种都有） | 三种补齐，出参以 UUID 文本回答 |
-| 设备拒绝时什么都不说，只有一个 ecode | 调用真的发生了但方法返回失败时，桥不写 `why` | 一律给 `why`，并用 `ComoerrorHelper::GetEcErrorInfo` 把数字换成名字 |
-| 几十个有名字、有方法的 capability 一个也造不出来（`E_UNSUPPORTED_OPERATION_EXCEPTION`） | 它们只有带参数的构造函数；`IMetaCoclass::CreateObject` 走的是 class factory 那个不带参数的重载（它答不支持），带参数的入口是 `IMetaCoclass::GetAllConstructors` → `IMetaConstructor::CreateObject(IArgumentList*, AutoPtr<IInterface>&)` | 桥先看构造函数再照元数据造对象；抽样 40 个真实 capability，由 17 个能造变成 **35 个能造**（其中 19 个走构造函数） |
-| 照构造函数造 `CBigInteger` 时 SEGV | `CBigInteger::Constructor(Integer numBits, IRandom* random)`（以及 `bitLength, certainty, random` 那一个）不查 `random`，而调用方按元数据给的可以是"没有对象"（nullptr），进去就 `random->NextInteger(r)` | 两处按 libcore 自己的写法加上 `nullptr == random → E_NULL_POINTER_EXCEPTION`（`libcore/src/como/math/BigInteger.cpp`），`testBigInteger` 47 例、`testMath` 12 例照旧 |
-| 交给调用的数组实参让堆自己跟自己不一致（`free(): invalid pointer`） | 数组的 getter/setter 记的是调用方那个 `Triple` 的**地址**，而别人把它并入自己时会 `SharedBuffer::GetBufferFromData(mData)->AddRef()`，也就是在 `mData` **前面**那颗 SharedBuffer 头上加计数 —— 那块内存必须是 COMO 自己分配的才有这个头（原来用的是 `calloc` 与 `new String[n]`） | 改成由 `Triple::AllocData` 出地方（与 `Array<T>` 同一处），并在 `HeldText` 里给 Triple 和三种 id 安一个活得够久的家 |
+| Repeated calls, and the resident memory grows monotonically | A slot in the object table is not reclaimed after it is released | `std::map` + `ReleaseObject` erases the slot, and numbers are not reused |
+| `Probe` / `GetInterfaceID`, which every object has, cannot be walked | The bridge's `SetInput`/`SetOutput` lack the three arms `CoclassID`/`ComponentID`/`InterfaceID` (the runtime itself has both kinds) | The three are filled in, and an out-parameter is answered as UUID text |
+| When the device refuses it says nothing, only an ecode | The call really did happen, but when the method returns failure the bridge does not write `why` | Always give `why`, and use `ComoerrorHelper::GetEcErrorInfo` to turn the number into a name |
+| Dozens of capabilities that have names and have methods, and not one of them can be created (`E_UNSUPPORTED_OPERATION_EXCEPTION`) | They have only constructors that take parameters; `IMetaCoclass::CreateObject` takes the class-factory overload that takes no parameters (it answers that it is not supported). The entrance that takes parameters is `IMetaCoclass::GetAllConstructors` → `IMetaConstructor::CreateObject(IArgumentList*, AutoPtr<IInterface>&)` | The bridge looks at the constructors first, then creates the object according to the metadata; a sample of 40 real capabilities went from 17 that could be created to **35 that could be created** (19 of them go through a constructor) |
+| SEGV when `CBigInteger` is created according to the constructor | `CBigInteger::Constructor(Integer numBits, IRandom* random)` (and the one with `bitLength, certainty, random`) does not check `random`, and what the caller gives according to the metadata can be "no object" (nullptr), so on the way in it is `random->NextInteger(r)` | Both places, following libcore's own way of writing it, add `nullptr == random → E_NULL_POINTER_EXCEPTION` (`libcore/src/como/math/BigInteger.cpp`). `testBigInteger`'s 47 cases and `testMath`'s 12 cases stay as they were |
+| An array argument handed to the call makes the heap inconsistent with itself (`free(): invalid pointer`) | The array's getter/setter records the **address** of the caller's `Triple`, and when someone else merges it into their own they do `SharedBuffer::GetBufferFromData(mData)->AddRef()`, that is, they add a count on the SharedBuffer header **in front of** `mData` — that block of memory has this header only if COMO itself allocated it (what was used before was `calloc` and `new String[n]`) | Changed so that `Triple::AllocData` provides the place (the same place as `Array<T>`), and in `HeldText` the Triple and the three kinds of id are given a home that lives long enough |
 
-有一处契约值得知道，因为它只能从元数据里看出来：`GetInterfaceID` 的元数据是
-`[in] IInterface* object, [out] InterfaceID& iid` —— 调用方要**把对象自己**当参数交进去
-（给 `null` 就是 `E_ILLEGAL_ARGUMENT_EXCEPTION`），而与此同时 `InvokeImpl` 已经自动把对象
-放在参数缓冲的第 0 号槽。
+There is one contract worth knowing, because it can be seen only from the metadata: the metadata of `GetInterfaceID` is `[in] IInterface* object, [out] InterfaceID& iid` — the caller has to **hand the object itself in as a parameter** (giving `null` is `E_ILLEGAL_ARGUMENT_EXCEPTION`), and at the same time `InvokeImpl` has already automatically placed the object in slot 0 of the parameter buffer.
 
-还有一处，是"仅凭描述能不能用"这件事上一次真正的碰撞：一个构造函数被说成有 N 个参数，
-而最后两个 —— 进去的 `InterfaceID` 与出来的对象 —— 是**运行时自己填的**（`CMetaConstructor::
-CreateObject` 在为你要对象时写 `GetLength()-2` 与 `GetLength()-1` 两格），但它们和真正要
-传给构造函数的那些参数并排站在元数据里，一模一样，没有任何一处说明。照元数据诚实地把
-它们填上就会被拒（你得猜出十六字节别人还没告诉你的东西），所以这里是按形状认出来放过去。
-**元数据说它有 N 个参数，**一个人真正不得不给的**是 N-2 个** —— 这句话在本工程里不成立，
-只能靠读 `CMetaConstructor::CreateObject` 才知道，而这正是"LLM 只有 Reflection 描述"时
-要付的代价，值得留在文档里而不是留在代码里。
+There is another place, a real collision on the question of "can it be used from the description alone": a constructor is said to have N parameters, and the last two — the `InterfaceID` that goes in, and the object that comes out — are **filled in by the runtime itself** (`CMetaConstructor::CreateObject`, when it asks for an object for you, writes the two slots `GetLength()-2` and `GetLength()-1`), but they stand in a row in the metadata beside the parameters that really have to be passed to the constructor, looking the same, and nowhere is this stated. Filling them in honestly according to the metadata gets a refusal (you would have to guess a sixteen-byte thing that nobody has told you yet), so here they are recognized by shape and let through. **The metadata says it has N parameters,** and what a person actually has to give **is N-2** — that sentence does not hold in this project, and it can be known only by reading `CMetaConstructor::CreateObject`. That is exactly the price paid when "an LLM has only the Reflection description", and it is worth keeping in the document rather than in the code.
 
-## 5. 还没有的
+## 5. What is not here yet
 
-- **`DeviceAgent.ets` 尚未落盘。** 这一轮的 `arkts/deviceAgent.js` 是 Node 孪生版：它里头的
-  `DeviceAgent`、`ValueFor`、`ArgsFor` 是照着将来要交付的 ArkTS 源码的同一副形状写的，
-  本机先由它把端到端跑通。搬到 HarmonyOS 上只需把最上面那个 `StdioTransport` 换成宿主
-  环境给的管道（NAPI 一侧），其余不动。
-- 现在只有一个调用者、一条管道。多条 agent 同时打同一个 server 的并发可用性还没量。
+- **`DeviceAgent.ets` has not been written to disk yet.** This round's `arkts/deviceAgent.js` is the Node twin: the `DeviceAgent`, `ValueFor`, and `ArgsFor` inside it are written to the same shape as the ArkTS source that is to be delivered later, and this machine uses it first to get the end-to-end path running. Moving it onto HarmonyOS requires only replacing the `StdioTransport` at the very top with the pipe the host environment provides (the NAPI side); the rest stays as it is.
+- There is only one caller and one pipe now. The concurrent availability of several agents hitting the same server at once has not been measured.
 
-## 6. 构造 coclass 对象要走它自己的 New
+## 6. Constructing a coclass object has to go through its own New
 
-一个 coclass 的每个构造函数，在 C++ 里都有一个同名的 `New`：`cdlc` 为每个 coclass 写一份
-原型（`como.core.CInteger.h`、`como.math.CBigInteger.h` …），里面每个构造函数一个 `New`，
-写着它究竟要什么。这就是外面的人造它的方法 —— 也是唯一有人替你核对的地方：类型写在
-名字里，编译器照着构造函数声明逐个查。
+Every constructor of a coclass has, in C++, a `New` of the same name: `cdlc` writes one prototype for each coclass (`como.core.CInteger.h`, `como.math.CBigInteger.h` …), and inside it one `New` per constructor, stating exactly what it wants. That is how a person outside creates it — and it is the only place where someone checks it for you: the types are written in the names, and the compiler checks them one by one against the constructor declaration.
 
-上面 §4 第 4 行走的是另一条路：`IMetaConstructor::CreateObject(IArgumentList*, …)`，
-照元数据造一张清单交给 class object。它也能用，大量 capability 就是这么造出来的 ——
-但它是第二选择，理由有两条，都在它自己的代码里：
+Row 4 of §4 above takes another road: `IMetaConstructor::CreateObject(IArgumentList*, …)` builds a list from the metadata and hands it to the class object. It can be used too, and a large number of capabilities are created just this way — but it is the second choice, for two reasons, both of them in its own code:
 
-- 清单上最后那两格（`InterfaceID` 与出来的对象）是运行时自己填的，元数据把它们和真正
-  的参数并排放着、看不出区别（§4 末尾那条）；
-- 清单**不给编译器看**：交给它的每个值，与构造函数真正声明的是不是一种东西，没有任何
-  地方替你核对；而 `New` 的入口在编译时就被核对过了。
+- The last two slots on the list (the `InterfaceID` and the object that comes out) are filled in by the runtime itself. The metadata lays them side by side with the real parameters, and the difference cannot be seen (the point at the end of §4);
+- The list **is not shown to the compiler**: for each value handed to it, there is nowhere that checks for you whether it is the same kind of thing the constructor actually declares; and the entrance of `New` has already been checked at compile time.
 
-所以从这一轮起：桥**编译时所对着的那批 coclass，一律走它们自己的 `New`**
-（`test/llm_device/agent/newbound.cpp` 里 23 个构造函数），其余的仍然照元数据造，
-一个没减。识别的办法是名字加形状：元数据说这个构造函数要什么，先看有没有一个 `New`
-正好要这些东西，有就问它 —— `New` 拒了就是拒了，不再回头问元数据那位（那是同一件事
-问两遍，且第二遍问的是另一个东西）。
+So from this round on: the batch of coclasses **the bridge faces at compile time all go through their own `New`** (23 constructors in `test/llm_device/agent/newbound.cpp`), and the rest are still created from the metadata, with not one dropped. The way they are recognized is name plus shape: whatever the metadata says this constructor wants, first see whether there is a `New` that wants exactly those things, and if there is, ask it — if `New` refuses, that is a refusal, and it does not turn back to ask the metadata one (that would be asking the same thing twice, and the second time what is asked is a different thing).
 
-为此还需要一件事：那批 `New` 在出货树（`-fvisibility=hidden`）里不从 `libcore.so`
-导出来，所以桥把 `cdlc -gen -mode-client` 生成的那份 `libcore.cpp` 编进自己 —— 和
-`test/libcore/como/core/stringbuffer` 做同一件事（`agent/CMakeLists.txt`）。
+One more thing is required for this: that batch of `New` is not exported from `libcore.so` in the shipping tree (`-fvisibility=hidden`), so the bridge compiles into itself the `libcore.cpp` that `cdlc -gen -mode-client` generates — the same thing `test/libcore/como/core/stringbuffer` does (`agent/CMakeLists.txt`).
 
-怎么知道真的走了 `New`（不看有没有崩溃、不看别人的转述，只看桥自己报的计数）：
+How to know it really went through `New` (not by whether there was a crash, and not by someone else's retelling; only by the count the bridge itself reports):
 
 | | release | aubsan |
 |---|---|---|
-| 整套（进程内） | 15 passed / 0 failed，连跑 3 次 | 15 passed / 0 failed |
-| 抽样走动里 `of them through a constructor` | 19（与 HEAD 逐字相同） | 19 |
-| 新用例 `LlmNewBound` 问的那 15 个"名字不够"的 capability | **15 个全部由各自的 New 造出** | 同 |
+| The whole set (in-process) | 15 passed / 0 failed, run 3 times in a row | 15 passed / 0 failed |
+| `of them through a constructor` in the sample walk | 19 (identical to HEAD, word for word) | 19 |
+| The 15 capabilities whose "name is not enough", which the new case `LlmNewBound` asks | **All 15 created by their own New** | the same |
 
-新用例 `LlmNewBound.WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew` 判的
-是两件事：每个都真的造出来了（`objects made` 15/15），而每一个都记在
-`BoundAskNumber()` 上（15/15），也就是确实经过 `New`、不是又走了一遍元数据。
+The new case `LlmNewBound.WhatNobodyCanMakeOutOfANameIsMadeThroughTheCoclasssOwnNew` judges two things: each one was really created (`objects made` 15/15), and each one is recorded on `BoundAskNumber()` (15/15), which means it really did go through `New`, and did not take another walk through the metadata.
 
-### 顺手量到、并且留在文档里的三条
+### Three things measured along the way, and left in the document
 
-1. **`InspectCapability` 从来没说过"第几个"。** 它给方法与构造函数的文本里没有当场记下的
-   序号（`Say()` 只给参数记了 `index`），所以顺着这段文本做的人只能永远要第 0 个 ——
-   实验证据：`LLMDEVICE_TRACE=1` 下，五次尝试打印的全是 `construct CBigInteger(#0)`。
-   给它补上序号这一步是好的（也写出来了），但送出这一步会把大批从没走过这条路的构造头
-   一下子放到下面第 2、3 条那两条坏路上，于是这一步**连同它的修复撤回**，留给单独一轮。
+1. **`InspectCapability` has never said "which number".** The text it gives for methods and constructors has no index written down on the spot (`Say()` records `index` only for parameters), so a person who works from that text can only ever ask for the 0th — experimental evidence: under `LLMDEVICE_TRACE=1`, what five attempts printed was all `construct CBigInteger(#0)`. Adding the index is a good step (and it was written out), but sending that step out would put a large batch of constructor heads that have never walked this road onto the two bad roads in items 2 and 3 below, all at once, so this step **was withdrawn together with its fix**, and left for a round of its own.
 
-2. **只有一个 String 入口参数的构造头，经 `IMetaConstructor::CreateObject` 会杀死调用者。**
-   与桥无关：只用反射 API 的独立程序（`SetInputArgumentOfString` 然后
-   `IMetaConstructor::CreateObject`）同样死 —— `CString`、`CStdString`、`CURI`、
-   `CPackage`、`CStringBuffer(#2)`、`CBigInteger(#2)`、`CBigDecimal(#4)` 全崩，而带第二个
-   参数的 `CBigInteger(#3)`（String + Integer）与 `CPropertyPermission(String, String)`
-   正常。栈：`invoke` → `BigInteger::Constructor(const String&)` →
-   `como::SharedBuffer::AddRef()`，即拿到的那个 `String` 不是 `String`。复现器：
-   `/home/xilong/hd8t/tmp/ctorprobe.cpp`（不用桥、只用反射 API 的一个文件），
-   `g++ -std=c++14 -I $BIN_PATH/inc ctorprobe.cpp $OUT_PATH/como/runtime/comort.so
-   $OUT_PATH/libcore/src/libcore.so -o ctorprobe`，然后 `./ctorprobe CString 0`。
+2. **A constructor head whose only incoming parameter is a String kills the caller when it goes through `IMetaConstructor::CreateObject`.** It has nothing to do with the bridge: a standalone program that uses only the reflection API (`SetInputArgumentOfString` and then `IMetaConstructor::CreateObject`) dies the same way — `CString`, `CStdString`, `CURI`, `CPackage`, `CStringBuffer(#2)`, `CBigInteger(#2)`, and `CBigDecimal(#4)` all crash, while `CBigInteger(#3)`, which carries a second parameter (String + Integer), and `CPropertyPermission(String, String)` are fine. The stack: `invoke` → `BigInteger::Constructor(const String&)` → `como::SharedBuffer::AddRef()`, that is, the `String` it received is not a `String`. The reproducer: `/home/xilong/hd8t/tmp/ctorprobe.cpp` (one file that does not use the bridge, and uses only the reflection API), `g++ -std=c++14 -I $BIN_PATH/inc ctorprobe.cpp $OUT_PATH/como/runtime/comort.so $OUT_PATH/libcore/src/libcore.so -o ctorprobe`, then `./ctorprobe CString 0`.
 
-3. **照元数据造出来的对象本身可能是坏的。** `CBigInteger` 的 `#4`，即
-   `(Integer signum, Array<Byte> magnitude)`，能造出来（ECode 为 0、对象在手），
-   但之后调它的 `Xor` 就死在
-   `BigInteger::PrepareRepresentation()` —— 与 §4 第 5 行同一类：进去的时候没人查。
-   这一点也正是桥不再给"元素宽度无人知道的数组"垫空 `Triple` 的原因（元数据对自己知道的
-   一部分数组没说元素种类，那就没法填，现在如实答 `E_ILLEGAL_ARGUMENT_EXCEPTION`）。
+3. **An object created according to the metadata may itself be bad.** `#4` of `CBigInteger`, that is `(Integer signum, Array<Byte> magnitude)`, can be created (the ECode is 0, and the object is in hand), but calling its `Xor` afterwards dies in `BigInteger::PrepareRepresentation()` — the same kind as row 5 of §4: nobody checks on the way in. This is also exactly why the bridge no longer pads an empty `Triple` for "an array whose element width nobody knows" (for some of the arrays it knows about, the metadata does not state the element kind, so they cannot be filled, and it now honestly answers `E_ILLEGAL_ARGUMENT_EXCEPTION`).

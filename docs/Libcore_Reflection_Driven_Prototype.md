@@ -1,52 +1,52 @@
-# COMO Libcore 反射驱动测试原型（第二阶段 · 优先级 10）
+# COMO Libcore Reflection-Driven Test Prototype (phase 2 · priority 10)
 
-State: **Current**（第一版原型：208 个 coclass × 292 个接口，全部通过；一条元数据观察）
+State: **Current** (first prototype: 208 coclasses × 292 interfaces, all passed; one metadata observation)
 
-- 对象：HEAD `64ecbd26` + 本轮修复（工作区，未提交）
-- 代码：`test/bug_hunting/reflectdriven`（`testReflectDriven`），**不改 Runtime 一行**
-- 判据：只问「造出来的对象欠什么」，不问具体方法的参数
+- Subject: HEAD `d4fb020a` plus this round's fixes (working tree, not committed)
+- Code: `test/bug_hunting/reflectdriven` (`testReflectDriven`). **Not one line of the Runtime is changed**
+- Criterion: ask only "what the constructed object still owes", not the arguments of a specific method
 
 ---
 
-## 1. 为什么从「对象」开始，而不是从「方法」开始
+## 1. Why start from the "object" rather than from the "method"
 
-任务里设想的是「从元数据枚举方法 → 按参数类型造边界输入 → 调用 → 检查」。
-第一版**没有**这么做，理由是这个项目里已经有一个更便宜、更靠得住的东西：
-`IObject` 上的五问（hash 稳定、自己等于自己、不等于空、能说出自己是什么、
-说自己服务的是被问的那个接口）。这五问对**每一个** coclass 都成立，不需要知道任何
-方法的参数，而且手写测试里最常漏的正是它们 —— 没有人会给 `CFieldPosition` 写一个
-「hash 两次是否一样」的用例。
+The task imagined "enumerate methods from the metadata → build boundary inputs by parameter type → call → check".
+The first version takes another route. The reason is that this project already has something cheaper and more reliable:
+the five questions on `IObject` (the hash is stable, it equals itself, it does not equal null, it can say what it is,
+and it says that what it serves is the interface that was asked). These five questions hold for **every** coclass, without knowing any
+method's arguments, and they are exactly what handwritten tests miss most often — nobody writes a
+"is the hash the same twice" case for `CFieldPosition`.
 
-所以第一版原型是：**走遍组件里的每一个 coclass、每一个接口，用元数据自己造对象，问这五问。**
+So the first prototype is: **walk every coclass and every interface in the component, construct the object from the metadata itself, and ask these five questions.**
 
-## 2. 怎么走
+## 2. How the walk goes
 
 ```text
 CoGetCoclassMetadata(CID_CInteger)            → IMetaCoclass
 IMetaCoclass::GetComponent                    → IMetaComponent
-IMetaComponent::GetAllCoclasses               → 208 个
+IMetaComponent::GetAllCoclasses               → 208 of them
   for each coclass:
       GetName / GetInterfaceNumber / GetAllInterfaces
       for each interface:
           IMetaInterface::GetInterfaceID        → iid
           IMetaCoclass::CreateObject(iid)       → object
-          五问（见下）
+          the five questions (see below)
 ```
 
-`CreateObject` 只对能无参构造的 coclass 成立；构造器要参数的会被拒（**240 次拒绝**，
-全部记数不记失败 —— 这一版问的是对象的形状，不是它怎么被造出来）。
+`CreateObject` holds only for a coclass that can be constructed with no arguments; a constructor that needs arguments is refused (**240 refusals**,
+all counted and none recorded as failures — this version asks about the shape of the object, not how it was constructed).
 
-## 3. 五问
+## 3. The five questions
 
-| 问题 | 为什么值得问 |
+| Question | Why it is worth asking |
 |---|---|
-| `IObject::Probe(object)` 非空 | 每个对象都该有对象面；没有的话任何反射调用都会走不通 |
-| `GetInterfaceID(object, id)` 等于被问的 iid | 「说自己服务的是被问的那个接口」是 `Probe` 的另一半 |
-| `GetHashCode` 两次相等 | 哈希不稳定会让对象在 HashSet/HashMap 里丢失 |
-| `Equals(self)` 真、`Equals(nullptr)` 假且 NOERROR | 自反性与「空不是任何东西」，`nullptr` 那条曾经崩过 |
-| `ToString` 答 NOERROR | 最常用的诊断入口；空实现会答 NOERROR 却不写（本树已扫过 85 处空函数体） |
+| `IObject::Probe(object)` is non-null | Every object should have an object face; without one, any reflection call cannot proceed |
+| `GetInterfaceID(object, id)` equals the iid that was asked | "It says that what it serves is the interface that was asked" is the other half of `Probe` |
+| `GetHashCode` is equal on two calls | An unstable hash loses the object inside a HashSet/HashMap |
+| `Equals(self)` is true, and `Equals(nullptr)` is false with NOERROR | Reflexivity, and "null is not anything". The `nullptr` line has crashed before |
+| `ToString` answers NOERROR | The most common diagnostic entry. An empty implementation answers NOERROR and writes nothing (this tree has already swept 85 empty function bodies) |
 
-## 4. 结果
+## 4. Results
 
 ```text
 ReflectionDriven: 208 coclasses, 292 interfaces walked, 292 objects made,
@@ -54,65 +54,65 @@ ReflectionDriven: 208 coclasses, 292 interfaces walked, 292 objects made,
 [  PASSED  ] 2 tests.
 ```
 
-- **292 个对象、五问全过**：这一层的实现是齐的，没有「某个 coclass 的 hash 不稳定」
-  或者「某个对象不承认自己」这类事；
-- 240 次拒绝全部来自「构造器要参数」，与对象面无关；
-- 0 个对象没有对象面 —— 也就是说 `COMO_INTERFACE_IMPL_*` 那一层的登记是完整的
-  （这一条曾是 B113 的形状）。
+- **292 objects, all five questions passed**: the implementation at this layer is complete. There is no "some coclass has an unstable hash"
+  or "some object does not admit what it is";
+- all 240 refusals come from "the constructor needs arguments", and have nothing to do with the object face;
+- 0 objects lack an object face — that is, the registration at the `COMO_INTERFACE_IMPL_*` layer is complete
+  (this was the shape of B113).
 
-### 4.1 一条元数据观察（不是缺陷，记档）
+### 4.1 One metadata observation (not a defect; recorded)
 
-`IClassLoader` 在本组件的元数据里**只有名字没有 id**（`GetInterfaceID` 答一个全零的
-UUID）。原因是它是另一个构件声明的接口，本组件只是引用了它；`IID_IClassLoader`
-本身是可用的，只有「通过元数据问 id」这一条路拿不到。
+`IClassLoader` in this component's metadata **has a name and no id** (`GetInterfaceID` answers an all-zero
+UUID). The reason is that it is an interface declared by another component; this component only references it. `IID_IClassLoader`
+itself is usable. Only the path "ask the id through the metadata" cannot obtain it.
 
-原型里把它记数并打印，不当失败：这是「导入的接口在元数据里没有 id」这一类，
-数量小（1 个），而且不影响 Probe/调用。
+The prototype counts it and prints it, and does not treat it as a failure: this is the class "an imported interface has no id in the metadata".
+The count is small (1), and it does not affect Probe or calls.
 
-## 4.2 第二版的第一件：调用之后，对象还欠那五问吗（已完成）
+## 4.2 The first item of the second version: after a call, does the object still owe those five questions (done)
 
-`test/bug_hunting/libcoreargs` 本来就是「按元数据造参数、在子进程里调用」的路线
-（本轮两条真缺陷 B315/B316 就是它交出来的）。它原来的判据只有「子进程有没有死、
-有没有挂」；现在每次调用之后，在同一个子进程里再问三问：
+`test/bug_hunting/libcoreargs` was already the path "build arguments from the metadata and call inside a subprocess"
+(the two real defects this round, B315/B316, were handed over by it). Its original criterion was only "did the subprocess die,
+did it hang". Now, after every call, three more questions are asked inside the same subprocess:
 
-- 它还有对象面（`IObject::Probe` 非空）；
-- `GetHashCode` 两次答得一样（调用把哈希弄乱了）；
-- 它仍然等于自己。
+- it still has an object face (`IObject::Probe` is non-null);
+- `GetHashCode` answers the same thing twice (the call scrambled the hash);
+- it still equals itself.
 
-三问任一不成立，子进程以不同的退出码结束（10/11/12），父进程把原因写进 FAULT 行：
+If any of the three fails, the subprocess exits with a distinct code (10/11/12), and the parent writes the reason into a FAULT line:
 
 ```text
-FAULT <coclass> <interface>::<method> argument <p> (<kind>) given <value>: <原因>
+FAULT <coclass> <interface>::<method> argument <p> (<kind>) given <value>: <reason>
 ```
 
-实测：**1917 个方法的全部候选调用**（每个参数各给一组边界值）跑完，0 条 FAULT ——
-也就是说「调用把对象弄坏但不崩」这件事，在整组件上不存在（至少有这一组判据守着）。
-aubsan 树上有界跑 250 次调用也是 0 条报告。
+Measured: **every candidate call of 1917 methods** (each parameter is given one set of boundary values) finished with 0 FAULT lines —
+that is, "a call breaks the object without crashing" does not occur across the whole component (at least while this set of criteria is watching).
+A bounded run of 250 calls on the aubsan tree also produced 0 reports.
 
-**判据本身也验过**：临时把检查改成「无条件失败」，同一批调用立刻刷出 FAULT 行
-（`the object's hash changed while it was asked`），说明这条通路是接上的，不是空跑。
+**The criterion itself was also checked**: the check was temporarily changed to "fail unconditionally", and the same batch of calls immediately printed FAULT lines
+(`the object's hash changed while it was asked`), which shows the path is connected and is not an empty run.
 
-没有做的那一半（如实）：**引用计数账**。`AddRef` 的数目在调用前后变不变，不能当成
-缺陷 —— 有合法路径会把对象记住（`SetObjectObserver`、缓存、注册表），要判它得先有
-「这个方法会不会留住对象」的知识。留到有了 `IWeakReference` 装置之后再做。
+The half that was not done (stated as it is): **the reference-count ledger**. Whether the `AddRef` count changes across a call cannot be treated as a
+defect — a legal path can remember the object (`SetObjectObserver`, a cache, a registry). Judging it requires
+prior knowledge of "whether this method retains the object". Left until an `IWeakReference` harness exists.
 
-## 5. 第二版要做什么（按收益排序）
+## 5. What the second version should do (ordered by payoff)
 
-1. **带参数的调用**：给每个 `[in]` 参数按类型造边界值（整数 0/±1/MIN/MAX、空串、
-   空数组、null 接口指针），只调**不改变全局状态**的方法（排除 `System`/`Locale`
-   的 setter 与静态 setDefault 一类），判据是「返回码是一个 ECode、对象仍可问、
-   引用计数回到原值」。`test/bug_hunting/libcoreargs` 已经有这条路的一半（它是
-   随机参数、按元数据遍历），第二版应当复用它而不是重写。
-2. **调用前后问一次五问**：现在五问只在造出来之后问一次；第二版在每次调用之后
-   再问一次，能抓「调用把对象弄坏了」这一类（历史上有：B253 的 Reverse 写坏、
-   B257 的 Clear 之后仍能答）。
-3. **引用计数的账**：用 `IWeakReference`（`IObject::SetObjectObserver`）判「Release
-   之后对象真的死了」，把「漏放」变成可观察的（现在只能靠 ASan 的间接证据）。
+1. **Calls with arguments**: for each `[in]` parameter, build boundary values by type (integers 0/±1/MIN/MAX, the empty string,
+   an empty array, a null interface pointer). Call only methods that **do not change global state** (exclude setters of `System`/`Locale`
+   and the static setDefault family). The criterion is "the return code is an ECode, the object can still be asked,
+   and the reference count returns to its original value". `test/bug_hunting/libcoreargs` already has half of this path (it uses
+   random arguments and walks the metadata). The second version should reuse it rather than rewrite it.
+2. **Ask the five questions once before the call and once after**: today the five questions are asked only once, after construction. The second version asks them again
+   after every call, which catches the class "the call broke the object" (there is history: Reverse in B253 wrote garbage,
+   and after Clear in B257 it could still answer).
+3. **The reference-count ledger**: use `IWeakReference` (`IObject::SetObjectObserver`) to judge "the object really died after Release",
+   and make a "missed Release" observable (today the only evidence is indirect, from ASan).
 
-## 6. 结论
+## 6. Conclusions
 
-- 这份元数据足够支撑自动化测试：208 个 coclass、292 个接口都是走出来的，
-  没有一个名字是手写的；
-- 但**「走一遍」能问的只有对象面**；要问行为仍然需要「参数从哪来」这一层，
-  而这一层项目里已经有一半（`libcoreargs`），第二版应当接上它，而不是另起一套；
-- 本轮没有找到缺陷，但把「全组件对象面一致」这件事变成了可回归的判据。
+- This metadata is sufficient to support automated tests: 208 coclasses and 292 interfaces were all walked out,
+  and not one name was written by hand;
+- but **what "one walk" can ask is only the object face**. Asking about behavior still needs the layer "where do the arguments come from",
+  and the project already has half of that layer (`libcoreargs`). The second version should connect to it, rather than start another suite;
+- this round found no defect, but it turned "the object face is consistent across the whole component" into a criterion that can regress.

@@ -433,11 +433,13 @@ TEST(StringBuilderTest, ADoublePushedInTheMiddleIsTheSameText)
 }
 
 /* ------------------------------------------------------------------------
- * 一路问下去：同一串操作交给 java 的 StringBuilder 与这里的 CStringBuilder，
- * 每一步的回答都要一字不差。
+ * Ask it all the way down: the same series of operations is given to Java's
+ * StringBuilder and to CStringBuilder here, and the answer at every step must
+ * match character for character.
  *
- * 规格是一个用 ';' 分段的串，每段是一个操作，冒号后是它的参数：
- *   new      新建一个空的           aps:T    append(String)
+ * The specification is a string split on ';'. Each piece is an operation, and
+ * the text after the colon is its arguments:
+ *   new      make an empty one       aps:T    append(String)
  *   apn      append((String)null)   api:N    append(int)
  *   in:A:T   insert(A, String)      inc:A:C  insert(A, char)
  *   dl:A:B   delete(A, B)           dc:N     deleteCharAt(N)
@@ -449,9 +451,10 @@ TEST(StringBuilderTest, ADoublePushedInTheMiddleIsTheSameText)
  *   ln       length                 ts       toString
  *   ec:N     ensureCapacity(N)      tt       trimToSize
  *
- * 每一步写一个记号：s=（整段文字）、n=（一个数）、c=（一个字符），被拒就是
- * !IndexOutOfBoundsException（java 里 StringIndexOutOfBoundsException 是它的
- * 子类，这里按同一件事算）。<null> 与 <empty> 是两个写不出来的实参。
+ * Each step writes a mark: s= (the whole text), n= (a number), c= (one
+ * character). A refusal is !IndexOutOfBoundsException (in Java,
+ * StringIndexOutOfBoundsException is its subclass; here they count as the
+ * same thing). <null> and <empty> are two arguments that cannot be written out.
  * --------------------------------------------------------------------- */
 
 static String EscapedTextOf(
@@ -709,7 +712,8 @@ static String RunOneSeries(
         }
         else if (op.Equals(String("ec"))) {
             /*
-             * 两个不改内容的操作：java 对它们不答东西，这里也只写一个 ok。
+             * Two operations that do not change the contents: Java answers nothing
+             * for them, and here only "ok" is written.
              */
             ec = sb->EnsureCapacity(NumberArgumentOf(rest));
             log += FAILED(ec) ? FailureSpanOf(ec) : String("ok");

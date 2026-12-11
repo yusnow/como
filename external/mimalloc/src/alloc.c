@@ -111,13 +111,13 @@ extern inline mi_decl_restrict void* mi_malloc_small(size_t size) mi_attr_noexce
 // The main allocation function
 extern inline mi_decl_restrict void* mi_heap_malloc(mi_heap_t* heap, size_t size) mi_attr_noexcept {
     if (mi_likely(size <= MI_SMALL_SIZE_MAX)) {
-        //qjy : 申请分配的小于<1024时，走fast path进行尝试
+        //qjy : when the requested allocation is smaller than 1024, try the fast path
         return mi_heap_malloc_small(heap, size);
     }
     else {
         mi_assert(heap != NULL);
         mi_assert(heap->thread_id == 0 || heap->thread_id == _mi_thread_id()); // heaps are thread local
-        //qjy : 通用分配路径，MI_PADDING_SIZE为debug信息，非debug模式编译则为0
+        //qjy : generic allocation path. MI_PADDING_SIZE is debug information; it is 0 in a non-debug build
         void* const p = _mi_malloc_generic(heap, size + MI_PADDING_SIZE);
                             // note: size can overflow but it is detected in malloc_generic
         mi_assert_internal(p == NULL || mi_usable_size(p) >= size);

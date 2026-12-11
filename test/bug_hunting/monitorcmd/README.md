@@ -1,68 +1,46 @@
-# monitorcmd —— 监视器的命令，按它做的事来问
+# monitorcmd — the monitor's commands, asked by what they do
 
-## 1. 它问的是别的探针没问的那一半
+## 1. It asks the half the other probes did not ask
 
-`test/bug_hunting/monitor` 问的是监视器写下的**记录**：一个调用的长相、里头的
-ComponentID、被打断的包。这里问的是监视器的**命令本身**：
+What `test/bug_hunting/monitor` asks about is the **records** the monitor writes: the shape of a call, the ComponentID inside it, and the parcel that was cut short. What is asked here is the monitor's **commands themselves**:
 
 ```
-RTM_CommandType::CMD_BY_STRING                     文本命令：RtmLog / ComoLogger /
+RTM_CommandType::CMD_BY_STRING                     text commands: RtmLog / ComoLogger /
                                                    ExportObject / ImportObject
-CMD_Server_Activate_InvokeMethod   0x0101          客户端让服务端开始记录调用
-CMD_Server_Deactivate_InvokeMethod 0x0102          让服务端停
-CMD_Server_InvokeMethod            0x0103          取一条服务端的记录
-CMD_Server_Dump_InvokeMethod       0x0104          把服务端的记录打成文本
-CMD_Client_*                       0x02xx          同一套，问的是自己这一侧
+CMD_Server_Activate_InvokeMethod   0x0101          the client tells the server to start recording calls
+CMD_Server_Deactivate_InvokeMethod 0x0102          tell the server to stop
+CMD_Server_InvokeMethod            0x0103          fetch one record from the server
+CMD_Server_Dump_InvokeMethod       0x0104          print the server's records as text
+CMD_Client_*                       0x02xx          the same set, asked of this side
 CMD_Server_CpuMemoryStatus         0x0301
 ```
 
-跨进程那两个开关（`CMD_Server_Activate/Deactivate_InvokeMethod`）的端到端用例在
-`test/runtime/rpc/clientMonitor`（套件里它与 `serviceZMQ/testRPCZmqSrv` 配对，服务是
-套件自己拉起来的）：**按效果判，不按回答判** —— 命令答 NOERROR 什么也说明不了，
-判据是「打开之后的一次调用留下记录、关掉之后的一次调用什么都不留」，并且两头都
-先排空、先看没开时确实是空的。
+The end-to-end cases of the two cross-process switches (`CMD_Server_Activate/Deactivate_InvokeMethod`) are in `test/runtime/rpc/clientMonitor` (in the suite it is paired with `serviceZMQ/testRPCZmqSrv`, and the service is started by the suite itself): **judged by effect, not by the answer** — a command answering NOERROR shows nothing. The criterion is "a call made after it is turned on leaves a record, and a call made after it is turned off leaves nothing", and both ends are drained first, and it is checked first that they really are empty when it has not been turned on.
 
-## 2. 这个二进制为什么要单独一个
+## 2. Why this binary has to stand on its own
 
-监视器是**第一次被问到才启动**的（`RuntimeMonitor::StartMonitorOnce()`），启动之前
-日志与两个队列都还不存在。要问「一个从没被问过的进程里，命令是怎么被回答的」，
-就必须有一个进程在跑它之前没碰过监视器 —— 所以这一类放在一个只有它自己的二进制
-里，并且是文件里的第一例。放在别的探针后面问，那时它早就被启动了，问到的就不是
-那件事了。
+The monitor **starts the first time it is asked** (`RuntimeMonitor::StartMonitorOnce()`). Before it starts, the log and the two queues do not yet exist. To ask "in a process that has never been asked, how is a command answered", there has to be a process that has not touched the monitor before this runs — so this kind is placed in a binary that contains only itself, and it is the first case in the file. Asked after some other probe, the monitor would already have been started by then, and what got asked would not be that thing.
 
-## 3. 六例各问什么
+## 3. What each of the six cases asks
 
-| 用例 | 问的是什么 |
+| Case | What it asks |
 |---|---|
-| `AskedBeforeAnythingHasAskedItForAnything` | 监视器还没被问过时：一个被监视的方法（`RuntimeMonitor_Log`）先被调用一次，然后问 `RtmLog` 与 `CMD_Server_Dump_InvokeMethod` —— 不许读不存在的东西 |
-| `ACommandItDoesNotAnswerIsRefused` | 六个它并不处理的命令（含两个服务端开关、四个客户端命令）必须被**拒**，不许答 NOERROR 加一个空回答 |
-| `WhatWasWatchedComesBackWhenItIsAskedFor` | `RuntimeMonitor_Log` 写下的东西，`RtmLog` 问得回来 |
-| `WhatWasLoggedWhileItRanComesBackWhenItIsAskedFor` | `RuntimeMonitor::WriteLog` 写下的东西，`ComoLogger` 问得回来，而且是**整段** |
-| `TheObjectsItKnowsOfAreAnsweredFor` | `ExportObject` / `ImportObject` / 一个没人认识的名字：都答得出来，答的是有结尾的文本 |
-| `AServerCommandOverDBusIsRefusedAndNotPretended` | 一个服务端的命令交给 DBus 通道：要么真送到对端，要么说实话送不到 —— 不许答 NOERROR 加空回答 |
+| `AskedBeforeAnythingHasAskedItForAnything` | When the monitor has not yet been asked anything: a monitored method (`RuntimeMonitor_Log`) is called once first, and then `RtmLog` and `CMD_Server_Dump_InvokeMethod` are asked — reading something that does not exist is not allowed |
+| `ACommandItDoesNotAnswerIsRefused` | Six commands it does not handle (two server-side switches and four client commands among them) must be **refused**, and must not answer NOERROR plus an empty answer |
+| `WhatWasWatchedComesBackWhenItIsAskedFor` | What `RuntimeMonitor_Log` wrote, `RtmLog` can ask back |
+| `WhatWasLoggedWhileItRanComesBackWhenItIsAskedFor` | What `RuntimeMonitor::WriteLog` wrote, `ComoLogger` can ask back, and it is **the whole of it** |
+| `TheObjectsItKnowsOfAreAnsweredFor` | `ExportObject` / `ImportObject` / a name nobody recognizes: all of them can be answered, and the answer is text that has its ending |
+| `AServerCommandOverDBusIsRefusedAndNotPretended` | A server-side command handed to the DBus channel: either it is really delivered to the peer, or it tells the truth that it cannot be sent — answering NOERROR plus an empty answer is not allowed |
 
-## 4. 它找到的（都在另一个提交里改掉了）
+## 4. What it found (all of it was changed in another commit)
 
-* **`RuntimeMonitor_Log()` 拿自己去问反射**：`reflHelpers::intfGetObjectInfo((IInterface*)this, ...)`
-  里的 `this` 是这个监视器自己，不是任何对象 —— 反射第一句就是 `IObject::Probe(intf)->…`，
-  于是**任何被 `RuntimeMonitor_Log()` 监视的方法一进去就崩**（进程内跑这一例 rc=139）。
-  改法：被监视的对象由宏传进来（`RuntimeMonitor_Log(this)`），传不进来就只记方法名。
-* **RtmLog / ComoLogger 的回答只有一个字节**：`CircleBuffer::ReadString()` 是把字节读进
-  String 让人先预留的地方，**没有告诉 String 它变长了**，于是 `GetByteLength()` 还是 0，
-  命令按 `0 + 1` 拷一个字节出去 —— 拿到的人按 C 字符串去读它就越界了。改法：按
-  ReadString 返回的字节数来构造回答（日志里每条自带结尾的零字节，只有这个数知道
-  它有多长）。改前 `RtmLog` 答 1 字节，改后 136 字节。
-* **不处理的命令答 NOERROR 加空回答**：`RuntimeMonitorMsgProcessor` 的 switch 没有
-  default，六个命令进去，出来的是「办好了」。改法：default 里记一条并拒绝。
-* **命令自己不启动监视器**：头文件写着「命令在读队列之前会先启动它」，实现里没做，
-  靠的是 ZMQ 那一侧替它做。改法：命令进来自己先 `StartMonitorOnce()`。
-* **DBus 通道的空头承诺**：`CDBusChannel::MonitorRuntime` 是 `return NOERROR;`，什么
-  也没做。调用方分不出「办好了、没什么可说」和「根本没送出去」。改法：答
-  `E_UNSUPPORTED_OPERATION_EXCEPTION`。**DBus 上确实还没有这条通路**（方法调用只有
-  Release / ReleaseObject / GetComponentMetadata / Invoke / IsPeerAlive 几个），要真
-  开通需要一个新方法，属于协议改动，没有在这里做。
+* **`RuntimeMonitor_Log()` asks reflection about itself**: the `this` in `reflHelpers::intfGetObjectInfo((IInterface*)this, ...)` is this monitor itself, not any object — the first line of reflection is `IObject::Probe(intf)->…`, so **any method monitored by `RuntimeMonitor_Log()` crashes as soon as it is entered** (running this case in-process gives rc=139). The fix: the object being monitored is passed in by the macro (`RuntimeMonitor_Log(this)`); if it cannot be passed in, only the method name is recorded.
+* **The answer from RtmLog / ComoLogger is only one byte**: `CircleBuffer::ReadString()` reads the bytes into the place the String was asked to reserve in advance, and **does not tell the String that it has grown**, so `GetByteLength()` is still 0, and the command copies one byte out by `0 + 1` — whoever receives it and reads it as a C string reads past the end. The fix: construct the answer from the byte count that ReadString returns (each entry in the log carries its own trailing zero byte, and only this count knows how long it is). Before the change `RtmLog` answered 1 byte; after the change, 136 bytes.
+* **A command that is not handled answers NOERROR plus an empty answer**: the switch in `RuntimeMonitorMsgProcessor` has no default. Six commands go in, and what comes out is "done". The fix: the default records one line and refuses.
+* **The command does not start the monitor itself**: the header says "the command starts it before reading the queue", and the implementation does not do that. It relies on the ZMQ side to do it instead. The fix: when a command comes in, it calls `StartMonitorOnce()` itself first.
+* **An empty promise on the DBus channel**: `CDBusChannel::MonitorRuntime` is `return NOERROR;`, and it does nothing. The caller cannot tell "done, and there is nothing to say" from "it was never sent out". The fix: answer `E_UNSUPPORTED_OPERATION_EXCEPTION`. **This path really does not exist on DBus yet** (the method calls are only Release / ReleaseObject / GetComponentMetadata / Invoke / IsPeerAlive). Actually opening it needs a new method, which is a protocol change, and it was not done here.
 
-## 5. 怎么跑
+## 5. How to run
 
 ```bash
 cd "$OUT_PATH" && make -j16 testBugHuntMonitorCmd
@@ -71,17 +49,14 @@ export LD_LIBRARY_PATH="$OUT_PATH:$OUT_PATH/system:$BIN_PATH"
 ./testBugHuntMonitorCmd
 ```
 
-不需要 servicemanager，不需要 ZMQ 的服务端；命令是直接在进程内交给
-`RuntimeMonitor::RuntimeMonitorMsgProcessor` 的（那六个命令要 `RPC_OVER_ZeroMQ_SUPPORT`
-编进来才有，没有时这些用例不编）。
+It does not need servicemanager, and it does not need a ZMQ server. Commands are handed, in-process, directly to `RuntimeMonitor::RuntimeMonitorMsgProcessor` (those six commands exist only when `RPC_OVER_ZeroMQ_SUPPORT` is compiled in; without it, these cases are not compiled).
 
-跨进程那两例要服务：
+The two cross-process cases need a service:
 
 ```bash
-# 套件自己会配对拉起：runtime/rpc/serviceZMQ/testRPCZmqSrv +
+# the suite itself starts the pair: runtime/rpc/serviceZMQ/testRPCZmqSrv +
 #                    runtime/rpc/clientMonitor/testMonitorZmqCli
 ./tools/runAllTests.sh -t como_linux_x64 -f clientMonitor
 ```
 
-注意它们依赖前面的 `TestGetRPCService` 拿到服务（这个二进制里每一例都是这么写的），
-单独 `--gtest_filter` 跑会拿不到服务。
+Note that they depend on the preceding `TestGetRPCService` to obtain the service (every case in this binary is written that way). Running with `--gtest_filter` alone does not obtain the service.

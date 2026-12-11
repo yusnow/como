@@ -1,31 +1,31 @@
-# stm32f10x 裸机 demo
+# stm32f10x bare-metal demo
 
 ---
 
-## 1、简介
+## 1. Introduction
 
-通过 `app\src\app.c` 的 `test_elog()` 方法来测试日志的输出。
+Log output is tested through the `test_elog()` function in `app\src\app.c`.
 
-### 1.1、使用方法
+### 1.1 How to Use
 
-打开电脑的终端与demo的串口1进行连接，串口配置 115200 8 1 N，此时可以在终端上看到demo的打印日志
+Connect the computer terminal to the demo's serial port 1. Serial settings: 115200 8 1 N. The demo's log output is then visible on the terminal.
 
-> 注意：对于无法连接终端的用户，也可以使用仿真器与demo平台进行连接，调试观察日志的输出情况。
+> Note: if a terminal cannot be connected, a debugger can be connected to the demo board instead, and the log output can be watched while debugging.
 
-## 2、文件（夹）说明
+## 2. File (and Folder) Description
 
-`components\easylogger\port\elog_port.c` 移植参考文件
+`components\easylogger\port\elog_port.c` porting reference file
 
-`RVMDK` 下为Keil工程文件
+`RVMDK` holds the Keil project files
 
-`EWARM` 下为IAR工程文件
+`EWARM` holds the IAR project files
 
-## 3、其他功能
+## 3. Other Features
 
-可以打开 `app\src\app.c` 中的部分注释，来测试以下功能。
+Uncomment parts of `app\src\app.c` to test the following features.
 
-- `elog_set_output_enabled(false);` ：动态使能或失能日志输出
-- `elog_set_filter_lvl(ELOG_LVL_WARN);` ：动态设置过滤优先级
-- `elog_set_filter_tag("main");` ：动态设置过滤标签
-- `elog_set_filter_kw("Hello");` ：动态设置过滤关键词
-- `elog_set_filter_tag_lvl("main", ELOG_LVL_WARN);` ：动态设置过滤关键词级别
+- `elog_set_output_enabled(false);` : dynamically enable or disable log output
+- `elog_set_filter_lvl(ELOG_LVL_WARN);` : dynamically set the filter priority
+- `elog_set_filter_tag("main");` : dynamically set the filter tag
+- `elog_set_filter_kw("Hello");` : dynamically set the filter keyword
+- `elog_set_filter_tag_lvl("main", ELOG_LVL_WARN);` : dynamically set the filter keyword level

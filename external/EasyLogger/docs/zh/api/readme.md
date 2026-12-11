@@ -1,4 +1,4 @@
-|文件名                                  |描述|
+|File name                               |Description|
 |:-----                                  |:----|
-|flash.md                                |flash插件API文档|
-|kernel.md                               |核心功能API文档|
+|flash.md                                |Flash plugin API document|
+|kernel.md                               |Core feature API document|

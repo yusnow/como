@@ -1521,7 +1521,7 @@ public:
             result = false;
             return NOERROR;
         }
-        // String 的 == 不可靠（B189 批记过），比较走值 Equals。
+        // String's == is unreliable (noted in batch B189). Compare with value Equals.
         result = mValue.Equals(that->mValue);
         return NOERROR;
     }

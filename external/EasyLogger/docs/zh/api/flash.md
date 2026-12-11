@@ -1,110 +1,110 @@
-# EasyLogger Flash 插件 API 说明
+# EasyLogger Flash Plugin API
 
 ---
 
-所有Flash插件功能的API接口都在[`\easylogger\plugins\flash\elog_flash.h`](https://github.com/armink/EasyLogger/blob/master/easylogger/plugins/flash/elog_flash.h)中声明。以下内容较多，可以使用 **CTRL+F** 搜索。
+Every Flash plugin API is declared in [`\easylogger\plugins\flash\elog_flash.h`](https://github.com/armink/EasyLogger/blob/master/easylogger/plugins/flash/elog_flash.h). This page is long. Use **CTRL+F** to search.
 
-> 建议：点击项目主页 https://github.com/armink/EasyLogger 右上角 **Watch & Star**，这样项目有更新时，会及时以邮件形式通知你。
+> Suggestion: click **Watch & Star** at the top right of the project page https://github.com/armink/EasyLogger. When the project is updated, a notification is sent by email.
 
-## 1、用户使用接口
+## 1. User Interfaces
 
-### 1.1 初始化
+### 1.1 Initialization
 
-初始化的EasyLogger的Flash插件，初始化后才可以使用下面的API。
+Initialize the EasyLogger Flash plugin. The APIs below can be used only after initialization.
 
-> 注意：插件的初始化必须放在核心功能初始化之后。
+> Note: plugin initialization must come after core-feature initialization.
 
 ```
 ElogErrCode elog_flash_init(void)
 ```
 
-### 1.2 输出Flash中指定位置存储的日志
+### 1.2 Output the Log Stored at a Given Position in Flash
 
-日志的输出方式取决用户的移植接口`elog_flash_port_putput`的实现，具体参考Flash插件移植说明（[`\docs\zh\port\flash.md`](https://github.com/armink/EasyLogger/blob/master/docs/zh/port/flash.md)）。首页Demo中是输出到控制台的方式。
+How the log is output depends on the user's port interface `elog_flash_port_putput`. See the Flash plugin porting guide ([`\docs\zh\port\flash.md`](https://github.com/armink/EasyLogger/blob/master/docs/zh/port/flash.md)). The demo on the project home page outputs to the console.
 
 ```
 void elog_flash_output(size_t pos, size_t size)
 ```
 
-|参数                                    |描述|
+|Parameter                               |Description|
 |:-----                                  |:----|
-|pos                                     |日志存储的位置索引（从0开始）|
-|size                                    |日志大小，单位：字节|
+|pos                                     |Index of the stored log position (starting from 0)|
+|size                                    |Log size, unit: bytes|
 
-### 1.3 输出Flash中存储的所有日志
+### 1.3 Output Every Log Stored in Flash
 
 ```
 void elog_flash_output_all(void)
 ```
 
-### 1.4 输出Flash中最近存储的日志
+### 1.4 Output the Most Recently Stored Logs in Flash
 
 ```
 void elog_flash_output_recent(size_t size)
 ```
 
-|参数                                    |描述|
+|Parameter                               |Description|
 |:-----                                  |:----|
-|size                                    |日志大小，单位：字节|
+|size                                    |Log size, unit: bytes|
 
-### 1.5 往Flash中写入日志
+### 1.5 Write a Log to Flash
 
-此方法可以放到核心功能的日志输出移植接口`elog_port_output`中，实现所有日志自动保存至Flash中的功能。
+This method can be placed in the core log-output port interface `elog_port_output`, so every log is saved to Flash automatically.
 
 ```
 void elog_flash_write(const char *log, size_t size)
 ```
 
-|参数                                    |描述|
+|Parameter                               |Description|
 |:-----                                  |:----|
-|log                                     |日志内容|
-|size                                    |日志大小，单位：字节|
+|log                                     |Log content|
+|size                                    |Log size, unit: bytes|
 
-### 1.6 清空Flash中全部日志
+### 1.6 Clear Every Log in Flash
 
-> 注意：如果Flash插件开启缓冲模式，那么缓冲区的日志也将会被清空。
+> Note: if the Flash plugin has buffer mode enabled, logs in the buffer are cleared as well.
 
 ```
 void elog_flash_clean(void)
 ```
 
-### 1.7 使能/失能Flash日志功能锁
+### 1.7 Enable/Disable the Flash Log Lock
 
-默认为使能状态，当系统或MCU进入异常后，需要输出异常日志时，就必须失能Flash日志功能锁，来保证异常日志能够被正常输出。
+The default state is enabled. After the system or MCU enters an exception and an exception log must be output, the Flash log lock must be disabled so the exception log can be output normally.
 
 ```
 void elog_flash_lock_enabled(bool enabled)
 ```
 
-|参数                                    |描述|
+|Parameter                               |Description|
 |:-----                                  |:----|
-|enabled                                 |true: 使能，false: 失能|
+|enabled                                 |true: enable, false: disable|
 
-例子：
+Example:
 
 ```c
-/* EasyLogger断言钩子方法 */
+/* EasyLogger assert hook */
 static void elog_user_assert_hook(const char* ex, const char* func, size_t line) {
-    /* 失能日志输出锁 */
+    /* Disable the log output lock */
     elog_output_lock_enabled(false);
-    /* 失能EasyLogger的Flash插件自带同步锁（Flash插件自带方法） */
+    /* Disable the sync lock built into the EasyLogger Flash plugin (method provided by the Flash plugin) */
     elog_flash_lock_enabled(false);
-    /* 输出断言信息 */
+    /* Output the assert message */
     elog_a("elog", "(%s) has assert failed at %s:%ld.\n", ex, func, line);
-    /* 将缓冲区中所有日志保存至Flash（Flash插件自带方法） */
+    /* Save every log in the buffer to Flash (method provided by the Flash plugin) */
     elog_flash_flush();
     while(1);
 }
 ```
 
-### 1.8 将缓冲区中所有日志保存至Flash中
+### 1.8 Save Every Log in the Buffer to Flash
 
-> 注意：只有Flash插件开启缓冲模式时，此功能才可以被使用。非缓冲模式下调用`elog_flash_write()`会立刻保存日志。
+> Note: this function can be used only when the Flash plugin has buffer mode enabled. In non-buffered mode, calling `elog_flash_write()` saves the log immediately.
 
 ```
 void elog_flash_flush(void);
 ```
 
-## 2、配置
+## 2. Configuration
 
-参照EasyLogger Flash插件移植说明（[`\docs\zh\port\flash.md`](https://github.com/armink/EasyLogger/blob/master/docs/zh/port/flash.md)）中的 `设置参数` 章节
+See the `Set Parameters` section in the EasyLogger Flash plugin porting guide ([`\docs\zh\port\flash.md`](https://github.com/armink/EasyLogger/blob/master/docs/zh/port/flash.md)).

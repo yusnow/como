@@ -1,60 +1,54 @@
-# test/llm_device/agent —— 这套用例是怎么测的
+# test/llm_device/agent — how this set of cases is tested
 
-上一层 `test/llm_device/README.md` 讲的是**怎么编、怎么跑**（三个目标、server 冒烟、管道长跑）。
-这一份讲的是**怎么测**：被测的对象是谁、只能从哪条路过问它、15 个用例各自在问什么、
-判据从哪儿来、加一例之前要先证明什么。
+The README one level up, `test/llm_device/README.md`, covers **how to build and how to run** (three targets, the server smoke, the long run over the pipe). This one covers **how it is tested**: who the object under test is, which road is the only one it may be asked from, what each of the 15 cases is asking, where the criteria come from, and what has to be proved before a case is added.
 
 ---
 
-## 1. 被测的是谁，走哪条路
+## 1. Who is under test, and which road is taken
 
 ```
-agent/main.cpp      —— 15 个 gtest 用例，以及一个「只用桥说话」的 Agent 模型
-agent/mcpbridge.cpp —— 被测的那一层：把 COMO 反射包成几段文本的桥
-agent/newbound.cpp  —— 编译时认得出的那批 coclass，走它们自己的 New（见 §6）
-agent/mcpserver.cpp —— 同一个桥，挂在 stdin/stdout 上（产出 mcpDeviceServer，不带 test 前缀）
+agent/main.cpp      — 15 gtest cases, and an Agent model that "speaks only through the bridge"
+agent/mcpbridge.cpp — the layer under test: the bridge that packs COMO reflection into a few pieces of text
+agent/newbound.cpp  — the coclasses that can be recognized at compile time, going through their own New (see §6)
+agent/mcpserver.cpp — the same bridge, hung on stdin/stdout (it produces mcpDeviceServer, without the test prefix)
 ```
 
-**唯一入口是桥那几个方法**：`ListCapabilities`、`InspectCapability`、`InspectType`、
-`CreateObject`、`ReleaseObject`、`Invoke`（另有 `RuntimeAccount`）。进出都是字符串。
+**The only entrance is those methods of the bridge**: `ListCapabilities`, `InspectCapability`, `InspectType`, `CreateObject`, `ReleaseObject`, `Invoke` (there is also `RuntimeAccount`). What goes in and what comes out are both strings.
 
-这一点是被刻意绑住的，也是这套用例的全部价值所在：
+This is deliberately bound, and it is the whole of the value of this set of cases:
 
-- `main.cpp` 里**没有** `IMetaComponent*`、`IMetaCoclass*`、`IArgumentList*` 任何一个指针，
-  也没有 `#include <comoreflection.h>` —— 用例能拿到的关于这台设备的东西，
-  只有 `InspectCapability` 吐出来的那一段文本，和一个 LLM 接到 MCP server 时一样多；
-- 唯一的例外是 `newbound.cpp`（编译期写死的那批 `New`），它的理由见 §6；
-- 所以「能不能这样用」的答案，不能在编译期决定，只能跑出来。
+- In `main.cpp` there is **no** pointer of `IMetaComponent*`, `IMetaCoclass*`, or `IArgumentList*`, and there is no `#include <comoreflection.h>` — what a case can obtain about this device is only the piece of text that `InspectCapability` emits, the same amount an LLM has when it connects to an MCP server;
+- The only exception is `newbound.cpp` (the batch of `New` written down at compile time); its reason is in §6;
+- So the answer to "can it be used this way" cannot be decided at compile time. It can only come out of a run.
 
-也就是说：这四个文件给的是**可用性的答案**，不是单元测试。它回答的问题是
-「一个从不认识这台设备的调用者，能不能仅凭设备说的话把事情做成」。
+That is: what these four files give is **an answer about availability**, not a unit test. The question it answers is "can a caller who has never known this device get the thing done from what the device says alone".
 
 ---
 
-## 2. 跑法
+## 2. How to run
 
 ```bash
-source build/envsetup.sh            # 注意：它会改当前目录
-como_linux_x64                      # 必须调一次目标函数，OUT_PATH 才有值
+source build/envsetup.sh            # note: it changes the current directory
+como_linux_x64                      # the target function must be called once, or OUT_PATH has no value
 cd "$OUT_PATH" && make -j16 testLlmDevice mcpDeviceServer
 cd "$OUT_PATH/test/llm_device/agent"
 export LD_LIBRARY_PATH=$OUT_PATH:$OUT_PATH/system:$BIN_PATH
-./testLlmDevice                                  # 全套 15 例
-./testLlmDevice --gtest_filter='LlmNewBound.*'   # 只跑一例
+./testLlmDevice                                  # the whole set, 15 cases
+./testLlmDevice --gtest_filter='LlmNewBound.*'   # run only one case
 ```
 
-整套用例里每一个由机会决定的选择，都由同一颗种子驱动；种子会打印出来，也可以原样喂回去：
+Every choice in the whole set of cases that is decided by chance is driven by the same one seed. The seed is printed, and it can be fed back in as it was:
 
-| 环境变量 | 默认 | 作用 |
+| Environment variable | Default | Effect |
 |---|---|---|
-| `LLMDEVICE_SEED` | `0x2545F4914F6CDD1D` | 随机走动的那颗种子。跑红了就把它喂回来，别只描述它 |
-| `LLMDEVICE_ITERATIONS` | 10000 | `LlmLongRun` / `LlmResources` / `LlmConcurrent` 的操作数 |
-| `LLMDEVICE_HAMMER_MS` | 800 | `LlmConcurrent` 并发锤多久 |
-| `LLMDEVICE_REAL_LIMIT` | 40 | `LlmRealComponent` 从真实组件里抽多少个 capability 看 |
-| `LLMDEVICE_ONLY` | 无 | 只走抽样里这一个 capability（把屏幕上的发现切成最小复现） |
-| `LLMDEVICE_TRACE` | 无 | 把每次 invoke / construct 打在 stderr（见下） |
+| `LLMDEVICE_SEED` | `0x2545F4914F6CDD1D` | The seed of the random walk. When a run goes red, feed it back; do not only describe it |
+| `LLMDEVICE_ITERATIONS` | 10000 | The number of operations of `LlmLongRun` / `LlmResources` / `LlmConcurrent` |
+| `LLMDEVICE_HAMMER_MS` | 800 | How long `LlmConcurrent` hammers concurrently |
+| `LLMDEVICE_REAL_LIMIT` | 40 | How many capabilities `LlmRealComponent` samples from a real component to look at |
+| `LLMDEVICE_ONLY` | none | Walk only this one capability in the sample (cut a finding on the screen down to a minimal reproduction) |
+| `LLMDEVICE_TRACE` | none | Print every invoke / construct on stderr (see below) |
 
-`LLMDEVICE_TRACE` 是最常用的一条，因为它把「问了，可答案是空的」这类事变成看得见的：
+`LLMDEVICE_TRACE` is the one used most, because it makes a thing such as "it was asked, and the answer is empty" into something that can be seen:
 
 ```
 $ LLMDEVICE_TRACE=1 ./testLlmDevice --gtest_filter='LlmRealComponent.*'
@@ -63,12 +57,10 @@ $ LLMDEVICE_TRACE=1 ./testLlmDevice --gtest_filter='LlmRealComponent.*'
     answered [{"index":0,"kind":"Integer","value":23,"name":"length"}]
 ```
 
-**改动必须在两棵树都跑一遍**：`aubsan` 树 assert 生效并带 sanitizer；出货树是 `-DNDEBUG`，
-有些坏东西在那里根本看不见。本工程已经为此付过不止一次代价（见上一层 README §4
-与 known-issues B4）。切树只是改目标函数那一行：
+**A change must be run once on each of the two trees**: on the `aubsan` tree, asserts are in effect and a sanitizer is carried; the shipping tree is `-DNDEBUG`, and some bad things are not visible there at all. This project has already paid for that more than once (see §4 of the README one level up, and known-issues B4). Switching trees is only changing that one line of the target function:
 
 ```bash
-source build/envsetup.sh; como_linux_x64_aubsan      # 只换这行，其余完全一样
+source build/envsetup.sh; como_linux_x64_aubsan      # change only this line; the rest is exactly the same
 export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable COMO_WITH_STRESS_TEST=enable
 cd "$OUT_PATH" && make -j16 testLlmDevice mcpDeviceServer
 cd "$OUT_PATH/test/llm_device/agent"
@@ -77,84 +69,62 @@ ASAN_OPTIONS=detect_leaks=0:detect_odr_violation=0 ./testLlmDevice
 
 ---
 
-## 3. 十五个用例，各自在问什么
+## 3. The fifteen cases, and what each one asks
 
-| 用例 | 问的是什么 | 判据从哪来 |
+| Case | What it asks | Where the criterion comes from |
 |---|---|---|
-| `LlmDiscovery` | 从没见过这台设备的 agent，能不能问出它能干什么 | 那份清单是下一步唯一能用的东西：它是空的就什么都走不下去 |
-| `LlmSeveralComponents` | 同时到两个组件上，第二个会不会把第一个带走 | 「运行时装着好几个」是常态，不是例外 |
-| `LlmRealComponent.WhatCanBeDone…` | 换成**没人替这个 agent 写过的**组件（这里是 `libcore.so`），同样那些问题还成不成立 | 抽样 40 个 capability，打印 `made` / `through a constructor` / `still nothing` 三行；真正要紧的是最后一行列出的那些名字 |
-| `LlmRealComponent.WhatHasToBeGiven…` | 名字不够的那些（构造函数要东西的）能不能造出来 | 构造函数的清单与方法的清单**同一形状**，用同一份解析读出来 |
-| `LlmNewBound` | 名字不够的那些，是不是走了 coclass 自己的 `New` | `BoundAskNumber()` 前后的差（详见 §6），而不是「有没有崩」 |
-| `LlmMetadata` | 设备说的话够不够据以做一次调用 | 逐个方法走一遍，缺什么当场列出来，不藏在总数里 |
-| `LlmInvocation` | 照元数据造出来的值，设备接不接 | 对象造出来之后，必须应答它自己的方法 |
-| `LlmErrors` | 搞错的调用是**被拒**还是**被照做** | `wrongObeyed` 必须为 0 —— 整套用例里最不能让步的一条 |
-| `LlmRecovery` | 被拒之后再看一次元数据，能不能做成 | 同一件事做两遍，第二遍做成的次数必须大于 0 |
-| `LlmTasks` | 几个 capability 能不能串成一个任务（这才是一个 agent 真被问的事） | 一次组合任务做完，途中每一步都记在 tally 上 |
-| `LlmLifetime` | 每个 capability 都会报 `AddRef` / `Release`，照着名单去问会怎么样 | 名字就是全部信息 —— 一个按名单走的机器调用者一定会问到 `Release` |
-| `LlmLongRun` | 一万个顺序由机会决定的操作 | 跑完之后反应的还是同一个运行时 |
-| `LlmResources` | 一万次之后剩下了什么 | 线程数 / fd 数 / RSS（都由 `/proc` 读来），不只是「没崩」 |
-| `LlmConcurrent` | 同一个设备上的好几个 agent | 各自的对象与回答互不串台，收摊时的资源与开手时同 |
-| `LlmReport` | 这一趟跑下来发现了什么，写在一处 | 汇总那几行 —— 给人看的，也是回头做 A/B 时可以直接比的那几行 |
+| `LlmDiscovery` | Can an agent that has never seen this device ask what it can do | That list is the only thing the next step can use: if it is empty, nothing can go any further |
+| `LlmSeveralComponents` | Arriving at two components at the same time, does the second take the first away with it | "The runtime holds several at once" is the normal case, not the exception |
+| `LlmRealComponent.WhatCanBeDone…` | Switched to a component **nobody wrote for this agent** (here it is `libcore.so`), do those same questions still hold | Sample 40 capabilities, and print the three lines `made` / `through a constructor` / `still nothing`; what really matters is the names listed on the last line |
+| `LlmRealComponent.WhatHasToBeGiven…` | Can the ones whose names are not enough (the constructor wants something) be created | The constructor's list and the method's list have **the same shape**, and are read out with the same parse |
+| `LlmNewBound` | Do the ones whose names are not enough go through the coclass's own `New` | The difference in `BoundAskNumber()` before and after (see §6 for the detail), and not "whether it crashed" |
+| `LlmMetadata` | Is what the device says enough to make one call from it | Walk the methods one by one; whatever is missing is listed on the spot, and is not hidden in the total |
+| `LlmInvocation` | Does the device accept a value that was created from the metadata | After the object is created, it must answer its own methods |
+| `LlmErrors` | Is a call that was gotten wrong **refused**, or **carried out as asked** | `wrongObeyed` must be 0 — the one line in the whole set of cases that cannot be yielded |
+| `LlmRecovery` | After a refusal, look at the metadata once more: can it be got done | Do the same thing twice; the number of times the second pass gets it done must be greater than 0 |
+| `LlmTasks` | Can several capabilities be strung into one task (this is what an agent is actually asked to do) | One combined task is finished, and every step along the way is recorded on the tally |
+| `LlmLifetime` | Every capability reports `AddRef` / `Release`; what happens if they are asked by following the list | The name is the whole of the information — a machine caller that walks by the list will certainly come to ask `Release` |
+| `LlmLongRun` | Ten thousand operations whose order is decided by chance | After the run finishes, what answers is still the same runtime |
+| `LlmResources` | What is left after ten thousand times | The thread count / the fd count / RSS (all read from `/proc`), and not only "it did not crash" |
+| `LlmConcurrent` | Several agents on the same device | Each one's objects and answers do not cross over, and the resources when it closes are the same as when it started |
+| `LlmReport` | What this run found, written in one place | Those summary lines — they are there for a person to read, and they are the lines that can be compared directly when an A/B is done afterwards |
 
 ---
 
-## 4. 四条规定（加一例之前先读这个）
+## 4. Four rules (read this before adding a case)
 
-**一、随机必须可复现。** 走动全由一颗种子驱动，种子打印出来，也能用 `LLMDEVICE_SEED` 喂回去。
-「偶发红了」不要变成口头描述 —— 先用同一颗种子重跑。理由是本工程吃过亏：
-同一份代码在不同时间测出来的崩溃率会从 3/10 漂到 9/20，那种数字不能用来归因。
+**One. Randomness must be reproducible.** The whole walk is driven by one seed. The seed is printed, and it can also be fed back with `LLMDEVICE_SEED`. "It went red now and then" must not turn into a verbal description — rerun it with the same seed first. The reason is that this project has been burned by it before: the crash rate measured from the same code at different times can drift from 3/10 to 9/20, and a number of that kind cannot be used to assign a cause.
 
-**二、总数不是判据，名单才是。** 抽样走动里被卡住的样本，名字全部打印
-（`still nothing: CDirectByteBuffer: ...`）。「成功数只是变少了」这件事藏在总数里看不见，
-在名单里一眼就看得见。
+**Two. The total is not the criterion. The list is.** Samples that got stuck in the sample walk have their names printed in full (`still nothing: CDirectByteBuffer: ...`). "The success count merely got smaller" cannot be seen inside the total, and it can be seen at a glance in the list.
 
-**三、判据必须是能被违反的东西。** 断言要逼近 bug，不要绕着它走：
+**Three. A criterion must be something that can be violated.** An assertion has to close in on the bug, and not walk around it:
 
-- 好的判据：`wrongObeyed == 0`（错调用不许被照做）、`BoundAskNumber()` 的差（真的走了 `New`）、
-  `/proc` 里的线程数与 fd 数（真的没留下东西）；
-- 坏的判据：「没崩」—— 出货树 `-DNDEBUG` 会把 assert 吃掉，内存错误也不总变成崩溃；
-  「日志里不再出现那句话」也不行 —— 只要那条路进不去，日志同样是干净的。
+- A good criterion: `wrongObeyed == 0` (a wrong call must not be carried out as asked), the difference of `BoundAskNumber()` (it really went through `New`), the thread count and the fd count in `/proc` (nothing was really left behind);
+- A bad criterion: "it did not crash" — `-DNDEBUG` on the shipping tree swallows asserts, and a memory error does not always become a crash; "that sentence no longer appears in the log" will not do either — as long as that road cannot be entered, the log is clean just the same.
 
-**四、先分清是谁的问题，再决定改谁。** 改桥之前先问：拿一个**只用反射 API** 的最小探针，
-同样的事是不是也发生？本轮就是这么做的 —— `CBigInteger(#2)` 崩溃的最小复现
-（`/home/xilong/hd8t/tmp/ctorprobe.cpp`，不碰桥，只用反射 API）照样死，所以那是运行时的缺陷，
-不属于桥。桥这一侧只做它自己那一半，把证据留下来交给该改的人；
-既不掩饰，也不硬撞。
+**Four. First tell whose problem it is, and then decide whom to change.** Before changing the bridge, ask this: with a minimal probe that **uses only the reflection API**, does the same thing also happen? That is what was done this round — the minimal reproduction of the `CBigInteger(#2)` crash (`/home/xilong/hd8t/tmp/ctorprobe.cpp`, which does not touch the bridge and uses only the reflection API) dies the same way, so that is a defect of the runtime, and it does not belong to the bridge. The bridge side does only its own half, keeps the evidence, and hands it to the person who should make the change; it neither conceals the defect nor rams into it.
 
 ---
 
-## 5. 加一例：先证明它能在改动之前失败
+## 5. Adding a case: first prove that it can fail before the change
 
-1. 先把改动拔掉，跑新用例，把失败存下来（那是证据，不是过程噪音）；
-2. 装上改动跑到绿，**连跑 3 次**（这套用例里靠随机序列才能撞到的地方不少，
-   单次没红不代表它稳）；
-3. 两棵树都来一遍（`como_linux_x64` 与 `como_linux_x64_aubsan`）；
-4. 数字有变化要说清变的是什么、为什么可以接受（造出来的对象数、被拒的次数、资源数）。
+1. Take the change out first, run the new case, and keep the failure (that is evidence, not noise from the process);
+2. Put the change on and run to green, **3 times in a row** (quite a few places in this set of cases can be hit only by a random sequence, and one run that did not go red does not mean it is stable);
+3. Do both trees once each (`como_linux_x64` and `como_linux_x64_aubsan`);
+4. If a number changes, say clearly what changed and why the change can be accepted (the number of objects created, the number of times it was refused, the resource counts).
 
 ---
 
-## 6. `newbound.cpp` 这一处的特别说明
+## 6. A particular note on this one place, `newbound.cpp`
 
-唯一一处编译期的知识在这里，理由与判据重复一遍：
+The only piece of compile-time knowledge is here. The reason and the criterion, stated once more:
 
-- coclass 的每个构造函数都有一个同名 `New`，写着它究竟要什么 —— 那是唯一有人替你核对的地方；
-- 另一条路（`IMetaConstructor::CreateObject(IArgumentList*, …)`）也能用，此刻多数 capability
-  仍是这么造出来的，但清单最后两格（`InterfaceID` 与出来的对象）是运行时自己填的、
-  在元数据里看不出区别，而且这份清单不给编译器看；
-- 所以**编译时认得出的那 23 个构造函数走 `New`，其余照旧**。`New` 拒了就是拒了，
-  不再回头问元数据那位 —— 那是同一件事问两遍，第二遍问的还是另一个东西。
+- Every constructor of a coclass has a `New` of the same name, stating exactly what it wants — that is the only place where someone checks it for you;
+- The other road (`IMetaConstructor::CreateObject(IArgumentList*, …)`) can be used too, and at this moment most capabilities are still created that way, but the last two slots of the list (the `InterfaceID` and the object that comes out) are filled in by the runtime itself, the difference cannot be seen in the metadata, and this list is not shown to the compiler;
+- So **the 23 constructors that can be recognized at compile time go through `New`, and the rest stay as they were**. If `New` refuses, that is a refusal, and it does not turn back to ask the metadata one — that would be asking the same thing twice, and the second time what is asked is again a different thing.
 
-**怎么知道真的走了 `New`**：`BoundAskNumber()` 回答「那个 `New` 至今被问过多少次」。
-`LlmNewBound` 用例在每个 capability 造出来前后各读一次，差为 1 才算走了它。
-现在的数是 `capabilities asked 15 / made 15 / through their New 15`（两棵树相同），
-而抽样走动里的 `of them through a constructor` 仍是 19 —— 与这处改动之前逐字相同。
+**How to know it really went through `New`**: `BoundAskNumber()` answers "how many times that `New` has been asked so far". The `LlmNewBound` case reads it once before and once after each capability is created, and a difference of 1 is what counts as having gone through it. The numbers now are `capabilities asked 15 / made 15 / through their New 15` (the same on both trees), and `of them through a constructor` in the sample walk is still 19 — identical, word for word, to before this change.
 
-**扩一行**：在 `newbound.cpp` 的表里按「coclass 名 + 形参形状」加一条；形状要先与元数据说的
-对得上，对不上说明它是另一个构造头，这里不认。
+**Adding a row**: add one entry to the table in `newbound.cpp` by "coclass name + parameter shape". The shape has to match what the metadata says first; if it does not match, that means it is another constructor head, and this place does not recognize it.
 
-**已知遗留三条**（都写在上一层 README §6，留给各自那一轮）：
-`InspectCapability` 从没说过方法或构造函数「排第几」；
-形参只有一个 `String` 的构造头经 `CreateObject` 会杀死调用者（有独立于桥的复现器）；
-照元数据造出来的对象本身可以是坏的（`CBigInteger` 的 `#4` 造得出来，随后调它的 `Xor`
-死在自己的 `PrepareRepresentation()` 里）。
+**Three known leftovers** (all written in §6 of the README one level up, and left for their own rounds): `InspectCapability` has never said which place in line a method or a constructor is; a constructor head whose only parameter is a `String` kills the caller when it goes through `CreateObject` (there is a reproducer that does not depend on the bridge); an object created according to the metadata can itself be bad (`#4` of `CBigInteger` can be created, and then calling its `Xor` dies inside its own `PrepareRepresentation()`).

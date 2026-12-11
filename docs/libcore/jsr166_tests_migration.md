@@ -1,2379 +1,2374 @@
-# jsr166 并发测试迁移清单
+# jsr166 concurrency-test migration list
 
-本文件记录把 Android libcore 的 `jsr166-tests` 迁移到 COMO libcore 的进度，
-按目录（= 按测试类，jsr166 这一棵树没有子目录）逐个登记，供多轮续做。
+This file records the progress of migrating Android libcore's `jsr166-tests` onto COMO libcore,
+registered directory by directory (= test class by test class; this jsr166 tree has no subdirectories), so later rounds can continue.
 
-- Android 测试源：`/home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166`
-- 迁移到的位置：COMO `test/libcore/como/util/concurrent/` 与
-  `test/libcore/como/util/linkedlist/`、`test/libcore/como/core/threadlocal/`。
-- 每个迁移用例都在其源文件里注明对应的 jsr166 测试文件与测试方法名。
+- Android test source: `/home/xilong/Android80/libcore/jsr166-tests/src/test/java/jsr166`
+- Where they migrate to: COMO `test/libcore/como/util/concurrent/` and
+  `test/libcore/como/util/linkedlist/`, `test/libcore/como/core/threadlocal/`.
+- Every migrated case notes, in its source file, the jsr166 test file and test method it corresponds to.
 
-**本文件是进度记录，不是完成声明。**「已迁移」不等于「已编译」，更不等于
-「已通过」。只有标「已迁移并通过」的才是既迁移过、也实际跑过且通过的。
+**This file is a progress record, not a completion claim.** "Migrated" does not mean "compiled", and it does not mean
+"passed". Only a row marked "migrated and passed" has been migrated, actually run, and passed.
 
 ---
 
-## 1. 盘点结果
+## 1. Inventory
 
-`jsr166-tests/src/test/java/jsr166` **没有子目录**，93 个 `.java` 全部平铺在
-这唯一一个目录里（另有 `JSR166TestCase.java` 这个公共基类，0 个测试方法）。
-所以「以目录为单位」在这里退化为「以类（文件）为单位」分批。
+`jsr166-tests/src/test/java/jsr166` **has no subdirectories**. All 93 `.java` files lie flat in
+this one directory (plus `JSR166TestCase.java`, the shared base class, with 0 test methods).
+So "by directory" here reduces to batching "by class (file)".
 
-| 项 | 数 |
+| Item | Count |
 |---|---:|
-| 目录 | 1 |
-| 文件 | 93 |
-| 测试方法（`public void test*`） | **3398** |
+| Directories | 1 |
+| Files | 93 |
+| Test methods (`public void test*`) | **3398** |
 
-（此前记的 3408 是按另一种口径数的；本表是按
-`grep -cE '^\s+public void test'` 逐文件相加的实测量。）
+(The 3408 recorded earlier was counted by another rule; this table is the measured sum of
+`grep -cE '^\s+public void test'` file by file.)
 
-按方法数排前十：
+Top ten by method count:
 
-| 文件 | 方法 |
+| File | Methods |
 |---|---:|
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） |
-| StampedLockTest.java | 42 | `CStampedLock`（+ 它交出的那一对 `Lock`） | 16（13 → 16） | 40 | 已迁移并通过（2 条不适用，见 §4.19） |
-| LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque`（+ 它一并服务的那一族接口） | 16（12 → 16） | 74 | 已迁移并通过（25 条不适用，见 §4.20） |
-| DelayQueueTest.java | 45 | `CDelayQueue`（+ 它一并服务的那一族接口） | 17（15 → 17） | 33 | 已迁移并通过（12 条不适用，见 §4.21） |
-| PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue`（+ 它一并服务的那一族接口） | 14（12 → 14） | 31 | 已迁移并通过（14 条不适用，见 §4.22） |
-| CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12（9 → 12，list 与 set 合在一个二进制里） | 32 | 已迁移并通过（18 条不适用，见 §4.23） |
-| CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | （同一二进制，见上一行） | 17 | 已迁移并通过（6 条不适用，见 §4.24） |
-| LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13（12 → 13） | 36 | 已迁移并通过（13 条不适用，见 §4.27） |
-| SynchronousQueueTest.java | 33 distinct（93 处定义） | `CSynchronousQueue` | 16（11 → 16） | 29 条已对位（7 + 20 + 2）、1 条一半适用、3 条不适用（见 §4.26） | 已迁移并通过（19 条不适用，见 §4.26；putter 被打断那一半 2026-10-24 才补上） |
-| ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11（9 → 11） | 41 | 已迁移并通过（8 条不适用，见 §4.25） |
-| ReentrantLockTest.java | 48 distinct（130 处定义） |
+| ReentrantReadWriteLockTest.java | 71 distinct (197 definitions) |
+| StampedLockTest.java | 42 | `CStampedLock` (+ the pair of `Lock`s it hands out) | 16 (13 → 16) | 40 | migrated and passed (2 not applicable, see §4.19) |
+| LinkedBlockingDequeTest.java | 99 | `CLinkedBlockingDeque` (+ the family of interfaces it also serves) | 16 (12 → 16) | 74 | migrated and passed (25 not applicable, see §4.20) |
+| DelayQueueTest.java | 45 | `CDelayQueue` (+ the family of interfaces it also serves) | 17 (15 → 17) | 33 | migrated and passed (12 not applicable, see §4.21) |
+| PriorityBlockingQueueTest.java | 45 | `CPriorityBlockingQueue` (+ the family of interfaces it also serves) | 14 (12 → 14) | 31 | migrated and passed (14 not applicable, see §4.22) |
+| CopyOnWriteArrayListTest.java | 50 | `CCopyOnWriteArrayList` | 12 (9 → 12, list and set share one binary) | 32 | migrated and passed (18 not applicable, see §4.23) |
+| CopyOnWriteArraySetTest.java | 23 | `CCopyOnWriteArraySet` | (the same binary, see the row above) | 17 | migrated and passed (6 not applicable, see §4.24) |
+| LinkedBlockingQueueTest.java | 49 | `CLinkedBlockingQueue` | 13 (12 → 13) | 36 | migrated and passed (13 not applicable, see §4.27) |
+| SynchronousQueueTest.java | 33 distinct (93 definitions) | `CSynchronousQueue` | 16 (11 → 16) | 29 aligned (7 + 20 + 2), 1 half-applicable, 3 not applicable (see §4.26) | migrated and passed (19 not applicable, see §4.26; the half where the putter is interrupted was filled in only on 2026-10-24) |
+| ArrayBlockingQueueTest.java | 49 | `CArrayBlockingQueue` | 11 (9 → 11) | 41 | migrated and passed (8 not applicable, see §4.25) |
+| ReentrantLockTest.java | 48 distinct (130 definitions) |
 | CompletableFutureTest.java | 106 |
 | ThreadPoolExecutorTest.java | 104 |
 | LinkedBlockingDequeTest.java | 99 |
 | ThreadPoolExecutorSubclassTest.java | 98 |
-| SynchronousQueueTest.java | 33 distinct（93 处定义） |
+| SynchronousQueueTest.java | 33 distinct (93 definitions) |
 | ConcurrentSkipListSubMapTest.java | 92 |
 | ForkJoinTask8Test.java | 91 |
 | SemaphoreTest.java | 88 |
 
-## 2. COMO 侧能对上的并发能力
+## 2. Concurrency on the COMO side that has a counterpart
 
-COMO libcore 只实现了很少几个并发类。逐个核对过生成物
-（`out/target/<配置>/system/entrypoint/`）：
+COMO libcore implements only a few concurrency classes. Each was checked against the generated
+artifacts (`out/target/<config>/system/entrypoint/`):
 
-| COMO 构件 / 类 | 有 coclass？ | 备注 |
+| COMO component / class | Has a coclass? | Note |
 |---|---|---|
-| `CConcurrentHashMap` | 是 | 接口 `IConcurrentHashMap`，无 Java 8 默认方法 |
-| `CConcurrentLinkedQueue` | 是 | 接口 `IConcurrentLinkedQueue`，无 `ToArray(a)` 重载 |
-| `CDelayQueue` | 是 | 新接口 `IDelayed`（什么时候到期、先后怎么排 —— java 那边是
-  `Delayed extends Comparable<Delayed>`，这里的接口不互相继承，所以两句都问这一张）
-  + coclass；一并服务 `IBlockingQueue` / `IQueue` / `ICollection`。只有到期的才交出去，
-  但「有多少」「走一遍」「按等于什么取走」「一次清空」都管着没到期的（java 如此）。
-  不会说到期的东西一律拒收（`E_CLASS_CAST_EXCEPTION`）。带超时的 `Offer`：java 不看
-  时间也不看单位并给空单位答 true，这里按本库 `IBlockingQueue` 的契约答
+| `CConcurrentHashMap` | yes | interface `IConcurrentHashMap`, no Java 8 default methods |
+| `CConcurrentLinkedQueue` | yes | interface `IConcurrentLinkedQueue`, no `ToArray(a)` overload |
+| `CDelayQueue` | yes | new interface `IDelayed` (when it comes due, and how the order is ranked — on the Java side
+  `Delayed extends Comparable<Delayed>`; interfaces here do not inherit from each other, so both sentences are asked of this one)
+  + coclass; it also serves `IBlockingQueue` / `IQueue` / `ICollection`. Only what has come due is handed out,
+  but "how many", "walk once", "take out by what it equals", and "clear in one go" all cover what has not come due (Java is the same).
+  A thing that cannot say when it comes due is refused in every case (`E_CLASS_CAST_EXCEPTION`). Timed `Offer`: Java looks at
+  neither the time nor the unit, and answers true for a null unit; here, by this library's `IBlockingQueue` contract, the answer is
   `E_NULL_POINTER_EXCEPTION` |
-| `CLinkedTransferQueue` | 是 | 新接口 `ITransferQueue`（转交那五个方法），一并服务
-  `IBlockingQueue` / `IQueue` / `ICollection`；无界，放进去从不等待。「没人来就把东西
-  取回去」（超时与中断都如此）照 java 做了 —— 它自己的说明里没写这句。带超时的
-  `Offer`：java 的 `LinkedTransferQueue` 根本不看时间与单位（无界所以从不等待），
-  给一个空单位也答 true；这里按本库 `IBlockingQueue` 声明的契约答
+| `CLinkedTransferQueue` | yes | new interface `ITransferQueue` (the five transfer methods); also serves
+  `IBlockingQueue` / `IQueue` / `ICollection`; unbounded, putting in never waits. "If nobody comes, take the thing
+  back" (both timeout and interrupt) is done the way Java does it — its own comment does not say this sentence. Timed
+  `Offer`: Java's `LinkedTransferQueue` does not look at the time or the unit at all (unbounded, so it never waits),
+  and answers true even for a null unit; here, by the contract this library's `IBlockingQueue` declares, the answer is
   `E_NULL_POINTER_EXCEPTION` |
-| `CConcurrentLinkedDeque` | 是 | 新接口 `IConcurrentLinkedDeque`；一并服务 `IDeque`。两端各有「答错」与「答空」两种叫法；不含 `toArray(T[])`。链子由一把锁罩着（java 那份是免锁的，它靠 prev 指针反向走，引用计数里那样做要么成环要么读到已放掉的结点） |
-| `CAtomicInteger` | 是 | 无 `updateAndGet` / `accumulateAndGet` 那一批 |
-| `CAtomicLong` | 是 | 同上 |
-| `CAtomicBoolean` | 是 | |
-| `CThreadLocal` | 是 | 无 `InheritableThreadLocal` 那一族 |
-| `ThreadLocalRandom` | **否** | 只有 `IThreadLocalRandom`，生成物里没有 `CThreadLocalRandom`，无法实例化 |
-| `LockSupport` | **否** | 有 `LockSupport.cpp` 但 cdl 里没有 `ILockSupport`，无法实例化 |
-| `CLinkedList` | 是 | 一并服务 `IDeque` / `IQueue`，非并发但 jsr166 里有它的测试 |
-| `CSemaphore` | 是 | 接口 `ISemaphore` |
-| `CReentrantLock` | 是 | 一并服务 `ILock`；无 `Condition`（java 的 `newCondition` 没有对应） |
-| `CReentrantReadWriteLock` | 是 | 新接口 `IReadWriteLock`；两个锁由它自己造、不是 coclass；读锁无 `Condition` |
-| `CStampedLock` | 是 | 新接口 `IStampedLock`；三种拿法（写/读/带希望地读）各答一枚戳，戳是收据不是权利；经 `AsReadWriteLock` 复用 `IReadWriteLock` 的视图；java 16 才有的 `asReadLock` / `asWriteLock` 没有 |
-| `CPhaser` | 是 | 新接口 `IPhaser`；一族（父子）共用一个回合数，java 的 `onAdvance` 是给子类留的，这里按它自己的答案（数到零就结束） |
-| `CLinkedBlockingQueue` / `CArrayBlockingQueue` | 是 | 一并服务 `IBlockingQueue` |
-| `CLinkedBlockingDeque` | 是 | 新接口 `IBlockingDeque`（两端各自带时间的那八个）；一并服务 `IDeque` 与 `IBlockingQueue`；java 的它没有公平一档 |
-| `CThreadPoolExecutor` / `CExecutors` | 是 | java 的静态工厂在 `ExecutorsStatic::Class` 上 |
-| `CAtomicReference` | 是 | 无 `*StampedReference` / `*MarkableReference` / `*FieldUpdater` / `*Array` |
-| `CAtomicStampedReference` / `CAtomicMarkableReference` | 是 | java 的 lambda 方法没有声明 |
-| `CDoubleAdder` | 是 | 无 `DoubleAccumulator` |
-| `CCopyOnWriteArrayList` / `CCopyOnWriteArraySet` | 是 | 迭代器的 `Remove` 照 java 答不支持 |
-| `CConcurrentSkipListMap` / `CConcurrentSkipListSet` | 是 | 无 java 8 的默认方法与 lambda 方法 |
-| `CCountDownLatch` | 是 | 接口 `ICountDownLatch` |
-| `CCyclicBarrier` | 是 | 接口 `ICyclicBarrier`，无 `Phaser` |
-| `CExchanger` | 是 | 接口 `IExchanger` |
-| `CSynchronousQueue` | 是 | 一并服务 `IBlockingQueue`；不持有元素，作为集合一律答「空」 |
-| `CPriorityBlockingQueue` | 是 | 一并服务 `IBlockingQueue`；按元素自己说的顺序排，不收 `Comparator` |
-| `CAtomicIntegerArray` / `CAtomicLongArray` / `CAtomicReferenceArray` | 是 | 三个新接口；不收 lambda（`updateAndGet` 那族）与 `lazySet` |
-| `CTimeUnit` | 是 | 接口 `ITimeUnit`，换算与 java 逐值相同 |
+| `CConcurrentLinkedDeque` | yes | new interface `IConcurrentLinkedDeque`; also serves `IDeque`. Each end has two names, "answer an error" and "answer empty"; no `toArray(T[])`. The chain is covered by one lock (the Java one is lock-free; it walks backward by the prev pointer, and doing that under reference counting either makes a cycle or reads a node that has already been released) |
+| `CAtomicInteger` | yes | no `updateAndGet` / `accumulateAndGet` family |
+| `CAtomicLong` | yes | same as above |
+| `CAtomicBoolean` | yes | |
+| `CThreadLocal` | yes | no `InheritableThreadLocal` family |
+| `ThreadLocalRandom` | **no** | only `IThreadLocalRandom`; the generated artifacts have no `CThreadLocalRandom`, so it cannot be instantiated |
+| `LockSupport` | **no** | there is `LockSupport.cpp` but the cdl has no `ILockSupport`, so it cannot be instantiated |
+| `CLinkedList` | yes | also serves `IDeque` / `IQueue`; not concurrent, but jsr166 has tests for it |
+| `CSemaphore` | yes | interface `ISemaphore` |
+| `CReentrantLock` | yes | also serves `ILock`; no `Condition` (Java's `newCondition` has no counterpart) |
+| `CReentrantReadWriteLock` | yes | new interface `IReadWriteLock`; the two locks are made by it itself, not coclasses; the read lock has no `Condition` |
+| `CStampedLock` | yes | new interface `IStampedLock`; three ways of taking it (write / read / optimistic read) each answer one stamp; a stamp is a receipt, not a right; `AsReadWriteLock` reuses the `IReadWriteLock` view; Java 16's `asReadLock` / `asWriteLock` are absent |
+| `CPhaser` | yes | new interface `IPhaser`; a family (parent and child) shares one phase number; Java's `onAdvance` is left for subclasses, and here it uses its own answer (counting down to zero ends it) |
+| `CLinkedBlockingQueue` / `CArrayBlockingQueue` | yes | also serve `IBlockingQueue` |
+| `CLinkedBlockingDeque` | yes | new interface `IBlockingDeque` (the eight timed methods, one set at each end); also serves `IDeque` and `IBlockingQueue`; Java's has no fairness tier |
+| `CThreadPoolExecutor` / `CExecutors` | yes | Java's static factories are on `ExecutorsStatic::Class` |
+| `CAtomicReference` | yes | no `*StampedReference` / `*MarkableReference` / `*FieldUpdater` / `*Array` |
+| `CAtomicStampedReference` / `CAtomicMarkableReference` | yes | Java's lambda methods are not declared |
+| `CDoubleAdder` | yes | no `DoubleAccumulator` |
+| `CCopyOnWriteArrayList` / `CCopyOnWriteArraySet` | yes | the iterator's `Remove` answers unsupported, as Java does |
+| `CConcurrentSkipListMap` / `CConcurrentSkipListSet` | yes | no Java 8 default methods or lambda methods |
+| `CCountDownLatch` | yes | interface `ICountDownLatch` |
+| `CCyclicBarrier` | yes | interface `ICyclicBarrier`, no `Phaser` |
+| `CExchanger` | yes | interface `IExchanger` |
+| `CSynchronousQueue` | yes | also serves `IBlockingQueue`; holds no elements; as a collection it always answers "empty" |
+| `CPriorityBlockingQueue` | yes | also serves `IBlockingQueue`; ordered by the order the elements themselves state; does not take a `Comparator` |
+| `CAtomicIntegerArray` / `CAtomicLongArray` / `CAtomicReferenceArray` | yes | three new interfaces; does not take lambdas (the `updateAndGet` family) or `lazySet` |
+| `CTimeUnit` | yes | interface `ITimeUnit`; conversions match Java value by value |
 
-上表后半（从 `CSemaphore` 起到 `CTimeUnit`，以及 `atomic` 下新加的 `CAtomicStampedReference`、`CAtomicMarkableReference`、`CDoubleAdder`）是 2026-10 按 java.util.concurrent
-**新移植进来**的 coclass：它们有实现、各有自己的 COMO 用例
-（`test/libcore/como/util/concurrent/` 下的 semaphore、locks、blockingqueue、
-executor、atomic、copyonwrite、skiplist、countdownlatch、cyclicbarrier、
-exchanger、synchronousqueue、priorityblockingqueue 十二个目录，
-atomic 下另有 integerarray、longarray、referencearray 三个，locks 下有 reentrantlock、readwritelock、stampedlock 三个，另有 linkedblockingdeque、phaser 两个）。这一句原先写的是「jsr166 的对应测试一句都还没迁」，现在已经不对：从那以后逐类迁了
-`SemaphoreTest` 到 `AtomicMarkableReferenceTest` 那一批（见 §3 表与 §4.14 起的各节）。
-**最后一个被漏掉的是 `ThreadPoolExecutorTest`**：它在 §3 里一直被算进「其余：无对应
-实现」，与 §2 上面这张表自相矛盾，本轮补上（§4.33）。
+The second half of the table above (from `CSemaphore` through `CTimeUnit`, and the newly added `CAtomicStampedReference`,
+`CAtomicMarkableReference`, and `CDoubleAdder` under `atomic`) are coclasses **newly ported in** in 2026-10 from java.util.concurrent:
+they have implementations, and each has its own COMO cases
+(under `test/libcore/como/util/concurrent/`, the twelve directories semaphore, locks, blockingqueue,
+executor, atomic, copyonwrite, skiplist, countdownlatch, cyclicbarrier,
+exchanger, synchronousqueue, and priorityblockingqueue;
+under atomic there are also integerarray, longarray, and referencearray, under locks there are reentrantlock, readwritelock, and stampedlock, and there are also linkedblockingdeque and phaser). The sentence originally written here was "not one of the corresponding jsr166 tests has been migrated yet", and that is no longer true: since then, class by class, the batch from
+`SemaphoreTest` through `AtomicMarkableReferenceTest` has been migrated (see the table in §3 and the sections from §4.14 on).
+**The last one that had been left out is `ThreadPoolExecutorTest`**: in §3 it had been counted among "the rest: no corresponding
+implementation", which contradicts the table above in §2. This round fills it in (§4.33).
 
-仍然没有实现的（因此对应目录整体不适用）：`ForkJoinPool` /
-`CompletableFuture` / `ScheduledExecutorService`、
-`AbstractQueuedSynchronizer`、
-其余 `BlockingQueue` / `Deque`（除 `CLinkedList` 与已实现的那五个）、
-`LongAccumulator` / `DoubleAccumulator`（java 把要做的
-运算作为 lambda 交进去，接口传不了）、`*FieldUpdater` / `*Array`、
-`ThreadLocalRandom`。
+Still not implemented (so the corresponding directories do not apply as a whole): `ForkJoinPool` /
+`CompletableFuture` / `ScheduledExecutorService`,
+`AbstractQueuedSynchronizer`,
+the remaining `BlockingQueue` / `Deque` (other than `CLinkedList` and the five already implemented),
+`LongAccumulator` / `DoubleAccumulator` (Java hands the operation in as a
+lambda, and an interface cannot pass that), `*FieldUpdater` / `*Array`,
+`ThreadLocalRandom`.
 
-## 3. 逐目录（逐类）状态
+## 3. Status, directory by directory (class by class)
 
-状态含义：
+What the statuses mean:
 
-- **已迁移并通过**：用例已写、已编译、已执行且通过。
-- **部分迁移**：类里有一部分方法迁了，其余列了不适用原因。
-- **尚未迁移**：能做但还没做。
-- **不适用**：COMO 没有对应实现 / 对应 API，迁不了。
+- **migrated and passed**: the case is written, compiled, executed, and passed.
+- **partially migrated**: some methods of the class are migrated; the rest are listed with a reason they do not apply.
+- **not yet migrated**: it can be done, and it has not been done.
+- **not applicable**: COMO has no corresponding implementation / corresponding API, so it cannot be migrated.
 
-| jsr166 文件 | 方法 | COMO 对应 | COMO 用例 | 已迁移方法 | 状态 |
+| jsr166 file | Methods | COMO counterpart | COMO cases | Methods migrated | Status |
 |---|---:|---|---:|---:|---|
-| ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 36（17 → 36） | 35 | 已迁移并通过（3 例不适用） |
-| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13（12 → 13） | 57 | 已迁移并通过（5 例不适用） |
-| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 17（13 → 17） | 50 | 已迁移并通过（6 例不适用；交接者不算等待的消费者、一边放一边倒、取走再放回这 3 条 2026-10-24 补上） |
-| DelayQueueTest.java | 45 | `CDelayQueue` | 19（15 → 19） | 42 | 已迁移并通过（3 例不适用；AddAll 的四张脸与一边放一边倒这 4 条 2026-10-24 补上） |
-| AbstractQueueTest.java | 12 | `AbstractQueue`（既有的基类，经 `CArrayBlockingQueue` 问） | 8（新增） | 12 | 已迁移并通过 |
-| BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9（新增） | 18 | 已迁移并通过 |
-| TimeUnitTest.java | 17 | `CTimeUnit` | 11（10 → 11） | 16 | 已迁移并通过（`testSerialization` 不适用） |
-| EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1（新增，其余 7 例此前已在这两个目录里） | 8 | 已迁移并通过 |
-| CollectionTest.java | 2 | — | 0 | 0 | 不适用：抽象类，被各集合的测试参数化，唯一那条「空的就是空的」每个集合都在问 |
-| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 48（30 → 48） | 49 | 已迁移并通过（5 例不适用；两条 2026-10-24 为「扩容时不许丢」与压力表） |
-| AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20（14 → 20） | 19 | 已迁移并通过（1 例不适用） |
-| AtomicLongTest.java | 20 | `CAtomicLong` | 19（13 → 19） | 19 | 已迁移并通过（1 例不适用） |
-| AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10（7 → 10） | 9 | 已迁移并通过（1 例不适用） |
-| LinkedListTest.java | 46 | `CLinkedList`（+`IDeque`） | 64（27 → 64） | 44 | 已迁移并通过（2 例不适用） |
-| ThreadLocalTest.java | 3 | `CThreadLocal` | 5（既有） | 1 | 已迁移并通过（2 例不适用） |
-| PhaserTest.java | 38 | `CPhaser` | 17（13 → 17） | 37 | 已迁移并通过（中断前后那 4 条与带时间等待被打断那条 2026-10-24 补上，并抓到一处「时间不是正数时先看时间」的缺陷，见 §6.33；回合数回绕要走上 21 亿轮，不做） |
-| SemaphoreTest.java | 40 distinct（88 处定义） | `CSemaphore` | 15（8 → 15） | 40 条全部有归属（23 点名 + 17 变体，变体都由 5 个用例覆盖） | 已迁移（见 §4.14；28 条多线程场景 2026-10-24 按公平/不公平各问一遍，并抓到一处「先问中断」的缺陷，见 §6.32） |
-| CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9（6 → 9） | 15 | 已迁移并通过（3 例不适用，见 §4.15） |
-| CountDownLatchTest.java | 9 | `CCountDownLatch` | 11（9 → 11） | 9 | 已迁移并通过 |
-| ExchangerTest.java | 6 | `CExchanger` | 10（7 → 10） | 6 | 已迁移并通过（两条中断的此前没有用例，见文末 2026-10-24） |
-| ReentrantLockTest.java | 48 distinct（130 处定义） | `CReentrantLock`（+ 它自己造的 `Condition`） | 20（13 → 20） | 41 对位 / 7 不适用（48 条全部有归属） | 已重算（旧记「34 覆盖 + 22 不适用 = 56」比 48 还大，是把定义处数当方法数了；逐条结果见 §4.17） |
-| ReentrantReadWriteLockTest.java | 71 distinct（197 处定义） | `CReentrantReadWriteLock`（+ 它那一对 `Lock`，+ 写锁造的 `Condition`） | 19（9 → 19） | 54 对位（37 + 17）/ 17 不适用（71 条全部有归属） | 部分迁移（旧记「47 覆盖 + 19 不适用 = 66」不成立，见 §4.18） |
-| ConcurrentHashMap8Test.java | 87 | 无 Java 8 默认方法 | 0 | 0 | 不适用 |
-| Atomic8Test.java | 40 | 无 `updateAndGet` 那族 | 0 | 0 | 不适用 |
-| ThreadLocalRandomTest.java | 18 | 无 coclass | 0 | 0 | 不适用 |
-| ThreadLocalRandom8Test.java | 14 | 无 coclass | 0 | 0 | 不适用 |
-| LockSupportTest.java | 48 | 无 `ILockSupport` | 0 | 0 | 不适用 |
-| ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 10（6 → 10） | 16 | 部分迁移（44 条不适用，见 §4.29） |
-| ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 10（6 → 10） | 10 | 部分迁移（31 条不适用，见 §4.29） |
-| AtomicIntegerArrayTest.java | 19 | `CAtomicIntegerArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
-| AtomicLongArrayTest.java | 19 | `CAtomicLongArray` | 8（7 → 8） | 13 | 部分迁移（6 条不适用，见 §4.30） |
-| AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7（6 → 7） | 7 | 部分迁移（6 条不适用，见 §4.30） |
-| LongAdderTest.java | 13 | `CLongAdder` | 6（5 → 6） | 6 | 部分迁移（7 条不适用，见 §4.31） |
-| DoubleAdderTest.java | 11 | `CDoubleAdder` | 5（4 → 5） | 4 | 部分迁移（7 条不适用，见 §4.31） |
-| AtomicReferenceTest.java | 10 | `CAtomicReference` | 8（7 → 8） | 6 | 部分迁移（4 条不适用，见 §4.32） |
-| AtomicStampedReferenceTest.java | 7 | `CAtomicStampedReference` | 8（7 → 8） | 5 | 部分迁移（2 条不适用，见 §4.32） |
-| AtomicMarkableReferenceTest.java | 7 | `CAtomicMarkableReference` | 7（6 → 7） | 5 | 部分迁移（2 条不适用，见 §4.32） |
-| ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51（28 → 51） | 50 | 部分迁移（54 条不适用，见 §4.33；其中 10 条本轮新迁，40 条由既有用例逐条守住） |
-| ExecutorsTest.java | 32 | `CExecutors`（`ExecutorsStatic::Class` 三个工厂） | 32 个里的工厂三条由 executor 目录的既有用例守住 | 4 | 部分迁移（28 条不适用，见 §4.33） |
-| 其余 54 个文件 | 1959 | 无对应实现 | 0 | 0 | 不适用 |
-| **合计** | **3398** | | **310** | **754** |
+| ConcurrentLinkedQueueTest.java | 38 | `CConcurrentLinkedQueue` | 36 (17 → 36) | 35 | migrated and passed (3 cases not applicable) |
+| ConcurrentLinkedDequeTest.java | 62 | `CConcurrentLinkedDeque` | 13 (12 → 13) | 57 | migrated and passed (5 cases not applicable) |
+| LinkedTransferQueueTest.java | 56 | `CLinkedTransferQueue` | 17 (13 → 17) | 50 | migrated and passed (6 cases not applicable; the 3 about "a transferer does not count as a waiting consumer", "draining while another thread is still putting in", and "take out and put back in" were filled in on 2026-10-24) |
+| DelayQueueTest.java | 45 | `CDelayQueue` | 19 (15 → 19) | 42 | migrated and passed (3 cases not applicable; the 4 about the four faces of AddAll and draining while another thread is still putting in were filled in on 2026-10-24) |
+| AbstractQueueTest.java | 12 | `AbstractQueue` (the existing base class, asked through `CArrayBlockingQueue`) | 8 (added) | 12 | migrated and passed |
+| BlockingQueueTest.java | 18 | `CArrayBlockingQueue` / `CLinkedBlockingQueue` | 9 (added) | 18 | migrated and passed |
+| TimeUnitTest.java | 17 | `CTimeUnit` | 11 (10 → 11) | 16 | migrated and passed (`testSerialization` not applicable) |
+| EntryTest.java | 8 | `CSimpleEntry` / `CSimpleImmutableEntry` | 1 (added; the other 7 cases were already in these two directories) | 8 | migrated and passed |
+| CollectionTest.java | 2 | — | 0 | 0 | not applicable: an abstract class, parameterized by each collection's tests; the only one, "empty is empty", is asked by every collection |
+| ConcurrentHashMapTest.java | 54 | `CConcurrentHashMap` | 48 (30 → 48) | 49 | migrated and passed (5 cases not applicable; two on 2026-10-24 are for "must not drop during resize" and the stress table) |
+| AtomicIntegerTest.java | 20 | `CAtomicInteger` | 20 (14 → 20) | 19 | migrated and passed (1 case not applicable) |
+| AtomicLongTest.java | 20 | `CAtomicLong` | 19 (13 → 19) | 19 | migrated and passed (1 case not applicable) |
+| AtomicBooleanTest.java | 10 | `CAtomicBoolean` | 10 (7 → 10) | 9 | migrated and passed (1 case not applicable) |
+| LinkedListTest.java | 46 | `CLinkedList` (+`IDeque`) | 64 (27 → 64) | 44 | migrated and passed (2 cases not applicable) |
+| ThreadLocalTest.java | 3 | `CThreadLocal` | 5 (already there) | 1 | migrated and passed (2 cases not applicable) |
+| PhaserTest.java | 38 | `CPhaser` | 17 (13 → 17) | 37 | migrated and passed (the 4 about before and after an interrupt, and the one about a timed wait being interrupted, were filled in on 2026-10-24, and one defect was caught, "when the time is not positive, look at the time first", see §6.33; phase-number wraparound would take 2.1 billion rounds, and is not done) |
+| SemaphoreTest.java | 40 distinct (88 definitions) | `CSemaphore` | 15 (8 → 15) | all 40 are accounted for (23 named + 17 variants; the variants are covered by 5 cases) | migrated (see §4.14; on 2026-10-24 the 28 multithreaded scenarios were asked once fair and once non-fair, and one defect, "ask about the interrupt first", was caught, see §6.32) |
+| CyclicBarrierTest.java | 18 | `CCyclicBarrier` | 9 (6 → 9) | 15 | migrated and passed (3 cases not applicable, see §4.15) |
+| CountDownLatchTest.java | 9 | `CCountDownLatch` | 11 (9 → 11) | 9 | migrated and passed |
+| ExchangerTest.java | 6 | `CExchanger` | 10 (7 → 10) | 6 | migrated and passed (the two about interrupts had no case before; see the note at the end dated 2026-10-24) |
+| ReentrantLockTest.java | 48 distinct (130 definitions) | `CReentrantLock` (+ the `Condition` it makes itself) | 20 (13 → 20) | 41 aligned / 7 not applicable (all 48 are accounted for) | recomputed (the old note "34 covered + 22 not applicable = 56" is larger than 48, because definition sites were counted as methods; the result method by method is in §4.17) |
+| ReentrantReadWriteLockTest.java | 71 distinct (197 definitions) | `CReentrantReadWriteLock` (+ that pair of `Lock`s, + the `Condition` the write lock makes) | 19 (9 → 19) | 54 aligned (37 + 17) / 17 not applicable (all 71 are accounted for) | partially migrated (the old note "47 covered + 19 not applicable = 66" does not hold, see §4.18) |
+| ConcurrentHashMap8Test.java | 87 | no Java 8 default methods | 0 | 0 | not applicable |
+| Atomic8Test.java | 40 | no `updateAndGet` family | 0 | 0 | not applicable |
+| ThreadLocalRandomTest.java | 18 | no coclass | 0 | 0 | not applicable |
+| ThreadLocalRandom8Test.java | 14 | no coclass | 0 | 0 | not applicable |
+| LockSupportTest.java | 48 | no `ILockSupport` | 0 | 0 | not applicable |
+| ConcurrentSkipListMapTest.java | 60 | `CConcurrentSkipListMap` | 10 (6 → 10) | 16 | partially migrated (44 not applicable, see §4.29) |
+| ConcurrentSkipListSetTest.java | 41 | `CConcurrentSkipListSet` | 10 (6 → 10) | 10 | partially migrated (31 not applicable, see §4.29) |
+| AtomicIntegerArrayTest.java | 19 | `CAtomicIntegerArray` | 8 (7 → 8) | 13 | partially migrated (6 not applicable, see §4.30) |
+| AtomicLongArrayTest.java | 19 | `CAtomicLongArray` | 8 (7 → 8) | 13 | partially migrated (6 not applicable, see §4.30) |
+| AtomicReferenceArrayTest.java | 13 | `CAtomicReferenceArray` | 7 (6 → 7) | 7 | partially migrated (6 not applicable, see §4.30) |
+| LongAdderTest.java | 13 | `CLongAdder` | 6 (5 → 6) | 6 | partially migrated (7 not applicable, see §4.31) |
+| DoubleAdderTest.java | 11 | `CDoubleAdder` | 5 (4 → 5) | 4 | partially migrated (7 not applicable, see §4.31) |
+| AtomicReferenceTest.java | 10 | `CAtomicReference` | 8 (7 → 8) | 6 | partially migrated (4 not applicable, see §4.32) |
+| AtomicStampedReferenceTest.java | 7 | `CAtomicStampedReference` | 8 (7 → 8) | 5 | partially migrated (2 not applicable, see §4.32) |
+| AtomicMarkableReferenceTest.java | 7 | `CAtomicMarkableReference` | 7 (6 → 7) | 5 | partially migrated (2 not applicable, see §4.32) |
+| ThreadPoolExecutorTest.java | 104 | `CThreadPoolExecutor` / `CExecutors` | 51 (28 → 51) | 50 | partially migrated (54 not applicable, see §4.33; 10 of them were newly migrated this round, and 40 are held, method by method, by existing cases) |
+| ExecutorsTest.java | 32 | `CExecutors` (three factories on `ExecutorsStatic::Class`) | the three factory ones among the 32 are held by existing cases in the executor directory | 4 | partially migrated (28 not applicable, see §4.33) |
+| the other 54 files | 1959 | no corresponding implementation | 0 | 0 | not applicable |
+| **Total** | **3398** | | **310** | **754** |
 
-（合计这一行按表格逐行重算：1439 个方法分在 39 个有名有姓的文件里，
-其余 54 个文件 1959 个方法。已迁移一列此前写的是 983，与逐行相加的 689 对不上；
-2026-10-24 又按逐行核了一遍三处账目（并发双端队列 +1、交接队列 +7、延迟队列 +3），
-从 743 变成 754，用例从 304 变成 310（其中 4 条是交接/延迟队列的新例子，1 条是信号量的，1 条是相位的），
-仍以逐行为准。54 个「其余」文件里有 14 个
-自己一条测试方法都没有，是变体子类（`ArrayBlockingQueueFairTest` 一类）与公共基类
-`JSR166TestCase`。）
+(The total row was recomputed from the table, row by row: 1439 methods are split across 39 named files,
+and the other 54 files have 1959 methods. The migrated column was previously written as 983, which did not add up to the row-by-row 689;
+on 2026-10-24 the three accounts were checked again row by row (concurrent deque +1, transfer queue +7, delay queue +3),
+going from 743 to 754, and cases from 304 to 310 (4 of them are new examples of the transfer/delay queues, 1 is the semaphore's, 1 is the phaser's),
+and the row-by-row figures still stand. Of the 54 "other" files, 14
+have no test method of their own; they are variant subclasses (the `ArrayBlockingQueueFairTest` kind) and the shared base class
+`JSR166TestCase`.)
 
-「已迁移方法」这一列数的是**原 jsr166 测试方法**，不是 COMO 用例数 —— 一个
-COMO 用例可能同时守住几个原方法（例如「队列按进的顺序出」同时是 `testPoll`
-与 `testSize` 的一部分），也可能一个原方法拆成几例。
+The "methods migrated" column counts **original jsr166 test methods**, not COMO cases — one
+COMO case may hold several original methods at once (for example "the queue comes out in the order it went in" is both part of `testPoll`
+and part of `testSize`), and one original method may be split into several cases.
 
-## 4. 每个已处理目录的逐方法情况
+## 4. Method-by-method status of each directory already handled
 
-### 4.1 `ConcurrentLinkedQueueTest.java`（38 → 迁 35，不适用 3）
+### 4.1 `ConcurrentLinkedQueueTest.java` (38 → migrated 35, not applicable 3)
 
-不适用：`testToArray_NullArg`、`testToArray1_BadArg`（都要 `toArray(T[])`，
-这个队列只按自己造的数组回答，没有「交进来的数组」可拒绝）、
-`testSerialization`（无序列化）。
+Not applicable: `testToArray_NullArg`, `testToArray1_BadArg` (both need `toArray(T[])`;
+this queue answers only with an array it makes itself, and there is no "array handed in" it can refuse),
+`testSerialization` (no serialization).
 
-本轮新增 17 例（`test/libcore/como/util/concurrent/concurrentlinkedqueue/main.cpp`），
-覆盖 `testConstructor1`、`testConstructor4`、`testConstructor5`、`testSize`、
-`testOffer`、`testAdd`、`testAddAll2`、`testAddAll3`、`testAddAll5`、`testPoll`、
-`testPeek`、`testRemove`、`testRemoveElement`、`testContains`、`testToArray2`、
-`testEmptyIterator`、`testIteratorOrdering`、`testWeaklyConsistentIteration`、
-`testToString`。jsr166 的 `SIZE` 是 20，这里照抄。期望值都是在本机 JDK 上读出来
-的，不是照实现推的。
+17 cases added this round (`test/libcore/como/util/concurrent/concurrentlinkedqueue/main.cpp`),
+covering `testConstructor1`, `testConstructor4`, `testConstructor5`, `testSize`,
+`testOffer`, `testAdd`, `testAddAll2`, `testAddAll3`, `testAddAll5`, `testPoll`,
+`testPeek`, `testRemove`, `testRemoveElement`, `testContains`, `testToArray2`,
+`testEmptyIterator`, `testIteratorOrdering`, `testWeaklyConsistentIteration`,
+`testToString`. jsr166's `SIZE` is 20, copied here. Every expected value was read on the local JDK,
+not deduced from the implementation.
 
-### 4.2 `ConcurrentHashMapTest.java`（54 → 迁 49，不适用 5）
+### 4.2 `ConcurrentHashMapTest.java` (54 → migrated 49, not applicable 5)
 
-不适用：`testSerialization`（无序列化）与 `testComparableFamily`、
-`testGenericComparable`、`testGenericComparable2`、`testMixedComparable`
-（这四条全靠 Java 在过满的桶里用 `Comparable` 判定碰撞键的先后，这个表的桶
-里没有这种判定可测）。
+Not applicable: `testSerialization` (no serialization) and `testComparableFamily`,
+`testGenericComparable`, `testGenericComparable2`, `testMixedComparable`
+(all four depend on Java using `Comparable`, inside an overfull bucket, to rank colliding keys; this table's buckets
+have no such ranking that can be tested).
 
-本轮新增 15 例（`.../concurrenthashmap/main.cpp`），覆盖 `testHashCode`、
-`testGet`、`testKeySetToArray`、`testValuesToArray`、`testEntrySetToArray`、
-`testConstructor1`…`testConstructor5`、`testGet_NullPointerException`、
-`testContainsKey_NullPointerException`、`testContainsValue_NullPointerException`、
-`testContains_NullPointerException`、`testPutIfAbsent1/2_NullPointerException`、
-`testReplace_NullPointerException`、`testReplaceValue_NullPointerException`、
-`testReplace2_NullPointerException`、`testReplaceValue2/3_NullPointerException`、
-`testRemove1/2_NullPointerException`、`testRemove3`、`testSetValueWriteThrough`。
-另有 2 例是本轮为「键集按接口要数组」与「视图的 ContainsAll 收到空指针」两条
-缺陷自写的回归，不是 jsr166 的方法（见 §6）。
+15 cases added this round (`.../concurrenthashmap/main.cpp`), covering `testHashCode`,
+`testGet`, `testKeySetToArray`, `testValuesToArray`, `testEntrySetToArray`,
+`testConstructor1`…`testConstructor5`, `testGet_NullPointerException`,
+`testContainsKey_NullPointerException`, `testContainsValue_NullPointerException`,
+`testContains_NullPointerException`, `testPutIfAbsent1/2_NullPointerException`,
+`testReplace_NullPointerException`, `testReplaceValue_NullPointerException`,
+`testReplace2_NullPointerException`, `testReplaceValue2/3_NullPointerException`,
+`testRemove1/2_NullPointerException`, `testRemove3`, `testSetValueWriteThrough`.
+Another 2 cases were written this round as regressions for the two defects "the key set asks for an array by interface" and "a view's ContainsAll is given a null pointer",
+and they are not jsr166 methods (see §6).
 
-### 4.3 `AtomicIntegerTest` / `AtomicLongTest` / `AtomicBooleanTest`（50 → 迁 47）
+### 4.3 `AtomicIntegerTest` / `AtomicLongTest` / `AtomicBooleanTest` (50 → migrated 47)
 
-各不适用 1 例（`testSerialization`）。本轮各补：`testConstructor`、
-`testConstructor2`、`testCompareAndSetInMultipleThreads`、`testToString`、
-`testIntValue`、`testLongValue`、`testFloatValue`、`testDoubleValue`（布尔那组
-没有后四个）。`VALUES` 照 jsr166 取
-`{ MIN_VALUE, -1, 0, 1, 42, MAX_VALUE }`，长整型再加两级 `Long.MIN/MAX_VALUE`。
-多线程 CAS 那条用两条线程 + 明确的完成条件（一条把 1 改成 2，另一条只等 2 出来
-改成 3，主调用方 `Join(10000)` 后再断言 3），不靠睡眠猜时序。
-另各加 1 例自写的两端回绕（见 §6 说明）。
+1 case each is not applicable (`testSerialization`). Filled in this round, each: `testConstructor`,
+`testConstructor2`, `testCompareAndSetInMultipleThreads`, `testToString`,
+`testIntValue`, `testLongValue`, `testFloatValue`, `testDoubleValue` (the boolean group
+does not have the last four). `VALUES` is taken from jsr166 as
+`{ MIN_VALUE, -1, 0, 1, 42, MAX_VALUE }`, and the long integer adds the two further levels `Long.MIN/MAX_VALUE`.
+The multithreaded CAS one uses two threads plus an explicit completion condition (one changes 1 into 2, the other only waits until 2 appears and
+changes it into 3, and the main caller asserts 3 after `Join(10000)`), and does not guess the timing by sleeping.
+Each also adds 1 self-written case of wraparound at both ends (see the note in §6).
 
-### 4.4 `LinkedListTest.java`（46 → 迁 44，不适用 2）
+### 4.4 `LinkedListTest.java` (46 → migrated 44, not applicable 2)
 
-不适用：`testToArray_NullArg`、`testToArray1_BadArg`（要 `toArray(T[])`）。
+Not applicable: `testToArray_NullArg`, `testToArray1_BadArg` (they need `toArray(T[])`).
 
-本轮新增 37 例（`test/libcore/como/util/linkedlist/main.cpp`，27 → 64）。这个
-类不在并发包里，但它是 jsr166-tests 里 COMO `CLinkedList` 唯一能对上的一大块，
-且 `CLinkedList` 一并服务 `IDeque`，jsr166 的 `addFirst` / `push` / `pop` /
+37 cases added this round (`test/libcore/como/util/linkedlist/main.cpp`, 27 → 64). This
+class is not in the concurrency package, but it is the one large block in jsr166-tests that COMO's `CLinkedList` can line up with,
+and `CLinkedList` also serves `IDeque`. jsr166's `addFirst` / `push` / `pop` /
 `offerFirst` / `pollLast` / `peekFirst` / `peekLast` / `getFirst` / `getLast` /
-`removeFirstOccurrence` / `removeLastOccurrence` / `descendingIterator` 全部有
-对应。**一处与 `ConcurrentLinkedQueue` 相反的语义要留意**：`LinkedList` 是**允许**
-持有空的（`offer(null)` 成功、`contains(null)` 为真），这一条单独成一例守着。
+`removeFirstOccurrence` / `removeLastOccurrence` / `descendingIterator` all have
+counterparts. **One semantic point, the opposite of `ConcurrentLinkedQueue`, has to be kept in mind**: `LinkedList` **is allowed**
+to hold null (`offer(null)` succeeds, `contains(null)` is true), and that one is held by a case of its own.
 
-### 4.5 `ThreadLocalTest.java`（3 → 迁 1，不适用 2）
+### 4.5 `ThreadLocalTest.java` (3 → migrated 1, not applicable 2)
 
-不适用：`testRemoveITL`、`testGenericITL` —— 两条都建在
-`InheritableThreadLocal` 上（`initialValue()` 与 `childValue()`），
-COMO 的 `IThreadLocal` 契约里「没设过值的线程答空句柄」，没有继承那一族。
-可迁的 `testRemove` 在既有的 `test/libcore/como/core/threadlocal/main.cpp`
-里已经由 `ThreadLocalTest.TestRemove` 守住，本轮没有重复写。
+Not applicable: `testRemoveITL`, `testGenericITL` — both are built on
+`InheritableThreadLocal` (`initialValue()` and `childValue()`).
+In COMO's `IThreadLocal` contract, "a thread that has never had a value set answers a null handle"; there is no inheriting family.
+The migratable `testRemove` is already held by `ThreadLocalTest.TestRemove` in the existing `test/libcore/como/core/threadlocal/main.cpp`,
+and this round did not write it again.
 
-### 4.6 `ConcurrentLinkedDequeTest.java`（62 → 迁 57，不适用 5）
+### 4.6 `ConcurrentLinkedDequeTest.java` (62 → migrated 57, not applicable 5)
 
-不适用：`testToArray_NullArg`、`testToArray1_BadArg`、`testToArray2`（都要
-`toArray(T[])`，这个 deque 只按自己造的数组回答，与 `CConcurrentLinkedQueue` 同一个
-缺口）、`testSerialization`（COMO 这一族没有序列化）、`testWeaklyConsistentIteration`
-（这里走的是「要迭代器那一刻的整份拷贝」，比 java 的弱一致性更强，写不出「走着走着
-看见新加的」那一支）。
+Not applicable: `testToArray_NullArg`, `testToArray1_BadArg`, `testToArray2` (all need
+`toArray(T[])`; this deque answers only with an array it makes itself, the same
+gap as `CConcurrentLinkedQueue`), `testSerialization` (this COMO family has no serialization), `testWeaklyConsistentIteration`
+(what is walked here is "a whole copy at the moment the iterator is asked for", stronger than Java's weak consistency, so the branch "while walking,
+see one that was just added" cannot be written).
 
-`testConstructor5`（集合里**掺着**一个空元素）2026-10-24 重核：真值表里
-`nc:1,z;sz` 那一行问的正是这件事，答 `!NullPointerException`，与 java 相同 ——
-此前把它记成「未覆盖」是账目没对到表上。于是这一类的 62 条到此全部有归属：
-**57 迁 + 5 不适用**。
+`testConstructor5` (the collection **has a null element mixed in**) was rechecked on 2026-10-24: the row
+`nc:1,z;sz` in the reference table asks exactly this, and answers `!NullPointerException`, the same as Java —
+recording it earlier as "not covered" was the account not lining up with the table. So all 62 of this class are now accounted for:
+**57 migrated + 5 not applicable**.
 
-12 例自写（`/home/xilong/hd8t/tmp/jprobe/St3.java` 与 `St4.java` 上先跑过 JDK）：
-空的时候各答什么、两端的顺序、空句柄一律被拒、按「等于什么」取走（`Remove(obj)`
-取最靠头的那个）、走一遍（含反向、含 `Remove`）、四条线程同时往一头放 8000 个
-（一个都不丢、一个都不重复）、成批（含 `AddAll` 自己）、两个装着一样东西的 deque
-**不相等**（java 如此：它不答 `AbstractCollection` 的相等性，hash 也是自己的）、
-按数组答、构造时给一个集合、一次清空（两万个，链子是一节一节拆的不是递归放掉的）、
-以及按 `IDeque` 那张脸问同一个对象。
+12 self-written cases (run on the JDK first, on `/home/xilong/hd8t/tmp/jprobe/St3.java` and `St4.java`):
+what each answers when empty, the order at the two ends, a null handle is refused in every case, take out by "what it equals" (`Remove(obj)`
+takes the one nearest the head), walk once (including backward, including `Remove`), four threads put 8000 into one end at once
+(not one lost, not one repeated), in batches (including `AddAll` of itself), two deques holding the same things
+**are not equal** (Java is like that: it does not answer `AbstractCollection` equality, and the hash is its own too),
+answer as an array, construct from a collection, clear in one go (twenty thousand; the chain is taken apart node by node, not released by recursion),
+and ask the same object through the `IDeque` face.
 
-其中「两个装着一样东西的 deque 不相等」这一条与 `CLinkedList` / `CArrayList`
-那一边**相反**：`AbstractList` 答按元素的相等性，`AbstractCollection` 不答，
-java 也是这样分的两边（`St4.java` 里 `ArrayList` 相等、`ConcurrentLinkedDeque` 不等）。
+The one "two deques holding the same things are not equal" is the **opposite** of the `CLinkedList` / `CArrayList`
+side: `AbstractList` answers equality by element, `AbstractCollection` does not,
+and Java splits the two sides the same way (`ArrayList` equal, `ConcurrentLinkedDeque` not equal, in `St4.java`).
 
-**后来补的一张真值表**（`/home/xilong/hd8t/tmp/jprobe/CLD57.java` → `cld57.txt`，**78 行**，
-全部走进 `CConcurrentLinkedDequeTest.WhatJavaAnswersOfADequeWithTwoEnds`）：**逐条相同，
-没有抓到缺陷**。上面那 12 例是「一个一个问过 JDK」写下的，这一张是把两端、空的时候
-该答错还是答空、空句柄、`addAll` 的三种（自己 / 不在那里 / 掺着空的）、`containsAll`
-`removeAll` `retainAll`、走法取走与取走两次、反向走法、成批与清空、按集合造（含不在
-那里与掺着空的）都摆进一串操作里一次问完。**变异 18 组全部转红**
-（`/home/xilong/hd8t/tmp/mut57.py`，支持 `python3 mut57.py <组名子串>`）：放进去的那
-一端换一头（16 行红）、`offer` 换一头（6 行）、`push` 换一头、取出与只看不取换一头、
-`element` 换成尾、按「等于什么」取走换成取最靠尾的、两个 `removeXxxOccurrence` 各从
-另一头走（各 2 行）、反向走法改成顺着走（3 行）、`contains` 对空句柄答真、走法的
-`Remove` 被拒（7 行）与允许连取两次、空的时候 `GetFirst` / `Pop` 不再被拒、
-`addAll` 不再拒自己（1 行）与不再拒空元素、`removeAll` 空转（2 行）。
+**A reference table added later** (`/home/xilong/hd8t/tmp/jprobe/CLD57.java` → `cld57.txt`, **78 lines**,
+all of them go into `CConcurrentLinkedDequeTest.WhatJavaAnswersOfADequeWithTwoEnds`): **the same, line by line,
+no defect caught**. The 12 cases above were written by "asking the JDK one by one"; this table puts both ends, whether when empty
+it should answer an error or answer empty, the null handle, the three kinds of `addAll` (itself / not there / with a null mixed in), `containsAll`
+`removeAll` `retainAll`, taking out by the walk and taking out twice, the backward walk, batches and clear, constructing from a collection (including not
+there and with a null mixed in) into one string of operations and asks them all at once. **All 18 mutation groups turned red**
+(`/home/xilong/hd8t/tmp/mut57.py`, supports `python3 mut57.py <substring of the group name>`): the end something is put into
+is swapped for the other end (16 lines red), `offer` swapped to the other end (6 lines), `push` swapped to the other end, take-out and look-without-taking swapped to the other end,
+`element` changed to the tail, take-out by "what it equals" changed to take the one nearest the tail, the two `removeXxxOccurrence` each walk from
+the other end (2 lines each), the backward walk changed to walk forward (3 lines), `contains` answers true for a null handle, the walk's
+`Remove` is refused (7 lines) and taking twice in a row is allowed, when empty `GetFirst` / `Pop` are no longer refused,
+`addAll` no longer refuses itself (1 line) and no longer refuses a null element, `removeAll` is a no-op (2 lines).
 
-**变异里两组先是被真值判成等价、补了行才转红的（可复用的教训）**：`offer` 换那一头
-第一批 70 行里**一行都没红** —— 表上只有一行用了 `o:`，而它夹在 `of:` 与 `ol:` 中间，
-换一头之后顺序正好没变。补了 8 行（「先按一头放两个、再用 `o:` 放」这一类）才转红。
-**凡是「两个叫法其实是同一件事」的地方，表里都要有把它们摆在一起的几行。**
+**Two groups in the mutations were first judged equivalent by the reference values, and turned red only after rows were added (a lesson that can be reused)**: swapping `offer` to the other end
+turned **not one line red** in the first batch of 70 lines — the table had only one line that used `o:`, and it sat between `of:` and `ol:`,
+so after the swap the order happened not to change. It turned red only after 8 lines were added (the kind "put two at one end first, then put with `o:`").
+**Wherever two names are really the same thing, the table has to have a few lines that place them side by side.**
 
-### 4.7 `LinkedTransferQueueTest.java`（56 → 迁 50，不适用 6）
+### 4.7 `LinkedTransferQueueTest.java` (56 → migrated 50, not applicable 6)
 
-不适用：`testSerialization`（COMO 这一族没有序列化）、`testToArray1_BadArg` 与
-`testToArray2`（要 `toArray(T[])`，这个队列只按自己造的数组回答）、
-`testOfferInExecutor` 与 `testPollInExecutor`（这棵树没有 Executor）、
-`testWeaklyConsistentIteration`（这里走一遍是「要迭代器那一刻的整份拷贝」，比 java
-的弱一致性更强，写不出「走着走着看见新加的」那一支）。
+Not applicable: `testSerialization` (this COMO family has no serialization), `testToArray1_BadArg` and
+`testToArray2` (they need `toArray(T[])`; this queue answers only with an array it makes itself),
+`testOfferInExecutor` and `testPollInExecutor` (this tree has no Executor),
+`testWeaklyConsistentIteration` (walking once here is "a whole copy at the moment the iterator is asked for", stronger than Java's
+weak consistency, so the branch "while walking, see one that was just added" cannot be written).
 
-2026-10-24 重核账目：此前记的 9 条「未覆盖」里，**构造器五种与迭代器四种其实都由真值表
-问到了** —— `n` 与 `nc:` 的五行问构造器（默认 / 有物 / 空 / 不在 / 掺着空），
-`n;a:1;a:2;a:3;it;ta` 问走一遍的次序，`ir` 问「把刚交出来的那个取走，剩 2 3」，
-`iw` 问「连着取两次答 `!IllegalStateException`」，空表上的 `ir` 答
-`!NoSuchElementException`。真正没问到的只剩两条，都补了用例：
+Account rechecked on 2026-10-24: of the 9 previously recorded as "not covered", **the five constructors and the four iterators were in fact all asked by the reference table**
+— the five lines of `n` and `nc:` ask the constructors (default / with things / empty / not there / with a null mixed in),
+`n;a:1;a:2;a:3;it;ta` asks the order of one walk, `ir` asks "take out the one just handed over, leaving 2 3",
+`iw` asks "taking twice in a row answers `!IllegalStateException`", and `ir` on an empty table answers
+`!NoSuchElementException`. Only two were really not asked, and both got cases:
 
-| 用例（`testLinkedTransferQueue`） | 覆盖 |
+| Case (`testLinkedTransferQueue`) | Covers |
 |---|---|
-| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` —— 一边放一边倒：开倒时在队里的三个按原次序出来，倒完之后「剩的 + 倒出的」恰是放进去的总数，一个不丢 |
-| `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain` | `testRemoveElementAndAdd` —— 按相等取走一个、再取走另一个（队空），再放进去的仍按次序出来 |
+| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` — draining while another thread is still putting in: the three that were in the queue when draining started come out in the original order, and after draining "what remains + what was drained" is exactly the total that was put in, not one lost |
+| `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain` | `testRemoveElementAndAdd` — take one out by equality, then take another out (the queue is empty), and what is put in again still comes out in order |
 
-14 例自写（`/home/xilong/hd8t/tmp/jprobe/St5.java`、St6.java、St7.java 上先跑过
-JDK）：空的时候各答什么、放进去从不等（无界，一万次照收）、空句柄一律被拒（但
-「有没有空句柄」与「把空句柄取走」答 false 不算错 —— java 如此，与
-`ConcurrentLinkedDeque` 那边相反）、交给正等着的那条线程（不进队列）、没人等的时
-候先排到队尾再等（取走它的那条线程不必是等过的，且按队里的次序取）、没人来的那一
-次把东西**取回去**（超时与中断都如此，java 的说明里没写这句）、后来才来的那条线
-程把它接走、多少条线程在等着取（含带时间的 Poll，与队里有多少分开数）、带时间的
-等与不等、一次倒进另一个集合、以及四条线程同时交 8000 个（一个不丢、一个不重
-复）。
+14 self-written cases (run on the JDK first, on `/home/xilong/hd8t/tmp/jprobe/St5.java`, St6.java, and St7.java):
+what each answers when empty, putting in never waits (unbounded, ten thousand are all accepted), a null handle is refused in every case (but
+"is there a null handle" and "take the null handle out" answering false is not an error — Java is like that, the opposite of
+the `ConcurrentLinkedDeque` side), hand it to the thread that is already waiting (it does not enter the queue), when nobody is waiting
+it is queued at the tail first and then waited on (the thread that takes it out need not be one that waited, and it is taken in the queue's order), the time nobody comes
+**takes the thing back** (both timeout and interrupt; Java's comment does not say this sentence), a thread that comes later
+takes it over, how many threads are waiting to take (including timed Poll, counted separately from how many are in the queue), timed
+waiting and not waiting, drain into another collection in one go, and four threads hand over 8000 at once (not one lost, not one
+repeated).
 
-### 4.8 `DelayQueueTest.java`（45 → 迁 42，不适用 3）
+### 4.8 `DelayQueueTest.java` (45 → migrated 42, not applicable 3)
 
-不适用：`testToArray2`、`testToArray1_BadArg`（都要 `toArray(T[])`，这个队列只按
-自己造的数组回答）、`testPollInExecutor`（这棵树没有 Executor）。
+Not applicable: `testToArray2`, `testToArray1_BadArg` (both need `toArray(T[])`; this queue answers only with
+an array it makes itself), `testPollInExecutor` (this tree has no Executor).
 
-2026-10-24 重核账目：此前记的 3 条「未覆盖」里，「构造器那几个组合」其实在
-`SomethingThatDoesNotSayWhenItComesDue` 里全都问过了（集合不在 / 掺着空元素 /
-掺着不会说到期的），只剩 `testAddAllSelf` 与 `testDrainToWithActivePut` 两条，连同
-同一族的两条 `AddAll` 一起补了两个用例：
+Account rechecked on 2026-10-24: of the 3 previously recorded as "not covered", "those combinations of the constructor" had in fact all been asked in
+`SomethingThatDoesNotSayWhenItComesDue` (collection not there / with a null element mixed in /
+with one mixed in that cannot say when it comes due). Only `testAddAllSelf` and `testDrainToWithActivePut` remained, and together with
+two of the same `AddAll` family they were filled in as two cases:
 
-| 用例（`testDelayQueue`） | 覆盖 |
+| Case (`testDelayQueue`) | Covers |
 |---|---|
-| `WhatAddingAGatheringOfThemDoes` | `testAddAllSelf`（自己加自己答 `!IllegalArgumentException`，一个不动）、`testAddAll3`（集合里掺着空元素答 `!NullPointerException`，什么都没进去）、`testAddAll5`（空集合答 false；有物的整批进去，按到期先后出来） |
-| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` —— 一边放一边倒：开倒时在队里的三个按原次序出来，倒完之后「剩的 + 倒出的」恰是放进去的总数 |
+| `WhatAddingAGatheringOfThemDoes` | `testAddAllSelf` (adding itself answers `!IllegalArgumentException`, not one moves), `testAddAll3` (a collection with a null element mixed in answers `!NullPointerException`, nothing went in), `testAddAll5` (an empty collection answers false; a collection with things goes in as a whole batch, and they come out in the order they come due) |
+| `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` | `testDrainToWithActivePut` — draining while another thread is still putting in: the three that were in the queue when draining started come out in the original order, and after draining "what remains + what was drained" is exactly the total that was put in |
 
-于是这一类的 45 条到此全部有归属：**42 迁 + 3 不适用**。
+So all 45 of this class are now accounted for: **42 migrated + 3 not applicable**.
 
-15 例自写（`/home/xilong/hd8t/tmp/jprobe/St8.java` 上先跑过 JDK）：空的时候各答
-什么（Take 不问 —— 它会等到永远）、放进去了但还没到期的**也在里头**、Peek 答下一
-个要到期的那个（哪怕它还没到期 —— java 的说明里明写这句）、Poll 在没到期时答空、
-按到期的先后交出（后放进去但更早到期的先出来）、带时间的等与不等（含非正数超
-时）、中断把等待结束（Take 与带时间的 Poll 各一，东西留在队里）、后来才来的线程
-拿到它、一次倒出去**只倒已经到期的**、按「等于什么」取走与走一遍都够得着没到期的、
-`toArray` 含没到期的、成批的三种问法、「什么时候到期」是**每次都问**的（把时间推
-后它就继续被等 —— java 的 `testDelay` 问的就是这个）、四条线程同时放 2000 个（一
-个不丢、一个不重复）、以及同一个对象按三张脸问。
+15 self-written cases (run on the JDK first, on `/home/xilong/hd8t/tmp/jprobe/St8.java`): what each answers when
+empty (Take is not asked — it would wait forever), what was put in but has not come due **is also in there**, Peek answers the next
+one that is to come due (even if it has not come due yet — Java's comment states this sentence), Poll answers empty when nothing has come due,
+handing out in the order they come due (one put in later but coming due sooner comes out first), timed waiting and not waiting (including a non-positive
+timeout), an interrupt ends the wait (one each for Take and timed Poll; the thing stays in the queue), a thread that comes later
+gets it, one drain **drains only what has already come due**, take-out by "what it equals" and one walk both reach what has not come due,
+`toArray` includes what has not come due, the three ways of asking a batch, "when it comes due" is **asked every time** (push the time
+back and it keeps being waited on — this is what Java's `testDelay` asks), four threads put 2000 in at once (not
+one lost, not one repeated), and the same object asked through three faces.
 
-其中「不会说到期的东西一律拒收」这一处 java 没有现成答案可抄：java 里是类型参数
-说 `DelayQueue<E extends Delayed>`，根本问不出来；它是在拿 `Delayed` 的地方拿到别
-的才抛 `ClassCastException`。这里答 `E_CLASS_CAST_EXCEPTION`，写进了 coclass 注释
-与用例。「带超时的 `Offer` 给空单位」与前两批同：java 不看时间与单位（它无界、从
-不等待）并答 true，这里按本库 `IBlockingQueue` 的契约答
-`E_NULL_POINTER_EXCEPTION`。
+For "a thing that cannot say when it comes due is refused in every case", Java has no ready answer to copy: in Java the type parameter
+says `DelayQueue<E extends Delayed>`, so the question cannot even be asked; it throws `ClassCastException` only when something else is received where a `Delayed` was expected.
+Here the answer is `E_CLASS_CAST_EXCEPTION`, written into the coclass comment
+and the case. "Timed `Offer` given a null unit" is the same as the previous two batches: Java does not look at the time or the unit (it is unbounded and
+never waits) and answers true; here, by this library's `IBlockingQueue` contract, the answer is
+`E_NULL_POINTER_EXCEPTION`.
 
-用例里的元素是自己写的 `MyDelay`（照 java 那份测试里的小类）：它实现 `IDelayed`，
-用 `SyncObject` 打底、`COMO_INTERFACE_IMPL_1` 落地 —— 测试目录里不借助 CDL 也能
-实现一张生成的接口，这一招前几批用过（`copyonwrite` 里的 `Counted`）。
+The elements in the cases are a self-written `MyDelay` (following the small class in that Java test): it implements `IDelayed`,
+built on `SyncObject` and landed with `COMO_INTERFACE_IMPL_1` — a generated interface can be implemented in a test directory without CDL,
+and this move was used in earlier batches (`Counted` in `copyonwrite`).
 
-### 4.9 `AbstractQueueTest.java`（12 → 迁 12）
+### 4.9 `AbstractQueueTest.java` (12 → migrated 12)
 
-`AbstractQueue` 不是能造出来的 coclass：它是每个队列自己不必写的那一半 —— Add 由
-Offer 来、Remove 由 Poll 来、Element 由 Peek 来、Clear 由 Poll 来、AddAll 由 Add
-来。java 那份测试自己写两个小队列来问（一个放得进、一个放不进），这里改用树里真有的
-队列 `CArrayBlockingQueue` 问同一个问题：有空的当「放得进」的那个，填满的当「放不进」
-的那个。12 条方法全迁（`testAddS` / `testAddF` / `testAddNPE` / `testRemoveS` /
+`AbstractQueue` is not a coclass that can be constructed: it is the half that each queue does not have to write itself — Add comes from
+Offer, Remove from Poll, Element from Peek, Clear from Poll, AddAll from Add.
+That Java test writes two small queues of its own to ask (one that can take a put, one that cannot); here the same question is asked of a queue that really exists in the tree,
+`CArrayBlockingQueue`: one with room stands for "can take a put", a full one stands for "cannot take a put".
+All 12 methods are migrated (`testAddS` / `testAddF` / `testAddNPE` / `testRemoveS` /
 `testRemoveF` / `testElementS` / `testElementF` / `testAddAll1` / `testAddAllSelf` /
-`testAddAll2` / `testAddAll3` / `testAddAll4`），8 例，JDK 真值在
-`/home/xilong/hd8t/tmp/jprobe/St9.java`。
+`testAddAll2` / `testAddAll3` / `testAddAll4`), 8 cases, JDK reference values in
+`/home/xilong/hd8t/tmp/jprobe/St9.java`.
 
-**这一批修掉的缺陷就在这一条上**：`AbstractQueue::Add` 丢掉 `Offer` 的回答，转而去读
-一个 `Offer` 从来没写过的标志（`Boolean result;` 未初始化），于是 `add(空句柄)` 在一个
-拒绝空句柄的队列上答的是内存里剩下的那个值 —— 多半是「放进去了」—— 外加一条凭空的
-"Queue full" 错误日志。java 是让 offer 的回答站着：`add(null)` 抛
-NullPointerException。改前 2 例红（`Add(nullptr)` 答 `E_ILLEGAL_STATE_EXCEPTION`
-0x8001010c 并打了日志），改后 8/8。同一个函数里的 `Remove` / `Element` / `Clear` 是同一
-个形状（丢 `Poll` / `Peek` 的回答），一并改成让被调用者的回答站着 —— 树里目前没有任何
-队列的 `Poll` / `Peek` 会失败，所以这三条**拿不到改前对照**，只有 `Add` 那一条有。
+**The defect fixed in this batch is on this one**: `AbstractQueue::Add` throws away `Offer`'s answer and goes off to read
+a flag `Offer` never wrote (`Boolean result;` uninitialized), so `add(null handle)` on a queue that
+refuses a null handle answers whatever value was left in memory — most often "it went in" — plus a
+"Queue full" error log out of nowhere. Java lets offer's answer stand: `add(null)` throws
+NullPointerException. Before the change, 2 cases were red (`Add(nullptr)` answered `E_ILLEGAL_STATE_EXCEPTION`
+0x8001010c and logged), and after the change 8/8. `Remove` / `Element` / `Clear` in the same function are the same
+shape (throwing away the answer of `Poll` / `Peek`), and they were changed together so that the callee's answer stands — no queue in the tree today has a
+`Poll` / `Peek` that fails, so these three **have no before-the-change comparison**, and only the `Add` one does.
 
-### 4.10 `EntryTest.java`（8 → 迁 8）
+### 4.10 `EntryTest.java` (8 → migrated 8)
 
-测的是 `Map.Entry` 的契约，`CSimpleEntry` 与 `CSimpleImmutableEntry` 都实现它。8 条方法
-里 7 条此前已经在 `test/libcore/como/util/{simpleentry,simpleimmutableentry}` 两个目录
-里（造出来装什么、由另一个 entry 造出来、等于什么与哈希、不可改的那个拒绝改、
-`toString`），本轮只补最后一条，并顺手修掉一个与 java 相反的回答：`setValue(空值)` ——
-java 的 `SimpleEntry` 照收不误并答回原来那个值，这里原先拒收（`VALIDATE_NOT_NULL`，
-答 `E_POINTER_NULL_EXCEPTION` 0x8000000e）。JDK 真值在 St9.java。改前新用例红，改后
-8/8。
+What is tested is the `Map.Entry` contract, and both `CSimpleEntry` and `CSimpleImmutableEntry` implement it. Of the 8 methods,
+7 were already in the two directories `test/libcore/como/util/{simpleentry,simpleimmutableentry}`
+(what it is constructed holding, constructed from another entry, what it equals and the hash, the unmodifiable one refuses a change,
+`toString`). This round only fills in the last one, and along the way fixes an answer that was the opposite of Java: `setValue(null value)` —
+Java's `SimpleEntry` accepts it without complaint and answers back the original value; here it used to refuse (`VALIDATE_NOT_NULL`,
+answering `E_POINTER_NULL_EXCEPTION` 0x8000000e). JDK reference values are in St9.java. The new case was red before the change, and after the change
+8/8.
 
-### 4.11 `BlockingQueueTest.java`（18 → 迁 18）
+### 4.11 `BlockingQueueTest.java` (18 → migrated 18)
 
-jsr166 那份是「每个 `BlockingQueue` 都该这么答」的契约，抽象方法由各实现子类跑；这里
-把它落在树里两个真有的 coclass 上：`CArrayBlockingQueue`（最多装给定那么多）与
-`CLinkedBlockingQueue`（不给容量时装到 Integer 数不过来为止）。18 条方法全迁
-（`testOfferNull` / `testAddNull` / `testTimedOfferNull` / `testPutNull` / `testAddAllNull` /
+The jsr166 one is the contract "every `BlockingQueue` should answer this way"; the abstract methods are run by each implementing subclass. Here
+it is landed on two coclasses that really exist in the tree: `CArrayBlockingQueue` (holds at most the given number) and
+`CLinkedBlockingQueue` (when no capacity is given, holds until an Integer cannot count it). All 18 methods are migrated
+(`testOfferNull` / `testAddNull` / `testTimedOfferNull` / `testPutNull` / `testAddAllNull` /
 `testAddAllNullElements` / `testToArray_NullArray` / `testDrainToNull` / `testDrainToSelf` /
 `testDrainToNullN` / `testDrainToSelfN` / `testDrainToNonPositiveMaxElements` /
 `testTimedPollWithOffer` / `testTakeFromEmptyBlocksInterruptibly` /
 `testTakeFromEmptyAfterInterrupt` / `testTimedPollFromEmptyBlocksInterruptibly` /
-`testTimedPollFromEmptyAfterInterrupt` / `testRemoveElement`），9 例，JDK 真值在
-`/home/xilong/hd8t/tmp/jprobe/St10.java`。
+`testTimedPollFromEmptyAfterInterrupt` / `testRemoveElement`), 9 cases, JDK reference values in
+`/home/xilong/hd8t/tmp/jprobe/St10.java`.
 
-**这一批修掉的缺陷只有一条，在 `PutIn` / `TakeOut` 这两个「一切都站在它们上面」的
-函数里**：中断只在「等到发现没东西可拿 / 没地方可放」的循环**里面**才被问，于是
-队里有东西、或还有地方可放时，`Take` / `Put` / 带时间的 `Poll` / 带时间的 `Offer`
-**照拿照放**，一句不提中断。java 是 `lock.lockInterruptibly()`：还没动手就先问中断，
-所以带着中断来问的线程一律答 `InterruptedException`。改前 `Take`（队里有一个元素、
-线程已中断）答 `NOERROR`（0x0）并**把那个元素拿走了**，改后答
-`E_INTERRUPTED_EXCEPTION` 且元素还在；改前 1 例红，改后 9/9。不带时间的 `Offer`/`Poll`
-不是会等的调用，java 也不拿中断结束它们 —— 这一点单独守着一例。
+**The only defect fixed in this batch is in `PutIn` / `TakeOut`, the two functions "everything stands on"**:
+the interrupt is asked only **inside** the loop that "waits until it finds there is nothing to take / nowhere to put", so
+when the queue has something, or still has room to put, `Take` / `Put` / timed `Poll` / timed `Offer`
+**take and put as usual**, and do not mention the interrupt at all. Java is `lock.lockInterruptibly()`: it asks about the interrupt before it has even started,
+so a thread that arrives already interrupted always answers `InterruptedException`. Before the change, `Take` (one element in the queue,
+thread already interrupted) answered `NOERROR` (0x0) and **took that element away**; after the change it answers
+`E_INTERRUPTED_EXCEPTION` and the element is still there. Before the change 1 case was red, and after the change 9/9. Untimed `Offer`/`Poll`
+are calls that do not wait, and Java does not end them by interrupt either — that point is held by a case of its own.
 
-**两条被数据否定的怀疑（记下来别再查）**：(1) 以为「给了个不是正数的时间」会等
-到永远 —— 实测不会：`Poll(timeout, unit, …)` 与 `Offer(e, timeout, unit, …)` 在进
-`PutIn`/`TakeOut` 之前就把时间折成「当场问一次」（`nanos > 0 ? nanos : 0`），本来就
-对，那条用例是守护不是修复。(2) 以为去掉 `DrainTo` 里「上界不是正数就答 0」那句会
-被看出来 —— 看不出来：循环条件 `drained < maxElements` 在上界非正数时一步不进，答的
-就是 0。
+**Two suspicions the data rejected (written down so they are not looked up again)**: (1) the thought that "a time that is not positive" would wait
+forever — measured, it does not: `Poll(timeout, unit, …)` and `Offer(e, timeout, unit, …)` fold the time into "ask once on the spot" before entering
+`PutIn`/`TakeOut` (`nanos > 0 ? nanos : 0`), which was already
+right, so that case is a guard, not a fix. (2) the thought that removing the sentence "if the upper bound is not positive, answer 0" in `DrainTo` would
+be visible — it is not visible: the loop condition `drained < maxElements` does not enter a single step when the upper bound is not positive, and the answer
+is 0.
 
-**一处本库的既有不一致，不在这个批次里动**：`ToArray(nullptr)` 答的是运行时的
-`E_POINTER_NULL_EXCEPTION`（0x8000000e），而本库自己的方法答
-`como::core::E_NULL_POINTER_EXCEPTION`（0x8001000a）—— 两个码说的是同一件事，都
-是长期既有的。
+**One existing inconsistency of this library, not touched in this batch**: `ToArray(nullptr)` answers the runtime's
+`E_POINTER_NULL_EXCEPTION` (0x8000000e), while this library's own methods answer
+`como::core::E_NULL_POINTER_EXCEPTION` (0x8001000a) — the two codes say the same thing, and both
+have been there a long time.
 
-用例里「先给自己设上中断再问队列」用的是 `Thread::GetCurrentThread(&me)` +
-`me->Interrupt()`（测试自己的线程必须是本库的 `Thread`，`Thread::Interrupted()` 才
-认得它）；「等不回来的线程」一律用 `Join(有上限)` + 事后把它等的东西交给它，免得
-一条永不回来的线程把整个套件挂住。
+"Set the interrupt on itself first, then ask the queue" in the cases uses `Thread::GetCurrentThread(&me)` +
+`me->Interrupt()` (the test's own thread has to be this library's `Thread`, or `Thread::Interrupted()` will not
+recognize it). "A thread that will not come back" always uses `Join(with an upper bound)` + afterwards handing it the thing it is waiting on, so that
+one thread that never comes back does not hang the whole suite.
 
-### 4.12 `TimeUnitTest.java`（17 → 迁 16）
+### 4.12 `TimeUnitTest.java` (17 → migrated 16)
 
-`TimeUnitTest` 的八成是那张换算表，而问号都长在表上：不够一整份时**朝零**丢（1500
-纳秒是一个微秒，-1500 是负一个而不是负两个），装不下的就停在 Long 的两头 —— 每个把
-超时换成另一种单位的调用方都押在这一条上。这个目录第一批（`f7317797`）就已经写了 8 例
-（名字、不是七个之一的被拒、饱和两头、非正数的时间不睡、无锁等待被拒），本轮补的 2 例
-是剩下那两块：**整张表**与**中断结束等待那三条**。
+Eight tenths of `TimeUnitTest` is that conversion table, and the questions all live on the table: when there is not a whole unit, the remainder is dropped **toward zero** (1500
+nanoseconds is one microsecond, and -1500 is minus one, not minus two), and what will not fit stops at the two ends of Long — every caller that
+converts a timeout into another unit is betting on this one. The first batch in this directory (`78e52216`) had already written 8 cases
+(the name, one that is not one of the seven is refused, saturation at both ends, a non-positive time does not sleep, a wait without the lock is refused). The 2 cases this round fills in
+are the two blocks that remained: **the whole table** and **the three in which an interrupt ends the wait**.
 
-- `EveryCountComesOutAsWhatAJDKAnswered`：637 个数，七个单位出、七个单位入 × 13 个
-  计数（含 0、±1、±59、±60、±999、±1000、±88887），由这台机器上的 JDK 自己打印出来
-  （`/home/xilong/hd8t/tmp/jprobe/St12.java`），**不是在这里算出来的**。每一行都问两遍：
-  `Convert`（从一个单位换到另一个）与 `ToNanos`/`ToMicros`/…/`ToDays`（换成某个单位自己
-  的那一套）—— 在 java 里这是同一个问题的两种问法。
-- `AnInterruptEndsSleepingAndJoiningAndWaiting`：`Sleep`/`TimedJoin`/`TimedWait`
-  带着中断来问时当场就被中断结束（JDK 上三条都是 0 毫秒内答 `InterruptedException`），
-  中断答完就没了，之后同样长度的调用照旧等满。
+- `EveryCountComesOutAsWhatAJDKAnswered`: 637 numbers, seven units out, seven units in × 13
+  counts (including 0, ±1, ±59, ±60, ±999, ±1000, ±88887), printed by the JDK on this machine itself
+  (`/home/xilong/hd8t/tmp/jprobe/St12.java`), **not computed here**. Every line is asked twice:
+  `Convert` (from one unit to another) and `ToNanos`/`ToMicros`/…/`ToDays` (into the set that belongs to some one unit)
+  — in Java these are two ways of asking the same question.
+- `AnInterruptEndsSleepingAndJoiningAndWaiting`: `Sleep`/`TimedJoin`/`TimedWait`
+  arriving already interrupted are ended by the interrupt on the spot (on the JDK all three answer `InterruptedException` within 0 milliseconds),
+  the interrupt is gone once it has been answered, and a later call of the same length still waits the full time.
 
-**这一批没有修掉任何东西**：`CTimeUnit` 与 JDK 逐值相同，637 个数一个不差，三条中断的
-形状也一样。写在这里是因为「查过、没查出来」也是结论，免得后来人再查一遍。变异对照
-（改回错的行为重编 `libcore`）证明这些断言咬得住：把取整改成就远取整 → 3 例红（含那条
-表）；让等待不再被中断结束 → 中断那条红（实测等满 11001 ms）；把「不是正数的时间不睡」
-那句摘掉 → 非正数时间那条红。
+**This batch fixed nothing**: `CTimeUnit` matches the JDK value by value, not one of the 637 numbers off, and the shape of the three interrupts
+is the same too. It is written here because "looked, and nothing was found" is also a conclusion, so a later person does not look it up again. The mutation comparison
+(the wrong behavior put back and `libcore` rebuilt) shows these assertions bite: changing truncation toward zero into rounding away from zero → 3 cases red (including that
+table); making a wait no longer ended by an interrupt → the interrupt case red (measured, it waited the full 11001 ms); removing the sentence "a time that is not positive does not sleep"
+→ the non-positive-time case red.
 
-`testSerialization` 不适用，也不是跳过去不提：COMO 没有把对象序列化成字节这回事，而
-且这里是「一种单位一个对象」，不像 java 是七个常量。写进测试文件的注释里了。
+`testSerialization` is not applicable, and it is not skipped in silence: COMO has no such thing as serializing an object into bytes, and
+here it is "one object per unit", unlike Java's seven constants. It is written into a comment in the test file.
 
-**一个踩到的坑**：想等在一个对象的监视器上时，不能拿一个**单独立在栈上的 `SyncObject`**
-来当那个对象 —— `AutoLock` 之后真的去等会崩（`free(): invalid pointer`，与中断无关，
-不中断也崩）。要拿一个本库自己的对象（这里用 `CTimeUnit`），用 `SyncObject::From(obj)`
-取出它的 `SyncObject` 再 `Lock`/`Unlock`。既有的那条「不持锁的等待被拒」也是拿
-`CTimeUnit` 当对象问的，它不崩是因为还没等到就被拒了。
+**One pitfall that was stepped on**: to wait on an object's monitor, a **`SyncObject` standing alone on the stack** cannot be used
+as that object — really going to wait after `AutoLock` crashes (`free(): invalid pointer`, unrelated to the interrupt;
+it crashes without an interrupt too). A object of this library itself has to be used (here `CTimeUnit`), `SyncObject::From(obj)`
+takes out its `SyncObject`, and then `Lock`/`Unlock`. The existing "a wait that does not hold the lock is refused" also asks
+`CTimeUnit` as the object; it does not crash because it is refused before it has waited.
 
-### 4.13 `PhaserTest.java`（38 → 迁 37，回合数回绕那 1 条不做）
+### 4.13 `PhaserTest.java` (38 → migrated 37, the 1 about phase-number wraparound is not done)
 
-真值机 `/home/xilong/hd8t/tmp/jprobe/Ph38.java` → `ph38.txt`，**196 行** spec
-（同一台机器的 JDK；Android 那份 `java/util/concurrent/Phaser.java` 一个
-`Android-changed` 标记都没有，所以 JDK 可以当它用）。一行 spec 是「一个接一个
-的调用」，每个调用答什么都记下来；`test/libcore/como/util/concurrent/phaser/main.cpp`
-的 `PhaserTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边。
-覆盖：
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/Ph38.java` → `ph38.txt`, **196 lines** of spec
+(the JDK on the same machine; that Android `java/util/concurrent/Phaser.java` has not a single
+`Android-changed` mark, so the JDK can stand in for it). One line of spec is "calls one after
+another", and what each call answers is recorded; `test/libcore/como/util/concurrent/phaser/main.cpp`'s
+`PhaserTest.WhatAJDKAnswersToCallAfterCall` asks this COMO side with the same wording.
+Covered:
 
-- 造好那一刻问什么（`testConstructorDefaultValues` / `testConstructorNegativeParties`
+- What is asked at the moment it is made (`testConstructorDefaultValues` / `testConstructorNegativeParties`
   / `testConstructorNegativeParties2` / `testConstructorPartiesExceedsLimit` /
-  `testConstructor3` / `testConstructor5`）：含 `-1`、`65536`（都是
-  `IllegalArgumentException`）与 `65535` 这一个能造出来的上界。
-- 数进来（`testRegister1`…`testRegister4` / `testRegisterEmptySubPhaser` /
-  `testBulkRegister1`…`testBulkRegister6`）：含「空的子相位数一个进来时怎么往
-  父亲那里数」（java 是 2：孩子 1、父亲 1）与上界处被拒。
-- 来与来了又走（`testArrive1`…`testArrive5` / `testArriveAndDeregister` /
-  `testArriveAndDeregister1`…`testArriveAndDeregister6` / `testPhaseIncrement1`）：
-  含「没有人在里面」与「都在里面了」这两种被拒（`IllegalStateException`）、
-  走掉的最后一个把它结束掉（`getPhase` 从此是负的）、结束之后再来问什么。
-- 等一轮（`testAwaitAdvance1` / `testAwaitAdvance2` / `testAwaitAdvance4` /
-  `testAwaitAdvance5` / `testAwaitAdvance6`）：问的不是当下这一轮就立刻答，
-  问一个负数就把它原样答回来。
-- 来了又等（`testArriveAndAwaitAdvance1` / `testArriveAndAwaitAdvance3`）：
-  用例 `WhatEachOfThemIsAnsweredWhenTheyComeOneAfterAnother` 按 1/2/3/4 个线程
-  各跑一遍 —— **java 答的是开始的那一个回合号，不管是谁把上一轮走完的**
-  （javadoc 写的是 "the arrival phase number"，与它做的不是一回事），
-  `arrive()` 才答它到的那一轮。这一条是这半个类里最容易被写反的地方。
-- 一族（`testAwaitAdvanceTieredPhaser` 的那一族）：父亲/孩子/孙子三层，
-  孩子的回合走完只是把父亲欠着的减一，全族一起走才算一轮；走掉最后一个
-  会一路减到根；从最底下叫「结束」是全族一起结束。
+  `testConstructor3` / `testConstructor5`): including `-1`, `65536` (both
+  `IllegalArgumentException`) and `65535`, the one upper bound that can be constructed.
+- Counting in (`testRegister1`…`testRegister4` / `testRegisterEmptySubPhaser` /
+  `testBulkRegister1`…`testBulkRegister6`): including "how a count of one is counted toward
+  the parent when an empty child phaser counts one in" (Java is 2: child 1, parent 1) and refusal at the upper bound.
+- Arriving, and arriving and then leaving (`testArrive1`…`testArrive5` / `testArriveAndDeregister` /
+  `testArriveAndDeregister1`…`testArriveAndDeregister6` / `testPhaseIncrement1`):
+  including the two refusals "nobody is in it" and "everyone is already in it" (`IllegalStateException`),
+  the last one to leave ends it (`getPhase` is negative from then on), and what is asked after it has ended.
+- Waiting one round (`testAwaitAdvance1` / `testAwaitAdvance2` / `testAwaitAdvance4` /
+  `testAwaitAdvance5` / `testAwaitAdvance6`): asking the current round answers at once,
+  and asking a negative number answers that number back as it is.
+- Arriving and then waiting (`testArriveAndAwaitAdvance1` / `testArriveAndAwaitAdvance3`):
+  the case `WhatEachOfThemIsAnsweredWhenTheyComeOneAfterAnother` runs once each for 1/2/3/4 threads
+  — **what Java answers is the phase number of the round that was starting, no matter who finished the previous round**
+  (the javadoc says "the arrival phase number", which is not the same thing as what it does),
+  and only `arrive()` answers the round it arrived in. This is the place in this half of the class that is easiest to write backwards.
+- A family (the family of `testAwaitAdvanceTieredPhaser`): parent / child / grandchild, three levels;
+  a child finishing its round only subtracts one from what the parent is owed, and a round counts only when the whole family moves together; leaving the last one
+  subtracts all the way to the root; calling "end" from the bottom ends the whole family together.
 
-**2026-10-24 把那 6 条里的 5 条补上了**（`testPhaseIncrement1` 的回绕仍在外面：要真的
-走上 21 亿轮，不做）。新用例
-`AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` 把三件事一次问完：
+**On 2026-10-24, 5 of those 6 were filled in** (the wraparound of `testPhaseIncrement1` is still outside: it would really have to
+run 2.1 billion rounds, and that is not done). The new case
+`AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` asks three things at once:
 
-| 问的是 | 真值（`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`、`P67.java`、`P67b.java`） |
+| What is asked | Reference values (`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`, `P67.java`, `P67b.java`) |
 |---|---|
-| 中断已经站着、要等的这一轮正是当下这一轮：两种「可被打断的等」（带时间与不带时间） | 答 `InterruptedException`，标志被这次回答用掉，相位与人数都不动（`testAwaitAdvanceInterruptibly_interruptible` 的「先中断再调用」那一半） |
-| 中断已经站着、问的是**不可打断**的等（`awaitAdvance` / `arriveAndAwaitAdvance`） | 照旧等下去，答开始的那一轮，**中断标志仍站着**（`testAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`、`testArriveAndAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`） |
-| 问的那一轮已经过去 / 这一族已经结束 | **不问中断**，立刻答当下的相位（结束之后答 `Integer.MIN_VALUE`），标志仍站着 |
-| 时间是 0 或负数、且中断已经站着 | 答 `InterruptedException` 而**不是** `TimeoutException` —— 这一格改前是错的，见 §6.33 |
+| The interrupt is already standing, and the round to wait for is exactly the current round: both kinds of "wait that can be interrupted" (timed and untimed) | answers `InterruptedException`, the flag is used up by this answer, and neither the phase nor the count moves (the "interrupt first, then call" half of `testAwaitAdvanceInterruptibly_interruptible`) |
+| The interrupt is already standing, and what is asked is a wait that **cannot be interrupted** (`awaitAdvance` / `arriveAndAwaitAdvance`) | it waits on as usual, answers the round that was starting, and **the interrupt flag is still standing** (`testAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`, `testArriveAndAwaitAdvanceAfterInterrupt` / `BeforeInterrupt`) |
+| The round that was asked has already passed / this family has already ended | **the interrupt is not asked**, the current phase is answered at once (after it has ended, the answer is `Integer.MIN_VALUE`), and the flag is still standing |
+| The time is 0 or negative, and the interrupt is already standing | answers `InterruptedException` and **not** `TimeoutException` — this cell was wrong before the change, see §6.33 |
 
-`testAwaitAdvanceInterruptibly_interruptible` 里带时间的那个入口（`awaitAdvanceInterruptibly(phase, time, unit)`）
-的「先中断」与「时间不是正数」的先后，就是这一批抓到的那处缺陷。
+The order of "interrupt first" and "the time is not positive" at the timed entry (`awaitAdvanceInterruptibly(phase, time, unit)`)
+inside `testAwaitAdvanceInterruptibly_interruptible` is the defect this batch caught.
 
-**没有抓到缺陷**：196 行逐条相同。变异 7 组，全部转红
-（`/home/xilong/hd8t/tmp/mut38.py`，每组 `make -j16 libcore` 后单跑这两个用例）：
-没有拒绝「没有轮可来」；结束之后答它以前那一轮的号；数进来时不往父亲那里数；
-孩子不跟着全族重新来；来了又等答它到的那一轮；「结束」只结束自己不结束全族；
-走掉最后一个孩子时不把它从父亲那里走掉。
+**No defect caught**: 196 lines the same, line by line. 7 mutation groups, all turned red
+(`/home/xilong/hd8t/tmp/mut38.py`; each group runs `make -j16 libcore` and then runs these two cases alone):
+not refusing "there is no round that can be arrived at"; after it has ended, answering the number of the round it used to be in; not counting toward the parent when counting in;
+the child not coming again with the whole family; arriving and then waiting answering the round it arrived in; "end" ending only itself and not the whole family;
+not taking the last child away from the parent when that child leaves.
 
-### 4.14 `SemaphoreTest.java`（88 → 迁 40，不适用 20）
+### 4.14 `SemaphoreTest.java` (88 → migrated 40, not applicable 20)
 
-**40 条 distinct 归完（2026-10-24）**：23 条正文点名 + 17 条变体，**17 条变体现在全部有对应用例**：
+**All 40 distinct are accounted for (2026-10-24)**: 23 named in the body + 17 variants, and **all 17 variants now have a corresponding case**:
 
-| 用例（`testSemaphore`） | 覆盖的变体 |
+| Case (`testSemaphore`) | Variants covered |
 |---|---|
-| 既有第 86–88 行 | `testConstructorDefaultsToNonFair` |
-| `AnInterruptEndsEveryKindOfWaitThatMayBeEnded`（4 种取法各一条线程） | `testInterruptible_acquire`、`_acquireN`、`_tryAcquireTimed`、`_tryAcquireTimedN` |
-| `AnInterruptDoesNotEndTheWaitThatMayNotBeEnded`（2 种） | `testUninterruptible_acquireUninterruptibly`、`_N` |
-| `WhatIsTakenIsNotThereForTheNextTaking`（同线程矩阵） | `testReleaseAcquireSameThread_acquireN`、`_acquireUninterruptiblyN`、`_tryAcquire`、`_tryAcquireN`、`_tryAcquireTimed`、`_tryAcquireTimedN` |
-| `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter`（4 种等待者） | `testReleaseAcquireDifferentThreads_acquireN`、`_acquireUninterruptiblyN`、`_tryAcquireTimed`、`_tryAcquireTimedN` |
+| the existing lines 86–88 | `testConstructorDefaultsToNonFair` |
+| `AnInterruptEndsEveryKindOfWaitThatMayBeEnded` (one thread for each of 4 ways of taking) | `testInterruptible_acquire`, `_acquireN`, `_tryAcquireTimed`, `_tryAcquireTimedN` |
+| `AnInterruptDoesNotEndTheWaitThatMayNotBeEnded` (2 kinds) | `testUninterruptible_acquireUninterruptibly`, `_N` |
+| `WhatIsTakenIsNotThereForTheNextTaking` (same-thread matrix) | `testReleaseAcquireSameThread_acquireN`, `_acquireUninterruptiblyN`, `_tryAcquire`, `_tryAcquireN`, `_tryAcquireTimed`, `_tryAcquireTimedN` |
+| `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter` (4 kinds of waiter) | `testReleaseAcquireDifferentThreads_acquireN`, `_acquireUninterruptiblyN`, `_tryAcquireTimed`, `_tryAcquireTimedN` |
 
-（`testSerialization` 仍在那 23 条「点名」里，属不适用；真值表只覆盖 `availablePermits` / `isFair` /
-`hasQueuedThreads` / `getQueueLength` 四种问法，与上面这些取法无关。）
+(`testSerialization` is still among those 23 "named" ones, and is not applicable; the reference table covers only the four questions `availablePermits` / `isFair` /
+`hasQueuedThreads` / `getQueueLength`, and has nothing to do with the ways of taking above.)
 
 
 
-真值机 `/home/xilong/hd8t/tmp/jprobe/Sem38.java` → `sem38.txt`，**95 行**
-（`reducePermits` 在 java 里是 protected，探针按 jsr166 自己的做法造了个子类）：
-其中 **89 行**走进表里，5 行是 java 抛 `Error` 的那几行（两头溢出，本库没有
-Error 这一类回答，另写一条用例，见 §6.4），1 行是要等的（`acquire` 要的比有的多），
-单线程问不出来。
-`SemaphoreTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边。
-覆盖 `testConstructor*` / `testTryAcquireInSameThread*` /
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/Sem38.java` → `sem38.txt`, **95 lines**
+(`reducePermits` is protected in Java, and the probe made a subclass the way jsr166 itself does):
+of them, **89 lines** go into the table, 5 lines are the lines where Java throws `Error` (overflow at both ends; this library has no
+Error kind of answer, so a separate case was written, see §6.4), and 1 line is one that has to wait (`acquire` asks for more than there are),
+which a single thread cannot ask.
+`SemaphoreTest.WhatAJDKAnswersToCallAfterCall` asks this COMO side with the same wording.
+Covered: `testConstructor*` / `testTryAcquireInSameThread*` /
 `testTryAcquireNInSameThread*` / `testTryAcquire_timeout*` /
 `testTryAcquireN_timeout*` / `testReleaseAcquireSameThread*` /
 `testDrainPermits*` / `testReleaseIAE*` / `testReducePermitsIAE*` /
-`testReducePermits*`：多少许可在手、拿与还、不问就走（含给 0 毫秒与给负数）、
-一次倒空、两头各被拒、公平的那一个在这些事上有什么两样（单线程下与不公平的
-答得一样，因为没人排在前面）。
+`testReducePermits*`: how many permits are in hand, taking and handing back, leaving without asking (including giving 0 milliseconds and giving a negative),
+draining empty in one go, refusal at each of the two ends, and what is different about the fair one on these matters (under a single thread it answers the same as the non-fair one,
+because nobody is queued ahead).
 
-不适用 20 条：
+20 not applicable:
 
-- `testUninterruptible*` 5 条、`testReleaseAcquireSameThread_acquireUninterruptibly*`
-  与 `testReleaseAcquireDifferentThreads_acquireUninterruptibly*` 8 条 ——
-  `ISemaphore` 上没有 `AcquireUninterruptibly`（java 有）。本库 `Acquire` 本身就是
-  不被中断打断的那个。
-- `testGetQueuedThreads*` 2 条 —— java 的 `getQueuedThreads` 是 protected（jsr166
-  靠子类问），这里 `ISemaphore` 没有这个方法。
-- `testSerialization*` 2 条 —— 无序列化。
-- `testToString*` 2 条 —— `ISemaphore` 没有 `ToString`。
-- `testFairLocksFifo` 1 条 —— 既有用例 `LetInInTheOrderTheyAskedFor` 守着
-  「按先来后到放进来」，与 jsr166 这条问的是同一件事。
+- 5 `testUninterruptible*`, and 8 `testReleaseAcquireSameThread_acquireUninterruptibly*`
+  and `testReleaseAcquireDifferentThreads_acquireUninterruptibly*` —
+  `ISemaphore` has no `AcquireUninterruptibly` (Java does). This library's `Acquire` itself is
+  the one that is not broken by an interrupt.
+- 2 `testGetQueuedThreads*` — Java's `getQueuedThreads` is protected (jsr166
+  asks it through a subclass), and `ISemaphore` here has no such method.
+- 2 `testSerialization*` — no serialization.
+- 2 `testToString*` — `ISemaphore` has no `ToString`.
+- 1 `testFairLocksFifo` — the existing case `LetInInTheOrderTheyAskedFor` holds
+  "let in in the order they asked", which is the same thing this jsr166 one asks.
 
-**2026-10-24 补上那 28 条多线程场景**：这 28 条是
+**On 2026-10-24 the 28 multithreaded scenarios were filled in.** Those 28 are
 
-- `testInterruptible_*` 的 5 个问法 × 公平/不公平（10）；
-- `testReleaseAcquireDifferentThreads_*` 的 7 个问法 × 公平/不公平（14）；
-- `testHasQueuedThreads` 与 `testGetQueueLength` × 公平/不公平（4）。
+- 5 questions of `testInterruptible_*` × fair/non-fair (10);
+- 7 questions of `testReleaseAcquireDifferentThreads_*` × fair/non-fair (14);
+- `testHasQueuedThreads` and `testGetQueueLength` × fair/non-fair (4).
 
-做法不是加用例，而是把三个既有用例各扩成**公平的那一个也问一遍**，并把它们的形状补全：
+The way it was done was not to add cases, but to widen each of three existing cases so that **the fair one is also asked**, and to fill out their shape:
 
-| 用例 | 现在问到的 |
+| Case | What it asks now |
 |---|---|
-| `AnInterruptEndsEveryKindOfWaitThatMayBeEnded` | 四种可打断的取法 × 公平/不公平，打断发生在**等的时候**：答 IE、什么都没拿走、许可数不动 |
-| `AnInterruptThatIsStandingEndsItBeforeItBegins`（新） | 同样五种取法（含 `tryAcquire(0 ms)`）× 公平/不公平，打断**已经站着**：答 IE、什么都没拿走；不可打断的那一个照旧拿走一个。这一条抓到一处缺陷，见 §6.32 |
-| `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter` | 四种等待者同时被唤醒 × 公平/不公平，五个许可恰好被拿完 |
-| `AThreadThatWaitsForAPermitIsCounted` | 公平/不公平各一遍，而且**两个等待者**：没人等时 0、来一个 1、来两个 2；打断带走一个 → 1（`HasQueuedThreads` 仍答真）；还回一个 → 0 |
+| `AnInterruptEndsEveryKindOfWaitThatMayBeEnded` | four interruptible ways of taking × fair/non-fair, the interrupt happening **while waiting**: answers IE, nothing was taken, the permit count does not move |
+| `AnInterruptThatIsStandingEndsItBeforeItBegins` (new) | the same five ways of taking (including `tryAcquire(0 ms)`) × fair/non-fair, the interrupt **already standing**: answers IE, nothing was taken; the uninterruptible one still takes one as usual. This one caught a defect, see §6.32 |
+| `WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter` | four kinds of waiter woken at once × fair/non-fair, five permits taken exactly to empty |
+| `AThreadThatWaitsForAPermitIsCounted` | once fair and once non-fair, and **two waiters**: 0 when nobody is waiting, 1 when one comes, 2 when two come; an interrupt takes one away → 1 (`HasQueuedThreads` still answers true); handing one back → 0 |
 
-`testGetQueuedThreads*` 仍是 2 条不适用（`ISemaphore` 上没有这个方法）。
+`testGetQueuedThreads*` is still 2 not applicable (`ISemaphore` has no such method).
 
-变异 5 组，**4 红 1 等价**：摘掉新加的下界检查 → 红；摘掉 `Release` 那一头的
-上界检查 → 红；`CanTake` 的 `mPermits < permits` 改成 `<=` → 红（要 0 个的那几行
-原本答得成）；`DrainPermits` 不清零 → 红。等价的那一组是把公平的
-`mServing == ticket` 改成一律答真：在票号这个做法下，「排在前面」只发生在
-没有许可可拿的时候，许可一还回来排在最前的就拿走了，所以没有一个稳当的状态是
-「有许可在走、同时还有人排在前面等着」—— 单线程问不出来，要写就得写一个靠时序
-的用例，那不如不写。
+5 mutation groups, **4 red, 1 equivalent**: removing the newly added lower-bound check → red; removing the
+upper-bound check at the `Release` end → red; changing `CanTake`'s `mPermits < permits` to `<=` → red (the lines that ask for 0
+used to be able to answer); `DrainPermits` not clearing to zero → red. The equivalent group is changing the fair
+`mServing == ticket` to always answer true: under this ticket scheme, "queued ahead" happens only
+when there is no permit to take, and the moment a permit is handed back the one at the front takes it, so there is no stable state that is
+"a permit is in motion, and at the same time someone is still queued ahead waiting" — a single thread cannot ask it, and writing it would mean writing a case that depends on timing,
+which is better not written.
 
-### 4.15 `CyclicBarrierTest.java`（18 → 迁 15，不适用 3）
+### 4.15 `CyclicBarrierTest.java` (18 → migrated 15, not applicable 3)
 
-真值机 `/home/xilong/hd8t/tmp/jprobe/CB39.java` → `cb39.txt`，**36 行**；
-`CyclicBarrierTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问 COMO 这一边，
-**35 行**走进表里，另有 1 行单写（见下面那条差别）。**一个线程问完一行里的全部
-事情**，所以没有一行在等别人 —— 两方（三方）的栅栏永远不会被等到，每一行都答得
-出来。覆盖 `testConstructor1`、`testGetParties`、`testSingleParty`、
-`testTwoParties`、`testAwait3_TimeoutException`、
-`testAwait4_Timeout_BrokenBarrier`、`testAwait5_Timeout_BrokenBarrier`、
-`testReset_BrokenBarrier`、`testReset_NoBrokenBarrier`、`testReset_Leakage`、
-`testResetWithoutBreakage`、`testResetAfterInterrupt`、
-`testResetAfterTimeout`，以及 `testAwait1_Interrupted_BrokenBarrier` 与
-`testAwait2_Interrupted_BrokenBarrier` 那两条（中断那两条是经 `AwaitInterruptibly`
-问的，理由见本节末）。
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/CB39.java` → `cb39.txt`, **36 lines**;
+`CyclicBarrierTest.WhatAJDKAnswersToCallAfterCall` asks this COMO side with the same wording,
+**35 lines** go into the table, and 1 line is written separately (see the difference below). **One thread asks everything
+in a line**, so no line is waiting for anyone else — a barrier of two parties (three parties) is never waited through, and every line can be
+answered. Covered: `testConstructor1`, `testGetParties`, `testSingleParty`,
+`testTwoParties`, `testAwait3_TimeoutException`,
+`testAwait4_Timeout_BrokenBarrier`, `testAwait5_Timeout_BrokenBarrier`,
+`testReset_BrokenBarrier`, `testReset_NoBrokenBarrier`, `testReset_Leakage`,
+`testResetWithoutBreakage`, `testResetAfterInterrupt`,
+`testResetAfterTimeout`, and the two `testAwait1_Interrupted_BrokenBarrier` and
+`testAwait2_Interrupted_BrokenBarrier` (those two about interrupts are asked through `AwaitInterruptibly`,
+the reason is at the end of this section).
 
-不适用 3 条：`testConstructor2`、`testBarrierAction`、
-`testResetAfterCommandException` —— 都要 java 那个「交进去、每轮跑一次」的东西，
-`ICyclicBarrier` 问不了（CDL 里写明为什么没有它）。
+3 not applicable: `testConstructor2`, `testBarrierAction`,
+`testResetAfterCommandException` — all need that Java thing "handed in, run once per round",
+which `ICyclicBarrier` cannot ask (the CDL states why it is not there).
 
-**修掉三处缺陷**（§6.5）。变异 **10 组全部转红**
-（`/home/xilong/hd8t/tmp/mut39.py`，每组 `make -j16 libcore` 后跑这个二进制；
-其中一组的症状是「跑不完」，因为它造的正是那个没有尽头的等待）：比没有还少的
-时间被等了下去、断掉一轮没把计数送回开头、先答中断再答断没断、问「几个在等」
-答成「几个还没来」、没人要来也能造出来、来的次序多给一个、下一轮不从开头数、
-「修好如初」不另起一轮、问断没断一律答没断、最后到的那个不通知任何人。
+**Three defects fixed** (§6.5). **All 10 mutation groups turned red**
+(`/home/xilong/hd8t/tmp/mut39.py`; each group runs `make -j16 libcore` and then runs this binary;
+the symptom of one group is "does not finish", because what it constructs is exactly that wait with no end): a time that is less than none
+was waited on, breaking a round did not send the count back to the start, answering the interrupt before answering whether it is broken, asking "how many are waiting"
+answered as "how many have not come", it can be constructed even when nobody is to come, the order of arrival gives one extra, the next round does not count from the start,
+"repaired as good as new" does not start another round, asking whether it is broken always answers not broken, the last to arrive notifies nobody.
 
-**一处不是缺陷、记为差别的**：`ICyclicBarrier::Await` 照 CDL 写的那样「等的
-时候不让别的事把它带走 —— 中断记住、继续等」，而 java 的 `await` 是会抛
-InterruptedException 的（真值 `n:1;i;a;ic` → `-,-,!InterruptedException,false`）。
-java 那个 `await` 在这里的对应物是 `AwaitInterruptibly`，CDL 上明写着。所以那一行
-不进表，单写成一例 `WhatAnInterruptIsAskedOfAWaitThatCannotBeEnded`：另一条线程
-在两方的栅栏上等着，打断它 —— 它不回来、栅栏也没断、中断还在它身上；然后这一边
-自己去到栅栏，两个才一起走。
+**One that is not a defect, recorded as a difference**: `ICyclicBarrier::Await`, as the CDL writes it, "while waiting,
+does not let anything else take it away — the interrupt is remembered, and it keeps waiting", whereas Java's `await` throws
+InterruptedException (reference value `n:1;i;a;ic` → `-,-,!InterruptedException,false`).
+The counterpart of that Java `await` here is `AwaitInterruptibly`, stated on the CDL. So that line
+does not go into the table, and is written alone as the case `WhatAnInterruptIsAskedOfAWaitThatCannotBeEnded`: another thread
+is waiting on a two-party barrier, and it is interrupted — it does not come back, the barrier is not broken, and the interrupt is still on it; then this side
+goes to the barrier itself, and only then do the two leave together.
 
-### 4.16 `CountDownLatchTest.java` 与 `ExchangerTest.java`（9 → 9，6 → 6）
+### 4.16 `CountDownLatchTest.java` and `ExchangerTest.java` (9 → 9, 6 → 6)
 
-真值机 `/home/xilong/hd8t/tmp/jprobe/CD40.java` → `cd40.txt`，**33 行**；
-`CountDownLatchTest.WhatAJDKAnswersToCallAfterCall` 用同一套说法问这一边，**31 行**
-走进表里（2 行单写：java 的 `await` 是会被中断打断的，这里的对应物是
-`AwaitInterruptibly`，CDL 上明写 —— 与 §4.15 末那条差别是同一条）。一个线程问完
-一行里的全部事情，所以还握着东西的门闩只会被「带着时间」地问。覆盖
-`testConstructor`、`testCountDown`、`testAwait`、`testAwait_Timeout`、
-`testAwait_Interrupt`。`CExchanger` 只有 6 条 jsr166 方法，既有 7 例里**原本漏了两条中断的**
-（`testExchange_InterruptedException` / `testTimedExchange_InterruptedException`，
-2026-10-24 补上，见文末），其余
-本轮只补了负时间那一问。
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/CD40.java` → `cd40.txt`, **33 lines**;
+`CountDownLatchTest.WhatAJDKAnswersToCallAfterCall` asks this side with the same wording, **31 lines**
+go into the table (2 lines written separately: Java's `await` can be broken by an interrupt, and the counterpart here is
+`AwaitInterruptibly`, stated on the CDL — the same difference as the one at the end of §4.15). One thread asks
+everything in a line, so a latch that is still holding something is asked only "with a time". Covered:
+`testConstructor`, `testCountDown`, `testAwait`, `testAwait_Timeout`,
+`testAwait_Interrupt`. `CExchanger` has only 6 jsr166 methods, and of the existing 7 cases **two about interrupts had been missed**
+(`testExchange_InterruptedException` / `testTimedExchange_InterruptedException`,
+filled in on 2026-10-24, see the note at the end); the rest
+this round only filled in the question about a negative time.
 
-**这两处与 `CCyclicBarrier` 是同一族缺陷**（§6.5 / §6.6）：它们的 CDL 都写着
-「不是正数的时间不是错也不等：当场问一次」，实现却只有 `0 == nanos` 才当「问一次」，
-于是**比没有还少的时间落进「一直等」那一支**。三个类一起改，改法一样 —— 把
-「给了时间」与「等多久」分成两个参数。
+**These two are the same family of defect as `CCyclicBarrier`** (§6.5 / §6.6): their CDL all write
+"a time that is not positive is not an error and does not wait: ask once on the spot", but the implementation treats "ask once" only when `0 == nanos`,
+so **a time that is less than none falls into the "wait forever" branch**. The three classes were changed together, and the fix is the same — split
+"a time was given" and "how long to wait" into two parameters.
 
-### 4.17 `ReentrantLockTest.java`（130 → 迁 34，不适用 22）
+### 4.17 `ReentrantLockTest.java` (130 → migrated 34, not applicable 22)
 
-**48 条 distinct 重算完（2026-10-24；旧记「34 覆盖 + 22 不适用 = 56」不成立）**：
+**48 distinct recomputed (2026-10-24; the old note "34 covered + 22 not applicable = 56" does not hold)**:
 
-- **正文点名讨论过 35 条**；
-- **不适用 7 条**：`testGetWaitingThreads` 与其 `IAE` / `IMSE` / `NPE` 三个异常变体（这一边的
-  `ILock` 上没有 `GetWaitingThreads`，只有 `GetWaitQueueLength`），以及 `testAwaitUntil_Timeout`、
-  `testInterruptible_awaitUntil`、`testSignalAll_awaitUntil`（`ICondition` 上没有 `AwaitUntil`）；
-- **2026-10-24 补上的 3 条**（`HandingBackWakesEveryKindOfWaiterOnThatCondition` 一个用例）：
-  `testSignalAll_await`、`testSignalAll_awaitNanos`、`testSignalAll_awaitTimed` —— 三种等待者
-  （无时限 / `AwaitNanos` / 带时限 `Await`）各一条线程，`SignalAll` 之后全部返回、带时限那条
-  `signalled` 为 true、`GetWaitQueueLength` 在锁内问得 0；
-- **2026-10-24 补上的 3 条**（`TheLengthOfAWaitQueueIsRefusedTheWayJavaRefusesIt`）：
-  `testGetWaitQueueLengthNPE`（传 null → NPE）、`...IAE`（拿别人锁的 Condition → IAE）、
-  `...IMSE`（自己锁的 Condition 但没持锁 → IMSE）—— 三种拒绝的顺序与 java 一致
-  （NPE 先于 IAE，IAE 先于 IMSE），持锁时答 0。
+- **35 named and discussed in the body**;
+- **7 not applicable**: `testGetWaitingThreads` and its three exception variants `IAE` / `IMSE` / `NPE` (`ILock`
+  on this side has no `GetWaitingThreads`, only `GetWaitQueueLength`), and `testAwaitUntil_Timeout`,
+  `testInterruptible_awaitUntil`, `testSignalAll_awaitUntil` (`ICondition` has no `AwaitUntil`);
+- **3 filled in on 2026-10-24** (one case, `HandingBackWakesEveryKindOfWaiterOnThatCondition`):
+  `testSignalAll_await`, `testSignalAll_awaitNanos`, `testSignalAll_awaitTimed` — one thread for each of the three kinds of waiter
+  (no time limit / `AwaitNanos` / timed `Await`); after `SignalAll` all of them return, the timed one's
+  `signalled` is true, and `GetWaitQueueLength` asked inside the lock gets 0;
+- **3 filled in on 2026-10-24** (`TheLengthOfAWaitQueueIsRefusedTheWayJavaRefusesIt`):
+  `testGetWaitQueueLengthNPE` (passing null → NPE), `...IAE` (a Condition of someone else's lock → IAE),
+  `...IMSE` (a Condition of one's own lock, but the lock is not held → IMSE) — the order of the three refusals matches Java
+  (NPE before IAE, IAE before IMSE), and while the lock is held the answer is 0.
 
 
-真值机 `/home/xilong/hd8t/tmp/jprobe/RL41.java` → `rl41.txt`，**67 行**；
-`ReentrantLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**61 行**走进表里。丢掉的 6 行：2 行是 `awaitUninterruptibly` 那种「一直等到有人来
-叫它」的问法（一个线程问不下去，改成下面那条多线程用例去问），4 行是
-`awaitNanos` 交回「还剩多少纳秒」的那些（一个数两次跑不一样，没法写进表；既有
-用例 `WaitingForAStretchOfTimeRunsOut` 问的是同一件事的另一面 —— 时间到了就是个
-不大于零的数）。
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/RL41.java` → `rl41.txt`, **67 lines**;
+`ReentrantLockTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+**61 lines** go into the table. The 6 lines dropped: 2 are the `awaitUninterruptibly` kind of question, "wait until someone
+calls it" (one thread cannot ask it through, so it is asked by the multithreaded case below), and 4 are
+those where `awaitNanos` hands back "how many nanoseconds remain" (a number that differs from run to run, so it cannot be written into the table; the existing
+case `WaitingForAStretchOfTimeRunsOut` asks the other side of the same thing — when the time is up it is a
+number not greater than zero).
 
-一个线程问完一行里的全部事情，所以**凡是要等别的线程的都没有进表**，另写三例：
+One thread asks everything in a line, so **anything that has to wait for another thread did not go into the table**, and three cases were written separately:
 
-- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` —— `hasQueuedThread`（java 有而
-  这一边本来没有，本轮补进 `ILock`，见 §6.7）：一条线程正等着拿锁，问它答真、问
-  握着锁的自己答假、问「什么都没有」答 `NullPointerException`；
-- `AnInterruptWakesTheThreadThatWaits` —— 等着的那条被中断，`await` 答
-  `InterruptedException`，**锁按等之前握着的次数拿回来**（握了两次，醒了还是两次）；
-- `AWaitThatMayNotBeInterruptedGoesOnUntilItIsSignalled` —— `awaitUninterruptibly`
-  不理中断，只有 `signal` 叫得醒它。
+- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` — `hasQueuedThread` (Java has it and
+  this side did not; this round it was added to `ILock`, see §6.7): one thread is waiting to take the lock, asking it answers true, asking
+  oneself who holds the lock answers false, and asking "nothing at all" answers `NullPointerException`;
+- `AnInterruptWakesTheThreadThatWaits` — the one that is waiting is interrupted, `await` answers
+  `InterruptedException`, and **the lock is taken back the number of times it was held before the wait** (held twice, still twice on waking);
+- `AWaitThatMayNotBeInterruptedGoesOnUntilItIsSignalled` — `awaitUninterruptibly`
+  ignores the interrupt, and only `signal` can wake it.
 
-补了一例 `WhatIsAskedAboutAConditionOfAnotherLockIsRefused`，守住 `hasWaiters`
-与 `getWaitQueueLength` 的三族拒答：`NullPointerException`（什么都没有）、
-`IllegalArgumentException`（另一把锁的条件）、`IllegalMonitorStateException`
-（自己没握着这把锁）—— 顺序照 java：先看条件，再看谁握着锁。
+One case was added, `WhatIsAskedAboutAConditionOfAnotherLockIsRefused`, holding the three families of refusal of `hasWaiters`
+and `getWaitQueueLength`: `NullPointerException` (nothing at all),
+`IllegalArgumentException` (a condition of another lock), `IllegalMonitorStateException`
+(this lock is not held) — the order follows Java: look at the condition first, then at who holds the lock.
 
-「已迁移方法」这 34 条是这么数的：按去重后的方法名族（`testLock` 与
-`testLock_fair` 算一条），覆盖 `testConstructor`、`testLock`、`testGetHoldCount`、
-`testTryLock`、`testTryLockWhenLocked`、`testTryLock_Timeout`、
-`testTryLock_Interruptible`、`testLockInterruptibly`、`testUnlock_IMSE`、
-`testIsLocked`、`testHasQueuedThreads`、`testHasQueuedThread`、
-`testHasQueuedThreadNPE`、`testGetQueueLength`、`testHasWaiters`、
-`testHasWaitersNPE`、`testHasWaitersIAE`、`testHasWaitersIMSE`、
-`testGetWaitQueueLength` 与它的 `NPE`/`IAE`/`IMSE` 三族、`testAwait`、
-`testAwait_IMSE`、`testAwaitLockCount`、`testAwait_Timeout`、
-`testAwaitNanos_Timeout`、`testAwaitUninterruptibly`、`testSignalAll`、
-`testSignal_IMSE`、`testInterruptible_await`、`testInterruptible_awaitNanos`、
-`testInterruptible_awaitTimed`、`testNewCondition`、`testGetQueuedThreads`、
-`testSignalWakesFifo`（后两条只有既有用例守着一部分）。
+The 34 "methods migrated" are counted like this: by method-name family after deduplication (`testLock` and
+`testLock_fair` count as one), covering `testConstructor`, `testLock`, `testGetHoldCount`,
+`testTryLock`, `testTryLockWhenLocked`, `testTryLock_Timeout`,
+`testTryLock_Interruptible`, `testLockInterruptibly`, `testUnlock_IMSE`,
+`testIsLocked`, `testHasQueuedThreads`, `testHasQueuedThread`,
+`testHasQueuedThreadNPE`, `testGetQueueLength`, `testHasWaiters`,
+`testHasWaitersNPE`, `testHasWaitersIAE`, `testHasWaitersIMSE`,
+`testGetWaitQueueLength` and its three families `NPE`/`IAE`/`IMSE`, `testAwait`,
+`testAwait_IMSE`, `testAwaitLockCount`, `testAwait_Timeout`,
+`testAwaitNanos_Timeout`, `testAwaitUninterruptibly`, `testSignalAll`,
+`testSignal_IMSE`, `testInterruptible_await`, `testInterruptible_awaitNanos`,
+`testInterruptible_awaitTimed`, `testNewCondition`, `testGetQueuedThreads`,
+`testSignalWakesFifo` (the last two are only partly held by existing cases).
 
-**不迁的 22 条**（都在 §4.17 这一段的末尾记下原因，不是缺陷）：
-`getWaitingThreads` 及它的 `IAE`/`IMSE`/`NPE` 三族（java 把等着的人交回一个
-`Collection`，`ILock` 上没有这个问法）、`testSerialization`（没有序列化）、
-`testToString`（java 的 `toString` 里写着 `[Unlocked]`，这一边的 `Object::ToString`
-是另一回事）、以及三条 `awaitUntil` 相关（`ICondition` 上没有按 `Date` 等到某一刻
-的那一个）。
+**22 not migrated** (the reason is recorded at the end of this §4.17, and they are not defects):
+`getWaitingThreads` and its three families `IAE`/`IMSE`/`NPE` (Java hands the people waiting back as a
+`Collection`, and `ILock` has no such question), `testSerialization` (no serialization),
+`testToString` (Java's `toString` writes `[Unlocked]`, and this side's `Object::ToString`
+is a different thing), and the three related to `awaitUntil` (`ICondition` has no one that waits until a moment
+by `Date`).
 
-### 4.18 `ReentrantReadWriteLockTest.java`（197 → 迁 47，不适用 19）
+### 4.18 `ReentrantReadWriteLockTest.java` (197 → migrated 47, not applicable 19)
 
-**71 条 distinct 归类（2026-10-24；旧记「47 覆盖 + 19 不适用 = 66」两个数都不对）**：
-正文点名讨论过 **37 条**，其余 **34 条**按名字能分成八组，都没写用例：
+**71 distinct classified (2026-10-24; the old note "47 covered + 19 not applicable = 66" has both numbers wrong)**:
+**37 named and discussed in the body**, and the other **34** can be split into eight groups by name, none of which had a case written:
 
-| 组 | 条数 | 组里有什么 | 判 |
+| Group | Count | What is in the group | Verdict |
 |---|---:|---|---|
-| 写锁 Condition 的等待 | 9 | `testAwaitLockCount`、`testAwait_Timeout`、`testAwait_IMSE`、`testAwaitUntil_Timeout`、`testInterruptible_awaitNanos`/`_awaitTimed`/`_awaitUntil`、`testSignalAll_awaitTimed`/`_awaitUntil` | **可对位**（这一边有写锁造的 Condition） |
-| `GetWaitingThreads` 一族 | 4 | `testGetWaitingThreads` 与其 `IAE`/`IMSE`/`NPE` | **不适用**（`ILock` 上没有 `GetWaitingThreads`，只有 `GetWaitQueueLength`） |
-| `GetWaitQueueLength` 的三种拒绝 | 3 | `...IAE`/`IMSE`/`NPE` | **可对位**（读读锁那边已有同形成例） |
-| `HasWaiters` 的三种拒绝 | 3 | `...IAE`/`IMSE`/`NPE` | **可对位** |
-| 读锁在写锁之下 | 7 | `testReadAfterWriteLock`、`testReadHoldingWriteLock2`/`3`、`testReadLockInterruptibly_Interruptible`、`testReadTryLockWhenLocked`、`testReadTryLock_Interruptible`、`testReadLockToString` | **可对位**（最后一条要 `ToString`，见下一行） |
-| `TryLock` 的写侧 | 5 | `testWriteTryLockWhenLocked`、`...WhenReadLocked`、`..._Interruptible`、`..._Timeout`、`testWriteLockInterruptibly_Interruptible` | **可对位** |
-| `ToString` | 2 | `testToString`、`testWriteLockToString` | **不适用**（这一边的锁没有把对象变成字符串的方法） |
-| 空指针 | 1 | `testHasQueuedThreadNPE` | **可对位** |
+| Waiting on the write lock's Condition | 9 | `testAwaitLockCount`, `testAwait_Timeout`, `testAwait_IMSE`, `testAwaitUntil_Timeout`, `testInterruptible_awaitNanos`/`_awaitTimed`/`_awaitUntil`, `testSignalAll_awaitTimed`/`_awaitUntil` | **can be aligned** (this side has the Condition the write lock makes) |
+| the `GetWaitingThreads` family | 4 | `testGetWaitingThreads` and its `IAE`/`IMSE`/`NPE` | **not applicable** (`ILock` has no `GetWaitingThreads`, only `GetWaitQueueLength`) |
+| the three refusals of `GetWaitQueueLength` | 3 | `...IAE`/`IMSE`/`NPE` | **can be aligned** (the read-read lock side already has a case of the same shape) |
+| the three refusals of `HasWaiters` | 3 | `...IAE`/`IMSE`/`NPE` | **can be aligned** |
+| the read lock under the write lock | 7 | `testReadAfterWriteLock`, `testReadHoldingWriteLock2`/`3`, `testReadLockInterruptibly_Interruptible`, `testReadTryLockWhenLocked`, `testReadTryLock_Interruptible`, `testReadLockToString` | **can be aligned** (the last one needs `ToString`, see the next row) |
+| the write side of `TryLock` | 5 | `testWriteTryLockWhenLocked`, `...WhenReadLocked`, `..._Interruptible`, `..._Timeout`, `testWriteLockInterruptibly_Interruptible` | **can be aligned** |
+| `ToString` | 2 | `testToString`, `testWriteLockToString` | **not applicable** (the lock on this side has no method that turns the object into a string) |
+| null pointer | 1 | `testHasQueuedThreadNPE` | **can be aligned** |
 
-也就是：37 点名 + **6 条不适用**（`GetWaitingThreads` 四条 + `ToString` 两条）+ **28 条可对位**。
+That is: 37 named + **6 not applicable** (four `GetWaitingThreads` + two `ToString`) + **28 that can be aligned**.
 
-**2026-10-24 从这 28 条里补上的 9 条**（两个用例）：
+**9 of these 28 filled in on 2026-10-24** (two cases):
 
-| 用例（`testReadWriteLock`） | 覆盖 |
+| Case (`testReadWriteLock`) | Covers |
 |---|---|
-| `AThreadHoldingTheWriteLockMayAlsoTakeItForReading` | `testReadAfterWriteLock`、`testReadHoldingWriteLock2`、`testReadHoldingWriteLock3`（持写时取读：读计数 +1、本线程读持有 +1、放掉写后仍持读） |
-| `WhatCannotBeTakenWhileSomebodyElseHoldsItForWriting` | `testWriteTryLockWhenLocked`、`testWriteTryLock_Timeout`、`testWriteLockInterruptibly_Interruptible`、`testReadTryLockWhenLocked`、`testReadTryLock_Interruptible`、`testReadLockInterruptibly_Interruptible`（别人写着时：一次问答 false、带时限等满后答 false、可中断的等被打断答 IE 且什么都没拿走） |
-
-**再核一遍接口，又有 8 条落到「不适用」**：`IReadWriteLock` 上**没有** `GetWaitingThreads`、
-`HasWaiters`、`GetWaitQueueLength`、`HasQueuedThread` 这些（java 的 `ReentrantReadWriteLock` 有，
-这一边的接口没有），所以 `GetWaitQueueLength` 三种拒绝、`HasWaiters` 三种拒绝、`HasQueuedThreadNPE`
-共 **7 条**不适用；再加上 `testReadLockToString`（`ToString` 那条已归不适用，它同理）。
-
-**再补一个用例（写锁的 Condition）**：`TheWriteLockRefusesToWaitAndHandsBackProperly` —— 不持写锁时 `Await()` 答 IMSE；持锁时带时限的 `Await` 等满后答「没被 signal」；`SignalAll` 能唤醒带时限的等待者并让它答「被 signal」。覆盖 `testAwait_IMSE`、`testAwait_Timeout`、`testSignalAll_awaitTimed` **3 条**；`AwaitUntil` 的那 3 条（`testAwaitUntil_Timeout`、`testInterruptible_awaitUntil`、`testSignalAll_awaitUntil`）因 `ICondition` 上没有 `AwaitUntil` 而改判**不适用**。
-**再补一个用例（写侧的拒绝与中断）**：`WhatTheWriteSideRefusesAndWhatAnInterruptEnds` —— 持读锁时 `TryLock(write)` 答 false；等写锁的 `TryLock(5s)` 被打断答 IE 且什么都没拿走；`AwaitNanos(5s)` 与 `Await(5s)` 的等待者被打断也答 IE（条件是**它们自己先取锁**再等，否则答 IMSE —— 第一版就是漏了这一步，两个 kind 拿到 IMSE 而不是 IE）。覆盖 `testWriteTryLockWhenReadLocked`、`testWriteTryLock_Interruptible`、`testInterruptible_awaitNanos`、`testInterruptible_awaitTimed` **4 条**。
-
-**最后一条（`testAwaitLockCount`）也补了**：`WhatIsHeldIsLetGoOfWhollyWhileWaitingAndComesBackAsItWas` —— 一条线程把写锁拿两次（持有数 1、2），`Await()` 期间**别人看这把锁是「没被写着」**，醒来后持有数仍是 2，两次 `Unlock` 之后归 0。
-
-于是 71 条的最终归属：**54 对位 + 17 不适用**，每条都有出处。
-
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`，**75 行**，
-`ReentrantReadWriteLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**75 行**全部走进表里 —— 一行都没丢：凡是要等别的线程的都没有写进探针（`r:l;w:l` 那种
-「拿着读锁去拿写锁」会等到永远，java 也一样），「多少人在等」这一问因此只在别的线程来等它
-时才有意义，另写用例去问。
-
-三个视角，与 java 那里的三个东西一一对应：`p:` 问那一对本身、`r:` 问拿来读的那把、
-`w:` 问拿来写的那把；`x:` 另造一对，用来问「另一对的条件」该答什么。
-
-**java 那边把四问放在一对上而不放在两把锁上**：`ReentrantReadWriteLock.ReadLock` 没有
-`isLocked` / `getHoldCount` / `hasWaiters` / `getWaitQueueLength` / `hasQueuedThread`，
-`WriteLock` 也没有后面三问 —— 它们是 `ReentrantReadWriteLock` 自己的方法。所以表里的
-`w:il` / `w:hw` / `w:wq` / `w:hqt` 在 java 那一侧是由**一对**回答的（同一件事被问，不是
-另一件事）。读锁那把连这些都没有，不进表，改由下面那条多线程用例对着一对来问。
-
-一个线程问不完的，另写三例：
-
-- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` —— 一条线程等着拿写锁，问它答真、
-  问握着锁的自己答假、问「什么都没有」答 `NullPointerException`；
-- `AFairOneIsHandedOverInTheOrderItWasAskedFor` —— 公平那一对按先来后到把写锁交出去
-  （这正是它为什么要「公平」）；
-- `WhatTheLockThatIsReadWithSaysOfItself` —— 读锁那把说的关于自己的话（`IsLocked`、
-  `GetHoldCount`、两问一律 `IllegalArgumentException` 因为它造不出条件）对着一对说的
-  同一件事来问：**这一条没有 java 真值可参照**（java 的 `ReadLock` 根本没这几个问法），
-  它守的是「两把锁与一对说的必须是同一件事」。
-
-「已迁移方法」这 47 条是这么数的：按去重后的方法名族（`testLock` 与 `testLock_fair`
-算一条），覆盖 `testConstructor`、`testLock`、`testTryLockWhenReadLocked`、
-`testWriteTryLock` 与它的 `_Timeout` / `_Interruptible`、`testReadTryLock_Timeout` /
-`_Interruptible` / `WhenLocked`、`testWriteLockInterruptibly` 与它的 `_Interruptible`、
-`testReadLockInterruptibly` 与它的 `_Interruptible`、`testWriteUnlock_IMSE`、
-`testReadUnlock_IMSE`、`testGetHoldCount`、`testGetReadHoldCount`、
-`testGetWriteHoldCount`、`testGetQueueLength`、`testHasQueuedThreads`、
-`testHasQueuedThread` 与它的 `NPE`、`testHasWaiters` 与它的 `NPE`/`IAE`/`IMSE` 三族、
-`testGetWaitQueueLength` 与它的 `NPE`/`IAE`/`IMSE` 三族、`testAwait` 与它的 `_IMSE` /
-`LockCount` / `_Timeout`、`testAwaitNanos_Timeout`、`testInterruptible_await` /
-`_awaitNanos` / `_awaitTimed`、`testSignalAll`、`testSignal_IMSE`、
-`testSignalAll_IMSE`、`testReadHoldingWriteLock`（可以往下走）、
-`testWriteAfterReadLock` 与 `testWriteAfterMultipleReadLocks`（不可以往上走）、
-`testMultipleReadLocks`、`testReaderWriterReaderFairFifo`。
-
-**不迁的 19 条**（不是缺陷）：`getWaitingThreads` 及它的 `IAE`/`IMSE`/`NPE` 三族（java
-把等着的人交回一个 `Collection`，`ILock` 上没有这个问法）、`testSerialization`、
-三个 `toString`（java 的 `toString` 里写着读锁与写锁各被拿了多少次，这一边的
-`Object::ToString` 是另一回事）、三条 `awaitUntil`（`ICondition` 上没有按 `Date` 等到
-某一刻的那一个）、`testGetQueuedThreads`（同样是 `Collection`）、
-`testSignalAll_awaitNanos`、`testSignalWakesFifo`、`testReadTryLockBarging`、
-`testWriteHoldingWriteLock4`、`testAwaitUninterruptibly`。
-
-### 4.19 `StampedLockTest.java`（42 → 迁 40，不适用 2）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/SL43.java` → `sl43.txt`，**81 行**，
-`StampedLockTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**81 行**全部走进表里 —— 一行都没丢：凡是要等别的线程的都没有写进探针（拿着它再去拿它会
-等到永远，java 也一样，这一类只有两个办法：带时间地问，或者先中断自己再去问）。
-
-**一个 stamp 是一个两次跑不一样的数字，所以表里一个也不写**：写成 `0`（什么都没拿到，
-失败就是这么长的）或 `-`（拿到了什么）。「到底是哪一种」由接着问的那几句说（拿到之后
-`iw` 该答真），不靠 stamp 自己。它存在三个位置里，按编号接着问：`wl:1` 存到 1 号位，
-`uw:1` 拿 1 号位那个去放开，`cw:1` 拿 1 号位那个去换一种拿法并把换来的放回 1 号位。
-
-三个视角：`n` 造一把；不带前缀的问这把锁自己；`rlv:` / `wrv:` 问它交出的那一对
-（`rw` 之后才有的那两把）。
-
-**两条 java 的事实值得单独记**（它们与 §4.18 那一对锁正好相反，写这类测试别想当然）：
-**StampedLock 允许往上走** —— 拿着读锁去 `tryConvertToWriteLock`，只要这会儿只有它一个
-读者，就换成写锁（`n;rl:1;cw:1;iw` → `-,-,-,true`）；而 `ReentrantReadWriteLock` 一律不
-许。**乐观读只关心写锁位** —— 拿到乐观 stamp 之后别人拿**读**锁，它照样算数
-（`n;to:1;rl:2;v:1` → 真）；别人拿**写**锁（哪怕已经放开），它就不算数了
-（`n;to:1;wl:2;v:1;uw:2;v:1` → 假、假）。
-
-**两把视图上的 `IsLocked` 在 java 那边没有对应问法**（`StampedLock` 的视图上根本没有
-`isLocked`），表里拿锁自己的 `IsReadLocked` / `IsWriteLocked` 当同一个问题的回答。
-
-一个线程问不完的，另写两例：
-
-- `WhetherAThreadIsWaitingIsAskedOfTheTwoLocksItHandsOut` —— 一条线程等着拿那一对里写
-  的那把，问它答真（**两把都答真，它们是同一把锁的那一对**）、问握着的自己答假、
-  问「什么都没有」答 `NullPointerException`；
-- `WhatTheTwoLocksItHandsOutSayOfWaitingAndOfHowMuchIsHeld` —— 我拿两次、别的一条线程
-  也拿着时，「本线程拿着几回」仍是 2 而「一共几回」是 3；两把视图一律答
-  `IllegalArgumentException`（这把锁一个条件也造不出，所以**任何**条件都不是它的）。
-  这两问与 `IsHeldByCurrentThread` 在 java 的 `StampedLock` 上**一个对应物都没有**，它们
-  守的是「两把视图与这把锁自己说的必须是同一件事」。
-
-**不迁的 2 条**：`testSerialization`、`testToString`（java 的 `toString` 里写着锁此刻的
-状态文字，这一边的 `Object::ToString` 是另一回事）。
-
-### 4.20 `LinkedBlockingDequeTest.java`（99 → 迁 74，不适用 25）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/LBD44.java` → `lbd44.txt`，**81 行**，
-`LinkedBlockingDequeTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**81 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：等着腾出地方的问法只在
-**有地方**的时候问、带时间地问、或者先中断自己再去问；等着有东西的问法也一样。
-
-**两处探针自己写错、一眼像实现错的地方**（都白跑一轮）：`n;t;tf;tl` 里空 deque 去 `take`
-等到永远（改成先放两个进去再问）；`n;i;tf;ic;tl;ic` 里 **`InterruptedException` 会把中断
-标志清掉**，所以同一条 spec 里第二个 `take` 又会等到永远（每条 spec 只问一次）。
-
-**元素写成数字，`z` 是「什么都没有」** —— 这个 deque 一个 null 也不收，值得给它一个字母。
-出来的东西：数字是它，`~` 是「没有」，`-` 是「问了、什么也不答」，`!名字` 是被拒。
-
-**三条 java 的事实值得单独记**（都不是想当然能写对的）：(1) **`remove(null)` 答 false 而
-不是 NPE**，只有往里放的那些才拒 null（`contains(null)` 也答 false）；(2) **`add` 是加在
-尾上**（`Queue.add` 的规矩），满的时候答 `IllegalStateException`，而 `offer` 答 false；
-(3) **无界的那个 `remainingCapacity` 答 2147483647**，不是「容量减去装着的」。
-
-两个线程才问得出的，另写两例（java 那两条的期望值不是能打进表里的东西，守的是契约）：
-
-- `AWalkOverItWhileOthersPutInAndTakeOutIsNotBroken` —— 两条线程从两头边放边取，主线程
-  反复走一遍：走从不失败（java 明说它的迭代器是 **weakly consistent**，从不因为别人改动
-  而答 `ConcurrentModificationException`），走到的每一个都是放进去的那些；
-- `WhatIsAskedOfOneWhileAThreadWaitsForRoom` —— 一条线程等着腾出地方时，问个数、问还剩
-  多少地方、问在不在、问头尾、问整条、带时间去放，**没有一个被它挡住**，且带时间那个答
-  false（不抢在等得更久的那条前面）；腾出地方之后等的那条立刻拿到。
-
-**不迁的 25 条**：四个 `addAll*`（`ICollection::AddAll` 这一边没有对应物）、`clear`、
-`containsAll`/`removeAll`/`retainAll`（同上）、两个迭代器的 `remove`（这一边的走法是
-「当时那一眼」的快照，从它身上取东西没有意思）、`drainToWithActivePut`、`emptyFull`、
-两个 `*InExecutor`（要 `Executor`）、`putFirstNull`/`putLastNull`、`serialization`、
-两个 `toArray(T[])`（`ICollection` 上没有「往我给你的这支数组里填」）、`toString`、
-`timedOfferFirst`/`timedOfferLast`、两个「带时间的 poll 与另一头的 offer 对上」、
-`blockingPutFirst`。
-
-### 4.21 `DelayQueueTest.java`（45 → 迁 33，不适用 12）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/DQ45.java` → `dq45.txt`，**62 行**，
-`CDelayQueueTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**62 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：等着东西到期的问法只在
-**已经到期**的时候问、带时间地问、或者先中断自己再去问。
-
-**这张表自己的一处难处**：放进去的东西要由队列反过来问它「什么时候到期」与「和另一个是不是
-同一个」，所以两边各写了一个小类，**按它带的那个数字判等、只按到期时刻排序**。也因此表里有
-一条规矩：**两个东西绝不在同一个时刻到期** —— 那种次序谁也说不准。
-
-**「放进去」的操作编码带两个数字**（`o:3:50` = 数字 3、50 毫秒后到期），所以取参数不能一律
-按「最后一个冒号之后」取，也不能写死标签的长度（`o:` 两个字母、`pu:` 三个）—— **本批第一条
-假故障就是这么来的：整张表里放进去的东西全成了数字 0**。
-
-**三条 java 的事实值得单独记**（都不是想当然能写对的）：(1) **`peek()` 答的是「下一个要到期的」
-那一个，不管它到没到期** —— `poll()` 才只答已经到期的；(2) **`size()`、`toArray()`、`iterator()`
-都把还没到期的算在内，而 `drainTo` 只抽已经到期的**；(3) **`poll()` 完全不管中断**，而 `take()`
-与 `poll(时间)` 是「进门先问中断」—— 队列里明明有已经到期的东西也照样答
-`InterruptedException`（java 那两处是 `lock.lockInterruptibly()`，`poll()` 是 `lock.lock()`）。
-
-**真值侧用 `isInterrupted()`（不把中断标志清掉），这一边就得用 `IThread::IsInterrupted()`** ——
-`Thread::Interrupted()` 是**清标志**的那一问，表里 `ic` 问两次时第二次会答假，一眼像实现错了
-（第四十一批那张表里 `ic` 都排在最后，所以当时看不出来）。
-
-两个线程才问得出的另写一例（`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`）：四条线程等在
-一个空队列上，放进四个已经到期的东西，**每条各拿到一个** —— 唤醒丢了一条就有人永远等下去。
-
-**不迁的 12 条**：三个 `addAll*`（`ICollection::AddAll` 这一边没有对应物）、`containsAll`、
-`removeAll`、`retainAll`（同上）、`iteratorRemove`（这一边的走法是「当时那一眼」的快照）、
-`drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、两个 `toArray(T[])`（`ICollection`
-上没有「往我给你的这支数组里填」）、`toString`。
-
-### 4.22 `PriorityBlockingQueueTest.java`（45 → 迁 31，不适用 14）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/PBQ46.java` → `pbq46.txt`，**67 行**，
-`PriorityBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，
-**67 行**全部走进表里 —— 一行都没丢。凡是要等的都没有写进探针：它装多少都不必等地方，而等着
-东西进来的问法只在**已经有东西**的时候问、带时间地问、或者先中断自己再去问。
-
-**本批抓到的缺陷（一处，改前 67 行里 3 行红，改后 67/67）**：**「照一个集合造出来的那个」不是
-「逐个放进去」造出来的那个**。java 的 `PriorityBlockingQueue(Collection)` 是把整个集合**原样
-摆进数组**、再 `heapify()`（从 `n/2 - 1` 往下逐个下滤）；这一边的 `Constructor(ICollection*)`
-是**逐个 `LetIn`**（逐个上滤）。两者堆顶一样，但**数组里摆的次序不一样** —— 真值里
-`nc:5,4,3,2,1` 的 `toArray()` 是 `1 2 3 5 4`，这一边改前答 `1 2 4 5 3`；九个元素那一行差别
-更大（`1 2 3 6 5 4 7 8 9` 对 `1 2 4 3 7 8 5 9 6`）。改法就是照 java 走：整批摆进去，再从中间
-往下 `SiftDown`。**只有 `toArray()` / `iterator()` 才看得出这个差别** —— 逐个取出来的次序两
-边一直是对的，所以既有 12 例一次都没红。
-
-**一条被真值否掉的猜想（值得记，我预判错了）**：我以为 java 往**空**队列放一个「说不出自己在
-哪儿」的东西会收下（它的 `siftUpComparable` 在下标 0 时循环一步不走），实际它**照样答
-`ClassCastException`** —— 因为 `siftUpComparable` 的头一句就是 `(Comparable<? super T>) x`
-那个强转，跟下标没关系。这一边放进去之前先比一次，答的也是 `ClassCastException`，**两边一致**，
-不是缺陷。
-
-**三条 java 的事实**：`remainingCapacity()` 恒 2147483647；**`poll()` 完全不管中断**，而
-`take()` 与 `poll(时间)` 是「进门先问中断」（队列里明明有东西也照样答 `InterruptedException`）；
-**构造器带集合**时集合本身是 null 答 `NullPointerException`。另外 **`new PriorityBlockingQueue(0)`
-java 答 `IllegalArgumentException`** —— 这一边没有「带着初始容量造」的构造器，那三行没有对应物，
-没有进表。
-
-**两个测试自己的坑**：(1) 探针里 `n;on:sz` 少写一个分号，整步成了 `on:sz`（不是 `on` 加 `sz`），
-症状是那三行答 `!UnknownStep`；**真值侧用 `isInterrupted()`（不清标志），这一边就得用
-`IThread::IsInterrupted()`** —— `Thread::Interrupted()` 是**清标志**的那一问。(2) **改完实现只
-`make libcore` 不够，测试二进制要重编**（我拿旧二进制跑了一轮，看见的还是旧表里那三行）。
-
-两个线程才问得出的另写一例（`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`）：四条线程等在
-一个空队列上，放进四个东西，**每条各拿到一个** —— 唤醒丢了一条就有人永远等下去。
-
-**不迁的 14 条**：三个 `addAll*`、`containsAll`、`removeAll`、`retainAll`（`ICollection`
-这一边没有对应物）、`constructor2`/`constructor7`（要「带着初始容量造」与比较器，同上）、
-`drainToWithActivePut`、`pollInExecutor`（要 `Executor`）、`serialization`（`ISerializable`
-未接）、两个 `toArray(T[])`（`ICollection` 上没有「往我给你的这支数组里填」）、`toString`。
-
-### 4.23 `CopyOnWriteArrayListTest.java`（50 → 迁 32，不适用 18）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/COWAL47.java` → `cowal47.txt`，**76 行**，
-`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestions` 用同一套说法问这一边，**76 行**全部走进
-表里 —— 一行都没丢。这个类**从不等**，所以表里什么都敢问；它还有一处别处没有的语义：**走一遍
-是照「问走法的那一刻」的一份拷贝走的**，这一边的实现正是 `GetIterator` 时拷一份，逐条对上。
-
-**本批抓到的缺陷（一处，改前 76 行里 1 行红，改后 76/76）**：**「往一个说到头之外的地方放一整
-批东西」先答的是「这批是空的」，而不是「那个地方说到头之外」**。`AddAll(index, c, changed)` 先判
-`things.empty()` 后查 `index` 越界；java 的 `addAll(int, Collection)` 在 `synchronized` 块里**先
-`if (index > len || index < 0) throw`**，然后才 `if (cs.length == 0) return false`。所以
-`addAll(5, 空集合)` java 答 `IndexOutOfBoundsException`，这一边改前答 `false`。改法就是把越界那一
-句挪到「空则答 false」**之前**（一处）。**只有「下标越界 + 集合为空」这一个组合才看得出来** ——
-既有 9 例一次都没红。
-
-**一处记下来不算缺陷的名字差别**：java 说**两种**「说到头之外」的名字 —— `get` / `set` /
-`remove(int)` 答 `ArrayIndexOutOfBoundsException`，`add(int, e)` / `addAll(int, c)` 答
-`IndexOutOfBoundsException`；而这一边一律答 `IndexOutOfBoundsException`。**前者是后者的子类**，
-拒的是同一件事，所以生成器把期望里那两种名字并成一种再比（不是把实现改成说两种）。
-
-**几条 java 的事实（写同类测试会再用）**：**`addIfAbsent` / `addAllAbsent` 里「没有」也算一个
-东西** —— 放过一个 `null` 之后再放就答 false，两个「没有」彼此相同；**`addAll` 对空集合答 false
-且一个不动**，`addAllAbsent` 答的是**放进去的个数**（不是对错）；**`removeAll` 与 `retainAll`
-对空集合**分别是「一个不动」与「全部拿走」；**往里放的那些不拒 `null`，但集合参数是 `null` 一律
-`NullPointerException`**（`addAll` / `addAllAbsent` / `removeAll` / `retainAll` / `containsAll`
-五个，加上构造器）；**走法上的 `remove()` 答 `UnsupportedOperationException`**（空列表上这一边与
-java 都还没走到那一问，答的是「没有下一个」）。
-
-**两个测试自己的坑**：(1) **`ir` 这一问被拒时不能先把它交出来的那个写下来** —— java 那边一步之内
-`next()` 拿到东西再 `remove()` 抛出来，整步只答 `!UnsupportedOperationException`；我第一版先把东
-西写上去再写异常，多出一列。(2) **`new CopyOnWriteArrayList(null)` 在 java 里是歧义的**（两个构造
-器都收 null），真值机里要写成 `(Collection<Object>) null`。
-
-**没有补多线程用例（如实）**：既有的 `ManyThreadsChangingItAtOnceLoseNothing` 与
-`WalkingItWhileOthersChangeItIsNeverDisturbed` 两条已经把「多线程改不丢东西」与「改着的时候走一
-遍从不出错」这两件事钉住了，本批没有重复。
-
-**不迁的 18 条**：`clone`（`ICloneable` 未接）、`constructor3`（照一支数组造，这一边没有）、
-`equals`（接口上没有）、`indexOf2` / `lastIndexOf2`（要 `indexOf(o, from)` 那种带起点的，这一边的
-`IndexOf` / `LastIndexOf` 没有起点参数）、四个 `listIterator*`（没有这个走法）、`serialization`
-（`ISerializable` 未接）、四个 `subList*`（没有 `SubList`）、三个 `toArray*`（`ICopyOnWriteArrayList`
-上没有）、`toString`。
-
-### 4.24 `CopyOnWriteArraySetTest.java`（23 → 迁 17，不适用 6）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/COWAS48.java` → `cowas48.txt`，**51 行**，
-`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestionsOfASet` 用同一套说法问这一边，**51 行**全部
-走进表里 —— 一行都没丢，**逐条相同，没抓到缺陷**。这个 set 从不等，所以表里什么都敢问。
-
-**它是「一张单子」上的那一层**：`Add` 就是底下那个 list 的 `AddIfAbsent`，`AddAll` 就是
-`AddAllAbsent` 且答的是「有没有真的放进去」（不是放进去几个），其余九个方法一律转过去。java 的
-`CopyOnWriteArraySet` 正是这么写的，所以两边逐条对上。**一处写法不同而无差别**：java 的
-`CopyOnWriteArraySet(Collection)` 对「拿来的是不是又一个 CopyOnWriteArraySet」另走一支（直接把它
-那张单子拿来），这一边一律 `AddAll`；两者留下的东西一样（都是去重保序），真值上看不出分别。
-
-**几条 java 的事实（写同类测试会再用）**：**「没有」在 set 里也算一个东西** —— `add(null)` 答
-true，再 `add(null)` 答 false，`contains(null)` 答 true，`remove(null)` 答 true；**`addAll` 对空
-集合答 false 且一个不动**；**`retainAll` 对空集合是「全部拿走」**（答 true、size 归 0），而
-`removeAll` 对空集合是「一个不动」（答 false）；**集合参数是 `null` 一律
-`NullPointerException`**（`addAll` / `removeAll` / `retainAll` / `containsAll` 四个，加上构造器 ——
-java 那一边是 `c.getClass()` 抛的，这一边是明写的一句，回答一样）；**走法上的 `remove()` 答
-`UnsupportedOperationException`**（空 set 上两边都还没走到那一问，答的是「没有下一个」）；**走法
-照拷贝走**（问走法的那一刻之后再改，走法看不见）。
-
-**一处记下来**：真值里 `nn`（拿一个「不是东西」的集合去造）连着两列都是 `!NullPointerException`
-—— 第一列是造不出来，第二列是「没有 set 可问」；这一边的解释器照这个写（没有 set 时答 NPE），否则
-是空指针解引用而不是断言红。
-
-**补了一条多线程用例（自写，不是从 jsr166 搬的）**：`OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn`
-—— 8 条线程各把**同一个数**放进去 100 次，**「被告知放进去了」的次数必须恰为 1**、最终 size 恰为 1；
-然后每条各自放**自己的**数（各 100 次），size 必须是 8（一个都不丢）。**这是这个 set 存在的全部理
-由，而单线程的表一行也问不到它**。
-
-**不迁的 6 条**：`equals`（接口上没有，默认是指针相等）、`serialization`（`ISerializable` 未接）、
-三个 `toArray*`（`ICopyOnWriteArraySet` 上没有）、`toString`。
-
-### 4.25 `ArrayBlockingQueueTest.java`（49 → 迁 41，不适用 8）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/ABQ49.java` → `abq49.txt`，**75 行**里 **71 行**走进
-`ArrayBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions`（58 行里 4 行不进，见下）。**改前 71 行里
-11 行红，既有 9 例一条都没红；改后 71/71。**
-
-**一处真缺陷：走法上的「把它拿出来」被拒**（`BlockingQueue::Itr::Remove()` 答
-`UnsupportedOperationException`）。java 的 `ArrayBlockingQueue.Itr.remove()` 是**真的把那个东西从队
-列里拿掉**：真值 `n:3;a:1;a:2;ir;sz;it;rc` 是 `1,1,2,2`（交出 1、拿掉 1、还剩一个 2），`ir;ir` 连着拿
-两个。改法：走法记住「刚交出去的那个在哪儿」，`Remove()` 把它从队列本身拿掉（并因此让出地方），
-拿过了再拿答 `IllegalStateException`（java 一样）。
-
-**同一处毛病的另一半：`RemoveAll` 与 `RetainAll` 答了真却一个不动**。`AbstractCollection` 那两个是
-「走一遍 + 用走法拿掉」，走法一被拒，它们就只答得对「有没有该拿的」而拿不掉任何东西：真值
-`n:3;a:1;a:2;ra:1;sz;it` 是 `true,1,2`（答真、拿掉了、剩一个），改前答 `true,2,1 2`。**修走法那一
-处，这两族一起对上**，不必另改。
-
-**一处差别记下来、本批没改**：**java 的走法是照队列本身走的，这一边是照「问走法那一刻的拷贝」走
-的**。真值里 `ik`（存下走法）之后改队列再 `iw`：`ro:2;iw` java 答 `1 3`（照现在的队列走）、这一边
-答 `1 2 3`；`a:3;iw` java 答 `1 2 3`、这一边答 `1 2`；`cl;iw` java 答 `1`（它在造走法那一刻就把第
-一个取到手上了）、这一边答 `1 2`；只有 `ro:1;iw` 两边同形（都是 `1`）。**这 4 行没有进表。**
-不改的理由：java 的 `Itr` 拿的是**环形数组的下标**（`takeIndex/putIndex` 稳定），这一边的队列是
-`std::deque`，`pop_front` 之后下标就漂了，照搬只会对上这 4 行里的 2 行反而更不一致；而「走法是
-weakly consistent（从不被拒）」这条契约这一边是满足的。**这是差别不是缺陷，谁以后要改就照上面那
-4 行的真值改，别只改一半。**
-
-**几条 java 事实（写同类测试会再用）**：**「满了」有两种说法** —— `add` 答
-`IllegalStateException`（`AbstractQueue.add` 站在 `offer` 上）而 `offer` 答 false；**「空的」也是两
-种** —— `poll()`/`peek()` 答「没有」而 `element()`/`remove()` 答 `NoSuchElementException`；
-**`contains(null)` 与 `remove(null)` 答 false 而不是 NPE**（只有往里放的那几个才拒 null）；
-**`remainingCapacity` 是真在算**（容量减装着几个，不是 `Integer.MAX_VALUE`）；**`addAll(自己)` 与
-`drainTo(自己)` 答 IllegalArgumentException**、`drainTo(null)` 与 `addAll(null)` 答 NPE；
-**`drainTo(c, 0)` 与负数都答 0 且一个不动**；**带时间的 offer/poll 进门先问中断**（队列里明明有东
-西、明明有地方也照样答 InterruptedException），而不带时间的 `offer`/`poll` 完全不管中断；**容量为
-0 或负数时造不出来**（`IllegalArgumentException`）。
-
-**补了一条多线程用例（自写，不是从 jsr166 搬的）**：
-`WhatTakingOutByWayOfTheWalkDoesToAThreadThatWaitsForRoom` —— 容量为 2 的队列装满，一条线程等着放
-第三个，主线程用**走法**拿掉一个，等的那条必须被叫醒把东西放进去（改前两条断言都红，且要等到
-5 秒的 Join 才回）。**表里一行也问不到「等地方的那条有没有被叫醒」。**
-
-**不迁的 8 条**：`toArray` / `toArray1_BadArg` / `toArray2`（`ICollection` 上有不带数组的那一问，没
-有「往我给你的这支数组里填」）、`toString`、`serialization`、两个 `*InExecutor`（要 Executor）、
-`drainToWithActivePut`（多线程，另写成上面那条）。
-
-**数法（2026-10-24 定）**：一个 `XTest.java` 的方法数按 **distinct 方法名** 算，去掉 `_fair`
-变体与同一方法的多处定义。`SynchronousQueueTest.java` 就是被这个坑住的：`public void test` 出现
-**93 次**，distinct 只有 **33** 个（每个方法有一份 `_fair` 版本，文件里还重复定义了一轮），
-所以早年按 63 记、按 44/19 分账都不成立 —— 那条账已按 33 重算（29 对位 + 1 半 + 3 不适用）。**同样被坑的还有三处**（2026-10-24 全量核过 51 行才发现）：`ReentrantReadWriteLockTest` 197 处 / **71 distinct**、`ReentrantLockTest` 130 处 / **48 distinct**、`SemaphoreTest` 88 处 / **40 distinct**（它已按 40 重算完：23 点名 + 17 变体，全有出处）。**规矩**：表里第一列一律写 distinct，括号里注明「多少处定义」。
-
-### 4.26 `SynchronousQueueTest.java`（33 个 distinct 方法；**早先记的「63 → 迁 44，不适用 19」不成立**）
-
-**这 33 条已逐条归类完（2026-10-24）**：7 + 20 + 3 + 2 + 1 = 33，一分不多一分不少。
-
-1. **正文点名讨论过的 7 条**（有对应的用例或真值行）：`testBlockingPut`、`testDrainTo`、
-   `testDrainToWithActivePut`、`testPutWithTake`、`testTimedPoll`、`testTimedPollWithOffer`、
-   `testToArray`。
-2. **真值表里已有问法、可直接对位的 20 条**（问法名见括号）：
-   `testAdd`（`a:1`）、`testAddAll_ISE`（`ac:1`、`ac:1,2`）、`testAddAll_self`（`acs`）、
-   `testClear`（`cl`）、`testContains`（`c:1`、`cn`）、`testContainsAll`（`ca:`、`ca:1`）、
-   `testDrainToN`（`dt`、`dt:0`）、`testElement`（`e`）、`testEmptyFull`（`sz`、`ie`、`rc`）、
-   `testIterator`（`it`）、`testIteratorRemove`（`ir`）、`testNeverContainsNull`（`cn`、`an`、`on`）、
-   `testOffer`（`o:1`、`on`）、`testPeek`（`pp`）、`testPoll`（`p`）、`testRemove`（`rm`）、
-   `testRemoveAll`（`rt:`、`rt:1`）、`testRetainAll`（`ra:`、`ra:1`）、
-   `testTimedOffer`（`ot:1:50`、`ot:1:0`、`ot:1:-5`）、`testTimedPoll0`（`pt:0`）。
-3. **问法还没有的 3 条 —— java 的答案已量好**（`jprobe/SQ91.java`，OpenJDK 17）：
-   - `testToArray2`：`q.toArray(new String[0])` 与 `q.toArray(new String[5])` 都**返回同一个数组**
-     （`r == a` 为 true），长度分别是 0 与 5、首元素 null。**这一条只有一半适用**：COMO 的
-     `ToArray` 交回的是新的 `Array<IInterface>`，没有「同一个数组」这件事可断言，只能断言长度与内容。
-   - `testToArray_null`：`q.toArray((Object[]) null)` 答 **NPE**（`toArray(null)` 在 java 里编译
-     期就有歧义、写不出来，jsr166 的用例也是显式转型的）。**试过加问法，结论是这一条不适用**：
-     这一边的 `ToArray(Array<IInterface*>** objs)` 走 `VALIDATE_NOT_NULL(objs)`，答的是
-     **`E_REFUSED`** —— 那是「C++ 调用方把 out-参数传成空」的约定（全树一致），不等于 java
-     那个「用户传了个 null 数组」的 NPE。两种语言的调用约定不同，不是语义差异。
-   - `testToString`：答 **`[]`**。**这一条不适用**：这一边的队列（`BlockingQueue` 一族）在接口
-     上根本没有把对象变成字符串的方法（`ICollection` / `IQueue` 里都没有 `ToString`），
-     不存在「答什么」的问题。
-4. **用线程对位的 2 条（2026-10-24 已写）**：`testOfferInExecutor` →
-   `AnOfferThatComesToAThreadTakingIsAnsweredAtOnce`、`testPollInExecutor` →
-   `APollThatComesToAThreadHandingOverIsAnsweredAtOnce`（java 用单线程 pool 当「另一个线程」，
-   这一边用 `Thread`；带 2 秒的时限，所以**不需要握手** —— 对方没来就等，来了就当场答）。
-5. **不适用 1 条**：`testSerialization`（这一边没有序列化）。
-
-
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`，**48 行**里 **47 行**走进
-`SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`。**改前 47 行里 3 行红 +
-既有 11 例里 1 例红 + 自写的 1 例红；改后 13/13。**
-
-**三处真缺陷，都是「该这么答的没这么答」**：
-
-1. **走法上的「把它拿出来」答的是 `UnsupportedOperationException`，java 答
-   `IllegalStateException`**。这一类队列的走法永远没有下一个（`hasNext` 恒假），所以「拿
-   出来」只有一个意思 —— 「你还没走到呢」。java 的空走法正是这个回答（`n;ir;sz` 真值
-   `!IllegalStateException`，连着问两次也一样）。改一处：`EmptyItr::Remove()`。
-2. **倒进自己不拒**。java 的 `drainTo` 一进门就 `if (c == this) throw new
-   IllegalArgumentException`（两个重载都一样），这一边只查了「倒进去的是不是没有」。
-   真值 `n;dts;sz` 是 `!IllegalArgumentException`。**顺带看出来：同一件事在
-   `BlockingQueue.cpp`（`CArrayBlockingQueue` / `CLinkedBlockingQueue` 那一族）里是查了的 ——
-   「自己人不一致」照例是最快的线索。**
-3. **「倒出来而没问倒出几个」被当成拒绝**。`drainTo` 交回多少个在 java 里是**调用的答案**，
-   在这一边是 `[out] Integer*` 且 cdl 写了默认值（可以不管），而实现却把「没问」当
-   `NullPointerException`。**这一行（`dtx`）没有进表**（形状不同：java 用返回值，这里用出
-   参，「不问就拿不到数」本来就不是同一个问题），改为自写一例
-   `DrainingOutWithoutAskingHowManyWentIsNotRefused` 守着 —— 它同时守住了两处 drain。
-
-**改了一条既有断言（披露）**：`WhatIsAskedOfOneTheMomentItIsMade` 最后一句锁的正是「走法
-上的 remove 答 UOE」（`EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove())`），照的
-是这一边当时的行为而不是 java 的；改成 `como::core::E_ILLEGAL_STATE_EXCEPTION`。
-
-**几条 java 事实（写同类测试会再用）**：**它从不持有任何一个东西，所以一半的问题由这一点
-答出** —— `size()` 恒 0、`isEmpty()` 恒真、`remainingCapacity()` 恒 0、`peek()` 恒「没有」、
-`contains(o)` 与 `remove(o)` 恒假、**`containsAll(空集合)` 恒真**而 `removeAll`/`retainAll` 恒
-假、`clear()` 与 `toArray()` 是空操作、走法永远没有下一个。**「没有」不能往里放**（`add(null)`/
-`offer(null)` 答 `NullPointerException`）。**没人来接的时候** `add` 答
-`IllegalStateException` 而 `offer` 答 false（`addAll` 同理：空集合答 false、非空答 ISE、
-`addAll(自己)` 答 `IllegalArgumentException`）；**带了时间的 offer/poll 进门先问中断**（队列
-明明什么也没有也照样答 `InterruptedException`），不带时间的 `offer`/`poll` 完全不管中断，
-`add` 也不管。**负的时间当场答**（`offer(e, -5, ms)` 答 false、`poll(-5, ms)` 答「没有」），
-不带时间的那些从来不等。
-
-**不迁的 19 条**：`testBlockingPut` / `testPutWithTake` / `testTimedPollWithOffer` /
-`testDrainToWithActivePut`（都要另一条线程，既有的 `AFairOneMeetsTheThreadThatWaitedLongest`
-与 `WhatIsHandedOverIsHandedOverOnce` 两例已覆盖交接）、四个 `*InExecutor`（要 Executor）、
-`serialization`、两个 `toString`、以及 `toArray2` / `toArray_null`（`ICollection` 上没有「往
-我给你的这支数组里填」—— 只有不带参数的那一问，所以 `testToArray` 迁了、`toArray2` 与
-`toArray_null` 没有）。
-
-### 4.27 `LinkedBlockingQueueTest.java`（49 → 迁 36，不适用 13）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/LBQ51.java` → `lbq51.txt`，**85 行**里 **83 行**走进
-`BlockingQueueTest.WhatJavaAnswersAboutALinkedOne`。**逐条相同，没抓到缺陷**（既有 12 例也不
-红 —— 第四十九批修好的 `BlockingQueue::Itr::Remove()` 在这一个上同族，表里 `irx` 那 7 行守着
-它，改回拒答立刻红）。
-
-**这个类与 `CArrayBlockingQueue` 是同一份实现**（`CLinkedBlockingQueue.h` 全文只有
-`Coclass(CLinkedBlockingQueue), public BlockingQueue {}`，零覆盖），所以第四十九批那一处改动
-在两个类上一起生效，本批等于把它的判据补到了这一边。
-
-**一条与 `LinkedBlockingDeque` 相反的 java 事实（写同类测试会再用）**：**`LinkedBlockingQueue`
-的 `remainingCapacity()` 是 `capacity - count`**，所以「装得下多少都行的那一个」装了 2 个之后答
-**2147483645** 而不是 2147483647；而 `LinkedBlockingDeque` 那一个是 `capacity == MAX_VALUE ?
-MAX_VALUE : capacity - count`，恒答 2147483647（第四十四批记的那条是 deque 的）。**java 这两个
-类在这一点上本就不同，而这一边也正好各对各**（deque 是自己的实现，这一个走 `BlockingQueue`，
-是 `mCapacity - size`）—— 不要照着 deque 那条把这一个也改成恒 MAX_VALUE。
-
-其余与第四十九批那一族一致：**满了两种说法**（`add` 答 `IllegalStateException`、`offer` 答
-false，`addAll` 装不下时也是 ISE 且前面那几个留下）；**空了也是两种**（`poll`/`peek` 答「没有」
-而 `element`/`remove()` 答 `NoSuchElementException`）；**「没有」不能往里放**而
-**`contains(null)`/`remove(null)` 答 false**；**`addAll(自己)` 与 `drainTo(自己)` → IAE**、
-`drainTo(null)`/`addAll(null)` → NPE；**带时间的 offer/poll/take 进门先问中断**（队列里明明有
-东西、明明有地方也照样 `InterruptedException`），不带时间的不管，`add` 也不管；**负的时间当场
-答**；**容量不是正数造不出来**。
-
-**不迁的 13 条**：`testConstructor5` / `testConstructor6`（java 的
-`LinkedBlockingQueue(Collection)` —— **这一边只有无参与带容量两个构造器，没有照集合造的那
-一个**）、`testBlockingPut` / `testBlockingTake` / `testPutWithTake` /
-`testDrainToWithActivePut`（都要另一条线程，既有的
-`PuttingInWaitsForRoomAndTakingOutWaitsForSomething` 与
-`EverythingThatGoesInComesOutExactlyOnce` 两例已覆盖）、两个 `*InExecutor`（要 Executor）、
-`serialization`、`toString`、`toArray1_BadArg` 与 `toArray2`（`ICollection` 上没有「往我给你的
-这支数组里填」，只有不带参数的那一问）、`testWeaklyConsistentIteration`（多线程）。
-
-### 4.28 `TimeUnitTest.java`（17 → 迁 16，不适用 1）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/TU52.java` → `tu52.txt`，**242 行**里 **239 行**走进
-`TimeUnitTest.WhatJavaAnswersToEachOfTheseCounts`（丢掉的 3 行是拿分钟、小时、天当单位去
-睡一觉 —— 那是等着，不是一个答案）。**改前 239 行里 28 行红，改后 239/239。**
-
-**抓到的一处缺陷，是「先问哪一件事」这一族的第五处**（第四十一批 `CReentrantLock` 两处、
-第四十二批 `CReentrantReadWriteLock` 两处、第四十三批 `CStampedLock` 一处、第四十五批
-`CDelayQueue` 一处之后）：java 的 `timedWait` / `timedJoin` 一进门是 `if (timeout > 0)`，
-**先看时间，再看要等的那个对象或那条线程在不在** —— 时间不是正数时 `obj` 与 `thread` 根本
-没有被碰过。这一边反了过来，于是 `TimedWait(nullptr, 0)` 与 `TimedJoin(nullptr, -1)` 答
-`NullPointerException`，而 java 答「什么都没发生」。`ITimeUnit.cdl` 上这两段契约注释写的
-正是旧次序（`Returns E_NULL_POINTER_EXCEPTION when obj is null`），改法是把 `timeout <= 0`
-那一句挪到空检查之前（`TimeUnit.cpp` 两处），注释一并改成「时间是先看的，为空只在时间为正
-时才被拒」。既有的两例（`TimedWait(nullptr, 1)`、`TimedJoin(没有的线程, 1)`）问的都是时间
-为正的那一种，所以一次都没红。
-
-**一条被探针否掉的猜想（记下来，别再猜）**：我原先按枚举的写法以为 java 的 `toString()` 是
-小写，实测**七个都是大写**（`NANOSECONDS` … `DAYS`），与 `name()` 逐字相同；这一边本来就对，
-一行没改。
-
-**几条 java 事实（写同类测试会再用）**：计数饱和是**两头都夹住**
-（`count > MAX_VALUE / 乘数 → MAX_VALUE`、`count < -它 → MIN_VALUE`，不是溢出后回绕）；
-换算时「凑不出整数个」是**朝零**舍（`count / (toNanos / fromNanos)`，负数也一样，不是向负
-无穷）；`Convert(count, source)` 是**把 source 那种计数换成自己这种**，方向不能反；
-**时间不是正数的三个入口（`sleep` / `timedWait` / `timedJoin`）一律当场答、既不睡也不拒**；
-`timedWait` 的次序是 时间 → 对象在不在 → 握没握着它的锁（`IllegalMonitorStateException`）→
-中断，所以 `n:3;i;tw:1` 答 IMSE 而不是 IE；`timedJoin` 没有第二条，只有「线程在不在」。
-
-**不适用的一条**：`testSerialization`（没有序列化）。
-
-### 4.29 `ConcurrentSkipListMapTest.java`（60 → 迁 16）与 `ConcurrentSkipListSetTest.java`（41 → 迁 10）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/SL53.java` → `sl53.txt`，**58 行**（map 35、set 23）
-全部走进 `SkipListTest.WhatJavaAnswersOfAMap` 与 `SkipListTest.WhatJavaAnswersOfASet`。
-**改前 58 行里 13 行红，改后 58/58。**
-
-**两处缺陷**：
-
-1. **空表没有最小也没有最大，java 答 `NoSuchElementException`，这一边答「没有」并
-   NOERROR**。`FirstKey` / `LastKey` 在表空时交回空指针（set 的 `First` / `Last` 转调它们，
-   同一个地方）。改成答 `como::util::E_NO_SUCH_ELEMENT_EXCEPTION`；两个 cdl 上「Always
-   answers NOERROR」那四段契约注释一并改掉。
-2. **一个说不出自己在哪儿的键，在什么时刻被拒**：java 的 `put` 一进门就要这个键能排序
-   （**空表也照样拒**），而 `get` / `containsKey` / `remove` 只在**走的时候真碰上一个键要
-   跟它比**才拒 —— 空表一步都不走，于是答的是「没有这个键」而不是 ClassCastException。
-   这一边两处都不对：`Get` 在门口就问（空表也拒），`ContainsKey` / `Remove` 根本没问
-   （表里有东西也不拒）。
-
-   根因是**比的方向反了**：`WalkTo` 走的是 `WhichComesFirst(持有的键, 问的那个键)`，问的是
-   **持有的那个**能不能排序 —— 它当然能，于是拿一个说不出自己在哪儿的键进来，真正比的是
-   `Integer::CompareTo(那个东西)`，而包装类的 `CompareTo` 对另一种对象不拒绝、只答出一个
-   比较结果（§8.1 那条老契约），所以永远不红。java 比的是**问的那个**对持有的那个。改成
-   `WhichComesFirst(问的那个, 持有的那个)`（往哪边走的判据同时从 `order < 0` 改成
-   `order > 0`），再把 `Get` 门口那一句摘掉 —— 三处（空表问 `get`、表里有东西时问
-   `containsKey` 与 `remove`）一次都对上。
-
-3. **`containsValue` 问的是「是不是同一个东西」，java 问的是「答不答相等」**。键才要能
-   排序，值不必；java 的 `containsValue` 是逐个 `value.equals(持有的值)`，所以一个自己
-   有 equals 的值，另一个与它答相等的值能把它找出来 —— 哪怕它说不出自己在哪儿。这一边
-   原来分两支（能排序的按 `compareTo == 0` 比、不能排序的按是不是同一个对象比），两支
-   都不问 equals。改成照 `HashMap` 那一处的写法：`IInterface::Equals` 管「同一个」，
-   `Object::Equals` 管 equals，并把「持有的是空」那一行跳过去（java 的表里不会有空的
-   值）。新用例 `WhatContainsValueAsksOfAValueThatCannotBeOrdered`：改前 false、改后 true。
-
-**几条 java 事实（写同类测试会再用）**：`put` 交回这个键**原来**装的那个（没有则「没有」），
-`remove` 也是；**同一个值装在几个键下，`containsValue` 都答真**；`containsValue` 认的是
-这个值的 equals 而不是「是不是同一个东西」，而且**值不必能排序**（一个说不出自己在
-哪儿的值照问不误；它有 equals 的话，另一个与它答相等的值就能把它找出来，见 §6.23，
-只有 `Object` 那份 equals 的值才答 false）
-**`containsKey(null)` 与 `containsValue(null)` 都是 NPE**；set 的 `add` 对「已经在里头」答
-false 且一个不动。
-
-**不迁的 75 条**：map 44、set 31 —— 窗口视图（`subMap`/`headMap`/`tailMap`、`subSet` 那一族）、
-`entrySet` / `keySet` / `values` 与它们的走法、`ceiling` / `floor` / `higher` / `lower` 那一族、
-`pollFirstEntry` / `pollLastEntry`、`putIfAbsent` / `replace` / `remove(k,v)` 那族 Java 8 默认
-方法、`descendingMap`、`equals` / `toString` / 序列化，以及带集合的那几个构造器。
-`ConcurrentSkipListSubMapTest.java`（92）整份不适用 —— 这一边没有窗口视图。
-
-### 4.30 三份原子数组：`AtomicIntegerArrayTest.java`（19 → 迁 13）、
-`AtomicLongArrayTest.java`（19 → 迁 13）与 `AtomicReferenceArrayTest.java`（13 → 迁 7）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/AI54.java` → `ai54.txt`，**83 行**（integer 46、
-long 19、reference 18）走进三个 `WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错
-的。** 有一处改了，但真值看不见它，见下。
-
-**一处「答对了，但得出这个答案的那一步不成立」**：`AddAndGet` 是先取走原先那个、再
-`原先 + delta`。java 是在「这种数」里加，越过边上就绕回来（`MAX` 加一 → `MIN`）；C++ 里在
-有符号数上这么加是不定义的。出货树上绕回来的结果碰巧一样 —— **实测：把改动摘掉，83 行与
-三个二进制照旧全绿，所以这不是真值看得见的差别，不要说成抓到一个缺陷**。UBSan 才说得
-出来（五句一行的对照程序：`INT_MAX + 1` 报 `signed integer overflow`，按 unsigned 加同
-样的一句不报，两个答案相同）。改法是按同宽的无符号加、再转回来
-（`AtomicIntegerArray.cpp` 与 `AtomicLongArray.cpp` 各一处）。
-
-**几条 java 事实（写同类测试会再用）**：`getAndAdd` / `getAndSet` 交回**原先**那个，而
-`addAndGet` / `incrementAndGet` 交回**新的**那个；`getAndIncrement` 与 `getAndDecrement`
-交回原先的、`incrementAndGet` 与 `decrementAndGet` 交回新的；**数值那两份 `compareAndSet`
-比的是值，东西那一份比的是「是不是同一个」**（java 的 `AtomicReferenceArray` 按引用比）；
-`compareAndSet` 新旧相等也照样算做成；**下标不在行里一律 `ArrayIndexOutOfBoundsException`**
-（负数与越界一样），而这一边答 `IndexOutOfBoundsException` —— 前者是后者的子类，按 §4 那
-条老规矩当一个看；**长度小于零造不出来**（`NegativeArraySizeException`）；**空数组造得出
-来**（长度 0，一个位置也问不了）；照一个数组造出来的那份是**抄**一份，不是接着用原来那个。
-
-**一处记下来没问到的**：东西那一份的「按同一个」与「按值相等」在这张表上分不出来 —— 表里
-三个东西的值各不相同。想问这件事得留一行「两个值相同而不是同一个的东西」，本批没留。
-
-**不迁的**（每份 6 条）：`testGetLazySet`（这一边没有 LazySet）、`testConstructor2NPE`
-（数组是引用，交不进去一个不在那里的数组）、`testSerialization`、`testToString`、东西那份
-的 `testConstructorSubClassArray`，以及两份 `*InMultipleThreads`（真值机问不出多线程的确定
-答案，既有的并发用例另有覆盖）。
-
-### 4.31 两个累加器：`LongAdderTest.java`（13 → 迁 6）与 `DoubleAdderTest.java`（11 → 迁 4）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/AD55.java` → `ad55.txt`，**39 行**（long 22、
-double 17）走进两份 `WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错的。**
-
-步骤：`ad:v` 加、`inc` 加一、`dec` 减一、`sm` 问总数、`rs` 归零、`str` 问完就归零、
-`iz` 问是不是零。没有一件事要等另一条线程，所以一个线程问得出全部答案。
-
-**double 一律按机器里那样写**：十六位十六进制的 `Math::DoubleToLongBits`，问出来的
-总数也照这个写 —— 比的是位，不是打印出来的样子（否则「打印成什么样」会把两边本来
-相同的数说成不同）。
-
-**一条要写清楚的约定**：平台里的 `LongAdder` / `DoubleAdder` **没有 isZero**
-（jsr166 那一份有，就是 `sum() == 0`），所以表里 `iz` 那一问的真值是按 
-`sum() == 0` / `sum() == 0.0` 记的 —— 照 jsr166 那个方法的写法问的，不是平台类自己
-答的。
-
-**几条 java 事实**：刚造出来的总数是 0 且 IsZero 为真；加了多少再减回去又真；
-**long 越过边上绕回来**（`MAX` 加一 → `MIN`，`MIN` 减一 → `MAX`）；**double 里 -0.0
-加进去总数是 0.0、IsZero 为真**；**NaN 加进去总数是 `7ff8000000000000` 且 IsZero 为
-假**，此后再加什么还是 NaN；**正无穷与负无穷相加是 NaN**，两个足够大的数相加是正
-无穷；`Reset` 之后归 0；`SumThenReset` 交回总数并当场归零，再问是 0。
-
-**不迁的（两份各 7 条）**：`testDoubleValue` / `testFloatValue` / `testIntValue` /
-`testLongValue` / `testToString`（这一边的接口上没有这几个转换与文本）、
-`testSerialization`，以及 `testAddAndSumMT`（问的是多线程，真值表问不出确定的答案；
-既有的 `ManyThreadsAddingAtOnceLoseNothing` 另有覆盖）。
-
-### 4.32 三个原子引用：`AtomicReferenceTest.java`（10 → 迁 6）、
-`AtomicStampedReferenceTest.java`（7 → 迁 5）与
-`AtomicMarkableReferenceTest.java`（7 → 迁 5）
-
-真值机 `/home/xilong/hd8t/tmp/jprobe/AR56.java` → `ar56.txt`，**56 行**
-（reference 20、stamped 19、markable 17）走进三份
-`WhatJavaAnswersToEachOfThese`。**逐条相同，没有抓到答错的。**
-
-步骤：`n` / `n:#1` / `n:#1=5` / `n:#1=T` 造、`g` 问、`s:#1=5` 放、`gas:#1` 换了旧的
-再答旧的、`cas:#1=#2:5=7` 与 `wcas:…`、`gr` 只问东西、`gs` 只问戳、`im` 只问记号、
-`ats:#1=9` 与 `atm:#1=T` 试着只改戳或记号。~ 是「没有」，#1 #2 #3 是那几个东西，
-数字是戳，true/false 是「做到了没有」。
-
-**这一批专门把「是不是同一个」问到了**：第五十四批那张表留了个口子 —— 三个东西
-的值各不相同，于是「按同一个」与「按值相等」分不出来。这里给每个东西再造一个
-「跟它一样多但不是它」的（`#1e`），`n:#1;cas:#1e=#2` 答 **false** 这一行就把 java
-的「按引用比」（`==`，不是 `equals`）钉住了；这一边同样是比指针（`WhichOne` 只是
-取它那一面，不是按值）。三份的 `cas` / `wcas` / `ats` / `atm` 四处都问到了。
-
-**一条要写清楚的**：java 那两个带着戳或记号的**没有 `getAndSet`**，这一边的接口上
-有，所以 `gas` 那一步只进了 `AtomicReference` 那一份的表；另外两份没有真值可对照，
-**不宣称覆盖**。
-
-**几条 java 事实**：`compareAndSet` 比的是**是不是同一个东西**，不是是不是一样多；
-带着戳或记号的那两个要**东西与戳（或记号）都对上**才改 —— 戳不对时东西对也不改
-（`cas:#1=#2:6=7` → false），而且**先问东西再问戳**；`attemptStamp` /
-`attemptMark` 只问东西对不对，**对上了就把戳或记号改成给定的那个，不管它原来是多
-少**（`ats:#1=9` 从 5 改成 9，答真）；`weakCompareAndSet` 在这些问法上与
-`compareAndSet` 答的一样。
-
-**不迁的**：`testGetLazySet`（这一边没有 LazySet）、`testSerialization`、
-`testToString`（接口上没有），以及三个 `*InMultipleThreads`（问的是多线程，真值表
-问不出确定的答案，既有的并发用例另有覆盖）。
-
-### 4.33 `ThreadPoolExecutorTest.java`（104 → 迁 50，不适用 54）与 `ExecutorsTest.java`（32 → 迁 4）
-
-**先说要紧的一句：这一类此前被记成「不适用」，是错的。** §2 的对照表里早就写着
-`CThreadPoolExecutor` / `CExecutors` 有 coclass，而 §3 的「其余 49 个文件：无对应
-实现」把它们的测试一起算了进去。本轮把它们挪出来，逐方法对了一遍。
-
-**本轮的起点是先核实、再动手**：工作区上一轮改过 `libcore/src/como/util/Formatter.cpp`
-与 `test/libcore/como/util/formatter/main.cpp`（19:45），而 `testFormatter` 与
-`libcore.so` 还是 19:41 / 19:27 编出来的 —— 用 `-s` 跑套件量到的是**旧二进制**，
-`testFormatter.ProbeOtherConversions` 因此红着（gtest 报的行号 1167 落在数组写入那一句，
-而 `EXPECT_EQ(0, bad)` 实际在 1202 行，这个错位本身就是线索）。整树 `make -j16 -k`
-之后该二进制 18/18，全套 **223 二进制 / 221 passed / 0 failed / 2 skipped / 3156 例**（加上本轮这一批之后是 **3161 例**，`testExecutor` 28 → 33）。
-**结论：那一处不是缺陷，是没重编。**
-
-**新迁的 10 条**（5 个用例，`test/libcore/como/util/concurrent/executor/main.cpp`
-28 → 33）：
-
-| 原方法 | COMO 用例 | 断言的是什么 |
+| `AThreadHoldingTheWriteLockMayAlsoTakeItForReading` | `testReadAfterWriteLock`, `testReadHoldingWriteLock2`, `testReadHoldingWriteLock3` (taking the read while holding the write: read count +1, this thread's read hold +1, still holding the read after letting the write go) |
+| `WhatCannotBeTakenWhileSomebodyElseHoldsItForWriting` | `testWriteTryLockWhenLocked`, `testWriteTryLock_Timeout`, `testWriteLockInterruptibly_Interruptible`, `testReadTryLockWhenLocked`, `testReadTryLock_Interruptible`, `testReadLockInterruptibly_Interruptible` (while someone else is writing: a one-shot question answers false, a timed wait answers false after waiting the full time, an interruptible wait that is interrupted answers IE and nothing was taken) |
+
+**Checking the interface again, another 8 fall under "not applicable"**: `IReadWriteLock` **does not have** `GetWaitingThreads`,
+`HasWaiters`, `GetWaitQueueLength`, or `HasQueuedThread` (Java's `ReentrantReadWriteLock` does,
+and the interface on this side does not), so the three refusals of `GetWaitQueueLength`, the three refusals of `HasWaiters`, and `HasQueuedThreadNPE`,
+**7** in all, are not applicable; plus `testReadLockToString` (the `ToString` one is already not applicable, and this one is the same).
+
+**One more case filled in (the write lock's Condition)**: `TheWriteLockRefusesToWaitAndHandsBackProperly` — `Await()` answers IMSE when the write lock is not held; a timed `Await` while the lock is held answers "not signalled" after waiting the full time; `SignalAll` can wake a timed waiter and have it answer "signalled". Covers `testAwait_IMSE`, `testAwait_Timeout`, `testSignalAll_awaitTimed`, **3**; the 3 of `AwaitUntil` (`testAwaitUntil_Timeout`, `testInterruptible_awaitUntil`, `testSignalAll_awaitUntil`) are reclassified **not applicable** because `ICondition` has no `AwaitUntil`.
+**One more case filled in (refusal and interrupt on the write side)**: `WhatTheWriteSideRefusesAndWhatAnInterruptEnds` — `TryLock(write)` answers false while the read lock is held; a `TryLock(5s)` waiting for the write lock that is interrupted answers IE and nothing was taken; waiters of `AwaitNanos(5s)` and `Await(5s)` that are interrupted also answer IE (the condition is that **they take the lock themselves first** and then wait, otherwise the answer is IMSE — the first version missed this step, and both kinds got IMSE rather than IE). Covers `testWriteTryLockWhenReadLocked`, `testWriteTryLock_Interruptible`, `testInterruptible_awaitNanos`, `testInterruptible_awaitTimed`, **4**.
+
+**The last one (`testAwaitLockCount`) was filled in too**: `WhatIsHeldIsLetGoOfWhollyWhileWaitingAndComesBackAsItWas` — one thread takes the write lock twice (hold count 1, then 2), and during `Await()` **someone else sees this lock as "not being written"**, the hold count is still 2 after waking, and it goes back to 0 after two `Unlock`s.
+
+So the final accounting of the 71 is: **54 aligned + 17 not applicable**, and every one has a source.
+
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/RR42.java` → `rr42.txt`, **75 lines**,
+`ReentrantReadWriteLockTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+and **all 75 lines** go into the table — not one line dropped: anything that has to wait for another thread was not written into the probe (the kind `r:l;w:l`,
+"holding the read lock and going for the write lock", waits forever, and Java is the same), so the question "how many people are waiting" means something only when another thread comes to wait for it,
+and a separate case asks it.
+
+Three viewpoints, one for one with the three things on the Java side: `p:` asks the pair itself, `r:` asks the one taken for reading,
+`w:` asks the one taken for writing; `x:` makes another pair, used to ask what "a condition of another pair" should answer.
+
+**On the Java side the four questions are placed on the pair, not on the two locks**: `ReentrantReadWriteLock.ReadLock` has no
+`isLocked` / `getHoldCount` / `hasWaiters` / `getWaitQueueLength` / `hasQueuedThread`,
+and `WriteLock` does not have the last three either — they are methods of `ReentrantReadWriteLock` itself. So in the table
+`w:il` / `w:hw` / `w:wq` / `w:hqt` are answered, on the Java side, by **the pair** (the same thing being asked, not
+another thing). The read lock does not even have these, so it does not go into the table, and the multithreaded case below asks them of the pair instead.
+
+What one thread cannot finish asking is written as three cases:
+
+- `WhetherAThreadIsWaitingIsAnsweredOfThatThread` — one thread is waiting to take the write lock, asking it answers true,
+  asking oneself who holds the lock answers false, and asking "nothing at all" answers `NullPointerException`;
+- `AFairOneIsHandedOverInTheOrderItWasAskedFor` — the fair pair hands the write lock over in the order it was asked for
+  (this is exactly why it is "fair");
+- `WhatTheLockThatIsReadWithSaysOfItself` — what the read lock says about itself (`IsLocked`,
+  `GetHoldCount`, and both questions always `IllegalArgumentException` because it cannot make a condition) asked against the same thing the pair says:
+  **this one has no Java reference values to follow** (Java's `ReadLock` simply does not have these questions),
+  and what it holds is "the two locks and the pair must say the same thing".
+
+The 47 "methods migrated" are counted like this: by method-name family after deduplication (`testLock` and `testLock_fair`
+count as one), covering `testConstructor`, `testLock`, `testTryLockWhenReadLocked`,
+`testWriteTryLock` and its `_Timeout` / `_Interruptible`, `testReadTryLock_Timeout` /
+`_Interruptible` / `WhenLocked`, `testWriteLockInterruptibly` and its `_Interruptible`,
+`testReadLockInterruptibly` and its `_Interruptible`, `testWriteUnlock_IMSE`,
+`testReadUnlock_IMSE`, `testGetHoldCount`, `testGetReadHoldCount`,
+`testGetWriteHoldCount`, `testGetQueueLength`, `testHasQueuedThreads`,
+`testHasQueuedThread` and its `NPE`, `testHasWaiters` and its three families `NPE`/`IAE`/`IMSE`,
+`testGetWaitQueueLength` and its three families `NPE`/`IAE`/`IMSE`, `testAwait` and its `_IMSE` /
+`LockCount` / `_Timeout`, `testAwaitNanos_Timeout`, `testInterruptible_await` /
+`_awaitNanos` / `_awaitTimed`, `testSignalAll`, `testSignal_IMSE`,
+`testSignalAll_IMSE`, `testReadHoldingWriteLock` (allowed to move up),
+`testWriteAfterReadLock` and `testWriteAfterMultipleReadLocks` (not allowed to move up),
+`testMultipleReadLocks`, `testReaderWriterReaderFairFifo`.
+
+**19 not migrated** (not defects): `getWaitingThreads` and its three families `IAE`/`IMSE`/`NPE` (Java
+hands the people waiting back as a `Collection`, and `ILock` has no such question), `testSerialization`,
+three `toString` (Java's `toString` writes how many times the read lock and the write lock have each been taken, and this side's
+`Object::ToString` is a different thing), three `awaitUntil` (`ICondition` has no one that waits until a moment
+by `Date`), `testGetQueuedThreads` (a `Collection` again),
+`testSignalAll_awaitNanos`, `testSignalWakesFifo`, `testReadTryLockBarging`,
+`testWriteHoldingWriteLock4`, `testAwaitUninterruptibly`.
+
+### 4.19 `StampedLockTest.java` (42 → migrated 40, not applicable 2)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/SL43.java` → `sl43.txt`, **81 lines**,
+`StampedLockTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+and **all 81 lines** go into the table — not one line dropped: anything that has to wait for another thread was not written into the probe (taking it and then going for it again
+waits forever, and Java is the same; this kind has only two ways: ask with a time, or interrupt oneself first and then ask).
+
+**A stamp is a number that differs from run to run, so the table writes none of them**: written as `0` (nothing was taken,
+failure is that long) or `-` (something was taken). "Which kind it actually is" is said by the sentences asked next (`iw` should answer true after it was taken),
+and not by the stamp itself. It lives in three positions, and the next question uses it by number: `wl:1` stores it in slot 1,
+`uw:1` takes the one in slot 1 and lets it go, `cw:1` takes the one in slot 1, changes the way it is held, and puts what comes back into slot 1.
+
+Three viewpoints: `n` makes one; a question with no prefix asks the lock itself; `rlv:` / `wrv:` ask the pair it hands out
+(the two that exist only after `rw`).
+
+**Two facts about Java are worth recording on their own** (they are the opposite of that pair of locks in §4.18, so do not take this kind of test for granted):
+**StampedLock allows moving up** — holding the read lock and calling `tryConvertToWriteLock`, as long as it is the only
+reader at that moment, changes it into the write lock (`n;rl:1;cw:1;iw` → `-,-,-,true`); `ReentrantReadWriteLock` never
+allows it. **An optimistic read cares only about the write-lock bit** — after an optimistic stamp is taken, someone else taking the **read** lock still leaves it valid
+(`n;to:1;rl:2;v:1` → true); someone else taking the **write** lock (even if it has already been let go) makes it no longer valid
+(`n;to:1;wl:2;v:1;uw:2;v:1` → false, false).
+
+**`IsLocked` on the two views has no corresponding question on the Java side** (`StampedLock`'s views simply have no
+`isLocked`); the table takes the lock's own `IsReadLocked` / `IsWriteLocked` as the answer to the same question.
+
+What one thread cannot finish asking is written as two cases:
+
+- `WhetherAThreadIsWaitingIsAskedOfTheTwoLocksItHandsOut` — one thread is waiting to take the one for writing in that pair,
+  asking it answers true (**both answer true; they are the pair of the same lock**), asking oneself who holds it answers false,
+  and asking "nothing at all" answers `NullPointerException`;
+- `WhatTheTwoLocksItHandsOutSayOfWaitingAndOfHowMuchIsHeld` — when I take it twice and another thread
+  is also holding it, "how many times this thread holds it" is still 2 and "how many times in all" is 3; both views always answer
+  `IllegalArgumentException` (this lock cannot make even one condition, so **any** condition is not its).
+  These two questions, and `IsHeldByCurrentThread`, have **not one counterpart** on Java's `StampedLock`; what they
+  hold is "the two views and the lock itself must say the same thing".
+
+**2 not migrated**: `testSerialization`, `testToString` (Java's `toString` writes the text of the lock's state at that moment,
+and this side's `Object::ToString` is a different thing).
+
+### 4.20 `LinkedBlockingDequeTest.java` (99 → migrated 74, not applicable 25)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/LBD44.java` → `lbd44.txt`, **81 lines**,
+`LinkedBlockingDequeTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+and **all 81 lines** go into the table — not one line dropped. Anything that has to wait was not written into the probe: a question that waits for room is asked only when
+**there is room**, asked with a time, or asked after interrupting oneself first; a question that waits for something is the same.
+
+**Two places the probe itself wrote wrong, which at a glance look like the implementation being wrong** (both wasted a round): in `n;t;tf;tl` an empty deque going to `take`
+waits forever (changed to put two in first and then ask); in `n;i;tf;ic;tl;ic` **`InterruptedException` clears the interrupt
+flag**, so the second `take` in the same spec waits forever again (each spec asks only once).
+
+**Elements are written as numbers, and `z` is "nothing at all"** — this deque accepts not one null, so it deserves a letter.
+What comes out: a number is the thing, `~` is "none", `-` is "asked, and nothing is answered", `!name` is refused.
+
+**Three facts about Java are worth recording on their own** (none of them can be written correctly by taking them for granted): (1) **`remove(null)` answers false and
+not NPE**, and only the ones that put inward refuse null (`contains(null)` also answers false); (2) **`add` adds at
+the tail** (the rule of `Queue.add`), answers `IllegalStateException` when full, while `offer` answers false;
+(3) **the unbounded one's `remainingCapacity` answers 2147483647**, not "capacity minus what is held".
+
+What only two threads can ask is written as two cases (the expected values of those two Java ones are not something that can be typed into the table; what is held is the contract):
+
+- `AWalkOverItWhileOthersPutInAndTakeOutIsNotBroken` — two threads put and take at the two ends, and the main thread
+  walks once over and over: the walk never fails (Java states that its iterator is **weakly consistent**, and never answers `ConcurrentModificationException`
+  because someone else changed it), and every one the walk reaches is one of those that were put in;
+- `WhatIsAskedOfOneWhileAThreadWaitsForRoom` — while one thread is waiting for room, asking the count, asking how much room
+  is left, asking whether something is in it, asking the head and the tail, asking the whole chain, and putting with a time, **not one of them is blocked by it**, and the timed one answers
+  false (it does not cut in front of the one that has waited longer); once room is made, the one that was waiting gets it at once.
+
+**25 not migrated**: four `addAll*` (this side has no counterpart of `ICollection::AddAll`), `clear`,
+`containsAll`/`removeAll`/`retainAll` (same), the two iterators' `remove` (the walk on this side is
+a snapshot of "that glance at the time", and taking something off it has no point), `drainToWithActivePut`, `emptyFull`,
+two `*InExecutor` (they need an `Executor`), `putFirstNull`/`putLastNull`, `serialization`,
+two `toArray(T[])` (`ICollection` has no "fill into this array I give you"), `toString`,
+`timedOfferFirst`/`timedOfferLast`, two "a timed poll meeting an offer at the other end",
+`blockingPutFirst`.
+
+### 4.21 `DelayQueueTest.java` (45 → migrated 33, not applicable 12)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/DQ45.java` → `dq45.txt`, **62 lines**,
+`CDelayQueueTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+and **all 62 lines** go into the table — not one line dropped. Anything that has to wait was not written into the probe: a question that waits for something to come due is asked only when
+**it has already come due**, asked with a time, or asked after interrupting oneself first.
+
+**One difficulty of this table itself**: what is put in has to be asked back by the queue, "when does it come due" and "is it the same as another",
+so each side wrote a small class, **judging equality by the number it carries, and ordering only by the moment it comes due**. Because of that the table has
+one rule: **two things never come due at the same moment** — nobody can say that order.
+
+**The operation code for "put in" carries two numbers** (`o:3:50` = the number 3, coming due in 50 milliseconds), so taking the argument cannot always
+take "after the last colon", and the length of the tag cannot be written fixed (`o:` is two letters, `pu:` is three) — **the first
+false failure of this batch came from exactly this: everything put in, across the whole table, became the number 0**.
+
+**Three facts about Java are worth recording on their own** (none of them can be written correctly by taking them for granted): (1) **what `peek()` answers is "the next one to come due",
+whether or not it has come due** — only `poll()` answers what has already come due; (2) **`size()`, `toArray()`, and `iterator()`
+all count what has not come due, while `drainTo` draws only what has already come due**; (3) **`poll()` pays no attention to the interrupt at all**, while `take()`
+and `poll(time)` are "ask about the interrupt on the way in" — even when the queue clearly has something that has already come due, they still answer
+`InterruptedException` (those two places in Java are `lock.lockInterruptibly()`, and `poll()` is `lock.lock()`).
+
+**The reference side uses `isInterrupted()` (which does not clear the interrupt flag), so this side has to use `IThread::IsInterrupted()`** —
+`Thread::Interrupted()` is the question that **clears the flag**, and when `ic` is asked twice in the table the second time answers false, which at a glance looks like the implementation being wrong
+(in the table of batch forty-one, `ic` was always placed last, so it could not be seen then).
+
+What only two threads can ask is written as one case (`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`): four threads wait on
+an empty queue, four things that have already come due are put in, and **each gets one** — drop one of the wake-ups and someone waits forever.
+
+**12 not migrated**: three `addAll*` (this side has no counterpart of `ICollection::AddAll`), `containsAll`,
+`removeAll`, `retainAll` (same), `iteratorRemove` (the walk on this side is a snapshot of "that glance at the time"),
+`drainToWithActivePut`, `pollInExecutor` (needs an `Executor`), two `toArray(T[])` (`ICollection`
+has no "fill into this array I give you"), `toString`.
+
+### 4.22 `PriorityBlockingQueueTest.java` (45 → migrated 31, not applicable 14)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/PBQ46.java` → `pbq46.txt`, **67 lines**,
+`PriorityBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording,
+and **all 67 lines** go into the table — not one line dropped. Anything that has to wait was not written into the probe: it never has to wait for room no matter how much it holds, and a question that waits for
+something to come in is asked only when **something is already there**, asked with a time, or asked after interrupting oneself first.
+
+**The defect this batch caught (one place; 3 lines red among the 67 before the change, 67/67 after)**: **"the one constructed from a collection" is not
+the one constructed by "putting in one by one"**. Java's `PriorityBlockingQueue(Collection)` puts the whole collection **as it is
+into the array**, then `heapify()` (sift down one by one from `n/2 - 1` downward); this side's `Constructor(ICollection*)`
+is **`LetIn` one by one** (sift up one by one). The two have the same heap top, but **the order laid out in the array is not the same** — in the reference values
+`toArray()` of `nc:5,4,3,2,1` is `1 2 3 5 4`, and this side before the change answered `1 2 4 5 3`; the nine-element line differs
+more (`1 2 3 6 5 4 7 8 9` against `1 2 4 3 7 8 5 9 6`). The fix is to follow Java: lay the whole batch in, then `SiftDown` from the middle
+downward. **Only `toArray()` / `iterator()` can see this difference** — the order of taking them out one by one
+has been right on both sides all along, so the existing 12 cases were never red even once.
+
+**One conjecture the reference values rejected (worth recording; I predicted it wrong)**: I thought Java, putting into an **empty** queue a thing that "cannot say where it
+stands", would accept it (its `siftUpComparable` does not take a single step of the loop when the index is 0). In fact it **still answers
+`ClassCastException`** — because the first sentence of `siftUpComparable` is the cast `(Comparable<? super T>) x`,
+which has nothing to do with the index. This side compares once before putting in, and the answer is also `ClassCastException`, **the two sides agree**,
+and it is not a defect.
+
+**Three facts about Java**: `remainingCapacity()` is constantly 2147483647; **`poll()` pays no attention to the interrupt at all**, while
+`take()` and `poll(time)` are "ask about the interrupt on the way in" (even when the queue clearly has something, they still answer `InterruptedException`);
+**when the constructor takes a collection**, the collection itself being null answers `NullPointerException`. Also **`new PriorityBlockingQueue(0)`
+Java answers `IllegalArgumentException`** — this side has no constructor "made with an initial capacity", those three lines have no counterpart,
+and they did not go into the table.
+
+**Two pitfalls of the test itself**: (1) the probe's `n;on:sz` is missing a semicolon, so the whole step became `on:sz` (not `on` plus `sz`),
+and the symptom is those three lines answering `!UnknownStep`; **the reference side uses `isInterrupted()` (which does not clear the flag), so this side has to use
+`IThread::IsInterrupted()`** — `Thread::Interrupted()` is the question that **clears the flag**. (2) **After changing the implementation, `make libcore` alone
+is not enough; the test binary has to be rebuilt** (I ran a round with the old binary, and what I saw was still those three lines of the old table).
+
+What only two threads can ask is written as one case (`EachOfSeveralThreadsWaitingIsGivenOneOfItsOwn`): four threads wait on
+an empty queue, four things are put in, and **each gets one** — drop one of the wake-ups and someone waits forever.
+
+**14 not migrated**: three `addAll*`, `containsAll`, `removeAll`, `retainAll` (this side's `ICollection`
+has no counterpart), `constructor2`/`constructor7` (they need "made with an initial capacity" and a comparator, same as above),
+`drainToWithActivePut`, `pollInExecutor` (needs an `Executor`), `serialization` (`ISerializable`
+not connected), two `toArray(T[])` (`ICollection` has no "fill into this array I give you"), `toString`.
+
+### 4.23 `CopyOnWriteArrayListTest.java` (50 → migrated 32, not applicable 18)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/COWAL47.java` → `cowal47.txt`, **76 lines**,
+`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestions` asks this side with the same wording, and **all 76 lines** go into
+the table — not one line dropped. This class **never waits**, so the table dares to ask anything; it also has a semantic point nowhere else has: **one walk
+walks a copy of "the moment the walk was asked for"**, and the implementation on this side is exactly a copy at `GetIterator`, lining up line by line.
+
+**The defect this batch caught (one place; 1 line red among the 76 before the change, 76/76 after)**: **"putting a whole
+batch into a place that speaks past the end" answers "this batch is empty" first, rather than "that place speaks past the end"**. `AddAll(index, c, changed)` judges
+`things.empty()` first and checks whether `index` is out of range afterwards; Java's `addAll(int, Collection)`, inside the `synchronized` block, **first
+does `if (index > len || index < 0) throw`**, and only then `if (cs.length == 0) return false`. So
+`addAll(5, empty collection)` Java answers `IndexOutOfBoundsException`, and this side before the change answered `false`. The fix is to move the out-of-range
+sentence to **before** "if empty, answer false" (one place). **Only the one combination "index out of range + collection empty" can see it** —
+the existing 9 cases were never red even once.
+
+**One difference of names, recorded and not counted as a defect**: Java says **two** names for "speaks past the end" — `get` / `set` /
+`remove(int)` answer `ArrayIndexOutOfBoundsException`, and `add(int, e)` / `addAll(int, c)` answer
+`IndexOutOfBoundsException`; this side always answers `IndexOutOfBoundsException`. **The former is a subclass of the latter**,
+and what is refused is the same thing, so the generator merges those two names in the expected value into one before comparing (it does not change the implementation to say two names).
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: **in `addIfAbsent` / `addAllAbsent`, "none" also counts as one
+thing** — after one `null` has been put, putting again answers false, and two "nones" are the same as each other; **`addAll` of an empty collection answers false
+and not one moves**, and what `addAllAbsent` answers is **how many were put in** (not true or false); **`removeAll` and `retainAll`
+of an empty collection** are, respectively, "not one moves" and "take all of them away"; **the ones that put inward do not refuse `null`, but a collection argument that is `null` is always
+`NullPointerException`** (five: `addAll` / `addAllAbsent` / `removeAll` / `retainAll` / `containsAll`,
+plus the constructor); **`remove()` on the walk answers `UnsupportedOperationException`** (on an empty list, this side and
+Java have not reached that question yet, and the answer is "there is no next").
+
+**Two pitfalls of the test itself**: (1) **when the question `ir` is refused, the one it handed over cannot be written down first** — on the Java side, within one step
+`next()` gets the thing and then `remove()` throws, and the whole step answers only `!UnsupportedOperationException`; my first version wrote the thing
+down first and then wrote the exception, which added a column. (2) **`new CopyOnWriteArrayList(null)` is ambiguous in Java** (two constructors
+both accept null), and in the reference oracle it has to be written `(Collection<Object>) null`.
+
+**No multithreaded case was added (stated as it is)**: the existing two, `ManyThreadsChangingItAtOnceLoseNothing` and
+`WalkingItWhileOthersChangeItIsNeverDisturbed`, already pin down the two things "changing from many threads loses nothing" and "walking once while it is being changed
+never goes wrong", and this batch did not repeat them.
+
+**18 not migrated**: `clone` (`ICloneable` not connected), `constructor3` (constructed from an array, which this side does not have),
+`equals` (not on the interface), `indexOf2` / `lastIndexOf2` (they need the kind with a start, `indexOf(o, from)`; this side's
+`IndexOf` / `LastIndexOf` have no start parameter), four `listIterator*` (no such walk), `serialization`
+(`ISerializable` not connected), four `subList*` (no `SubList`), three `toArray*` (not on `ICopyOnWriteArrayList`),
+`toString`.
+
+### 4.24 `CopyOnWriteArraySetTest.java` (23 → migrated 17, not applicable 6)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/COWAS48.java` → `cowas48.txt`, **51 lines**,
+`CopyOnWriteTest.WhatJavaAnswersToEachOfTheseQuestionsOfASet` asks this side with the same wording, and **all 51 lines**
+go into the table — not one line dropped, **the same, line by line, no defect caught**. This set never waits, so the table dares to ask anything.
+
+**It is the layer on top of "one list"**: `Add` is the list underneath's `AddIfAbsent`, `AddAll` is
+`AddAllAbsent` and what it answers is "whether anything was really put in" (not how many were put in), and the other nine methods are all forwarded. Java's
+`CopyOnWriteArraySet` is written exactly this way, so the two sides line up line by line. **One place the writing differs and the result does not**: Java's
+`CopyOnWriteArraySet(Collection)` takes another branch when "what was brought is another CopyOnWriteArraySet" (it takes
+that list directly), and this side always does `AddAll`; what the two leave behind is the same (both deduplicate and keep order), and the reference values cannot tell them apart.
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: **"none" counts as one thing in a set too** — `add(null)` answers
+true, `add(null)` again answers false, `contains(null)` answers true, `remove(null)` answers true; **`addAll` of an empty
+collection answers false and not one moves**; **`retainAll` of an empty collection is "take all of them away"** (answers true, size goes back to 0), while
+`removeAll` of an empty collection is "not one moves" (answers false); **a collection argument that is `null` is always
+`NullPointerException`** (four: `addAll` / `removeAll` / `retainAll` / `containsAll`, plus the constructor —
+on the Java side it is thrown by `c.getClass()`, and on this side it is a sentence written out, and the answer is the same); **`remove()` on the walk answers
+`UnsupportedOperationException`** (on an empty set, neither side has reached that question yet, and the answer is "there is no next"); **the walk
+walks the copy** (a change after the moment the walk was asked for is invisible to the walk).
+
+**One place recorded**: in the reference values, `nn` (constructing from a collection that "is not a thing") has both columns in a row as `!NullPointerException`
+— the first column is that it cannot be constructed, and the second is "there is no set to ask"; the interpreter on this side is written to match (it answers NPE when there is no set), otherwise
+it is a null-pointer dereference rather than a red assertion.
+
+**One multithreaded case was added (self-written, not carried over from jsr166)**: `OnlyOneOfManyThreadsPuttingTheSameThingInIsToldItWentIn`
+— 8 threads each put **the same number** in 100 times, **the number of times "told that it went in" must be exactly 1**, and the final size exactly 1;
+then each puts **its own** number (100 times each), and the size must be 8 (not one lost). **This is the entire reason this set exists,
+and not one line of the single-threaded table can ask it**.
+
+**6 not migrated**: `equals` (not on the interface; the default is pointer equality), `serialization` (`ISerializable` not connected),
+three `toArray*` (not on `ICopyOnWriteArraySet`), `toString`.
+
+### 4.25 `ArrayBlockingQueueTest.java` (49 → migrated 41, not applicable 8)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/ABQ49.java` → `abq49.txt`; of **75 lines**, **71 lines** go into
+`ArrayBlockingQueueTest.WhatJavaAnswersToEachOfTheseQuestions` (4 of 58 lines do not go in, see below). **11 lines red among the 71 before the change,
+and not one of the existing 9 cases was red; after the change, 71/71.**
+
+**One real defect: "take it out" on the walk is refused** (`BlockingQueue::Itr::Remove()` answers
+`UnsupportedOperationException`). Java's `ArrayBlockingQueue.Itr.remove()` **really takes that thing out of the
+queue**: the reference value `n:3;a:1;a:2;ir;sz;it;rc` is `1,1,2,2` (hand over 1, take 1 away, one 2 left), and `ir;ir` takes
+two in a row. The fix: the walk remembers "where the one just handed out is", `Remove()` takes it out of the queue itself (and so gives up the room),
+and taking again after it has been taken answers `IllegalStateException` (Java is the same).
+
+**The other half of the same fault: `RemoveAll` and `RetainAll` answer true and yet not one moves**. Those two of `AbstractCollection` are
+"walk once + take away by the walk"; once the walk is refused, they can only answer correctly "whether there is something that should be taken" and cannot take anything away: the reference value
+`n:3;a:1;a:2;ra:1;sz;it` is `true,1,2` (answers true, it was taken away, one left), and before the change the answer was `true,2,1 2`. **Fixing that one place
+on the walk lines both families up together**, and nothing else has to be changed.
+
+**One difference recorded, and not changed in this batch**: **Java's walk walks the queue itself, and this side walks "a copy of the moment the walk was asked for"**.
+In the reference values, after `ik` (the walk stored) the queue is changed and then `iw`: `ro:2;iw` Java answers `1 3` (walking the queue as it is now), and this side
+answers `1 2 3`; `a:3;iw` Java answers `1 2 3`, and this side answers `1 2`; `cl;iw` Java answers `1` (at the moment it made the walk it had already taken the first
+one into its hand), and this side answers `1 2`; only `ro:1;iw` has the same shape on both sides (both are `1`). **These 4 lines did not go into the table.**
+The reason it is not changed: Java's `Itr` holds **indexes into the ring array** (`takeIndex/putIndex` are stable), and the queue on this side is
+`std::deque`, so after `pop_front` the indexes drift; copying it over would line up only 2 of these 4 lines and be even less consistent; and the contract "the walk is
+weakly consistent (never refused)" is satisfied on this side. **This is a difference, not a defect; whoever changes it later should change it against the reference values of those
+4 lines above, and not change only half.**
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: **"full" has two ways of saying it** — `add` answers
+`IllegalStateException` (`AbstractQueue.add` stands on `offer`) while `offer` answers false; **"empty" is also two
+ways** — `poll()`/`peek()` answer "none" while `element()`/`remove()` answer `NoSuchElementException`;
+**`contains(null)` and `remove(null)` answer false rather than NPE** (only the few that put inward refuse null);
+**`remainingCapacity` is really computed** (capacity minus how many are held, not `Integer.MAX_VALUE`); **`addAll(itself)` and
+`drainTo(itself)` answer IllegalArgumentException**, and `drainTo(null)` and `addAll(null)` answer NPE;
+**`drainTo(c, 0)` and a negative both answer 0 and not one moves**; **timed offer/poll ask about the interrupt on the way in** (even when the queue clearly has something,
+and clearly has room, they still answer InterruptedException), while untimed `offer`/`poll` pay no attention to the interrupt at all; **a capacity of
+0 or negative cannot be constructed** (`IllegalArgumentException`).
+
+**One multithreaded case was added (self-written, not carried over from jsr166)**:
+`WhatTakingOutByWayOfTheWalkDoesToAThreadThatWaitsForRoom` — a queue of capacity 2 is filled, one thread is waiting to put
+the third, the main thread takes one away **by the walk**, and the one that is waiting must be woken and put the thing in (before the change both assertions were red, and it came back only after waiting out
+the 5-second Join). **Not one line of the table can ask "whether the one waiting for room was woken".**
+
+**8 not migrated**: `toArray` / `toArray1_BadArg` / `toArray2` (`ICollection` has the question without an array, and does
+not have "fill into this array I give you"), `toString`, `serialization`, two `*InExecutor` (they need an Executor),
+`drainToWithActivePut` (multithreaded, written separately as the case above).
+
+**How it is counted (settled on 2026-10-24)**: the method count of one `XTest.java` is counted by **distinct method name**, dropping the `_fair`
+variants and the multiple definitions of the same method. `SynchronousQueueTest.java` is the one this pitfall caught: `public void test` appears
+**93 times**, and there are only **33** distinct (each method has one `_fair` version, and the file also defines the round a second time),
+so the early record of 63, and the split of 44/19, both do not hold — that account has been recomputed on 33 (29 aligned + 1 half + 3 not applicable). **Three other places were caught by the same pitfall** (found only after checking all 51 lines on 2026-10-24): `ReentrantReadWriteLockTest` 197 sites / **71 distinct**, `ReentrantLockTest` 130 sites / **48 distinct**, `SemaphoreTest` 88 sites / **40 distinct** (it has already been recomputed on 40: 23 named + 17 variants, all with a source). **The rule**: the first column of the table always writes distinct, and the parentheses note "how many definitions".
+
+### 4.26 `SynchronousQueueTest.java` (33 distinct methods; **the earlier note "63 → migrated 44, not applicable 19" does not hold**)
+
+**These 33 have been classified one by one (2026-10-24)**: 7 + 20 + 3 + 2 + 1 = 33, not one more and not one less.
+
+1. **7 named and discussed in the body** (with a corresponding case or reference line): `testBlockingPut`, `testDrainTo`,
+   `testDrainToWithActivePut`, `testPutWithTake`, `testTimedPoll`, `testTimedPollWithOffer`,
+   `testToArray`.
+2. **20 that already have a question in the reference table, and can be aligned directly** (the question name is in parentheses):
+   `testAdd` (`a:1`), `testAddAll_ISE` (`ac:1`, `ac:1,2`), `testAddAll_self` (`acs`),
+   `testClear` (`cl`), `testContains` (`c:1`, `cn`), `testContainsAll` (`ca:`, `ca:1`),
+   `testDrainToN` (`dt`, `dt:0`), `testElement` (`e`), `testEmptyFull` (`sz`, `ie`, `rc`),
+   `testIterator` (`it`), `testIteratorRemove` (`ir`), `testNeverContainsNull` (`cn`, `an`, `on`),
+   `testOffer` (`o:1`, `on`), `testPeek` (`pp`), `testPoll` (`p`), `testRemove` (`rm`),
+   `testRemoveAll` (`rt:`, `rt:1`), `testRetainAll` (`ra:`, `ra:1`),
+   `testTimedOffer` (`ot:1:50`, `ot:1:0`, `ot:1:-5`), `testTimedPoll0` (`pt:0`).
+3. **3 whose question is not there yet — Java's answer has been measured** (`jprobe/SQ91.java`, OpenJDK 17):
+   - `testToArray2`: `q.toArray(new String[0])` and `q.toArray(new String[5])` both **return the same array**
+     (`r == a` is true), the lengths are 0 and 5, and the first element is null. **Only half of this one applies**: COMO's
+     `ToArray` hands back a new `Array<IInterface>`, and there is no "the same array" that can be asserted, so only the length and the contents can be asserted.
+   - `testToArray_null`: `q.toArray((Object[]) null)` answers **NPE** (`toArray(null)` is ambiguous at compile
+     time in Java and cannot be written, and jsr166's case casts explicitly too). **A question was tried, and the conclusion is that this one is not applicable**:
+     this side's `ToArray(Array<IInterface*>** objs)` goes through `VALIDATE_NOT_NULL(objs)`, and the answer is
+     **`E_REFUSED`** — that is the convention for "the C++ caller passed the out-parameter as null" (the same across the whole tree), and it is not the same as Java's
+     NPE for "the user passed a null array". The calling conventions of the two languages differ, and it is not a semantic difference.
+   - `testToString`: the answer is **`[]`**. **This one is not applicable**: the queue on this side (the `BlockingQueue` family) has, on the interface,
+     no method at all that turns the object into a string (neither `ICollection` nor `IQueue` has `ToString`),
+     so there is no question of "what it answers".
+4. **2 aligned with threads (written on 2026-10-24)**: `testOfferInExecutor` →
+   `AnOfferThatComesToAThreadTakingIsAnsweredAtOnce`, `testPollInExecutor` →
+   `APollThatComesToAThreadHandingOverIsAnsweredAtOnce` (Java uses a single-thread pool as "the other thread",
+   and this side uses `Thread`; with a 2-second limit, so **no handshake is needed** — if the other side has not come, it waits, and if it has come, it answers on the spot).
+5. **1 not applicable**: `testSerialization` (this side has no serialization).
+
+
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/SQ50.java` → `sq50.txt`; of **48 lines**, **47 lines** go into
+`SynchronousQueueTest.WhatJavaAnswersToEachOfTheseQuestions`. **3 lines red among the 47 before the change +
+1 case red among the existing 11 + 1 self-written case red; after the change, 13/13.**
+
+**Three real defects, all "what should answer this way did not answer this way"**:
+
+1. **"Take it out" on the walk answers `UnsupportedOperationException`, and Java answers
+   `IllegalStateException`**. The walk of this kind of queue never has a next (`hasNext` is constantly false), so "take
+   it out" has only one meaning — "you have not walked there yet". An empty walk in Java answers exactly this (`n;ir;sz` reference value
+   `!IllegalStateException`, and asking twice in a row is the same). One place changed: `EmptyItr::Remove()`.
+2. **Draining into itself is not refused**. Java's `drainTo`, on the way in, does `if (c == this) throw new
+   IllegalArgumentException` (both overloads the same), and this side only checked "whether what is drained into is not there".
+   The reference value `n;dts;sz` is `!IllegalArgumentException`. **Seen along the way: the same thing is
+   checked in `BlockingQueue.cpp` (the `CArrayBlockingQueue` / `CLinkedBlockingQueue` family) —
+   "its own people disagree" is, as usual, the fastest clue.**
+3. **"Drained out without asking how many were drained" is treated as a refusal**. How many `drainTo` hands back is, in Java, **the answer of the call**,
+   and on this side it is `[out] Integer*` and the cdl wrote a default (it may be ignored), but the implementation treats "not asked" as
+   `NullPointerException`. **This line (`dtx`) did not go into the table** (the shape differs: Java uses a return value, here an out-
+   parameter, and "if you do not ask you do not get the number" is not the same question to begin with), and it was changed to a self-written case
+   `DrainingOutWithoutAskingHowManyWentIsNotRefused` that holds it — it holds both drains at once.
+
+**One existing assertion was changed (disclosed)**: the last sentence of `WhatIsAskedOfOneTheMomentItIsMade` locks exactly "remove on the walk
+answers UOE" (`EXPECT_EQ(E_UNSUPPORTED_OPERATION_EXCEPTION, it->Remove())`), following
+this side's behavior at the time and not Java's; it was changed to `como::core::E_ILLEGAL_STATE_EXCEPTION`.
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: **it never holds any one thing, so half the questions are answered by that one point**
+— `size()` is constantly 0, `isEmpty()` constantly true, `remainingCapacity()` constantly 0, `peek()` constantly "none",
+`contains(o)` and `remove(o)` constantly false, **`containsAll(empty collection)` constantly true** while `removeAll`/`retainAll` are constantly
+false, `clear()` and `toArray()` are empty operations, and the walk never has a next. **"None" cannot be put in** (`add(null)`/
+`offer(null)` answer `NullPointerException`). **When nobody comes to take it over**, `add` answers
+`IllegalStateException` while `offer` answers false (`addAll` is the same: an empty collection answers false, a non-empty one answers ISE,
+`addAll(itself)` answers `IllegalArgumentException`); **timed offer/poll ask about the interrupt on the way in** (even when the queue
+clearly has nothing, they still answer `InterruptedException`), untimed `offer`/`poll` pay no attention to the interrupt at all,
+and `add` does not either. **A negative time is answered on the spot** (`offer(e, -5, ms)` answers false, `poll(-5, ms)` answers "none"),
+and the untimed ones never wait.
+
+**19 not migrated**: `testBlockingPut` / `testPutWithTake` / `testTimedPollWithOffer` /
+`testDrainToWithActivePut` (all need another thread; the existing two cases `AFairOneMeetsTheThreadThatWaitedLongest`
+and `WhatIsHandedOverIsHandedOverOnce` already cover the hand-off), four `*InExecutor` (they need an Executor),
+`serialization`, two `toString`, and `toArray2` / `toArray_null` (`ICollection` has no "fill
+into this array I give you" — only the question with no parameter, so `testToArray` was migrated, and `toArray2` and
+`toArray_null` were not).
+
+### 4.27 `LinkedBlockingQueueTest.java` (49 → migrated 36, not applicable 13)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/LBQ51.java` → `lbq51.txt`; of **85 lines**, **83 lines** go into
+`BlockingQueueTest.WhatJavaAnswersAboutALinkedOne`. **The same, line by line, no defect caught** (the existing 12 cases are not
+red either — the `BlockingQueue::Itr::Remove()` fixed in batch forty-nine is the same family on this one, and the 7 `irx` lines in the table hold
+it; putting the refusal back turns red at once).
+
+**This class and `CArrayBlockingQueue` are the same implementation** (the whole of `CLinkedBlockingQueue.h` is only
+`Coclass(CLinkedBlockingQueue), public BlockingQueue {}`, zero overrides), so the change of batch forty-nine
+takes effect on both classes together, and this batch amounts to extending its criterion to this side.
+
+**One fact about Java, the opposite of `LinkedBlockingDeque` (it will be used again when writing tests of the same kind)**: **`remainingCapacity()` of `LinkedBlockingQueue`
+is `capacity - count`**, so "the one that can hold however many" answers
+**2147483645** after holding 2, not 2147483647; and the `LinkedBlockingDeque` one is `capacity == MAX_VALUE ?
+MAX_VALUE : capacity - count`, constantly answering 2147483647 (the one recorded in batch forty-four is the deque's). **These two Java
+classes already differ on this point, and this side happens to match each to its own** (the deque is its own implementation, and this one goes through `BlockingQueue`,
+which is `mCapacity - size`) — do not, following the deque's line, change this one to a constant MAX_VALUE too.
+
+The rest agrees with the family of batch forty-nine: **two ways of saying full** (`add` answers `IllegalStateException`, `offer` answers
+false, and `addAll` when it will not fit is also ISE and the ones in front stay); **empty is also two ways** (`poll`/`peek` answer "none"
+while `element`/`remove()` answer `NoSuchElementException`); **"none" cannot be put in**, while
+**`contains(null)`/`remove(null)` answer false**; **`addAll(itself)` and `drainTo(itself)` → IAE**,
+`drainTo(null)`/`addAll(null)` → NPE; **timed offer/poll/take ask about the interrupt on the way in** (even when the queue clearly has
+something, and clearly has room, still `InterruptedException`), the untimed ones do not, and `add` does not either; **a negative time is answered on the
+spot**; **a capacity that is not positive cannot be constructed**.
+
+**13 not migrated**: `testConstructor5` / `testConstructor6` (Java's
+`LinkedBlockingQueue(Collection)` — **this side has only the no-argument constructor and the one with a capacity, and not the one constructed from a collection**),
+`testBlockingPut` / `testBlockingTake` / `testPutWithTake` /
+`testDrainToWithActivePut` (all need another thread; the existing
+`PuttingInWaitsForRoomAndTakingOutWaitsForSomething` and
+`EverythingThatGoesInComesOutExactlyOnce` already cover them), two `*InExecutor` (they need an Executor),
+`serialization`, `toString`, `toArray1_BadArg` and `toArray2` (`ICollection` has no "fill into this
+array I give you", only the question with no parameter), `testWeaklyConsistentIteration` (multithreaded).
+
+### 4.28 `TimeUnitTest.java` (17 → migrated 16, not applicable 1)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/TU52.java` → `tu52.txt`; of **242 lines**, **239 lines** go into
+`TimeUnitTest.WhatJavaAnswersToEachOfTheseCounts` (the 3 lines dropped take minutes, hours, and days as the unit and
+go to sleep — that is waiting, not an answer). **28 lines red among the 239 before the change, 239/239 after.**
+
+**The one defect caught is the fifth of the family "which thing is asked first"** (after two in batch forty-one `CReentrantLock`,
+two in batch forty-two `CReentrantReadWriteLock`, one in batch forty-three `CStampedLock`, and one in batch forty-five
+`CDelayQueue`): Java's `timedWait` / `timedJoin`, on the way in, are `if (timeout > 0)`,
+**looking at the time first, and then at whether the object or the thread to wait on is there** — when the time is not positive, `obj` and `thread` are
+not touched at all. This side had it the other way around, so `TimedWait(nullptr, 0)` and `TimedJoin(nullptr, -1)` answer
+`NullPointerException`, while Java answers "nothing happened". The contract comments of these two stretches on `ITimeUnit.cdl` write
+exactly the old order (`Returns E_NULL_POINTER_EXCEPTION when obj is null`). The fix is to move the sentence `timeout <= 0`
+to before the null check (two places in `TimeUnit.cpp`), and the comments were changed along with it to "the time is looked at first, and being null is refused only when the time is
+positive". The existing two cases (`TimedWait(nullptr, 1)`, `TimedJoin(a thread that is not there, 1)`) both ask the kind where the time
+is positive, so neither was ever red.
+
+**One conjecture the probe rejected (written down, so it is not guessed again)**: I used to think, from the way the enumeration is written, that Java's `toString()` is
+lowercase; measured, **all seven are uppercase** (`NANOSECONDS` … `DAYS`), the same character by character as `name()`; this side was already right,
+and not one line was changed.
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: saturation of a count **clamps both ends**
+(`count > MAX_VALUE / multiplier → MAX_VALUE`, `count < -that → MIN_VALUE`, not wrapping after overflow);
+when converting, "not making up a whole number of them" is truncated **toward zero** (`count / (toNanos / fromNanos)`, negatives the same, not toward negative
+infinity); `Convert(count, source)` is **changing a count of the source kind into one of one's own kind**, and the direction must not be reversed;
+**the three entries whose time is not positive (`sleep` / `timedWait` / `timedJoin`) all answer on the spot, neither sleeping nor refusing**;
+the order of `timedWait` is time → whether the object is there → whether its lock is held (`IllegalMonitorStateException`) →
+interrupt, so `n:3;i;tw:1` answers IMSE and not IE; `timedJoin` has no second one, only "whether the thread is there".
+
+**The one not applicable**: `testSerialization` (no serialization).
+
+### 4.29 `ConcurrentSkipListMapTest.java` (60 → migrated 16) and `ConcurrentSkipListSetTest.java` (41 → migrated 10)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/SL53.java` → `sl53.txt`, **58 lines** (map 35, set 23),
+all of them go into `SkipListTest.WhatJavaAnswersOfAMap` and `SkipListTest.WhatJavaAnswersOfASet`.
+**13 lines red among the 58 before the change, 58/58 after.**
+
+**Two defects**:
+
+1. **An empty table has no minimum and no maximum; Java answers `NoSuchElementException`, and this side answers "none" and
+   NOERROR**. `FirstKey` / `LastKey` hand back a null pointer when the table is empty (the set's `First` / `Last` forward to them,
+   the same place). Changed to answer `como::util::E_NO_SUCH_ELEMENT_EXCEPTION`; the four stretches of contract comment "Always
+   answers NOERROR" on the two cdl files were changed along with it.
+2. **At what moment a key that cannot say where it stands is refused**: Java's `put`, on the way in, requires that this key can be ordered
+   (**an empty table refuses it just the same**), while `get` / `containsKey` / `remove` refuse only when **the walk really meets a key it has to
+   compare with** — an empty table does not walk a single step, so the answer is "this key is not there" rather than ClassCastException.
+   This side was wrong in both places: `Get` asks at the door (an empty table refuses too), and `ContainsKey` / `Remove` do not ask at all
+   (they do not refuse even when the table has something).
+
+   The root cause is **the direction of the comparison was reversed**: `WalkTo` walks `WhichComesFirst(the key held, the key asked)`, asking whether
+   **the one held** can be ordered — of course it can, so bringing in a key that cannot say where it stands really compares
+   `Integer::CompareTo(that thing)`, and a boxed class's `CompareTo` does not refuse another kind of object, and only answers a
+   comparison result (the old contract of §8.1), so it is never red. Java compares **the one asked** against the one held. Changed to
+   `WhichComesFirst(the one asked, the one held)` (the criterion of which way to walk was changed at the same time from `order < 0` to
+   `order > 0`), and the sentence at the door of `Get` was removed — the three places (asking `get` of an empty table, and asking
+   `containsKey` and `remove` when the table has something) all lined up at once.
+
+3. **What `containsValue` asks is "is it the same thing", and what Java asks is "does it answer equal"**. Only a key has to be able to be
+   ordered, a value does not; Java's `containsValue` is `value.equals(the value held)` one by one, so a value that has an equals of its own
+   can be found by another value that answers equal to it — even if it cannot say where it stands. This side
+   used to split into two branches (one that can be ordered compared by `compareTo == 0`, one that cannot compared by whether it is the same object), and neither branch
+   asks equals. Changed to follow the writing of that place in `HashMap`: `IInterface::Equals` handles "the same one",
+   `Object::Equals` handles equals, and the line "what is held is empty" is skipped (Java's table will not have an empty
+   value). New case `WhatContainsValueAsksOfAValueThatCannotBeOrdered`: false before the change, true after.
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: `put` hands back what this key **originally** held (or "none" if it did not),
+and so does `remove`; **the same value held under several keys, `containsValue` answers true for all of them**; what `containsValue` recognizes is
+this value's equals and not "whether it is the same thing", and **a value does not have to be orderable** (a value that cannot say where it
+stands is asked anyway; if it has equals, another value that answers equal to it can find it, see §6.23,
+and only a value with `Object`'s equals answers false)
+**`containsKey(null)` and `containsValue(null)` are both NPE**; the set's `add` of "already in it" answers
+false and not one moves.
+
+**75 not migrated**: map 44, set 31 — window views (the `subMap`/`headMap`/`tailMap` and `subSet` family),
+`entrySet` / `keySet` / `values` and their walks, the `ceiling` / `floor` / `higher` / `lower` family,
+`pollFirstEntry` / `pollLastEntry`, the Java 8 default-method family `putIfAbsent` / `replace` / `remove(k,v)`,
+`descendingMap`, `equals` / `toString` / serialization, and the constructors that take a collection.
+The whole of `ConcurrentSkipListSubMapTest.java` (92) is not applicable — this side has no window view.
+
+### 4.30 Three atomic arrays: `AtomicIntegerArrayTest.java` (19 → migrated 13),
+`AtomicLongArrayTest.java` (19 → migrated 13), and `AtomicReferenceArrayTest.java` (13 → migrated 7)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/AI54.java` → `ai54.txt`, **83 lines** (integer 46,
+long 19, reference 18) go into the three `WhatJavaAnswersToEachOfThese`. **The same, line by line, and nothing that answers wrong was
+caught.** One place was changed, but the reference values cannot see it, see below.
+
+**One place "the answer is right, but the step that produced this answer does not hold"**: `AddAndGet` takes the original one away first, then
+`original + delta`. Java adds inside "this kind of number", and going past the edge wraps around (`MAX` plus one → `MIN`); doing this addition on a
+signed number in C++ is undefined. On the shipping tree the wrapped result happens to be the same — **measured: taking the change out, the 83 lines and
+the three binaries are still all green, so this is not a difference the reference values can see, and it must not be called a defect that was caught**. Only UBSan can say
+it (a five-sentence, one-line comparison program: `INT_MAX + 1` reports `signed integer overflow`, the same sentence added as unsigned does
+not report, and the two answers are the same). The fix is to add as an unsigned of the same width, then convert back
+(one place each in `AtomicIntegerArray.cpp` and `AtomicLongArray.cpp`).
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: `getAndAdd` / `getAndSet` hand back **the original** one, while
+`addAndGet` / `incrementAndGet` hand back **the new** one; `getAndIncrement` and `getAndDecrement`
+hand back the original, and `incrementAndGet` and `decrementAndGet` hand back the new; **the two numeric `compareAndSet`
+compare values, and the one of things compares "whether it is the same one"** (Java's `AtomicReferenceArray` compares by reference);
+`compareAndSet` still counts as done when the old and the new are equal; **an index that is not in the row is always `ArrayIndexOutOfBoundsException`**
+(a negative is the same as out of range), while this side answers `IndexOutOfBoundsException` — the former is a subclass of the latter, and by the old rule of §4
+they are treated as one; **a length less than zero cannot be constructed** (`NegativeArraySizeException`); **an empty array can be
+constructed** (length 0, and not one position can be asked); the one constructed from an array is **a copy**, not a continued use of the original one.
+
+**One place recorded and not asked**: "by the same one" and "equal by value" of the one of things cannot be told apart on this table — the three things in the table
+each have a different value. Asking this would take a line left for "two things with the same value that are not the same one", and this batch did not leave one.
+
+**Not migrated** (6 each): `testGetLazySet` (this side has no LazySet), `testConstructor2NPE`
+(an array is a reference, and an array that is not there cannot be handed in), `testSerialization`, `testToString`, the thing-one's
+`testConstructorSubClassArray`, and the two `*InMultipleThreads` (the reference oracle cannot ask a determinate
+answer of multiple threads, and the existing concurrent cases cover it separately).
+
+### 4.31 Two adders: `LongAdderTest.java` (13 → migrated 6) and `DoubleAdderTest.java` (11 → migrated 4)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/AD55.java` → `ad55.txt`, **39 lines** (long 22,
+double 17) go into the two `WhatJavaAnswersToEachOfThese`. **The same, line by line, and nothing that answers wrong was caught.**
+
+Steps: `ad:v` adds, `inc` adds one, `dec` subtracts one, `sm` asks the total, `rs` goes back to zero, `str` asks and then goes back to zero,
+`iz` asks whether it is zero. Nothing has to wait for another thread, so one thread can ask every answer.
+
+**doubles are always written the way they are in the machine**: sixteen hexadecimal digits of `Math::DoubleToLongBits`, and the total that is asked
+is written the same way — what is compared is the bits, not the way it prints (otherwise "what it prints as" would call two numbers that are
+the same on both sides different).
+
+**One convention that has to be written clearly**: `LongAdder` / `DoubleAdder` in the platform **have no isZero**
+(the jsr166 one does, and it is `sum() == 0`), so the reference value of the `iz` question in the table is recorded as
+`sum() == 0` / `sum() == 0.0` — asked the way that jsr166 method is written, not answered by the platform class itself.
+
+**A few facts about Java**: a freshly made total is 0 and IsZero is true; adding some and subtracting it back is true again;
+**a long going past the edge wraps around** (`MAX` plus one → `MIN`, `MIN` minus one → `MAX`); **putting -0.0 into a double
+makes the total 0.0, and IsZero true**; **putting NaN in makes the total `7ff8000000000000` and IsZero
+false**, and adding anything after that is still NaN; **positive infinity plus negative infinity is NaN**, and two numbers large enough added together are positive
+infinity; after `Reset` it goes back to 0; `SumThenReset` hands back the total and goes back to zero on the spot, and asking again is 0.
+
+**Not migrated (7 each)**: `testDoubleValue` / `testFloatValue` / `testIntValue` /
+`testLongValue` / `testToString` (the interface on this side does not have these conversions and this text),
+`testSerialization`, and `testAddAndSumMT` (what is asked is multiple threads, and the reference table cannot ask a determinate answer;
+the existing `ManyThreadsAddingAtOnceLoseNothing` covers it separately).
+
+### 4.32 Three atomic references: `AtomicReferenceTest.java` (10 → migrated 6),
+`AtomicStampedReferenceTest.java` (7 → migrated 5), and
+`AtomicMarkableReferenceTest.java` (7 → migrated 5)
+
+Reference oracle `/home/xilong/hd8t/tmp/jprobe/AR56.java` → `ar56.txt`, **56 lines**
+(reference 20, stamped 19, markable 17) go into the three
+`WhatJavaAnswersToEachOfThese`. **The same, line by line, and nothing that answers wrong was caught.**
+
+Steps: `n` / `n:#1` / `n:#1=5` / `n:#1=T` construct, `g` asks, `s:#1=5` puts, `gas:#1` exchanges the old one
+and then answers the old one, `cas:#1=#2:5=7` and `wcas:…`, `gr` asks only the thing, `gs` asks only the stamp, `im` asks only the mark,
+`ats:#1=9` and `atm:#1=T` try to change only the stamp or the mark. `~` is "none", #1 #2 #3 are those things,
+a number is a stamp, and true/false is "whether it was done".
+
+**This batch deliberately asked "whether it is the same one"**: the table of batch fifty-four left a gap — the three things
+each have a different value, so "by the same one" and "equal by value" cannot be told apart. Here each thing is given another one
+"as much as it, but not it" (`#1e`), and the line `n:#1;cas:#1e=#2` answering **false** pins down Java's
+"compare by reference" (`==`, not `equals`); this side likewise compares pointers (`WhichOne` only
+takes that side of it, and not by value). All four of `cas` / `wcas` / `ats` / `atm` of the three were asked.
+
+**One that has to be written clearly**: the two Java ones that carry a stamp or a mark **have no `getAndSet`**, and the interface on this side
+does, so the `gas` step went only into the `AtomicReference` table; the other two have no reference values to compare against,
+and **coverage is not claimed**.
+
+**A few facts about Java**: `compareAndSet` compares **whether it is the same thing**, not whether it is as much;
+the two that carry a stamp or a mark change only when **both the thing and the stamp (or the mark) line up** — when the stamp is wrong, a right thing is not changed either
+(`cas:#1=#2:6=7` → false), and **the thing is asked before the stamp**; `attemptStamp` /
+`attemptMark` ask only whether the thing is right, and **when it lines up they change the stamp or the mark to the given one, whatever it used to be**
+(`ats:#1=9` changes 5 into 9, and answers true); `weakCompareAndSet`, on these questions, answers the same as
+`compareAndSet`.
+
+**Not migrated**: `testGetLazySet` (this side has no LazySet), `testSerialization`,
+`testToString` (not on the interface), and the three `*InMultipleThreads` (what is asked is multiple threads, and the reference table
+cannot ask a determinate answer; the existing concurrent cases cover it separately).
+
+### 4.33 `ThreadPoolExecutorTest.java` (104 → migrated 50, not applicable 54) and `ExecutorsTest.java` (32 → migrated 4)
+
+**The important sentence first: this class having been recorded earlier as "not applicable" was wrong.** The comparison table in §2 had long said
+`CThreadPoolExecutor` / `CExecutors` have coclasses, and §3's "the other 49 files: no corresponding
+implementation" had counted their tests in with them. This round moves them out, and lines them up method by method.
+
+**The starting point of this round was to verify first, and then to start**: the previous round in the workspace had changed `libcore/src/como/util/Formatter.cpp`
+and `test/libcore/como/util/formatter/main.cpp` (19:45), while `testFormatter` and
+`libcore.so` were still built at 19:41 / 19:27 — what a suite run with `-s` measured was **the old binary**,
+so `testFormatter.ProbeOtherConversions` was red (the line number 1167 that gtest reported falls on the array-write sentence,
+while `EXPECT_EQ(0, bad)` is actually at line 1202, and this misalignment itself is a clue). After `make -j16 -k` of the whole tree,
+that binary is 18/18, and the full suite is **223 binaries / 221 passed / 0 failed / 2 skipped / 3156 cases** (after adding this round's batch it is **3161 cases**, `testExecutor` 28 → 33).
+**Conclusion: that place is not a defect; it had not been rebuilt.**
+
+**10 newly migrated** (5 cases, `test/libcore/como/util/concurrent/executor/main.cpp`
+28 → 33):
+
+| Original method | COMO case | What is asserted |
 |---|---|---|
-| `testExecuteNull` | `ExecuteNothingIsRefused` | `Execute(null)` 答 `E_NULL_POINTER_EXCEPTION`，之后照常收活 |
-| `testSaturatedExecute`、`testSaturatedSubmitRunnable` | `AQueueWithNoRoomLeftRefusesWhatIsHandedIn` | 队列只有一格、线程只有一条时的第三个东西：`Execute` 与 `Submit` 都答 `E_ILLEGAL_STATE_EXCEPTION`，`Submit` 不交 future，`GetTaskCount` 不超过 2（被拒的不算收下） |
-| `testConstructor1`、`testConstructor2`、`testConstructorNullPointerException1` | `WhatIsRefusedWhenItIsMadeByHand` | 手工造池：`max < 0` 与 `core < 0` 是 IAE、保留时间为负是 IAE、没有时间单位是 NPE；给对了参数就造得出来，`GetCorePoolSize` / `GetMaximumPoolSize` 交回给它的数 |
-| `testInterruptedSubmit` | `AnInterruptEndsTheWaitForABody` | 一条线程正卡在 `IFuture::Get` 上时被打断：答 `E_INTERRUPTED_EXCEPTION`，**被打断的是等待不是那个 body** —— 之后 body 照常被跑，再问一次答 NOERROR |
-| `testCallerRunsOnShutdown`、`testDiscardOnShutdown`、`testDiscardOldestOnShutdown` | `WhatTheOtherHandlersDoOnceItHasBeenToldToStop` | 三个不拒绝的处理器在**已停**的池上：`Submit` 都答 NOERROR（被处理器收下，不是拒绝），而**一个都不跑** —— `CallerRunsPolicy` 在 java 里也是先看 `isShutdown()`，已停就不在调用方线程上跑 |
+| `testExecuteNull` | `ExecuteNothingIsRefused` | `Execute(null)` answers `E_NULL_POINTER_EXCEPTION`, and afterwards work is accepted as usual |
+| `testSaturatedExecute`, `testSaturatedSubmitRunnable` | `AQueueWithNoRoomLeftRefusesWhatIsHandedIn` | the third thing when the queue has only one slot and there is only one thread: both `Execute` and `Submit` answer `E_ILLEGAL_STATE_EXCEPTION`, `Submit` does not hand over a future, and `GetTaskCount` does not exceed 2 (what was refused does not count as accepted) |
+| `testConstructor1`, `testConstructor2`, `testConstructorNullPointerException1` | `WhatIsRefusedWhenItIsMadeByHand` | making a pool by hand: `max < 0` and `core < 0` are IAE, a negative keep-alive time is IAE, no time unit is NPE; given the right parameters it can be made, and `GetCorePoolSize` / `GetMaximumPoolSize` hand back the numbers given to it |
+| `testInterruptedSubmit` | `AnInterruptEndsTheWaitForABody` | one thread stuck on `IFuture::Get` is interrupted: it answers `E_INTERRUPTED_EXCEPTION`, **what is interrupted is the wait, not that body** — afterwards the body is run as usual, and asking once more answers NOERROR |
+| `testCallerRunsOnShutdown`, `testDiscardOnShutdown`, `testDiscardOldestOnShutdown` | `WhatTheOtherHandlersDoOnceItHasBeenToldToStop` | the three handlers that do not refuse, on a pool that **has already stopped**: `Submit` all answer NOERROR (accepted by the handler, not refused), and **not one of them runs** — `CallerRunsPolicy` in Java also looks at `isShutdown()` first, and once stopped it does not run on the caller's thread |
 
-**既有 28 个用例已经逐条守住的 40 条**（不改用例，只做对照）：`testExecute`、
-`testSubmitRunnable`、`testSubmitRunnable2`、`testGet_cancelled`、
-`testGetCorePoolSize`、`testGetMaximumPoolSize`、`testGetKeepAliveTime`、
-`testGetPoolSize`、`testGetActiveCount`、`testGetLargestPoolSize`、`testGetTaskCount`、
-`testGetCompletedTaskCount`、`testGetQueue`、`testGetRejectedExecutionHandler`、
-`testSetRejectedExecutionHandler`、`testSetRejectedExecutionHandlerNull`、
-`testIsShutdown`、`testIsTerminated`、`testShutdownNow`（队列那一半）、
-`testAwaitTermination_timesOut`、`testPurge`、`testRemove`、`testPrestartCoreThread`、
-`testPrestartAllCoreThreads`、`testAllowsCoreThreadTimeOut`、
-`testAllowCoreThreadTimeOut_true`、`testAllowCoreThreadTimeOut_false`、
-`testCorePoolSizeIllegalArgumentException`、`testMaximumPoolSizeIllegalArgumentException`、
-`testMaximumPoolSizeIllegalArgumentException2`、`testKeepAliveTimeIllegalArgumentException`、
-`testRejectedExecutionExceptionOnShutdown`、
-`testSaturatedExecute2`（CallerRuns）、`testSaturatedExecute3`（Discard）、
-`testSaturatedExecute4`（DiscardOldest）、`testPoolSizeInvariants`（部分：`largest` 不超过
-`max`、`poolSize` 不超过 `max`）、以及 `testConstructor3` 起的若干组合
-（`max < core`、队列为 null 等）。
+**40 already held, method by method, by the existing 28 cases** (the cases are not changed, only compared): `testExecute`,
+`testSubmitRunnable`, `testSubmitRunnable2`, `testGet_cancelled`,
+`testGetCorePoolSize`, `testGetMaximumPoolSize`, `testGetKeepAliveTime`,
+`testGetPoolSize`, `testGetActiveCount`, `testGetLargestPoolSize`, `testGetTaskCount`,
+`testGetCompletedTaskCount`, `testGetQueue`, `testGetRejectedExecutionHandler`,
+`testSetRejectedExecutionHandler`, `testSetRejectedExecutionHandlerNull`,
+`testIsShutdown`, `testIsTerminated`, `testShutdownNow` (the queue half),
+`testAwaitTermination_timesOut`, `testPurge`, `testRemove`, `testPrestartCoreThread`,
+`testPrestartAllCoreThreads`, `testAllowsCoreThreadTimeOut`,
+`testAllowCoreThreadTimeOut_true`, `testAllowCoreThreadTimeOut_false`,
+`testCorePoolSizeIllegalArgumentException`, `testMaximumPoolSizeIllegalArgumentException`,
+`testMaximumPoolSizeIllegalArgumentException2`, `testKeepAliveTimeIllegalArgumentException`,
+`testRejectedExecutionExceptionOnShutdown`,
+`testSaturatedExecute2` (CallerRuns), `testSaturatedExecute3` (Discard),
+`testSaturatedExecute4` (DiscardOldest), `testPoolSizeInvariants` (in part: `largest` does not exceed
+`max`, `poolSize` does not exceed `max`), and several combinations starting at `testConstructor3`
+(`max < core`, the queue being null, and so on).
 
-**不迁的 54 条，按原因分组**（不是静默跳过）：
+**54 not migrated, grouped by reason** (not skipped in silence):
 
-- **这一边没有对应 API**：`testInvokeAll1..5`、`testTimedInvokeAll1..6`、
-  `testTimedInvokeAllNullTimeUnit`、`testInvokeAny1..5`、`testTimedInvokeAny1..5`、
-  `testTimedInvokeAnyNullTimeUnit`（`IExecutorService` 上没有 `invokeAll` / `invokeAny`）、
-  `testSubmitCallable`、`testSaturatedSubmitCallable`（没有 `Callable`，交进去的是
-  `IInterface` 包着的 body）、`testGetThreadFactory`、`testSetThreadFactory`、
-  `testSetThreadFactoryNull`、`testFailingThreadFactory`、
-  `testConstructorNullPointerException3` / `8`（造池不收线程工厂；这一边要换工厂得另有入口）、
-  `testConstructorNullPointerException5` / `7`（不收拒绝处理器，默认是 Abort）、
-  ~~`testIsTerminating`~~（**2026-10-23 已补 `IExecutorService::IsTerminating`，见文末**）、
+- **This side has no corresponding API**: `testInvokeAll1..5`, `testTimedInvokeAll1..6`,
+  `testTimedInvokeAllNullTimeUnit`, `testInvokeAny1..5`, `testTimedInvokeAny1..5`,
+  `testTimedInvokeAnyNullTimeUnit` (`IExecutorService` has no `invokeAll` / `invokeAny`),
+  `testSubmitCallable`, `testSaturatedSubmitCallable` (no `Callable`; what is handed in is
+  a body wrapped in `IInterface`), `testGetThreadFactory`, `testSetThreadFactory`,
+  `testSetThreadFactoryNull`, `testFailingThreadFactory`,
+  `testConstructorNullPointerException3` / `8` (making a pool does not take a thread factory; changing the factory on this side needs another entry),
+  `testConstructorNullPointerException5` / `7` (it does not take a rejection handler; the default is Abort),
+  ~~`testIsTerminating`~~ (**`IExecutorService::IsTerminating` was added on 2026-10-23, see the note at the end**),
   `testBeforeAfter` / `testTerminated`
-  （`beforeExecute` / `afterExecute` / `terminated` 是给子类留的钩子，这一边没有子类化）、
-  以及 `testConstructor11` 起的几条收线程工厂或处理器的构造器组合。
-- **契约不同**（记下来，不改）：`testCastNewSingleThreadExecutor` 在 java 里
-  `newSingleThreadExecutor` 交回的是包了一层的 `DelegatedExecutorService`，转不成
-  `ThreadPoolExecutor`，而这一边交回的就是 `CThreadPoolExecutor`，能探到
-  `IThreadPoolExecutor` 并改尺寸 —— 也就是「只有一个线程」在 java 那边是包装的承诺，
-  在这一边只是造池时给的数。这一条不宜为了对齐而改实现（改法是造一层包装类），
-  如实记在这里。
+  (`beforeExecute` / `afterExecute` / `terminated` are hooks left for subclasses, and this side has no subclassing),
+  and a few constructor combinations starting at `testConstructor11` that take a thread factory or a handler.
+- **The contract differs** (recorded, not changed): in `testCastNewSingleThreadExecutor`, in Java
+  what `newSingleThreadExecutor` hands back is a `DelegatedExecutorService` wrapped in a layer, which cannot be cast to
+  `ThreadPoolExecutor`, while what this side hands back is `CThreadPoolExecutor` itself, which can Probe to
+  `IThreadPoolExecutor` and change the size — that is, "only one thread" is a promise of the wrapper on the Java side,
+  and on this side it is only the number given when the pool is made. This one should not have its implementation changed in order to line up (the change would be to make a wrapper class),
+  and it is recorded here as it is.
 
-  （原文这里还写着「`testShutdownNow` 里 java 会打断正在跑的 body，这一边只把队列里剩下的
-  取走」—— 那句**已经过时**：`d6207312` 把工作线程换成运行时的 `Thread` 之后，
-  `ShutdownNow()` 逐个 `Interrupt()`，正在跑且看标志的 body 会被结束。）
+  (The original text here also wrote "`testShutdownNow`: in Java it interrupts the body that is running, and this side only takes away what is left in the queue"
+  — that sentence **is already out of date**: after `6ae065e7` replaced the worker threads with the runtime's `Thread`,
+  `ShutdownNow()` does `Interrupt()` one by one, and a body that is running and looks at the flag is ended.)
 
-**`ExecutorsTest.java`（32）**：三个工厂（`newFixedThreadPool` /
-`newSingleThreadExecutor` / `newCachedThreadPool`）在 executor 目录的既有用例里都被用过，
-其中 4 条原方法由它们守住：`testNewFixedThreadPool1`（造出来连交三件都跑）、
-`testNewFixedThreadPool4`（`0` 答 IAE，用例里还有 `-1`）、
-`testNewSingleThreadExecutor1`（一个线程、按交的次序跑）、
-`testNewCachedThreadPool1`（不保留线程的池，三件一起跑）。其余 28 条是 `Callable`、
-线程工厂、特权块、定时池与 `unconfigurable*`，这一边都没有对应物。
+**`ExecutorsTest.java` (32)**: the three factories (`newFixedThreadPool` /
+`newSingleThreadExecutor` / `newCachedThreadPool`) have all been used in the existing cases of the executor directory,
+and 4 original methods are held by them: `testNewFixedThreadPool1` (three pieces handed over in a row all run),
+`testNewFixedThreadPool4` (`0` answers IAE, and the case also has `-1`),
+`testNewSingleThreadExecutor1` (one thread, running in the order they were handed over),
+`testNewCachedThreadPool1` (a pool that keeps no threads, three pieces running together). The other 28 are `Callable`,
+a thread factory, a privileged block, a scheduled pool, and `unconfigurable*`, none of which has a counterpart on this side.
 
-**这一轮没有抓到缺陷**：5 个新用例改前改后都绿（它们钉的是既有实现本来就对的
-边界），`testInterruptEndsTheWait` 那一处连「打断的是等待不是 body」都对得上。
+**This round caught no defect**: the 5 new cases are green both before and after the change (what they pin down are boundaries the existing implementation was already right about),
+and the place `testInterruptEndsTheWait` even lines up on "what is interrupted is the wait, not the body".
 
-### 4.34 42 个从未按名字登记的文件：逐一给出去向（2026-11-01）
+### 4.34 42 files that had never been registered by name: each given a destination (2026-11-01)
 
-§3 的表与 §5 的「其余」加起来账是对的，但有 42 个文件**从头到尾没被点名**（表里
-零行）。这一节把它们逐一登记，按三组给去向；此后 93 个文件每一个都有名字可查。
+The table in §3 and the "rest" in §5 add up, but 42 files **were never named from start to finish** (zero
+rows in the table). This section registers them one by one, and gives a destination in three groups; after this, every one of the 93 files has a name that can be looked up.
 
-**A. 无对应实现，不迁（22 个文件、823 个方法）**：
+**A. No corresponding implementation, not migrated (22 files, 823 methods)**:
 
-| 文件 | 方法 | 没有的东西 |
+| File | Methods | What is missing |
 |---|---|---|
-| `ForkJoinPoolTest` / `ForkJoinPool8Test` | 47 / 68 | ForkJoin 框架 |
-| `ForkJoinTaskTest` | 73 | 同上 |
-| `RecursiveActionTest` / `RecursiveTaskTest` | 50 / 44 | 同上 |
-| `CountedCompleterTest` | 85 | 同上 |
+| `ForkJoinPoolTest` / `ForkJoinPool8Test` | 47 / 68 | the ForkJoin framework |
+| `ForkJoinTaskTest` | 73 | same as above |
+| `RecursiveActionTest` / `RecursiveTaskTest` | 50 / 44 | same as above |
+| `CountedCompleterTest` | 85 | same as above |
 | `AbstractQueuedSynchronizerTest` / `AbstractQueuedLongSynchronizerTest` | 64 / 64 | AQS |
-| `AtomicIntegerFieldUpdaterTest` / `AtomicLongFieldUpdaterTest` / `AtomicReferenceFieldUpdaterTest` | 19 / 19 / 12 | 反射式字段更新器 |
-| `LongAccumulatorTest` / `DoubleAccumulatorTest` | 10 / 10 | 带函数的 Accumulator（只有 Adder，`atomic/longadder`、`atomic/doubleadder` 已盖） |
-| `ScheduledExecutorTest` / `ScheduledExecutorSubclassTest` | 59 / 58 | 调度执行器（`IDelayed` 有地基、无调度线程） |
-| `ExecutorCompletionServiceTest` | 10 | 无 coclass |
-| `FutureTaskTest` | 26 | 无 `CFutureTask` coclass；Future 的面（Submit / Get 带不带时间 / 中断 / isDone / 取消）由 executor 目录守住（§4.33） |
-| `AbstractExecutorServiceTest` | 34 | 抽象类无对应物，接口面由 `CThreadPoolExecutor` 的用例盖 |
-| `ConcurrentSkipListSubSetTest` | 64 | 跳表接口没有 HeadMap / TailMap / SubMap 窗口（cdl 只有 FirstKey / LastKey），主类 60 行真值表已问完 |
-| `Collection8Test` | 3 | `removeIf` / 流方法，树里没有 Stream |
-| `SystemTest` / `ThreadTest` | 2 / 2 | 问 nanoTime 单调性与线程 id 唯一性，非对应类的事 |
+| `AtomicIntegerFieldUpdaterTest` / `AtomicLongFieldUpdaterTest` / `AtomicReferenceFieldUpdaterTest` | 19 / 19 / 12 | reflective field updaters |
+| `LongAccumulatorTest` / `DoubleAccumulatorTest` | 10 / 10 | an Accumulator with a function (only Adder; `atomic/longadder` and `atomic/doubleadder` already cover it) |
+| `ScheduledExecutorTest` / `ScheduledExecutorSubclassTest` | 59 / 58 | a scheduled executor (`IDelayed` has the foundation, and there is no scheduler thread) |
+| `ExecutorCompletionServiceTest` | 10 | no coclass |
+| `FutureTaskTest` | 26 | no `CFutureTask` coclass; the Future face (Submit / Get with and without a time / interrupt / isDone / cancel) is held by the executor directory (§4.33) |
+| `AbstractExecutorServiceTest` | 34 | an abstract class with no counterpart; the interface face is covered by the cases of `CThreadPoolExecutor` |
+| `ConcurrentSkipListSubSetTest` | 64 | the skip-list interface has no HeadMap / TailMap / SubMap window (the cdl has only FirstKey / LastKey); the main class's 60-line reference table has already been asked through |
+| `Collection8Test` | 3 | `removeIf` / stream methods; the tree has no Stream |
+| `SystemTest` / `ThreadTest` | 2 / 2 | asks nanoTime monotonicity and uniqueness of thread ids, which is not the business of a corresponding class |
 
-**B. 已由别的路线盖住（6 个文件、307 个方法）**：这些类 COMO 有实现，用例走的是
-harmony / 真值表路线，不在 jsr166 这份账里重复迁：
+**B. Already covered by another route (6 files, 307 methods)**: COMO has implementations of these classes, and the cases go by the
+harmony / reference-table route, and are not migrated again in this jsr166 account:
 
-| 文件 | 方法 | 盖住它的地方 |
+| File | Methods | Where it is covered |
 |---|---|---|
-| `ArrayDequeTest` | 60 | `util/arraydeque`（16 例 + 真值表） |
-| `PriorityQueueTest` | 35 | `util/priorityqueue`（17 例，PQ65 真值机） |
-| `TreeMapTest` / `TreeSetTest` | 44 / 41 | `util/treemap`（43 例）/ `util/treeset`（20 例），and15 真值机 |
-| `TreeSubMapTest` / `TreeSubSetTest` | 63 / 64 | TreeMap 的窗口视图：`TreeMapExtendTest` 一族（主清单 §6.107）与 treeset 窗口用例 |
+| `ArrayDequeTest` | 60 | `util/arraydeque` (16 cases + a reference table) |
+| `PriorityQueueTest` | 35 | `util/priorityqueue` (17 cases, the PQ65 reference oracle) |
+| `TreeMapTest` / `TreeSetTest` | 44 / 41 | `util/treemap` (43 cases) / `util/treeset` (20 cases), the and15 reference oracle |
+| `TreeSubMapTest` / `TreeSubSetTest` | 63 / 64 | TreeMap's window views: the `TreeMapExtendTest` family (main list §6.107) and the treeset window cases |
 
-**C. 零方法变体（12 个文件）**：自己没有 `public void test` 方法，构造器里换个参数复用
-主测试类：
+**C. Zero-method variants (12 files)**: they have no `public void test` method of their own, and reuse
+the main test class with a parameter changed in the constructor:
 
-- `ArrayBlockingQueueFairTest` / `ArrayBlockingQueueNonFairTest` —— ABQ 没有 fair 旗标
-  （构造器只有容量），两个变体都不迁；主文件 ABQ49 已盖。
-- `LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest` —— LBD44 已按
-  有界 / 无界各问。
-- `LinkedBlockingQueueBoundedTest` / `LinkedBlockingQueueUnboundedTest` —— 与 ABQ 同一
-  实现，`blockingqueue` 目录已盖。
-- `LinkedTransferQueueBlockingQueueTest` / `LinkedTransferQueueCollectionTest` ——
-  LTQ57/58 已盖（两张表本来就按 BlockingQueue 面与 Collection 面分开问）。
-- `PriorityBlockingQueueGenericTest`（自造 Comparator 造堆）/
-  `PriorityBlockingQueueInitialCapacityTest`（带容量造）—— 第六十四批记过：构造器只有
-  `()` 与 `(ICollection*)`，都不迁。
-- `SynchronousQueueFairTest` / `SynchronousQueueNotFairTest` —— SQ50 的表本来就把
-  fair 与不 fair 各问一遍。
+- `ArrayBlockingQueueFairTest` / `ArrayBlockingQueueNonFairTest` — ABQ has no fair flag
+  (the constructor has only the capacity), and neither variant is migrated; the main file ABQ49 already covers it.
+- `LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest` — LBD44 already asks
+  bounded / unbounded each.
+- `LinkedBlockingQueueBoundedTest` / `LinkedBlockingQueueUnboundedTest` — the same
+  implementation as ABQ, and the `blockingqueue` directory already covers it.
+- `LinkedTransferQueueBlockingQueueTest` / `LinkedTransferQueueCollectionTest` —
+  LTQ57/58 already cover it (the two tables already ask the BlockingQueue face and the Collection face separately).
+- `PriorityBlockingQueueGenericTest` (makes a heap with a self-made Comparator) /
+  `PriorityBlockingQueueInitialCapacityTest` (made with a capacity) — recorded in batch sixty-four: the constructors are only
+  `()` and `(ICollection*)`, and neither is migrated.
+- `SynchronousQueueFairTest` / `SynchronousQueueNotFairTest` — SQ50's table already asks
+  fair and not fair once each.
 
-另有两个不是测试：`JSR166TestCase`（基类）与 `CollectionImplementation`（接口）。
+Two more that are not tests: `JSR166TestCase` (the base class) and `CollectionImplementation` (an interface).
 
-**账目核对**：93 个文件 = §3 表里已登记的 51 + 本节 42。本节没有新增用例，也没有从
-「其余 54 个文件」里挪走任何一个 —— B 组那 6 个在 jsr166 这份账里本来就没被点名，
-它们的用例在 harmony 那份账里（`android_tests_migration.md`）。
+**Account check**: 93 files = 51 already registered in the §3 table + 42 in this section. This section adds no cases, and does not move any one
+out of "the other 54 files" — the 6 of group B were never named in this jsr166 account to begin with,
+and their cases are in the harmony account (`android_tests_migration.md`).
 
 
-## 5. 待处理目录
+## 5. Directories still to be handled
 
-按「还能做」排序：
+Ordered by "what can still be done":
 
-**jsr166 里不依赖新设施的部分已经做完了。** 只剩一条不适用：
+**The part of jsr166 that does not depend on new facilities is already done.** Only one not applicable remains:
 
-1. **`Collection8Test.java`（2）**：`removeIf` 与 `parallelStream` 都不适用（这
-   棵树没有 Stream）。
+1. **`Collection8Test.java` (2)**: neither `removeIf` nor `parallelStream` applies (this
+   tree has no Stream).
 
-其余 54 个文件（1959 个方法）：COMO 没有对应实现，记不适用。里面有几块是**先要
-补设施**才谈得上迁的，成本与前面几批不是一个量级，单列在这里：`ScheduledExecutorService`
-（现在有了 `IDelayed`，延迟任务队列那一半的地基齐了）、`ForkJoinPool`、`CompletableFuture`。
+The other 54 files (1959 methods): COMO has no corresponding implementation, recorded as not applicable. A few blocks inside are ones that **need
+facilities filled in first** before migration can even be talked about, and the cost is not on the same scale as the earlier batches, so they are listed here on their own: `ScheduledExecutorService`
+(now that there is `IDelayed`, the foundation of the delayed-task-queue half is in place), `ForkJoinPool`, `CompletableFuture`.
 
-（逐轮把能对的类从中挪出去之后，「其余」这一行按表里逐行重算：1439 + 1959 = 3398。
-此前写的 74 个文件 / 2782 个方法与 §3 表里的 49 / 1639 说的是同一件事却对不上 ——
-本轮以逐行为准，并把 `ThreadPoolExecutorTest.java`（104，迁 49）与
-`ExecutorsTest.java`（32，迁 4）从「其余」挪进了表里。）
+(After moving, round by round, the classes that can be lined up out of it, the "rest" row was recomputed from the table row by row: 1439 + 1959 = 3398.
+The previously written 74 files / 2782 methods and the 49 / 1639 in the §3 table say the same thing and yet do not add up —
+this round takes the row-by-row figures, and moved `ThreadPoolExecutorTest.java` (104, migrated 49) and
+`ExecutorsTest.java` (32, migrated 4) out of "the rest" and into the table.)
 
-## 6. 本轮发现并修复的缺陷
+## 6. Defects found and fixed this round
 
-全部在 `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`。
-每一个都有改前对照：把该文件的 HEAD 版换回去重编 `libcore`（`make -j16 libcore`
-+ `cp $OUT_PATH/libcore/src/libcore.so $BIN_PATH/libcore.so`），再跑对应用例。
+All of them are in `libcore/src/como/util/concurrent/ConcurrentHashMap.cpp`.
+Every one has a before-the-change comparison: the HEAD version of that file was swapped back and `libcore` rebuilt (`make -j16 libcore`
++ `cp $OUT_PATH/libcore/src/libcore.so $BIN_PATH/libcore.so`), and then the corresponding case was run.
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `Get(key, value)` | 空键不拒绝。这个表从不持有空键，所以「答没有这个键」看起来像真话，把调用方的错藏起来了；`IConcurrentHashMap.cdl` 自己写着该答 `E_NULL_POINTER_EXCEPTION` | `map->Get(nullptr, v)` 答 `NOERROR`（0x0） | 答 `E_NULL_POINTER_EXCEPTION`（0x8001000a），且表未被改动 |
-| 2 | `Remove(key, value, result)` | 只在调用方问答案时才处理 `value == nullptr`；不问时照直往下走 —— `ReplaceNode` 没有可比值，把这一对**无条件删掉**，然后把答案写进调用方没给的那个指针 | 进程死（写 0 地址） | 答 `NOERROR`，这一对还在 |
-| 3 | `Constructor(IMap* m)` | `PutAll(m)` 的回答被丢掉，函数一律答 `NOERROR` | `CConcurrentHashMap::New(nullptr, …)` 答 `NOERROR`（0x0），交回一个空表 | 答 `E_NULL_POINTER_EXCEPTION` |
-| 4 | `KeySetView::ToArray(iid, objs)` | 把调用方要的接口丢掉，转去调不要接口的那个版本 —— 同一个类里 `EntrySetView::ToArray(iid,…)` 是老老实实转发的，只有这里丢 | 键集里 5 个键要 `IID_ICharSequence`，答回 5 个非空的键本身（5 处失败） | 答 5 个空（键不答这个接口），要 `IID_IInteger` 时答回键本身 |
-| 5 | `CollectionView::ContainsAll(c, result)` | 不查 `c` 为空，直接去遍历它；同类的 `RemoveAll` / `RetainAll` 两条邻居都查 | 进程死（在空指针上调 `GetIterator`） | 三个视图（键集/值集/项集）都答 `E_NULL_POINTER_EXCEPTION`，表未被改动 |
+| 1 | `Get(key, value)` | A null key is not refused. This table never holds a null key, so "answers that this key is not there" looks like the truth, and hides the caller's mistake; `IConcurrentHashMap.cdl` itself writes that the answer should be `E_NULL_POINTER_EXCEPTION` | `map->Get(nullptr, v)` answers `NOERROR` (0x0) | answers `E_NULL_POINTER_EXCEPTION` (0x8001000a), and the table was not changed |
+| 2 | `Remove(key, value, result)` | `value == nullptr` is handled only when the caller asks for the answer; when it does not ask, it goes straight on — `ReplaceNode` has no value to compare, **deletes this pair unconditionally**, and then writes the answer into the pointer the caller did not give | the process dies (write to address 0) | answers `NOERROR`, and the pair is still there |
+| 3 | `Constructor(IMap* m)` | the answer of `PutAll(m)` is thrown away, and the function always answers `NOERROR` | `CConcurrentHashMap::New(nullptr, …)` answers `NOERROR` (0x0), and hands back an empty table | answers `E_NULL_POINTER_EXCEPTION` |
+| 4 | `KeySetView::ToArray(iid, objs)` | throws away the interface the caller asked for, and turns to call the version that does not take an interface — in the same class `EntrySetView::ToArray(iid,…)` forwards honestly, and only here is it dropped | 5 keys in the key set asked for `IID_ICharSequence`, and what came back was 5 non-empty keys themselves (5 failures) | answers 5 empties (the keys do not answer this interface), and when `IID_IInteger` is asked it answers the keys themselves |
+| 5 | `CollectionView::ContainsAll(c, result)` | does not check that `c` is null, and goes straight to walking it; the two neighbors of the same kind, `RemoveAll` / `RetainAll`, both check | the process dies (calling `GetIterator` on a null pointer) | all three views (key set / value set / entry set) answer `E_NULL_POINTER_EXCEPTION`, and the table was not changed |
 
-第 4 条横向排查过：全树 `ToArray(iid, …)` 的覆盖里只有这一处丢 `iid`
-（`AbstractSet` / `AbstractList` / `HashSet` / `Collections` 那几处匹配到的
-都是**不带 iid** 的那个重载在转发，是对的）。第 5 条横向排查过：
-`ConcurrentLinkedQueue` 走 `AbstractCollection::ContainsAll`，本来就查。
+Item 4 was checked sideways: among the overrides of `ToArray(iid, …)` in the whole tree, only this one place drops `iid`
+(the matches in `AbstractSet` / `AbstractList` / `HashSet` / `Collections`
+are all the overload **without iid** forwarding, which is right). Item 5 was checked sideways:
+`ConcurrentLinkedQueue` goes through `AbstractCollection::ContainsAll`, which already checks.
 
-### 6.0 一句实话：不是每一批都挖出缺陷
+### 6.0 One honest sentence: not every batch digs out a defect
 
-第十九批与第二十批里，各有一批**什么也没修**：第十九批修的是 `BlockingQueue` 的中断，
-第二十批（`TimeUnitTest`，见 §4.12）查完 637 个换算值与三条中断语义，`CTimeUnit` 与 JDK
-逐值相同。两批各自都另有被数据否定的怀疑（第十九批两条：负超时、倒出的上界；第二十批
-没有）。记在这里是为了让「这一批没有改 `libcore/src`」不要看起来像没做事。
+In batch nineteen and batch twenty, each has a batch that **fixed nothing**: batch nineteen fixed the interrupt of `BlockingQueue`,
+and batch twenty (`TimeUnitTest`, see §4.12), after checking 637 conversion values and three interrupt semantics, has `CTimeUnit` the same as the JDK
+value by value. Each of the two batches also has suspicions the data rejected (batch nineteen, two: a negative timeout, the upper bound of a drain; batch twenty
+has none). It is recorded here so that "this batch did not change `libcore/src`" does not look like nothing was done.
 
-### 6.1 后一轮：`AbstractQueue` 与 `AbstractMap::SimpleEntry`
+### 6.1 A later round: `AbstractQueue` and `AbstractMap::SimpleEntry`
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `AbstractQueue::Add`（`AbstractQueue.cpp`） | 丢掉 `Offer` 的回答，转去读一个它从未写过的标志 | `Add(nullptr)` 答 `E_ILLEGAL_STATE_EXCEPTION` 并打一条 "Queue full"；`AddAll` 里带空元素的那批因此也不报错 | 答 `E_NULL_POINTER_EXCEPTION`，与 `Offer` 自己答的一致；`AddAll` 随之答同一个错 |
-| 2 | `AbstractMap::SimpleEntry::SetValue`（`AbstractMap.cpp`） | `VALIDATE_NOT_NULL(value)` 拒收空值 | `SetValue(nullptr)` 答 `E_POINTER_NULL_EXCEPTION`（0x8000000e） | 照 java 收下：值变成空，并答回原来那个值 |
+| 1 | `AbstractQueue::Add` (`AbstractQueue.cpp`) | throws away `Offer`'s answer, and goes off to read a flag it never wrote | `Add(nullptr)` answers `E_ILLEGAL_STATE_EXCEPTION` and logs one "Queue full"; the batch with a null element inside `AddAll` therefore does not report an error either | answers `E_NULL_POINTER_EXCEPTION`, the same as what `Offer` itself answers; `AddAll` then answers the same error |
+| 2 | `AbstractMap::SimpleEntry::SetValue` (`AbstractMap.cpp`) | `VALIDATE_NOT_NULL(value)` refuses a null value | `SetValue(nullptr)` answers `E_POINTER_NULL_EXCEPTION` (0x8000000e) | accepted the way Java does: the value becomes null, and the original value is answered back |
 
-两条都是「被调用者已经答了错，这层把它换成自己编的一个回答」这同一类毛病，改法也都是
-同一句：让被调用者的回答站着（`FAIL_RETURN`）。第 1 条有改前对照（2 例红），第 2 条有
-（1 例红）；`Remove` / `Element` / `Clear` 那三条同形状的一并改了，但树里没有能让
-`Poll` / `Peek` 失败的队列，拿不到对照，如实记着。
+Both are the same kind of fault, "the callee has already answered an error, and this layer replaces it with an answer it made up", and the fix is also
+the same sentence: let the callee's answer stand (`FAIL_RETURN`). Item 1 has a before-the-change comparison (2 cases red), and item 2 has one
+(1 case red); the three of the same shape, `Remove` / `Element` / `Clear`, were changed along with them, but the tree has no queue that can make
+`Poll` / `Peek` fail, so there is no comparison, and it is recorded as it is.
 
-### 6.2 又一轮：`BlockingQueue` 的中断
+### 6.2 Another round: the interrupt of `BlockingQueue`
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `BlockingQueue::PutIn` / `BlockingQueue::TakeOut`（`BlockingQueue.cpp`） | 中断只在等待的循环里才被问，于是队里有东西、或还有地方可放时，会等的四个调用照拿照放 | `Take` 在「线程已中断 + 队里有一个元素」下答 `NOERROR`（0x0）并把元素拿走；`Put` 在有空位时把东西放进去；带时间的 `Poll`/`Offer` 同样 | 四个调用都先问中断，答 `E_INTERRUPTED_EXCEPTION`，什么都没拿走也没放进去；不带时间的 `Offer`/`Poll` 照旧不被中断结束 |
+| 1 | `BlockingQueue::PutIn` / `BlockingQueue::TakeOut` (`BlockingQueue.cpp`) | the interrupt is asked only inside the waiting loop, so when the queue has something, or still has room to put, the four calls that can wait take and put as usual | `Take`, under "thread already interrupted + one element in the queue", answers `NOERROR` (0x0) and takes the element away; `Put`, when there is an empty slot, puts the thing in; timed `Poll`/`Offer` do the same | all four calls ask about the interrupt first, answer `E_INTERRUPTED_EXCEPTION`, and nothing was taken away and nothing was put in; untimed `Offer`/`Poll` are still not ended by an interrupt |
 
-变异对照（改回错的行为重编 `libcore`，同一台机器）：摘掉「先问中断」→
-`WhatAnInterruptEnds` 红；把不带时间的 `Offer` 也做成会被中断结束 → 同一例红（守的
-正是「这两种调用不该被结束」）；把给了时间的等待改成不等 → `WhatAWaitThatIsGivenATimeDoes`
-红。上文记的那两条「看不出来」的变异也各跑过一次，如实记着。
+Mutation comparison (the wrong behavior put back and `libcore` rebuilt, the same machine): removing "ask about the interrupt first" →
+`WhatAnInterruptEnds` red; making untimed `Offer` also able to be ended by an interrupt → the same case red (what it holds
+is exactly "these two calls should not be ended"); changing a wait that was given a time into not waiting → `WhatAWaitThatIsGivenATimeDoes`
+red. The two mutations recorded above as "cannot be seen" were each run once too, and recorded as they are.
 
-### 6.3 同一批顺手：`CyclicBarrier` 超时之后谁答什么
+### 6.3 Along with the same batch: who answers what after a `CyclicBarrier` timeout
 
-全套回归里 `testCyclicBarrier` 红了一次（`ATimeThatRunsOutBreaksTheRoundForEverybody`，
-手跑 6/6 全过 —— 典型的负载下偶发），顺着查下去发现它不是偶发，是**两个回答都压在了
-同一条断言上**。
+In the full-suite regression `testCyclicBarrier` went red once (`ATimeThatRunsOutBreaksTheRoundForEverybody`,
+and a hand run was 6/6 all passing — the typical occasional one under load). Following it down, it turned out not to be occasional: **both answers were pressed onto
+the same assertion**.
 
-JDK 的真值（`/home/xilong/hd8t/tmp/jprobe/St13.java`，三个参与方、第三方永远不来）：
-**恰好一个**等待者拿 `TimeoutException`，其余拿 `BrokenBarrierException` —— 300 轮、
-1 ms 与 200 ms 各一遍，轮轮如此。原因在 java 的 `dowait`：它先问这一代有没有断
-（`if (g.broken) throw new BrokenBarrierException()`），再问时间到没到
-（`if (timed && nanos <= 0) { breakBarrier(); throw TimeoutException(); }`）。于是第一个
-醒来的发现没断、自己断掉它、答 Timeout；其余醒来时那一代已经断了，答 Broken。
+The JDK reference values (`/home/xilong/hd8t/tmp/jprobe/St13.java`, three parties, and the third never comes):
+**exactly one** waiter gets `TimeoutException`, and the rest get `BrokenBarrierException` — 300 rounds,
+once each at 1 ms and 200 ms, and every round is like that. The reason is in Java's `dowait`: it first asks whether this generation is broken
+(`if (g.broken) throw new BrokenBarrierException()`), and then asks whether the time is up
+(`if (timed && nanos <= 0) { breakBarrier(); throw TimeoutException(); }`). So the first one
+to wake finds it is not broken, breaks it itself, and answers Timeout; the rest, when they wake, find that generation already broken, and answer Broken.
 
-COMO 原来在「自己的 `wait_until` 到点」那支上直接 `BreakThisRound()` 并答
-`E_TIMEOUT_EXCEPTION`，**不问这一轮是不是已经被别人断了** —— 两条等待者于是**都**答
-`E_TIMEOUT_EXCEPTION`（改前实测 `howManyRanOut = 2`）。这不只是与 java 不同，它根本
-无法有意地答出来：谁先醒不是任何人能说的事，所以原用例（断言两条都是 TIMEOUT）在正常
-负载下绿、在负载下偶尔红。
+COMO used to, on the branch "its own `wait_until` reached the time", directly `BreakThisRound()` and answer
+`E_TIMEOUT_EXCEPTION`, **without asking whether this round had already been broken by someone else** — so the two waiters **both** answered
+`E_TIMEOUT_EXCEPTION` (measured before the change, `howManyRanOut = 2`). This is not only different from Java; it cannot
+be answered on purpose at all: who wakes first is not something anyone can say, so the original case (asserting that both are TIMEOUT) is green under a normal
+load and occasionally red under load.
 
-改法一句：到点之后先看这一轮断没断，断了就答 `E_BROKEN_BARRIER_EXCEPTION`，没断才断掉
-它并答 `E_TIMEOUT_EXCEPTION`。用例随之改成 java 那个形状：恰好一条 TIMEOUT、其余
-BROKEN。改后连跑 10 次 6/6，改前必红。两个方向的变异都跑过：去掉新加的那句 →
-`howManyRanOut = 2` 红；反过来一律答 BROKEN → 红（那一轮根本没被断，`IsBroken` 答假）。
+The fix is one sentence: after the time is up, first look at whether this round is broken, and if it is broken answer `E_BROKEN_BARRIER_EXCEPTION`, and only if it is not broken break
+it and answer `E_TIMEOUT_EXCEPTION`. The case was changed along with it to that Java shape: exactly one TIMEOUT, and the rest
+BROKEN. After the change, 10 runs in a row were 6/6, and before the change it is necessarily red. Mutations in both directions were run: removing the newly added sentence →
+`howManyRanOut = 2` red; the other way, always answering BROKEN → red (that round was never broken, and `IsBroken` answers false).
 
-### 6.4 又一轮：`CSemaphore` 从一个欠着的信号量里往外拿
+### 6.4 Another round: `CSemaphore` taking out of a semaphore that is in debt
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `Semaphore::ReducePermits`（`Semaphore.cpp`） | 只查了「拿走的不是负数」，没查下界 —— `mPermits -= reduction` 会越过 `Integer` 的下界，绕到正数那一头去 | `NewSemaphore(-2)->ReducePermits(MAX_VALUE)` 答 `NOERROR`（0x0），`AvailablePermits` 从此是 **2147483647**：一个欠着 2 个的，变成了持有 21 亿个 | 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`，许可数不变（还是 -2） |
+| 1 | `Semaphore::ReducePermits` (`Semaphore.cpp`) | it only checked "what is taken away is not negative", and did not check the lower bound — `mPermits -= reduction` goes past the lower bound of `Integer` and wraps around to the positive end | `NewSemaphore(-2)->ReducePermits(MAX_VALUE)` answers `NOERROR` (0x0), and `AvailablePermits` is **2147483647** from then on: one that owed 2 became one holding 2.1 billion | answers `E_ILLEGAL_ARGUMENT_EXCEPTION`, and the permit count does not change (still -2) |
 
-JDK 的真值（`sem38.txt`）：`n:-2;rd:2147483647;av` → `-,-,!Error,-2,` —— java 在这里
-抛 `Error("Permit count underflow")`，一个数都不动。本库没有 Error 这一类回答，所以
-答的是它对任何不肯收的数答的同一个拒绝（`E_ILLEGAL_ARGUMENT_EXCEPTION`），要紧的是
-**一个数都不动**。`Release` 那一头的上界本来就有检查（java 也是抛 Error），本轮把它
-一起纳入同一条用例，两头各守一遍。
+The JDK reference value (`sem38.txt`): `n:-2;rd:2147483647;av` → `-,-,!Error,-2,` — Java here
+throws `Error("Permit count underflow")`, and not one number moves. This library has no Error kind of answer, so
+what it answers is the same refusal it answers for any number it will not accept (`E_ILLEGAL_ARGUMENT_EXCEPTION`), and what matters is
+**not one number moves**. The upper bound at the `Release` end already had a check (Java throws Error there too), and this round took it
+into the same case, holding each of the two ends once.
 
-改前对照（`git checkout -- Semaphore.cpp` 重编 `libcore` 后单跑
-`SemaphoreTest.WhatIsRefusedWhenTheCountWouldNotFitEitherWay`）：两处红 ——
-一处是该拒绝的没拒绝（`NOERROR` 而不是 `E_ILLEGAL_ARGUMENT_EXCEPTION`），
-一处是 `AvailablePermits` 答 `2147483647` 而应为 `-2`；改后 2/2。
-用例还守住「欠一个的时候拿走最多能拿的那个仍然答得成」（`-1` → `MIN_VALUE`），
-那是下界检查不能写宽了的那一侧。
+Before-the-change comparison (after `git checkout -- Semaphore.cpp` and rebuilding `libcore`, running alone
+`SemaphoreTest.WhatIsRefusedWhenTheCountWouldNotFitEitherWay`): two places red —
+one is that what should be refused was not refused (`NOERROR` rather than `E_ILLEGAL_ARGUMENT_EXCEPTION`),
+and one is that `AvailablePermits` answers `2147483647` when it should be `-2`; after the change, 2/2.
+The case also holds "when it owes one, taking away the most that can be taken still answers successfully" (`-1` → `MIN_VALUE`),
+which is the side on which the lower-bound check must not be written too wide.
 
-### 6.5 又一轮：`CCyclicBarrier` 的三处
+### 6.5 Another round: three places in `CCyclicBarrier`
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `CyclicBarrier::WaitFor`（`CyclicBarrier.cpp`） | 「给了多少时间」与「等多久」是同一个数在说话，`0 == nanos` 才算「问一次」，于是**比没有还少的时间（负数）落进「一直等」那一支** —— 而 `ICyclicBarrier` 自己写着「不是正数的时间不是错也不等：当场问一次」 | `Await(-5, 毫秒)` 在两方的栅栏上**永远等下去**（进程被 150 s 的 timeout 杀掉，rc=124） | 答 `E_TIMEOUT_EXCEPTION` 并把这一轮断掉，与 java 一致（`n:2;w:-5;b;c` → `-,!TimeoutException,true,0,`） |
-| 2 | `CyclicBarrier::BreakThisRound` | 断掉一轮时没有把「还有几个要来」送回开头；java 的 `breakBarrier` 是 `count = parties` | 一轮没被等出来之后 `GetNumberWaiting` 答 **1**（`n:2;w:0;c` → `-,!TimeoutException,1,`） | 答 **0**，与 java 相同 |
-| 3 | `CyclicBarrier::WaitFor` | 先问中断、再问这一轮断没断；java 的 `dowait` 先问断没断（`if (g.broken) throw BrokenBarrierException`）再看中断 | 带着中断去问一个已经断掉的轮 → 答 `E_INTERRUPTED_EXCEPTION` 并把中断吃掉（`n:2;w:0;i;ai;ic` → 应为 `-,!TimeoutException,-,!BrokenBarrierException,true,`） | 答 `E_BROKEN_BARRIER_EXCEPTION`，**中断留在那儿**（java 也留着：`ic` 答 `true`） |
-| 4 | `CyclicBarrier::WaitFor` | 中断到来时**没有把这一轮断掉** —— java 的 `dowait` 是 `breakBarrier(); throw new InterruptedException()`，所以它断的是整一轮，等在它上面的线程都被告知「这轮没成」 | `n:2;i;ai;c;b` 答 `-,!InterruptedException,0,false,`（java 是 `…,true,`）—— 被打断的那条走了，别人还蒙在鼓里等下去 | 中断到来即 `BreakThisRound()`；把这一句摘掉是变异第 11 组，3 行转红 |
+| 1 | `CyclicBarrier::WaitFor` (`CyclicBarrier.cpp`) | "how much time was given" and "how long to wait" are the same number speaking, and only `0 == nanos` counts as "ask once", so **a time that is less than none (a negative) falls into the "wait forever" branch** — while `ICyclicBarrier` itself writes "a time that is not positive is not an error and does not wait: ask once on the spot" | `Await(-5, milliseconds)` on a two-party barrier **waits forever** (the process is killed by the 150 s timeout, rc=124) | answers `E_TIMEOUT_EXCEPTION` and breaks this round, the same as Java (`n:2;w:-5;b;c` → `-,!TimeoutException,true,0,`) |
+| 2 | `CyclicBarrier::BreakThisRound` | when a round is broken, "how many are still to come" is not sent back to the start; Java's `breakBarrier` is `count = parties` | after a round was not waited out, `GetNumberWaiting` answers **1** (`n:2;w:0;c` → `-,!TimeoutException,1,`) | answers **0**, the same as Java |
+| 3 | `CyclicBarrier::WaitFor` | asks about the interrupt first, and then whether this round is broken; Java's `dowait` asks whether it is broken first (`if (g.broken) throw BrokenBarrierException`) and then looks at the interrupt | asking an already broken round while carrying an interrupt → answers `E_INTERRUPTED_EXCEPTION` and eats the interrupt (`n:2;w:0;i;ai;ic` → should be `-,!TimeoutException,-,!BrokenBarrierException,true,`) | answers `E_BROKEN_BARRIER_EXCEPTION`, and **the interrupt stays there** (Java leaves it too: `ic` answers `true`) |
+| 4 | `CyclicBarrier::WaitFor` | when an interrupt arrives, **this round is not broken** — Java's `dowait` is `breakBarrier(); throw new InterruptedException()`, so what it breaks is the whole round, and every thread waiting on it is told "this round did not come off" | `n:2;i;ai;c;b` answers `-,!InterruptedException,0,false,` (Java is `…,true,`) — the one that was interrupted left, and the others are still kept in the dark and wait on | an interrupt arriving is `BreakThisRound()` at once; taking this sentence out is mutation group 11, and 3 lines turned red |
 
-改前对照（`git checkout -- CyclicBarrier.cpp CyclicBarrier.h` 重编 `libcore`）：
-表里 2 处红（「几个在等」1 应为 0），负时间那一例进程停在等待里出不来；改后 9/9。
-第 1 条改的时候**自己踩了一次**：「不是正数」写成 `nanos <= 0` 会把「根本没给时间」
-（常规 `Await` 传 -1 表示一直等）也当成「问一次」，四个既有用例当场红 —— 已把
-「给了时间」与「等多久」分成两个参数（`WaitFor(interruptible, timed, nanos, index)`）。
+Before-the-change comparison (`git checkout -- CyclicBarrier.cpp CyclicBarrier.h` and rebuilding `libcore`):
+2 places red in the table ("how many are waiting", 1 should be 0), and the negative-time case stays in the wait and cannot come out; after the change, 9/9.
+While changing item 1, **it was stepped on once**: writing "not positive" as `nanos <= 0` also treats "no time was given at all"
+(an ordinary `Await` passes -1 to mean wait forever) as "ask once", and four existing cases went red on the spot — "a time was given"
+and "how long to wait" have been split into two parameters (`WaitFor(interruptible, timed, nanos, index)`).
 
-### 6.6 又一轮：同一族缺陷的另外两处（`CCountDownLatch` 与 `CExchanger`）
+### 6.6 Another round: two more places of the same family of defect (`CCountDownLatch` and `CExchanger`)
 
-修完 `CCyclicBarrier` 那一处（§6.5 第 1 条）之后，把并发这一包里所有「给时间」
-的方法都看了一遍：**`BlockingQueue.cpp`（两处）、`DelayQueue.cpp`、`LinkedBlockingDeque.cpp`
-（四处）都是 `nanos > 0 ? nanos : 0` 先把不是正数的时间夹成 0，所以它们本来就是
-「当场问一次」，没有这个毛病**；没夹的只有三个：
+After fixing that place in `CCyclicBarrier` (§6.5 item 1), every method in this concurrency package that "gives a time"
+was looked at: **`BlockingQueue.cpp` (two places), `DelayQueue.cpp`, and `LinkedBlockingDeque.cpp`
+(four places) are all `nanos > 0 ? nanos : 0`, clamping a time that is not positive to 0 first, so they were already
+"ask once on the spot", and do not have this fault**; only three were not clamped:
 
-| # | 位置 | 改前 | 改后 |
+| # | Where | Before | After |
 |---|---|---|---|
-| 1 | `CountDownLatch::WaitFor`（`CountDownLatch.cpp`） | `Await(-5, 毫秒, opened)` **永远等下去**（进程被 120 s 的 timeout 杀掉，rc=124）；接口自己写着「不是正数的时间不是错也不等」 | 答 `NOERROR` 且 `opened` 为 false，与 java 一致（`n:1;w:-5` → `-,false`） |
-| 2 | `Exchanger::Meet`（`Exchanger.cpp`） | `Exchange(x, -5, 毫秒, other)` **永远等下去**（同一形态，rc=124）；CDL 同样写着「当场问一次」 | 答 `E_TIMEOUT_EXCEPTION`，与 java 一致（`X40.java`：`w:-5` → `!TimeoutException`） |
-| 3 | `CyclicBarrier::WaitFor`（`CyclicBarrier.cpp`） | 同 §6.5 第 1 条 | 答 `E_TIMEOUT_EXCEPTION` 并把这一轮断掉 |
+| 1 | `CountDownLatch::WaitFor` (`CountDownLatch.cpp`) | `Await(-5, milliseconds, opened)` **waits forever** (the process is killed by the 120 s timeout, rc=124); the interface itself writes "a time that is not positive is not an error and does not wait" | answers `NOERROR` and `opened` is false, the same as Java (`n:1;w:-5` → `-,false`) |
+| 2 | `Exchanger::Meet` (`Exchanger.cpp`) | `Exchange(x, -5, milliseconds, other)` **waits forever** (the same shape, rc=124); the CDL likewise writes "ask once on the spot" | answers `E_TIMEOUT_EXCEPTION`, the same as Java (`X40.java`: `w:-5` → `!TimeoutException`) |
+| 3 | `CyclicBarrier::WaitFor` (`CyclicBarrier.cpp`) | same as §6.5 item 1 | answers `E_TIMEOUT_EXCEPTION` and breaks this round |
 
-改前对照（`git checkout --` 那两个/三个文件重编 `libcore`）：两个二进制各自停在
-等待里出不来（rc=124）；改后 `testCountDownLatch` 11/11、`testExchanger` 7/7。
-变异 6 组全部转红（`/home/xilong/hd8t/tmp/mut40.py`）：比没有还少的时间被等了下去、
-数下去没把它数近、已经开了还继续数、握着比没有还少的也能造出来、开了不通知等着
-的人、问开没开一律答开了。
+Before-the-change comparison (`git checkout --` those two/three files and rebuilding `libcore`): each of the two binaries stays in
+the wait and cannot come out (rc=124); after the change, `testCountDownLatch` 11/11, `testExchanger` 7/7.
+All 6 mutation groups turned red (`/home/xilong/hd8t/tmp/mut40.py`): a time that is less than none was waited on,
+counting down did not count it closer, it keeps counting after it has already opened, it can be constructed even while holding less than none, opening does not notify the people
+waiting, and asking whether it is open always answers that it is open.
 
-### 6.7 又一轮：`CReentrantLock` 的中断与四个诊断问法
+### 6.7 Another round: the interrupt of `CReentrantLock`, and four diagnostic questions
 
-真值表一落地就红了两处，都是**「先问哪一件事」**这一种：
+The moment the reference table landed, two places were red, both of the kind **"which thing is asked first"**:
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `ReentrantLock::Take`（`ReentrantLock.cpp`，`LockInterruptibly` 与带时间的 `TryLock` 都走它） | **先问锁、后问中断**：`n;i;li` 拿到锁（java 答 `!InterruptedException`，锁根本不拿）；`n;l;i;w:50` 同样拿到（重入那一条路也在内） | 把 `if (interruptible && Thread::Interrupted())` 挪到「握着的人可以再拿一次」那一条之前，java 也是这个次序：先问中断，再问能不能拿，锁空着、别人握着、自己握着三种情形一律先答中断 | `n;i;li` → `!InterruptedException` 且 `IsLocked` 为假；`n;l;i;w:50` → 同，握着的次数照旧 |
-| 2 | `Condition::Await` / `AwaitNanos` / `Await(time)` | **先问「你握着这把锁吗」，后问中断**：`n;c;i;a` 答 `IllegalMonitorStateException`（java 答 `!InterruptedException`）；连「时间不是正数」也排在中断之后（`n;c;i;at:50` 同理） | 三处入口各加一句：先问中断，再问锁，最后才答「比没有还少的时间不等」 | `n;c;i;a`、`n;c;i;at:50`、`n;c;i;an:0` 三条都答 `!InterruptedException`，与真值逐字相同 |
+| 1 | `ReentrantLock::Take` (`ReentrantLock.cpp`; both `LockInterruptibly` and timed `TryLock` go through it) | **asks about the lock first, and the interrupt afterwards**: `n;i;li` gets the lock (Java answers `!InterruptedException`, and the lock is not taken at all); `n;l;i;w:50` gets it the same way (the reentrant path included) | move `if (interruptible && Thread::Interrupted())` to before the path "the one holding it may take it once more"; Java is this order too: ask about the interrupt first, then whether it can be taken, and the three situations — the lock empty, someone else holding it, oneself holding it — all answer the interrupt first | `n;i;li` → `!InterruptedException` and `IsLocked` is false; `n;l;i;w:50` → the same, and the hold count is as it was |
+| 2 | `Condition::Await` / `AwaitNanos` / `Await(time)` | **asks "are you holding this lock" first, and the interrupt afterwards**: `n;c;i;a` answers `IllegalMonitorStateException` (Java answers `!InterruptedException`); even "the time is not positive" is placed after the interrupt (`n;c;i;at:50` the same) | one sentence added at each of the three entries: ask about the interrupt first, then the lock, and only then answer "a time that is less than none does not wait" | `n;c;i;a`, `n;c;i;at:50`, and `n;c;i;an:0` all three answer `!InterruptedException`, the same character by character as the reference values |
 
-改前对照（`git checkout --` 那一个文件重编 `libcore`）：真值表 61 行里 6 行红，
-正是上面那六行；改后 61/61。
+Before-the-change comparison (`git checkout --` that one file and rebuilding `libcore`): 6 lines red among the 61 lines of the reference table,
+exactly the six lines above; after the change, 61/61.
 
-**顺手补齐的四个问法**（java 有、`ILock` 上本来没有，本轮写进
-`libcore/cdl/como/util/concurrent/locks/ILock.cdl`）：`IsLocked`、`HasWaiters`、
-`GetWaitQueueLength`、`HasQueuedThread`。加了接口就得把另外四个 `ILock` 的实现者
-一起补上 —— `ReentrantReadWriteLock` 的读锁/写锁视图与 `StampedLock` 的两个视图：
+**Four questions filled in along the way** (Java has them, and `ILock` did not; this round they were written into
+`libcore/cdl/como/util/concurrent/locks/ILock.cdl`): `IsLocked`, `HasWaiters`,
+`GetWaitQueueLength`, `HasQueuedThread`. Adding an interface means the other four implementers of `ILock`
+have to be filled in together — the read-lock/write-lock views of `ReentrantReadWriteLock` and the two views of `StampedLock`:
 
-- 读锁视图：`IsLocked` 答「有人握着读锁」；它造不出条件（`NewCondition` 本来就
-  拒绝），所以**任何**条件都不是它的，`HasWaiters`/`GetWaitQueueLength` 一律答
-  `IllegalArgumentException`。
-- 写锁视图：`HasWaiters`/`GetWaitQueueLength` 认自己造的条件，别的锁的答
-  `IllegalArgumentException`，没握着锁答 `IllegalMonitorStateException`。
-- `StampedLock` 的两个视图：它同样造不出条件，两问一律 `IllegalArgumentException`；
-  `IsLocked` 分别答 `IsReadLocked` / `IsWriteLocked`。
-- `HasQueuedThread` 要认得「哪条线程在等」，所以三处等待队列都开始记线程号
-  （`ReentrantLock` 的 `mQueuedIds`、`ReentrantReadWriteLock` 的 `ReadWriteWaiter`
-  添了 `mThreadId`、`StampedLock` 添了 `mWaitingIds`）；取线程号这件事放在
-  `Helpers::IdOfTheThreadThatAsks`，问一次就记住，三个锁共用。
+- The read-lock view: `IsLocked` answers "someone is holding the read lock"; it cannot make a condition (`NewCondition` already
+  refuses), so **any** condition is not its, and `HasWaiters`/`GetWaitQueueLength` always answer
+  `IllegalArgumentException`.
+- The write-lock view: `HasWaiters`/`GetWaitQueueLength` recognize the condition it made itself, a condition of another lock answers
+  `IllegalArgumentException`, and not holding the lock answers `IllegalMonitorStateException`.
+- The two views of `StampedLock`: it likewise cannot make a condition, and both questions are always `IllegalArgumentException`;
+  `IsLocked` answers `IsReadLocked` / `IsWriteLocked` respectively.
+- `HasQueuedThread` has to recognize "which thread is waiting", so all three wait queues started recording thread ids
+  (`ReentrantLock`'s `mQueuedIds`, `ReentrantReadWriteLock`'s `ReadWriteWaiter`
+  gained `mThreadId`, and `StampedLock` gained `mWaitingIds`); taking the thread id is placed in
+  `Helpers::IdOfTheThreadThatAsks`, remembered on one ask, and shared by the three locks.
 
-**变异 11 组，10 组转红**（`/home/xilong/hd8t/tmp/mut41.py` 与 `mut41b.py`）：
-三个入口的中断检查各摘一处、拿锁前那一处、等待中被中断那一处、`IsLocked` 一律答
-没锁、`HasWaiters` 不看条件在不在、`HasWaiters` 不看谁握着锁、`HasQueuedThread`
-一律答没人等、`awaitUninterruptibly` 改成会被中断打断、等待队列不再记线程号。
+**11 mutation groups, 10 groups turned red** (`/home/xilong/hd8t/tmp/mut41.py` and `mut41b.py`):
+the interrupt check of each of the three entries removed at one place, the one before taking the lock, the one interrupted while waiting, `IsLocked` always answering
+no lock, `HasWaiters` not looking at whether the condition is there, `HasWaiters` not looking at who holds the lock, `HasQueuedThread`
+always answering nobody waiting, `awaitUninterruptibly` changed so that it can be broken by an interrupt, the wait queue no longer recording the thread id.
 
-**一组不转红，是等价变异不是用例没写够**：`Condition::WaitFor` 开头那句
-「中断先于等待」摘掉之后，17 例全绿 —— 因为三个入口（`Await` / `AwaitNanos` /
-`Await(time)`）在调它之前已经问过一次中断了，那一句只挡得住「进入等待的那一刻
-正好有人中断」而入口已经挡在前面；等待途中来的中断由 `WaitFor` 循环里那一句管。
-留着它不算错，但它没有可观察的差别，不宣称有用例守着它。
+**One group does not turn red, and it is an equivalent mutation, not a case that was not written far enough**: after removing the sentence at the start of `Condition::WaitFor`,
+"the interrupt comes before the wait", all 17 cases are green — because the three entries (`Await` / `AwaitNanos` /
+`Await(time)`) have already asked about the interrupt once before calling it, and that sentence can only block "at the moment of entering the wait
+someone interrupts" while the entry is already blocking in front; an interrupt that comes during the wait is handled by the sentence in the `WaitFor` loop.
+Leaving it is not wrong, but it has no observable difference, and it is not claimed that a case holds it.
 
-### 6.8 又一轮：`CReentrantReadWriteLock` 的三处，两处与 ReentrantLock 同族
+### 6.8 Another round: three places in `CReentrantReadWriteLock`, two of the same family as ReentrantLock
 
-真值表一落地红了两处，加上改掉的一条既有断言，都是**「先问哪一件事」**这一种：
+The moment the reference table landed, two places were red, plus one existing assertion that was changed, all of the kind **"which thing is asked first"**:
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `LockForWriting::NewCondition`（`ReentrantReadWriteLock.cpp`） | **造条件要先握着写锁**：`p:n;w:c;w:hc` 答 `!IllegalMonitorStateException` | java 的 `WriteLock.newCondition` 什么都不问 —— 条件是**为**这把锁造的，不是从它那里取出来的；真问谁握着锁的是等与唤醒 | `p:n;w:c;w:hc` → `-,-,0`，与真值逐字相同 |
-| 2 | `WriteCondition::Await` / `Await(time)` | **先问「你握着写锁吗」，后问中断**：`p:n;i;w:c;w:a`、`p:n;i;w:c;w:at:50`、`p:n;i;w:l;w:c;w:at:0` 三条答 `IllegalMonitorStateException`（java 答 `!InterruptedException`） | 两处入口各加一句：先问中断，再问锁，最后才答「比没有还多的时间才等」（与 §6.7 那两处 ReentrantLock 上的同一个次序） | 三条都答 `!InterruptedException`，与真值逐字相同 |
+| 1 | `LockForWriting::NewCondition` (`ReentrantReadWriteLock.cpp`) | **making a condition requires the write lock to be held first**: `p:n;w:c;w:hc` answers `!IllegalMonitorStateException` | Java's `WriteLock.newCondition` asks nothing — a condition is made **for** this lock, not taken out of it; what really asks who holds the lock is waiting and waking | `p:n;w:c;w:hc` → `-,-,0`, the same character by character as the reference values |
+| 2 | `WriteCondition::Await` / `Await(time)` | **asks "are you holding the write lock" first, and the interrupt afterwards**: `p:n;i;w:c;w:a`, `p:n;i;w:c;w:at:50`, and `p:n;i;w:l;w:c;w:at:0` all three answer `IllegalMonitorStateException` (Java answers `!InterruptedException`) | one sentence added at each of the two entries: ask about the interrupt first, then the lock, and only then answer "only a time that is more than none waits" (the same order as those two places on ReentrantLock in §6.7) | all three answer `!InterruptedException`, the same character by character as the reference values |
 
-**改了一条既有断言（已披露）**：既有用例
-`WhatIsWaitedForOnAConditionOfTheWriteLock` 里写着「没有握着写锁的线程造不出条件」，
-锁的正是 `E_ILLEGAL_MONITOR_STATE_EXCEPTION`，那句话照的是这一边当时的行为，不是 java
-的。改成断言「条件在不握着锁的时候也造得出来（java 也是这样）」。
+**One existing assertion was changed (already disclosed)**: the existing case
+`WhatIsWaitedForOnAConditionOfTheWriteLock` writes "a thread that is not holding the write lock cannot make a condition",
+locking exactly `E_ILLEGAL_MONITOR_STATE_EXCEPTION`, and that sentence follows this side's behavior at the time, not Java's.
+It was changed to assert "a condition can be made even when the lock is not held (Java is the same)".
 
-**第四十一批给 `ILock` 加的四个问法在这一对上拿到了真值**（`IsLocked` / `HasWaiters` /
-`GetWaitQueueLength` / `HasQueuedThread`）：写锁那把的四个答案逐行与真值相同；读锁那把
-的四个由 `WhatTheLockThatIsReadWithSaysOfItself` 对着一对守着 —— 它造不出条件，所以
-**任何**条件（连同一对的写锁造的那个也算）都不是它的，两问一律
-`IllegalArgumentException`。
+**The four questions batch forty-one added to `ILock` got reference values on this pair** (`IsLocked` / `HasWaiters` /
+`GetWaitQueueLength` / `HasQueuedThread`): the four answers of the write lock are the same as the reference values line by line; the four of the read lock
+are held by `WhatTheLockThatIsReadWithSaysOfItself` against the pair — it cannot make a condition, so
+**any** condition (even the one the write lock of the same pair made) is not its, and both questions are always
+`IllegalArgumentException`.
 
-**变异 13 组全部转红**（`/home/xilong/hd8t/tmp/mut42.py`）：写锁造条件重新问谁握着锁、
-两处入口的中断检查各摘一处、读锁 `IsLocked` 一律答没锁、读锁 `HasWaiters` 不看条件在
-不在、读锁 `HasWaiters` 改成答没人等、`ConditionOfThisPair` 不看条件在不在、`HasWaiters`
-不看谁握着锁、写锁 `IsLocked` 一律答锁着、`HasQueuedThread` 一律答没人等、等待队列不再
-记线程号、拿锁前那一处中断检查移到拿票之后、公平那一对不再管谁等得最久。
+**All 13 mutation groups turned red** (`/home/xilong/hd8t/tmp/mut42.py`): the write lock making a condition asks again who holds the lock,
+the interrupt check of each of the two entries removed at one place, the read lock's `IsLocked` always answering no lock, the read lock's `HasWaiters` not looking at whether the condition is
+there, the read lock's `HasWaiters` changed to answer nobody waiting, `ConditionOfThisPair` not looking at whether the condition is there, `HasWaiters`
+not looking at who holds the lock, the write lock's `IsLocked` always answering locked, `HasQueuedThread` always answering nobody waiting, the wait queue no longer
+recording the thread id, the interrupt check before taking the lock moved to after taking a ticket, the fair pair no longer caring who has waited the longest.
 
-**一组要先给用例打底**：第一组（写锁造条件重新要求握锁）改下去之后，表驱动用例里
-「造条件被拒、接着去等它」那一行拿到的是空指针 —— 进程段错误而不是断言红。已给解释器
-加一句：条件不在那里时等它就是 `NullPointerException`（java 那边 `null.await()` 也是
-这个回答），于是这一组也老老实实转红。
+**One group needs the case laid down first**: after the first group (the write lock making a condition requiring the lock to be held again) was changed in, the line in the table-driven case
+"making the condition is refused, and then going on to wait for it" got a null pointer — a process segmentation fault rather than a red assertion. The interpreter was given
+one sentence: waiting for a condition when it is not there is `NullPointerException` (`null.await()` on the Java side is also
+this answer), and then this group turned red honestly too.
 
-### 6.9 又一轮：`CStampedLock` 的一处，前三批同一族的第三处
+### 6.9 Another round: one place in `CStampedLock`, the third of the same family as the previous three batches
 
-真值表一落地红了 9 行，全是**同一件事**：
+The moment the reference table landed, 9 lines were red, all **the same thing**:
 
-| # | 位置 | 毛病 | 改前 | 改后 |
+| # | Where | The fault | Before | After |
 |---|---|---|---|---|
-| 1 | `StampedLock::WaitUntilItMayBeTaken`（`StampedLock.cpp`） | **先试着拿，拿不到才问中断**：`n;i;wli:1`、`n;i;rli:1`、`n;i;twt:1:0`、`n;i;trt:1:0`、以及两个视图上的 `li` 与带时间的 `t` 共 9 行答「办成了」（java 答 `!InterruptedException`） | java 是在**拿之前**先问中断：连「只看一眼」（时间为 0）也先问，连已经拿着读锁再去问写锁也先问；`WriteLock` / `ReadLock` 这两个不声明可以中断的则一概不理 | 9 行全部与真值逐字相同 |
+| 1 | `StampedLock::WaitUntilItMayBeTaken` (`StampedLock.cpp`) | **tries to take it first, and asks about the interrupt only when it cannot**: `n;i;wli:1`, `n;i;rli:1`, `n;i;twt:1:0`, `n;i;trt:1:0`, and `li` and timed `t` on the two views, 9 lines in all, answer "it was done" (Java answers `!InterruptedException`) | Java asks about the interrupt **before taking**: even "only a glance" (time 0) asks first, and even already holding the read lock and then asking for the write lock asks first; `WriteLock` / `ReadLock`, the two that do not declare they can be interrupted, ignore it altogether | all 9 lines the same character by character as the reference values |
 
-改法与 §6.7、§6.8 那三处是同一句：把
-`if (interruptible && Thread::Interrupted())` 从**循环里**挪到**循环之前**—— 这一次它
-一挪就同时管住了五个入口（`WriteLockInterruptibly` / `ReadLockInterruptibly` /
-带时间的两个 `Try*` / 两个视图上的 `LockInterruptibly` 与带时间的 `TryLock`），因为它们
-都从这一处进。**只声明 `interruptible` 的那几个入口问，不声明的（两个 `Lock`、两个不带
-时间的 `TryLock`）一概不问**，这与 java 一模一样。
+The fix is the same sentence as the three places in §6.7 and §6.8: move
+`if (interruptible && Thread::Interrupted())` from **inside the loop** to **before the loop** — this time, moving it
+covers five entries at once (`WriteLockInterruptibly` / `ReadLockInterruptibly` /
+the two timed `Try*` / `LockInterruptibly` and timed `TryLock` on the two views), because they
+all enter from this one place. **Only the entries that declare `interruptible` ask, and the ones that do not declare it (the two `Lock`s, and the two
+untimed `TryLock`s) do not ask at all**, which is exactly the same as Java.
 
-没抓到别的：81 行里剩下 72 行逐条相同，含上面那两条反直觉的事实（允许往上走、乐观读
-只看写锁位）。**视图上的四个新问法（`IsLocked` / `HasWaiters` /
-`GetWaitQueueLength` / `HasQueuedThread`）在这一批拿到了用例**，前两个由真值表守、
-后两个由上面那两条多线程用例守（java 没有对应问法，守的是一致性）。
+Nothing else was caught: the remaining 72 of the 81 lines are the same, line by line, including the two counter-intuitive facts above (moving up is allowed, and an optimistic read
+looks only at the write-lock bit). **The four new questions on the views (`IsLocked` / `HasWaiters` /
+`GetWaitQueueLength` / `HasQueuedThread`) got cases in this batch**: the first two are held by the reference table, and
+the last two are held by the two multithreaded cases above (Java has no corresponding question, and what is held is consistency).
 
-**变异 13 组全部转红**（`/home/xilong/hd8t/tmp/mut43.py`）：循环前那句中断检查摘掉、
-把它挪回循环里、两把视图的 `HasWaiters` 不看条件在不在、两把视图的 `HasWaiters` 改成答
-没人等、`GetWaitQueueLength` 不看条件在不在、读视图 `IsLocked` 答成「有没有人在写」、
-`GetHoldCount` 答成「一共几回」而不是「本线程几回」、`IsHeldByCurrentThread` 一律答真、
-`HasQueuedThread` 一律答没人等、等待队列不再记线程号、两把视图开始造条件、写锁拿着时
-也答得出乐观读、`Validate` 一律答算数。
+**All 13 mutation groups turned red** (`/home/xilong/hd8t/tmp/mut43.py`): the interrupt check before the loop removed,
+moved back into the loop, the two views' `HasWaiters` not looking at whether the condition is there, the two views' `HasWaiters` changed to answer
+nobody waiting, `GetWaitQueueLength` not looking at whether the condition is there, the read view's `IsLocked` answered as "whether anyone is writing",
+`GetHoldCount` answered as "how many times in all" rather than "how many times this thread", `IsHeldByCurrentThread` always answering true,
+`HasQueuedThread` always answering nobody waiting, the wait queue no longer recording the thread id, the two views starting to make conditions, an optimistic read still
+answerable while the write lock is held, `Validate` always answering that it counts.
 
-**一组要先给用例补一句**：`IsHeldByCurrentThread` 一律答真那组第一次是全绿的 —— 用例里
-只断言了「拿着的时候答真」，没有一句断言「没拿的时候答假」。补上之后转红。
+**One group needs one sentence added to the case first**: the group "`IsHeldByCurrentThread` always answers true" was all green the first time — the case
+only asserted "it answers true while held", and had no sentence asserting "it answers false while not held". After that was added, it turned red.
 
-### 6.10 这一轮：`CLinkedBlockingDeque`，**没有抓到缺陷**
+### 6.10 This round: `CLinkedBlockingDeque`, **no defect caught**
 
-真值表一落地 81 行里红了 3 行，两条是**生成器自己的错**，一条是真的：
+The moment the reference table landed, 3 of the 81 lines were red; two are **the generator's own mistakes**, and one is real:
 
-| # | 位置 | 毛病 | 改后 |
+| # | Where | The fault | After |
 |---|---|---|---|
-| 1 | 生成器（不是实现） | `ThingIn` 取「最后一个冒号之后」，于是 `ot:1:0` 拿到的元素是时间那个 0 | 带两个数字的那一步单独解析（元素是第一个、时间是最后一个） |
-| 2 | 生成器（不是实现） | `n:K` 丢掉 `New` 的回答：容量不是正数时 `CLinkedBlockingDeque::New` 是拒绝的，而我只看见「交回来的指针是空的」，一律答 NPE | 造的那一步照实答 `New` 的 ECode，java 答 `!IllegalArgumentException` |
-| 3 | 同上 | 造不出来之后再去问它，这一边是空指针、java 是 NPE —— 要的是同一个回答，不是崩 | 解释器补一句「没有 deque 可问时答 NPE」 |
+| 1 | the generator (not the implementation) | `ThingIn` takes "after the last colon", so `ot:1:0` got the element as the time, that 0 | the step that carries two numbers is parsed on its own (the element is the first, the time is the last) |
+| 2 | the generator (not the implementation) | `n:K` throws away `New`'s answer: when the capacity is not positive, `CLinkedBlockingDeque::New` refuses, and I only saw "the pointer handed back is empty", and always answered NPE | the constructing step answers `New`'s ECode as it is, and Java answers `!IllegalArgumentException` |
+| 3 | same as above | asking it again after it cannot be constructed: this side is a null pointer, Java is NPE — what is wanted is the same answer, not a crash | the interpreter adds one sentence, "answer NPE when there is no deque to ask" |
 
-改完 **81/81 逐条相同，一个缺陷也没有**：满时答 `IllegalStateException`、空时答
-`NoSuchElementException`、null 一律拒、容量不是正数拒、`drainTo` 至多 0 个就一个也不动、
-带时间的问法先问中断、两头各自是自己的一头 —— 全对。
+After the change, **81/81 the same, line by line, and not one defect**: answering `IllegalStateException` when full, `NoSuchElementException` when empty, null refused in every case, a capacity that is not positive refused, `drainTo` of at most 0 moving not one, a timed question asking about the interrupt first, and each of the two ends being its own end — all right.
 
-**变异 13 组，10 转红（其中 2 组是「跑到永远」：把放进/取出的中断检查摘掉之后空的
-`take`、满的 `put` 就再也没有人来叫醒）、3 组等价**（`/home/xilong/hd8t/tmp/mut44.py`）：
+**13 mutation groups, 10 turned red (2 of them are "runs forever": after removing the interrupt check of put-in/take-out, an empty
+`take` and a full `put` never have anyone come to wake them), 3 groups equivalent** (`/home/xilong/hd8t/tmp/mut44.py`):
 
-- `OfferFirst` 不看 null —— **等价**，它底下 `PutInAt` 一进门就看过一次；
-- 取出之后不唤醒等着腾地方的那条 —— **等价**，等的人每片醒来一次自己会再看一眼，唤醒
-  只是让它早一点知道；
-- `drainTo` 至多 0 个改成照旧抽 —— **等价**，循环条件 `drained < maxElements` 本身就把
-  它挡住了。
+- `OfferFirst` not looking at null — **equivalent**, because `PutInAt` underneath has already looked once on the way in;
+- not waking the one waiting for room after taking out — **equivalent**, because the one waiting wakes once per slice and looks again itself, and waking
+  only lets it know sooner;
+- `drainTo` of at most 0 changed to draw as usual — **equivalent**, because the loop condition `drained < maxElements` itself
+  blocks it.
 
-转红的 10 组：满时 `Add` 不再答 ISE、空时 `Element` 不再答 NSEE、容量不是正数也照造、
-放进/取出不再问中断（各一组）、`RemoveFirstOccurrence` 改成从后往前、剩下的地方不再数
-装着几个、`Contains` 改成比指针、`Pop` 改成从尾取、走一遍改成从尾走到头。
+The 10 groups that turned red: `Add` when full no longer answers ISE, `Element` when empty no longer answers NSEE, a capacity that is not positive is constructed anyway,
+put-in/take-out no longer ask about the interrupt (one group each), `RemoveFirstOccurrence` changed to go from back to front, the room left no longer counts
+how many are held, `Contains` changed to compare pointers, `Pop` changed to take from the tail, one walk changed to walk from the tail to the head.
 
-### 6.11 这一轮：`CDelayQueue`，修掉一处「谁先被问」
+### 6.11 This round: `CDelayQueue`, one "who is asked first" fixed
 
-真值表一落地 62 行里红了 3 行，全是**同一件事**（改后 62/62）：
+The moment the reference table landed, 3 of the 62 lines were red, all **the same thing** (62/62 after the change):
 
-| # | 位置 | 毛病 | 改后 |
+| # | Where | The fault | After |
 |---|---|---|---|
-| 1 | `DelayQueue::TakeOut` | 中断检查在循环里，于是 `take()` 在**队列里已经有到期的东西**时先把它取走、根本不问中断；java 是「进门先问」（它的 `take()` 与 `poll(timeout)` 走 `lock.lockInterruptibly()`） | 检查挪到循环之前，一处管住 `take()` 与 `poll(时间)` 两个入口 |
-| 2 | 同上 | `poll(0)` 同样先取走 → 答 1 而不是 `!InterruptedException` | 同上 |
-| 3 | `DelayQueue::Poll()`（无参） | 它传给 `TakeOut` 的 `interruptible` 是 **true**，而 java 的 `poll()` 走 `lock.lock()`，**根本不问中断** | 改成 false |
-
-改法只动两处：`TakeOut` 循环之前加一次「进门先问中断」，以及 `Poll()` 那一处参数。**循环里那次
-检查要留着**（等待途中来的中断由它管）。`Remove()`（无参）走的是 `Poll()`，所以顺带也与 java
-一致了（空队列答 `NoSuchElementException`，不理中断）。
-
-**一条不是缺陷的「测试自己的错」**（白跑一轮，值得记）：真值侧用 `isInterrupted()` **不清标志**，
-这一边的解释器用 `Thread::Interrupted()` **会清标志**，于是同一条 spec 里第二个 `ic` 答假。
-
-**变异 13 组，12 非绿（其中 2 组是「跑不完」：`DelayOf` 一律答已到期、以及负的时间不夹成 0）、
-1 组等价**（`/home/xilong/hd8t/tmp/mut45.py`）。等价那组是「到期判据 `delay <= 0` 改成
-`delay < 0`」—— **纳秒级精度下没有能稳定造出来的「恰好这一瞬到期」**，两边答得一模一样，是
-真等价，不是用例没写够。
-
-转红的 11 组：进门不问中断、`poll()` 改成管中断、`peek()` 一律答没有、`drainTo` 抽没到期的、
-剩下的地方答 0、`contains` 与 `remove` 改成比指针、堆的上滤与下滤各反一次方向、null 不再被拒。
-
-### 6.12 这一轮：`CPriorityBlockingQueue`，修掉一处「摆进去的次序」
-
-真值表一落地 67 行里红了 3 行，全是**同一件事**（改后 67/67）：**照一个集合造出来的队列，
-里头摆的次序不对**。java 是整批摆进数组再 `heapify()`（从 `n/2 - 1` 往下下滤），这一边是
-逐个 `LetIn`（逐个上滤）。**堆顶一直是对的，所以既有 12 例一次都没红** —— 只有 `toArray()`
-与 `iterator()` 才看得见。改法：整批摆进去，再从中间往下 `SiftDown`（一处，只在构造器里）。
-
-**变异 14 组，13 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut46.py`，支持 `python3 mut46.py
-<组名子串>` 只跑一组）。**等价那组是「heapify 从最后一个往上建而不是从中间往下」** —— 底下那
-一半本来就是叶子、下沉一步不动，结果数组逐字相同，是真等价不是用例没写够。非绿的 13 组里
-有两组是**段错误**（「能不能比」那一问被摘掉后拿空指针当 `IComparable` 用），其余转红的是：
-构造器改回逐个放、堆的上滤与下滤各反一次方向、null 不再被拒、`peek()` 一律答没有、剩下的地方
-答 0、`contains` 与 `remove` 改成比指针、`drainTo` 抽堆尾、进门不问中断、`poll()` 改成管中断。
-
-### 6.13 这一轮：`CCopyOnWriteArrayList`，修掉一处「先答空、还是先答说到头之外」
-
-真值表一落地 76 行里红了 1 行（改后 76/76）：**往一个说到头之外的地方放一整批东西，这一边先答
-「这批是空的」**。java 的 `addAll(int, Collection)` 是**先查下标**、然后才判空；这一边的
-`AddAll(index, c, changed)` 把两句写反了。只有「下标越界 + 集合为空」这一个组合看得出来，既有 9 例
-一次都没红。改法就是把越界那一句挪到「空则答 false」之前（一处）。
-
-**变异 13 组全部非绿，没有等价变异**（`/home/xilong/hd8t/tmp/mut47.py`，支持
-`python3 mut47.py <组名子串>` 只跑一组）。**其中五组是段错误**：`Add(int,e)` / `Get` / `Set` /
-`RemoveAt` 不查下标（越过 vector 末尾）、`Walk` 不查集合是不是 null、以及**走法照列表本身走而不是
-照拷贝走**（那份拷贝随后被走法自己 `delete` 掉，列表头上就是别人已放掉的那块）。转红的八组是：
-本批改的那处改回去、`addIfAbsent` 与 `addAllAbsent` 不再问「在不在」、`SameThing` 改成只比指针、
-走法的 `remove()` 不再被拒、`removeAll` 的判据反过来、`clear()` 空转。
-
-### 6.14 这一轮：`CCopyOnWriteArraySet`，51 行逐条相同
-
-**没有抓到缺陷**。这个 set 是「一张单子」上的那一层：`Add` 走 `AddIfAbsent`、`AddAll` 走
-`AddAllAbsent` 且答「有没有真的放进去」，其余九个方法直接转过去 —— java 的 `CopyOnWriteArraySet`
-正是这么写的，所以 51 行一行不差。
-
-**变异 13 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut48.py`，支持
-`python3 mut48.py <组名子串>` 只跑一组）：`Add` 不问在不在、`AddAll` 不问在不在、「有没有放进去」
-一律答真、构造器改成照原样抄进来而不去重、`remove` 不真删、`removeAll` 与 `retainAll` 互换
-（两组）、`clear` 空转、`contains` 一律答不在、`containsAll` 一律答在、`GetSize` 一律答 0、
-`IsEmpty` 一律答空 —— 12 组转红，**1 组段错误**（`GetIterator` 不向底下那个 list 要走法，交回的
-是没有的走法，用例一走它就解引用空指针）。
-
-**一处本来会是等价变异、因此换掉了的**：把 `Constructor(ICollection*)` 里那句明写的空检查摘掉并
-不是等价的错判 —— 底下 `AddAll(nullptr)` → `AddAllAbsent` → `Walk` 还会再答一次 NPE，两边回答一
-样（防御性检查，底下还有一层）。所以那一组改成「构造器照原样抄进来而不去重」，`nc:1,1,2` 立刻从
-size 2 变 3（转红）。
-
-### 6.15 这一轮：`CArrayBlockingQueue`，走法上的「把它拿出来」
-
-**抓到一处真缺陷**：`BlockingQueue::Itr::Remove()` 答 `UnsupportedOperationException`，而 java 的
-`ArrayBlockingQueue.Itr.remove()` **真的把那个东西从队列里拿掉**。改前 71 行里 11 行红、既有 9 例
-一条都没红，改后 71/71。**同一处毛病的另一半是 `RemoveAll`/`RetainAll` 答真却一个不动**（它们就是
-「走一遍 + 用走法拿掉」），修一处两族一起对上。
-
-**变异 13 组，11 非绿 2 等价**（`/home/xilong/hd8t/tmp/mut49.py`，支持
-`python3 mut49.py <组名子串>` 只跑一组）：9 组转红、**2 组段错误**（走法不记「刚交出去的那个」就拿
-它 → 越界；`drainTo` 不查集合是 null → 空指针）。**两组等价都查清了是「本来就没有可观察的差别」，
-不是用例没写够**：(1) `Remove(obj)` 里那句 `mNotFull.notify_all()` 摘掉 —— 这个队列的等待是
-**`WaitASlice`：一次只等 1 毫秒**（为了中断叫得醒）就回到循环再看一眼，所以不通知只是晚一毫秒被
-发现；(2) `Offer` 里那句「拒 null」摘掉 —— 底下 `PutIn` 一进门还有一层（防御性检查，底下还有一层，
-与第四十八批 COWAS 那一处同族）。
-
-**一处差别记下来没改**：java 的走法照队列本身走，这一边照拷贝走（`ik;iw` 那 4 行不同，写在
-§4.25）。java 的 `Itr` 拿的是环形数组的下标，这一边是 `std::deque`，下标会漂，照搬只会对上一半。
-
-### 6.16 这一轮：`CSynchronousQueue`，一个从不持有东西的队列
-
-**抓到三处真缺陷**（改前 45 行里 3 行红 + 既有 11 例里 1 例红 + 自写 1 例红，改后 13/13）：
-走法上的「把它拿出来」答 UOE 而 java 答 ISE；倒进自己不拒（java 答 IAE，**同一件事
-`BlockingQueue` 那一族里是查了的** —— 自己人不一致照例是最快的线索）；「倒出来而没问倒出
-几个」被当成 NPE（java 用返回值，这里用出参，这一行没进表，另写自写一例守住两处 drain）。
-
-**改了一条既有断言**（披露）：`WhatIsAskedOfOneTheMomentItIsMade` 锁的正是「走法 remove 答
-UOE」。
-
-**变异 13 组，12 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut50.py`，支持
-`python3 mut50.py <组名子串>`）：8 组转红、**4 组是「跑到永远」**（走法谎称还有下一个、
-往里放「没有」不再被拒、以及 offer/poll 的负时间不再夹成 0 —— 后两组正是第三十八至四十批
-在另外三个类上修过的同一族毛病，这一边本来就是对的）。**等价那组是摘掉 `Meet` 进门的中断
-检查：等待途中循环里那句照样问得到，与第四十一批 `Condition::WaitFor` 那一处同族**（两处
-同样的话守着同一件事，只摘一处会被另一处补上）。
-
-**一个流程教训（本轮踩到，第二次）**：变异脚本的基线必须自己先 `make libcore` 再跑 —— 我
-恢复源码（`.after`）之后没有重编，第一遍 13 组里有 12 组跑的是**旧的那份 .so**，基线本身就
-是 10/13，整轮作废。**「恢复源码」之后一定跟着「重编 + 跑一遍基线」。**
-
-### 6.17 这一轮：`CLinkedBlockingQueue`，与 ABQ 同一份实现的那一个
-
-**没抓到缺陷**：85 行真值里 83 行进表，逐条相同。它是第四十九批改过的 `BlockingQueue` 的另一
-个 coclass（`CLinkedBlockingQueue.h` 全文只有一行 `Coclass(...), public BlockingQueue {}`），
-那一处「走法上的把它拿出来」在两个类上一起生效，本批把判据补到了这一边（表里 `irx` 那 7 行：
-走一步再拿掉，java 答走到的那一个且队列少一个）。
-
-**变异 13 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut51.py`，支持
-`python3 mut51.py <组名子串>`）：9 组转红、**1 组段错误**（drainTo 不查「倒进去的是不是没有」
-→ 空指针）、**3 组「跑到永远」**（offer/poll 的负时间不再夹成 0 —— 正是第三十八至四十批在
-另外三个类上修过的同一族毛病，这一边本来就是 `nanos > 0 ? nanos : 0`；以及 **drainTo 不再拒
-「倒进自己」→ 它在自己持着锁的时候去叫 take，于是自锁** —— 那一行本来是它的保护）。
-
-**两条脚本坑（本轮都踩到）**：(1) 同一句 `if (interruptible && Thread::Interrupted())` 在这个
-文件里有四处，其中两处缩进是 8 个空格（在等待的循环里），按 4 空格写锚点只能匹配到进门那两
-处 —— 序号要按匹配到的算；(2) **改完锚点之后，下一次补丁的 old 文本要按改过的样子写**（我
-第二版补丁静默没匹配，于是那一组一直是 NOT APPLIED）。
-
-**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CConcurrentSkipListMap/Set`（skiplist 目录已有
-测试）、`CLinkedBlockingDeque` 的有界/无界两份（`LinkedBlockingDequeBoundedTest` /
-`LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
-
-### 6.18 这一轮：`CTimeUnit`，七种数时间的方式
-
-**抓到一处缺陷**：`TimedWait` 与 `TimedJoin` 先问「等谁」、后问「等多久」，而 java 先问时间
-—— 见 §4.28。真值 242 行里 239 行进表，改前 28 行红（`tjn:0` / `tjn:-1` / `twn:0` /
-`twn:-1` 各七行：java 答「什么都没发生」，这一边答 NPE），改后 239/239，既有 10 例也一次没红。
-
-**变异 14 组，13 非绿 1 等价**（`/home/xilong/hd8t/tmp/mut52.py`，支持
-`python3 mut52.py <组名子串>`）：11 组转红（两头不夹 → 8/11 与 6/11、舍入朝负无穷 → 6/11、
-睡/等的非正数不再当场答 → 各 9/11、等的东西不在不再被拒 → 9/11、`GetName` 串一位 → 9/11、
-`ToString` 改小写 → 9/11、`GetUnit` 答下一个 → 7/11、`Convert` 反过来 → 8/11、一秒改小一千
-倍 → 6/11）、**1 组段错误**（`TimedJoin` 不再拒没有的线程 → 空指针）、**1 组跑到永远**
-（「等的时间不是正数仍然去等」→ `tjc` 那 14 行 join 正问着的这条线程，等到永远）。
-
-**两条变异上的教训（本轮都踩到）**：
-
-1. **变异全绿未必是用例没写够，也可能是表里没有那种组合**。「等的时间不是正数仍然去等」
-   那一组一开始 11/11，原因是 190 行的表里从来没有「一条真的线程 + 不是正数的时间」这种
-   组合 —— `tjn` 只问过 `1`（线程不在，还没轮到问时间就被拒了）。补上 `tjc`（join 正问着
-   的这一条线程，传 0 与 -1）之后它立刻变成「跑到永远」。**给「不是正数就不等」这类分支补
-   判据时，要想清楚另一半参数是不是被前面那一层拒绝挡住了。**
-2. **「在不能等的东西上等不再被拒」那一组是真的等价变异，不是覆盖缺口**：表里那个「没人握
-   着它的锁」的对象本身就是一个 `TimeUnit`，它继承 `SyncObject`、**本身就是 `ISynchronize`**，
-   摘掉那句检查之后底下的 `SyncObject::Wait` 照样答 `IllegalMonitorStateException` —— 底下
-   还有一层（「防御性检查，底下还有一层」第四次遇到）。真值表问不到「根本不是 `ISynchronize`
-   的对象」，因为 **java 里任何对象都能被 wait**，没有这种东西可问。
-
-**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CConcurrentSkipListMap` /
-`CConcurrentSkipListSet`（skiplist 目录已有测试；jsr166 的 Map 60 / Set 41 / SubMap 92）、
-`CLinkedBlockingDeque` 的有界与无界两份（`LinkedBlockingDequeBoundedTest` /
-`LinkedBlockingDequeUnboundedTest`，与 §4.27 那条 `remainingCapacity` 的差别同族）。
-
-### 6.19 这一轮：`CConcurrentSkipListMap` 与 `CConcurrentSkipListSet`
-
-**抓到两处缺陷**（见 §4.29）：空表的最小与最大该被拒而不是答「没有」；以及「键说不出自己在
-哪儿」在什么时刻被拒 —— 根因是**比的方向反了**。真值 58 行，改前 13 行红（map 7：空表
-`fk` / `lk` 四行、空表 `gx` 一行、表里有东西时 `ckx` / `rmx` 两行；set 6：空表 `sf` / `sl`
-四行、表里有东西时 `cox` / `rox` 两行），改后 58/58。`testSkipList` 8/8（6 → 8）。
-
-**改了既有的两处断言（披露）**：`WhatIsAskedOfOneTheMomentItIsMade` 与
-`TakingOutAndTakingAway` 里那两句「空表的 `FirstKey` 答 NOERROR 且交回空指针」，锁的正是被
-改掉的那种回答，已改成 `como::util::E_NO_SUCH_ELEMENT_EXCEPTION`（java 实测：空表问
-`firstKey()` 抛 `NoSuchElementException`）。
-
-**变异 14 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut53.py`，支持
-`python3 mut53.py <组名子串>`）：10 组转红、**4 组段错误**（不再拒说不出自己在哪儿的键 → 走
-法拿到空指针；空表的 `FirstKey` 不再拒 → `mHead->mForward[0]` 是空还要取它的 `mKey`；
-`Remove` 不断链；`Clear` 不清）。
-
-**一个探针自己的坑（本轮踩到）**：`rm:` 是三个字符而 `g:` 是两个，取参数时写 `substring(2)`
-会把冒号也取进去，`Integer.valueOf(":1")` 抛 `NumberFormatException` —— 症状是「整张表里
-凡是要拿掉一个键的行全答 !NumberFormatException」，一眼像实现在拒。
-
-**下一轮候选**：`CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界与无界两份
-（`LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest`）。
-
-### 6.20 这一轮：三份原子数组
-
-**逐条相同、没有抓到答错的**：83 行真值（integer 46、long 19、reference 18）。
-`testAtomicIntegerArray` 8/8（7 → 8）、`testAtomicLongArray` 8/8（7 → 8）、
-`testAtomicReferenceArray` 7/7（6 → 7）。
-
-**一处改了但真值看不见的（披露）**：`AddAndGet` 的加法改成按同宽的无符号算 —— 见 §4.30。
-把改动摘掉三个二进制照旧全绿，所以**不要当成抓到一个缺陷**：改的是得出答案的那一步，不是
-答案本身。
-
-**变异 16 组全部非绿**（`/home/xilong/hd8t/tmp/mut54.py`，支持
-`python3 mut54.py <组名子串>`，一次跑三个二进制、按 整数/长整数/东西 三段报）：13 组转红、
-**3 组崩溃**（不再拒不在行里的那个位置 → 越界取 `mValues[i]`）。另外两组是把本轮的改动摘
-掉，两组都全绿 —— 就是这个差别本身在出货树上没有可观察的后果。
-
-**一个脚本坑（本轮踩到，代价很大）**：变异脚本的「还原」第一版按文本读进来、按文本写回，
-结果 `AtomicIntegerArray.cpp` 与 `AtomicLongArray.cpp` 被写成了 `AtomicReferenceArray.cpp`
-的内容，最后一次 `make libcore` 因此编不过、`.so` 停在最后一组变异上，收尾那句 sanity 报的
-是假故障。**还原一律按字节**：`open(...,'rb')` 读进来、按字节写回、写完再读一遍跟原字节比；
-锚点里的换行按该文件自己的 `\r\n` / `\n` 换。
-
-**下一轮候选**：`CLongAdder` / `CDoubleAdder`（有实现，既有 6 例与 5 例，jsr166 13 / 11）、
-`CAtomicReference`（10）、`CAtomicStampedReference`（7）/ `CAtomicMarkableReference`（7）、
-`CExecutors`（jsr166 `ExecutorsTest` 32）。
-
-### 6.21 这一轮：两个累加器
-
-**逐条相同、没有抓到答错的**：39 行真值（long 22、double 17）。`testLongAdder` 6/6
-（5 → 6）、`testDoubleAdder` 5/5（4 → 5）。
-
-**变异 14 组，13 组转红、1 组等价**（`/home/xilong/hd8t/tmp/mut55.py`，一次跑两个
-二进制按两段报）。等价那组是「总数不把 base 算进去」—— 这一边的 `mBase` 除了
-`SumThenReset` 的 `exchange(0)` 之外从来没人写，恒为 0（java 在没人抢的时候加在 base
-上，这一边一律加进槽里），所以摘掉它没有可观察的差别，**不是用例没写够**。
-
-**一个脚本自己的坑（本轮踩到，会报假故障）**：变异脚本按 `[  PASSED  ] N tests.` 数
-通过了几例，而**只剩一例时 gtest 写的是 `1 test.`（单数）**，匹配不上就被当成「崩了」
-报 `CRASH rc=1`（rc=1 只是有用例红）。改成正则 `tests?\.`。**凡是报 `CRASH rc=1` 的
-都是这个假报警**；`rc=-6` / `rc=-11` 是负数（真信号），不受影响。
-
-**下一轮候选**：`CAtomicReference`(10)、`CAtomicStampedReference`(7) /
-`CAtomicMarkableReference`(7)、`CExecutors`（jsr166 `ExecutorsTest` 32）、
-`CThreadPoolExecutor`(9/104)。
-
-### 6.22 这一轮：三个原子引用
-
-**逐条相同、没有抓到答错的**：56 行真值（reference 20、stamped 19、markable 17）。
-`testAtomicReference` 8/8（7 → 8）、`testAtomicStampedReference` 8/8（7 → 8）、
-`testAtomicMarkableReference` 7/7（6 → 7）。
-
-**变异 15 组全部非绿**（`/home/xilong/hd8t/tmp/mut56.py`，一次跑三个二进制按三段
-报）：14 组转红 + **1 组段错误**（`Get` 一律交回「没有」→ 既有用例拿它去取值，空
-指针）。没有等价变异。
-
-**补上了第五十四批留下的那个口子**：那一批 `AtomicReferenceArray` 的表里三个东西
-的值各不相同，于是「按同一个」与「按值相等」分不出来。这一批给每个东西都再造一个
-「跟它一样多但不是它」的，`n:#1;cas:#1e=#2` → false 这一行把 java 的「按引用比」
-钉住 —— **凡是按引用比的地方，都要留这样一行**。
-
-**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、
-`CThreadPoolExecutor`(9/104)、`CLinkedBlockingDeque` 的有界变体。
-
-### 6.23 这一轮：`containsValue` 认的是 equals，`CConcurrentSkipListSet` 的去重由多线程来问
-
-**一处缺陷**（真值 `/home/xilong/hd8t/tmp/jprobe/SL51.java`，本机 OpenJDK）：见 §4.29 第 3
-条。`testSkipList` 10/10（8 → 10）。
-
-**为什么真值表问不到它**：表里的每一行都是一条线程走完的一串操作，而「两个不是同一个东西
-的值彼此答相等」这件事要一个**自己有 equals 又不能排序**的值才问得出 —— 表里那种「说不出
-自己在哪儿」的值（`NewThingThatCannotBeOrdered`，一个 list）只有 `Object` 那份 equals，
-java 照 `Object.equals` 答 false，正好和这一边比「是不是同一个」的答案一样。所以这一条不
-在表里，单写成一例，值是一个实现 `IRunnable` 与 `Equals`、不实现 `IComparable` 的
-`EqualByNumber`；另用两个 `Integer`（10 与 11）做对照 —— 那两个能排序，改前改后都答对。
-
-**两个编译上的坑（写同类用例会再用）**：`Runnable` 同时站在 `SyncObject` 与 `IRunnable`
-上，于是它站 `IInterface` 站了**两次** —— 一个 `EqualByNumber*` 交不成 `IInterface*`
-（「ambiguous base」），要交 `IRunnable*`（`AutoPtr<IRunnable>` 持有）；另外
-`IID_IRunnable` 在 `como::core` 里，测试文件要 `using como::core::IID_IRunnable;`。
-
-**另一条用例（自写，非 jsr166 搬来）**：`OnlyOneOfManyThreadsAddingTheSameThingIsToldItWentIn`
-—— set 的「去重」在单线程真值表里一行也问不到（表里的每个 spec 都是一条线程走完，`add`
-对「已经在里头」答 false 那一行需要一个已经装着东西的表，看不出两条线程同时放会怎样）。
-8 条线程各把同一个数放 100 次：被告知放进去了的次数恰为 1、size 恰为 1；再各放自己的数，
-size 必须是 9。变异（把 `Add` 里 `*added = SUCCEEDED(ec) && (nullptr == held)` 改成
-`*added = SUCCEEDED(ec)`）后该例红：800 对 1、800 对 8。**凡是有「去重」语义的并发容器都
-该问这一句。**
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3128** 例（上一轮 3127，
-正好 +1）。
-
-**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CThreadPoolExecutor`（jsr166
-`ThreadPoolExecutorTest` 104，这一边接口面较窄）、`CLinkedBlockingDeque` 的有界变体。
-
-### 6.24 这一轮：`CConcurrentLinkedDeque`，78 行真值逐条相同
-
-**没有抓到缺陷**。`testConcurrentLinkedDeque` 13/13（12 → 13），新加的那一例是
-`WhatJavaAnswersOfADequeWithTwoEnds`（真值 `/home/xilong/hd8t/tmp/jprobe/cld57.txt`，
-78 行，一排一行，§4.6 有这一张表覆盖了什么）。
-
-**为什么值得重做一遍**：第十五批那 12 例是「一条一条问过 JDK」写下的，问的是单个
-方法；这一张问的是**一串操作之后**的样子（放三个、取两个、再按「等于什么」取走、
-再看两头、再走一遍），两端与「该答错还是该答空」这几族在串起来之后才容易露出方向
-上的错 —— 变异里转红最多的一组（16 行）正是「放进去的那一端换一头」。
-
-**写这张表的两个坑**：(1) 元素一律用文本，`z` 是「不在那里」的记号，所以**表里不能
-有叫 z 的元素**（第一批真值里 `a:x;a:y;a:x;a:z` 那几行的 `z` 被当成空句柄，整行答
-`!NullPointerException`）。(2) `nc:` / `ad:` 这类「给一个集合」的步骤，空串是要一个
-**空集合**而不是「没有集合」，「没有集合」另写 `adz` / `nc:z`。
-
-**一条 java 事实（与既有那 12 例写的一致，但值得再记一次）**：这个 deque 的
-`remove(null)`、`removeFirstOccurrence(null)`、`removeLastOccurrence(null)` 一律答
-`NullPointerException`，而 `contains(null)` 答 false 且不拒 —— 放进来的那些一律拒空，
-问在不在的一律不拒。
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3129** 例（上一轮 3128，
-正好 +1）。
-
-**下一轮候选**：`CLinkedTransferQueue`（§4.7，56 → 迁 42，13 例；`transfer` 要等一条
-线程来接，真值面比这一个窄）、`CExecutors`（jsr166 `ExecutorsTest` 32，这一边只有三个
-静态方法）、`CConcurrentHashMap` 的 Java 8 那一半。
-
-### 6.25 这一轮：`CLinkedTransferQueue`，83 行真值逐条相同
-
-**没有抓到缺陷**。`testLinkedTransferQueue` 14/14（13 → 14），新加的那一例是
-`WhatJavaAnswersOfAQueueThatHandsOneOver`（真值 `/home/xilong/hd8t/tmp/jprobe/ltq57.txt`，
-83 行，一行一串操作，§4.7 有这一张表覆盖了什么）。
-
-**这一张表补上了 §4.7 里「未覆盖」的一条**：`testAddAllSelf`（把队列自己加进自己）——
-表里 `n;a:1;ads;ta;sz` 那一行就是它，`AbstractQueue::AddAll` 本来就有那句拒自己的检查。
-
-**真值面比 `ConcurrentLinkedDeque` 那一张还宽一点**：这个队列放进去一律不等（无界），
-所以 `put` / `add` / `offer` 单线程全能问；要等的是 `transfer` 与 `take`，表里一步也
-没问它们（那几个由既有的 `HandingOneOver...` 与 `AHandOver...` 那四例守着）。
-**「没人来接」的那一族是这张表的重点**：`ttt:1:10`（没人来，等满时间）之后队列里一个
-也不留 —— 东西被**取回去**了，java 的说明里没写这一句，是第十六批在 JDK 上量出来的。
-
-**变异 22 组，18 组转红 + 3 组跑到永远 + 2 组等价**（`/home/xilong/hd8t/tmp/mut58.py`，
-其中一组改在 `AbstractQueue.cpp`）。跑到永远的三组：`dts`（倒进自己）不再被拒，以及
-`TryTransfer` 与 `Poll` 里那句 `nanos > 0 ? nanos : 0` 不再把不是正数的时间夹成 0 ——
-负时间于是落进「一直等」，正是第三十八至四十批在另外三个类上修过的同一族毛病，这一边
-本来就是对的。**等价的两组**：(1) `HasWaitingConsumer` 一律答没人等 —— 这张表每条都是
-一条线程走完，从来没有人等过，`hw` / `wc` 两列恒为 false / 0（这两问由既有的
-`HowManyThreadsAreWaitingForOne` 那条多线程用例守着）；(2) 构造器不查集合是空 —— 底下
-`AbstractQueue::AddAll` 还有一层（「防御性检查，底下还有一层」第四次遇到）。
-
-**两个写这张表的坑**：(1) `dtm:N` 这类带参数的步骤要用 `StartsWith("dtm:")` 而不是
-`Equals("dtm")` —— 第一版写错，`dtm` 那 4 行整族答 `!UnknownStep`。(2) `rm`（把队头
-取出来）在 `IQueue` 上是 `[out] IInterface**`，它交的是**它自己的那一份引用**
-（`x.MoveTo(head)`），接住之后要把那一份还回去。
-
-**一条 java 事实**：`poll()`（不带时间）完全不管中断，而 `poll(时间)` 与
-`tryTransfer(时间)` 都是进门先问中断 —— 与第四十五批 DelayQueue 那一族同形；
-`tryTransfer`（不带时间）也不管中断，它压根不等。
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3130** 例（上一轮 3129，
-正好 +1）。
-
-**下一轮候选**：`CExecutors`（jsr166 `ExecutorsTest` 32）、`CConcurrentHashMap` 的
-Java 8 那一半、`CLinkedBlockingQueue` 的有界变体。
-
-### 6.26 这一轮：`CLinkedHashMap`，3718 行 java 真值逐条相同
-
-**没有抓到缺陷**。`testLinkedHashMap` 22 → 23 例，新加的那一例是
-`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
-`/home/xilong/hd8t/tmp/jprobe/lhm59.txt`，3718 行）。
-
-**第五十九台真值机用的是第十四台那一份底座（`and15`），一个字都不用改** —— 第三十六批
-为 `CHashSet` 拷进去的九个 java.util 类里就有 `LinkedHashMap.java`（`HashMap` 的树化
-节点长在 `LinkedHashMap` 的条目上，所以它本来就在）。探针 `LHM59.java` 把 `HashMap`
-换成 `LinkedHashMap`，只多两样东西：**「最老的那一对」这一问**（java 那边是走一遍的
-第一项，这一边是 `ILinkedHashMap::GetEldest`）与 **`get` 这一步操作**（在「按问到的
-次序」排的那一种表上，读一次就是访问一次，会把那一对挪到末尾）。
-
-**真值表里 `LinkedHashMap` 与 `HashMap` 不一样的地方只有两处**（其余问答逐字一样）：
-走一遍的次序，以及最老的那一对是谁。**所以「哈希不折高半」这一组在 `HashMap` 那台转红、
-在这一台是等价变异** —— 折高半只改桶位，而这张表问的每一样（走一遍、三个视图、
-`toString`、`hashCode`）都按链表走或按对求和，与桶位无关。（真等价，不是用例没写够。）
-
-**变异 12 组，9 转红 + 2 段错误 + 1 等价**（`/home/xilong/hd8t/tmp/mut59.py`，其中两组
-改在 `HashMap.cpp`）。段错误的两组是「删掉一对之后不断链」与「清表只清哈希表不清链表」
-—— 链表上留下已被放掉的条目，走一遍就解引用它。转得最多的是「最老的那一对答成最后
-放进去的那一对」（492 行）。
-
-**两条 java 事实（写同类测试会再用）**：(1) **「问一个键在不在」不是一次访问**
-（`containsKey` 不挪动那一对），而 `get` 是；(2) **放进一个已经在那里的键也算一次
-访问**（java 的 `putVal` 在 `e != null` 那一支也调 `afterNodeAccess`）—— 这一边由
-`HashMap::PutVal` 里那句虚函数回调管着，几个入口都从那一处进，改一处就够。
-
-**一个探针自己的坑（第三十七批那条又遇到一次）**：spec 里写的是「操作」，`has:`
-（问一个键在不在）本来只是「问」，写进 `newa:16,0.75;a:1=10,2=20,3=30;has:2` 之后 java
-侧抛 `RuntimeException`，整条 spec 的一百来行全是 `!RuntimeException` —— 一眼像实现
-错了。修法是让 `has:` 在探针里也能当操作（它本来就该能：问在不在不改动任何东西）。
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3131** 例（上一轮 3130，
-正好 +1）。
-
-**下一轮候选**：`CLinkedHashSet`（`and15` 底座现成，与 `LinkedHashMap` 同一台，既有
-测试目录 `test/libcore/como/util/linkedhashset`）、`CHashtable`、`CTreeMap`/`CHashMap`
-里真值表还没问到的那一族（`Replace` / `GetOrDefault` 在 `IMap` 上没有，所以 `HashMap`
-那台当初整族没进表）。
-
-### 6.27 这一轮：`CLinkedHashSet`，3170 行 java 真值逐条相同
-
-**没有抓到缺陷**。`testLinkedHashSet` 15 → 16 例，新加的那一例是
-`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
-`/home/xilong/hd8t/tmp/jprobe/lhs60.txt`，**3170** 行）。
-
-**第六十台真值机是第十六台（HashSet 那台）的探针换一个类名的结果，一个字都没改** ——
-`and15` 底座里 `LinkedHashSet.java` 本来就在（`HashSet` 的 readObject 提到它、
-`HashMap` 的树化节点长在 `LinkedHashMap` 的条目上）。探针 `LHS60.java` 是
-`HS36.java` 把 `HashSet` 换成 `LinkedHashSet`，**问法一个字都没动**：`IHashSet`
-与 java 的 `Set` 在这一点上完全对口。与 HashSet 那张表的差别只在 `it`（走一遍）
-与 `ta`（交出数组）两列答的次序 —— 其余问答逐字相同。
-
-**一处差点漏掉的（值得记）：有一组「等价变异」其实是真值里没问到那一族。**
-第一版表里 `newc:`（带着 room 造的）那族全是不带操作的空集、或者只放小整数，
-而**小整数的哈希序恰好就是放进的次序**（桶号是 `值 & (表长-1)`），于是「把底下
-保序的那张表换成不保序的那张」那一组变异**是绿的**。补了三条跨过表长的 spec
-（`"newc:16,0.75;a:5,3,1,9,17"` 之类）之后它转成 9 行红。**变异不转红时，除了想
-「这一处有没有可观察的差别」，也要想「这一族问到了没有」。**
-
-**变异 13 组，12 转红 + 1 段错误，没有等价变异**（`/home/xilong/hd8t/tmp/mut60.py`：
-三组在 `LinkedHashSet.cpp`、八组在 `HashSet.cpp`、两组在 `HashMap.cpp`）。段错误
-那组是「照一个不在那里的集合造，却不先看一眼」—— 底下 `HashSet::Constructor(c)`
-那一条路根本不走（`LinkedHashSet` 只借它的容量那一支），所以摘掉这一句就是
-空指针。**HashSet 那八组里转得最多的是「在里的说成不在」（292 行）与「照集合
-放进去的一个也没放」（286 行）。**
-
-**两条 java 事实（写同类测试会再用）**：这个 set 底下是一张 `LinkedHashMap`，
-**元素放在键上、值恒是同一个 PRESENT**，所以 `Add` 交回的「放进去了没有」是
-「原来那个位置上有没有东西」而不是「现在有没有」；**走一遍的次序与交出数组的
-次序是同一个次序**（`AbstractSet::ToArray` 走的就是那一个走法），表里 `it` 与
-`ta` 两列恒等。
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3132** 例（上一轮
-3131，正好 +1）。
-
-**下一轮候选**：`CHashtable`（既有测试目录 `test/libcore/como/util/hashtable`，
-jsr166 没有它、harmony 有 `HashtableTest`）、`CTreeMap`/`CHashMap` 里真值表还没
-问到的那一族（`Replace` / `GetOrDefault` 在 `IMap` 上没有，所以当初整族没进表）。
-`and15` 底座现在还剩 `AbstractMap`/`AbstractSet`/`AbstractCollection` 三个没被
-单独问过。
-
-### 6.28 这一轮：`CHashtable`，2880 行 java 真值逐条相同
-
-**没有抓到缺陷**。`testHashtable` 21 → 22 例，新加的那一例是
-`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
-`/home/xilong/hd8t/tmp/jprobe/ht61.txt`，**2880** 行）。
-
-**第十七台真值机（`and16`，一台独立的底座）**：`java/util/Hashtable.java` 只 import
-了 `java.io.*` 与 `java.util.function.*`，换 package 名 + 补 `import java.util.*`
-就编过 —— 只动了三处 `Collections.synchronizedXxx(集合, this)` 的两参形式（那个形式
-不对包外，换一参的，与第四台 Vector 那一处同一个坑）。**它不依赖 HashMap /
-AbstractMap 那一套**，所以没并进 `and15`，另起 `/home/xilong/hd8t/tmp/jprobe/and16/`。
-
-**这张表问的与 HashMap 那台（第十五台）的分别（写同类测试会再用）**：
-- **链上后放的在先**（`AddEntry` 把新对插在链头），HashMap 是后放的在后；
-- **`Enumerator`（`keys()` / `elements()` / 三个视图的走法）从表的末尾往前走**
-  （`mTable[--i]`），所以 `{1=10, …, 8=80}` 走出来是 `8=80, 7=70, …, 1=10`；
-- **键与值都不许「没有」** —— `put` / `get` / `remove` / `contains` / `containsKey` /
-  `containsValue` 对 null 一律 NPE（HashMap 那张正相反，`null` 是一个正常的键）；
-- 桶号是 `(hash & 0x7FFFFFFF) % 表长`，与 HashMap 的 `h ^ (h >>> 16)` 拆高半不同。
-
-**一处差点漏掉的（值得记）：又有一组「变异不转红」是真值里没造出那个形状。**
-「Rehash 搬桶时从前往后」那组第一次是绿的 —— 本表 rehash 那一次（表长 11 → 23）
-**没有任何两个旧桶落到同一个新桶**，遍历方向于是没有可观察的差别。补了一条 spec
-（前 11 个放 1..10 与 24、第 12 个触发挪窝，于是 1 与 24 在旧桶 1 与 2 而新桶都是 1）
-之后它转成 12 行红。**这是第六十批那条（「变异不转红先想这一族问到了没有」）的第二次
-印证 —— 一条 spec 就能把一组变异从绿变红，比加一百行断言有用。**
-
-**变异 15 组全部非绿、没有等价变异**（`/home/xilong/hd8t/tmp/mut61.py`）：10 转红 +
-4 段错误 + 1 算错。**段错误的四组**：放进去了却不记个数、新对不插在链头（旧链丢了，
-走一遍解引用它）、照一张不在那里的表造（`t->GetSize` 是空指针）、「放进的什么都没放」。
-**算错那组是 SIGFPE（rc=-8）**:「构造器不查容量是负数」—— `Array<HashtableEntry*>(-1)`
-之后 `% mTable.GetLength()` 成了除以零。**转得最多的两组是「负载因子不是正数也不拒」
-（162 行）与「不为 null 的键不再被拒」（134 行）。**
-
-**一个解释器自己的坑（白跑一轮）**：`p:~=10` 这一步要把 `=` 处截断再取键，我第一版
-忘了 `*eq = 0`，于是 `atoi("~=10")` 得 0、「不在那里」的键变成一个 0 被放了进去 ——
-**症状是 null 那一族 134 行全答 `~` 而不是 `!NullPointerException`，一眼像实现不拒
-null**，而 `Hashtable::Put` 明明有那句检查、既有用例 `TestNothingIsAKeyNorAValue`
-也正守着它。**凡是 `k=v` 这种一步带两段的编码，切开之后两段都要单独取**（第三十五批
-「`String(op, colon - op)` 取的是冒号之前」是同一族）。
-
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3133** 例（上一轮
-3132，正好 +1）。
-
-**下一轮候选**：`CTreeMap` / `CHashMap` 里真值表还没问到的那一族（`Replace` /
-`GetOrDefault` 在 `IMap` 上没有，所以当初整族没进表）；`CLinkedBlockingQueue`（与
-`CArrayBlockingQueue` 同一份 `BlockingQueue.cpp`，既有 blockingqueue 目录已有一批）。
-`and16` 这台底座还能带 `java.util.Vector`（第四台 `and4` 已有）与 `java.util.Stack`。
-
-### 6.29 这一轮：`CConcurrentHashMap`，4268 行 java 真值，抓到一处缺陷
-
-**缺陷（一处，改前 55 行红、改后 4268/4268）**：带负载因子造表时，**负载因子不是个
-数（NaN）不拒**。java 判的是「不比零大」（`!(loadFactor > 0.0f)`），这一边判的是「不
-比零小」（`loadFactor <= 0.0f`）—— 而**一个不是数的东西既不比零大也不比零小**，于是
-`new ConcurrentHashMap(16, Float.NaN)` java 答 `IllegalArgumentException`，这一边收下
-并造出一张空表。改法：加 `Math::IsNaN(loadFactor)`，**一处**（三参构造器；两参那一支
-转调它）。**同一句检查在 `Hashtable` 与 `HashMap` 的构造器里本来就有** —— 「自己人不
-一致」照例是最快的线索（第六十一批 `Hashtable` 那台就问过这一族）。
-
-**第六十二台真值机**：`java.util.concurrent.ConcurrentHashMap` 本机 JDK 直接当真值
-（java.util.concurrent 那批都没有 Android-changed，照第四十一批以来的老规矩）。探针
-`/home/xilong/hd8t/tmp/jprobe/ConcurrentHashMap62.java` → `chm62.txt`（**4268** 行，全部进表）。生成
-器 `/home/xilong/hd8t/tmp/append_chm62.py`，变异 `/home/xilong/hd8t/tmp/mut62.py`
-（17 组，支持子串），文档 `/home/xilong/hd8t/tmp/doc62.py`。
-
-**为什么挑它**：`IConcurrentHashMap` 有 22 个方法，含 **`PutIfAbsent` /
-`Remove(key, value)` / `Replace` 两式** —— 正是当初 `HashMap` / `TreeMap` 那两台整族
-没问到的那一族（`IMap` 上没有）。既有 45 例是照 jsr166 迁的，没有 java 真值表。
-
-**一条被真值否掉的猜想（别再猜，记下来）**：我以为 java 的 `remove(key, null)` 会答
-`NullPointerException`（它的 `remove(Object, Object)` 明写着两个都不许是 null）——
-**实际答 false、一个不动**。这一边正是这个语义（注释里写着它专门修过「调用方不问答案
-时就落到 `ReplaceNode` 无条件删」），两边逐条相同。**反过来 `remove(null, v)` 是 NPE、
-`replace(k, null, n)` 与 `replace(k, o, null)` 都是 NPE** —— null 的规矩是逐条不同的，
-不要按一条推其余。
-
-**几条 java 事实（写同类测试会再用）**：**键与值都不许「没有」**（`put` / `putIfAbsent`
+| 1 | `DelayQueue::TakeOut` | the interrupt check is inside the loop, so `take()`, when **the queue already has something that has come due**, takes it away first and does not ask about the interrupt at all; Java is "ask on the way in" (its `take()` and `poll(timeout)` go through `lock.lockInterruptibly()`) | the check was moved to before the loop, and one place covers both entries, `take()` and `poll(time)` |
+| 2 | same as above | `poll(0)` likewise takes it away first → answers 1 rather than `!InterruptedException` | same as above |
+| 3 | `DelayQueue::Poll()` (no argument) | the `interruptible` it passes to `TakeOut` is **true**, while Java's `poll()` goes through `lock.lock()` and **does not ask about the interrupt at all** | changed to false |
+
+The fix touches only two places: one "ask about the interrupt on the way in" added before the `TakeOut` loop, and that parameter of `Poll()`. **The check inside the loop
+has to stay** (an interrupt that comes during the wait is handled by it). `Remove()` (no argument) goes through `Poll()`, so along the way it also agrees with Java
+(an empty queue answers `NoSuchElementException`, and the interrupt is ignored).
+
+**One "mistake of the test itself" that is not a defect** (a round wasted, worth recording): the reference side uses `isInterrupted()`, which **does not clear the flag**,
+and the interpreter on this side uses `Thread::Interrupted()`, which **does clear the flag**, so the second `ic` in the same spec answers false.
+
+**13 mutation groups, 12 not green (2 of them are "does not finish": `DelayOf` always answers already come due, and a negative time is not clamped to 0),
+1 group equivalent** (`/home/xilong/hd8t/tmp/mut45.py`). The equivalent group is "the come-due criterion `delay <= 0` changed to
+`delay < 0`" — **at nanosecond precision there is no "comes due at exactly this instant" that can be constructed stably**, the two sides answer exactly the same, and it is
+truly equivalent, not a case that was not written far enough.
+
+The 11 groups that turned red: not asking about the interrupt on the way in, `poll()` changed to mind the interrupt, `peek()` always answering none, `drainTo` drawing what has not come due,
+the room left answering 0, `contains` and `remove` changed to compare pointers, the heap's sift-up and sift-down each reversing direction once, null no longer refused.
+
+### 6.12 This round: `CPriorityBlockingQueue`, one "the order it was laid in" fixed
+
+The moment the reference table landed, 3 of the 67 lines were red, all **the same thing** (67/67 after the change): **a queue constructed from a collection
+has the wrong order laid out inside**. Java lays the whole batch into the array and then `heapify()` (sift down from `n/2 - 1` downward), and this side is
+`LetIn` one by one (sift up one by one). **The heap top has been right all along, so the existing 12 cases were never red even once** — only `toArray()`
+and `iterator()` can see it. The fix: lay the whole batch in, then `SiftDown` from the middle downward (one place, only in the constructor).
+
+**14 mutation groups, 13 not green, 1 equivalent** (`/home/xilong/hd8t/tmp/mut46.py`, supports `python3 mut46.py
+<substring of the group name>` to run only one group). **The equivalent group is "heapify built from the last one upward rather than from the middle downward"** — the bottom
+half are leaves to begin with, and one step of sinking does not move them, so the array is the same character by character; it is truly equivalent, not a case that was not written far enough. Of the 13 not green,
+two groups are **segmentation faults** (after the question "can it be compared" is removed, a null pointer is used as `IComparable`), and the rest that turned red are:
+the constructor changed back to putting in one by one, the heap's sift-up and sift-down each reversing direction once, null no longer refused, `peek()` always answering none, the room left
+answering 0, `contains` and `remove` changed to compare pointers, `drainTo` drawing the heap tail, not asking about the interrupt on the way in, `poll()` changed to mind the interrupt.
+
+### 6.13 This round: `CCopyOnWriteArrayList`, one "answer empty first, or answer speaks-past-the-end first" fixed
+
+The moment the reference table landed, 1 of the 76 lines was red (76/76 after the change): **putting a whole batch into a place that speaks past the end, this side answers
+"this batch is empty" first**. Java's `addAll(int, Collection)` **checks the index first**, and only then judges empty; this side's
+`AddAll(index, c, changed)` wrote the two sentences backwards. Only the one combination "index out of range + collection empty" can see it, and the existing 9 cases
+were never red even once. The fix is to move the out-of-range sentence to before "if empty, answer false" (one place).
+
+**All 13 mutation groups not green, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut47.py`, supports
+`python3 mut47.py <substring of the group name>` to run only one group). **Five of them are segmentation faults**: `Add(int,e)` / `Get` / `Set` /
+`RemoveAt` not checking the index (past the end of the vector), `Walk` not checking whether the collection is null, and **the walk walking the list itself rather than
+the copy** (that copy is then `delete`d by the walk itself, and what is at the head of the list is a block someone else has already released). The eight groups that turned red are:
+the place this batch changed, changed back; `addIfAbsent` and `addAllAbsent` no longer asking "is it in"; `SameThing` changed to compare only pointers;
+the walk's `remove()` no longer refused; the criterion of `removeAll` reversed; `clear()` a no-op.
+
+### 6.14 This round: `CCopyOnWriteArraySet`, 51 lines the same, line by line
+
+**No defect caught**. This set is the layer on top of "one list": `Add` goes through `AddIfAbsent`, `AddAll` goes through
+`AddAllAbsent` and answers "whether anything was really put in", and the other nine methods are forwarded directly — Java's `CopyOnWriteArraySet`
+is written exactly this way, so the 51 lines do not differ by one line.
+
+**All 13 mutation groups not green, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut48.py`, supports
+`python3 mut48.py <substring of the group name>` to run only one group): `Add` not asking whether it is in, `AddAll` not asking whether it is in, "whether it was put in"
+always answering true, the constructor changed to copy in as it is and not deduplicate, `remove` not really deleting, `removeAll` and `retainAll` swapped
+(two groups), `clear` a no-op, `contains` always answering not in, `containsAll` always answering in, `GetSize` always answering 0,
+`IsEmpty` always answering empty — 12 groups turned red, **1 group a segmentation fault** (`GetIterator` does not ask the list underneath for a walk, and what is handed back
+is a walk that is not there, and the moment the case walks it, it dereferences a null pointer).
+
+**One that would have been an equivalent mutation, and was therefore replaced**: taking out the explicitly written null check in `Constructor(ICollection*)`
+is not an equivalent misjudgment — underneath, `AddAll(nullptr)` → `AddAllAbsent` → `Walk` answers NPE once more, and the two sides' answers are the
+same (a defensive check, with another layer underneath). So that group was changed to "the constructor copies in as it is and does not deduplicate", and `nc:1,1,2` goes at once from
+size 2 to 3 (turned red).
+
+### 6.15 This round: `CArrayBlockingQueue`, "take it out" on the walk
+
+**One real defect caught**: `BlockingQueue::Itr::Remove()` answers `UnsupportedOperationException`, while Java's
+`ArrayBlockingQueue.Itr.remove()` **really takes that thing out of the queue**. 11 lines red among the 71 before the change, and not one of the existing 9 cases
+was red; after the change, 71/71. **The other half of the same fault is `RemoveAll`/`RetainAll` answering true and yet not one moving** (they are exactly
+"walk once + take away by the walk"), and fixing one place lines both families up together.
+
+**13 mutation groups, 11 not green, 2 equivalent** (`/home/xilong/hd8t/tmp/mut49.py`, supports
+`python3 mut49.py <substring of the group name>` to run only one group): 9 groups turned red, **2 groups segmentation faults** (the walk taking
+it without remembering "the one just handed out" → out of range; `drainTo` not checking that the collection is null → null pointer). **Both equivalent groups were checked out as "there was no observable difference to begin with",
+not a case that was not written far enough**: (1) removing the sentence `mNotFull.notify_all()` in `Remove(obj)` — the wait of this queue is
+**`WaitASlice`: it waits only 1 millisecond at a time** (so that an interrupt can wake it) and then goes back to the loop and looks again, so not notifying is only discovered one millisecond
+later; (2) removing the sentence "refuse null" in `Offer` — `PutIn` underneath has another layer on the way in (a defensive check, with another layer underneath,
+the same family as that place in COWAS of batch forty-eight).
+
+**One difference recorded and not changed**: Java's walk walks the queue itself, and this side walks the copy (those 4 `ik;iw` lines differ, written in
+§4.25). Java's `Itr` holds indexes into the ring array, and this side is `std::deque`, whose indexes drift, so copying it over would line up only half.
+
+### 6.16 This round: `CSynchronousQueue`, a queue that never holds a thing
+
+**Three real defects caught** (3 lines red among the 45 before the change + 1 case red among the existing 11 + 1 self-written case red, 13/13 after the change):
+"take it out" on the walk answers UOE while Java answers ISE; draining into itself is not refused (Java answers IAE, and **the same thing
+is checked in the `BlockingQueue` family** — its own people disagreeing is, as usual, the fastest clue); "drained out without asking how many were
+drained" is treated as NPE (Java uses a return value, here an out-parameter, this line did not go into the table, and a self-written case was written separately to hold both drains).
+
+**One existing assertion was changed** (disclosed): `WhatIsAskedOfOneTheMomentItIsMade` locks exactly "remove on the walk answers
+UOE".
+
+**13 mutation groups, 12 not green, 1 equivalent** (`/home/xilong/hd8t/tmp/mut50.py`, supports
+`python3 mut50.py <substring of the group name>`): 8 groups turned red, **4 groups are "runs forever"** (the walk lying that there is still a next,
+putting "none" in no longer refused, and the negative time of offer/poll no longer clamped to 0 — the last two groups are exactly the same family of fault that batches thirty-eight through forty
+fixed on three other classes, and this side was already right). **The equivalent group is removing the interrupt
+check on the way into `Meet`: the sentence in the loop during the wait can still ask it, the same family as that place in `Condition::WaitFor` of batch forty-one** (the two places
+hold the same thing with the same words, and taking out only one is made up by the other).
+
+**One process lesson (stepped on this round, the second time)**: the baseline of a mutation script has to `make libcore` itself before running — after I
+restored the source (`.after`) I did not rebuild, and in the first pass 12 of the 13 groups ran **the old .so**, the baseline itself
+was 10/13, and the whole round was void. **After "restore the source" there must follow "rebuild + run the baseline once".**
+
+### 6.17 This round: `CLinkedBlockingQueue`, the one that is the same implementation as ABQ
+
+**No defect caught**: of 85 lines of reference values, 83 lines go into the table, the same, line by line. It is the other
+coclass of the `BlockingQueue` that batch forty-nine changed (the whole of `CLinkedBlockingQueue.h` is one line, `Coclass(...), public BlockingQueue {}`),
+and that place "take it out on the walk" takes effect on both classes together. This batch extended the criterion to this side (the 7 `irx` lines in the table:
+walk one step and then take it away; Java answers the one that was walked to, and the queue has one fewer).
+
+**All 13 mutation groups not green, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut51.py`, supports
+`python3 mut51.py <substring of the group name>`): 9 groups turned red, **1 group a segmentation fault** (drainTo not checking "whether what is drained into is not there"
+→ null pointer), **3 groups "runs forever"** (the negative time of offer/poll no longer clamped to 0 — exactly the same family of fault that batches thirty-eight through forty fixed on
+three other classes, and this side was already `nanos > 0 ? nanos : 0`; and **drainTo no longer refusing
+"drain into itself" → it calls take while holding its own lock, and so deadlocks itself** — that line was its protection to begin with).
+
+**Two script pitfalls (both stepped on this round)**: (1) the same sentence `if (interruptible && Thread::Interrupted())` occurs four times in this
+file, two of them indented by 8 spaces (inside the waiting loop), and an anchor written at 4 spaces can match only the two on the way in
+— the index has to be counted by what was matched; (2) **after an anchor is changed, the old text of the next patch has to be written as the changed form** (my
+second version of the patch matched nothing, silently, so that group stayed NOT APPLIED).
+
+**Candidates for the next round**: `CThreadPoolExecutor` (9/104), `CConcurrentSkipListMap/Set` (the skiplist directory already has
+tests), the bounded/unbounded two of `CLinkedBlockingDeque` (`LinkedBlockingDequeBoundedTest` /
+`LinkedBlockingDequeUnboundedTest`, the same family as that `remainingCapacity` difference in §4.27).
+
+### 6.18 This round: `CTimeUnit`, seven ways of counting time
+
+**One defect caught**: `TimedWait` and `TimedJoin` ask "whom to wait on" first and "how long to wait" afterwards, while Java asks the time first
+— see §4.28. Of 242 lines of reference values, 239 lines go into the table; 28 lines red before the change (`tjn:0` / `tjn:-1` / `twn:0` /
+`twn:-1`, seven lines each: Java answers "nothing happened", and this side answers NPE), 239/239 after the change, and the existing 10 cases were never red even once.
+
+**14 mutation groups, 13 not green, 1 equivalent** (`/home/xilong/hd8t/tmp/mut52.py`, supports
+`python3 mut52.py <substring of the group name>`): 11 groups turned red (not clamping both ends → 8/11 and 6/11, rounding toward negative infinity → 6/11,
+a non-positive of sleep/wait no longer answered on the spot → 9/11 each, what is waited on not being there no longer refused → 9/11, `GetName` off by one character → 9/11,
+`ToString` changed to lowercase → 9/11, `GetUnit` answering the next one → 7/11, `Convert` reversed → 8/11, one second made a thousand
+times smaller → 6/11), **1 group a segmentation fault** (`TimedJoin` no longer refusing a thread that is not there → null pointer), **1 group runs forever**
+("a time to wait that is not positive still goes and waits" → those 14 `tjc` lines join the thread that is asking right now, and wait forever).
+
+**Two lessons about mutations (both stepped on this round)**:
+
+1. **A mutation that is all green is not necessarily a case that was not written far enough; it may also be that the table does not have that combination**. The group "a time to wait that is not positive still goes and waits"
+   was 11/11 at first, because the 190-line table never had the combination "a real thread + a time that is not positive"
+   — `tjn` had only asked `1` (the thread is not there, and it is refused before the time is asked). After adding `tjc` (join the thread that is asking
+   right now, passing 0 and -1) it immediately became "runs forever". **When filling in a criterion for a branch of the kind "if it is not positive, do not wait", think through whether the other half of the parameters is blocked by a refusal of the layer in front.**
+2. **The group "waiting on something that cannot be waited on is no longer refused" is a truly equivalent mutation, not a coverage gap**: the object in the table "nobody is holding
+   its lock" is itself a `TimeUnit`, it inherits `SyncObject`, and **it itself is `ISynchronize`**,
+   and after that check is removed, `SyncObject::Wait` underneath still answers `IllegalMonitorStateException` — there is another layer underneath ("a defensive check, with another layer underneath", met for the fourth time). The reference table cannot ask "an object that is not `ISynchronize`
+   at all", because **in Java any object can be waited on**, and there is no such thing to ask.
+
+**Candidates for the next round**: `CThreadPoolExecutor` (9/104), `CConcurrentSkipListMap` /
+`CConcurrentSkipListSet` (the skiplist directory already has tests; jsr166's Map 60 / Set 41 / SubMap 92),
+the bounded and unbounded two of `CLinkedBlockingDeque` (`LinkedBlockingDequeBoundedTest` /
+`LinkedBlockingDequeUnboundedTest`, the same family as that `remainingCapacity` difference in §4.27).
+
+### 6.19 This round: `CConcurrentSkipListMap` and `CConcurrentSkipListSet`
+
+**Two defects caught** (see §4.29): the minimum and the maximum of an empty table should be refused rather than answering "none"; and at what moment "a key cannot say where it
+stands" is refused — the root cause is **the direction of the comparison was reversed**. 58 lines of reference values, 13 lines red before the change (map 7: four lines of empty-table
+`fk` / `lk`, one line of empty-table `gx`, two lines of `ckx` / `rmx` when the table has something; set 6: four lines of empty-table `sf` / `sl`,
+two lines of `cox` / `rox` when the table has something), 58/58 after the change. `testSkipList` 8/8 (6 → 8).
+
+**Two existing assertions were changed (disclosed)**: the two sentences in `WhatIsAskedOfOneTheMomentItIsMade` and
+`TakingOutAndTakingAway`, "an empty table's `FirstKey` answers NOERROR and hands back a null pointer", lock exactly the answer that was
+changed away, and they have been changed to `como::util::E_NO_SUCH_ELEMENT_EXCEPTION` (measured on Java: asking
+`firstKey()` of an empty table throws `NoSuchElementException`).
+
+**All 14 mutation groups not green, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut53.py`, supports
+`python3 mut53.py <substring of the group name>`): 10 groups turned red, **4 groups segmentation faults** (no longer refusing a key that cannot say where it stands → the walk
+gets a null pointer; an empty table's `FirstKey` no longer refusing → `mHead->mForward[0]` is empty and its `mKey` is still taken;
+`Remove` not unlinking; `Clear` not clearing).
+
+**One pitfall of the probe itself (stepped on this round)**: `rm:` is three characters and `g:` is two, and writing `substring(2)` when taking the argument
+takes the colon in too, and `Integer.valueOf(":1")` throws `NumberFormatException` — the symptom is "every line in the whole table that
+has to take a key away answers !NumberFormatException", which at a glance looks like the implementation refusing.
+
+**Candidates for the next round**: `CThreadPoolExecutor` (9/104), the bounded and unbounded two of `CLinkedBlockingDeque`
+(`LinkedBlockingDequeBoundedTest` / `LinkedBlockingDequeUnboundedTest`).
+
+### 6.20 This round: three atomic arrays
+
+**The same, line by line, and nothing that answers wrong was caught**: 83 lines of reference values (integer 46, long 19, reference 18).
+`testAtomicIntegerArray` 8/8 (7 → 8), `testAtomicLongArray` 8/8 (7 → 8),
+`testAtomicReferenceArray` 7/7 (6 → 7).
+
+**One place changed that the reference values cannot see (disclosed)**: the addition of `AddAndGet` was changed to compute as an unsigned of the same width — see §4.30.
+Taking the change out, the three binaries are still all green, so **do not treat it as a defect that was caught**: what was changed is the step that produces the answer, not
+the answer itself.
+
+**All 16 mutation groups not green** (`/home/xilong/hd8t/tmp/mut54.py`, supports
+`python3 mut54.py <substring of the group name>`, running three binaries at once and reporting in three sections, integer / long integer / thing): 13 groups turned red,
+**3 groups crashed** (no longer refusing the position that is not in the row → an out-of-range read of `mValues[i]`). Another two groups take out the change of this round,
+and both groups are all green — this difference itself has no observable consequence on the shipping tree.
+
+**One script pitfall (stepped on this round, and the cost was large)**: the first version of the mutation script's "restore" read in as text and wrote back as text,
+and the result was that `AtomicIntegerArray.cpp` and `AtomicLongArray.cpp` were written as the contents of `AtomicReferenceArray.cpp`,
+so the last `make libcore` would not build, the `.so` stayed on the last mutation group, and the sanity sentence at the close reported
+a false failure. **Restore always by bytes**: read with `open(...,'rb')`, write back by bytes, and after writing read it once more and compare with the original bytes;
+newlines in an anchor are swapped for that file's own `\r\n` / `\n`.
+
+**Candidates for the next round**: `CLongAdder` / `CDoubleAdder` (there are implementations, existing 6 cases and 5 cases, jsr166 13 / 11),
+`CAtomicReference` (10), `CAtomicStampedReference` (7) / `CAtomicMarkableReference` (7),
+`CExecutors` (jsr166 `ExecutorsTest` 32).
+
+### 6.21 This round: two adders
+
+**The same, line by line, and nothing that answers wrong was caught**: 39 lines of reference values (long 22, double 17). `testLongAdder` 6/6
+(5 → 6), `testDoubleAdder` 5/5 (4 → 5).
+
+**14 mutation groups, 13 groups turned red, 1 group equivalent** (`/home/xilong/hd8t/tmp/mut55.py`, running two
+binaries at once and reporting in two sections). The equivalent group is "the total does not count base in" — `mBase` on this side, other than
+the `exchange(0)` of `SumThenReset`, is never written by anyone, and is constantly 0 (Java adds on base when nobody is contending,
+and this side always adds into a slot), so taking it out has no observable difference, and **it is not a case that was not written far enough**.
+
+**One pitfall of the script itself (stepped on this round, and it reports a false failure)**: the mutation script counts how many cases
+passed by `[  PASSED  ] N tests.`, and **when only one case is left gtest writes `1 test.` (singular)**, which does not match and is treated as "crashed"
+and reported as `CRASH rc=1` (rc=1 is only that a case is red). Changed to the regular expression `tests?\.`. **Anything reported as `CRASH rc=1`
+is this false alarm**; `rc=-6` / `rc=-11` are negative (real signals), and are not affected.
+
+**Candidates for the next round**: `CAtomicReference` (10), `CAtomicStampedReference` (7) /
+`CAtomicMarkableReference` (7), `CExecutors` (jsr166 `ExecutorsTest` 32),
+`CThreadPoolExecutor` (9/104).
+
+### 6.22 This round: three atomic references
+
+**The same, line by line, and nothing that answers wrong was caught**: 56 lines of reference values (reference 20, stamped 19, markable 17).
+`testAtomicReference` 8/8 (7 → 8), `testAtomicStampedReference` 8/8 (7 → 8),
+`testAtomicMarkableReference` 7/7 (6 → 7).
+
+**All 15 mutation groups not green** (`/home/xilong/hd8t/tmp/mut56.py`, running three binaries at once and reporting in three sections):
+14 groups turned red + **1 group a segmentation fault** (`Get` always handing back "none" → an existing case takes it and reads the value, a null
+pointer). No equivalent mutation.
+
+**The gap left by batch fifty-four was filled in**: in that batch's `AtomicReferenceArray` table the three things
+each have a different value, so "by the same one" and "equal by value" cannot be told apart. This batch makes, for each thing, another one
+"as much as it, but not it", and the line `n:#1;cas:#1e=#2` → false pins down Java's "compare by reference"
+— **wherever the comparison is by reference, a line like this has to be left**.
+
+**Candidates for the next round**: `CExecutors` (jsr166 `ExecutorsTest` 32),
+`CThreadPoolExecutor` (9/104), the bounded variant of `CLinkedBlockingDeque`.
+
+### 6.23 This round: what `containsValue` recognizes is equals, and the deduplication of `CConcurrentSkipListSet` is asked by multiple threads
+
+**One defect** (reference values `/home/xilong/hd8t/tmp/jprobe/SL51.java`, the local OpenJDK): see §4.29 item
+3. `testSkipList` 10/10 (8 → 10).
+
+**Why the reference table cannot ask it**: every line of the table is a string of operations one thread walks to the end, and "two values that are not the same thing
+answer equal to each other" can be asked only with a value that **has an equals of its own and cannot be ordered** — the kind of value in the table that "cannot say
+where it stands" (`NewThingThatCannotBeOrdered`, a list) has only `Object`'s equals,
+Java answers false by `Object.equals`, which happens to be the same answer as this side comparing "whether it is the same one". So this one is not
+in the table, and is written alone as a case, the value being an `EqualByNumber` that implements `IRunnable` and `Equals` and does not implement `IComparable`;
+two `Integer`s (10 and 11) are used as a comparison — those two can be ordered, and they answer correctly both before and after the change.
+
+**Two pitfalls of compiling (they will be used again when writing cases of the same kind)**: `Runnable` stands on both `SyncObject` and `IRunnable`,
+so it stands on `IInterface` **twice** — an `EqualByNumber*` cannot be handed over as `IInterface*`
+("ambiguous base"), and it has to be handed over as `IRunnable*` (held by `AutoPtr<IRunnable>`); also
+`IID_IRunnable` is in `como::core`, and the test file needs `using como::core::IID_IRunnable;`.
+
+**Another case (self-written, not carried over from jsr166)**: `OnlyOneOfManyThreadsAddingTheSameThingIsToldItWentIn`
+— the "deduplication" of a set cannot be asked by even one line of the single-threaded reference table (every spec in the table is one thread walking to the end, and the line where `add`
+answers false for "already in it" needs a table that is already holding something, and cannot see what happens when two threads put at the same time).
+8 threads each put the same number 100 times: the number of times told that it went in is exactly 1, and the size is exactly 1; then each puts its own number, and the
+size must be 9. After the mutation (changing `*added = SUCCEEDED(ec) && (nullptr == held)` in `Add` to
+`*added = SUCCEEDED(ec)`), that case is red: 800 against 1, 800 against 8. **Every concurrent container that has "deduplication" semantics
+should ask this sentence.**
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3128** cases (the previous round 3127,
+exactly +1).
+
+**Candidates for the next round**: `CExecutors` (jsr166 `ExecutorsTest` 32), `CThreadPoolExecutor` (jsr166
+`ThreadPoolExecutorTest` 104, and the interface face on this side is narrower), the bounded variant of `CLinkedBlockingDeque`.
+
+### 6.24 This round: `CConcurrentLinkedDeque`, 78 lines of reference values the same, line by line
+
+**No defect caught**. `testConcurrentLinkedDeque` 13/13 (12 → 13), and the case added is
+`WhatJavaAnswersOfADequeWithTwoEnds` (reference values `/home/xilong/hd8t/tmp/jprobe/cld57.txt`,
+78 lines, one row per line; §4.6 has what this table covers).
+
+**Why it is worth doing over**: the 12 cases of batch fifteen were written by "asking the JDK one by one", and what they ask is a single
+method; this table asks what it looks like **after a string of operations** (put three, take two, then take out by "what it equals",
+then look at both ends, then walk once), and the families of the two ends and "should it answer an error or should it answer empty" show a mistake of direction
+easily only after they are strung together — the group that turned red the most in the mutations (16 lines) is exactly "the end something is put into is swapped for the other end".
+
+**Two pitfalls of writing this table**: (1) elements are all text, and `z` is the mark for "not there", so **the table cannot
+have an element named z** (in the first batch of reference values, the `z` of those lines `a:x;a:y;a:x;a:z` was taken as a null handle, and the whole line answered
+`!NullPointerException`). (2) For a step of the kind `nc:` / `ad:` that "gives a collection", an empty string wants an
+**empty collection** and not "no collection", and "no collection" is written separately as `adz` / `nc:z`.
+
+**One fact about Java (consistent with what those existing 12 cases wrote, but worth recording again)**: this deque's
+`remove(null)`, `removeFirstOccurrence(null)`, and `removeLastOccurrence(null)` always answer
+`NullPointerException`, while `contains(null)` answers false and does not refuse — the ones that are put in always refuse null,
+and the ones that ask whether it is in never refuse.
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3129** cases (the previous round 3128,
+exactly +1).
+
+**Candidates for the next round**: `CLinkedTransferQueue` (§4.7, 56 → migrated 42, 13 cases; `transfer` has to wait for a
+thread to come and take it over, and the reference-value face is narrower than this one), `CExecutors` (jsr166 `ExecutorsTest` 32, and this side has only three
+static methods), the Java 8 half of `CConcurrentHashMap`.
+
+### 6.25 This round: `CLinkedTransferQueue`, 83 lines of reference values the same, line by line
+
+**No defect caught**. `testLinkedTransferQueue` 14/14 (13 → 14), and the case added is
+`WhatJavaAnswersOfAQueueThatHandsOneOver` (reference values `/home/xilong/hd8t/tmp/jprobe/ltq57.txt`,
+83 lines, one string of operations per line; §4.7 has what this table covers).
+
+**This table fills in one that §4.7 had as "not covered"**: `testAddAllSelf` (adding the queue itself into itself) —
+the line `n;a:1;ads;ta;sz` in the table is it, and `AbstractQueue::AddAll` already had that check that refuses itself.
+
+**The reference-value face is a bit wider than the `ConcurrentLinkedDeque` one**: this queue never waits when something is put in (unbounded),
+so `put` / `add` / `offer` can all be asked by a single thread; what has to wait is `transfer` and `take`, and the table does not ask
+them even one step (those are held by the existing four cases `HandingOneOver...` and `AHandOver...`).
+**The family "nobody comes to take it over" is the point of this table**: after `ttt:1:10` (nobody comes, the time is waited out) not one is left in the queue
+— the thing was **taken back**, and Java's comment does not say this sentence; it was measured on the JDK in batch sixteen.
+
+**22 mutation groups, 18 groups turned red + 3 groups run forever + 2 groups equivalent** (`/home/xilong/hd8t/tmp/mut58.py`,
+one of the groups changed in `AbstractQueue.cpp`). The three that run forever: `dts` (drain into itself) no longer refused, and
+the sentence `nanos > 0 ? nanos : 0` in `TryTransfer` and `Poll` no longer clamping a time that is not positive to 0 —
+a negative time then falls into "wait forever", exactly the same family of fault that batches thirty-eight through forty fixed on three other classes, and this side
+was already right. **The two equivalent ones**: (1) `HasWaitingConsumer` always answering nobody waiting — every line of this table is
+one thread walking to the end, and nobody has ever waited, so the two columns `hw` / `wc` are constantly false / 0 (these two questions are held by the existing multithreaded case
+`HowManyThreadsAreWaitingForOne`); (2) the constructor not checking that the collection is null — `AbstractQueue::AddAll` underneath
+has another layer ("a defensive check, with another layer underneath", met for the fourth time).
+
+**Two pitfalls of writing this table**: (1) a step with an argument, of the kind `dtm:N`, has to use `StartsWith("dtm:")` and not
+`Equals("dtm")` — the first version wrote it wrong, and the whole family of those 4 `dtm` lines answered `!UnknownStep`. (2) `rm` (taking the head of the queue
+out) is `[out] IInterface**` on `IQueue`, and what it hands over is **its own reference**
+(`x.MoveTo(head)`), and after catching it that reference has to be given back.
+
+**One fact about Java**: `poll()` (untimed) pays no attention to the interrupt at all, while `poll(time)` and
+`tryTransfer(time)` both ask about the interrupt on the way in — the same shape as the DelayQueue family of batch forty-five;
+`tryTransfer` (untimed) does not mind the interrupt either, because it does not wait at all.
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3130** cases (the previous round 3129,
+exactly +1).
+
+**Candidates for the next round**: `CExecutors` (jsr166 `ExecutorsTest` 32), the Java 8 half of `CConcurrentHashMap`,
+the bounded variant of `CLinkedBlockingQueue`.
+
+### 6.26 This round: `CLinkedHashMap`, 3718 lines of Java reference values the same, line by line
+
+**No defect caught**. `testLinkedHashMap` 22 → 23 cases, and the case added is
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` (reference values
+`/home/xilong/hd8t/tmp/jprobe/lhm59.txt`, 3718 lines).
+
+**The reference oracle of machine fifty-nine uses the base of machine fourteen (`and15`), and not one character has to be changed** — among the nine java.util classes that batch thirty-six
+copied in for `CHashSet`, there is `LinkedHashMap.java` (the treeified
+node of `HashMap` grows on an entry of `LinkedHashMap`, so it was already there). The probe `LHM59.java` replaces `HashMap`
+with `LinkedHashMap`, and adds only two things: **the question "the oldest pair"** (on the Java side it is the
+first item of one walk, and on this side it is `ILinkedHashMap::GetEldest`) and **the operation of the `get` step** (on the kind of table ordered "by the order they were asked",
+one read is one access, and it moves that pair to the end).
+
+**Only two places in the reference table where `LinkedHashMap` differs from `HashMap`** (the rest of the questions and answers are the same character by character):
+the order of one walk, and who the oldest pair is. **So the group "the hash does not fold the high half" turns red on the `HashMap` machine, and
+on this machine is an equivalent mutation** — folding the high half only changes the bucket, and everything this table asks (one walk, the three views,
+`toString`, `hashCode`) walks by the linked list or sums by pairs, and has nothing to do with the bucket. (Truly equivalent, not a case that was not written far enough.)
+
+**12 mutation groups, 9 turned red + 2 segmentation faults + 1 equivalent** (`/home/xilong/hd8t/tmp/mut59.py`, two of the groups
+changed in `HashMap.cpp`). The two segmentation-fault groups are "not unlinking after deleting a pair" and "clearing the table clears only the hash table and not the linked list"
+— an entry that has already been released is left on the linked list, and one walk dereferences it. The one that turned the most is "the oldest pair answered as the pair
+put in last" (492 lines).
+
+**Two facts about Java (they will be used again when writing tests of the same kind)**: (1) **"asking whether a key is in" is not an access**
+(`containsKey` does not move that pair), while `get` is; (2) **putting in a key that is already there also counts as one
+access** (Java's `putVal`, on the branch `e != null`, also calls `afterNodeAccess`) — on this side it is handled by
+the virtual-function callback sentence in `HashMap::PutVal`, several entries all enter from that one place, and changing one place is enough.
+
+**One pitfall of the probe itself (the one of batch thirty-seven met again)**: what is written in a spec is "an operation", and `has:`
+(asking whether a key is in) was only "a question" to begin with; after writing it into `newa:16,0.75;a:1=10,2=20,3=30;has:2`, the Java
+side throws `RuntimeException`, and the hundred-odd lines of the whole spec are all `!RuntimeException` — at a glance it looks like the implementation
+is wrong. The fix is to let `has:` also be able to be an operation in the probe (it should have been able to: asking whether it is in does not change anything).
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3131** cases (the previous round 3130,
+exactly +1).
+
+**Candidates for the next round**: `CLinkedHashSet` (the `and15` base is ready-made, the same machine as `LinkedHashMap`, and there is an existing
+test directory `test/libcore/como/util/linkedhashset`), `CHashtable`, the family in `CTreeMap`/`CHashMap`
+that the reference table has not asked yet (`Replace` / `GetOrDefault` are not on `IMap`, so that whole family did not go into the table on the `HashMap`
+machine at the time).
+
+### 6.27 This round: `CLinkedHashSet`, 3170 lines of Java reference values the same, line by line
+
+**No defect caught**. `testLinkedHashSet` 15 → 16 cases, and the case added is
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` (reference values
+`/home/xilong/hd8t/tmp/jprobe/lhs60.txt`, **3170** lines).
+
+**The reference oracle of machine sixty is the probe of machine sixteen (the HashSet machine) with one class name changed, and not one character was changed** —
+`LinkedHashSet.java` was already in the `and15` base (`HashSet`'s readObject mentions it, and
+the treeified node of `HashMap` grows on an entry of `LinkedHashMap`). The probe `LHS60.java` is
+`HS36.java` with `HashSet` replaced by `LinkedHashSet`, and **not one character of the questions was moved**: `IHashSet`
+and Java's `Set` match exactly on this point. The difference from the HashSet table is only the order answered by the two columns `it` (one walk)
+and `ta` (the array handed out) — the rest of the questions and answers are the same character by character.
+
+**One that was nearly missed (worth recording): one group of "equivalent mutation" was really a family the reference values had not asked.**
+In the first version of the table, the `newc:` family (constructed with room) was all empty sets with no operation, or only small integers put in,
+and **the hash order of small integers happens to be the order they were put in** (the bucket number is `value & (table length - 1)`), so the mutation group "replace the order-preserving
+table underneath with the one that does not preserve order" **was green**. After adding three specs that cross the table length
+(the kind `"newc:16,0.75;a:5,3,1,9,17"`) it turned into 9 lines red. **When a mutation does not turn red, besides thinking
+"does this place have an observable difference", also think "has this family been asked".**
+
+**13 mutation groups, 12 turned red + 1 segmentation fault, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut60.py`:
+three groups in `LinkedHashSet.cpp`, eight groups in `HashSet.cpp`, two groups in `HashMap.cpp`). The segmentation-fault
+group is "constructed from a collection that is not there, without looking first" — the path `HashSet::Constructor(c)` underneath
+is not walked at all (`LinkedHashSet` only borrows its capacity branch), so taking this sentence out is
+a null pointer. **Of those eight HashSet groups, the ones that turned the most are "what is in said to be not in" (292 lines) and "not one of those put in from a collection
+was put in" (286 lines).**
+
+**Two facts about Java (they will be used again when writing tests of the same kind)**: underneath this set is a `LinkedHashMap`,
+**the element is placed on the key, and the value is constantly the same PRESENT**, so the "whether it was put in" that `Add` hands back is
+"whether there was something at that position originally" and not "whether there is something now"; **the order of one walk and the order of the array handed out
+are the same order** (`AbstractSet::ToArray` walks that one walk), and the two columns `it` and
+`ta` in the table are constantly equal.
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3132** cases (the previous round
+3131, exactly +1).
+
+**Candidates for the next round**: `CHashtable` (existing test directory `test/libcore/como/util/hashtable`;
+jsr166 does not have it, and harmony has `HashtableTest`), the family in `CTreeMap`/`CHashMap` that the reference table has not
+asked yet (`Replace` / `GetOrDefault` are not on `IMap`, so that whole family did not go into the table at the time).
+The `and15` base still has three left that have not been asked on their own: `AbstractMap`/`AbstractSet`/`AbstractCollection`.
+
+### 6.28 This round: `CHashtable`, 2880 lines of Java reference values the same, line by line
+
+**No defect caught**. `testHashtable` 21 → 22 cases, and the case added is
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` (reference values
+`/home/xilong/hd8t/tmp/jprobe/ht61.txt`, **2880** lines).
+
+**The reference oracle of machine seventeen (`and16`, a base of its own)**: `java/util/Hashtable.java` imports only
+`java.io.*` and `java.util.function.*`, and changing the package name + adding `import java.util.*`
+makes it compile — only three places of the two-argument form `Collections.synchronizedXxx(collection, this)` were touched (that form
+is not visible outside the package, so it was changed to the one-argument form, the same pitfall as that place in Vector of machine four). **It does not depend on the HashMap /
+AbstractMap set**, so it was not merged into `and15`, and `/home/xilong/hd8t/tmp/jprobe/and16/` was started separately.
+
+**How what this table asks differs from the HashMap machine (machine fifteen) (it will be used again when writing tests of the same kind)**:
+- **what was put later on a chain is first** (`AddEntry` inserts the new pair at the head of the chain), and HashMap has what was put later last;
+- **`Enumerator` (`keys()` / `elements()` / the walks of the three views) walks from the end of the table forward**
+  (`mTable[--i]`), so `{1=10, …, 8=80}` walks out as `8=80, 7=70, …, 1=10`;
+- **neither a key nor a value is allowed to be "none"** — `put` / `get` / `remove` / `contains` / `containsKey` /
+  `containsValue` are always NPE for null (the HashMap table is the opposite, and `null` is a normal key);
+- the bucket number is `(hash & 0x7FFFFFFF) % table length`, different from HashMap's `h ^ (h >>> 16)` splitting the high half.
+
+**One that was nearly missed (worth recording): another group of "the mutation does not turn red" is that the reference values did not construct that shape.**
+The group "when Rehash moves buckets, from front to back" was green the first time — the one rehash of this table (table length 11 → 23)
+**does not have any two old buckets falling into the same new bucket**, so the direction of the walk has no observable difference. After adding one spec
+(the first 11 put 1..10 and 24, and the 12th triggers the move, so 1 and 24 are in old buckets 1 and 2 while both new buckets are 1)
+it turned into 12 lines red. **This is the second confirmation of the line of batch sixty ("when a mutation does not turn red, first think whether this family has been asked")
+— one spec can turn a mutation group from green to red, which is more useful than adding a hundred lines of assertions.**
+
+**All 15 mutation groups not green, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut61.py`): 10 turned red +
+4 segmentation faults + 1 arithmetic error. **The four segmentation-fault groups**: put in but the count not recorded, the new pair not inserted at the head of the chain (the old chain is lost,
+and one walk dereferences it), constructed from a table that is not there (`t->GetSize` is a null pointer), "nothing that was put in was put in".
+**The arithmetic-error group is SIGFPE (rc=-8)**: "the constructor does not check that the capacity is negative" — after `Array<HashtableEntry*>(-1)`,
+`% mTable.GetLength()` became division by zero. **The two groups that turned the most are "a load factor that is not positive is not refused either"
+(162 lines) and "a key that is not null is no longer refused" (134 lines).**
+
+**One pitfall of the interpreter itself (a round wasted)**: the step `p:~=10` has to cut at `=` and then take the key, and my first version
+forgot `*eq = 0`, so `atoi("~=10")` got 0, and the key "not there" became a 0 that was put in —
+**the symptom is that the whole family of 134 null lines answers `~` rather than `!NullPointerException`, which at a glance looks like the implementation not refusing
+null**, while `Hashtable::Put` clearly has that check, and the existing case `TestNothingIsAKeyNorAValue`
+holds it too. **Wherever an encoding of one step carries two segments, of the kind `k=v`, both segments have to be taken separately after the cut** (batch thirty-five's
+"`String(op, colon - op)` takes what is before the colon" is the same family).
+
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3133** cases (the previous round
+3132, exactly +1).
+
+**Candidates for the next round**: the family in `CTreeMap` / `CHashMap` that the reference table has not asked yet (`Replace` /
+`GetOrDefault` are not on `IMap`, so that whole family did not go into the table at the time); `CLinkedBlockingQueue` (the same
+`BlockingQueue.cpp` as `CArrayBlockingQueue`, and the existing blockingqueue directory already has a batch).
+This `and16` base can also carry `java.util.Vector` (machine four, `and4`, already has it) and `java.util.Stack`.
+
+### 6.29 This round: `CConcurrentHashMap`, 4268 lines of Java reference values, one defect caught
+
+**The defect (one place; 55 lines red before the change, 4268/4268 after)**: when constructing a table with a load factor, **a load factor that is not a
+number (NaN) is not refused**. What Java judges is "not greater than zero" (`!(loadFactor > 0.0f)`), and what this side judges is "not
+less than zero" (`loadFactor <= 0.0f`) — and **a thing that is not a number is neither greater than zero nor less than zero**, so
+`new ConcurrentHashMap(16, Float.NaN)` Java answers `IllegalArgumentException`, and this side accepts it
+and constructs an empty table. The fix: add `Math::IsNaN(loadFactor)`, **one place** (the three-argument constructor; the two-argument branch
+forwards to it). **The same check was already in the constructors of `Hashtable` and `HashMap`** — "its own people
+disagree" is, as usual, the fastest clue (the `Hashtable` machine of batch sixty-one had already asked this family).
+
+**The reference oracle of machine sixty-two**: the local JDK's `java.util.concurrent.ConcurrentHashMap` is used directly as the reference values
+(that java.util.concurrent batch has no Android-changed, following the old rule since batch forty-one). The probe
+`/home/xilong/hd8t/tmp/jprobe/ConcurrentHashMap62.java` → `chm62.txt` (**4268** lines, all of them go into the table). The generator
+is `/home/xilong/hd8t/tmp/append_chm62.py`, the mutations `/home/xilong/hd8t/tmp/mut62.py`
+(17 groups, supports a substring), and the document `/home/xilong/hd8t/tmp/doc62.py`.
+
+**Why it was picked**: `IConcurrentHashMap` has 22 methods, including **`PutIfAbsent` /
+`Remove(key, value)` / the two forms of `Replace`** — exactly the family that the `HashMap` / `TreeMap` machines
+did not ask at the time (`IMap` does not have them). The existing 45 cases were migrated from jsr166, and there was no Java reference table.
+
+**One conjecture the reference values rejected (do not guess it again; it is written down)**: I thought Java's `remove(key, null)` would answer
+`NullPointerException` (its `remove(Object, Object)` states that neither is allowed to be null) —
+**in fact it answers false, and not one moves**. This side is exactly this semantic (the comment writes that it was specially fixed so that "when the caller does not ask for the answer
+it falls into `ReplaceNode` and deletes unconditionally"), and the two sides are the same, line by line. **The other way around, `remove(null, v)` is NPE, and
+both `replace(k, null, n)` and `replace(k, o, null)` are NPE** — the rules for null differ line by line,
+so do not infer the rest from one line.
+
+**A few facts about Java (they will be used again when writing tests of the same kind)**: **neither a key nor a value is allowed to be "none"** (`put` / `putIfAbsent`
 / `replace` / `remove(k)` / `containsKey` / `containsValue` / `contains` / `get` /
-`putAll(null)` 一律 NPE），与 `HashMap` 那张相反；**`mappingCount()` 是 Long 而 `size()`
-是 Integer**；**`keys()` / `elements()` 两个枚举与三个视图的走法次序相同**（桶号是
-`(键 ^ 键>>>16) & (表长-1)`，与 `HashMap` 那一台同一个算法）；**带负载因子的构造器拒的
-不是「不比零小」而是「不比零大」**（本批的缺陷）。
+`putAll(null)` are always NPE), the opposite of the `HashMap` table; **`mappingCount()` is Long and `size()`
+is Integer**; **the two enumerations `keys()` / `elements()` have the same walk order as the three views** (the bucket number is
+`(key ^ key>>>16) & (table length - 1)`, the same algorithm as the `HashMap` machine); **what the constructor with a load factor refuses
+is not "not less than zero" but "not greater than zero"** (the defect of this batch).
 
-**变异 17 组全部转红、没有等价变异**（`/home/xilong/hd8t/tmp/mut62.py`）。转得最多的是
-「放进的什么都没放」（929 行）与「不为 null 的值不再被拒」（241 行）。**两组第一版
-NOT APPLIED**：锚点取自 `Replace` 而实际要改的是 `PutVal`（同一句
-`if (nullptr == key || nullptr == value)` 在文件里有两个）—— **变异脚本必须报 NOT
-APPLIED 而不是静默跳过**（第二十六批那条）。
+**All 17 mutation groups turned red, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut62.py`). The ones that turned the most are
+"nothing that was put in was put in" (929 lines) and "a value that is not null is no longer refused" (241 lines). **Two groups were NOT APPLIED in the first version**:
+the anchor was taken from `Replace` while what actually had to be changed was `PutVal` (the same sentence
+`if (nullptr == key || nullptr == value)` occurs twice in the file) — **a mutation script must report NOT
+APPLIED and not skip silently** (the line of batch twenty-six).
 
-**一个探针自己的坑（白跑一轮）**：`p:1=10,2=20` 这种一步放多对的编码，第一版只按一对
-解析 → `Integer.valueOf("10,2=20")` 抛 `NumberFormatException`，**715 行整族染红**
-（第六十一批 `p:` 那个坑的同族：凡是 `k=v` 这种带两段的编码，切开之后两段都要单独取，
-并且要支持逗号分隔的多对）。
+**One pitfall of the probe itself (a round wasted)**: the encoding that puts several pairs in one step, of the kind `p:1=10,2=20`, was parsed as only one pair in the first version
+→ `Integer.valueOf("10,2=20")` throws `NumberFormatException`, and **the whole family of 715 lines was dyed red**
+(the same family as the `p:` pitfall of batch sixty-one: wherever an encoding carries two segments, of the kind `k=v`, both segments have to be taken separately after the cut,
+and several pairs separated by commas have to be supported).
 
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3134** 例（上一轮 3133，
-+1）。**套件报的是 3109** —— `testBugHuntCollections` 那 25 例的 gtest 汇总行被运行时
-DEBUG 日志插断没被解析到（单跑 25/25，第二十五批那条同族噪声），不是回归。
-`testConcurrentHashMap` 45 → 46 例。
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3134** cases (the previous round 3133,
++1). **What the suite reported was 3109** — the gtest summary line of those 25 cases of `testBugHuntCollections` was broken up by a runtime
+DEBUG log and was not parsed (a run alone is 25/25, the same family of noise as the line of batch twenty-five), and it is not a regression.
+`testConcurrentHashMap` 45 → 46 cases.
 
-**下一轮候选**：`CThreadPoolExecutor`（executor 目录 26 例，构造参数的拒绝与 Future 的
-回答形状可问，但要避开时间相关的）、`CConcurrentLinkedQueue`（34 例是 jsr166 迁的、
-没有 java 真值表）、`CExecutors`。**面窄、不值得再扩的**：`skiplist`（`IConcurrentSkipListMap`
-只有 10 个方法，既有两张表共 60 行已经问完）、`concurrenthashmap`（本批已问）。
+**Candidates for the next round**: `CThreadPoolExecutor` (26 cases in the executor directory; the refusal of constructor parameters and the shape of a Future's
+answer can be asked, but what depends on time has to be avoided), `CConcurrentLinkedQueue` (34 cases were migrated from jsr166, and
+there is no Java reference table), `CExecutors`. **Faces too narrow to be worth widening again**: `skiplist` (`IConcurrentSkipListMap`
+has only 10 methods, and the existing two tables, 60 lines together, have already been asked through), `concurrenthashmap` (asked in this batch).
 
-### 6.30 这一轮：`CAtomicInteger`，1311 行 java 真值逐条相同
+### 6.30 This round: `CAtomicInteger`, 1311 lines of Java reference values the same, line by line
 
-**没有抓到缺陷**。`testAtomicInteger` 19 → 20 例，新加的那一例是
-`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
-`/home/xilong/hd8t/tmp/jprobe/ai63.txt`，**1311** 行全部进表）。
+**No defect caught**. `testAtomicInteger` 19 → 20 cases, and the case added is
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` (reference values
+`/home/xilong/hd8t/tmp/jprobe/ai63.txt`, **1311** lines, all of them go into the table).
 
-**第六十三台真值机**：本机 JDK 的 `java.util.concurrent.atomic.AtomicInteger`
-（java.util.concurrent 那批都没有 Android-changed，照第四十一批以来的老规矩可以直接当
-真值）。探针 `/home/xilong/hd8t/tmp/jprobe/AI63.java`，生成器
-`/home/xilong/hd8t/tmp/append_ai63.py`，变异 `/home/xilong/hd8t/tmp/mut63.py`
-（15 组，支持子串），文档 `/home/xilong/hd8t/tmp/doc63.py`。
+**The reference oracle of machine sixty-three**: the local JDK's `java.util.concurrent.atomic.AtomicInteger`
+(that java.util.concurrent batch has no Android-changed, and by the old rule since batch forty-one it can be used directly as
+reference values). The probe is `/home/xilong/hd8t/tmp/jprobe/AI63.java`, the generator
+`/home/xilong/hd8t/tmp/append_ai63.py`, the mutations `/home/xilong/hd8t/tmp/mut63.py`
+(15 groups, supports a substring), and the document `/home/xilong/hd8t/tmp/doc63.py`.
 
-**这一张表比前面几张都窄**：一个装着一个数的盒子，可观察的只有「现在装的是几」与每一
-个操作交回的那一个数（12 个方法；`ToString` 不在接口上、`hashCode` 两边都不按值重写，
-所以两样都没问）。**面窄但每一个数都是定死的** —— 加到头与减到头都照 Java 的 int
-回绕（`IncrementAndGet` 从 MAX_VALUE 走到 MIN_VALUE、`AddAndGet(2147483647)` 从 5 走到
--2147483644），不是被拒，也不是换成一个装不下的类型。
+**This table is narrower than the ones before it**: a box holding one number, and what is observable is only "what number it holds now" and the one number
+each operation hands back (12 methods; `ToString` is not on the interface, and `hashCode` is not rewritten by value on either side,
+so neither was asked). **The face is narrow, but every number is fixed** — adding to the end and subtracting to the end both wrap the way Java's int
+does (`IncrementAndGet` goes from MAX_VALUE to MIN_VALUE, `AddAndGet(2147483647)` goes from 5 to
+-2147483644), and it is not refused, and it is not changed into a type that cannot hold it.
 
-**变异 15 组，14 转红、1 等价**。**等价那组记下来（不是用例没写够）**：把 `WrapAdd` 的
-`(unsigned int)value + (unsigned int)delta` 改成有符号的 `value + delta` —— **在这台
-机器这个编译器上生成的是同一条加法指令，两次跑出来逐字相同**。**同一件事换个形状问才
-看得出**：「到头了就夹住而不许回绕」那组立刻转红 228 行。**变异不转红时，除了想「这一
-处有没有可观察的差别」（第五十九批那条）与「这一族问到了没有」（第六十批那条），还要
-想「换个形状问同一件事」。**
+**15 mutation groups, 14 turned red, 1 equivalent**. **The equivalent group is written down (not a case that was not written far enough)**: changing `WrapAdd`'s
+`(unsigned int)value + (unsigned int)delta` into the signed `value + delta` — **on this
+machine, with this compiler, what is generated is the same addition instruction, and the two runs come out the same character by character**. **The same thing, asked in another shape, is what
+can be seen**: the group "once it has reached the end, clamp it and do not allow wraparound" turned red at once, 228 lines. **When a mutation does not turn red, besides thinking "does this
+place have an observable difference" (the line of batch fifty-nine) and "has this family been asked" (the line of batch sixty), also
+think "ask the same thing in another shape".**
 
-**一条接口上的怪处（记下来，别去改 cdl）**：`IAtomicInteger.cdl` 里惰性写那一个办法拼
-成了 **`LzaySet`**（lazy 的前两个字母换了位置），C++ 侧的方法名就是这个拼写；真值表
-里那一步的编码照 java 叫 `lz:`，COMО 侧调的是 `LzaySet`。
+**One oddity on the interface (written down, and the cdl is not to be changed)**: the lazy-write method in `IAtomicInteger.cdl` was spelled
+**`LzaySet`** (the first two letters of lazy swapped), and the method name on the C++ side is this spelling; the encoding of that step in the reference table
+is called `lz:` after Java, and what the COMO side calls is `LzaySet`.
 
-**顺手确认的一点**：`WeakCompareAndSet` 与 `CompareAndSet` 在这张表上**逐行答同一个答案**
-（单线程下没有可观察的差别）。两条都问进表，是为了将来谁改其中一个时另一个还在。
+**One point confirmed along the way**: `WeakCompareAndSet` and `CompareAndSet` **answer the same answer line by line** on this table
+(under a single thread there is no observable difference). Both were asked into the table, so that if someone later changes one of them the other is still there.
 
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3135** 例（上一轮 3134，
-+1）。
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3135** cases (the previous round 3134,
++1).
 
-**下一轮候选**：`CAtomicLong`（同目录 18 例，`IAtomicLong` 的方法面与 `IAtomicInteger`
-**逐字相同**，把 `AI63.java` 换一个类型即可，边界换成 64 位的那两个数）、
-`CAtomicBoolean`（10 例，面最小：只有 6 个方法）、`CConcurrentLinkedQueue`（34 例是
-jsr166 迁的、没有 java 真值表）。
+**Candidates for the next round**: `CAtomicLong` (18 cases in the same directory; the method face of `IAtomicLong` and `IAtomicInteger` is
+**the same character by character**, and it only takes changing `AI63.java` to another type, with the boundaries changed to those two 64-bit numbers),
+`CAtomicBoolean` (10 cases, the smallest face: only 6 methods), `CConcurrentLinkedQueue` (34 cases were
+migrated from jsr166, and there is no Java reference table).
 
-### 6.31 这一轮：`CAtomicLong`，1311 行 java 真值逐条相同
+### 6.31 This round: `CAtomicLong`, 1311 lines of Java reference values the same, line by line
 
-**没有抓到缺陷**。`testAtomicLong` 18 → 19 例，新加的那一例是
-`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes`（真值
-`/home/xilong/hd8t/tmp/jprobe/al64.txt`，**1311** 行全部进表）。
+**No defect caught**. `testAtomicLong` 18 → 19 cases, and the case added is
+`WhatEveryLineSaysAndDoesIsWhatTheJavaOneSaysAndDoes` (reference values
+`/home/xilong/hd8t/tmp/jprobe/al64.txt`, **1311** lines, all of them go into the table).
 
-**第六十四台真值机是第六十三台那一份换一个类型**：`IAtomicLong.cdl` 的方法面与
-`IAtomicInteger.cdl` **逐字相同**（12 个方法，含同一个 `LzaySet` 拼写），所以探针
-`AL64.java` 是 `AI63.java` 把 `AtomicInteger` 换成 `AtomicLong`、把两端的数换成 64 位
-的那两个（`9223372036854775807` 与 `-9223372036854775808`）—— 一个字的结构都没改。
-生成器 `/home/xilong/hd8t/tmp/append_al64.py`（由 `append_ai63.py` 同样换出来），
-变异 `/home/xilong/hd8t/tmp/mut64.py`（15 组），文档 `/home/xilong/hd8t/tmp/doc64.py`。
-**凡是与另一个类「方法面逐字相同」的类，照一台已经搭好的探针换个类型就能再来一台，
-十几分钟的事。**
+**The reference oracle of machine sixty-four is the one of machine sixty-three with one type changed**: the method face of `IAtomicLong.cdl` and
+`IAtomicInteger.cdl` is **the same character by character** (12 methods, including the same `LzaySet` spelling), so the probe
+`AL64.java` is `AI63.java` with `AtomicInteger` replaced by `AtomicLong` and the numbers at the two ends replaced by the two 64-bit
+ones (`9223372036854775807` and `-9223372036854775808`) — not one character of the structure was changed.
+The generator is `/home/xilong/hd8t/tmp/append_al64.py` (swapped out of `append_ai63.py` the same way),
+the mutations `/home/xilong/hd8t/tmp/mut64.py` (15 groups), and the document `/home/xilong/hd8t/tmp/doc64.py`.
+**For any class whose "method face is the same character by character" as another class, changing the type of a probe that has already been stood up brings another machine,
+and it is a matter of a dozen minutes.**
 
-**一个实现上的差别（不改，记下来）**：`AtomicInteger.cpp` 有一份 `WrapAdd` 做回绕，
-`AtomicLong.cpp` **没有** —— 它在每一处就地写
-`(Long)((unsigned long long)v + (unsigned long long)delta)`。两处的语义一致（真值表逐
-条相同），只是写法不同。**写变异锚点时不要照另一个文件猜** —— 本批 15 组里 9 组第一次
-是 NOT APPLIED，全是照 `AtomicInteger` 那份抄的锚点（`WrapAdd(v, 1)`、`Integer` 参数
-声明）。
+**One difference of implementation (not changed, written down)**: `AtomicInteger.cpp` has a `WrapAdd` that does the wraparound,
+and `AtomicLong.cpp` **does not** — at each place it writes in place
+`(Long)((unsigned long long)v + (unsigned long long)delta)`. The semantics of the two places agree (the reference table is the same,
+line by line), and only the writing differs. **When writing a mutation anchor, do not guess from another file** — 9 of the 15 groups of this batch were
+NOT APPLIED the first time, all of them anchors copied from the `AtomicInteger` one (`WrapAdd(v, 1)`, an `Integer` parameter
+declaration).
 
-**变异 15 组，14 转红、1 等价**，与 `AtomicInteger` 那台**同形**：等价的又是「把无符号
-相加改成有符号相加」（同一条加法指令），而**「到头了就夹住而不许回绕」那组转红 80 行**。
-**这是第六十三批那条（「换个形状问同一件事」）的第二次印证。**
+**15 mutation groups, 14 turned red, 1 equivalent**, **the same shape** as the `AtomicInteger` machine: the equivalent one is again "changing the unsigned
+addition into a signed addition" (the same addition instruction), while **the group "once it has reached the end, clamp it and do not allow wraparound" turned red, 80 lines**.
+**This is the second confirmation of the line of batch sixty-three ("ask the same thing in another shape").**
 
-**回归**：223 二进制 / 221 passed / 0 failed / 2 skipped / **3136** 例（上一轮 3135，
-+1）。
+**Regression**: 223 binaries / 221 passed / 0 failed / 2 skipped / **3136** cases (the previous round 3135,
++1).
 
-**下一轮候选**：`CAtomicBoolean`（同目录 10 例，面最小：只有 6 个方法 ——
-`CompareAndSet` / `Get` / `GetAndSet` / `LzaySet` / `Set` / `WeakCompareAndSet`，
-一张表约 200 行）、`CConcurrentLinkedQueue`（34 例是 jsr166 迁的、没有 java 真值表）、
-`CThreadPoolExecutor`（executor 目录 26 例）。**换类型就能再来一族的做法还能用在**：
-`CAtomicLongArray` / `CAtomicReferenceArray`（与 `CAtomicIntegerArray` 同族，后者已有
-真值表）。
+**Candidates for the next round**: `CAtomicBoolean` (10 cases in the same directory, the smallest face: only 6 methods —
+`CompareAndSet` / `Get` / `GetAndSet` / `LzaySet` / `Set` / `WeakCompareAndSet`,
+a table of about 200 lines), `CConcurrentLinkedQueue` (34 cases were migrated from jsr166, and there is no Java reference table),
+`CThreadPoolExecutor` (26 cases in the executor directory). **The way of changing the type and bringing another family can also be used on**:
+`CAtomicLongArray` / `CAtomicReferenceArray` (the same family as `CAtomicIntegerArray`, and the latter already has
+a reference table).
 
-### 6.32 这一轮：`CSemaphore` 先问中断，抓到一处缺陷
+### 6.32 This round: `CSemaphore` asks about the interrupt first, and one defect was caught
 
-`Semaphore::Take` 原来只在**等的时候**才问中断（循环里那句
-`if (interruptible && Thread::Interrupted())`），于是「中断已经站着、而许可正好有的」
-那一次调用会**把许可拿走并答 NOERROR**。java 是先问中断再问有没有许可：
-`AQS.acquireSharedInterruptibly` 与 `tryAcquireSharedNanos` 的第一句都是
-`if (Thread.interrupted()) throw new InterruptedException();`，所以答
-`InterruptedException`、一个许可都不动、中断标志被这次回答用掉。
+`Semaphore::Take` used to ask about the interrupt only **while waiting** (the sentence in the loop
+`if (interruptible && Thread::Interrupted())`), so the call "the interrupt is already standing, and there happens to be a permit"
+**takes the permit away and answers NOERROR**. Java asks about the interrupt before asking whether there is a permit:
+the first sentence of both `AQS.acquireSharedInterruptibly` and `tryAcquireSharedNanos` is
+`if (Thread.interrupted()) throw new InterruptedException();`, so the answer is
+`InterruptedException`, not one permit moves, and the interrupt flag is used up by this answer.
 
-改法是在 `Take` 进门、**查完「要的个数不是负数」之后**加一句：
+The fix is to add one sentence in `Take`, on the way in, **after checking "the number asked for is not negative"**:
 
 ```cpp
 if (interruptible && Thread::Interrupted()) {
@@ -2382,3287 +2377,3265 @@ if (interruptible && Thread::Interrupted()) {
 }
 ```
 
-位置有两处讲究：**在「不等的问法」之前**（`TryAcquire(0, unit)` 也要 IE，java 一样），
-**在负数检查之后**（java 先答 `IllegalArgumentException`）。
+The position has two points of care: **before "the question that does not wait"** (`TryAcquire(0, unit)` also has to be IE, and Java is the same),
+**after the negative check** (Java answers `IllegalArgumentException` first).
 
-真值（`/home/xilong/hd8t/tmp/jprobe/Sem66.java`，JDK 17）：公平与不公平各五种问法
-（`acquire` / `acquire(2)` / `tryAcquire(5000 ms)` / `tryAcquire(2, 5000 ms)` /
-`tryAcquire(0 ms)`）**十条全部**答 `InterruptedException`、许可仍是 3；而
-`acquireUninterruptibly` 拿走一个（剩 2）且中断标志仍站着。
+Reference values (`/home/xilong/hd8t/tmp/jprobe/Sem66.java`, JDK 17): five questions each, fair and non-fair
+(`acquire` / `acquire(2)` / `tryAcquire(5000 ms)` / `tryAcquire(2, 5000 ms)` /
+`tryAcquire(0 ms)`), **all ten** answer `InterruptedException`, and the permits are still 3; while
+`acquireUninterruptibly` takes one away (2 left) and the interrupt flag is still standing.
 
-改前：新用例 `AnInterruptThatIsStandingEndsItBeforeItBegins` 的**十条全红**（26 处失败：
-回答、taken、许可数各一处上下）。改后 `testSemaphore` 15/15。变异 2 组全红
-（`/home/xilong/hd8t/tmp/mut66.py`）：摘掉进门那一句；以及「被中断带走的人不从排队数里
-减掉」—— 后者由 `AThreadThatWaitsForAPermitIsCounted` 抓（那条也扩成公平/不公平各一遍、
-两个等待者 2 → 1 → 0）。
+Before the change: **all ten** of the new case `AnInterruptThatIsStandingEndsItBeforeItBegins` were red (26 failures:
+the answer, taken, and the permit count, one place each, above and below). After the change, `testSemaphore` 15/15. Both of the 2 mutation groups were red
+(`/home/xilong/hd8t/tmp/mut66.py`): removing the sentence on the way in; and "a person taken away by an interrupt is not subtracted from the queue count"
+— the latter is caught by `AThreadThatWaitsForAPermitIsCounted` (that one was also widened to once fair and once non-fair,
+two waiters 2 → 1 → 0).
 
-### 6.33 这一轮：`CPhaser` 的带时间等待把「时间不是正数」问在了中断之前
+### 6.33 This round: the timed wait of `CPhaser` asks "the time is not positive" before the interrupt
 
-`Phaser::WaitForTheNextRound` 的循环里先看 `once`（时间为 0）再问中断，而负数时间被
-调用处夹成 0（`nanos > 0 ? nanos : 0`），于是 `AwaitAdvanceInterruptibly(phase, 0 或负数, unit)`
-在**中断已经站着**时答的是 `TimeoutException`。java 先问中断：
-`awaitAdvanceInterruptibly` 的两个入口都是先进 `doWaitAdvance` 再判时间，所以答
-`InterruptedException`、标志被这次回答用掉。
+In the loop of `Phaser::WaitForTheNextRound`, `once` (the time is 0) is looked at before the interrupt is asked, and a negative time is
+clamped to 0 at the call site (`nanos > 0 ? nanos : 0`), so `AwaitAdvanceInterruptibly(phase, 0 or a negative, unit)`,
+when **the interrupt is already standing**, answers `TimeoutException`. Java asks about the interrupt first:
+both entries of `awaitAdvanceInterruptibly` enter `doWaitAdvance` first and then judge the time, so the answer is
+`InterruptedException`, and the flag is used up by this answer.
 
-改法：把循环里那句 `if (interruptible && Thread::Interrupted())` 挪到 `once` 之前。
+The fix: move the sentence `if (interruptible && Thread::Interrupted())` in the loop to before `once`.
 
-真值（JDK 17，`/home/xilong/hd8t/tmp/jprobe/P67.java` 与 `P67b.java`）：中断站着时，
-0 / -5 / 1 毫秒三种都给 `InterruptedException` 且标志被清掉；**没有中断时** 0 与负数
-都立刻答 `TimeoutException`（0 ms 那次实测 18 ms 回来）。
+Reference values (JDK 17, `/home/xilong/hd8t/tmp/jprobe/P67.java` and `P67b.java`): when the interrupt is standing,
+all three of 0 / -5 / 1 milliseconds give `InterruptedException` and the flag is cleared; **when there is no interrupt**, 0 and a negative
+both answer `TimeoutException` at once (the 0 ms one came back in a measured 18 ms).
 
-改前改后：新用例 `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` 的
-第 6、7 两格改前红（答 Timeout，标志没被清），改后 `testPhaser` 17/17。
+Before and after the change: cells 6 and 7 of the new case `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited` were red before the change (answering Timeout, the flag not cleared), and after the change `testPhaser` 17/17.
 
-变异 3 组（`/home/xilong/hd8t/tmp/mut67.py`）：把中断挪回时间之后 → 红；把
-`interruptible &&` 摘掉（不可打断的等也被打断）→ 红；在循环**之前**加一次中断检查 →
-**绿**，后一组是等价变异：调用方在进 `WaitForTheNextRound` 之前已经用
-`if (now != phase)` 把「那一轮已经过去 / 这一族已经结束」的调用答掉了，所以循环之前
-那一次检查走不到。
+3 mutation groups (`/home/xilong/hd8t/tmp/mut67.py`): moving the interrupt back to after the time → red; removing
+`interruptible &&` (a wait that cannot be interrupted is interrupted too) → red; adding one interrupt check **before** the loop →
+**green**, and the last group is an equivalent mutation: the caller, before entering `WaitForTheNextRound`, has already used
+`if (now != phase)` to answer away the calls "that round has already passed / this family has already ended", so the check before the loop
+cannot be reached.
 
-## 7. 本轮自写、不是从 jsr166 搬来的用例
+## 7. Cases written this round, not carried over from jsr166
 
-三处，都写在源文件里并标了来源，不为凑数：
+Three places, all written in the source file and marked with where they came from, and not to pad the count:
 
 - `CConcurrentHashMapTest.TheKeysAskedForAsAnArrayOfAnInterfaceTheyDoNotAnswer`
-  与 `...NothingWhereAGatheringIsWantedIsRefusedByEveryView` —— §6 第 4、5 条的
-  回归，jsr166 没有对应的方法。
+  and `...NothingWhereAGatheringIsWantedIsRefusedByEveryView` — the regressions of §6 items 4 and 5,
+  and jsr166 has no corresponding method.
 - `AtomicIntegerTest.WhatACountDoesAtEitherEnd` / `AtomicLongTest.WhatACountDoesAtEitherEnd`
-  —— 两端回绕。jsr166 的 `VALUES` 里虽然有 `MIN/MAX_VALUE`，但它的 `addAndGet`
-  只试 `+2/-4`，回绕这一支它没考；这里补上，防的是「改成回绝或改成别的类型」。
+  — wraparound at both ends. Although jsr166's `VALUES` has `MIN/MAX_VALUE`, its `addAndGet`
+  only tries `+2/-4`, and it did not test the wraparound branch; it is filled in here, guarding against "changed into a refusal, or changed into another type".
 
-## 8. 无法执行的测试与环境限制
+## 8. Tests that cannot be run, and limits of the environment
 
-- `jsr166` 里大量用例靠 `JSR166TestCase` 的 `threadFailures` / 超时框架与
-  `assertIteratorExhausted`，COMO 侧没有对应物。多线程那条一律写成
-  「明确的完成条件 + `Join(10000)`」，不用「睡一会儿再看」。
-- 所有并发用例都在**同一进程内**跑，不做跨进程，也不依赖调度时序；本轮没有
-  一条用例是「跑十次有时不中」的那种。
-- 本机 `runAllTests.sh` 的默认 `-t` 是 `como_linux_x64`（release 树）。改
-  libcore 源码后必须 `make -j16 libcore` 再把 `libcore.so` 拷到 `$BIN_PATH`，
-  否则量的是旧代码。
+- A large number of cases in `jsr166` rely on `JSR166TestCase`'s `threadFailures` / timeout framework and
+  `assertIteratorExhausted`, and the COMO side has no counterpart. The multithreaded one is always written as
+  "an explicit completion condition + `Join(10000)`", and not "sleep a while and then look".
+- All concurrent cases run **inside the same process**, with no cross-process, and they do not depend on scheduling timing; this round has
+  not one case of the kind "run it ten times and sometimes it misses".
+- The default `-t` of `runAllTests.sh` on this machine is `como_linux_x64` (the release tree). After changing
+  libcore source, `make -j16 libcore` must be done and then `libcore.so` copied to `$BIN_PATH`,
+  or what is measured is the old code.
 
-## 9. 回归基线
+## 9. Regression baseline
 
-**2026-10-13（本轮）**：194 二进制 / 192 passed / 0 failed / 2 skipped /
-**2682** 例（本轮之前 193 / 191 / 0 / 2 / **2600**）。全套跑法：
-`./tools/runAllTests.sh -s -o <目录>`（必须从仓库根起）。
+**2026-10-13 (this round)**: 194 binaries / 192 passed / 0 failed / 2 skipped /
+**2682** cases (before this round 193 / 191 / 0 / 2 / **2600**). How the full suite is run:
+`./tools/runAllTests.sh -s -o <directory>` (it has to be started from the repository root).
 
-本轮涉及的分项目标，逐个单跑过：
-`testConcurrentLinkedQueue` 34/34、
-`testConcurrentHashMap` 45/45、
-`testAtomicInteger` 19/19、
-`testAtomicLong` 18/18、
-`testAtomicBoolean` 10/10、
-`testLinkedList` 64/64、
-`testThreadLocal` 5/5。
+The per-item targets this round touches were each run alone:
+`testConcurrentLinkedQueue` 34/34,
+`testConcurrentHashMap` 45/45,
+`testAtomicInteger` 19/19,
+`testAtomicLong` 18/18,
+`testAtomicBoolean` 10/10,
+`testLinkedList` 64/64,
+`testThreadLocal` 5/5.
 
-**2026-10-16（这一轮：`CPhaser` 与 `CSemaphore`）**：223 二进制 / 221 passed /
-0 failed / 2 skipped / **3066** 例（这一轮之前 223 / 221 / 0 / 2 / **3061**，正好
-+3 +2）。本轮涉及的分项目标：`testPhaser` 16/16（13 → 16）、
-`testSemaphore` 10/10（8 → 10）。
+**2026-10-16 (this round: `CPhaser` and `CSemaphore`)**: 223 binaries / 221 passed /
+0 failed / 2 skipped / **3066** cases (before this round 223 / 221 / 0 / 2 / **3061**, exactly
++3 +2). The per-item targets this round touches: `testPhaser` 16/16 (13 → 16),
+`testSemaphore` 10/10 (8 → 10).
 
-**2026-10-16（这一轮：`CCyclicBarrier`）**：223 二进制 / 221 passed /
-0 failed / 2 skipped / **3069** 例（上一轮 3066，正好 +3）。本轮涉及的分项目标：
-`testCyclicBarrier` 9/9（6 → 9）。
+**2026-10-16 (this round: `CCyclicBarrier`)**: 223 binaries / 221 passed /
+0 failed / 2 skipped / **3069** cases (the previous round 3066, exactly +3). The per-item target this round touches:
+`testCyclicBarrier` 9/9 (6 → 9).
 
-**2026-10-16（同一轮的后半：`CCountDownLatch` 与 `CExchanger`）**：223 二进制 /
-221 passed / 0 failed / 2 skipped / **3071** 例（前半 3069，正好 +2）。本轮涉及的
-分项目标：`testCountDownLatch` 11/11（9 → 11）、`testExchanger` 7/7。
+**2026-10-16 (the second half of the same round: `CCountDownLatch` and `CExchanger`)**: 223 binaries /
+221 passed / 0 failed / 2 skipped / **3071** cases (the first half 3069, exactly +2). The per-item targets this round touches:
+`testCountDownLatch` 11/11 (9 → 11), `testExchanger` 7/7.
 
-**2026-10-16（这一轮：`CReentrantLock` 与 `ILock` 的四个新问法）**：223 二进制 /
-221 passed / 0 failed / 2 skipped / **3076** 例（上一轮 223 / 221 / 0 / 2 /
-**3071**，正好 +5）。本轮涉及的分项目标：`testReentrantLock` 18/18（13 → 18）。
-改了 `ILock`（多了四个方法），所以 `testReadWriteLock` 9/9 与 `testStampedLock`
-13/13 一并跑过 —— **那两个视图类上这四个新方法本批只有实现，没有专门的用例**，
-等它们各自那一批的真值表。
+**2026-10-16 (this round: `CReentrantLock` and four new questions of `ILock`)**: 223 binaries /
+221 passed / 0 failed / 2 skipped / **3076** cases (the previous round 223 / 221 / 0 / 2 /
+**3071**, exactly +5). The per-item target this round touches: `testReentrantLock` 18/18 (13 → 18).
+`ILock` was changed (four methods added), so `testReadWriteLock` 9/9 and `testStampedLock`
+13/13 were run along with it — **on those two view classes these four new methods have only an implementation in this batch, and no case of their own**,
+waiting for the reference table of each of their own batches.
 
-**2026-10-16（这一轮：`CReentrantReadWriteLock`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3080** 例（上一轮 3076，正好 +4）。本轮涉及的分项目标：
-`testReadWriteLock` 13/13（9 → 13）；改的是同一族锁，所以 `testReentrantLock` 18/18
-与 `testStampedLock` 13/13 一并跑过。
+**2026-10-16 (this round: `CReentrantReadWriteLock`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3080** cases (the previous round 3076, exactly +4). The per-item target this round touches:
+`testReadWriteLock` 13/13 (9 → 13); what was changed is the same family of locks, so `testReentrantLock` 18/18
+and `testStampedLock` 13/13 were run along with it.
 
-**2026-10-16（这一轮：`CStampedLock`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3083** 例（上一轮 3080，正好 +3）。本轮涉及的分项目标：
-`testStampedLock` 16/16（13 → 16）；改的是同一族锁，所以 `testReentrantLock` 18/18
-与 `testReadWriteLock` 13/13 一并跑过。
+**2026-10-16 (this round: `CStampedLock`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3083** cases (the previous round 3080, exactly +3). The per-item target this round touches:
+`testStampedLock` 16/16 (13 → 16); what was changed is the same family of locks, so `testReentrantLock` 18/18
+and `testReadWriteLock` 13/13 were run along with it.
 
-**2026-10-16（这一轮：`CLinkedBlockingDeque`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3086** 例（上一轮 3083，正好 +3）。本轮涉及的分项目标：
-`testLinkedBlockingDeque` 15/15（12 → 15）；本批没有改实现。
+**2026-10-16 (this round: `CLinkedBlockingDeque`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3086** cases (the previous round 3083, exactly +3). The per-item target this round touches:
+`testLinkedBlockingDeque` 15/15 (12 → 15); this batch did not change the implementation.
 
-**2026-10-16（这一轮：`CDelayQueue`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3088** 例（上一轮 3086，正好 +2）。本轮涉及的分项目标：
-`testDelayQueue` 17/17（15 → 17）。
+**2026-10-16 (this round: `CDelayQueue`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3088** cases (the previous round 3086, exactly +2). The per-item target this round touches:
+`testDelayQueue` 17/17 (15 → 17).
 
-**2026-10-17（这一轮：`CPriorityBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3090** 例（上一轮 3088，正好 +2）。本轮涉及的分项目标：
-`testPriorityBlockingQueue` 14/14（12 → 14）。
+**2026-10-17 (this round: `CPriorityBlockingQueue`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3090** cases (the previous round 3088, exactly +2). The per-item target this round touches:
+`testPriorityBlockingQueue` 14/14 (12 → 14).
 
-**2026-10-17（这一轮：`CCopyOnWriteArrayList`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3091** 例（上一轮 3090，正好 +1）。本轮涉及的分项目标：
-`testCopyOnWrite` 10/10（9 → 10）。
+**2026-10-17 (this round: `CCopyOnWriteArrayList`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3091** cases (the previous round 3090, exactly +1). The per-item target this round touches:
+`testCopyOnWrite` 10/10 (9 → 10).
 
-**2026-10-17（这一轮：`CCopyOnWriteArraySet`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3093** 例（上一轮 3091，正好 +2）。本轮涉及的分项目标：
-`testCopyOnWrite` 12/12（10 → 12）。
+**2026-10-17 (this round: `CCopyOnWriteArraySet`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3093** cases (the previous round 3091, exactly +2). The per-item target this round touches:
+`testCopyOnWrite` 12/12 (10 → 12).
 
-**2026-10-17（这一轮：`CArrayBlockingQueue`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3095** 例（上一轮 3093，正好 +2）。本轮涉及的分项目标：
-`testArrayBlockingQueue` 11/11（9 → 11）。
+**2026-10-17 (this round: `CArrayBlockingQueue`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3095** cases (the previous round 3093, exactly +2). The per-item target this round touches:
+`testArrayBlockingQueue` 11/11 (9 → 11).
 
-**2026-10-17（这一轮：`CSynchronousQueue`）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3097** 例（上一轮 3095，正好 +2）。本轮涉及的分项目标：
-`testSynchronousQueue` 13/13（11 → 13）。
+**2026-10-17 (this round: `CSynchronousQueue`)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3097** cases (the previous round 3095, exactly +2). The per-item target this round touches:
+`testSynchronousQueue` 13/13 (11 → 13).
 
-**2026-10-17（这一轮：`CTimeUnit`）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
-**3099** 例（上一轮 3098，正好 +1）。本轮涉及的分项目标：
-`testTimeUnit` 11/11（10 → 11）。
+**2026-10-17 (this round: `CTimeUnit`)**: 223 binaries / 221 passed / 0 failed / 2 skipped /
+**3099** cases (the previous round 3098, exactly +1). The per-item target this round touches:
+`testTimeUnit` 11/11 (10 → 11).
 
-**2026-10-17（这一轮：`CConcurrentSkipListMap` 与 `CConcurrentSkipListSet`）**：223 二进制 /
-221 passed / 0 failed / 2 skipped / **3101** 例（上一轮 3099，正好 +2）。本轮涉及的分项目标：
-`testSkipList` 8/8（6 → 8）。
+**2026-10-17 (this round: `CConcurrentSkipListMap` and `CConcurrentSkipListSet`)**: 223 binaries /
+221 passed / 0 failed / 2 skipped / **3101** cases (the previous round 3099, exactly +2). The per-item target this round touches:
+`testSkipList` 8/8 (6 → 8).
 
-**2026-10-17（这一轮：三份原子数组）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
-**3104** 例（上一轮 3101，正好 +3）。本轮涉及的分项目标：`testAtomicIntegerArray` 8/8
-（7 → 8）、`testAtomicLongArray` 8/8（7 → 8）、`testAtomicReferenceArray` 7/7（6 → 7）。
-**2026-10-17（这一轮：两个累加器）**：223 二进制 / 221 passed / 0 failed / 2 skipped /
-**3106** 例（上一轮 3104，正好 +2）。本轮涉及的分项目标：`testLongAdder` 6/6
-（5 → 6）、`testDoubleAdder` 5/5（4 → 5）。
-**2026-10-17（这一轮：三个原子引用）**：223 二进制 / 221 passed / 0 failed /
-2 skipped / **3109** 例（上一轮 3106，正好 +3）。本轮涉及的分项目标：
-`testAtomicReference` 8/8（7 → 8）、`testAtomicStampedReference` 8/8（7 → 8）、
-`testAtomicMarkableReference` 7/7（6 → 7）。
+**2026-10-17 (this round: three atomic arrays)**: 223 binaries / 221 passed / 0 failed / 2 skipped /
+**3104** cases (the previous round 3101, exactly +3). The per-item targets this round touches: `testAtomicIntegerArray` 8/8
+(7 → 8), `testAtomicLongArray` 8/8 (7 → 8), `testAtomicReferenceArray` 7/7 (6 → 7).
+**2026-10-17 (this round: two adders)**: 223 binaries / 221 passed / 0 failed / 2 skipped /
+**3106** cases (the previous round 3104, exactly +2). The per-item targets this round touches: `testLongAdder` 6/6
+(5 → 6), `testDoubleAdder` 5/5 (4 → 5).
+**2026-10-17 (this round: three atomic references)**: 223 binaries / 221 passed / 0 failed /
+2 skipped / **3109** cases (the previous round 3106, exactly +3). The per-item targets this round touches:
+`testAtomicReference` 8/8 (7 → 8), `testAtomicStampedReference` 8/8 (7 → 8),
+`testAtomicMarkableReference` 7/7 (6 → 7).
 
-**2026-10-17（这几轮：`CThreadPoolExecutor` 与 `CExecutors`）**：223 二进制 /
-221 passed / 0 failed / 2 skipped / **3127** 例（这几轮 3109 → 3127，+18）。本轮涉及的
-分项目标：`testExecutor` 26/26（9 → 26）。
+**2026-10-17 (these rounds: `CThreadPoolExecutor` and `CExecutors`)**: 223 binaries /
+221 passed / 0 failed / 2 skipped / **3127** cases (these rounds 3109 → 3127, +18). The per-item target this round touches:
+`testExecutor` 26/26 (9 → 26).
 
-**2026-10-17（这一轮：`containsValue` 与 set 的去重）**：223 二进制 / 221 passed /
-0 failed / 2 skipped / **3128** 例（上一轮 3127，正好 +1）。本轮涉及的分项目标：
-`testSkipList` 10/10（8 → 10）。
+**2026-10-17 (this round: `containsValue` and the deduplication of a set)**: 223 binaries / 221 passed /
+0 failed / 2 skipped / **3128** cases (the previous round 3127, exactly +1). The per-item target this round touches:
+`testSkipList` 10/10 (8 → 10).
 
-**2026-10-17（这一轮：`CConcurrentLinkedDeque` 的 78 行真值）**：223 二进制 /
-221 passed / 0 failed / 2 skipped / **3129** 例（上一轮 3128，正好 +1）。本轮涉及的
-分项目标：`testConcurrentLinkedDeque` 13/13（12 → 13）。
+**2026-10-17 (this round: the 78 lines of reference values of `CConcurrentLinkedDeque`)**: 223 binaries /
+221 passed / 0 failed / 2 skipped / **3129** cases (the previous round 3128, exactly +1). The per-item target this round touches:
+`testConcurrentLinkedDeque` 13/13 (12 → 13).
 
-**2026-10-23（这一轮：`CThreadPoolExecutor` 的工作线程与保留数，4 处偏离 Android/Java）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3254** 例。本轮涉及的分项目标：
-`testExecutor` 44/44（40 → 44）。**这一轮的判据都来自「读 Android 源码 + 在本机 JDK
-上量真值」，而不是照 jsr166 的方法清单补用例** —— jsr166 的 `ThreadPoolExecutorTest`
-里根本没有 `setCorePoolSize` 的用例，也没有「保留时间为 0」的用例，所以 §4.33 那张
-「不适用」的表不受影响，新加的 4 例不对应任何原方法。
+**2026-10-23 (this round: the worker threads and the kept count of `CThreadPoolExecutor`, 4 places that depart from Android/Java)**:
+228 binaries / 226 passed / 0 failed / 2 skipped / **3254** cases. The per-item target this round touches:
+`testExecutor` 44/44 (40 → 44). **The criteria of this round all come from "reading the Android source + measuring reference values on the local JDK",
+and not from filling in cases against the jsr166 method list** — jsr166's `ThreadPoolExecutorTest`
+has no case of `setCorePoolSize` at all, and no case of "a keep-alive time of 0", so the
+"not applicable" table of §4.33 is not affected, and the 4 cases added do not correspond to any original method.
 
-真值机：`/home/xilong/hd8t/tmp/jprobe/TPE70.java`（保留时间为 0、`remove`、
-被停掉的 body 算不算跑过、shutdown 之后什么形状）与 `TPE70b.java`（保留数改小时
-「当场走」还是「等保留时间用完」）。**Android 与桌面 JDK 在这一类上不是一回事**，
-所以两者都读了：`libcore/ojluni/.../ThreadPoolExecutor.java` 的源码与
-`jsr166-tests` 里 `ThreadPoolExecutorTest.testPoolSizeInvariants` 的
-`Android-changed` 注记。
+Reference oracles: `/home/xilong/hd8t/tmp/jprobe/TPE70.java` (a keep-alive time of 0, `remove`,
+whether a body that was stopped counts as having run, what shape it has after shutdown) and `TPE70b.java` (when the kept count is made smaller,
+"leave on the spot" or "wait until the keep-alive time is used up"). **Android and the desktop JDK are not the same thing on this class**,
+so both were read: the source of `libcore/ojluni/.../ThreadPoolExecutor.java` and
+the `Android-changed` note of `ThreadPoolExecutorTest.testPoolSizeInvariants` in
+`jsr166-tests`.
 
-**四处偏离（都在 `libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp`，详见
-`docs/ai/known-issues.md` B91–B94）**：
+**Four departures (all in `libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp`; the detail is in
+`docs/ai/known-issues.md` B91–B94)**:
 
-| # | 症状 | 真值 | 判据用例 |
+| # | Symptom | Reference values | Criterion case |
 |---|---|---|---|
-| B91 | 保留时间为 0 时，多出来的工作线程**空转**（两条等待都不走），池子永不回到保留数 | 池子回到 1（OpenJDK 17） | `AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo`（改前 `poolSize=3`、20.5 s 里 user 24.6 s / sys 26.5 s；改后 `poolSize=1`、user 0.00 s） |
-| B92 | 保留数改小时，多出来的线程**当场走** | 保留 60 s 的四个线程改小到 2：**1.3 s 后仍是 4**；保留 100 ms 的同一场景 300 ms 内变 2 | `ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps`（改成「200 ms 时仍是 4，随后变 2」） |
-| B93 | `setCorePoolSize` 拒绝「比最大数还大」的数，`Prestart*` 也拿最大数当上界 | **Android 收下**（`Android-changed`：上游 JDK 的 IAE 被回退，理由是常见第三方库先设保留数再设最大数）；`addWorker(null, true)` 只与保留数比 | `WhatIsRefusedWhenItsSizeIsChanged`（改成 Android 的契约）+ 新增 `AKeptNumberAboveTheMostStillMakesItsThreads` |
-| B94 | 在队列里被停掉的 body 被取走之后不算进 `GetCompletedTaskCount` | java 算（`runWorker` 的 `finally` 对每个取出的 body 都加一） | `ABodyStoppedWhileItWaitedIsCountedWhenAThreadTakesIt` |
+| B91 | when the keep-alive time is 0, the extra worker threads **spin** (neither of the two waits is taken), and the pool never goes back to the kept count | the pool goes back to 1 (OpenJDK 17) | `AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo` (before the change `poolSize=3`, user 24.6 s / sys 26.5 s within 20.5 s; after the change `poolSize=1`, user 0.00 s) |
+| B92 | when the kept count is made smaller, the extra threads **leave on the spot** | four threads kept for 60 s, made smaller to 2: **still 4 after 1.3 s**; the same scene kept for 100 ms becomes 2 within 300 ms | `ANumberKeptThatIsMadeSmallerLetsGoOfWhatItNoLongerKeeps` (changed to "still 4 at 200 ms, and then becomes 2") |
+| B93 | `setCorePoolSize` refuses a number "larger than the maximum", and `Prestart*` also takes the maximum as the upper bound | **Android accepts it** (`Android-changed`: the upstream JDK's IAE was rolled back, the reason being that common third-party libraries set the kept count first and then the maximum); `addWorker(null, true)` compares only with the kept count | `WhatIsRefusedWhenItsSizeIsChanged` (changed to Android's contract) + the added `AKeptNumberAboveTheMostStillMakesItsThreads` |
+| B94 | a body that was stopped while it was in the queue, after it is taken away, is not counted into `GetCompletedTaskCount` | Java counts it (the `finally` of `runWorker` adds one for every body that was taken out) | `ABodyStoppedWhileItWaitedIsCountedWhenAThreadTakesIt` |
 
-**改法都照 java 的形状**：`Work()` 里把「时间到了」做成跨轮的 `timedOut`（每轮重新
-算「我是不是超出保留数」才决定走不走，这样不会被同一批被叫醒的线程一起走光、把池子
-清到 0）；`setCorePoolSize` 的预启动改成 `min(delta, 队列里等着的个数)`，并且每造一个
-就看一眼队列是否已经空了。
+**The fixes all follow Java's shape**: in `Work()`, "the time is up" is made into a `timedOut` that crosses rounds (each round recomputes
+"am I past the kept count" before deciding whether to leave, so it is not walked empty together by the same batch of threads that were woken, clearing the pool
+to 0); the prestart of `setCorePoolSize` was changed to `min(delta, how many are waiting in the queue)`, and every time one is made
+it looks once at whether the queue is already empty.
 
-**说明一处旧注记不成立（已连同用例改正）**：`ANumberKeptThatIsMadeSmaller…` 原本的
-注释写「四改二，java 当场剩两个」，还标着 (measured)。在本机 OpenJDK 17 上按同样
-配置量出来的却是「一秒后仍是 4」—— java 的 `interruptIdleWorkers()` 只是把空闲线程
-叫醒，它们回到 `getTask()` 里按新的保留数重新 `poll(keepAliveTime)`，时间到了才走。
-用例现在同时钉住两半（不早于、也不晚于保留时间）。
+**One old note stated as not holding (corrected together with the case)**: the original
+comment of `ANumberKeptThatIsMadeSmaller…` wrote "four changed to two, and Java has two left on the spot", and it was marked (measured). Measured on the local OpenJDK 17 with the same
+configuration, what comes out is "still 4 after one second" — Java's `interruptIdleWorkers()` only wakes the idle threads,
+they go back into `getTask()` and `poll(keepAliveTime)` again by the new kept count, and they leave only when the time is up.
+The case now pins both halves at once (not earlier than the keep-alive time, and not later than it either).
 
-**记下来、但不改的两处差别（实现差异，不是语义差异的唯一选择）**：①
-`remove(body)` 对 `submit()` 交进去的 body，java 答 `false`（队列里放的是
-`FutureTask`，不是那个 Runnable），这一边一律答 `true` —— 这一边的 `Execute` 也把
-body 包成 `FutureTask`，要一致就得让队列直接持有裸 body，是把 `Execute`/`Work` 的
-形状换掉，不是一处判断的事；② 因此 `getQueue()` 里装的东西也不同（java：`execute`
-交进去的是裸 Runnable，`submit` 交进去的是 FutureTask；这一边一律是 FutureTask）。
+**Two differences written down, but not changed (a difference of implementation, not the only choice of a semantic difference)**: ①
+`remove(body)`, for a body handed in by `submit()`, Java answers `false` (what is placed in the queue is a
+`FutureTask`, not that Runnable), and this side always answers `true` — this side's `Execute` also wraps
+the body into a `FutureTask`, and to be consistent the queue would have to hold the bare body directly, which is changing the shape of `Execute`/`Work`,
+not a matter of one judgment; ② therefore what is held in `getQueue()` also differs (Java: what `execute`
+hands in is a bare Runnable, and what `submit` hands in is a FutureTask; this side is always a FutureTask).
 
-**顺带更正 §4.33 的一句旧记录**：那里写着「`testShutdownNow` 里 java 会打断正在跑的
-body，这一边只把队列里剩下的取走」—— 这已经不对了：`d6207312` 把工作线程换成运行时
-的 `Thread` 之后，`ShutdownNow()` 逐个 `Interrupt()`，正在跑的 body 只要看标志（或
-阻塞在队列/锁/未来上）就会被结束。
+**Correcting one old record of §4.33 along the way**: it writes there that "in `testShutdownNow`, Java interrupts the body that is running,
+and this side only takes away what is left in the queue" — this is already not right: after `6ae065e7` replaced the worker threads with the runtime's
+`Thread`, `ShutdownNow()` does `Interrupt()` one by one, and a body that is running is ended as long as it looks at the flag (or
+blocks on a queue / a lock / a future).
 
-**变异 7 组全部转红，没有等价变异**（`/home/xilong/hd8t/tmp/mut70.py`）：
-「保留时间为 0 时两条等待都不走」（回到空转）、「把 `>` 写成 `>=`」（池子被清到 0）、
-「预启动照保留数造满而不是照等着的 body 数」、「重新拒绝超过最大数的保留数」、
-「`PrestartAllCoreThreads` 拿最大数当上界」、「被停掉的 body 不计入完成数」、
-「时间到了也不放线程走」。脚本自身踩到的两个坑（`shell=True` 走的是 dash、`make`
-的失败被管道吞掉）写进 `docs/ai/testing.md` §5.14。
+**All 7 mutation groups turned red, and no equivalent mutation** (`/home/xilong/hd8t/tmp/mut70.py`):
+"when the keep-alive time is 0, neither of the two waits is taken" (back to spinning), "writing `>` as `>=`" (the pool is cleared to 0),
+"prestart fills up by the kept count rather than by the number of bodies waiting", "refusing again a kept count past the maximum",
+"`PrestartAllCoreThreads` taking the maximum as the upper bound", "a body that was stopped not counted into the completed count",
+"not letting a thread go even when the time is up". Two pitfalls the script itself stepped on (`shell=True` goes through dash, and a failure of `make`
+is swallowed by the pipe) are written into `docs/ai/testing.md` §5.14.
 
-**2026-10-23（接着上一轮：把「知道但没改」的两处差别也改掉）**：228 二进制 / 226 passed /
-0 failed / 2 skipped / **3256** 例（上一轮 3254，正好 +2）。本轮涉及的分项目标：
-`testExecutor` 46/46（44 → 46）。
+**2026-10-23 (continuing the previous round: the two differences that were "known but not changed" were changed too)**: 228 binaries / 226 passed /
+0 failed / 2 skipped / **3256** cases (the previous round 3254, exactly +2). The per-item target this round touches:
+`testExecutor` 46/46 (44 → 46).
 
-上一轮记下的两处「实现差异」经查都是可以改的语义差异，真值同样是
-`/home/xilong/hd8t/tmp/jprobe/TPE70c.java`（OpenJDK 17）：
+The two "differences of implementation" recorded in the previous round, once looked up, are both semantic differences that can be changed, and the reference values are likewise
+`/home/xilong/hd8t/tmp/jprobe/TPE70c.java` (OpenJDK 17):
 
-| # | 原来 | java | 改法 |
+| # | Originally | Java | The fix |
 |---|---|---|---|
-| B95 | `Execute()` 转调 `Submit()`，于是**每个 body 都被包成 FutureTask 入队**：`Remove(body)` 对 submit 的 body 答 true、`GetQueue()` 里永远是 future | `execute()` 把调用者给的 Runnable **原样**入队，只有 `submit()` 包成 FutureTask；因此 `remove(submitted body)` = **false**、`remove(executed body)` = **true**、`remove(队列里那个 future)` = **true**、`remove(null)` = **false** | `Execute()` 自己入队（新私有 `HandIn(entry, body, made, future)` 是两个入口唯一的去处）；`Remove()` 改成队列自己的 `Remove`（`Object::Equals`，与 java 的 `workQueue.remove(task)` 同一套），`FutureTask::IsFor()` 随之删掉 |
-| B96 | 拒绝处理器永远只拿到光 body，且被处理器收下的 submit 不交回 future | 处理器拿到的是 `submit()` 包出来的那个 FutureTask（`reject(command)`），跑它就让 future 有答案；`submit()` 是 `execute(ftask); return ftask;`，只要没抛就交回 future | 给 `FutureTask` 补上 `IRunnable` 这一面（java 的 `RunnableFuture` 本来两者都是），`Reject()` 有 future 时交 future；`HandIn()` 在处理器答成功（在这里跑 / 丢掉）时把 future 交回 |
+| B95 | `Execute()` forwards to `Submit()`, so **every body is wrapped into a FutureTask and queued**: `Remove(body)` answers true for a submitted body, and what is in `GetQueue()` is always a future | `execute()` queues the Runnable the caller gave **as it is**, and only `submit()` wraps it into a FutureTask; therefore `remove(submitted body)` = **false**, `remove(executed body)` = **true**, `remove(that future in the queue)` = **true**, `remove(null)` = **false** | `Execute()` queues on its own (the new private `HandIn(entry, body, made, future)` is the only place the two entries go); `Remove()` was changed to the queue's own `Remove` (`Object::Equals`, the same set as Java's `workQueue.remove(task)`), and `FutureTask::IsFor()` was deleted along with it |
+| B96 | the rejection handler always gets only the bare body, and a submit accepted by the handler does not hand a future back | what the handler gets is the FutureTask that `submit()` wrapped (`reject(command)`), and running it gives the future an answer; `submit()` is `execute(ftask); return ftask;`, and as long as it did not throw it hands the future back | `FutureTask` was given the `IRunnable` face (Java's `RunnableFuture` is both to begin with), and `Reject()` hands the future over when there is a future; `HandIn()` hands the future back when the handler answers success (run here / discarded) |
 
-**B96 的两个现象值得记住**：① `CallerRunsPolicy` + `submit()` 在改前**让调用方的 future
-永远不答**（`IsDone` 永远假、`Get()` 永远不返回）—— 这是「读源码才知道」的那一类，
-单看 body 有没有跑是看不出来的（body 确实跑了一次）；② 只修 ① 不修 ② 的话，调用方拿到的
-是 `nullptr`，而 java 那边拿到的是那个（已经答好的）future。
+**Two phenomena of B96 are worth remembering**: ① `CallerRunsPolicy` + `submit()`, before the change, **makes the caller's future
+never answer** (`IsDone` is forever false, and `Get()` never returns) — this is the kind that "only reading the source tells you",
+and looking only at whether the body ran cannot see it (the body did run once); ② if only ① is fixed and not ②, what the caller gets
+is `nullptr`, while what the Java side gets is that future (already answered).
 
-**新加的两例**：`WhatTheQueueHoldsIsWhatWasHandedIn`（`execute` 之后队列里那一个元素就是
-body 本身；`submit` 之后是 future，而且正是交回给调用方的那个）与
-`WhatAHandlerThatRunsItHereIsHanded`（`CallerRunsPolicy` + `submit`：body 在调用方的线程上
-跑了一次、future 有答案且 `Get()` 答 NOERROR，并且交回的不是 `nullptr`）。`TakingABodyOutBeforeItIsRun`
-按真值改写（submit 的 body 找不到、future 找得到、`Remove(null)` 答 false）。
+**The two cases added**: `WhatTheQueueHoldsIsWhatWasHandedIn` (after `execute`, the one element in the queue is
+the body itself; after `submit` it is the future, and it is exactly the one handed back to the caller) and
+`WhatAHandlerThatRunsItHereIsHanded` (`CallerRunsPolicy` + `submit`: the body ran once on the caller's thread,
+the future has an answer and `Get()` answers NOERROR, and what is handed back is not `nullptr`). `TakingABodyOutBeforeItIsRun`
+was rewritten against the reference values (a submitted body cannot be found, the future can be found, and `Remove(null)` answers false).
 
-**变异 5 组全部转红**（`/home/xilong/hd8t/tmp/mut71.py`）：Execute 又包一层、`Remove(null)`
-又答 NPE、处理器又只拿 body、被收下时不交回 future、工作线程不认裸 body。**第 4 组第一版
-是「跑到永远」而不是红**：用例里 ASSERT 失败提前 return 时没有先把 HeldBody 放行，池子的
-析构就永远等那条线程 —— 改成「先放行、把池子收掉，再断言」，写进
-`docs/ai/testing.md` §5.14 第 4 条。加上上一轮的 7 组（`mut70.py`）共 12 组，复跑全红。
+**All 5 mutation groups turned red** (`/home/xilong/hd8t/tmp/mut71.py`): Execute wraps another layer, `Remove(null)`
+answers NPE again, the handler again gets only the body, not handing the future back when it is accepted, the worker thread not recognizing a bare body. **Group 4 in the first version
+was "runs forever" rather than red**: when an ASSERT failure in the case returns early, it did not let the HeldBody go first, and the pool's
+destructor waits for that thread forever — changed to "let it go first, take the pool down, and then assert", written into
+`docs/ai/testing.md` §5.14 item 4. Together with the 7 groups of the previous round (`mut70.py`), 12 groups, and a rerun was all red.
 
-**2026-10-23（这一轮：`CConcurrentLinkedQueue` 的 45 行真值表，与一处契约写错）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3258** 例（上一轮 3256，正好 +2）。
-本轮涉及的分项目标：`testConcurrentLinkedQueue` 36/36（34 → 36）。
+**2026-10-23 (this round: the 45-line reference table of `CConcurrentLinkedQueue`, and one contract written wrong)**:
+228 binaries / 226 passed / 0 failed / 2 skipped / **3258** cases (the previous round 3256, exactly +2).
+The per-item target this round touches: `testConcurrentLinkedQueue` 36/36 (34 → 36).
 
-**真值机**：`/home/xilong/hd8t/tmp/jprobe/CLQ73.java` → `clq73.txt`（**45** 行），
-生成器 `/home/xilong/hd8t/tmp/append_clq73.py`，变异 `/home/xilong/hd8t/tmp/mut72.py`。
-架子的形状与前几批一样：一行是一串步骤（`;` 分隔），一步一件事，答案用 `|` 连起来；
-`~` 是「没有」，`!Name` 是被拒。步骤集：`n` / `n:a,b,c` / `a:x` / `o:x` / `p` / `pk` /
-`e` / `rm` / `ro:x` / `c:x` / `ca:` / `ra:` / `ta:` / `aa:`（三种特殊参数 `~`、`self`、空）/
-`cl` / `sz` / `em` / `it` / `ir` / `toa` / `str`。
+**Reference oracle**: `/home/xilong/hd8t/tmp/jprobe/CLQ73.java` → `clq73.txt` (**45** lines),
+generator `/home/xilong/hd8t/tmp/append_clq73.py`, mutations `/home/xilong/hd8t/tmp/mut72.py`.
+The shape of the frame is the same as the previous batches: one line is a string of steps (separated by `;`), one step is one thing, and the answers are joined by `|`;
+`~` is "none", and `!Name` is refused. The step set: `n` / `n:a,b,c` / `a:x` / `o:x` / `p` / `pk` /
+`e` / `rm` / `ro:x` / `c:x` / `ca:` / `ra:` / `ta:` / `aa:` (three special arguments `~`, `self`, and empty) /
+`cl` / `sz` / `em` / `it` / `ir` / `toa` / `str`.
 
-**没有抓到行为上的缺陷**：45 行逐条相同，包括专门挑出来问的那几族 ——
-①「取走中间的元素之后还剩什么」（`ro:` 之后 `toa`/`it`/`str`/`sz`，以及 `pk`/`p` 跟着看
-头是不是已经跳过墓碑）；②「poll 留下的墓碑」（`p;p;toa;it;str;sz;pk`）；③「清空之后再放
-进去」（`cl;a:6;it;sz;str;toa`，新的结点要接在清空后的头上）；④「走法拿走一个之后再取中
-间」；⑤ 三种「把自己交进去」（`ca:self` 真、`ra:self` 清空并答真、`ta:self` 假且不动、
-`aa:self` IAE）。这几处正是链表队列移植最容易错的地方，而这一边都照 java 答。
+**No defect of behavior was caught**: 45 lines the same, line by line, including the families specially picked out to ask —
+① "what is left after the element in the middle is taken away" (`toa`/`it`/`str`/`sz` after `ro:`, and `pk`/`p` looking next at
+whether the head has already skipped the tombstone); ② "the tombstone `poll` leaves" (`p;p;toa;it;str;sz;pk`); ③ "put in again after clearing"
+(`cl;a:6;it;sz;str;toa`, the new node has to be attached to the head after the clear); ④ "take the middle
+again after the walk takes one away"; ⑤ the three kinds of "handing itself in" (`ca:self` true, `ra:self` clears and answers true, `ta:self` false and does not move,
+`aa:self` IAE). These places are exactly where a linked-list queue port goes wrong most easily, and this side answers them all the way Java does.
 
-**一处契约写错（B97，是文档缺陷不是行为缺陷）**：`IConcurrentLinkedQueue.cdl` 的 `Equals`
-写着「持有相同元素的队列相等……而不是句柄的同一性」，`GetHashCode` 写着「由元素的哈希算出」
-—— 实现与 java 都答**同一性**（`AbstractCollection` 没有内容相等的 `equals`，只有
-`ConcurrentLinkedQueue` 自己的 `toString`）。同一个库里的 `IConcurrentLinkedDeque.cdl`
-早就写对了，只有队列这一份漏了。已按实际改写，并新增
-`TwoQueuesHoldingTheSameAreNotTheSameQueue` 钉住（同内容不相等、与自己相等、两个空队列
-也不相等）。
+**One contract written wrong (B97, a documentation defect, not a behavior defect)**: `Equals` of `IConcurrentLinkedQueue.cdl`
+writes "queues holding the same elements are equal…… and not identity of handles", and `GetHashCode` writes "computed from the hash of the elements"
+— both the implementation and Java answer **identity** (`AbstractCollection` has no content-equality `equals`, only
+`ConcurrentLinkedQueue`'s own `toString`). `IConcurrentLinkedDeque.cdl` in the same library
+had long been written correctly, and only this queue's copy was missed. It has been rewritten to match what it actually does, and
+`TwoQueuesHoldingTheSameAreNotTheSameQueue` was added to pin it (the same contents are not equal, equal to itself, and two empty queues
+are not equal either).
 
-**变异 8 组全部非绿**：`poll` 答没有、`contains` 只比指针、`remove(obj)` 不清元素、
-`size` 把取走的也算上、走法的 `remove` 空转、`toString` 每个多一个空格、空集合的
-`addAll` 答真、`Equals` 一律答真（最后这一组跑的是**整个二进制**而不是真值表，
-所以第一次报「GREEN」其实是过滤器没跑到它 —— 手工确认它会让新用例红，别被这一条骗了）。
-**真值表本身也被这 7 组证明不是空转**：每一组都报出了具体的 spec 行。
+**All 8 mutation groups not green**: `poll` answering none, `contains` comparing only pointers, `remove(obj)` not clearing the element,
+`size` counting what was taken away too, the walk's `remove` a no-op, `toString` one extra space each, `addAll` of an empty collection
+answering true, `Equals` always answering true (this last group runs **the whole binary** and not the reference table,
+so the first report of "GREEN" was really the filter not reaching it — confirmed by hand that it makes the new case red, so do not be fooled by this one).
+**The reference table itself was also proved, by these 7 groups, not to be a no-op**: every group reported a concrete spec line.
 
-**2026-10-23（这一轮：`newCachedThreadPool` 没把 body 交给空闲的那条线程）**：
-228 二进制 / 226 passed / 0 failed / 2 skipped / **3259** 例（上一轮 3258，正好 +1）。
-本轮涉及的分项目标：`testExecutor` 47/47（46 → 47）。
+**2026-10-23 (this round: `newCachedThreadPool` did not hand the body to the thread that is idle)**:
+228 binaries / 226 passed / 0 failed / 2 skipped / **3259** cases (the previous round 3258, exactly +1).
+The per-item target this round touches: `testExecutor` 47/47 (46 → 47).
 
-**偏离（B98）**：`Executors.newCachedThreadPool()` 是 core 0 + `SynchronousQueue` + 60 秒保留
-时间的池，用它的全部意思就是「有线程闲着就交给它，没有才造一条」。java 的工作线程阻塞在
-`workQueue.take()` **里面**，生产者的 `offer` 于是直接交到它手上；这一边的空闲线程是在池
-自己的条件变量上等（`Work()` 里 `mWork.wait`），`SynchronousQueue::Offer` 找不到正在等的
-人，答 false，于是走「再造一条线程」那一支 —— **隔一会儿来一个的 body 会各造一条线程**，
-每条都要等满 60 秒才走。
+**The departure (B98)**: `Executors.newCachedThreadPool()` is a pool of core 0 + `SynchronousQueue` + a 60-second keep-alive
+time, and the whole point of using it is "if a thread is idle, hand it to that thread, and make one only if there is none". Java's worker thread blocks
+**inside** `workQueue.take()`, so the producer's `offer` is handed to it directly; the idle thread on this side waits on the pool's
+own condition variable (`mWork.wait` in `Work()`), `SynchronousQueue::Offer` cannot find anyone who is waiting,
+answers false, and so takes the branch "make another thread" — **bodies that come one after a while each make a thread**,
+and each has to wait out 60 seconds before it leaves.
 
-**真值（`/home/xilong/hd8t/tmp/jprobe/TPE70d.java`，OpenJDK 17）**：
-一个 10 ms 的 body，100 ms 后再来一个 → `poolSize` **1**、`largestPoolSize` **1**；
-一次交三个 → **3**；shutdown 之后 0。
+**Reference values (`/home/xilong/hd8t/tmp/jprobe/TPE70d.java`, OpenJDK 17)**:
+one 10 ms body, and another one 100 ms later → `poolSize` **1**, `largestPoolSize` **1**;
+handing three over at once → **3**; 0 after shutdown.
 
-**改法**：池里加「交割位」`mHandover`（一个 body）与「正在等的线程数」`mIdleCount`，
-两者都在 `mMutex` 下记。`HandIn()` 在「队列不收 + 有线程在等 + 交割位空」时把 body 放进
-交割位（不算进队列）；空闲线程在取队列之前先取交割位，**取的同时**把 `mBusyCount` 抬起来
-—— 这一句是关键：否则第二条 body 会排到同一条线程后面，而 java 那边是造新线程（一次交三个
-那一族就是靠它答 3 的）。退出条件、`AllOver()`、`GetTaskCount()`、`ShutdownNow()` 都把
-交割位算进去，所以不会有 body 卡在那里没人取、也不会有一条线程在交割位非空时走掉。
+**The fix**: the pool gained a "handover slot" `mHandover` (one body) and "how many threads are waiting" `mIdleCount`,
+both recorded under `mMutex`. `HandIn()`, when "the queue will not take it + a thread is waiting + the handover slot is empty", puts the body into
+the handover slot (it does not count into the queue); an idle thread takes the handover slot before taking from the queue, and **at the same time as taking** raises `mBusyCount`
+— this sentence is the key: otherwise the second body would queue behind the same thread, while the Java side makes a new thread (the family of handing three over at once
+answers 3 by relying on it). The exit condition, `AllOver()`, `GetTaskCount()`, and `ShutdownNow()` all count
+the handover slot in, so there is no body stuck there with nobody to take it, and no thread leaving while the handover slot is not empty.
 
-**判据**：`APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting`（两步：先一个、等 100 ms、
-再一个 → 1/1；再一次三个 → 3；五个 body 都跑过；shutdown 之后收干净）。**改前**这个用例
-答 poolSize 2 / largest 2。
+**The criterion**: `APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting` (two steps: one first, wait 100 ms,
+then another → 1/1; then three at once → 3; all five bodies ran; taken down cleanly after shutdown). **Before the change** this case
+answers poolSize 2 / largest 2.
 
-**变异 3 组全部非绿**（`/home/xilong/hd8t/tmp/mut73.py`）：不交割（答 2）、没有线程在等也
-交割（body 卡在交割位没人取 → 跑到永远）、取了交割位却不清（同一条 body 跑两次 → 答 4）。
+**All 3 mutation groups not green** (`/home/xilong/hd8t/tmp/mut73.py`): not handing over (answers 2), handing over even when no thread is waiting
+(the body is stuck in the handover slot with nobody to take it → runs forever), taking the handover slot but not clearing it (the same body runs twice → answers 4).
 
-**2026-10-23（这一轮：给交割位补两例，一例并发、一例停止时）**：228 二进制 / 226 passed /
-0 failed / 2 skipped / **3261** 例（上一轮 3259，正好 +2）。本轮涉及的分项目标：
-`testExecutor` 49/49（47 → 49）。
+**2026-10-23 (this round: two cases added for the handover slot, one concurrent, one at stop)**: 228 binaries / 226 passed /
+0 failed / 2 skipped / **3261** cases (the previous round 3259, exactly +2). The per-item target this round touches:
+`testExecutor` 49/49 (47 → 49).
 
-上一轮的「交割位」（B98）此前只有一条单线程用例，这一轮补两例：
+The "handover slot" of the previous round (B98) had only one single-thread case before this, and this round adds two cases:
 
-1. `ACachedPoolLosesNothingWhenManyThreadsHandThingsIn` —— 八个线程各交 50 个 body 进一个
-   不保留线程的池（改前的用例都是单线程交、或者交进固定大小的池），400 个必须**每个都跑
-   一次**（`sRuns`、`GetCompletedTaskCount` 两条都查）。赌的是「一个 body 只有两条去处：交给
-   正在等的线程，或者为它造一条线程」，而「交给谁」那一步正是可能丢 body 的地方。
-2. `ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce` —— 先一个 body 让池子有一条
-   闲着的线程，第二个 body 交进去（落在交割位）之后**立刻** `Shutdown()`：它必须照样跑，
-   这是 java 对待「已经收下的活」的规矩。等待用的是**带时限的 `Get`**（5 秒），所以万一
-   body 被丢掉，这一例是「答 E_TIMEOUT_EXCEPTION」而不是把进程挂住。
+1. `ACachedPoolLosesNothingWhenManyThreadsHandThingsIn` — eight threads each hand 50 bodies into a
+   pool that keeps no threads (the cases before the change were all a single thread handing, or handing into a fixed-size pool), and the 400 must **each run
+   once** (both `sRuns` and `GetCompletedTaskCount` are checked). What is bet on is "a body has only two places to go: handed to
+   the thread that is waiting, or a thread made for it", and the step "handed to whom" is exactly the place a body can be lost.
+2. `ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce` — one body first so the pool has one
+   idle thread, and after the second body is handed in (it lands in the handover slot) `Shutdown()` **at once**: it must run anyway,
+   which is Java's rule for "work that has already been accepted". What is used to wait is a **timed `Get`** (5 seconds), so if the
+   body is lost, this case is "answers E_TIMEOUT_EXCEPTION" and not hanging the process.
 
-**变异 4 组：2 红、1 跑到永远、2 绿（都记下来）**（`/home/xilong/hd8t/tmp/mut74.py`）：
-① 去掉「交割位一次只放一个」→ 两条 body 挤进同一个位置，后一条把前一条盖掉 →
-**跑到永远**（某个 `Get` 等不到）；② 停止时把交割位清掉 → **红**（`sRuns` 答 1，body 丢了），
-这一组正是②那个用例的判据；③④ 把两处「交割位非空时不许走」的守卫分别摘掉 → **绿**。
-后两组是**防御性守卫，没有确定性的判据**：用例里 body 几乎总是在 `Shutdown()` 之前就被
-那条线程取走了，窗口只有几微秒，测不出来。按本项目的规矩如实写明「不宣称有判据」，不要
-把它们当成「用例没写够」。
+**4 mutation groups: 2 red, 1 runs forever, 2 green (all written down)** (`/home/xilong/hd8t/tmp/mut74.py`):
+① removing "the handover slot holds only one at a time" → two bodies crowd into the same position, and the later one covers the earlier one →
+**runs forever** (some `Get` never arrives); ② clearing the handover slot at stop → **red** (`sRuns` answers 1, the body was lost),
+and this group is exactly the criterion of that case ②; ③④ removing, separately, the two guards "must not leave while the handover slot is not empty" → **green**.
+The last two groups are **defensive guards, with no determinate criterion**: in the case the body is almost always taken away by
+that thread before `Shutdown()`, the window is only a few microseconds, and it cannot be measured. By this project's rule it is written plainly as "no criterion is claimed", and they are not
+treated as "the case was not written far enough".
 
-**2026-10-23（这一轮：补上 `IExecutorService::IsTerminating`）**：228 二进制 / 226 passed /
-0 failed / 2 skipped / **3262** 例（上一轮 3261，正好 +1）。本轮涉及的分项目标：
-`testExecutor` 50/50（49 → 50）。
+**2026-10-23 (this round: `IExecutorService::IsTerminating` filled in)**: 228 binaries / 226 passed /
+0 failed / 2 skipped / **3262** cases (the previous round 3261, exactly +1). The per-item target this round touches:
+`testExecutor` 50/50 (49 → 50).
 
-java 的 `ThreadPoolExecutor.isTerminating()`（`runStateAtLeast(SHUTDOWN) &&
-runStateLessThan(TERMINATED)`）在这边一直没有对应物，jsr166 的 `testIsTerminating` 因此
-被记在「不迁」里。这一轮补上：`IExecutorService::IsTerminating([out] Boolean&)`，实现是
-`mShutdown && !AllOver()`（与 `IsTerminated` 同一把锁、同一个判据），CDL 的契约里带上真值。
+Java's `ThreadPoolExecutor.isTerminating()` (`runStateAtLeast(SHUTDOWN) &&
+runStateLessThan(TERMINATED)`) had no counterpart on this side all along, so jsr166's `testIsTerminating` was
+recorded under "not migrated". This round fills it in: `IExecutorService::IsTerminating([out] Boolean&)`, implemented as
+`mShutdown && !AllOver()` (the same lock as `IsTerminated`, the same criterion), and the CDL contract carries the reference values.
 
-**真值（`/home/xilong/hd8t/tmp/jprobe/TPE70e.java`，OpenJDK 17）**：造出来 false；
-在跑东西但没叫停 false；**叫停而 body 还在跑 true（此时 isTerminated 仍 false）**；全都结束
-false（isTerminated true）；`shutdownNow` 且本来没人跑 —— **false**（当场就 over）。
+**Reference values (`/home/xilong/hd8t/tmp/jprobe/TPE70e.java`, OpenJDK 17)**: false when just made;
+false while something is running but stop has not been called; **true when stop has been called and the body is still running (isTerminated is still false at that moment)**; false when everything has ended
+(isTerminated true); `shutdownNow` and nobody was running to begin with — **false** (over on the spot).
 
-**判据**：`WhatItAnswersAboutBeingOnItsWayOut`（五个时刻逐个问，含最后那个「立刻结束的
-就不算在收尾」）。**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut75.py`）：写成只看
-`mShutdown`（结束之后仍答 true）、写成只看 `!AllOver()`（没叫停也答 true）。
+**The criterion**: `WhatItAnswersAboutBeingOnItsWayOut` (asked one moment at a time, at five moments, including the last one, "one that ends at once
+does not count as being on its way out"). **Both of the 2 mutation groups were red** (`/home/xilong/hd8t/tmp/mut75.py`): written to look only at
+`mShutdown` (still answers true after it has ended), written to look only at `!AllOver()` (answers true even when stop has not been called).
 
-**构建时踩到的坑（第三次了）**：改了 `IExecutorService.cdl` 之后，`test/libcore/.../executor`
-目录下自己那份生成物（`libcore.cpp` / `_cdlc_generated_all.{h,cpp}` / 逐个接口的 `.h`）不会
-刷新，编译报 `IExecutorService has no member named IsTerminating`。把该目录的 `libcore.cpp`
-与 `_cdlc_generated_all.*` 挪走再 `make` 即可（`mv` 可用，`rm` 会等审批）。**只改这一个
-目录就够**：其余测试目录虽然也拿着旧头，但它们不调这个方法；跑全套确认没有接口布局/元数据
-的错配。
+**A pitfall stepped on at build time (the third time)**: after changing `IExecutorService.cdl`, the generated artifacts of its own under the directory `test/libcore/.../executor`
+(`libcore.cpp` / `_cdlc_generated_all.{h,cpp}` / the `.h` of each interface) are not
+refreshed, and the compile reports `IExecutorService has no member named IsTerminating`. Move that directory's `libcore.cpp`
+and `_cdlc_generated_all.*` aside and `make` again (`mv` can be used, and `rm` waits for approval). **Changing this one
+directory is enough**: the other test directories are also holding the old headers, but they do not call this method; running the full suite confirmed there is no mismatch of interface layout / metadata.
 
-**2026-10-24（这一轮：并发 soak 加一轮「不保留线程的池 + 边交边改保留数」）**：
-没有改动 libcore；`comoConcurrentSoak` 新增 `RoundOverAPoolThatKeepsNoThread`。
+**2026-10-24 (this round: the concurrent soak adds a round of "a pool that keeps no threads + handing over while changing the kept count")**:
+libcore was not changed; `comoConcurrentSoak` added `RoundOverAPoolThatKeepsNoThread`.
 
-**为什么加**：上一轮的交割位（B98）此前只在用例里单线程、少量 body 地验过。这一轮加的一轮
-是：`newCachedThreadPool` + `threads` 条线程各交若干 body（各自等自己的 future，带 20 秒时限，
-所以丢了是计数而不是挂住），同时主线程在交的过程中反复
-`SetCorePoolSize(0..3)` 与 `AllowCoreThreadTimeOut(on/off)`，最后 `SetCorePoolSize(0)`、
-`Shutdown()`、`AwaitTermination(30 s)`，并要求池子收干净（`GetPoolSize` 归 0）。判据是
-`bodies not run` 必须是 0（futures 答了几次与 body 自己数了几次都算，任何一边漏一个都算丢）。
+**Why it was added**: the handover slot of the previous round (B98) had been checked before this only in cases, single-threaded, with a small number of bodies. The round added this round
+is: `newCachedThreadPool` + `threads` threads each handing several bodies (each waiting for its own future, with a 20-second limit,
+so a loss is a count and not a hang), while the main thread, during the handing, repeatedly
+`SetCorePoolSize(0..3)` and `AllowCoreThreadTimeOut(on/off)`, and at the end `SetCorePoolSize(0)`,
+`Shutdown()`, `AwaitTermination(30 s)`, and the pool is required to be taken down cleanly (`GetPoolSize` goes back to 0). The criterion is
+that `bodies not run` must be 0 (both how many times the futures answered and how many times the body counted itself are counted, and either side missing one counts as a loss).
 
-**跑出来的数**：`--duration 30 --threads 8 --seed 20261024` 与 `--duration 120 --threads 8
---seed 424242` 两轮都 **0 丢**（120 秒那轮 98 个 round、queued 72664 全中、totals 116584 全中、
-exchanged 91424 全中、refused 0、rss 18.4 → 20.2 MB、threads 6 → 6）。
+**The numbers that came out**: `--duration 30 --threads 8 --seed 20261024` and `--duration 120 --threads 8
+--seed 424242`, both rounds **0 lost** (the 120-second round: 98 rounds, queued 72664 all hit, totals 116584 all hit,
+exchanged 91424 all hit, refused 0, rss 18.4 → 20.2 MB, threads 6 → 6).
 
-**这一轮最大的收获其实是一个构建坑**：加这一轮之后，`comoConcurrentSoak` 一开跑就 SIGSEGV 在
-`ThreadPoolExecutor::AwaitTermination` 里（`call *0x30(%rax)`，`rax=0`；`rdi` 是**栈地址**，
-也就是那个 `AutoPtr<ITimeUnit>` 变量本身）。根因是上一轮给 `IExecutorService` 插了
-`IsTerminating` 在 `IsTerminated` 与 `AwaitTermination` 之间 —— 接口方法表按声明顺序排槽，
-后面的方法（含 `AwaitTermination`、`Submit`）全部后移一格，而 soak 目录还拿着**旧的**生成头。
-**用 HEAD 的测试源码也照样崩**，所以最容易误判成「刚改的实现坏了」。做法：把该目录的
-`libcore.cpp` 与 `_cdlc_generated_all.{h,cpp}` 挪走再 make，崩立刻消失。写进
-`docs/ai/testing.md` §5.15。
+**The biggest gain of this round is really a build pitfall**: after adding this round, `comoConcurrentSoak` SIGSEGV'd the moment it started, in
+`ThreadPoolExecutor::AwaitTermination` (`call *0x30(%rax)`, `rax=0`; `rdi` is **a stack address**,
+that is, that `AutoPtr<ITimeUnit>` variable itself). The root cause is that the previous round inserted `IsTerminating` into `IExecutorService`
+between `IsTerminated` and `AwaitTermination` — the interface method table slots methods in declaration order,
+and the methods after it (including `AwaitTermination` and `Submit`) all move back one slot, while the soak directory is still holding **the old** generated header.
+**It crashes just the same with the test source of HEAD**, so it is easiest to misjudge as "the implementation just changed is broken". What to do: move that directory's
+`libcore.cpp` and `_cdlc_generated_all.{h,cpp}` aside and make again, and the crash disappears at once. Written into
+`docs/ai/testing.md` §5.15.
 
-**另一个事实**：`comoConcurrentSoak` **不在 `runAllTests.sh` 里**（套件按 `-name 'test*'` 找
-二进制），所以它坏了全套照样报绿 —— 动过线程池就手跑一遍。
+**Another fact**: `comoConcurrentSoak` **is not in `runAllTests.sh`** (the suite finds
+binaries by `-name 'test*'`), so if it is broken the full suite still reports green — after touching the thread pool, run it by hand once.
 
-**2026-10-24（这一轮：池子对自己的描述在跑动中不许自相矛盾）**：没有改动 libcore；
-`testExecutor` 50 → **51**。全套 228 二进制 / 226 passed / 0 failed / 2 skipped / **3263** 例。
+**2026-10-24 (this round: what a pool says about itself must not contradict itself while it is running)**: libcore was not changed;
+`testExecutor` 50 → **51**. The full suite is 228 binaries / 226 passed / 0 failed / 2 skipped / **3263** cases.
 
-**加的是什么**：`WhatItSaysAboutItselfNeverContradictsItself` —— 三个线程不停地交 body
-（每个 1 ms、各自等自己的 future），主线程在 ~300 ms 里问 300 次那七个数，逐条查不变量。
-对应 jsr166 的 `ThreadPoolExecutorTest.testPoolSizeInvariants`，但它那边是**池子静止时**问的，
-这一边是**跑动中**问的。
+**What was added**: `WhatItSaysAboutItselfNeverContradictsItself` — three threads keep handing bodies over
+(each 1 ms, each waiting for its own future), and the main thread asks those seven numbers 300 times within ~300 ms, checking the invariants one by one.
+It corresponds to jsr166's `ThreadPoolExecutorTest.testPoolSizeInvariants`, but that side asks it **while the pool is still**,
+and this side asks it **while it is running**.
 
-**只查「无论怎么排序都成立」的那几条**（这是这一轮最要紧的一条方法论）：七个数是七次分别
-加锁问出来的，中间池子在动，所以
-- 查：`size <= largest`、`busy <= largest`、`largest <= most`、`core <= most`、
-  `done <= tasks`（java 的 taskCount = 跑过的 + 在跑的 + 等着的，所以不会低于「跑过的」）；
-- **不查**：`busy <= size` —— 两次问之间可能有一条空闲线程正好被放掉，于是「忙碌 2、线程 1」
-  是一对诚实的数，断言 `busy <= size` 会假红。快照不是原子的，就别断言需要快照才成立的
-  关系（这句话该写进任何并发不变量用例）。
+**Only the ones that "hold no matter how they are ordered" are checked** (this is the most important piece of method of this round): the seven numbers are asked
+under the lock separately, seven times, and the pool is moving in between, so
+- checked: `size <= largest`, `busy <= largest`, `largest <= most`, `core <= most`,
+  `done <= tasks` (Java's taskCount = what has run + what is running + what is waiting, so it will not be lower than "what has run");
+- **not checked**: `busy <= size` — between two asks an idle thread may just have been let go, so "busy 2, threads 1"
+  is an honest pair of numbers, and asserting `busy <= size` would be a false red. A snapshot is not atomic, so do not assert a
+  relation that needs a snapshot to hold (this sentence should be written into any concurrent-invariant case).
 
-**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut77.py`）：`GetLargestPoolSize` 一律答 0 →
-报「no more threads than it ever had」；`GetCorePoolSize` 答 `mMaximumPoolSize + 1` →
-报「no more kept than it may make」。两次都靠 `EXPECT_LE` 的说明文字认出来的，所以说明文字
-要写清是哪一条不变量，别只写「assert failed」。
+**Both of the 2 mutation groups were red** (`/home/xilong/hd8t/tmp/mut77.py`): `GetLargestPoolSize` always answering 0 →
+reports "no more threads than it ever had"; `GetCorePoolSize` answering `mMaximumPoolSize + 1` →
+reports "no more kept than it may make". Both times it was recognized by the explanation text of `EXPECT_LE`, so the explanation text
+has to write clearly which invariant it is, and not only "assert failed".
 
-**2026-10-24（这一轮：`CExchanger` 补上两条中断的用例，并改掉一句过了头的说法）**：
-没有改动 libcore；`testExchanger` 7 → **10**。全套 228 二进制 / 226 passed / 0 failed /
-2 skipped / **3266** 例。
+**2026-10-24 (this round: `CExchanger` filled in two cases about interrupts, and one sentence that went too far was changed)**:
+libcore was not changed; `testExchanger` 7 → **10**. The full suite is 228 binaries / 226 passed / 0 failed /
+2 skipped / **3266** cases.
 
-**为什么**：`ExchangerTest.java` 有 `testExchange_InterruptedException` 与
-`testTimedExchange_InterruptedException`，而 §4.16 里写着「既有 7 例都已盖住」—— 实际上一例
-中断都没有。这一轮补三例：
+**Why**: `ExchangerTest.java` has `testExchange_InterruptedException` and
+`testTimedExchange_InterruptedException`, and §4.16 writes "the existing 7 cases already cover them" — in fact there is not one
+interrupt case. This round adds three cases:
 
-1. `AnInterruptThatCameBeforeTheWaitEndsItBeforeItBegins` —— 进门就带着中断：等的是**没有人
-   在等**的场（不该等，立刻答 IE、不花时间、中断被这次回答用掉），以及**已经有人在等**的场
-   （**不许把人家摆出来的东西拿走**，答 IE；那个人仍然在等，由下一个线程来接）。
-2. `AnInterruptWhileWaitingEndsTheWaitAndLeavesThePlaceFree` —— 带时间的等被打断：答 IE、
-   什么都没换出去，而且**退出时要把自己那个「会面」撤走**，否则下两个线程会拿到一个已经不在
-   的栈上对象。
-3. `AnInterruptWhileWaitingInTheOneWithNoTimeEndsItToo` —— 不带时间的那个，对应物是
-   `ExchangeInterruptibly`（这一边的 `Exchange` 不带时间时按 CDL 是**不可打断**的，与
-   `ICyclicBarrier::Await` / `AwaitInterruptibly` 同一套约定）。
+1. `AnInterruptThatCameBeforeTheWaitEndsItBeforeItBegins` — arriving already carrying an interrupt: the scene waited on is one where **nobody
+   is waiting** (it should not wait, answers IE at once, spends no time, and the interrupt is used up by this answer), and the scene where **someone is already waiting**
+   (**it must not take away the thing the other one laid out**, and answers IE; that person is still waiting, and the next thread comes to take it over).
+2. `AnInterruptWhileWaitingEndsTheWaitAndLeavesThePlaceFree` — a timed wait is interrupted: answers IE,
+   nothing was exchanged out, and **on the way out it has to withdraw that "meeting" of its own**, or the next two threads will get an object that is no longer
+   on the stack.
+3. `AnInterruptWhileWaitingInTheOneWithNoTimeEndsItToo` — the untimed one, and the counterpart is
+   `ExchangeInterruptibly` (this side's `Exchange`, when untimed, is **not interruptible** by the CDL, the same convention as
+   `ICyclicBarrier::Await` / `AwaitInterruptibly`).
 
-**实现没有偏离**：三例都直接通过。**变异 2 组**（`/home/xilong/hd8t/tmp/mut78.py`）：
-① 摘掉「进门先问中断」那句 → **红**（第 1 例，101 ms 就报出来）；② 被打断时不撤走自己的
-「会面」→ **段错误**（rc=-11，下一个线程拿到栈上已失效的对象）—— 这一条正是第 2 例在守的。
+**The implementation did not depart**: all three cases passed directly. **2 mutation groups** (`/home/xilong/hd8t/tmp/mut78.py`):
+① removing the sentence "ask about the interrupt first on the way in" → **red** (case 1, reported within 101 ms); ② not withdrawing one's own
+"meeting" when interrupted → **segmentation fault** (rc=-11, the next thread gets an object on the stack that is already invalid) — this one is exactly what case 2 holds.
 
-**一个方法论上的收获（值得记）**：第 1 例最初只问「没人在等时带着中断来」，**摘掉进门那句
-变异是绿的** —— 因为循环里还有一句同样的检查兜着。要让进门那句成为判据，必须造出
-「已经有人在等」的场：那时进门不查就会把对方的东西拿走并答 NOERROR。**「同一句话在两处
-守着同一件事」时，只有能让两处行为分开的场景才配叫判据。**
+**One gain of method (worth recording)**: case 1 at first asked only "arriving with an interrupt when nobody is waiting", and **removing the sentence on the way in
+left the mutation green** — because there is another sentence of the same check covering it in the loop. To make the sentence on the way in into a criterion, the scene
+"someone is already waiting" has to be constructed: then, if the way in does not check, it takes the other side's thing away and answers NOERROR. **When "the same sentence in two places
+holds the same thing", only a scene that can separate the behavior of the two places deserves to be called a criterion.**
 
-**2026-10-24（TSan 验线程池与新的交割位）**：没有改动 libcore；`testExecutor` **51/51**
-在 TSan 树里跑完、0 失败（`--gtest_output=xml:` 报 `tests="51" failures="0"`）。
+**2026-10-24 (TSan checking the thread pool and the new handover slot)**: libcore was not changed; `testExecutor` **51/51**
+finished in the TSan tree, 0 failures (`--gtest_output=xml:` reports `tests="51" failures="0"`).
 
-**结论**：报告里**没有一条**的摘要或 `#0` 帧落在
-`libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp` —— 线程池自己的每一个成员都挂在
-`mMutex` 上（交割位 `mHandover`、在等的线程数 `mIdleCount`、`mBusyCount`、`mThreadCount`、
-`mCompletedTasks`），TSan 没有看见任何看不见的写。参与本次运行的新用例：
-`AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo`、
-`APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting`、
-`ACachedPoolLosesNothingWhenManyThreadsHandThingsIn`（八线程各五十个）、
-`ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce`、
-`WhatItSaysAboutItselfNeverContradictsItself`，以及既有的
-`ManyThreadsHammeringOnePoolAtOnce` 与 `ThreadsThatComeAndGoLeaveNothingBehind`。
+**Conclusion**: **not one** summary or `#0` frame in the report falls in
+`libcore/src/como/util/concurrent/ThreadPoolExecutor.cpp` — every member of the thread pool itself hangs on
+`mMutex` (the handover slot `mHandover`, the number of threads waiting `mIdleCount`, `mBusyCount`, `mThreadCount`,
+`mCompletedTasks`), and TSan did not see any write it could not see. The new cases that took part in this run:
+`AThreadKeptForNoTimeAtAllIsLetGoAsSoonAsItHasNothingToDo`,
+`APoolThatKeepsNoThreadHandsToTheOneThatIsWaiting`,
+`ACachedPoolLosesNothingWhenManyThreadsHandThingsIn` (eight threads, fifty each),
+`ABodyHandedToAWaitingThreadIsRunEvenIfThePoolStopsAtOnce`,
+`WhatItSaysAboutItselfNeverContradictsItself`, and the existing
+`ManyThreadsHammeringOnePoolAtOnce` and `ThreadsThatComeAndGoLeaveNothingBehind`.
 
-**踩到的两个坑（都写进 `docs/ai/testing.md` §5.16）**：
-① TSan 的死锁检测器只有 64 个位置，而本库给每个对象一把 mutex —— 不开
-`detect_deadlocks=0` 的话跑到第 65 把锁就 `FATAL: ThreadSanitizer CHECK failed
-(sanitizer_deadlock_detector.h:67, 0x40/0x40)` 然后静悄悄退出（gtest 汇总一行都没有，
-看着像「某个用例把进程搞死了」；实测死在 33/51 那一例）。
-② TSan 收尾走 `internal__exit`，绕过 stdio flush，`[  PASSED  ] N tests` 会丢；结果读
-`--gtest_output=xml:`。
+**Two pitfalls stepped on (both written into `docs/ai/testing.md` §5.16)**:
+① TSan's deadlock detector has only 64 positions, and this library gives every object a mutex — without
+`detect_deadlocks=0`, at the 65th lock it does `FATAL: ThreadSanitizer CHECK failed
+(sanitizer_deadlock_detector.h:67, 0x40/0x40)` and then exits quietly (not one line of a gtest summary,
+looking like "some case killed the process"; measured, it died on the case at 33/51).
+② TSan's close goes through `internal__exit`, bypassing the stdio flush, and `[  PASSED  ] N tests` is lost; the result is read from
+`--gtest_output=xml:`.
 
-**跑出来的既存问题（不是这一轮引入，留给下一批）**：`comoref.cpp:920` 的 `~RefBase` 与
-`:1288` 的 `operator delete`（13 + 18 条）、`operator delete` 自己（23 条）、
-`core::Thread::~Thread()` 的 vptr 竞态（18 条）、`ThreadPoolZmqActor::mWorkerList` 与两个
-静态量（4 条）、`NativeThread::Destroy` / `ShortDump` / `NativeRuntime::EndThreadBirth` /
-`NativeMutex::ExclusiveLock`（各 1 条）、EasyLogger 的 `elog_port_output_lock`（1 条），
-以及 1963 条「double lock」（运行时监视器本来就是可重入的，属于它自己的设计）。
+**Existing problems that came out of the run (not introduced this round, left for the next batch)**: `~RefBase` at `comoref.cpp:920` and
+`operator delete` at `:1288` (13 + 18), `operator delete` itself (23),
+the vptr race of `core::Thread::~Thread()` (18), `ThreadPoolZmqActor::mWorkerList` and two
+statics (4), `NativeThread::Destroy` / `ShortDump` / `NativeRuntime::EndThreadBirth` /
+`NativeMutex::ExclusiveLock` (1 each), EasyLogger's `elog_port_output_lock` (1),
+and 1963 "double lock" (the runtime monitor is reentrant to begin with, which is its own design).
 
-**2026-10-24（同一批：`CDelayQueue` 与 `CStampedLock` 的「契约另一半」核对，未发现缺口）**：
-没有改动 libcore；`testDelayQueue` 17、`testStampedLock` 16、`testLinkedTransferQueue` 15
-（本轮 +1）、`testSynchronousQueue` 14（上一轮 +1）。全套 3269 例。
+**2026-10-24 (the same batch: the "other half of the contract" of `CDelayQueue` and `CStampedLock` checked, and no gap found)**:
+libcore was not changed; `testDelayQueue` 17, `testStampedLock` 16, `testLinkedTransferQueue` 15
+(this round +1), `testSynchronousQueue` 14 (the previous round +1). The full suite is 3269 cases.
 
-**这一批的做法**：不看「有多少用例」，只看**每一条契约有没有问它的另一半**。这套办法在两处
-找到过缺口（同步队列的 putter 被打断后不留东西、交接队列的「交接者不算等待的消费者」），
-在这一批没有找到：
+**How this batch was done**: not looking at "how many cases there are", only at **whether every contract has had its other half asked**. This method has found
+a gap in two places (the synchronous queue not leaving a thing after the putter is interrupted, and the transfer queue's "a transferer does not count as a waiting consumer"),
+and this batch found none:
 
-| 类 | 已问到的另一半 | 结论 |
+| Class | The other half already asked | Conclusion |
 |---|---|---|
-| `CDelayQueue` | 中断结束等待之后**元素仍在队列里**（`size` 不回退）、`same`（未到期）时 `Poll` 答空、`Peek` 取出最早到期的那个（不等到期）、到期后才出队、`GetDelay` 每次重问 | 已足（真值表 60 余行，含 `offer` 带时间、`drainTo`、迭代器、移除、到期顺序） |
-| `CStampedLock` | 非自己持有的戳 `Unlock*` 答 false、乐观读在别人写之后 `Validate` 答 false、`TryConvertTo*` 的成功/失败两面、可打断与不可打断的两类等待、同一线程重复拿要重复放 | 已足 |
+| `CDelayQueue` | after an interrupt ends the wait, **the element is still in the queue** (`size` does not go back), when `same` (not yet come due) `Poll` answers empty, `Peek` takes out the one that comes due earliest (without waiting for it to come due), it leaves the queue only after it comes due, `GetDelay` is asked again every time | enough (60-odd lines of the reference table, including timed `offer`, `drainTo`, the iterator, removal, and the order of coming due) |
+| `CStampedLock` | `Unlock*` of a stamp not held by oneself answers false, an optimistic read's `Validate` answers false after someone else writes, both sides of success/failure of `TryConvertTo*`, the two kinds of wait that can be interrupted and that cannot, taking it again on the same thread has to let it go again | enough |
 
-**顺带更正一处**：此前记着「`CConcurrentSkipListMap` 没有独立测试二进制，只能经 ConcurrentHashMap/soak 问」
-——不对，它在 `test/libcore/como/util/concurrent/skiplist/` 里，二进制叫 `testSkipList`（10 例，
-含 Map 与 Set 两张真值表、多线程 put 不丢、多线程 add 同一个只有一条被告诉进去了、null 键/值
-一律 NPE）。这一轮把它、`testCopyOnWrite`（12 例）、`testBlockingQueue`（13 例）一起过了 TSan
-门禁：**三个都是 rc=0、零报告**。
+**One correction along the way**: it was recorded earlier that "`CConcurrentSkipListMap` has no test binary of its own, and can be asked only through ConcurrentHashMap/soak"
+— that is not right; it is in `test/libcore/como/util/concurrent/skiplist/`, and the binary is called `testSkipList` (10 cases,
+including the two reference tables of Map and Set, a multithreaded put that loses nothing, a multithreaded add of the same one with only one told that it went in, and a null key/value
+always NPE). This round it, `testCopyOnWrite` (12 cases), and `testBlockingQueue` (13 cases) went through the TSan
+gate together: **all three are rc=0, zero reports**.
 
-**留下的是方法，不是用例**：以后每加一个类，先问「这条契约的反面有没有用例」——
-**中断之后东西还在不在**、**说不算的东西会不会被算进去**、**该答 false 的时候会不会答 true**、
-**到期/边界那一侧**。这三轮的三次收获都出自这四个问法。
-
-
-**2026-10-24（这一轮：把三处「未覆盖」的账目核到表上，并补上真正没问到的四条）**：
-没有改动 libcore；`testLinkedTransferQueue` 15 → **17**、`testDelayQueue` 17 → **19**。
-
-**怎么核的**：不看「用例有多少」，逐个 jsr166 方法名去问「这一边有没有一处问它」。
-三处账目（并发双端队列 3、交接队列 9、延迟队列 3）里，**大部分是记错了**：
-
-- 并发双端队列的 `testConstructor5`（集合里掺着一个空元素）由真值表的 `nc:1,z;sz`
-  一行问着；`testToArray2` 与 `testWeaklyConsistentIteration` 是结构上做不到
-  （要 `toArray(T[])`；这里的走法是整份拷贝，比弱一致性更强）。62 条于是
-  **57 迁 + 5 不适用**。
-- 交接队列那 9 条里，构造器五种与迭代器四种都由真值表问着（`n` / `nc:` 五行、
-  `it` / `ir` / `iw` 三行）。只剩 `testDrainToWithActivePut` 与
-  `testRemoveElementAndAdd`，补了两个用例。56 条 **50 迁 + 6 不适用**。
-- 延迟队列那 3 条里，「构造器那几个组合」在 `SomethingThatDoesNotSayWhenItComesDue`
-  里已经问过（集合不在 / 掺着空元素 / 掺着不会说到期的）。补的两个用例覆盖
-  `testAddAllSelf` / `testAddAll3` / `testAddAll5` 与 `testDrainToWithActivePut`。
-  45 条 **42 迁 + 3 不适用**。
-
-**新用例问的是什么**：
-
-- `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn`（两个类各一条）：一边放一边倒。
-  判据是两条 —— 开倒时在队里的三个按原次序出来（倒的是队头），倒完之后
-  「剩的 + 倒出的」恰是放进去的总数（一个不丢）。单线程表问不到这一半，因为
-  `drainTo` 只对「这一刻有什么」说话。
-- `WhatAddingAGatheringOfThemDoes`（延迟队列）：`addAll` 的四张脸 —— 自己加自己
-  答 `!IllegalArgumentException` 且一个不动、空集合答 false、掺着空元素答
-  `!NullPointerException` 且什么都没进去、有物的整批进去并按到期先后出来。
-- `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain`（交接队列）：按相等取走一个、
-  再取走另一个（队空），再放进去的仍按次序出来。
-
-**真值先在 JDK 上取**（`/home/xilong/hd8t/tmp/jprobe/LTQ66.java`、`DQ66.java`）：
-`DelayQueue.addAll(self)` 答 `IllegalArgumentException` 且 size 不动（原来那两条还在）；
-`LinkedTransferQueue(Collection)` 保持集合的次序、`toString` 是 `[v0, v1, ...]`、
-`remainingCapacity` 恒 2147483647；`drainTo(list)` 至少把开倒时的那几个倒出来。
-
-**变异 3 组全红**（`/home/xilong/hd8t/tmp/mut79.py`）：`AbstractQueue::AddAll` 不再拒自己
-（红在 `!IllegalArgumentException` 上）、`DelayQueue::DrainTo` 一个不倒、
-`LinkedTransferQueue::DrainTo` 一个不倒（后两组红在「倒出的个数」与「倒出的次序」上）。
-**脚本自己踩的坑**：判红不能只看 `[  PASSED  ]` 在不在 —— 一条都没过时 gtest 打的是
-`[  PASSED  ] 0 tests.`，第一版因此把两组「全红」读成 GREEN；要取
-`[  PASSED  ] N` 里的 N，并同时断言没有 `[  FAILED  ]`。
+**What is left is the method, not the cases**: from now on, every time a class is added, first ask "does the other side of this contract have a case" —
+**whether the thing is still there after an interrupt**, **whether a thing that is said not to count gets counted in**, **whether it answers true when it should answer false**,
+**the side of coming due / the boundary**. All three gains of these three rounds came out of these four questions.
 
 
-**2026-10-24（这一轮：信号量把 28 条多线程场景按公平/不公平各问一遍，抓到一处「先问中断」）**：
-改了 `libcore/src/como/util/concurrent/Semaphore.cpp` 一处；`testSemaphore` 14 → **15**。
+**2026-10-24 (this round: three "not covered" accounts checked against the table, and the four that were really not asked filled in)**:
+libcore was not changed; `testLinkedTransferQueue` 15 → **17**, `testDelayQueue` 17 → **19**.
 
-**缺陷**：`Take` 只在等的时候才问中断，于是「中断已经站着、许可正好有」的那次调用把许可
-拿走并答 NOERROR。java 是先问中断（`AQS.acquireSharedInterruptibly` /
-`tryAcquireSharedNanos` 的第一句），答 IE、一个许可都不动。改法是在查完负数之后、任何
-等待或不等待的分支之前加一句 `if (interruptible && Thread::Interrupted())`。这条与
-第四十一至四十五批那几处（ReentrantLock / ReentrantReadWriteLock / StampedLock /
-DelayQueue）是同一族：**先问哪一件事**。
+**How it was checked**: not looking at "how many cases there are", and asking, jsr166 method name by method name, "does this side have a place that asks it".
+Of the three accounts (concurrent deque 3, transfer queue 9, delay queue 3), **most of it was recorded wrong**:
 
-**怎么发现**：这一轮不是在扩表面，而是把 jsr166 那 28 条多线程场景按 `_fair` 与不带的
-两半逐一对照 —— `testInterruptible_*` 的 5 个问法 × 2、`testReleaseAcquireDifferentThreads_*`
-的 7 个问法 × 2、`testHasQueuedThreads` / `testGetQueueLength` × 2。对照到
-「中断已经站着」这一半时，发现它问的是**有许可可拿**的情形（jsr166 的
-`testInterruptible` 用 `new Semaphore(0)`，只问「没许可时被打断」），于是另写了
-`AnInterruptThatIsStandingEndsItBeforeItBegins`，一问就红（十条全红、26 处失败）。
+- the concurrent deque's `testConstructor5` (a collection with a null element mixed in) is asked by the reference table's line `nc:1,z;sz`;
+  `testToArray2` and `testWeaklyConsistentIteration` cannot be done structurally
+  (they need `toArray(T[])`; the walk here is a whole copy, stronger than weak consistency). The 62 are then
+  **57 migrated + 5 not applicable**.
+- of those 9 of the transfer queue, the five constructors and the four iterators are all asked by the reference table (five lines of `n` / `nc:`,
+  three lines of `it` / `ir` / `iw`). Only `testDrainToWithActivePut` and
+  `testRemoveElementAndAdd` remain, and two cases were added. The 56 are **50 migrated + 6 not applicable**.
+- of those 3 of the delay queue, "those combinations of the constructor" had already been asked in `SomethingThatDoesNotSayWhenItComesDue`
+  (collection not there / with a null element mixed in / with one mixed in that cannot say when it comes due). The two cases added cover
+  `testAddAllSelf` / `testAddAll3` / `testAddAll5` and `testDrainToWithActivePut`.
+  The 45 are **42 migrated + 3 not applicable**.
 
-**真值**（`/home/xilong/hd8t/tmp/jprobe/Sem66.java`）：公平与不公平各五种问法十条全部
-`InterruptedException` 且许可不动；`acquireUninterruptibly` 拿走一个、中断标志仍站着。
+**What the new cases ask**:
 
-**变异 2 组全红**（`/home/xilong/hd8t/tmp/mut66.py`）：摘掉进门那一句；被中断带走的
-人不从排队数里减掉（后者由扩成「两个等待者 2 → 1 → 0」的 `AThreadThatWaitsForAPermitIsCounted` 抓）。
+- `WhatIsBeingDrainedWhileAnotherThreadIsStillPuttingIn` (one each for two classes): draining while another thread is still putting in.
+  The criteria are two — the three that were in the queue when draining started come out in the original order (what is drained is the head of the queue), and after draining
+  "what remains + what was drained" is exactly the total that was put in (not one lost). The single-thread table cannot ask this half, because
+  `drainTo` speaks only of "what there is at this moment".
+- `WhatAddingAGatheringOfThemDoes` (the delay queue): the four faces of `addAll` — adding itself
+  answers `!IllegalArgumentException` and not one moves, an empty collection answers false, one with a null element mixed in answers
+  `!NullPointerException` and nothing went in, and one with things goes in as a whole batch and comes out in the order they come due.
+- `WhatIsTakenOutByWhatItIsEqualToAndPutInAgain` (the transfer queue): take one out by equality,
+  then take another out (the queue is empty), and what is put in again still comes out in order.
 
-**三个既有用例改成公平/不公平各问一遍**（不加例子数，只加覆盖面）：
-`AnInterruptEndsEveryKindOfWaitThatMayBeEnded`（等的时候被打断，四种取法 × 2）、
-`WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter`（四种等待者同时被唤醒 × 2）、
-`AThreadThatWaitsForAPermitIsCounted`（排队数 0 → 1 → 2 → 1 → 0 × 2，其中「1」是打断
-带走一个之后的数）。`testGetQueuedThreads*` 仍是 2 条不适用。
+**The reference values were taken on the JDK first** (`/home/xilong/hd8t/tmp/jprobe/LTQ66.java`, `DQ66.java`):
+`DelayQueue.addAll(self)` answers `IllegalArgumentException` and the size does not move (those original two are still there);
+`LinkedTransferQueue(Collection)` keeps the collection's order, `toString` is `[v0, v1, ...]`,
+`remainingCapacity` is constantly 2147483647; `drainTo(list)` drains at least the ones that were there when draining started.
+
+**All 3 mutation groups were red** (`/home/xilong/hd8t/tmp/mut79.py`): `AbstractQueue::AddAll` no longer refusing itself
+(red on `!IllegalArgumentException`), `DelayQueue::DrainTo` draining not one,
+`LinkedTransferQueue::DrainTo` draining not one (the last two groups red on "how many were drained" and "the order they were drained in").
+**A pitfall the script itself stepped on**: judging red cannot look only at whether `[  PASSED  ]` is there — when not one passed, what gtest prints is
+`[  PASSED  ] 0 tests.`, and the first version therefore read two groups that were "all red" as GREEN; take the N in
+`[  PASSED  ] N`, and at the same time assert that there is no `[  FAILED  ]`.
+
+**2026-10-24 (this round: the semaphore asks each of the 28 multithreaded scenarios once fair and once non-fair, and one "ask about the interrupt first" was caught)**:
+one place in `libcore/src/como/util/concurrent/Semaphore.cpp` was changed; `testSemaphore` 14 → **15**.
+
+**The defect**: `Take` asks about the interrupt only while waiting, so the call "the interrupt is already standing, and there happens to be a permit"
+takes the permit away and answers NOERROR. Java asks about the interrupt first (the first sentence of `AQS.acquireSharedInterruptibly` /
+`tryAcquireSharedNanos`), answers IE, and not one permit moves. The fix is to add one sentence `if (interruptible && Thread::Interrupted())` after the negative check and before any
+waiting or not-waiting branch. This one is the same family as those places in batches forty-one through forty-five (ReentrantLock / ReentrantReadWriteLock / StampedLock /
+DelayQueue): **which thing is asked first**.
+
+**How it was found**: this round was not widening the surface, but lining up the two halves of those 28 jsr166 multithreaded scenarios, the `_fair` one and the one without it,
+one by one — 5 questions of `testInterruptible_*` × 2, 7 questions of `testReleaseAcquireDifferentThreads_*`
+× 2, `testHasQueuedThreads` / `testGetQueueLength` × 2. When the comparison reached
+the "the interrupt is already standing" half, it was found that what it asks is the situation **where there is a permit to take** (jsr166's
+`testInterruptible` uses `new Semaphore(0)`, and asks only "interrupted when there is no permit"), so
+`AnInterruptThatIsStandingEndsItBeforeItBegins` was written separately, and it was red the moment it was asked (all ten red, 26 failures).
+
+**Reference values** (`/home/xilong/hd8t/tmp/jprobe/Sem66.java`): five questions each, fair and non-fair, all ten
+`InterruptedException` and the permits do not move; `acquireUninterruptibly` takes one away, and the interrupt flag is still standing.
+
+**Both of the 2 mutation groups were red** (`/home/xilong/hd8t/tmp/mut66.py`): removing the sentence on the way in; a person taken away by an interrupt
+is not subtracted from the queue count (the latter is caught by `AThreadThatWaitsForAPermitIsCounted`, widened to "two waiters 2 → 1 → 0").
+
+**Three existing cases were changed to ask once fair and once non-fair** (the number of cases is not increased, only the coverage):
+`AnInterruptEndsEveryKindOfWaitThatMayBeEnded` (interrupted while waiting, four ways of taking × 2),
+`WhatOneThreadHandsBackIsTakenByEveryKindOfWaiter` (four kinds of waiter woken at once × 2),
+`AThreadThatWaitsForAPermitIsCounted` (queue count 0 → 1 → 2 → 1 → 0 × 2, of which the "1" is the number after an interrupt
+takes one away). `testGetQueuedThreads*` is still 2 not applicable.
 
 
-**2026-10-24（这一轮：相位的那 6 条补齐 5 条，抓到一处「时间不是正数时先看时间」）**：
-改了 `libcore/src/como/util/concurrent/Phaser.cpp` 一处；`testPhaser` 16 → **17**。
+**2026-10-24 (this round: 5 of those 6 of the phaser were filled in, and one "when the time is not positive, look at the time first" was caught)**:
+one place in `libcore/src/como/util/concurrent/Phaser.cpp` was changed; `testPhaser` 16 → **17**.
 
-**缺陷**：带时间的那个入口把负数夹成 0（`nanos > 0 ? nanos : 0`），而
-`WaitForTheNextRound` 的循环里先看 `once`（时间为 0）再看中断 —— 于是「时间不是正数
-+ 中断已经站着」那一次答的是 `TimeoutException`。java 先问中断：两个
-`awaitAdvanceInterruptibly` 入口都是先进 `doWaitAdvance` 再判时间，答
-`InterruptedException`，标志被这次回答用掉。改法是把循环里那句中断检查挪到 `once`
-之前。这条与信号量那处（§6.32）是同一族的第三次：**先问哪一件事**。
+**The defect**: the timed entry clamps a negative to 0 (`nanos > 0 ? nanos : 0`), and
+the loop of `WaitForTheNextRound` looks at `once` (the time is 0) before looking at the interrupt — so the one time "the time is not positive
++ the interrupt is already standing" answers `TimeoutException`. Java asks about the interrupt first: both
+`awaitAdvanceInterruptibly` entries enter `doWaitAdvance` first and then judge the time, answer
+`InterruptedException`, and the flag is used up by this answer. The fix is to move the interrupt-check sentence in the loop to before `once`.
+This one is the third of the same family as that place in the semaphore (§6.32): **which thing is asked first**.
 
-**怎么发现**：这一轮是把 §4.13 里「只有既有用例守着一部分」的 6 条逐条对着 jsr166
-的问法核一遍。其中 `testAwaitAdvanceInterruptibly_interruptible` 是**两条线程一起问**：
-一条不带时间、一条带 `2*LONG_DELAY_MS`，而且每条都先「进门就带着中断」再「等的时候被
-打断」。对照到「进门就带着中断」那一半时，我把时间这一格也问了一遍（0 与 -5 毫秒），
-一问就红。
+**How it was found**: this round checked, one by one, the 6 in §4.13 that "only an existing case holds part of", against jsr166's
+questions. Of them, `testAwaitAdvanceInterruptibly_interruptible` is **two threads asking together**:
+one untimed, one with `2*LONG_DELAY_MS`, and each first "arrives already carrying an interrupt" and then "is
+interrupted while waiting". When the comparison reached the "arrives already carrying an interrupt" half, I asked the time cell once too (0 and -5 milliseconds),
+and it was red the moment it was asked.
 
-**真值**（`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`、`P67.java`、`P67b.java`）：
-- 中断站着、要等的那一轮正是当下这一轮 → 两种可打断的等（带时间/不带时间）都 IE、
-  标志清掉、相位与人数不动；
-- 中断站着、不可打断的等（`awaitAdvance` / `arriveAndAwaitAdvance`）→ 照旧等，
-  答开始的那一轮，标志仍站着；
-- 那一轮已经过去 / 这一族已经结束 → **不问中断**，立刻答当下相位（结束答
-  `Integer.MIN_VALUE`），标志仍站着；
-- 时间为 0 或负数：**没有中断**时答 `TimeoutException`（0 ms 实测 18 ms 回来），
-  **有中断**时答 `InterruptedException`。
+**Reference values** (`/home/xilong/hd8t/tmp/jprobe/Phaser66.java`, `P67.java`, `P67b.java`):
+- the interrupt standing, and the round to wait for is exactly the current round → both kinds of interruptible wait (timed / untimed) are IE,
+  the flag is cleared, and neither the phase nor the count moves;
+- the interrupt standing, and a wait that cannot be interrupted (`awaitAdvance` / `arriveAndAwaitAdvance`) → it waits as usual,
+  answers the round that was starting, and the flag is still standing;
+- that round has already passed / this family has already ended → **the interrupt is not asked**, the current phase is answered at once (when it has ended, the answer is
+  `Integer.MIN_VALUE`), and the flag is still standing;
+- the time is 0 or negative: when **there is no interrupt** the answer is `TimeoutException` (the 0 ms one came back in a measured 18 ms), and
+  when **there is an interrupt** the answer is `InterruptedException`.
 
-**改前改后**：新用例 `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited`
-的第 6、7 两格改前红（答 Timeout、标志没被清），改后 17/17（三连）。
+**Before and after the change**: cells 6 and 7 of the new case `AnInterruptThatIsStandingIsAskedAboutOnlyWhenItWouldHaveWaited`
+were red before the change (answering Timeout, the flag not cleared), and after the change 17/17 (three in a row).
 
-**变异 3 组，2 红 1 等价**（`/home/xilong/hd8t/tmp/mut67.py`）：把中断挪回时间之后 →
-红；摘掉 `interruptible &&`（不可打断的等也被打断）→ 红；**在循环之前加一次中断检查
-→ 绿，是等价变异** —— 调用方在进 `WaitForTheNextRound` 之前已经用 `if (now != phase)`
-把「那一轮已经过去 / 这一族已经结束」的调用答掉了，循环之前那一次检查走不到。
-「变异不转红先想有没有可观察的差别」这条老规矩，这一格是新的例子。
+**3 mutation groups, 2 red, 1 equivalent** (`/home/xilong/hd8t/tmp/mut67.py`): moving the interrupt back to after the time →
+red; removing `interruptible &&` (a wait that cannot be interrupted is interrupted too) → red; **adding one interrupt check before the loop
+→ green, and it is an equivalent mutation** — the caller, before entering `WaitForTheNextRound`, has already used `if (now != phase)`
+to answer away the calls "that round has already passed / this family has already ended", and the check before the loop cannot be reached.
+The old rule "when a mutation does not turn red, first think whether there is an observable difference" has a new example in this cell.
 
-**账目**：§4.13 的 6 条里补上 5 条（中断前后 4 条 + 带时间等待被打断），只剩
-`testPhaseIncrement1` 的回绕不做（要走上 21 亿轮）；38 条于是 **37 迁 + 1 不做**。
+**The account**: 5 of the 6 in §4.13 were filled in (4 about before and after an interrupt + a timed wait being interrupted), and only
+the wraparound of `testPhaseIncrement1` is not done (it would take 2.1 billion rounds); the 38 are then **37 migrated + 1 not done**.
 
-**2026-11-04（soak 扩到此前零覆盖的并发类，第一跑就抓到 LinkedTransferQueue 丢东西；B190，
-见 known-issues）**：`comoConcurrentSoak` 原有 11 类轮次，其中 12 个并发类从未进过长跑：
-SynchronousQueue、LinkedTransferQueue、ArrayBlockingQueue、LinkedBlockingDeque、
-CopyOnWriteArraySet、DelayQueue、DoubleAdder、AtomicLongArray、AtomicReferenceArray、
-StampedReference、MarkableReference、ThreadLocalRandom。这一批补上三类轮次：
-`RoundOverTheHandoffs`（SynchronousQueue 公平/不公平各半，put 与带时间 offer 混合；
-LinkedTransferQueue 的 `Transfer` 阻塞交与 `TryTransfer(50ms)` 超时后 `Offer` 兜底混合，
-6+6 线程对账）、`RoundOverTheBoundedDeques`（ArrayBlockingQueue(8) 的 put/poll 挤兑 +
-LinkedBlockingDeque 两端各半，结束要求空）、`RoundOverTheSetsAndTheCounters`
-（CopyOnWriteArraySet 并发增删对账、AtomicLongArray 各 cell 总和、DoubleAdder 总和）。
-**第一跑（4 分钟、seed 111）就现形**：`transfers lost 210`——API 调用零失败、队列留空、
-每轮稳定丢 8–18 个，独立复现程序（30/60 轮）逐步定界到 `TakeOut` 的两半（B190，修复见
-known-issues）。修复后 aubsan soak 5 种子 × 10 分钟。**三条测试侧教训记档**：
-(1) soak 里等东西的线程一律**带时间地问**（无界的 `Take` 在对账已齐后仍有一个停在里面，
-轮次结束销毁队列就是 UAF——ASan 当场抓到过一次）；taker 的放弃用**墙钟截止**（15 s），
-要短于轮次收线程的 `Join(20s)`；
-(2) CopyOnWriteArraySet 的接口不站在 ICollection 上（没有那个面），大小只能问它自己；
-(3) 判丢的期望值要按「每线程带来的不同东西数」算：`j/2` 在奇数个里是 `(number+1)/2` 个
-不同值，第一版按 `number/2` 算、34 次假红。
+**2026-11-04 (the soak widened to concurrency classes that had had zero coverage before, and the first run caught LinkedTransferQueue losing things; B190,
+see known-issues)**: `comoConcurrentSoak` originally had rounds of 11 classes, of which 12 concurrency classes had never entered a long run:
+SynchronousQueue, LinkedTransferQueue, ArrayBlockingQueue, LinkedBlockingDeque,
+CopyOnWriteArraySet, DelayQueue, DoubleAdder, AtomicLongArray, AtomicReferenceArray,
+StampedReference, MarkableReference, ThreadLocalRandom. This batch added three kinds of rounds:
+`RoundOverTheHandoffs` (SynchronousQueue, half fair and half non-fair, put mixed with timed offer;
+LinkedTransferQueue's `Transfer` blocking hand-over mixed with `TryTransfer(50ms)` falling back to `Offer` after a timeout,
+6+6 threads reconciling), `RoundOverTheBoundedDeques` (put/poll contention of ArrayBlockingQueue(8) +
+LinkedBlockingDeque half at each end, and empty is required at the end), `RoundOverTheSetsAndTheCounters`
+(CopyOnWriteArraySet concurrent add/delete reconciled, the sum of each cell of AtomicLongArray, the sum of DoubleAdder).
+**The first run (4 minutes, seed 111) showed it**: `transfers lost 210` — zero API-call failures, the queue left empty,
+and a stable 8–18 lost each round. An independent reproduction program (30/60 rounds) bounded it step by step to the two halves of `TakeOut` (B190; the fix is in
+known-issues). After the fix, an aubsan soak of 5 seeds × 10 minutes. **Three lessons on the test side recorded**:
+(1) a thread in the soak that is waiting for something always **asks with a time** (an unbounded `Take`, after the reconciliation is already complete, still has one stopped inside,
+and destroying the queue at the end of the round is a UAF — ASan caught it once on the spot); a taker's giving up uses a **wall-clock deadline** (15 s),
+and it has to be shorter than the round's `Join(20s)` that gathers the threads;
+(2) the interface of CopyOnWriteArraySet does not stand on ICollection (it does not have that face), and the size can be asked only of itself;
+(3) the expected value for judging a loss has to be computed as "how many different things each thread brought": `j/2` among an odd number is `(number+1)/2`
+different values, and the first version computed it as `number/2`, 34 false reds.
 
-**2026-11-04（soak 第二跑又抓到一个：SynchronousQueue 的截止与握手同刻；B191，见 known-issues）**：
-B190 修复后重跑，`transfers lost` 归零，但 `handoffs lost` 在 seed 111/424242 各现 1 与 3
-（~34000 次交付）。`sq_repro.cpp`（6+6 线程、40 小轮对账）复现出同样的形状：offer 重试预算
-耗尽为 0、队列不可能存东西、生产者全部答成功而消费者少拿一个——握手本身丢失。定位到
-`SynchronousQueue::Meet` 的 deadline 分支：taker 的 `wait_until` 到期与重新拿锁的空当里
-giver 完成握手（`Transfer` 已答成功），taker 拿回锁后**不查 `mine.mMet`** 按没人来返回。
-同族检查 LTQ 的 `TakeOut` 超时分支有、SQ 没有。修复：deadline 与中断分支先查 `mMet`
-（matched 优先，java 同）。修复后 `sq_repro` 210 轮 0 丢。**如实记档**：丢失窗口
-~0.02%/交付，套件用例（40 小轮）与 150 轮变异在统计上抓不住单次——判据是长跑对账
-（soak 改前 2/4 种子丢 1–3、修复后 5 种子全 0），套件里的用例守结构与常规路径。
+**2026-11-04 (the second soak run caught another one: the deadline of SynchronousQueue at the same instant as the handshake; B191, see known-issues)**:
+rerun after the B190 fix, `transfers lost` went back to zero, but `handoffs lost` showed 1 and 3 on seeds 111/424242
+(~34000 handovers). `sq_repro.cpp` (6+6 threads, 40 small rounds reconciling) reproduced the same shape: the offer retry budget
+is used up to 0, the queue cannot store a thing, every producer answers success and the consumers are short one — the handshake itself is lost. Located at
+the deadline branch of `SynchronousQueue::Meet`: in the gap between the taker's `wait_until` expiring and taking the lock again,
+the giver finishes the handshake (`Transfer` has already answered success), and the taker, after taking the lock back, **does not check `mine.mMet`** and returns as if nobody came.
+The same-family check: the timeout branch of LTQ's `TakeOut` has it, and SQ does not. The fix: the deadline branch and the interrupt branch check `mMet` first
+(matched takes priority, and Java is the same). After the fix, `sq_repro` 210 rounds, 0 lost. **Recorded as it is**: the loss window is
+~0.02%/handover, and the suite cases (40 small rounds) and 150 rounds of mutation cannot catch a single occurrence statistically — the criterion is the long-run reconciliation
+(before the change the soak lost 1–3 on 2/4 seeds, and after the fix all 5 seeds are 0), and the cases in the suite hold the structure and the ordinary path.
 
-**2026-11-04（soak 第三批扩展：带戳/带标记的盒子与按期到点的队列；未抓到缺陷，判据经变异
-验证有效）**：`comoConcurrentSoak` 再补两类轮次，覆盖此前零长跑的最后一批并发类：
-`RoundOverTheStampedBoxes`（AtomicReferenceArray 的 CAS 循环加计数、各 cell 总和 == 各线程
-成功次数之和且 `GetLength` 守约；AtomicStampedReference 的 stamp 就是成功移动的次数、终值
-对账；AtomicMarkableReference 并发 CAS 后盒中必有物）与 `RoundOverTheDelays`（DelayQueue：
-IDelayed 元素带 1–41 ms 的到期时间，多生产者投、多消费者按 2 ms 轮询收，判据三笔——全部
-元素恰好交付一次、队列终时空、**没有一件在到期前被交出**）。**5 种子 × 10 分钟全绿、零
-ASan 报告**。判据有效性由变异验证：把 `SoakDelay::GetDelay` 改成恒答 0（元素即到即放行），
-3 分钟内 `handed before they were due 7620`、rc=1 —— 转红后恢复基线绿。**测试侧记档**：
-DelayQueue 的元素类是 `SyncObject + IDelayed` 双面，往 `IInterface` 的转换必须**显式指明
-哪一面**（`static_cast<IDelayed*>`，照 delayqueue 用例的写法），否则 `IInterface` 是歧义基；
-soak 此前没有 `NowNanos`，这一批补了。至此 `java.util.concurrent` 的实现类除
-ThreadLocalRandom（静态类用法，已有 4 例专项）外全部进过长跑。
+**2026-11-04 (the third batch of soak widening: boxes with a stamp / a mark, and a queue that arrives on schedule; no defect caught, and the criterion was verified effective by mutation)**:
+`comoConcurrentSoak` added two more kinds of rounds, covering the last batch of concurrency classes that had had zero long runs before:
+`RoundOverTheStampedBoxes` (the CAS loop of AtomicReferenceArray adds a count, the sum of each cell == the sum of each thread's
+success counts, and `GetLength` keeps the contract; the stamp of AtomicStampedReference is the number of successful moves, and the final value
+is reconciled; after a concurrent CAS of AtomicMarkableReference the box must have a thing) and `RoundOverTheDelays` (DelayQueue:
+an IDelayed element carries a come-due time of 1–41 ms, many producers put, many consumers receive by polling at 2 ms, and the criteria are three — every
+element is handed over exactly once, the queue is empty at the end, and **not one thing was handed over before it came due**). **5 seeds × 10 minutes all green, zero
+ASan reports**. The effectiveness of the criterion was verified by mutation: changing `SoakDelay::GetDelay` to always answer 0 (an element is let through the moment it arrives),
+within 3 minutes `handed before they were due 7620`, rc=1 — after it turned red, the baseline was restored green. **Recorded on the test side**:
+the element class of DelayQueue is the two faces `SyncObject + IDelayed`, and the conversion to `IInterface` must **name explicitly
+which face** (`static_cast<IDelayed*>`, following the writing of the delayqueue case), or `IInterface` is an ambiguous base;
+the soak did not have `NowNanos` before, and this batch added it. With this, every implemented class of `java.util.concurrent`, other than
+ThreadLocalRandom (used as a static class, and there are already 4 special cases), has been through a long run.
 
-**2026-11-04（String 的字符集 fallback 与解码器容量估算；B192，见 known-issues）**：审计
-「错误码被丢弃 + 对可能不在的结果取长」这一族时扫到 `NewStringFromBytes` 的非内联路径：
-`cs->Decode(bb, cb)` 的 ECode 被丢、紧接着 `ICharSequence::Probe(cb)->GetLength` ——
-调用方自带的 `ICharset`（答成功不写 cb）或 `ThreadLocalCoders::DecoderFor` 失败
-（`Charset::Decode` 答 NPE）都能走到，改前两例 rc=139。同函数族里两参
-`CharsetDecoder::Decode` 的容量估算 `Integer n = remaining * averageCharsPerByte`
-是 float 乘后转 Integer——java 按 JLS 饱和、C++ 是 UB——改走 Double 并按 JLS 饱和，
-增长式同规则，`Flush` 的回答补上。判据：`testCharsetCoder` 41 → 43 例（测试自带
-`StubCharset` 桩：`Charset` 基类有意把 Contains/NewDecoder/NewEncoder 留给子类、桩必须
-补齐；该目录生成头陈旧，删 `libcore.cpp` 与 `_cdlc_generated_all.*` 重编才对上——
-这条已写进 testing.md 的坑单，本批又一次踩实）。**StringFactory.h 此前不部署到
-inc，补了一行 COPY**（测试要用 StringFactory 的静态入口）。变异两组红；
-release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped / 3865 例零失败；
-aubsan testCharsetCoder 43/43 零报告。饱和守卫无直接判据（需 GB 级输入），如实记档。
-**部署核对（本批后续）**：`libcore/inc` 下 556 个头与 `bin/target/<配置>/inc` 逐一比对，
-未部署的非协作类头 275 个里被测试实际引用的有 21 个（RealToString/System/ByteOrder/
-各 Buffer/BigInteger/FDBigInteger/DateFormat 族等）——它们编译得过，是因为 260 个测试
-目标里有 **36 个**的 `include_directories` 带着源码 `-I libcore/inc`，其余 224 个只看
-部署目录：**部署目录才是对外契约**，36 个是够得着内部头的例外。所以 `StringFactory.h`
-补部署是对的修法（与 StringUtils.h/Math.h/CoreUtils.h 同列），其余缺失头里该补的只有
-`Factory/Utils` 一族里真正对外的（核对后均已部署或属内部有意不部署：Native*、C* 协作类
-走 cdlc 生成路径、cca 的 InstanceFactory 与 IoUtils/MathUtils/LocaleUtils/MemUtils
-属内部）。**测试侧记档**：往测试里 include 一个源码头之前，先查它部署了没有——
-目标没有 `-I libcore/inc` 时编译错误是「No such file」，根因在部署清单不在 include。
+**2026-11-04 (the charset fallback of String, and the decoder's capacity estimate; B192, see known-issues)**: while auditing
+the family "an error code is thrown away + the length is taken of a result that may not be there", the non-inlined path of `NewStringFromBytes` was swept up:
+the ECode of `cs->Decode(bb, cb)` is dropped, and immediately `ICharSequence::Probe(cb)->GetLength` — both
+an `ICharset` the caller brought itself (answers success and does not write cb) and a failure of `ThreadLocalCoders::DecoderFor`
+(`Charset::Decode` answers NPE) can reach it, and before the change both cases were rc=139. In the same family of functions, the capacity estimate of the two-argument
+`CharsetDecoder::Decode`, `Integer n = remaining * averageCharsPerByte`,
+is a float multiplied and then converted to Integer — Java saturates by the JLS, and C++ is UB — changed to go through Double and saturate by the JLS,
+the growing form by the same rule, and the answer of `Flush` filled in. The criterion: `testCharsetCoder` 41 → 43 cases (the test brings its own
+`StubCharset` stub: the `Charset` base class deliberately leaves Contains/NewDecoder/NewEncoder to subclasses, and the stub must
+fill them in; the generated header of that directory was stale, and it lined up only after deleting `libcore.cpp` and `_cdlc_generated_all.*` and rebuilding —
+this line is already written into the pitfall list of testing.md, and this batch stepped on it solidly again). **StringFactory.h was not deployed to
+inc before, and one COPY line was added** (the test needs the static entry of StringFactory). Both mutation groups were red;
+the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped / 3865 cases, zero failures;
+aubsan testCharsetCoder 43/43, zero reports. The saturation guard has no direct criterion (it needs GB-scale input), recorded as it is.
+**Deployment check (a follow-up of this batch)**: the 556 headers under `libcore/inc` were compared one by one with `bin/target/<config>/inc`,
+and of the 275 undeployed non-collaborator-class headers, 21 are actually referenced by tests (RealToString/System/ByteOrder/
+the Buffers/BigInteger/FDBigInteger/the DateFormat family, and so on) — they compile, because of the 260 test
+targets, **36** have `include_directories` carrying the source `-I libcore/inc`, and the other 224 look only at
+the deployed directory: **the deployed directory is the outward contract**, and the 36 are the exceptions that can reach an internal header. So adding the deployment of `StringFactory.h`
+is the right fix (in the same column as StringUtils.h/Math.h/CoreUtils.h), and of the other missing headers the only ones that should be added are
+the ones in the `Factory/Utils` family that are really outward (after checking, all of them are already deployed, or are internal and deliberately not deployed: Native*, the C* collaborator classes
+go by the cdlc generation path, and cca's InstanceFactory and IoUtils/MathUtils/LocaleUtils/MemUtils
+are internal). **Recorded on the test side**: before including a source header in a test, first check whether it is deployed —
+when the target has no `-I libcore/inc`, the compile error is "No such file", and the root cause is the deployment list, not the include.
 
-**2026-11-04（嵌套集合的文本：内层的拒答要传出来；B193，见 known-issues）**：顺着 B33 的
-形状往渲染链上查——`AbstractCollection::ToString` 的元素经 runtime 的 `Object::ToString`
-helper（吞码）、`CStringBuilder::Append(IInterface*)` 同样、`Append(ICharSequence*)` 裸调
-`seq->ToString`、`AbstractMap::ToString` 的 `Next`/`GetKey`/`GetValue` 全裸——内层集合的
-拒答（被改到背后的窗口，B33 武装的形状）被吞成空文本 + NOERROR。修四层（Append 两式改走
-元素自己的虚 ToString 并传播；Collection/Map 的 walk 补回答与守卫），同族把 B33 留档点名
-的 `AbstractSequentialList::GetIterator` 与 `HashSet::GetIterator` 两处裸调一并修掉
-（`Collections.cpp:709` 核对已修）。判据：testVector 27 → 28 例（武装窗口作元素、外层
-文本、StringBuilder 三处同一答），变异两层各自转红；Append(ICharSequence*) 与 Map walk
-的守卫在该用例调度下不可达，如实记档。**测试侧记档**：`ToString` 在 `IObject` 面不在
-ICollection/IList 上；`IStringBuilder` 在 `como::core`（不是 como::util）；测试里造
-CStringBuilder 需全限定。release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3866 例零失败。
-**勘误（同日，B192 的桩）**：`StubCharset` 的 `NewDecoder`/`NewEncoder` 原答
-`E_UNSUPPORTED_OPERATION_EXCEPTION`——**违反 `ICharset.cdl` 的契约
-「Always answers NOERROR」**，测试桩自己成了坏样本。改为委托真 UTF-8
-（`CharsetFactory::ForName("UTF-8")` 的解码/编码器，答 NOERROR 且给出真物）。
-顺带把「有意留给子类」核对到源：Android 的 `java.nio.charset.Charset` 里
-`contains`/`newDecoder`/`newEncoder` 三个 abstract（790–807 行）、
-`canEncode()` 基类有体（822 行）、`name()`/`aliases()` 是 final——COMO 的
-`Charset` 基类镜像一致（`CanEncode` 默认 `true`），实现者只有 CharsetICU。
+**2026-11-04 (the text of a nested collection: a rejection of the inner layer has to be passed out; B193, see known-issues)**: following the shape of B33
+up the rendering chain — the element of `AbstractCollection::ToString` goes through the runtime's `Object::ToString`
+helper (which swallows the code), `CStringBuilder::Append(IInterface*)` the same, `Append(ICharSequence*)` calls
+`seq->ToString` bare, and `Next`/`GetKey`/`GetValue` of `AbstractMap::ToString` are all bare — a rejection of the inner collection
+(a window changed behind its back, the shape B33 armed) is swallowed into empty text + NOERROR. Four layers were fixed (both forms of Append go through
+the element's own virtual ToString and propagate; the walks of Collection/Map fill in the answer and the guard), and along with the same family the two bare calls that B33's record named,
+`AbstractSequentialList::GetIterator` and `HashSet::GetIterator`, were fixed together
+(`Collections.cpp:709` checked, already fixed). The criterion: testVector 27 → 28 cases (an armed window as an element, the outer
+text, and StringBuilder, the same answer in three places), and each of the two mutation layers turned red; the guards of Append(ICharSequence*) and the Map walk
+are unreachable under that case's schedule, recorded as it is. **Recorded on the test side**: `ToString` is on the `IObject` face and not on
+ICollection/IList; `IStringBuilder` is in `como::core` (not como::util); constructing
+CStringBuilder in a test needs the full qualification. The release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3866 cases, zero failures.
+**A correction (the same day, the stub of B192)**: `NewDecoder`/`NewEncoder` of `StubCharset` originally answered
+`E_UNSUPPORTED_OPERATION_EXCEPTION` — **violating the contract of `ICharset.cdl`,
+"Always answers NOERROR"**, and the test stub itself became a bad sample. Changed to delegate to a real UTF-8
+(the decoder/encoder of `CharsetFactory::ForName("UTF-8")`, answering NOERROR and giving a real thing).
+Along the way, "deliberately left to subclasses" was checked to the source: in Android's `java.nio.charset.Charset`,
+`contains`/`newDecoder`/`newEncoder` are three abstracts (lines 790–807),
+`canEncode()` has a body in the base class (line 822), and `name()`/`aliases()` are final — COMO's
+`Charset` base class mirrors them (the default of `CanEncode` is `true`), and the only implementer is CharsetICU.
 
-**2026-11-04（walk 的拒答在 AbstractCollection 的八个循环里被吞；B194，见 known-issues）**：
-白盒扫出 `AbstractCollection.cpp` 里 8 处 `while (it->HasNext(hasNext), hasNext)` 逗号写法与
-多处裸 `it->Next(e)`——B33 只修了 ToString 的一处，Contains/Remove/ContainsAll/AddAll/
-RemoveAll/RetainAll/FinishToArray×2 全裸。吞掉的是「walk 建立后集合被改」的 CME：改前
-实证一条**死循环**（`HasNext` 拒答不写 `hasNext` → 残值 true → Contains 无限循环，
-rc=124）与「短数组/不在 + NOERROR」的形状。修复：8 处循环全部改为**进循环前与每圈底部
-`FAIL_RETURN(it->HasNext(hasNext))`、`while (hasNext)`**，循环内裸 Next 补 FAIL_RETURN。
-判据（collections 目录 +3 例）：自造 `StubCollection194 : AbstractCollection` +
-`RefusingIterator194`（前两步真、之后答 CME 的 walk）——**确定性地**把拒答喂进生产循环，
-ToArray/Contains/RemoveAll 三问各答 CME。**变异如实记档**：摘掉 Contains 的守卫后判据
-反而全绿（原因待查——变异后的行为与死循环推理不符，留作下一批的题目）；改前对照里
-Contains 的 rc=124 死循环是实锤。**测试侧记档**：`AbstractCollection` 子类的测试桩要
+**2026-11-04 (a rejection of a walk is swallowed in the eight loops of AbstractCollection; B194, see known-issues)**:
+a white-box sweep found 8 places in `AbstractCollection.cpp` of the comma writing `while (it->HasNext(hasNext), hasNext)` and
+several bare `it->Next(e)` — B33 fixed only the one place in ToString, and Contains/Remove/ContainsAll/AddAll/
+RemoveAll/RetainAll/FinishToArray×2 are all bare. What is swallowed is the CME of "the collection was changed after the walk was set up": before the change,
+one measured **dead loop** (`HasNext` refuses and does not write `hasNext` → the leftover value is true → Contains loops without end,
+rc=124) and the shape "a short array / not in + NOERROR". The fix: all 8 loops were changed to **before entering the loop and at the bottom of every turn
+`FAIL_RETURN(it->HasNext(hasNext))`, `while (hasNext)`**, and the bare Next inside the loop was given FAIL_RETURN.
+The criterion (the collections directory +3 cases): a self-made `StubCollection194 : AbstractCollection` +
+`RefusingIterator194` (the first two steps real, and afterwards a walk that answers CME) — **determinately** feeds the rejection into the production loop,
+and the three questions ToArray/Contains/RemoveAll each answer CME. **The mutation recorded as it is**: after removing the guard of Contains, the criterion
+is all green instead (the reason is still to be looked up — the behavior after the mutation does not match the dead-loop reasoning, left as a subject for the next batch); in the before-the-change comparison,
+the rc=124 dead loop of Contains is solid evidence. **Recorded on the test side**: a test stub of a subclass of `AbstractCollection` needs
 `COMO_INTERFACE_IMPL_2(Stub, como::util::AbstractCollection, ICollection, IIterable)`
-（基类是双面），`IID_IIterable` 在 `como::core`；`IIterator.cdl` 的 `HasNext` 注释写着
-「Always answers NOERROR」与 java 语义（comod 时 hasNext 抛）冲突，契约注释已改。
+(the base class is two faces), and `IID_IIterable` is in `como::core`; the `HasNext` comment of `IIterator.cdl` writes
+"Always answers NOERROR", which conflicts with the Java semantic (hasNext throws when comod), and the contract comment has been changed.
 
-**2026-11-04（B194 的同族清尾：全库 57 处逗号 walk；B195，见 known-issues）**：B194 只修了
-AbstractCollection 一个文件，全库 grep（宽形态 `HasNext(\w+), ?!?\w+`）还有 **57 处**分布
-16 个文件（AbstractMap 13、Collections 7、AbstractList 5、AttributedString 5、Charset 5、
-LanguageTag 4、IdentityHashMap 3、AbstractSet 3 等）。统一改法升级为**「体首重问」**：
-`while (true) { FAIL_RETURN(X->HasNext(hasNext)); if (!hasNext) break; <原体> }`——对循环
-体内含 `continue` 的也语义正确（原逗号每圈都问，拒答吞成残值；新式每圈重问且拒答传播）。
-57 处里 51 处 while 自动改、4 处 if 形态（`HasNext(...), !hasNext`）手工改、2 处在
-**UnicodeLocaleExtension 的构造器**里无法传播（构造器无返回值，FAIL_RETURN 的 return
-非法）——**如实恢复原样记档**。另有 5 处不在 void 也非普通返回的上下文逐个按语义处理：
-void 函数（ExpiringCache::Cleanup、DeleteOnExitHook::RunHooks、Charset::Put）改为
-**拒答即终止循环**（`if (FAILED(...)) break;`，无法传播但消除死循环与继续驱动已拒 walk）；
-`LanguageTag::ParseLocale`（返回 AutoPtr<ILanguageTag>）拒答即 **return nullptr**（tag
-未建成，调用方按没有 tag 读）。判据：testHashMap 63 → **64 例**
-（`MapHashCodeIsTheSumOfTheEntryHashes`：Map.hashCode = Σ(entry.hashCode) =
-Σ(key^value)，锁住 AbstractMap::GetHashCode 的正常路径语义——它的拒答传播与 Equals
-同构，无法用真类注入 walk，判据记档为「正常路径锁定」）。修复过程自纠：第一版头行
-保留了原逗号条件（只插了体首重问、条件还在）——恢复 16 文件重跑；构造器/void/非整型
-返回三类上下文是这批的边界，逐个按语义处理。**测试侧记档**：testHashMap 里造整数
-用 `CoreUtils::Box`（CInteger 在 core2.cdl 的独立命名空间，别写 como::core::CInteger）。
+**2026-11-04 (the same-family cleanup of B194: 57 comma walks in the whole library; B195, see known-issues)**: B194 fixed only
+one file, AbstractCollection, and a whole-library grep (the wide form `HasNext(\w+), ?!?\w+`) still had **57 places** spread over
+16 files (AbstractMap 13, Collections 7, AbstractList 5, AttributedString 5, Charset 5,
+LanguageTag 4, IdentityHashMap 3, AbstractSet 3, and so on). The uniform fix was upgraded to **"ask again at the head of the body"**:
+`while (true) { FAIL_RETURN(X->HasNext(hasNext)); if (!hasNext) break; <the original body> }` — also semantically correct for a loop
+whose body contains `continue` (the original comma asks every turn, and a rejection is swallowed into a leftover value; the new form asks again every turn and propagates the rejection).
+Of the 57 places, 51 while forms were changed automatically, 4 if forms (`HasNext(...), !hasNext`) were changed by hand, and 2 places in
+**the constructor of UnicodeLocaleExtension** cannot propagate (a constructor has no return value, and the return of FAIL_RETURN
+is illegal) — **restored to the original and recorded as it is**. Another 5 places, in a context that is not void and not an ordinary return, were handled one by one by semantics:
+void functions (ExpiringCache::Cleanup, DeleteOnExitHook::RunHooks, Charset::Put) were changed to
+**end the loop the moment there is a rejection** (`if (FAILED(...)) break;`, which cannot propagate but removes the dead loop and the continued driving of a walk that has already refused);
+`LanguageTag::ParseLocale` (returning AutoPtr<ILanguageTag>) **returns nullptr** the moment there is a rejection (the tag
+was not built, and the caller reads it as there being no tag). The criterion: testHashMap 63 → **64 cases**
+(`MapHashCodeIsTheSumOfTheEntryHashes`: Map.hashCode = Σ(entry.hashCode) =
+Σ(key^value), locking the normal-path semantic of AbstractMap::GetHashCode — its rejection propagation is isomorphic to Equals,
+and a walk cannot be injected with a real class, so the criterion is recorded as "the normal path locked"). A self-correction during the fix: the first version's header line
+kept the original comma condition (only the ask-again at the head of the body was inserted, and the condition was still there) — the 16 files were restored and rerun; the three contexts of constructor / void / non-integer
+return are the boundary of this batch, handled one by one by semantics. **Recorded on the test side**: constructing an integer in testHashMap
+uses `CoreUtils::Box` (CInteger is in an independent namespace of core2.cdl; do not write como::core::CInteger).
 
-**2026-11-04（drainTo 的自倾倒检查漏了一个队列；B196，见 known-issues）**：白盒核对
-`DrainTo` 家族的自倾倒防护——java 的 `BlockingQueue.drainTo` 规定 `c == this` 抛
-`IllegalArgumentException`（出队即入队、倾倒永不结束）。全库逐个对：`BlockingQueue`
-共享基类、`LinkedBlockingDeque`、`DelayQueue`、`SynchronousQueue` 都有
-`c == (ICollection*)this → IAE`，**唯独 `PriorityBlockingQueue` 缺**——改前
-`queue.DrainTo(queue)` 以 MAX_VALUE 为上限跑 poll+add 循环（判据用例改前 rc=124：
-30 秒跑不完）。修复补上同式检查；判据 +2（自倾倒拒绝、`maxElements=0` 拿 0 件且
-队列原样）。**核对方法记档**：这类「防护一致性」的检查要点名比较所有实现——共享
-基类有防护不代表每个覆盖它的子类都继承了正确的入口（PBQ 自己实现了 DrainTo 而
-非走基类）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3872 例零失败。
+**2026-11-04 (the self-drain check of drainTo missed one queue; B196, see known-issues)**: a white-box check of
+the self-drain protection of the `DrainTo` family — Java's `BlockingQueue.drainTo` specifies that `c == this` throws
+`IllegalArgumentException` (dequeuing is enqueuing, and a drain never ends). Compared one by one across the whole library: the `BlockingQueue`
+shared base class, `LinkedBlockingDeque`, `DelayQueue`, and `SynchronousQueue` all have
+`c == (ICollection*)this → IAE`, and **only `PriorityBlockingQueue` lacks it** — before the change,
+`queue.DrainTo(queue)` runs the poll+add loop with MAX_VALUE as the upper bound (the criterion case before the change, rc=124:
+30 seconds and it does not finish). The fix added the same check; the criteria +2 (self-drain refused, and `maxElements=0` takes 0 items and
+the queue is as it was). **The checking method recorded**: this kind of "protection consistency" check has to name and compare every implementation — a shared
+base class having the protection does not mean every subclass that overrides it inherited the correct entry (PBQ implements DrainTo itself and
+does not go through the base class). Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3872 cases, zero failures.
 
-**2026-11-04（List 契约的算术与双 walk；B197，见 known-issues）**：白盒核对
-`AbstractList::Equals/GetHashCode`——java 的 List 契约：两表同序同元素即相等（跨实现）、
-哈希是 31 规约（从 1 起、31*hash+元素）。`Equals` 里抓到 **B195 的漏网形态**：**双 walk
-逗号链**（`e1->HasNext(hasNext1), e2->HasNext(hasNext2), hasNext1 && hasNext2`——B195 的
-单 walk 正则抓不到）与裸 `Next`；`GetHashCode` 的 31 规约正确但裸 `Next` 吞码（e 空 →
-hash += 0 且 NOERROR）。修法同族：进前/每圈底/收尾各 `FAIL_RETURN` 两问，收尾按 java
-的 `!(e1.hasNext() || e2.hasNext())` 保留。同族顺带修 `AbstractSet::Equals` 的
-`c->GetSize(...), GetSize(...)`（回答被丢、`othSize` 未初始化即比）与 `GetHashCode`
-的裸 `Next`。判据：testCollections 78 → **79 例**
-（`ListsOfDifferentMakesAgreeOnEqualsAndHash`：ArrayList 与 Vector 跨实现互等、哈希
-同值、算术 29824 锁死 31 规约、长度不同即不等）。**变异**：把 31 改 37 判据红（公式
-锁定力证实）；Equals 吞码的变异与 B194 同形（单线程不触发、stub 判据已证修法语义）。
-**自纠记档**：变异后用 `git checkout -- <文件>` 恢复，把未提交的 B197 修复一并回退
-——重新应用；**变异验证的恢复必须用 cp 备份，不能用 git checkout**（会连带回退未
-提交的修复）。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3873 例零失败（+1 即本批判据）。
+**2026-11-04 (the arithmetic and the two walks of the List contract; B197, see known-issues)**: a white-box check of
+`AbstractList::Equals/GetHashCode` — Java's List contract: two lists with the same order and the same elements are equal (across implementations),
+and the hash is a 31 reduction (starting from 1, 31*hash+element). Inside `Equals` a **form that B195 missed** was caught: a **two-walk
+comma chain** (`e1->HasNext(hasNext1), e2->HasNext(hasNext2), hasNext1 && hasNext2` — B195's
+single-walk regex cannot catch it) and a bare `Next`; the 31 reduction of `GetHashCode` is correct, but a bare `Next` swallows the code (e empty →
+hash += 0 and NOERROR). The fix is the same family: before entering, at the bottom of every turn, and at the close, two questions each of `FAIL_RETURN`, and the close keeps Java's
+`!(e1.hasNext() || e2.hasNext())`. Along with the same family, `c->GetSize(...), GetSize(...)` of `AbstractSet::Equals` (the answer is dropped, and `othSize`
+is compared uninitialized) and the bare `Next` of `GetHashCode` were fixed. The criterion: testCollections 78 → **79 cases**
+(`ListsOfDifferentMakesAgreeOnEqualsAndHash`: ArrayList and Vector equal each other across implementations, the hashes
+are the same value, the arithmetic 29824 locks the 31 reduction, and different lengths are not equal). **Mutation**: changing 31 to 37, the criterion is red (the locking power of the formula
+is confirmed); the mutation of Equals swallowing the code is the same shape as B194 (a single thread does not trigger it, and the stub criterion has already proved the semantic of the fix).
+**A self-correction recorded**: after the mutation, restoring with `git checkout -- <file>` rolled the uncommitted B197 fix back together with it
+— reapplied; **restoring a mutation check must use a cp backup, and cannot use git checkout** (it rolls uncommitted
+fixes back along with it). Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3873 cases, zero failures (+1 is this batch's criterion).
 
-**勘误与补全（同日，B197）**：上一条说「真类无法注入拒答 walk」——**论断错了**：
-`AbstractList::Equals` 的 `obj` 侧是接口参数，`GetListIterator` 是虚调用，**拒答 walk
-可以注入**（`StubList197 : AbstractList` 覆盖 `GetListIterator`/`GetIterator`），而且
-用的是 B194 留下的精化形态——**HasNext 拒而 Next 永有货**（`RefusingListIterator197`），
-使拒答只能从 HasNext 的守卫走。判据 +2（`WhatTheComparedWalkRefusesComesOutOfEquals`：
-真 ArrayList 比对拒答桩，改前 rc=1 答非 CME、改后 CME；`WhatItsOwnWalkRefusesComesOutOfItsHash`：
-GetHashCode 的拒答传播——该循环 B194 已修、改前即绿，判据价值为正常路径锁定）。
-testCollections 78 → 80 例。**对照方法记档**：改前对照要点名修复前的提交
-（`git show <修复前提交>^:<path>`），`git show HEAD:` 在提交之后取到的是修复版自身，
-比了等于没比。
+**A correction and a completion (the same day, B197)**: the previous entry said "a real class cannot inject a refusing walk" — **the claim was wrong**:
+the `obj` side of `AbstractList::Equals` is an interface parameter, `GetListIterator` is a virtual call, and **a refusing walk
+can be injected** (`StubList197 : AbstractList` overrides `GetListIterator`/`GetIterator`), and
+what is used is the refined form B194 left — **HasNext refuses and Next always has goods** (`RefusingListIterator197`),
+so a rejection can leave only through the guard of HasNext. The criteria +2 (`WhatTheComparedWalkRefusesComesOutOfEquals`:
+a real ArrayList compared with a refusing stub, before the change rc=1 answering something other than CME, and after the change CME; `WhatItsOwnWalkRefusesComesOutOfItsHash`:
+the rejection propagation of GetHashCode — that loop was already fixed by B194, green before the change, and the value of the criterion is locking the normal path).
+testCollections 78 → 80 cases. **The comparison method recorded**: a before-the-change comparison has to name the commit before the fix
+(`git show <the commit before the fix>^:<path>`), and `git show HEAD:` after the commit gets the fixed version itself,
+so comparing is the same as not comparing.
 
-**2026-11-04（同步包装的委托链也走静态 helper；B198，见 known-issues）**：核对
-Collections 包装族的相等语义——`SynchronizedMap` 虚委托（带 self 短路与锁）✓、
-`SynchronizedSet` 指针语义与 java 一致（`SynchronizedCollection` 不继承
-`AbstractCollection`，Object.equals 指针语义）✓、`Checked*` 虚委托 ✓——
-**唯独 `SynchronizedList::Equals/GetHashCode` 走 runtime 静态
-`Object::Equals(mList, obj)`/`Object::GetHashCode(mList)`**：java 的
-SynchronizedList 覆盖了这两者并委托内层的**虚** equals/hashCode（内层拒绝即
-向外抛），静态 helper 取值不传播——内层拒答被吞成「不等/hash 未说」。修为
-`IObject::Probe(mList)` 虚调用 + FAIL_RETURN。判据 +1
-（`WhatTheWrappedListRefusesComesThroughTheWrapper`：恒拒的内层包进
-`CreateSynchronizedList`，改前 rc=1 两处 0 对 CME、改后穿透）。
-**测试侧记档**：`CreateSynchronizedList(list, mutex)` 的 mutex 传 nullptr 时
-包装用自己当锁（构造器注释即契约）；恒拒的桩直接覆盖 Equals/GetHashCode
-最省（不必造拒答 walk）。回归：release 全套 243 二进制 / 242 passed /
-0 failed / 8 skipped / 3876 例零失败（+1 即本批判据；上批的 obj 侧注入两
-判据本次首次计入套件）。
+**2026-11-04 (the delegation chain of a synchronized wrapper also goes through the static helper; B198, see known-issues)**: a check of
+the equality semantic of the Collections wrapper family — `SynchronizedMap` virtual delegation (with a self short-circuit and a lock) ✓,
+the pointer semantic of `SynchronizedSet` agrees with Java (`SynchronizedCollection` does not inherit
+`AbstractCollection`, and Object.equals is the pointer semantic) ✓, `Checked*` virtual delegation ✓ —
+**only `SynchronizedList::Equals/GetHashCode` go through the runtime static
+`Object::Equals(mList, obj)`/`Object::GetHashCode(mList)`**: Java's
+SynchronizedList overrides both of these and delegates to the inner layer's **virtual** equals/hashCode (when the inner layer refuses, it
+throws outward), and the static helper takes the value and does not propagate — a rejection of the inner layer is swallowed into "not equal / the hash was not said". Changed to
+`IObject::Probe(mList)` virtual call + FAIL_RETURN. The criterion +1
+(`WhatTheWrappedListRefusesComesThroughTheWrapper`: an always-refusing inner layer wrapped into
+`CreateSynchronizedList`, before the change rc=1 with two places 0 against CME, and after the change it passes through).
+**Recorded on the test side**: when the mutex of `CreateSynchronizedList(list, mutex)` is passed nullptr,
+the wrapper uses itself as the lock (the constructor comment is the contract); an always-refusing stub overriding Equals/GetHashCode directly
+is the cheapest (no need to build a refusing walk). Regression: the release full suite is 243 binaries / 242 passed /
+0 failed / 8 skipped / 3876 cases, zero failures (+1 is this batch's criterion; the two criteria of the previous batch that inject on the obj side
+are counted into the suite for the first time this time).
 
-**2026-11-04（元素自己的 equals/hash 的拒答穿透集合的问话；B199，见 known-issues）**：
-B198 的委托链清完后，剩最大的一面：**元素比较**。runtime 的静态
-`Object::Equals(x, y)`/`Object::GetHashCode(x)` 取值不传播——java 里
-`o.equals(other)` 拒即向外抛，集合的 contains/remove/hash 全线被吞成
-「不是它 / 算了 0」。新建 `libcore/inc/como/util/ElementEquals.h`
-（`ElementEquals`/`ElementHashCode`，inline）：保留静态 helper 的全部语义
-（同身即同、非 runtime 对象退回地址、null 配 null），只把「虚调用被拒」
-改为传播。应用到 Abstract 四兄弟：`AbstractCollection::Contains/Remove`、
-`AbstractList::Equals`（元素比对）/`GetHashCode`、`AbstractSet::GetHashCode`、
-`AbstractMap::ContainsValue/ContainsKey/Remove/Get`（四处**双吞**：entry 的
-GetValue/GetKey 回答与元素比较一起丢，顺手补上）、`AbstractMap::Equals`、
-`SimpleEntry::Equals`、两处 `Map.hashCode` 的 entry 哈希。判据 +2
-（`WhatAnElementRefusesComesOutOfContains/ItsHash`：**同底双武装窗口**作真元素
-——B33 形状的真类注入，改前 rc=1 两处答案非 CME、改后穿透）。
-**范围如实记档**：PriorityQueue::WhereIs、HashMap/TreeMap 内部的 key 比较
-仍是静态吞码，留下一批。**测试侧记档**：判据的 holder 要用**没有 Contains
-覆盖的类**（窗口/Sublist 走 AbstractCollection），CArrayList/LinkedList 都
-有自己的静态吞码实现；恢复文件时的 cp 一律用绝对路径（相对路径随 cwd 漂）。
+**2026-11-04 (a rejection of an element's own equals/hash passes through a collection's question; B199, see known-issues)**:
+after the delegation chain of B198 was cleared, the largest face is left: **element comparison**. The runtime's static
+`Object::Equals(x, y)`/`Object::GetHashCode(x)` take the value and do not propagate — in Java
+`o.equals(other)` refusing throws outward, and a collection's contains/remove/hash are swallowed all the way into
+"it is not that / counted as 0". A new `libcore/inc/como/util/ElementEquals.h`
+(`ElementEquals`/`ElementHashCode`, inline): it keeps every semantic of the static helper
+(the same body is the same, a non-runtime object falls back to the address, null matched with null), and only changes "the virtual call was refused"
+to propagate. Applied to the four Abstract brothers: `AbstractCollection::Contains/Remove`,
+`AbstractList::Equals` (element comparison) / `GetHashCode`, `AbstractSet::GetHashCode`,
+`AbstractMap::ContainsValue/ContainsKey/Remove/Get` (four places of **double swallowing**: the answer of the entry's
+GetValue/GetKey is dropped together with the element comparison, filled in along the way), `AbstractMap::Equals`,
+`SimpleEntry::Equals`, and the entry hash of two places of `Map.hashCode`. The criteria +2
+(`WhatAnElementRefusesComesOutOfContains/ItsHash`: **two armed windows on the same bottom** as real elements
+— the real-class injection of the B33 shape, before the change rc=1 with the two answers not CME, and after the change they pass through).
+**The scope recorded as it is**: WhereIs of PriorityQueue, and the key comparison inside HashMap/TreeMap,
+are still static swallowing, a batch left. **Recorded on the test side**: the holder of the criterion has to use a **class that does not override Contains**
+(the window / Sublist go through AbstractCollection), and CArrayList/LinkedList both
+have their own static-swallowing implementations; the cp when restoring a file always uses an absolute path (a relative path drifts with cwd).
 
-**2026-11-04（B199 收尾第一批：TreeMap 的两处裸 CompareTo；B200，见 known-issues）**：
-B199 点名的残留逐个对表：`PriorityBlockingQueue::WhereIs` 核对为**无吞码**（回答已检查）
-——但它用 comparator 序判等与 java 的 `PBQ.remove`（equals 语义）有差异，**记档不修、
-留真值探针批**；`TreeMap` 的 `Find`/`putIfAbsent` 两处 `Integer cmp; k->CompareTo(..., cmp);`
-裸调——拒答时 `cmp` 未初始化、树导航按栈上垃圾走分支——而同文件的 `compare` helper
-早已是「拒答即 0」的刻意取舍（自己人不一致再立功），两处统一改走 helper。
-**判据如实记档为无**：改前是未初始化读的 UB，无稳定可断言的改前形状。
-`HashMap/Hashtable/ConcurrentHashMap` 的 38 处内联 key 比较（逐处拆 if 嵌套）留下批。
-**文档侧记档**：known-issues 的 B199 行尾曾混入字面 `\n`（heredoc 笔误），本轮一并修复。
+**2026-11-04 (the first batch of closing B199: two bare CompareTo of TreeMap; B200, see known-issues)**:
+the leftovers B199 named, checked against the table one by one: `PriorityBlockingQueue::WhereIs` was checked as **not swallowing the code** (the answer is already checked)
+— but it judges equality by comparator order, which differs from Java's `PBQ.remove` (the equals semantic), **recorded and not fixed,
+left for the reference-value probe batch**; two places in `TreeMap`, `Find`/`putIfAbsent`, of a bare `Integer cmp; k->CompareTo(..., cmp);`
+— when it refuses, `cmp` is uninitialized, and the tree navigation takes a branch by garbage on the stack — while the `compare` helper in the same file
+is already the deliberate choice "a rejection is 0" (its own people are inconsistent and then it earns credit), and the two places were uniformly changed to go through the helper.
+**The criterion is recorded as it is as none**: before the change it is a UB of an uninitialized read, and there is no stable before-the-change shape that can be asserted.
+The 38 inlined key comparisons of `HashMap/Hashtable/ConcurrentHashMap` (splitting the if nesting place by place) are left for a batch.
+**Recorded on the document side**: the end of the B199 line in known-issues had a literal `\n` mixed in (a heredoc slip), and this round fixed it along the way.
 
-**2026-11-04（WhereIs 的语义与传播两案齐修；B201，见 known-issues）**：B200 批遗留闭环。
-①`PriorityQueue::WhereIs` 的 B200 批中间版把 `FAIL_RETURN` 写进了返回 `size_t` 的函数
-（拒答时 ECode 被当索引、Contains 答「在」）——改 ECode 版（`WhereIs(obj, at)`，调用点
-同步）；②`PriorityBlockingQueue::WhereIs` 用 comparator 序判等——JVM 探针证实 java 的
-`PBQ.remove/contains` 是 **equals 语义**（comparator 认为 "ab"/"cd" 同序时
-`remove("cd")` 答 false 且 "ab" 保留）——改 equals 语义（ElementEquals 传播式）。
-判据 +2（pq 的拒答 key：`RefusingKey201`——**AbstractList 子类**、Equals 恒拒、
-CompareTo 稳定；pbq 的 `ARemoveAsksEqualsNotTheOrder`：comparator 同序而 equals 不同的
-元素 remove 不删）。**修复过程自纠记档**：中间版曾提交（`49ba9110`）且 ECode 版 cpp
-未保存，导致恢复时出现「头是 ECode 版、cpp 是中间版」的不匹配——**改签名类修复必须
-头/实现/调用点一次成套提交**。**测试侧记档**：`AbstractList` 子类桩可行而
-`SyncObject+IComparable` 双面桩在该 TU 编不过（原因未深究）；错误码符号不齐时 gcc 的
-报错定位会失真到 base-list（`libcore.h` 带着常量与前置声明，include 链不齐要警惕）。
-回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped / 3880 例零失败
-（实测，+2 即 pq/pbq 两条判据）。pbq 判据的桩换了两版：`SyncObject+
-IComparable` 双面桩两次编不过（原因未深究，见 known-issues B201），换
-`AbstractList` 子类桩成功——与 pq 的 `RefusingKey201` 同款。
+**2026-11-04 (the semantic of WhereIs and the propagation, both cases fixed together; B201, see known-issues)**: the leftover of the B200 batch closed.
+①The middle version of the B200 batch of `PriorityQueue::WhereIs` wrote `FAIL_RETURN` into a function that returns `size_t`
+(when it refuses, the ECode is taken as an index, and Contains answers "it is in") — changed to the ECode version (`WhereIs(obj, at)`, and the call sites
+in step); ②`PriorityBlockingQueue::WhereIs` judges equality by comparator order — a JVM probe confirmed that Java's
+`PBQ.remove/contains` are the **equals semantic** (when the comparator considers "ab"/"cd" the same order,
+`remove("cd")` answers false and "ab" is kept) — changed to the equals semantic (the ElementEquals propagation form).
+The criteria +2 (pq's refusing key: `RefusingKey201` — **a subclass of AbstractList**, Equals always refuses,
+CompareTo is stable; pbq's `ARemoveAsksEqualsNotTheOrder`: elements the comparator puts in the same order but equals does not
+are not deleted by remove). **A self-correction during the fix recorded**: the middle version had been committed (`38ffb010`) and the ECode-version cpp
+was not saved, so on restore there was a mismatch "the header is the ECode version, the cpp is the middle version" — **a fix that changes a signature must
+commit the header / the implementation / the call sites as one set**. **Recorded on the test side**: a stub that is a subclass of `AbstractList` works, while
+a two-face stub of `SyncObject+IComparable` does not compile in that TU (the reason was not gone into); when the error-code symbols are not complete, gcc's
+error location goes off to the base-list (`libcore.h` carries the constants and the forward declarations, and an incomplete include chain has to be watched).
+Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped / 3880 cases, zero failures
+(measured, +2 is the two criteria of pq/pbq). The stub of the pbq criterion was changed through two versions: the two-face stub `SyncObject+
+IComparable` failed to compile twice (the reason was not gone into, see known-issues B201), and switching to
+an `AbstractList` subclass stub succeeded — the same kind as pq's `RefusingKey201`.
 
-**2026-11-05（HashMap 家族的 key/value 比较清尾——ECode 层先行；B202，见 known-issues）**：
-B199 遗留的 HashMap/Hashtable/ConcurrentHashMap 内联比较开工。**范围核实的意外**：HashMap 的比较藏在
-**两条返回 `AutoPtr<Node>` 的内层 helper**（getNode/putVal/removeNode）里——`FAIL_RETURN`
-落在它们身上是「ECode 当 AutoPtr 返回」的编译错——**传播需要先改 helper 签名**（ECode
-出参），涉及 Get/ContainsKey/Remove 等全部调用点，**留下一批成套做**。本轮先收 **ECode 层
-可达的** `ContainsValue`（公开入口，直接可比对）：静态双快捷换 `ElementEquals(value, v)`
-传播。判据 +1（`WhatTheNamedValueRefusesComesOutOfContainsValue`：恒拒 value 桩包进
-map，containsValue 应 CME——改前 rc=1 答 NOERROR）。**测试侧记档**：恒拒桩两次踩
-`IInterface` 歧义（`COMO_INTERFACE_IMPL` 的接口参数不能是 IInterface 根、static_cast
-要经 `como::util::IList` 面单跳）；**桩类继承 `AbstractList` 是这三批反复验证的最稳
-形态**。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3881 例零失败（实测，+1 即本批判据）。
+**2026-11-05 (the cleanup of the key/value comparison of the HashMap family — the ECode layer first; B202, see known-issues)**:
+the inlined comparison of HashMap/Hashtable/ConcurrentHashMap left by B199 was started. **A surprise of verifying the scope**: the comparison of HashMap is hidden in
+**two inner helpers that return `AutoPtr<Node>`** (getNode/putVal/removeNode) — `FAIL_RETURN`
+landing on them is the compile error "an ECode returned as an AutoPtr" — **propagation needs the helper signatures changed first** (an ECode
+out-parameter), involving every call site of Get/ContainsKey/Remove and so on, **left for a batch to do as a set**. This round first took **what the ECode layer
+can reach**, `ContainsValue` (a public entry, directly comparable): the static double shortcut was replaced with `ElementEquals(value, v)`
+propagation. The criterion +1 (`WhatTheNamedValueRefusesComesOutOfContainsValue`: an always-refusing value stub wrapped into a
+map, and containsValue should be CME — before the change rc=1 answering NOERROR). **Recorded on the test side**: the always-refusing stub stepped twice on
+an `IInterface` ambiguity (the interface parameter of `COMO_INTERFACE_IMPL` cannot be the IInterface root, and static_cast
+has to go through the `como::util::IList` face in one hop); **a stub class inheriting `AbstractList` is the steadiest form, verified again and again across these three batches**.
+Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3881 cases, zero failures (measured, +1 is this batch's criterion).
 
-**2026-11-05（NativeThread::GetThreadName 的 memcpy 改 strncpy——gcc 误报的正当处置）**：
-编译告警 `-Wstringop-overread`（「reading 64 bytes from a region of size 0」）落在
-`GetThreadName` 的 `memcpy(snapshot, mNameText, sizeof(mNameText))`——白盒核对为
-**gcc 11 的误报**：`mNameText` 是 `char[64]` 定长成员数组（NativeThread.h:450），写侧
-先 memset 全量再按长度截断拷入（保证 \0 结尾）、读侧 memcpy 取数组全量——界内无误。
-误报来自 gcc 11 的 `__builtin_object_size` 对「成员数组 + 多层内联（Attach 的 lambda）
-+ lambda 捕获」的对象大小分析失效（最小探针证实：单基 IComparable 过、SyncObject+
-IComparable 双基挂、与成员数组同链）。处置：memcpy 改 **strncpy**（mNameText 保证
-\0 收尾，语义等价；snapshot[64] 兜底），避开误报路径。testThreadGroup 10/10、
-testThreadCli 20/20 绿（无行为变化）。**记档**：对 gcc 11 的对象大小分析误报，
-改写读取方式优于 pragma 压制；同族告警的核对顺序——先证成员是定长数组、再证写侧
-界内、再证读侧全量，三者齐备才可断言误报。
+**2026-11-05 (the memcpy of NativeThread::GetThreadName changed to strncpy — the proper handling of a gcc false positive)**:
+the compile warning `-Wstringop-overread` ("reading 64 bytes from a region of size 0") lands on
+`memcpy(snapshot, mNameText, sizeof(mNameText))` of `GetThreadName` — a white-box check found it to be
+**a false positive of gcc 11**: `mNameText` is a fixed-length member array `char[64]` (NativeThread.h:450), the write side
+first memsets the whole and then copies in truncated by length (guaranteeing a \0 ending), and the read side's memcpy takes the whole array — no error inside the bounds.
+The false positive comes from gcc 11's `__builtin_object_size` failing the object-size analysis of "a member array + several layers of inlining (the lambda of Attach)
++ a lambda capture" (a minimal probe confirmed: a single base IComparable passes, SyncObject+
+IComparable with two bases hangs, on the same chain as the member array). The handling: memcpy changed to **strncpy** (mNameText is guaranteed
+to end with \0, semantically equivalent; snapshot[64] is the fallback), avoiding the false-positive path. testThreadGroup 10/10,
+testThreadCli 20/20 green (no behavior change). **Recorded**: for a false positive of gcc 11's object-size analysis,
+rewriting the way of reading is better than suppressing it with a pragma; the checking order for a warning of the same family — first prove the member is a fixed-length array, then prove the write side
+is inside the bounds, then prove the read side is the whole, and only when all three are in place may a false positive be asserted.
 
-**2026-11-05（HashMap 的内层 helper 签名改造；B203，见 known-issues）**：B202 的遗留
-成套闭环——GetNode/PutVal 改 ECode 出参版（GetNode(hash, key, node)、PutVal(...,
-oldValue)），比较换 ElementEquals 传播，11 个调用点（Get/ContainsKey/Put/
-PutIfAbsent/Remove/CloneImpl/KeySet/EntrySet/两迭代器/LinkedHashMap 六处）全部
-FAIL_RETURN——拒答从桶比较一路传播到公开入口。判据 +2：拒答 key 的 Get 应 CME
-（真改前 rc=1）、同桶链删尾的行为锁定（a/b 存活）。**如实记档两笔**：①改写 PutVal
-时 if/else-if 链丢了 PutTreeVal 分支（treeified 桶会静默不 put）——当场补回、
-testHashMap 真值表锁定；②曾推断 RemoveNode 的链表走查缺前驱推进——看走眼
-（do-while 里有 p = e;），判据改前绿是正确结果。**传染记档**：改签名会传染
-LinkedHashMap（六处调用点）与两个集合视图/迭代器——**备份必须一次覆盖全部受改
-文件**（本轮 HashMap pair 先恢复时 LHM.cpp 没配套，编不过又重做一轮）。遗留：
-TreeNode 的树化桶比较、Hashtable/ConcurrentHashMap 同模式。回归：release 全套 243 二进制 /
-242 passed / 0 failed / 8 skipped / 3883 例零失败（实测，+2 即两条判据）。
+**2026-11-05 (the signature change of HashMap's inner helpers; B203, see known-issues)**: the leftover of B202
+closed as a set — GetNode/PutVal changed to the ECode out-parameter version (GetNode(hash, key, node), PutVal(...,
+oldValue)), the comparison replaced with ElementEquals propagation, and all 11 call sites (Get/ContainsKey/Put/
+PutIfAbsent/Remove/CloneImpl/KeySet/EntrySet/the two iterators/six places of LinkedHashMap)
+FAIL_RETURN — a rejection propagates all the way from the bucket comparison to the public entry. The criteria +2: the Get of a refusing key should be CME
+(really rc=1 before the change), and the behavior of deleting the tail of the same bucket chain is locked (a/b survive). **Two items recorded as they are**: ①while rewriting PutVal
+the if/else-if chain lost the PutTreeVal branch (a treeified bucket would silently not put) — put back on the spot,
+and the reference table of testHashMap locks it; ②it was once inferred that the linked-list walk of RemoveNode lacked advancing the predecessor — a misreading
+(there is p = e; inside the do-while), and the criterion being green before the change is the correct result. **Contagion recorded**: changing a signature infects
+LinkedHashMap (six call sites) and two collection views / iterators — **a backup must cover every file being changed, in one go**
+(this round, when the HashMap pair was restored first, LHM.cpp was not matched, it would not compile, and a round was redone). Leftover:
+the treeified-bucket comparison of TreeNode, and the same pattern of Hashtable/ConcurrentHashMap. Regression: the release full suite is 243 binaries /
+242 passed / 0 failed / 8 skipped / 3883 cases, zero failures (measured, +2 is the two criteria).
 
-**2026-11-05（Hashtable 的十处比较清尾——形态红利；B204，见 known-issues）**：B199 家族
-清尾第二批。Hashtable 的十处元素/entry 比较**全在 ECode 函数里**（无 HashMap 的
-AutoPtr 内层 helper 拦路）——ElementEquals + FAIL_RETURN 直上：五处 key 比较（保持
-java Hashtable 的 `e.key.equals(key)` 方向）、Contains 的 value、Equals 的 value 委托、
-putIfAbsent 的 key、EntrySet 的两处 **entry 对象比较**（比较的是 entry 本身，非 key）、
-Entry::Equals 的 key/value 双比较。判据 +1（`WhatTheKeysOwnEqualsRefusesComesOutOf
-ContainsKey`：恒拒 key 桩——真改前 rc=1）。**记档**：java Hashtable 与 HashMap 的
-比较方向不同（前者 `e.key.equals(key)`、后者 `key.equals(k)`）——历史遗留，COMO 两边
-都保持各自方向。遗留：ConcurrentHashMap 20 处（含独立 TreeNode）、HashMap 的 TreeNode::Find 链。
-回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3884 例零失败（实测，+1 即本批判据）。
+**2026-11-05 (the cleanup of ten comparisons of Hashtable — a dividend of the form; B204, see known-issues)**: the second cleanup batch of the B199 family.
+The ten element/entry comparisons of Hashtable **are all in ECode functions** (no AutoPtr inner helper of HashMap blocking the way)
+— ElementEquals + FAIL_RETURN go straight on: five key comparisons (keeping
+the `e.key.equals(key)` direction of Java Hashtable), the value of Contains, the value delegation of Equals,
+the key of putIfAbsent, and two places of **entry-object comparison** of EntrySet (what is compared is the entry itself, not the key),
+and the key/value double comparison of Entry::Equals. The criterion +1 (`WhatTheKeysOwnEqualsRefusesComesOutOf
+ContainsKey`: an always-refusing key stub — really rc=1 before the change). **Recorded**: the comparison direction of Java Hashtable and HashMap
+is different (the former `e.key.equals(key)`, the latter `key.equals(k)`) — a historical leftover, and COMO keeps
+each side's own direction. Leftover: 20 places of ConcurrentHashMap (including an independent TreeNode), and the TreeNode::Find chain of HashMap.
+Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3884 cases, zero failures (measured, +1 is this batch's criterion).
 
-**2026-11-05（树化桶的三函数签名改造；B205，见 known-issues）**：B203 的遗留闭环——
-TreeNode 的 Find/PutTreeVal/GetTreeNode 改 ECode 出参版，比较换 ElementEquals，递归与
-HashMap 三调用点（GetNode/PutVal/RemoveNode 的树化分支）全部 FAIL_RETURN（AutoPtr
-类型差用局部转换：GetNode 的出参是 Node、树查找给的是 TreeNode）。判据 +1
-（`WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBucket`：64 个 filler 撑表过
-MIN_TREEIFY_CAPACITY + 9 个同 hash key（第 9 个触发树化）后 Get 拒答 key——改后 CME、
-Find 打印确证树化路径被走）。**对照如实记档**：树化路径的真改前对照未转红（改前
-Get(refusing) 也答 NOERROR，吞点不在 Find 比较本身或链路有未理解的传播）——判据保留
-为修复后行为锁定；三步核实的教训（定长数组/写侧界内/读侧全量）在此不适用，待深究。
-**判据构造记档**：树化要两个条件同时满足——表 ≥ MIN_TREEIFY_CAPACITY(64)（64 个
-filler 撑表）+ 同 hash 链长到 TREEIFY_THRESHOLD(8)（第 9 个同 hash key 触发）——只放
-8 个同 hash key 不会树化。回归：release 全套 243 二进制 / 242 passed / 0 failed /
-8 skipped / 3885 例零失败（实测，+1 即本批判据）。
+**2026-11-05 (the signature change of the three functions of a treeified bucket; B205, see known-issues)**: the leftover of B203 closed —
+Find/PutTreeVal/GetTreeNode of TreeNode changed to the ECode out-parameter version, the comparison replaced with ElementEquals, and the recursion and
+the three call sites of HashMap (the treeified branches of GetNode/PutVal/RemoveNode) are all FAIL_RETURN (the AutoPtr
+type difference uses a local conversion: the out-parameter of GetNode is Node, and what the tree lookup gives is TreeNode). The criterion +1
+(`WhatTheKeysOwnEqualsRefusesComesOutOfATreeifiedBucket`: 64 fillers hold the table past
+MIN_TREEIFY_CAPACITY + 9 same-hash keys (the 9th triggers treeification), and then Get of a refusing key — after the change CME,
+and a Find print confirms the treeified path was walked). **The comparison recorded as it is**: the real before-the-change comparison of the treeified path did not turn red (before the change
+Get(refusing) also answers NOERROR, and the swallowing point is not in the Find comparison itself, or the chain has a propagation that was not understood) — the criterion is kept
+as locking the behavior after the fix; the lesson of the three-step verification (a fixed-length array / the write side inside the bounds / the read side the whole) does not apply here, still to be gone into.
+**The construction of the criterion recorded**: treeification needs two conditions met at the same time — the table ≥ MIN_TREEIFY_CAPACITY(64) (64
+fillers hold the table) + a same-hash chain reaching TREEIFY_THRESHOLD(8) (the 9th same-hash key triggers it) — putting only
+8 same-hash keys does not treeify. Regression: the release full suite is 243 binaries / 242 passed / 0 failed /
+8 skipped / 3885 cases, zero failures (measured, +1 is this batch's criterion).
 
-**2026-11-05（ConcurrentHashMap 清尾与一个高危死循环；B206，见 known-issues）**：B199 家族清尾第三批。
-①**TreeBin::Find 的 READER 分支缺 break**——CAS 加读锁、FindTreeNode 找完不 break 不推进
-e，循环回顶 e 仍是桶首 → 再加读锁 → **树化后任何 get 永久挂死**。java 的 TreeBin.find
-同位置有 break。此前从未触发是因为**真值表的 key 全不同 hash、没有桶真正树化**——
-**真值表对树化路径零覆盖**的教训（判据要主动制造结构形状，不能只依赖既有键分布）。
-判据（64 filler + 9 个同 hash key 树化）真改前 rc=124 挂死、改后答 NOERROR——判据
-如实改锁「问得出答案」，FindTreeNode 的比较传播（判据升 CME 预期）留下批。②ConcurrentHashMap 的
-十处 ECode 直达比较（Get/ContainsValue/PutVal/ReplaceNode/Equals/Node::Equals/
-MapEntry::Equals/ValuesView::Remove/EntrySetView::Contains）换 ElementEquals 传播。
-Find/TreeBin/FindTreeNode 链保持静态吞（签名改造传染同 HashMap 模式）留下批。
-**对照方法记档**：真改前对照要「源码回退 + 测试重编」配套——本轮 stash 恢复后测试
-二进制未重编、过滤器匹配 0 用例假绿一次。回归：release 全套 243 二进制 / 242 passed
-/ 0 failed / 8 skipped / 3886 例零失败（实测）。
+**2026-11-05 (the cleanup of ConcurrentHashMap, and one high-risk dead loop; B206, see known-issues)**: the third cleanup batch of the B199 family.
+①**The READER branch of TreeBin::Find lacks a break** — CAS adds a read lock, FindTreeNode finishes looking and does not break and does not advance
+e, the loop returns to the top and e is still the head of the bucket → another read lock is added → **after treeification any get hangs forever**. Java's TreeBin.find
+has a break at the same position. It had never been triggered before because **the keys of the reference table all have different hashes, and no bucket was really treeified** —
+the lesson that **the reference table has zero coverage of the treeified path** (a criterion has to manufacture the structural shape on purpose, and cannot rely only on the existing key distribution).
+The criterion (64 fillers + 9 same-hash keys treeifying) really hangs before the change with rc=124, and after the change answers NOERROR — the criterion
+was honestly changed to lock "an answer can be got", and the comparison propagation of FindTreeNode (the criterion raised to a CME expectation) is left for a batch. ②The
+ten ECode-direct comparisons of ConcurrentHashMap (Get/ContainsValue/PutVal/ReplaceNode/Equals/Node::Equals/
+MapEntry::Equals/ValuesView::Remove/EntrySetView::Contains) were replaced with ElementEquals propagation.
+The Find/TreeBin/FindTreeNode chain keeps the static swallowing (a signature change infects in the same pattern as HashMap) and is left for a batch.
+**The comparison method recorded**: a real before-the-change comparison needs "rolling the source back + rebuilding the test" as a pair — this round, after a stash restore, the test
+binary was not rebuilt, the filter matched 0 cases, and it was falsely green once. Regression: the release full suite is 243 binaries / 242 passed
+/ 0 failed / 8 skipped / 3886 cases, zero failures (measured).
 
-**B206 补（同日）**：改写 ReplaceNode 的链表走查时曾丢 `oldVal = ev;`——结构删除正确
-（size 缩减）但旧值交付缺失（prev 全空），测试即红（ManyKeysPutInAndHalfOfThemDropped
-等 20 例），打印实证（keySame=1 而交付缺失）后补回。**教训**：改写带返回值的复杂块
-时，**返回值/出参的交付是结构的一部分**——先盘点出参清单再动手。判据补
-`RemovingManyKeepsHandingBackTheOldValues`（单线程 512 元素批量 remove 的旧值交付，
-testConcurrentHashMap 49 → 50 例）。
+**A supplement to B206 (the same day)**: while rewriting the linked-list walk of ReplaceNode, `oldVal = ev;` was once lost — the structural deletion is correct
+(the size shrinks) but the delivery of the old value is missing (prev is all empty), and the test was red at once (ManyKeysPutInAndHalfOfThemDropped
+and 20 other cases), and after a print confirmed it (keySame=1 and the delivery missing) it was put back. **The lesson**: when rewriting a complex block that has a return value,
+**the delivery of the return value / the out-parameter is part of the structure** — inventory the out-parameter list first and then start. The criterion added
+`RemovingManyKeepsHandingBackTheOldValues` (the old-value delivery of a single-threaded bulk remove of 512 elements,
+testConcurrentHashMap 49 → 50 cases).
 
-**2026-11-05（ConcurrentHashMap 树化链全签名改造；B207，见 known-issues）**：B206 的遗留闭环——
-ConcurrentHashMap 的 FindTreeNode/TreeNode::Find/TreeBin::Find/TreeBin::PutTreeVal/GetTreeNode 全链
-ECode 出参化（基类虚 `Node::Find(h, k, node)` + ForwardingNode/ReservationNode 两个
-override 同步，递归传播），Get/PutVal/ReplaceNode 的调用点全部 FAIL_RETURN。判据升级：
-TreeifiedBin 的预期从 NOERROR **升 CME**（B206 批「如实改锁 NOERROR」的升级闭环，
-testConcurrentHashMap 50/50 绿）。**记档**：PutTreeVal 的 compare 块改写丢一个闭合
-`}`（编译器定位后补回）——make -j16 的错误输出乱序曾误导定位，**单文件编译的
-第一条错误**才是准星。至此 ConcurrentHashMap 家族全部闭环。回归：release 全套 243 二进制 /
-242 passed / 0 failed / 8 skipped / 3887 例零失败（实测）。
+**2026-11-05 (the whole signature change of the ConcurrentHashMap treeification chain; B207, see known-issues)**: the leftover of B206 closed —
+the whole chain of ConcurrentHashMap's FindTreeNode/TreeNode::Find/TreeBin::Find/TreeBin::PutTreeVal/GetTreeNode
+was made ECode out-parameters (the base-class virtual `Node::Find(h, k, node)` + the two overrides ForwardingNode/ReservationNode
+in step, recursion propagating), and the call sites of Get/PutVal/ReplaceNode are all FAIL_RETURN. The criterion was upgraded:
+the expectation of TreeifiedBin was **raised from NOERROR to CME** (the upgrade that closes the B206 batch's "honestly changed to lock NOERROR",
+testConcurrentHashMap 50/50 green). **Recorded**: rewriting the compare block of PutTreeVal lost one closing
+`}` (put back after the compiler located it) — the error output of make -j16 is out of order and once misled the location, and **the first error of a single-file compile**
+is the true sight. With this the ConcurrentHashMap family is all closed. Regression: the release full suite is 243 binaries /
+242 passed / 0 failed / 8 skipped / 3887 cases, zero failures (measured).
 
-**2026-11-05（UnmodifiableCollection 的 equals/hashCode 与 java 方向相反；B208，见 known-issues）**：
-B198 批查 Synchronized 系时的同族遗漏——java 的包装类语义**分层**：`UnmodifiableCollection`
-不覆盖 equals/hashCode（**包装自身身份**即答案，JVM 探针：包装对身后的同一个 list 答
-false）；而它的三个继承者 **UnmodifiableSet/List/Map 都覆盖并委托**（Set 探针：true、
-hashCode=97 即身后集合的）。COMO 的 UnmodifiableCollection 却委托 mC——方向反了。
-修：Equals 改身份语义、GetHashCode 改 SyncObject::GetHashCode（identity）。判据 +1
-（`TheCollectionWrapperAnswersWithItsOwnIdentity`：list 包装委托 true、hash 32=31*1+1
-（B197 算术同款）、collection 包装身份 false——真改前 rc=1）。**对照方法记档**：stash
-对照会把判据一起收走（过滤器 0 用例假绿），**只回退生产文件、判据留工作区**。
-**记档**：CreateUnmodifiableMap 未实现（代码注释自认，调用方拿到普通 map）——未实现
-API。回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3888 例零失败（实测，+1 即本批判据）。
+**2026-11-05 (the equals/hashCode of UnmodifiableCollection is the opposite direction from Java; B208, see known-issues)**:
+a same-family miss while the B198 batch was checking the Synchronized family — the wrapper-class semantic of Java is **layered**: `UnmodifiableCollection`
+does not override equals/hashCode (**the wrapper's own identity** is the answer; a JVM probe: the wrapper answers
+false against the same list behind it); while its three inheritors **UnmodifiableSet/List/Map all override and delegate** (a Set probe: true,
+hashCode=97, that is, the collection behind it). COMO's UnmodifiableCollection delegates to mC instead — the direction is reversed.
+The fix: Equals changed to the identity semantic, GetHashCode changed to SyncObject::GetHashCode (identity). The criterion +1
+(`TheCollectionWrapperAnswersWithItsOwnIdentity`: a list wrapper delegates true, hash 32=31*1+1
+(the same arithmetic as B197), and a collection wrapper's identity is false — really rc=1 before the change). **The comparison method recorded**: a stash
+comparison takes the criterion away with it (the filter matches 0 cases and is falsely green), **roll back only the production file, and leave the criterion in the work area**.
+**Recorded**: CreateUnmodifiableMap is not implemented (the code comment admits it, and the caller gets an ordinary map) — an unimplemented
+API. Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3888 cases, zero failures (measured, +1 is this batch's criterion).
 
-**2026-11-05（CreateUnmodifiableMap 落地；B209，见 known-issues）**：B208 批记档的未实现
-API 落地——`UnmodifiableMap`（查询/相等三件套委托、修改全拒绝）+ `UnmodifiableEntrySet`
-（迭代器交出包装 entry：`SetValue` 拒绝；set 的增删拒绝）+ `UnmodifiableEntry` +
-`UnmodifiableEntryIterator` + `CreateUnmodifiableMap` 工厂；`CreateSingletonMap` 改走
-工厂（java 的 singletonMap 本就不可变；两处调用方核实全只读）。判据 +2（查询委托/修改
-拒绝/entry 包装/迭代器 Remove）。**记档**：包装类的出参形式要照接口生成头写
-（`AutoPtr<IInterface>&`，不是 `IInterface**`）——两次编译错都是写错形式；嵌套类的
-访问段（public:）要显式，Collections 类中段的 private 段会吞掉后面声明的类。
-回归：release 全套 243 二进制 / 242 passed / 0 failed / 8 skipped /
-3890 例零失败（实测，+2 即本批两判据）。
+**2026-11-05 (CreateUnmodifiableMap landed; B209, see known-issues)**: the unimplemented
+API recorded by the B208 batch landed — `UnmodifiableMap` (the three-piece query/equality set delegates, and every modification refuses) + `UnmodifiableEntrySet`
+(the iterator hands out a wrapped entry: `SetValue` refuses; the set's add and delete refuse) + `UnmodifiableEntry` +
+`UnmodifiableEntryIterator` + the `CreateUnmodifiableMap` factory; `CreateSingletonMap` was changed to go through
+the factory (Java's singletonMap is immutable to begin with; the two callers were verified to be read-only). The criteria +2 (query delegation / modification
+refusal / entry wrapping / the iterator's Remove). **Recorded**: the out-parameter form of a wrapper class has to be written as the interface's generated header writes it
+(`AutoPtr<IInterface>&`, not `IInterface**`) — both compile errors were writing the form wrong; the access section of a nested class
+(public:) has to be explicit, and the private section in the middle of the Collections class swallows a class declared later.
+Regression: the release full suite is 243 binaries / 242 passed / 0 failed / 8 skipped /
+3890 cases, zero failures (measured, +2 is the two criteria of this batch).
 
-**2026-11-05（ConcurrentSkipListMap 的首个测试工程；B210，见 known-issues）**：B199 家族
-清尾第四批 + 新测试工程落地——`ConcurrentSkipListMap` 此前**零测试**，新工程
-`test/libcore/como/util/concurrent/skiplistmap/`（三例：value 拒答穿透 ×2、次序与值）。
-走查记录：CSLM 实现质量良好（跳表走查/比较方向的 java 语义对齐清晰）；ContainsValue 的
-静态双比较换 ElementEquals 传播。**测试工程记档**：测试 main.cpp 的入口是
-`ECode Main(Array<String>&)` + `#include <test/gtest.h>`（COMO 包装版，带
-`InitGoogleTest(Array<String>&)`）；**dbg/aubsan 树与 rls 树的 libcore.so 严禁混拷**
-（dbg 版拷进 rls 的 bin 曾致全套 244 个测试大面积失败）。回归：release 全套 244 二
-进制 / 243 passed / 0 failed / 8 skipped / 3893 例零失败（实测，+3 即新工程三判据）。
+**2026-11-05 (the first test project of ConcurrentSkipListMap; B210, see known-issues)**: the fourth cleanup batch of the B199 family
++ a new test project landed — `ConcurrentSkipListMap` had **zero tests** before, and the new project
+`test/libcore/como/util/concurrent/skiplistmap/` (three cases: a value's rejection passing through ×2, order and value).
+The walk-through record: the CSLM implementation is of good quality (the skip-list walk-through / the Java semantic of the comparison direction is aligned clearly); the static double comparison of ContainsValue
+was replaced with ElementEquals propagation. **The test project recorded**: the entry of a test main.cpp is
+`ECode Main(Array<String>&)` + `#include <test/gtest.h>` (the COMO wrapped version, with
+`InitGoogleTest(Array<String>&)`); **the libcore.so of the dbg/aubsan tree and the rls tree must not be copied across**
+(a dbg version copied into the rls bin once caused the whole suite of 244 tests to fail over a wide area). Regression: the release full suite is 244
+binaries / 243 passed / 0 failed / 8 skipped / 3893 cases, zero failures (measured, +3 is the three criteria of the new project).
 
-**2026-11-06（全面审计批次一：Buffer 状态机 / Wrap 边界的 Java 差分；B211，见 known-issues）**：
-按「按模块逐步执行」先走查 ConcurrentSkipListSet（107 行薄包装、逐方法委托 CSLM，
-`Add`/`Remove` 判定与 java 的 putIfAbsent/remove 等价；`skiplist` 工程已有 23 条 Java
-差分序列覆盖空集合 NoSuchElementException、null 的 NPE、不可比较的 CCE）——**未发现
-需修缺陷，风险排除**，不硬造 Bug。转向 java.nio.Buffer 状态机，逐方法对照 JDK：
-SetPosition/SetLimit 的截断与清 mark、Reset 的 InvalidMarkException、CheckBounds 的
-Long 防溢出均一致；`mMark = -1` 有初值，未初始化风险排除。**发现并修复 B211（高）**：
-ByteBuffer::Wrap 的非法窗口被静默接受——Buffer::Constructor 丢弃 SetLimit/
-SetPosition 的 ECode、HeapByteBuffer 的 off+len 是 Integer 溢出 UB、Wrap 缺 java 的
-IAE→IOOBE 映射。JVM 探针（WrapProbe.java）取 6 问真值，判据含合法边界 wrap(4B,4,0)
-与 4 组非法窗口（含 MAX+1 溢出）；改前 rc=1（NOERROR 静默）、改后绿，typedbuffers
-24/24 绿，aubsan 树无 runtime error。**记档**：公共基类修复惠及 6 种 typed buffer；
-其上批「异常类型仍为 IAE」的遗留判断已由 B212 的 Java 差分判据证伪并更正（6 种本就有 CheckBounds）；**B59 soak 长跑**（账本探针
-已就绪）本轮因长等待中断未取得有效结果，不冒充「无失衡」。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3894 例零失败（实测，+1 即 B211 判据）。
+**2026-11-06 (full-audit batch one: the Buffer state machine / the Java difference of the Wrap boundary; B211, see known-issues)**:
+following "execute module by module", ConcurrentSkipListSet was walked through first (a 107-line thin wrapper, delegating to CSLM method by method,
+the `Add`/`Remove` judgments equivalent to Java's putIfAbsent/remove; the `skiplist` project already has 23 Java
+difference sequences covering an empty collection's NoSuchElementException, the NPE of null, and the CCE of something incomparable) — **no defect
+that needs fixing was found, the risk is ruled out**, and a bug was not forced. Turned to the java.nio.Buffer state machine, compared method by method against the JDK:
+the truncation and the clearing of mark of SetPosition/SetLimit, the InvalidMarkException of Reset, and the Long overflow prevention of CheckBounds
+all agree; `mMark = -1` has an initial value, and the uninitialized risk is ruled out. **B211 was found and fixed (high)**:
+an illegal window of ByteBuffer::Wrap is silently accepted — Buffer::Constructor drops the ECode of SetLimit/
+SetPosition, the off+len of HeapByteBuffer is Integer overflow UB, and Wrap lacks Java's
+IAE→IOOBE mapping. A JVM probe (WrapProbe.java) took the reference values of 6 questions, and the criterion includes the legal-boundary wrap(4B,4,0)
+and 4 groups of illegal windows (including the MAX+1 overflow); before the change rc=1 (NOERROR silently), after the change green, typedbuffers
+24/24 green, and the aubsan tree has no runtime error. **Recorded**: the public-base-class fix benefits 6 kinds of typed buffer;
+the leftover judgment of the previous batch, "the exception type is still IAE", has been falsified and corrected by the Java-difference criterion of B212 (the 6 kinds already had CheckBounds); **the B59 soak long run** (the ledger probe
+is already ready) did not get a valid result this round because a long wait was interrupted, and "no imbalance" is not claimed. Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3894 cases, zero failures (measured, +1 is the B211 criterion).
 
-**2026-11-06（B212：Java 差分证伪上批遗留判断，风险排除批）**：上批 B211 曾记
-「另 6 种 typed buffer 的 Wrap 非法窗口返回 IAE、与 java 的 IOOBE 有差异」。
-本批以 JVM 探针 `TypedWrapProbe.java` 取 6 种 × 5 问真值（合法 wrap(4,0) 得
-pos=4 lim=4 cap=4；(5,3)/(-1,2)/(0,5)/(MAX,1) 全部 IndexOutOfBoundsException），
-并在 typedbuffers 追加模板判据 `WhatJavaAnswersOfABadWrapWindowInEveryKind`
-（`RUN_EACH_KIND` 派发 6 种、共 30 个差分断言）。**改前即绿**：逐文件走查证实 6 个
-`Heap*Buffer::Constructor` 都先 `FAIL_RETURN(CheckBounds(off, len, size))`——
-该守卫用 Long 求和防溢出并返回 IOOBE，故后面的 `off + len` 在守卫通过后不可能
-溢出（off+len <= size <= INT_MAX）。**结论：6 种本来就与 java 一致，无需修复**；
-缺该守卫的从来只有 HeapByteBuffer，正是 B211 补上的。**上批遗留判断有误，已同步
-更正 known-issues 的 B211 行**。aubsan 树判据 rc=0、无 runtime error/ASan 报告。
-`testTypedBuffers` 24 → **25 例全绿**。回归：release 全套 244 二进制 /
-243 passed / 0 failed / 8 skipped / 3895 例零失败（实测，+1 即 B212 判据）。
+**2026-11-06 (B212: a Java difference falsifies the leftover judgment of the previous batch, a risk-ruled-out batch)**: the previous batch, B211, recorded
+"the illegal window of Wrap of the other 6 kinds of typed buffer returns IAE, which differs from Java's IOOBE".
+This batch took the reference values of 6 kinds × 5 questions with the JVM probe `TypedWrapProbe.java` (a legal wrap(4,0) gets
+pos=4 lim=4 cap=4; (5,3)/(-1,2)/(0,5)/(MAX,1) are all IndexOutOfBoundsException),
+and appended the template criterion `WhatJavaAnswersOfABadWrapWindowInEveryKind` to typedbuffers
+(`RUN_EACH_KIND` dispatches 6 kinds, 30 difference assertions in all). **Green before the change**: a file-by-file walk-through confirmed that all 6
+`Heap*Buffer::Constructor` first `FAIL_RETURN(CheckBounds(off, len, size))` —
+that guard sums with Long to prevent overflow and returns IOOBE, so the later `off + len`, after the guard passes, cannot
+overflow (off+len <= size <= INT_MAX). **Conclusion: the 6 kinds already agreed with Java, and no fix is needed**;
+the only one that ever lacked that guard is HeapByteBuffer, which is exactly what B211 filled in. **The leftover judgment of the previous batch was wrong, and
+the B211 line of known-issues has been corrected in step**. The aubsan-tree criterion is rc=0, with no runtime error / ASan report.
+`testTypedBuffers` 24 → **25 cases, all green**. Regression: the release full suite is 244 binaries /
+243 passed / 0 failed / 8 skipped / 3895 cases, zero failures (measured, +1 is the B212 criterion).
 
-**2026-11-06（B59 账本探针的首次有效实测；并行线，非修复）**：aubsan 树
-`dbg.address-undefined` 的 16 线程 `comoConcurrentSoak`，30s 窗口、seed
-20261099 三轮 + 20261013 一轮 + 20261018 一轮，五轮全部 rc=0、
-`LEDGER-IMBALANCE` 0 条、无 ASan 报告、量具答 nothing was lost。**量具三坑已查清**：
-make 目标是 `comoConcurrentSoak`；aubsan 树路径是 `como.linux.x64.dbg.address-undefined`；
-`--duration` 的 `m` 后缀不被识别（`1m` 被当 1 小时，须写 `30s`/`60s`），
-且长窗口后台跑多次被长等待中断，改为短轮次前台跑才拿到有效结果。
-**结论边界**：短窗口五轮不能宣称 B59 已修——该 UAF 是概率性的、与负载强相关，
-原条目的「单种子 601 秒零报告」已被 seed 20261099 的崩溃证伪；风险等级仍为高，
-UAF 尾巴未闭环。下一步需无长等待干扰的 120s×6 轮统计或账本反查多减点。
+**2026-11-06 (the first valid measurement of the B59 ledger probe; a parallel line, not a fix)**: the aubsan tree
+`dbg.address-undefined`, a 16-thread `comoConcurrentSoak`, a 30s window, seed
+20261099 for three rounds + 20261013 for one round + 20261018 for one round, all five rounds rc=0,
+0 `LEDGER-IMBALANCE` lines, no ASan report, and the gauge answers nothing was lost. **The three pitfalls of the gauge have been cleared up**:
+the make target is `comoConcurrentSoak`; the aubsan tree path is `como.linux.x64.dbg.address-undefined`;
+the `m` suffix of `--duration` is not recognized (`1m` is taken as 1 hour, and it must be written `30s`/`60s`),
+and a long window run in the background was interrupted by a long wait several times, and a valid result was got only after changing to a short round run in the foreground.
+**The boundary of the conclusion**: five short-window rounds cannot claim that B59 is fixed — that UAF is probabilistic and strongly related to the load,
+and the original entry's "a single seed, 601 seconds, zero reports" has been falsified by the crash of seed 20261099; the risk level is still high,
+and the UAF tail is not closed. The next step needs a 120s×6-round statistic without long-wait interference, or the ledger looking up the extra-decrement points.
 
-**2026-11-06（B213：java.lang.Math 的 FloorDiv/FloorMod/Round 差分走查，风险排除批）**：
-按任务书专项一选 java.lang 数值边界。逐方法对照 JDK：`Math.h` 的 inline
-FloorDiv/FloorMod 对 `MIN/-1` 提前特判（避免 C++ 有符号除零/溢出 UB）、用 `x % y`
-代替 `r*y` 避免乘积溢出；Max/Min 的 NaN 传播与 -0.0 特判、Signum 的无符号防溢出、
-Round 的 NaN/无穷/half 语义均与 java 一致。`CMath` 的四个 ECode 方法都已对
-`y==0` 返回 `E_ARITHMETIC_EXCEPTION`（java 的 ArithmeticException），且
-`Math::FloorDiv/Mod` 无其它直接调用方（直接 C++ 调用需调用方保证 y 非零，属
-错误码体系的有意设计差异，非迁移错误）。JVM 探针 `FloorProbe.java` 取真值：
-`(1,0)`→ArithmeticException、`(MIN,-1)`→div=MIN mod=0、`(-1,2)`→(-1,1)、
-`(1,-2)`→(-1,-1)。既有 `TestFloorDivisionAndRemainder` 与 `TestRounding` 已覆盖
-5 组差分、MIN/-1、Long 边界、NaN 与无穷，**唯一缺口是除零错误路径无判据**。
-本批追加 `WhatJavaAnswersOfAFloorDivisionByNothing`（四个 ECode 方法各一问），
-改后即绿、`testCMath` 10 -> **11 例全绿**。**结论：Math 模块未发现需修缺陷，
-风险排除**，不硬造 Bug。回归：release 全套 244 二进制 / 243 passed / 0 failed /
-8 skipped / 3896 例零失败（实测，+1 即 B213 判据）。
+**2026-11-06 (B213: a difference walk-through of FloorDiv/FloorMod/Round of java.lang.Math, a risk-ruled-out batch)**:
+following task item one, the numeric boundary of java.lang was chosen. Compared method by method against the JDK: the inline
+FloorDiv/FloorMod of `Math.h` special-cases `MIN/-1` in advance (avoiding the signed divide-by-zero / overflow UB of C++), and uses `x % y`
+instead of `r*y` to avoid a product overflow; the NaN propagation and the -0.0 special case of Max/Min, the unsigned overflow prevention of Signum,
+and the NaN/infinity/half semantic of Round all agree with Java. All four ECode methods of `CMath` already return
+`E_ARITHMETIC_EXCEPTION` for `y==0` (Java's ArithmeticException), and
+`Math::FloorDiv/Mod` have no other direct callers (a direct C++ call needs the caller to guarantee that y is not zero, which is
+a deliberate design difference of the error-code system, not a migration error). The JVM probe `FloorProbe.java` took the reference values:
+`(1,0)`→ArithmeticException, `(MIN,-1)`→div=MIN mod=0, `(-1,2)`→(-1,1),
+`(1,-2)`→(-1,-1). The existing `TestFloorDivisionAndRemainder` and `TestRounding` already cover
+5 groups of differences, MIN/-1, the Long boundary, NaN and infinity, and **the only gap is that the divide-by-zero error path has no criterion**.
+This batch appended `WhatJavaAnswersOfAFloorDivisionByNothing` (one question each of the four ECode methods),
+green right after the change, and `testCMath` 10 -> **11 cases, all green**. **Conclusion: the Math module has no defect that needs fixing,
+the risk is ruled out**, and a bug was not forced. Regression: the release full suite is 244 binaries / 243 passed / 0 failed /
+8 skipped / 3896 cases, zero failures (measured, +1 is the B213 criterion).
 
-**2026-11-06（B214：全库裸调用扫描发现的 B194 家族漏网吞码，真缺陷批）**：
-连续多模块（ConcurrentSkipListSet、Math、ThreadPoolExecutor、CountDownLatch、
-Collections 工具方法、6 种 typed buffer）走查均为「风险排除」后，改做按缺陷史的
-系统性扫描：全库 ECode 方法名 1982 个、裸调用语句 3229 处（399 个方法名），
-收窄到最危险的 `HasNext`/`Next` 裸调用 66 处，发现 **AbstractMap.cpp 与
-HashMap.cpp 是 B194/B195 的漏网**：AbstractMap 的 ContainsValue/ContainsKey/
-PutAll/ToString 里 `it->Next(e);` 仍是裸语句（10 处），`IMapEntry::Probe(e)->
-GetValue(v)`/`GetKey(k)` 在逗号表达式或裸语句里被丢弃（4 处、无 Probe 空检查）；
-HashMap::CloneImpl 连 `it->HasNext(hasNext);` 也裸调用（拒答时残值可致死循环）。
-修：全部改 FAIL_RETURN，Probe 结果先做空检查。**判据**：复用 B194 的 stub 模式，
-`RefusingIterator214`（Next 恒拒答 CME）+ `StubSet214`（AbstractSet 子类，需补
-ISet::Contains 纯虚）+ `StubMap214`（AbstractMap 子类，只需覆盖 GetEntrySet），
-注入 ContainsValue/ContainsKey 两例；改前 rc=1（答另一错误码而非 CME）、改后绿，
-testCollections 84 -> **86 例全绿**，aubsan rc=0 无内存报告。**记档**：B212/B213
-为风险排除批、不占 B 表缺陷行；全库其余 56 处 `HasNext`/`Next` 裸调用待逐批审；
-HashMap::CloneImpl 无注入判据（entrySet 为内部类）。回归：release 全套 244 二进制 /
-243 passed / 0 failed / 8 skipped / 3898 例零失败（实测，+2 即 B214 两判据）。
+**2026-11-06 (B214: a swallowed code of the B194 family that the whole-library bare-call scan found, a real-defect batch)**:
+after several modules in a row (ConcurrentSkipListSet, Math, ThreadPoolExecutor, CountDownLatch,
+the Collections utility methods, 6 kinds of typed buffer) were all "risk ruled out" on the walk-through, it was changed to a systematic scan by the defect history:
+1982 ECode method names in the whole library, 3229 bare-call statements (399 method names),
+narrowed to the most dangerous 66 bare calls of `HasNext`/`Next`, and it was found that **AbstractMap.cpp and
+HashMap.cpp are what B194/B195 missed**: `it->Next(e);` in ContainsValue/ContainsKey/
+PutAll/ToString of AbstractMap is still a bare statement (10 places), and `IMapEntry::Probe(e)->
+GetValue(v)`/`GetKey(k)` are dropped in a comma expression or a bare statement (4 places, with no Probe null check);
+HashMap::CloneImpl even calls `it->HasNext(hasNext);` bare (a leftover value when it refuses can cause a dead loop).
+The fix: all changed to FAIL_RETURN, and the Probe result is null-checked first. **The criterion**: reusing the stub pattern of B194,
+`RefusingIterator214` (Next always answers CME) + `StubSet214` (a subclass of AbstractSet, which needs to fill in
+the pure virtual ISet::Contains) + `StubMap214` (a subclass of AbstractMap, which only needs to override GetEntrySet),
+injected into the two cases ContainsValue/ContainsKey; before the change rc=1 (answering another error code rather than CME), after the change green,
+testCollections 84 -> **86 cases, all green**, aubsan rc=0 with no memory report. **Recorded**: B212/B213
+are risk-ruled-out batches and do not occupy a defect row of the B table; the other 56 bare calls of `HasNext`/`Next` in the whole library are still to be reviewed batch by batch;
+HashMap::CloneImpl has no injection criterion (entrySet is an inner class). Regression: the release full suite is 244 binaries /
+243 passed / 0 failed / 8 skipped / 3898 cases, zero failures (measured, +2 is the two criteria of B214).
 
-**2026-11-06（B215：B214 遗留的下一文件 Hashtable，真缺陷批）**：沿全库裸调用
-扫描结果审 Hashtable.cpp，发现与 B214 完全同形的 5 个块：PutAll 的
-`m->GetEntrySet(entries)`/`entries->GetIterator(it)`/`it->Next(obj)` 与
-`IMapEntry::Probe(obj)->GetKey/GetValue` 全为裸语句；ToString 与 Equals 的
-循环同样吞 Next 与 entry 的 key/value，且无 Probe 空检查。修：5 个块全部
-FAIL_RETURN + Probe 空检查。**判据设计记档**：`RefusingIterator215` 的 `HasNext`
-只答一次 true、`Next` 填入合法的 `AbstractMap::SimpleEntry` 但返回 CME——
-故意让改前「既不崩于空 entry、也不死循环」，而是稳定答 NOERROR（把拒答的
-entry 放进表里），比崩溃更清楚地暴露吞码；改前 rc=1（`Which is: 0`）、改后绿，
-testCollections 86 -> **87 例全绿**，aubsan rc=0。**本批未改（如实）**：ToString
-的 `sb->Append` 裸调用、静态 `IInterface::Equals`/`Object::Equals`、Equals 里
-逗号表达式的 `t->Get`/`t->ContainsKey` 吞码，以及其余 13 个文件的裸调用
-（含 InternalLocaleBuilder/LanguageTag 的无参 Next 需先辨明是否为 IIterator）。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3899 例零失败（实测，+1 即 B215 判据）。
+**2026-11-06 (B215: the next file left by B214, Hashtable, a real-defect batch)**: following the whole-library bare-call
+scan, Hashtable.cpp was reviewed, and 5 blocks of exactly the same shape as B214 were found: PutAll's
+`m->GetEntrySet(entries)`/`entries->GetIterator(it)`/`it->Next(obj)` and
+`IMapEntry::Probe(obj)->GetKey/GetValue` are all bare statements; the loops of ToString and Equals
+likewise swallow Next and the key/value of the entry, and have no Probe null check. The fix: all 5 blocks
+FAIL_RETURN + a Probe null check. **The criterion design recorded**: `HasNext` of `RefusingIterator215`
+answers true only once, and `Next` fills in a legal `AbstractMap::SimpleEntry` but returns CME —
+deliberately making the before-the-change "neither crash on an empty entry nor dead-loop", but stably answer NOERROR (putting the refused
+entry into the table), which exposes the swallowed code more clearly than a crash; before the change rc=1 (`Which is: 0`), after the change green,
+testCollections 86 -> **87 cases, all green**, aubsan rc=0. **Not changed this batch (as it is)**: the bare call of `sb->Append` of ToString,
+the static `IInterface::Equals`/`Object::Equals`, the swallowed code of `t->Get`/`t->ContainsKey` in the comma expression of Equals, and the bare calls of the other 13 files
+(including the no-argument Next of InternalLocaleBuilder/LanguageTag, which first needs it made clear whether it is IIterator).
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3899 cases, zero failures (measured, +1 is the B215 criterion).
 
-**2026-11-06（B216：集合基类的 6 处裸 Next，B214 家族第三批）**：沿全库裸调用
-扫描审 AbstractSet::RemoveAll（两处）、AbstractList::AddAll(index,c)、
-AbstractSequentialList 的 Set/Remove/AddAll（三处），共 6 处 `it->Next(...)`
-仍是裸语句（HasNext 早已 FAIL_RETURN）。全部改 FAIL_RETURN。**判据路径记档**：
-先用 `ICollection::AddAll`（实际走 B194 已修的 AbstractCollection::AddAll）与
-`CLinkedList::AddAll(index,c)`（被 AbstractSequentialList::AddAll 覆盖）两次注入，
-改前都绿；**没有降低预期或改判据期望**，而是换成 `StubList216`（AbstractList 的
-直接子类）确定命中 `AbstractList::AddAll(index,c)`，第三次才拿到改前 rc=1
-（NOERROR 静默接受）。stub 复用 B215 的 `RefusingIterator215`（HasNext 一次 true、
-Next 填合法对象但返回 CME，避免改前崩溃或死循环）。改后绿，testCollections
-87 -> **88 例全绿**，aubsan rc=0。**本批未改（如实）**：这些函数里
+**2026-11-06 (B216: 6 bare Next of the collection base classes, the third batch of the B214 family)**: following the whole-library bare-call
+scan, AbstractSet::RemoveAll (two places), AbstractList::AddAll(index,c),
+and Set/Remove/AddAll of AbstractSequentialList (three places) were reviewed, 6 places of `it->Next(...)` in all
+still bare statements (HasNext has long been FAIL_RETURN). All changed to FAIL_RETURN. **The criterion path recorded**:
+first two injections, `ICollection::AddAll` (which actually goes through AbstractCollection::AddAll, already fixed by B194) and
+`CLinkedList::AddAll(index,c)` (overridden by AbstractSequentialList::AddAll),
+were both green before the change; **the expectation was not lowered and the criterion's expectation was not changed**, and it was switched to `StubList216` (a direct subclass of AbstractList)
+to hit `AbstractList::AddAll(index,c)` for certain, and only the third time got rc=1 before the change
+(NOERROR silently accepted). The stub reuses B215's `RefusingIterator215` (HasNext true once,
+Next fills a legal object but returns CME, avoiding a crash or a dead loop before the change). After the change green, testCollections
+87 -> **88 cases, all green**, aubsan rc=0. **Not changed this batch (as it is)**: the bare calls in these functions of
 `Remove(obj,&changed)`/`it->Set(obj)`/`Add(index++,e)`/`c->Contains(obj,...)`/
-`it->Remove()` 的裸调用，以及其余 10 余个文件的裸调用需逐批审。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3900 例零失败（实测，+1 即 B216 判据）。
+`it->Remove()`, and the bare calls of the other 10-plus files, still need to be reviewed batch by batch.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3900 cases, zero failures (measured, +1 is the B216 criterion).
 
-**2026-11-06（B217：TreeMap/TreeSet 的裸调用，家族第四批；无独立判据如实记档）**：
-沿全库裸调用扫描审 TreeMap.cpp（BuildFromSorted 递归抽取块 5 处、
-NavigableSubMap::EntrySetView::GetSize 2 处）与 TreeSet.cpp（AddAll 快速路径
-调用 AddAllForTreeSet 1 处，第三层吞码）。共 7 处改 FAIL_RETURN，entry 与
-stream 的 Probe 结果先做空检查。**判据如实**：TreeMap 的迭代器来自内部实现
-或私有构造路径，注入需实现 ISortedSet 的 8 个纯虚且快速路径还要求 Comparator
-匹配，成本高且脆弱；按 B215 的 CloneImpl 先例，本批不做独立注入判据、
-不虚构覆盖，由同族 B214/B215/B216 的 stub 判据与 release 全套回归覆盖。
-**设计差异确认**：Collections::Reverse 本身是 void（java 的 reverse 也 void），
-在 ECode 体系下无法传播迭代器/Set 的拒答，属 B195 已识别的 void 上下文
-有意差异，不改公开契约，只记档。回归：release 全套 244 二进制 /
-243 passed / 0 failed / 8 skipped / 3900 例零失败
-（实测，本批无新增判据、总数不变）。**盘点更正**：InternalLocaleBuilder/
-LanguageTag 的 25 处无参 `itr->Next()` 是 `StringTokenIterator::Next()`
-（返回 String、非 ECode），属扫描误报，不是吞码，从遗留清单排除。
+**2026-11-06 (B217: the bare calls of TreeMap/TreeSet, the fourth batch of the family; no independent criterion, recorded as it is)**:
+following the whole-library bare-call scan, TreeMap.cpp (5 places of the recursive extraction block of BuildFromSorted,
+2 places of NavigableSubMap::EntrySetView::GetSize) and TreeSet.cpp (1 place of the fast path of AddAll
+calling AddAllForTreeSet, a third layer of swallowed code) were reviewed. 7 places in all changed to FAIL_RETURN, and the Probe results of the entry and
+the stream are null-checked first. **The criterion as it is**: the iterator of TreeMap comes from the internal implementation
+or a private construction path, and injection needs implementing the 8 pure virtuals of ISortedSet, and the fast path also requires the Comparator
+to match, which is costly and fragile; following the CloneImpl precedent of B215, this batch does not make an independent injection criterion,
+does not invent coverage, and is covered by the stub criteria of the same family B214/B215/B216 and the release full-suite regression.
+**A design difference confirmed**: Collections::Reverse itself is void (Java's reverse is void too),
+and under the ECode system a rejection of the iterator/Set cannot be propagated, which is the deliberate difference of a void context already identified by B195,
+the public contract is not changed, and it is only recorded. Regression: the release full suite is 244 binaries /
+243 passed / 0 failed / 8 skipped / 3900 cases, zero failures
+(measured, this batch has no new criterion, and the total is unchanged). **An inventory correction**: the 25 no-argument `itr->Next()` of InternalLocaleBuilder/
+LanguageTag are `StringTokenIterator::Next()`
+(returning String, not ECode), a false positive of the scan, not swallowed code, and they are excluded from the leftover list.
 
-**2026-11-06（B218：全库裸调用扫描的误报排查与遗留面收敛，无代码改动）**：
-继 B214-B217 后，对剩余两类形态做精确复核：
-- **FAIL_RETURN 续行误报**：初版正则把 6 个 `ByteBufferAsXxxBuffer::AsReadOnlyBuffer`
-  里跨行 `FAIL_RETURN(bb->Constructor(...))` 的参数行当成裸调用；按「未闭合的
-  FAIL_RETURN( 层」重扫后，真裸 `Constructor` 调用为 36 处（原 47）。
-- **非 ECode 的 Next 误报**：`InternalLocaleBuilder`/`LanguageTag` 的 25 处无参
-  `itr->Next()` 是 `StringTokenIterator::Next()`（返回 `String`、非 ECode），
-  与 IIterator 的吞码无关，从遗留清单排除。
-- **抽查 36 处的关键调用点**：`ArrayList::SubList` 与 `Sublist::SubList` 在构造前
-  已有 `FAIL_RETURN(SubListRangeCheck(...))`，且 `Sublist::Constructor` 恒返回
-  NOERROR；`Condition::Constructor`、`LockForReading::Constructor`、
-  `ReadLockView::Constructor`、`WriteLockView::Constructor` 均只赋值、恒 NOERROR。
-  这些裸调用不吞任何可达错误，属代码风格差异；按「不做无关重构」不改，
-  也不硬造 Bug。
+**2026-11-06 (B218: checking the false positives of the whole-library bare-call scan and converging the leftover surface, no code change)**:
+after B214–B217, the remaining two forms were rechecked precisely:
+- **A false positive of a FAIL_RETURN continuation line**: the first version of the regex took the parameter line of a cross-line `FAIL_RETURN(bb->Constructor(...))` in 6
+  `ByteBufferAsXxxBuffer::AsReadOnlyBuffer` as a bare call; after rescanning by "an unclosed
+  FAIL_RETURN( layer", the real bare `Constructor` calls are 36 places (originally 47).
+- **A false positive of a non-ECode Next**: the 25 no-argument
+  `itr->Next()` of `InternalLocaleBuilder`/`LanguageTag` are `StringTokenIterator::Next()` (returning `String`, not ECode),
+  unrelated to the swallowed code of IIterator, and they are excluded from the leftover list.
+- **Spot-checking the key call sites of the 36 places**: `ArrayList::SubList` and `Sublist::SubList` already have
+  `FAIL_RETURN(SubListRangeCheck(...))` before construction, and `Sublist::Constructor` always returns
+  NOERROR; `Condition::Constructor`, `LockForReading::Constructor`,
+  `ReadLockView::Constructor`, and `WriteLockView::Constructor` only assign, and always NOERROR.
+  These bare calls swallow no reachable error, and are a difference of code style; following "no unrelated refactoring" they are not changed,
+  and a bug is not forced.
 
-**剩余待审（如实）**：`CharsetDecoderICU`/`CharsetEncoderICU` 的 NewInstance、
-`CoderResult`、`CodingErrorAction`、`FormattedFloatingDecimal`、`Currency`、
-`ServiceLoader`、`TreeMap:920`、`ICU`/`TimeZoneNames`/`ZoneInfoDB` 的缓存构造、
-`MessageFormat`/`NumberFormat` 的字段构造、`BlockGuard` 的 ThreadLocal 构造，
-以及已修函数里 `Remove/Set/Add/Contains` 的逗号/裸调用、ToString 的
-`sb->Append` 与静态 Equals。这些需逐个确认「ECode 函数内 + 被调方法有非
-NOERROR 分支 + 可注入判据」后再动。本批无测试数量变化、无生产代码改动。
+**Still to be reviewed (as it is)**: NewInstance of `CharsetDecoderICU`/`CharsetEncoderICU`,
+`CoderResult`, `CodingErrorAction`, `FormattedFloatingDecimal`, `Currency`,
+`ServiceLoader`, `TreeMap:920`, the cache construction of `ICU`/`TimeZoneNames`/`ZoneInfoDB`,
+the field construction of `MessageFormat`/`NumberFormat`, the ThreadLocal construction of `BlockGuard`,
+and the comma/bare calls of `Remove/Set/Add/Contains` in functions already fixed, `sb->Append` of ToString, and the static Equals. These need it confirmed one by one that "it is inside an ECode function + the called method has a non-
+NOERROR branch + a criterion can be injected" before they are touched. This batch has no change in the test count and no production-code change.
 
-**2026-11-06（B219 续盘点：Currency/ServiceLoader 一类构造链，风险排除）**：
-按 B218 剩余清单抽查 `Currency::GetInstance(String)`：`IsCurrencyCode` 在构造前
-已拦截非法代码（返回 null），`Currency::Constructor(currencyCode)` 只赋值、恒
-返回 NOERROR，故 114 行的裸调用不吞任何可达错误；java 的
-`Currency.getInstance("INVALID")` 抛 IllegalArgumentException 由前置校验对应。
-**结论：剩余 36 处裸 Constructor 调用中，已抽查的 12 处（6 个视图、
-ArrayList 两处 SubList、四个锁的 Condition/视图构造、Currency）全部为
-「前置校验已有」或「被调方法恒 NOERROR」，未发现可达缺陷、未做无关重构。**
-下一批应转向任务书专项二（对象生命周期与并发交叉）与专项三（反射元数据、
-ABI、RPC 一致性），或继续核对其余未抽查的构造链（CharsetDecoderICU/
-CharsetEncoderICU 的 NewInstance、CoderResult、FormattedFloatingDecimal、
-ServiceLoader、TreeMap:920、ICU/TimeZoneNames/ZoneInfoDB 缓存、
-MessageFormat/NumberFormat 字段、BlockGuard ThreadLocal）。本批无代码、无
-测试数量变化。
+**2026-11-06 (B219, continuing the inventory: the construction chain of the Currency/ServiceLoader kind, risk ruled out)**:
+following the leftover list of B218, `Currency::GetInstance(String)` was spot-checked: `IsCurrencyCode` already intercepts an illegal code before construction
+(returning null), and `Currency::Constructor(currencyCode)` only assigns and always
+returns NOERROR, so the bare call at line 114 swallows no reachable error; Java's
+`Currency.getInstance("INVALID")` throwing IllegalArgumentException is matched by the check in front.
+**Conclusion: of the remaining 36 bare Constructor calls, the 12 places spot-checked (6 views,
+two SubList of ArrayList, the Condition/view construction of four locks, Currency) are all
+"the check in front already exists" or "the called method is always NOERROR", no reachable defect was found, and no unrelated refactoring was done.**
+The next batch should turn to task item two (the crossing of object lifetime and concurrency) and task item three (reflection metadata,
+ABI, RPC consistency), or continue checking the other construction chains not yet spot-checked (NewInstance of CharsetDecoderICU/
+CharsetEncoderICU, CoderResult, FormattedFloatingDecimal,
+ServiceLoader, TreeMap:920, the ICU/TimeZoneNames/ZoneInfoDB caches,
+the MessageFormat/NumberFormat fields, BlockGuard ThreadLocal). This batch has no code and no
+change in the test count.
 
-**2026-11-06（B220：ToString 的 (this Map) 身份判定，Java 差分；真缺陷批）**：
-以 JVM 探针 `ToStringProbe.java`/`SelfMapProbe.java` 取真值：equals 恒 true 的
-key/value 在 Hashtable/HashMap/TreeMap 的 toString 里都得 `{KEY=V}`/`{K=KEY}`
-（java 用 `==`），而 key=self/value=self 得 `{(this Map)=V}`/`{K=(this Map)}`。
-全库扫到 4 处 `Equals(..., this)` 判 `(this Map)`：AbstractMap 的 key/value、
-Hashtable 的 key/value，其中 3 处用 `IInterface::Equals`、1 处（Hashtable 的
-value）用 `Object::Equals`。**自我更正**：key 侧判据改前即绿，证明
-`IInterface::Equals` 实为身份语义、那 3 处与 java 一致；按证据把缺陷收缩到
-`Object::Equals` 一处，不硬造 Bug。该处调 value 自己的 equals，把「对谁都答
-equal」的 value 误写成 `(this Map)`，并吞掉 equals 的拒答。**修**：换成
-`IInterface::Equals(value, (IHashtable*)this)`。**判据**：`AlwaysEqualKey220`
-（AbstractList 子类、Equals 恒 true、ToString 答 KEY）+ 三例（key 侧排除、
-value 侧改前 rc=1 实测 `Hashtable: {7=(this Map)}`、自引用行为锁），改后全绿，
-testCollections 88 -> **91 例全绿**，aubsan rc=0 无内存报告。**排除**：
-`DateFormat.cpp:301` 的 `Object::Equals(thisTz, otherTz)` 是两字段 equals 比较，
-非身份判定，java 语义正确。**遗留**：`Hashtable::ToString` 的
-`Object::ToString(value)` 静态 helper 与 `sb->Append` 裸调用（B215 已记档）。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3903 例零失败（实测，+3 即 B220 三判据）。
+**2026-11-06 (B220: the (this Map) identity judgment of ToString, a Java difference; a real-defect batch)**:
+the reference values were taken with the JVM probes `ToStringProbe.java`/`SelfMapProbe.java`: a key/value whose equals is always true
+gets `{KEY=V}`/`{K=KEY}` in the toString of Hashtable/HashMap/TreeMap
+(Java uses `==`), while key=self/value=self gets `{(this Map)=V}`/`{K=(this Map)}`.
+A whole-library scan found 4 places of `Equals(..., this)` judging `(this Map)`: the key/value of AbstractMap,
+the key/value of Hashtable, of which 3 places use `IInterface::Equals` and 1 place (the
+value of Hashtable) uses `Object::Equals`. **A self-correction**: the key-side criterion was green before the change, which proves
+`IInterface::Equals` is in fact the identity semantic, and those 3 places agree with Java; by the evidence the defect was shrunk to
+the one place of `Object::Equals`, and a bug was not forced. That place calls the value's own equals, miswrites a value that "answers
+equal to anyone" as `(this Map)`, and swallows a rejection of equals. **The fix**: replaced with
+`IInterface::Equals(value, (IHashtable*)this)`. **The criterion**: `AlwaysEqualKey220`
+(a subclass of AbstractList, Equals always true, ToString answers KEY) + three cases (the key side ruled out,
+the value side before the change rc=1 measured `Hashtable: {7=(this Map)}`, and the self-reference behavior locked), all green after the change,
+testCollections 88 -> **91 cases, all green**, aubsan rc=0 with no memory report. **Ruled out**:
+`Object::Equals(thisTz, otherTz)` of `DateFormat.cpp:301` is an equals comparison of two fields,
+not an identity judgment, and the Java semantic is correct. **Leftover**: the static helper `Object::ToString(value)` of `Hashtable::ToString`
+and the bare call of `sb->Append` (already recorded by B215).
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3903 cases, zero failures (measured, +3 is the three criteria of B220).
 
-**2026-11-06（B221：专项三首批深度元数据判据，风险排除批）**：任务书专项三
-此前只有 `TestMetadataDescribesTheCoclass` 查 Name/Namespace。本批盘点
-`como/runtime/reflection/` 的元数据面（`CMetaCoclass::GetInterfaceNumber/
-GetAllInterfaces`、`CMetaInterface::GetMethodNumber/GetAllMethods`、
-`CMetaMethod::GetParameterNumber/GetAllParameters/GetOutArgumentsNumber`、
-`CMetaParameter::GetIndex/GetIOAttribute/GetType`），先怀疑「Get*Number 未先
-BuildAll* 会返回 0」——**经源码核查排除**：`CMetaCoclass` 构造时
-`mInterfaces(mk->mInterfaceNumber - 1)` 已定长、`CMetaInterface` 构造时
-`mMethods(CalculateMethodNumber())` 已定长，懒构建只填元素不改长度；
-`GetOutArgumentsNumber` 返回 `mHasOutArguments`（CreateArgumentList 的
-分配计数），不是 out 参数个数，不可拿它做数量断言。**判据**：
-`test/libcore/como/core/cmath/main.cpp` 新增
-`MetadataKeepsTheNumberOfMethodsAndTheOrderOfParameters`，遍历 `CID_CMath`
-的每个接口、每个方法、每个参数，断言接口/方法/参数数量与数组一致、
-参数 `GetIndex` 等于下标、方法签名非空。改前即绿、`testCMath` 11 ->
-**12 例全绿**、aubsan rc=0。**覆盖边界（如实）**：仅覆盖 CMath 一个
-coclass；签名内容、参数类型与 IOAttribute 方向、ABI 布局、跨编译配置
-差异、反射 Invoke 与直接调用的一致性仍未逐项比对，留后续批次。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3904 例零失败（实测，+1 即 B221 判据）。
+**2026-11-06 (B221: the first batch of deep metadata criteria of task item three, a risk-ruled-out batch)**: task item three
+previously had only `TestMetadataDescribesTheCoclass` checking Name/Namespace. This batch inventoried
+the metadata face of `como/runtime/reflection/` (`CMetaCoclass::GetInterfaceNumber/
+GetAllInterfaces`, `CMetaInterface::GetMethodNumber/GetAllMethods`,
+`CMetaMethod::GetParameterNumber/GetAllParameters/GetOutArgumentsNumber`,
+`CMetaParameter::GetIndex/GetIOAttribute/GetType`), and first suspected that "Get*Number, without first
+BuildAll*, would return 0" — **ruled out by a source check**: when `CMetaCoclass` is constructed,
+`mInterfaces(mk->mInterfaceNumber - 1)` is already fixed-length, and when `CMetaInterface` is constructed
+`mMethods(CalculateMethodNumber())` is already fixed-length, and the lazy build only fills elements and does not change the length;
+`GetOutArgumentsNumber` returns `mHasOutArguments` (the allocation count of CreateArgumentList),
+not the number of out parameters, and it cannot be used for a count assertion. **The criterion**:
+`test/libcore/como/core/cmath/main.cpp` added
+`MetadataKeepsTheNumberOfMethodsAndTheOrderOfParameters`, walking every interface, every method, and every parameter of `CID_CMath`,
+asserting that the interface/method/parameter counts agree with the arrays,
+that a parameter's `GetIndex` equals the subscript, and that the method signature is not empty. Green before the change, `testCMath` 11 ->
+**12 cases, all green**, aubsan rc=0. **The coverage boundary (as it is)**: it covers only the one
+coclass CMath; the signature content, the parameter type and the IOAttribute direction, the ABI layout, the difference across compile configurations,
+and the consistency of a reflection Invoke with a direct call are still not compared item by item, left for later batches.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3904 cases, zero failures (measured, +1 is the B221 criterion).
 
-**2026-11-06（B222：CStringBuffer::Append(IInterface*) 的拒答吞码，B193 漏网）**：
-java 的 StringBuilder.append(Object) 走 String.valueOf(obj) 到 obj.toString()，
-拒答即向外抛；COMO 的 CStringBuffer 用静态 helper Object::ToString(obj)（返回
-String、无法携带 ECode），拒答被吞成普通文本。**关键对照**：姊妹类
-CStringBuilder::Append(IInterface*) 早在 B193 已改成 IObject::Probe(obj)->ToString
-加 FAIL_RETURN（注释在案），CStringBuffer 没跟上，两个 builder 行为分叉。
-修：改成与 CStringBuilder 同形（null 答 "null"、非运行时对象保留旧路径、
-其余 Probe 加 FAIL_RETURN 虚 ToString）。**判据**：
-`RefusingToString222`（AbstractList 子类、ToString 恒拒答 CME）+ 两例
-（改前 rc=1 实测 NOERROR 吞码、普通文本行为锁），改后全绿、
-testStringBuffer **16/16 绿**、aubsan rc=0。**遗留（如实）**：全库还有 8 处
-Object::ToString 调用点需逐个判据（AbstractStringBuilder::Insert、
-CString.cpp:490、StringUtils.cpp:773/786、Hashtable::ToString 两处、
-Thread/FieldPosition 的日志），Hashtable::ToString 整块的 sb->Append 裸调用
-亦未修（B215 记档）。回归：release 全套 244 二进制 / 243 passed / 0 failed /
-8 skipped / 3906 例零失败（实测，+2 即 B222 两判据）。
+**2026-11-06 (B222: the swallowed rejection of CStringBuffer::Append(IInterface*), missed by B193)**:
+Java's StringBuilder.append(Object) goes through String.valueOf(obj) to obj.toString(),
+and a rejection throws outward; COMO's CStringBuffer uses the static helper Object::ToString(obj) (returning
+String, which cannot carry an ECode), and a rejection is swallowed into ordinary text. **The key comparison**: the sister class
+CStringBuilder::Append(IInterface*) was already changed, back in B193, to IObject::Probe(obj)->ToString
+plus FAIL_RETURN (the comment is on record), and CStringBuffer did not follow, so the two builders' behavior forks.
+The fix: changed to the same shape as CStringBuilder (null answers "null", a non-runtime object keeps the old path,
+and the rest Probe plus FAIL_RETURN virtual ToString). **The criterion**:
+`RefusingToString222` (a subclass of AbstractList, ToString always answers CME) + two cases
+(before the change rc=1 measured NOERROR swallowing the code, and the ordinary-text behavior locked), all green after the change,
+testStringBuffer **16/16 green**, aubsan rc=0. **Leftover (as it is)**: there are still 8 places in the whole library
+of Object::ToString call sites that need a criterion one by one (AbstractStringBuilder::Insert,
+CString.cpp:490, StringUtils.cpp:773/786, two places of Hashtable::ToString,
+the logs of Thread/FieldPosition), and the bare calls of sb->Append of the whole block of Hashtable::ToString
+are also not fixed (recorded by B215). Regression: the release full suite is 244 binaries / 243 passed / 0 failed /
+8 skipped / 3906 cases, zero failures (measured, +2 is the two criteria of B222).
 
-**2026-11-06（B223：Hashtable::ToString 整块吞码收口）**：把 B215（循环内
-Next/GetKey/GetValue）、B220（value 侧身份判定）、B222（CStringBuffer 的
-append(Object)）三批分别记档的遗留一次收口。该函数的 `GetSize`、
-`GetEntrySet`、`entries->GetIterator` 与 6 处 `sb->Append(...)` 全是裸语句，
-key/value 的文本又走静态 `Object::ToString`，java 的 `toString()` 拒答被
-两层吞掉。**修**：整块改全链 `FAIL_RETURN`，key/value 改走
-`sb->Append(IInterface*)`——`sb` 是 `CStringBuilder`，其 `Append(IInterface*)`
-在 B193 已用 `IObject::Probe` 加 `FAIL_RETURN` 虚 ToString，拒答自然传播；
-`this Map` 身份判定与 B220 修复保留。**判据**：`RefusingToString223`
-（AbstractList 子类、ToString 恒拒答 CME）+ key/value 两例，改前 rc=1 双红
-（NOERROR），改后绿；**行为锁**：B220 三例仍 3/3 绿（equals 恒 true 的
-key/value 不写 `(this Map)`、key/value=self 仍写），testCollections
-91 -> **93 例全绿**，aubsan 五例 rc=0。**排除**：`AbstractMap::ToString`
-在 B214 已用 `FAIL_RETURN(sb->Append(key))`，同一传播路径，无需再改。
-**遗留**：其余 8 处 `Object::ToString` 调用点（AbstractStringBuilder::Insert、
-CString.cpp:490、StringUtils.cpp:773/786、Thread/FieldPosition 日志）待逐批审。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3908 例零失败（实测，+2 即 B223 两判据）。
+**2026-11-06 (B223: the whole block of swallowed code of Hashtable::ToString closed)**: the leftovers recorded separately by the three batches B215 (Next/GetKey/GetValue inside the loop),
+B220 (the identity judgment on the value side), and B222 (append(Object) of CStringBuffer) were closed in one go. That function's `GetSize`,
+`GetEntrySet`, `entries->GetIterator`, and 6 places of `sb->Append(...)` are all bare statements,
+and the text of key/value again goes through the static `Object::ToString`, so a rejection of Java's `toString()` is
+swallowed by two layers. **The fix**: the whole block changed to a full chain of `FAIL_RETURN`, and key/value changed to go through
+`sb->Append(IInterface*)` — `sb` is `CStringBuilder`, and its `Append(IInterface*)`
+already uses `IObject::Probe` plus `FAIL_RETURN` virtual ToString in B193, so a rejection propagates naturally;
+the `this Map` identity judgment and the B220 fix are kept. **The criterion**: `RefusingToString223`
+(a subclass of AbstractList, ToString always answers CME) + two cases of key/value, before the change rc=1 both red
+(NOERROR), after the change green; **the behavior lock**: the three cases of B220 are still 3/3 green (a key/value whose equals is always true
+is not written `(this Map)`, and key/value=self is still written), testCollections
+91 -> **93 cases, all green**, aubsan five cases rc=0. **Ruled out**: `AbstractMap::ToString`
+already uses `FAIL_RETURN(sb->Append(key))` in B214, the same propagation path, and does not need to be changed again.
+**Leftover**: the other 8 call sites of `Object::ToString` (AbstractStringBuilder::Insert,
+CString.cpp:490, StringUtils.cpp:773/786, the logs of Thread/FieldPosition) are still to be reviewed batch by batch.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3908 cases, zero failures (measured, +2 is the two criteria of B223).
 
-**2026-11-06（B224：AbstractStringBuilder::Insert(Object) 的拒答吞码）**：
-沿 B222/B223 的 `Object::ToString` 遗留面查到基类 `AbstractStringBuilder::
-Insert(offset, IInterface*)`：`return Insert(offset, Object::ToString(obj))`，
-与 java 的 `insert(int, Object)`（走 String.valueOf 到 obj.toString()）不符，
-拒答被静态 helper 吞掉。**修**：改成与 B193 的 CStringBuilder::Append、
-B222 的 CStringBuffer::Append 同形（null 答 "null"、非运行时对象保留旧路径、
-其余 IObject::Probe 加 FAIL_RETURN 虚 ToString）；因实现在基类，
-CStringBuilder 与 CStringBuffer 两个 builder 同时受益。**判据**：
-`RefusingToString224`（AbstractList 子类、ToString 恒拒答 CME）+ 两例
-（改前 rc=1 实测 NOERROR、null 行为锁得 `abnullcd`），改后全绿，
-testStringBuilder 31 -> **33 例全绿**，aubsan rc=0。
-**本批未修（如实）**：`CString::ValueOf(IInterface*, String&)` 是同形 ECode
-函数，但公开入口在静态类接口上、判据未建立，按「不修没有判据的代码」
-留后续批先查清入口；`StringUtils::Format` 返回 String（非 ECode）属 B195
-已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 的 Object::ToString
-仅用于日志文本，低风险。回归：release 全套 244 二进制 / 243 passed /
-0 failed / 8 skipped / 3910 例零失败（实测，+2 即 B224 两判据）。
+**2026-11-06 (B224: the swallowed rejection of AbstractStringBuilder::Insert(Object))**:
+following the leftover surface of `Object::ToString` of B222/B223, the base class `AbstractStringBuilder::
+Insert(offset, IInterface*)` was reached: `return Insert(offset, Object::ToString(obj))`,
+which does not match Java's `insert(int, Object)` (going through String.valueOf to obj.toString()),
+and a rejection is swallowed by the static helper. **The fix**: changed to the same shape as B193's CStringBuilder::Append and
+B222's CStringBuffer::Append (null answers "null", a non-runtime object keeps the old path,
+and the rest IObject::Probe plus FAIL_RETURN virtual ToString); because the implementation is in the base class,
+both builders, CStringBuilder and CStringBuffer, benefit at the same time. **The criterion**:
+`RefusingToString224` (a subclass of AbstractList, ToString always answers CME) + two cases
+(before the change rc=1 measured NOERROR, and the null behavior locks `abnullcd`), all green after the change,
+testStringBuilder 31 -> **33 cases, all green**, aubsan rc=0.
+**Not fixed this batch (as it is)**: `CString::ValueOf(IInterface*, String&)` is an ECode function of the same shape,
+but the public entry is on a static-class interface and the criterion was not established, and following "do not fix code that has no criterion"
+it is left for a later batch to clear up the entry first; `StringUtils::Format` returns String (not ECode), which is a design limit
+already identified by B195; the Object::ToString of `Thread.cpp`/`FieldPosition.cpp`
+is used only for log text, low risk. Regression: the release full suite is 244 binaries / 243 passed /
+0 failed / 8 skipped / 3910 cases, zero failures (measured, +2 is the two criteria of B224).
 
-**2026-11-06（B225：Object::ToString 遗留面的可达性盘点，无代码改动）**：
-承接 B222/B223/B224 的静态 helper 吞码族，逐个判定剩余调用点：
-- `CString::ValueOf(IInterface*, String&)` 是同形 ECode 函数，但
-  `StringClass.cdl` 的 6 个 ValueOf 重载（Boolean/Char/Array<Char>/
-  Double/Float/Integer）里**没有 IInterface* 版本**，全库也无内部调用者，
-  属 CDL 未暴露的不可达实现方法。**按「不修没有判据的代码」不改，
-  风险排除**（B224 记档的待办至此结案）。
-- **新发现两处此前漏扫的调用点**：`AttributedString.cpp:142` 的
-  `AttributeEntry::ToString`（ECode）用 `Object::ToString(mKey) + "=" +
-  Object::ToString(mValue)`；同文件 `AttributeEntry::GetHashCode`（ECode）
-  用 `Object::GetHashCode(mKey) ^ Object::GetHashCode(mValue)`，两处都吞
-  key/value 的拒答（B199 家族）。`AttributeEntry` 是文件内类，但经
-  `AttributedString::GetIterator` 交出的 `IMapEntry` **可达**，下一批应
-  以拒答 ToString/GetHashCode 的 key 桩建判据后再修。
-- `DecimalFormat.cpp:329` 的 `Object::ToString(n)` 在数值格式化路径
-  （n 为 Number），需单独判据；`CStringBuilder.cpp:81` 是 B193 保留的
-  「非运行时对象」兜底路径；`StringUtils::Format` 返回 String（非 ECode）
-  属 B195 已识别的设计限制；`Thread.cpp`/`FieldPosition.cpp` 仅日志文本。
-本批无生产代码、无测试数量变化。
+**2026-11-06 (B225: an inventory of the reachability of the leftover surface of Object::ToString, no code change)**:
+carrying on the static-helper swallowed-code family of B222/B223/B224, the remaining call sites were judged one by one:
+- `CString::ValueOf(IInterface*, String&)` is an ECode function of the same shape, but
+  of the 6 ValueOf overloads of `StringClass.cdl` (Boolean/Char/Array<Char>/
+  Double/Float/Integer) **there is no IInterface* version**, and there is no internal caller in the whole library either,
+  an unreachable implementation method that CDL does not expose. **Following "do not fix code that has no criterion" it is not changed,
+  and the risk is ruled out** (the to-do recorded by B224 is closed with this).
+- **Two call sites that the earlier scan missed were newly found**: `AttributeEntry::ToString` of `AttributedString.cpp:142`
+  (ECode) uses `Object::ToString(mKey) + "=" +
+  Object::ToString(mValue)`; `AttributeEntry::GetHashCode` of the same file (ECode)
+  uses `Object::GetHashCode(mKey) ^ Object::GetHashCode(mValue)`, and both places swallow
+  a rejection of the key/value (the B199 family). `AttributeEntry` is a class inside the file, but the `IMapEntry` handed out through
+  `AttributedString::GetIterator` **is reachable**, and the next batch should
+  build a criterion with a key stub that refuses ToString/GetHashCode and then fix it.
+- `Object::ToString(n)` of `DecimalFormat.cpp:329` is on the numeric-formatting path
+  (n is a Number), and needs its own criterion; `CStringBuilder.cpp:81` is the fallback path B193 kept for
+  "a non-runtime object"; `StringUtils::Format` returns String (not ECode),
+  a design limit already identified by B195; `Thread.cpp`/`FieldPosition.cpp` are only log text.
+This batch has no production code and no change in the test count.
 
-**2026-11-06（B226：AttributeEntry 的 ToString/GetHashCode 吞拒答）**：
-承接 B225 盘点定位的可达缺陷。`AttributedString.cpp` 的文件内类
-`AttributeEntry`（IMapEntry）用静态 `Object::GetHashCode(mKey/mValue)` 与
-`Object::ToString(mKey/mValue)`，把 key/value 的拒答吞成普通 hash/文本；
-java 的 `Map.Entry` 会向外抛。**判据路径**（6 步公开链路）：
+**2026-11-06 (B226: ToString/GetHashCode of AttributeEntry swallow a rejection)**:
+carrying on the reachable defect located by the B225 inventory. The in-file class
+`AttributeEntry` (IMapEntry) of `AttributedString.cpp` uses the static `Object::GetHashCode(mKey/mValue)` and
+`Object::ToString(mKey/mValue)`, swallowing a rejection of the key/value into an ordinary hash/text;
+Java's `Map.Entry` throws outward. **The criterion path** (a 6-step public chain):
 `CAttributedString::New(text)` → `AttributedCharacterIteratorAttributeFactory::
-GetLANGUAGE` 取 IAttribute → `AddAttribute(attr, 拒答 value 桩)` →
-`GetIterator` → `ICharacterIterator::First` 推进到有效 run →
-`GetAttributes` → `GetEntrySet` → entry 的 `ToString`/`GetHashCode`。
-`RefusingValue226`（AbstractList 子类、ToString/GetHashCode 恒拒答 CME）
-置于 value 侧，因为 key 必须是 IAttribute 不便注入。改前 rc=1 双断言红
-（NOERROR），改后绿，testAttributedString 15 -> **16 例全绿**，aubsan rc=0。
-**修**：`GetHashCode` 改 `FAIL_RETURN(como::util::ElementHashCode(...))`
-两项后异或；`ToString` 改 `IObject::Probe` 加 FAIL_RETURN 虚 ToString
-（null 字段写 "null"）。**本批未修（如实）**：`AttributeEntry::Equals`
-仍用静态 `Object::Equals` 双比较，需两个 entry 的比较判据，按「不修没有
-判据的代码」留后续；`DecimalFormat.cpp:329` 的 `Object::ToString(n)` 亦待判据。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3911 例零失败（实测，+1 即 B226 判据）。
+GetLANGUAGE` takes an IAttribute → `AddAttribute(attr, a refusing value stub)` →
+`GetIterator` → `ICharacterIterator::First` advances to a valid run →
+`GetAttributes` → `GetEntrySet` → the entry's `ToString`/`GetHashCode`.
+`RefusingValue226` (a subclass of AbstractList, ToString/GetHashCode always answer CME)
+is placed on the value side, because the key must be an IAttribute and is inconvenient to inject. Before the change rc=1, both assertions red
+(NOERROR), after the change green, testAttributedString 15 -> **16 cases, all green**, aubsan rc=0.
+**The fix**: `GetHashCode` changed to `FAIL_RETURN(como::util::ElementHashCode(...))`
+and the two items are then xored; `ToString` changed to `IObject::Probe` plus FAIL_RETURN virtual ToString
+(a null field writes "null"). **Not fixed this batch (as it is)**: `AttributeEntry::Equals`
+still uses the static `Object::Equals` double comparison, which needs a comparison criterion of two entries, and following "do not fix code that has no
+criterion" it is left for later; `Object::ToString(n)` of `DecimalFormat.cpp:329` also waits for a criterion.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3911 cases, zero failures (measured, +1 is the B226 criterion).
 
-**2026-11-06（B227：AttributeEntry::Equals 的传播与方向双修）**：
-B226 记档的同类第三处。`AttributeEntry::Equals` 用静态
-`Object::Equals(other->mKey, mKey) && Object::Equals(other->mValue, mValue)`，
-两层问题：静态 helper 无法携带 ECode（拒答被吞成普通布尔），且比较方向
-与 java 相反——`Map.Entry.equals`（AbstractMap.SimpleEntry 与 Android
-同款）问 `key.equals(e.getKey())`（this 在前），COMO 把 other 放在了前面。
-**修**：`ElementEquals(mKey, other->mKey)` 后按 java 短路，再
-`ElementEquals(mValue, other->mValue)`，传播与方向同时对齐。**判据**：
-`RefusingEquals227`（Equals 恒拒答 CME）+ 双桩（两个不同实例——同一实例
-会被静态 helper 的指针相等短路，equals 根本不被问）+ 两次 GetAttributes
-取两个 entry，改前 rc=1（NOERROR 吞码）、改后绿；**行为锁**：B226 判据
-仍绿，testAttributedString 16 -> **17 例全绿**，aubsan rc=0。
-**遗留**：`DecimalFormat.cpp:329` 的 Object::ToString(n) 待判据；
-`StringUtils::Format` 返回 String（非 ECode）设计限制；
-`Thread.cpp`/`FieldPosition.cpp` 日志文本低风险。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3912 例零失败（实测，+1 即 B227 判据）。
+**2026-11-06 (B227: the propagation and the direction of AttributeEntry::Equals, both fixed)**:
+the third place of the same kind recorded by B226. `AttributeEntry::Equals` uses the static
+`Object::Equals(other->mKey, mKey) && Object::Equals(other->mValue, mValue)`,
+two layers of problem: the static helper cannot carry an ECode (a rejection is swallowed into an ordinary boolean), and the comparison direction
+is the opposite of Java — `Map.Entry.equals` (AbstractMap.SimpleEntry, the same kind as Android)
+asks `key.equals(e.getKey())` (this in front), and COMO put other in front.
+**The fix**: `ElementEquals(mKey, other->mKey)` and then short-circuit by Java, then
+`ElementEquals(mValue, other->mValue)`, aligning propagation and direction at the same time. **The criterion**:
+`RefusingEquals227` (Equals always answers CME) + two stubs (two different instances — the same instance
+is short-circuited by the pointer equality of the static helper, and equals is not asked at all) + two GetAttributes
+taking two entries, before the change rc=1 (NOERROR swallowing the code), after the change green; **the behavior lock**: the B226 criterion
+is still green, testAttributedString 16 -> **17 cases, all green**, aubsan rc=0.
+**Leftover**: Object::ToString(n) of `DecimalFormat.cpp:329` waits for a criterion;
+`StringUtils::Format` returning String (not ECode) is a design limit;
+the log text of `Thread.cpp`/`FieldPosition.cpp` is low risk.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3912 cases, zero failures (measured, +1 is the B227 criterion).
 
-**2026-11-07（B228：Object::ToString 吞码族的遗留收口，无代码改动）**：
-对 B224/B225 记档的最后两项做可达性终判：
-- `DecimalFormat::Parse`（ECode）里的 `Object::ToString(n)`：`n` 由内部解析
-  产生（CLong/CDouble/CBigInteger），不是用户注入的对象，拒答桩无法注入，
-  按「不修没有判据的代码」不改（该处属防御性可留），结案。
-- `CString::ValueOf(IInterface*, String&)`：`StringClass.cdl` 的 6 个
-  ValueOf 重载无 IInterface* 版本，全库亦无调用点，属 CDL 未暴露的不可达
-  死方法，风险排除（B224 记档的待办至此结案）。
-**Object::ToString 静态 helper 吞码族至此全部收口**：可达缺陷四处已闭环
-（B222 CStringBuffer::Append、B223 Hashtable::ToString 整块、
-B224 AbstractStringBuilder::Insert、B226 AttributeEntry::ToString）；
-不可达项（CString::ValueOf、DecimalFormat 解析路径、Thread/FieldPosition
-日志文本）与设计限制（StringUtils::Format 返回 String）已全部判定并记档。
-同族的 GetHashCode/Equals 面：B226 修了 AttributeEntry::GetHashCode，
-B227 修了 AttributeEntry::Equals；其余 ElementEquals/ElementHashCode 的
-全库覆盖已由 B199-B207 各批完成。本批无生产代码、无测试数量变化。
+**2026-11-07 (B228: the leftover of the Object::ToString swallowed-code family closed, no code change)**:
+a final judgment of the reachability of the last two items recorded by B224/B225:
+- `Object::ToString(n)` inside `DecimalFormat::Parse` (ECode): `n` is produced by the internal parse
+  (CLong/CDouble/CBigInteger), not an object the user injected, and a refusing stub cannot be injected,
+  so following "do not fix code that has no criterion" it is not changed (that place may be kept defensively), closed.
+- `CString::ValueOf(IInterface*, String&)`: the 6
+  ValueOf overloads of `StringClass.cdl` have no IInterface* version, and there is no call site in the whole library either, an unreachable
+  dead method that CDL does not expose, the risk ruled out (the to-do recorded by B224 is closed with this).
+**The Object::ToString static-helper swallowed-code family is all closed with this**: the four reachable defects are already closed
+(B222 CStringBuffer::Append, B223 the whole block of Hashtable::ToString,
+B224 AbstractStringBuilder::Insert, B226 AttributeEntry::ToString);
+the unreachable items (CString::ValueOf, the DecimalFormat parse path, the log text of Thread/FieldPosition)
+and the design limit (StringUtils::Format returning String) have all been judged and recorded.
+The GetHashCode/Equals face of the same family: B226 fixed AttributeEntry::GetHashCode,
+B227 fixed AttributeEntry::Equals; the rest of the whole-library coverage of ElementEquals/ElementHashCode
+was already completed by the batches B199–B207. This batch has no production code and no change in the test count.
 
-**2026-11-07（B229：SimpleEntry/SimpleImmutableEntry 的 6 处吞码与方向）**：
-全库静态 helper 扫描（Object::GetHashCode 42 处、Object::Equals 77 处）落到
-AbstractMap 的两个 entry 类：SimpleEntry 与 SimpleImmutableEntry 各自的
-GetHashCode/ToString 用静态 helper 吞 key/value 拒答；SimpleImmutableEntry::
-Equals 除静态双比较外方向也与 java 相反（other 在前），且 e->GetKey/
-GetValue 是裸调用；SimpleEntry::Equals 虽在 B199 已用 ElementEquals，
-其 e->GetKey/GetValue 两处裸调用漏网。**修**（6 处）：GetHashCode 改
-ElementHashCode（null 计 0）、ToString 改虚传播（null 写 "null"）、
-两个 Equals 改 ElementEquals 加 java 短路、四处 GetKey/GetValue 改
-FAIL_RETURN。**判据**：`RefusingHashText229`（三方法恒拒答）+ 两例
-（SimpleEntry 的 hash/text；SimpleImmutableEntry 的 hash/text/Equals，
-拒答来自 this 自己的 key，即 java 先问的那个），改前 rc=1 多断言红
-（NOERROR）、改后绿，testCollections 93 -> **95 例全绿**，aubsan rc=0。
-**设计限制（如实）**：Objects::GetHashCode/Equals 返回 Integer/Boolean
-（java 对齐签名），ECode 体系下无法传播，不改契约；其余约 30 处
-Object::GetHashCode 调用点按「ECode 函数内」逐批筛。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3914 例零失败（实测，+2 即 B229 两判据）。
+**2026-11-07 (B229: 6 places of swallowed code and direction of SimpleEntry/SimpleImmutableEntry)**:
+a whole-library static-helper scan (42 places of Object::GetHashCode, 77 places of Object::Equals) landed on
+the two entry classes of AbstractMap: GetHashCode/ToString of SimpleEntry and of SimpleImmutableEntry
+use the static helper to swallow a key/value rejection; SimpleImmutableEntry::
+Equals, besides the static double comparison, also has a direction opposite to Java (other in front), and e->GetKey/
+GetValue are bare calls; although SimpleEntry::Equals already uses ElementEquals in B199,
+its two bare calls of e->GetKey/GetValue were missed. **The fix** (6 places): GetHashCode changed to
+ElementHashCode (null counts as 0), ToString changed to virtual propagation (null writes "null"),
+both Equals changed to ElementEquals plus the Java short-circuit, and the four GetKey/GetValue changed to
+FAIL_RETURN. **The criterion**: `RefusingHashText229` (the three methods always refuse) + two cases
+(the hash/text of SimpleEntry; the hash/text/Equals of SimpleImmutableEntry,
+the rejection coming from this's own key, that is, the one Java asks first), before the change rc=1 with several assertions red
+(NOERROR), after the change green, testCollections 93 -> **95 cases, all green**, aubsan rc=0.
+**A design limit (as it is)**: Objects::GetHashCode/Equals return Integer/Boolean
+(a Java-aligned signature), and under the ECode system they cannot propagate, and the contract is not changed; the other about 30
+Object::GetHashCode call sites are screened batch by batch by "inside an ECode function".
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3914 cases, zero failures (measured, +2 is the two criteria of B229).
 
-**2026-11-07（B230：HashMap::Node 的三处吞码与裸调用）**：
-沿 B229 的静态 helper 扫描落到 HashMap::Node：ToString/GetHashCode 用静态
-Object::ToString/Object::GetHashCode（java：key + "=" + value、
-key.hashCode() ^ value.hashCode()），key/value 的拒答全被吞；Node::Equals
-的 e->GetKey/e->GetValue 是裸调用（ElementEquals 已在 B199 传播，B229 的
-SimpleEntry 同款漏网）。**修**（3 处）：ToString 改虚传播（null 写 "null"）、
-GetHashCode 改 ElementHashCode（null 计 0）、Equals 的 GetKey/GetValue 改
-FAIL_RETURN。**判据**：`RefusingHashText230`（GetHashCode/ToString 恒拒答
-CME）置于 **value 侧**，经 CHashMap::Put → GetEntrySet → entry 直接问，
-改前 rc=1 双断言红（NOERROR）、改后绿，testCollections 95 -> **96 例全绿**，
-aubsan rc=0。**遗留（如实）**：HashMap::Hash(key) 是 static Integer
-（HashMap/CHM 全部 hash 计算的入口，9 处调用），key 的 GetHashCode 拒答
-在此被吞，改 ECode 需动 9 个调用点，另批做（判据同本批：拒答 hashCode 的
-key 经 Put 注入）；LinkedHashMap.cpp:239/446 的 Object::Equals 同族待判据。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3915 例零失败（实测，+1 即 B230 判据）。
+**2026-11-07 (B230: three places of swallowed code and bare calls of HashMap::Node)**:
+following the static-helper scan of B229, it landed on HashMap::Node: ToString/GetHashCode use the static
+Object::ToString/Object::GetHashCode (Java: key + "=" + value,
+key.hashCode() ^ value.hashCode()), and a rejection of the key/value is all swallowed; e->GetKey/e->GetValue of Node::Equals
+are bare calls (ElementEquals already propagates in B199, the same miss as B229's
+SimpleEntry). **The fix** (3 places): ToString changed to virtual propagation (null writes "null"),
+GetHashCode changed to ElementHashCode (null counts as 0), and GetKey/GetValue of Equals changed to
+FAIL_RETURN. **The criterion**: `RefusingHashText230` (GetHashCode/ToString always answer
+CME) placed on **the value side**, asked of the entry directly through CHashMap::Put → GetEntrySet,
+before the change rc=1 with both assertions red (NOERROR), after the change green, testCollections 95 -> **96 cases, all green**,
+aubsan rc=0. **Leftover (as it is)**: HashMap::Hash(key) is static Integer
+(the entry of every hash computation of HashMap/CHM, 9 call sites), and a rejection of the key's GetHashCode
+is swallowed here, and changing it to ECode needs touching 9 call sites, done in another batch (the criterion is the same as this batch: a key that refuses hashCode
+injected through Put); the Object::Equals of LinkedHashMap.cpp:239/446 of the same family waits for a criterion.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3915 cases, zero failures (measured, +1 is the B230 criterion).
 
-**2026-11-07（B231：HashMap::Hash 改 ECode，put/get/remove/containsKey 传播 key 的 hashCode 拒答）**：
-`HashMap::Hash(key)` 是 static Integer，经静态 Object::GetHashCode（调虚
-GetHashCode(Long&) 并丢弃 ECode）算 hash，java 的 hash(Object key) 拒答即
-从 put/get/remove/containsKey 向外抛。**修**：Hash 改
-`static ECode Hash(IInterface* key, Integer& hash)`（null 计 0 保留，其余
-ElementHashCode 传播后做 h ^ (h >>> 16)）；14 处调用点（HashMap 9 +
-LinkedHashMap 5）改三行式。**判据**：RefusingHashCode231（仅 GetHashCode
-恒拒答）经 CHashMap::Put 注入。**改前证据**（cp 备份 + git checkout 恢复法，
-不用 stash）：rc=1 且 size=1——拒答 key 被静默存入表。**连带修复**：AttributeMap::GetEntrySet 的set->Add(entry) 改 FAIL_RETURN（B226 让 AttributeEntry::GetHashCode 传播、本批让 Hash 传播后，复制 entry 的 Add 会收到拒答，java 的 HashSet.add 同样向外抛），B226 判据随之适配（拒答在 GetEntrySet 处透出）。**自纠（重要教训）**：
-14 处调用点用两轮 python 批量替换完成，第二轮的 replace(old, "", 1) 把
-第一轮未覆盖的 HashIterator::Remove 、LinkedHashIterator::Remove、EntrySet::Remove、LinkedKeySet::Remove、LinkedEntrySet::Remove 五处的
-RemoveNode(Hash(key), ...) 整行删掉，既有判据 WhatIsInTheMapIsInTheSet
-等三个抓住（it->Remove() 后 size 仍为 2 等），五处全部恢复。**教训：多点机械替换的
-每一轮之后，必须 grep 验证目标调用点的总数不减**；本轮靠既有判据兜底，
-若无判据此误删将静默通过。改后 testCollections 96 -> **97 例全绿**、testHashMap 68/68、testLinkedHashMap 26/26、
-testAttributedString 17/17，aubsan rc=0。**遗留（如实）**：Objects::GetHashCode/Equals 返回 Integer/
-Boolean（java 对齐签名）设计限制；LinkedHashMap.cpp:239/446 的
-Object::Equals 同族待判据；约 30 处 Object::GetHashCode 非 ECode 上下文
-待筛。回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3916 例零失败（第一轮 3906 例 20 失败、五处恢复后重跑达成；+1 即本批判据）。
+**2026-11-07 (B231: HashMap::Hash changed to ECode, and put/get/remove/containsKey propagate a rejection of the key's hashCode)**:
+`HashMap::Hash(key)` is static Integer, computing the hash through the static Object::GetHashCode (calling the virtual
+GetHashCode(Long&) and dropping the ECode), and Java's hash(Object key) refusing throws
+outward from put/get/remove/containsKey. **The fix**: Hash changed to
+`static ECode Hash(IInterface* key, Integer& hash)` (null counts as 0, kept, and the rest
+ElementHashCode propagates and then does h ^ (h >>> 16)); 14 call sites (HashMap 9 +
+LinkedHashMap 5) changed to the three-line form. **The criterion**: RefusingHashCode231 (only GetHashCode
+always refuses) injected through CHashMap::Put. **The evidence before the change** (the cp-backup + git checkout restore method,
+not stash): rc=1 and size=1 — the refusing key was silently stored in the table. **A fix that came along**: set->Add(entry) of AttributeMap::GetEntrySet changed to FAIL_RETURN (after B226 makes AttributeEntry::GetHashCode propagate, and this batch makes Hash propagate, the Add that copies the entry receives the rejection, and Java's HashSet.add likewise throws outward), and the B226 criterion was adapted along with it (the rejection comes out at GetEntrySet). **A self-correction (an important lesson)**:
+the 14 call sites were done with two rounds of python bulk replacement, and the second round's replace(old, "", 1) deleted the whole line of
+RemoveNode(Hash(key), ...) at the five places the first round did not cover — HashIterator::Remove, LinkedHashIterator::Remove, EntrySet::Remove, LinkedKeySet::Remove, LinkedEntrySet::Remove — and the existing criteria WhatIsInTheMapIsInTheSet
+and two others caught it (after it->Remove() the size is still 2, and so on), and all five places were restored. **The lesson: after every round of a multi-point mechanical replacement,
+grep must verify that the total number of the target call sites does not decrease**; this round was caught by the existing criteria,
+and without a criterion this mistaken deletion would have passed silently. After the change, testCollections 96 -> **97 cases, all green**, testHashMap 68/68, testLinkedHashMap 26/26,
+testAttributedString 17/17, aubsan rc=0. **Leftover (as it is)**: Objects::GetHashCode/Equals returning Integer/
+Boolean (a Java-aligned signature) is a design limit; the Object::Equals of LinkedHashMap.cpp:239/446 of the
+same family waits for a criterion; about 30 places of Object::GetHashCode in a non-ECode context
+are still to be screened. Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3916 cases, zero failures (the first round was 3906 cases with 20 failures, and after the five places were restored the rerun reached it; +1 is this batch's criterion).
 
-**2026-11-07（B232：LinkedHashMap 的两处吞码，该族最后一个集合类）**：
-`LinkedHashMap::ContainsValue` 用 `IInterface::Equals(v, value) ||
-Object::Equals(v, value)` 双比较（身份短路之外走静态 helper 吞拒答，方向
-也与 android 的 value.equals(v) 相反）；`LinkedEntrySet::Contains` 用
-`Object::Equals((IMapEntry*)candiate, e)` 把 B230 已能传播的 Node::Equals
-拒答吞掉。**修**：两处改 `FAIL_RETURN(como::util::ElementEquals(...))`，
-ContainsValue 改 android 方向（ElementEquals 的指针短路使同对象身份判定
-等价，无需保留 IInterface::Equals 短路），LinkedEntrySet::Contains 保
-java 方向并加 null 判。**判据记档（B227 双桩教训的再现与推广）**：
-ElementEquals 对同一指针短路，拒答桩必须以另一个实例参与比较才触发——
-ContainsValue 用第二个桩作询问值，EntrySet::Contains 用第二个桩作 pair
-的 key。`RefusingEquals232`（Equals 恒拒答、GetHashCode/ToString 正常）
-+ 两例，改前 rc=1 双红（NOERROR 吞码）、改后绿，testCollections 97 ->
-**99 例全绿**，aubsan rc=0。**遗留（如实）**：不对称 equals 的方向实证
-（需双类桩）本批未做；Objects::GetHashCode/Equals 返回 Integer/Boolean
-的设计限制；约 30 处 Object::GetHashCode 非 ECode 上下文待筛。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3918 例零失败（实测，+2 即 B232 两判据）。
+**2026-11-07 (B232: two places of swallowed code of LinkedHashMap, the last collection class of this family)**:
+`LinkedHashMap::ContainsValue` uses the double comparison `IInterface::Equals(v, value) ||
+Object::Equals(v, value)` (outside the identity short-circuit it goes through the static helper and swallows a rejection, and the direction
+is also the opposite of Android's value.equals(v)); `LinkedEntrySet::Contains` uses
+`Object::Equals((IMapEntry*)candiate, e)` and swallows the rejection of Node::Equals, which B230 can already propagate.
+**The fix**: both places changed to `FAIL_RETURN(como::util::ElementEquals(...))`,
+ContainsValue changed to the Android direction (the pointer short-circuit of ElementEquals makes the same-object identity judgment
+equivalent, and there is no need to keep the IInterface::Equals short-circuit), and LinkedEntrySet::Contains keeps
+the Java direction and adds a null judgment. **The criterion recorded (the two-stub lesson of B227 recurring and generalized)**:
+ElementEquals short-circuits the same pointer, and a refusing stub has to take part in the comparison as another instance before it triggers —
+ContainsValue uses a second stub as the value being asked, and EntrySet::Contains uses a second stub as the key of the pair.
+`RefusingEquals232` (Equals always refuses, GetHashCode/ToString are normal)
++ two cases, before the change rc=1 both red (NOERROR swallowing the code), after the change green, testCollections 97 ->
+**99 cases, all green**, aubsan rc=0. **Leftover (as it is)**: the directional evidence of an asymmetric equals
+(which needs a two-class stub) was not done this batch; the design limit of Objects::GetHashCode/Equals returning Integer/Boolean;
+about 30 places of Object::GetHashCode in a non-ECode context are still to be screened.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3918 cases, zero failures (measured, +2 is the two criteria of B232).
 
-**2026-11-07（B233：Hashtable 的 9 处 hash 吞码，全库静态 helper 扫描收尾）**：
-全库 `Object::GetHashCode` 的 36 处调用点里，Hashtable 占 9 处且全部在 ECode
-函数内：ContainsKey/Get/AddEntry 内 Rehash 重算/Put/Remove/PutIfAbsent/
-EntrySet::Contains/EntrySet::Remove 用 `Integer hash = Object::GetHashCode(key)`
-（java 的 Hashtable.hash(key) 拒答即向外抛），HashtableEntry::GetHashCode 用
-`Object::GetHashCode(mValue)`（B226/B230 同形）。**修**：新增文件级
-`static ECode HashtableHash(key, hash)`（ElementHashCode 传播），8 处改
-两行式（AddEntry 内 Rehash 重算同款），HashtableEntry::GetHashCode 改
-ElementHashCode 传播。**判据**：复用 B231 的 RefusingHashCode231，
-`WhatAKeyRefusesToBeHashedComesOutOfHashtablePut` 改前 rc=1（NOERROR 且
-size=1，拒答 key 被静默存入表）、改后绿；testCollections 99 -> **100 例
-全绿**、testHashtable 38/38。**遗留（如实）**：CHM 的 9 处同族（Get/
+**2026-11-07 (B233: 9 places of hash swallowing of Hashtable, the close of the whole-library static-helper scan)**:
+of the 36 call sites of `Object::GetHashCode` in the whole library, Hashtable takes 9 and all of them are inside ECode
+functions: ContainsKey/Get/the recompute of Rehash inside AddEntry/Put/Remove/PutIfAbsent/
+EntrySet::Contains/EntrySet::Remove use `Integer hash = Object::GetHashCode(key)`
+(Java's Hashtable.hash(key) refusing throws outward), and HashtableEntry::GetHashCode uses
+`Object::GetHashCode(mValue)` (the same shape as B226/B230). **The fix**: a new file-level
+`static ECode HashtableHash(key, hash)` (ElementHashCode propagating), 8 places changed to
+the two-line form (the recompute of Rehash inside AddEntry the same), and HashtableEntry::GetHashCode changed to
+ElementHashCode propagation. **The criterion**: reusing B231's RefusingHashCode231,
+`WhatAKeyRefusesToBeHashedComesOutOfHashtablePut` before the change rc=1 (NOERROR and
+size=1, the refusing key silently stored in the table), after the change green; testCollections 99 -> **100 cases,
+all green**, testHashtable 38/38. **Leftover (as it is)**: the 9 places of the same family of CHM (Get/
 PutVal/ReplaceNode/GetHashCode/Node/MapEntry/KeySetView/EntrySetView +
-TreeBin::TieBreakOrder 的 static Integer）是最大面，另批做；
-DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
-AttributedCharacterIteratorAttribute/Formatter 的各自 GetHashCode 待判据；
-Objects 与 Arrays::GetHashCode/TreeBin::TieBreakOrder 返回 Integer 非 ECode
-属设计限制。回归：release 全套 244 二进制 / 243 passed / 0 failed /
-8 skipped / 3919 例零失败（实测，+1 即 B233 判据）。
+the static Integer of TreeBin::TieBreakOrder) are the largest face, done in another batch;
+the GetHashCode of each of DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
+AttributedCharacterIteratorAttribute/Formatter waits for a criterion;
+Objects and Arrays::GetHashCode/TreeBin::TieBreakOrder returning Integer and not ECode
+is a design limit. Regression: the release full suite is 244 binaries / 243 passed / 0 failed /
+8 skipped / 3919 cases, zero failures (measured, +1 is the B233 criterion).
 
-**2026-11-07（B234：CHM 的 8 处 hash 吞码，B233 记档的最大面）**：
-全库静态 helper 扫描的最大面：ConcurrentHashMap 的 Get/PutVal/ReplaceNode
-三处定位（Spread(Object::GetHashCode(key))）、CHM::GetHashCode（遍历）、
-Node::GetHashCode、MapEntry::GetHashCode、KeySetView::GetHashCode、
-EntrySetView::GetHashCode 全走静态 Object::GetHashCode 吞 key/value 的
-hashCode 拒答；java 的 hash(Object key) 与 Map.Entry.hashCode() 拒答即向
-外抛。**修**：三处定位改三行式（ElementHashCode(key, rawHash) 后
-Spread(static_cast<Integer>(rawHash))），entry 五处改 ElementHashCode 传播
-（EntrySetView 处按原代码转 (IObject*)p，Node 多继承的 IInterface 歧义）。
-**TreeBin::TieBreakOrder 记语义差异**：java 用 System.identityHashCode
-（非用户 hashCode），COMO 用虚 hashCode，另批处理。**判据**：复用
-RefusingHashCode231/RefusingHashText230 与两例（Put 与 entry 的
-GetHashCode），改前 rc=1 双红（Put 吞码且 size 非 0，拒答 key 被静默
-存入；entry 的 GetHashCode 吞成 NOERROR）、改后绿；testCollections 100 ->
-**102 例全绿**、testConcurrentHashMap **50/50**，aubsan rc=0。
-**判据工程记档**：CHM 的 coclass 工厂头是
-como.util.concurrent.CConcurrentHashMap.h（concurrent 子目录），
-CConcurrentHashMap 在 como::util::concurrent 命名空间。
-**遗留（如实）**：TreeBin::TieBreakOrder 的 identityHashCode 语义差异；
-Objects/Arrays::GetHashCode 返回 Integer 非 ECode 的设计限制；text/
-calendar 六类的各自 GetHashCode 待判据。回归：release 全套 244 二进制 /
-243 passed / 0 failed / 8 skipped / 3921 例零失败（实测，+2 即 B234 两判据）。
+**2026-11-07 (B234: 8 places of hash swallowing of CHM, the largest face recorded by B233)**:
+the largest face of the whole-library static-helper scan: the three lookups of ConcurrentHashMap's Get/PutVal/ReplaceNode
+(Spread(Object::GetHashCode(key))), CHM::GetHashCode (the walk),
+Node::GetHashCode, MapEntry::GetHashCode, KeySetView::GetHashCode,
+and EntrySetView::GetHashCode all go through the static Object::GetHashCode and swallow a hashCode rejection of the key/value;
+Java's hash(Object key) and Map.Entry.hashCode() refusing throw
+outward. **The fix**: the three lookups changed to the three-line form (ElementHashCode(key, rawHash) and then
+Spread(static_cast<Integer>(rawHash))), and the five entry places changed to ElementHashCode propagation
+(EntrySetView casts to (IObject*)p as the original code does, the IInterface ambiguity of Node's multiple inheritance).
+**TreeBin::TieBreakOrder recorded as a semantic difference**: Java uses System.identityHashCode
+(not the user's hashCode), and COMO uses the virtual hashCode, handled in another batch. **The criterion**: reusing
+RefusingHashCode231/RefusingHashText230 and two cases (Put and the entry's
+GetHashCode), before the change rc=1 both red (Put swallows the code and the size is not 0, the refusing key silently
+stored; the entry's GetHashCode is swallowed into NOERROR), after the change green; testCollections 100 ->
+**102 cases, all green**, testConcurrentHashMap **50/50**, aubsan rc=0.
+**The criterion project recorded**: the coclass factory header of CHM is
+como.util.concurrent.CConcurrentHashMap.h (the concurrent subdirectory),
+and CConcurrentHashMap is in the como::util::concurrent namespace.
+**Leftover (as it is)**: the identityHashCode semantic difference of TreeBin::TieBreakOrder;
+the design limit of Objects/Arrays::GetHashCode returning Integer and not ECode; the GetHashCode of each of the six text/
+calendar classes waits for a criterion. Regression: the release full suite is 244 binaries /
+243 passed / 0 failed / 8 skipped / 3921 cases, zero failures (measured, +2 is the two criteria of B234).
 
-**2026-11-07（B235：Formatter 的 %h 吞拒答，text 类唯一可注入判据项）**：
-B234 记档的 text 类里，`Formatter::FormatSpecifier::PrintHashCode`（java 的
-`%h`）是唯一判据可达的：arg 是 format 参数（用户对象，拒答桩直接注入），
-经 `CFormatter::New` + `IFormatter::Format("%h", args)` 直调（ECode）。
-改前 rc=1（`Which is: 0`，静态 Object::GetHashCode 吞码），改后绿，
-testFormatter 19 -> **20 例全绿**，aubsan rc=0。修：ElementHashCode 传播
-后 ToString(static_cast<Integer>(raw), 16)（java 32 位 hex 口径）。
-**设计限制（如实）**：StringUtils::Format 返回 String 非 ECode，内部
-formatter->Format 的拒答被吞——java 的 String.format 同签名但抛异常，
-ECode 体系下无法从 String 返回传播，判据因此改走 IFormatter 直调。
-**其余五类（DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
-AttributedCharacterIteratorAttribute）**：各自 GetHashCode 均为 ECode 函数、
-模式同 B226/B230/B233，但成员是私有接口对象、公开链路不可注入判据，按
-「不修没有判据的代码」暂不修，待找到注入路径后逐类做。
-回归：release 全套 244 二进制 / 243 passed / 0 failed / 8 skipped /
-3922 例零失败（实测，+1 即 B235 判据）。
+**2026-11-07 (B235: %h of Formatter swallows a rejection, the only injectable criterion item of the text classes)**:
+of the text classes recorded by B234, `Formatter::FormatSpecifier::PrintHashCode` (Java's
+`%h`) is the only one a criterion can reach: arg is a format parameter (a user object, and a refusing stub is injected directly),
+called straight through `CFormatter::New` + `IFormatter::Format("%h", args)` (ECode).
+Before the change rc=1 (`Which is: 0`, the static Object::GetHashCode swallowing the code), after the change green,
+testFormatter 19 -> **20 cases, all green**, aubsan rc=0. The fix: ElementHashCode propagates
+and then ToString(static_cast<Integer>(raw), 16) (Java's 32-bit hex caliber).
+**A design limit (as it is)**: StringUtils::Format returns String and not ECode, and a rejection of the internal
+formatter->Format is swallowed — Java's String.format has the same signature but throws,
+and under the ECode system it cannot be propagated from a String return, so the criterion was changed to call IFormatter directly.
+**The other five classes (DateFormat/DecimalFormatSymbols/Calendar/CalendarDate/
+AttributedCharacterIteratorAttribute)**: each GetHashCode is an ECode function,
+the pattern the same as B226/B230/B233, but the members are private interface objects, and a criterion cannot be injected on the public chain, so following
+"do not fix code that has no criterion" they are not fixed for now, and they will be done class by class after an injection path is found.
+Regression: the release full suite is 244 binaries / 243 passed / 0 failed / 8 skipped /
+3922 cases, zero failures (measured, +1 is the B235 criterion).
 
-**2026-11-07（B236：专项二首批判据，引用计数与并发交叉）**：任务书专项二的
-地基走查与首批判据。静态走查 `como/tools/cdlc/util/LightRefBase.h`：
-`std::atomic<int>` 的 `fetch_add/fetch_sub(relaxed)` 加删除前的
-`atomic_thread_fence(acquire)`，标准 aiken 模式，实现正确（曾怀疑 relaxed
-缺 release 语义，fence 在案排除）。**判据**：`test/libcore/como/core/
-constructor/main.cpp` 新增两例并发判据（8 线程 AutoPtr 拷贝/释放各 2 万次
-+ 只读 GetSize；4+4 线程 REFCOUNT_ADD/RELEASE 各 2 万次），release 与
-tsan 双树绿，TSan rc=0、0 处 ThreadSanitizer 警告，testConstructor 6 ->
-**8 例全绿**。**量具记档**：TSAN 树是 como.linux.x64.dbg.thread
-（como_linux_x64_tsan）；本机内核 ASLR 与 TSan 不兼容（FATAL: unexpected
-memory mapping），须 setarch $(uname -m) -R 关地址随机化运行。
-**遗留（如实）**：TreeBin::TieBreakOrder 的 identityHashCode 语义差异；
-五类私有成员 GetHashCode 待注入路径；RPC/反射与对象生命周期的交叉
-（CProxy/CStub 的 AddRef）未覆盖；B59 UAF 未闭环。回归：release 全套
-244 二进制 / 243 passed / 0 failed / 8 skipped / 3924 例零失败（实测，+2 即 B236 两判据）。
+**2026-11-07 (B236: the first batch of criteria of task item two, the crossing of reference counting and concurrency)**: the foundation walk-through and the first batch of criteria of task item two. A static walk-through of `como/tools/cdlc/util/LightRefBase.h`:
+`fetch_add/fetch_sub(relaxed)` of `std::atomic<int>` plus, before the deletion,
+`atomic_thread_fence(acquire)`, the standard Aiken pattern, and the implementation is correct (it was once suspected that relaxed
+lacks the release semantic, and the fence on record rules that out). **The criterion**: `test/libcore/como/core/
+constructor/main.cpp` added two concurrency criteria (8 threads copying/releasing an AutoPtr 20,000 times each
++ a read-only GetSize; 4+4 threads of REFCOUNT_ADD/RELEASE 20,000 times each), green on both the release and
+the tsan trees, TSan rc=0, 0 ThreadSanitizer warnings, testConstructor 6 ->
+**8 cases, all green**. **The gauge recorded**: the TSAN tree is como.linux.x64.dbg.thread
+(como_linux_x64_tsan); this machine's kernel ASLR is incompatible with TSan (FATAL: unexpected
+memory mapping), and it must be run with setarch $(uname -m) -R to turn off address randomization.
+**Leftover (as it is)**: the identityHashCode semantic difference of TreeBin::TieBreakOrder;
+the GetHashCode of the five classes' private members waits for an injection path; the crossing of RPC/reflection and object lifetime
+(AddRef of CProxy/CStub) is not covered; the B59 UAF is not closed. Regression: the release full suite is
+244 binaries / 243 passed / 0 failed / 8 skipped / 3924 cases, zero failures (measured, +2 is the two criteria of B236).
 
-**2026-11-07（B237：专项二第二批，CProxy/CStub 引用计数走查，无代码改动）**：
-任务书专项二/三点名的 RPC 交叉。静态走查 como/runtime/rpc 的引用计数链：
-`InterfaceProxy::AddRef/Release(id)` 与 `InterfaceStub::AddRef/Release(id)`
-恒返回 1，与其源码注释「An InterfaceStub is not reference counted ... so
-delete is what gives it back」一致（拥有者 CStub::~CStub 对 mInterfaces
-数组逐个 delete，数组起始清零故 CreateObject 失败安全）——有意设计；
-真正的远端引用计数走虚表 `sProxyVtable[0]/[1]` 的
-`S_AddRef/S_Release -> mOwner->AddRef/Release(id)`（Object 体系）正确。
-**既有量具在案**：test/runtime/rpc 的 clientZMQObjectLeak（target
-testRPCZmqCliObjectLeak/testRPCZmqSrv，ZMQ 本地会话），覆盖对象泄漏；
-但其构建链独立于 libcore 的 make（testRPCZmq 二进制不在 libcore 树产物
-中），量具运行的构建入口待查，本批未跑。无生产代码、无测试数量变化。
+**2026-11-07 (B237: the second batch of task item two, a walk-through of the reference counting of CProxy/CStub, no code change)**:
+the RPC crossing named by task items two/three. A static walk-through of the reference-counting chain of como/runtime/rpc:
+`InterfaceProxy::AddRef/Release(id)` and `InterfaceStub::AddRef/Release(id)`
+always return 1, agreeing with their source comment "An InterfaceStub is not reference counted ... so
+delete is what gives it back" (the owner CStub::~CStub deletes the mInterfaces
+array one by one, and the start of the array is cleared, so a failed CreateObject is safe) — a deliberate design;
+the real remote reference counting goes through `S_AddRef/S_Release -> mOwner->AddRef/Release(id)` of the vtable
+`sProxyVtable[0]/[1]` (the Object system) and is correct.
+**An existing gauge is on record**: clientZMQObjectLeak of test/runtime/rpc (targets
+testRPCZmqCliObjectLeak/testRPCZmqSrv, a ZMQ local session), covering object leaks;
+but its build chain is independent of libcore's make (the testRPCZmq binary is not in the libcore tree's products),
+and the build entry for running the gauge is still to be looked up, and this batch did not run it. No production code, and no change in the test count.
 
-**2026-11-07（B238：RPC 泄漏量具的构建与运行尝试，构建入口已解决、运行留待）**：
-B237 记档的量具运行：`test/runtime` 的构建入口已解决，rpc 目录的 ZMQ 子目录
-挂在 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` 环境开关下，带开关 cmake 后
-`make rpc` 产出 testRPCZmqSrv 与 testRPCZmqCliObjectLeak（test/runtime/rpc/
-{serviceZMQ,clientZMQObjectLeak}/）。**运行未成（如实）**：service 活着但
-消息线程持续 recv 超时，client 的 ServiceManager 请求报 REQ 状态机错
-（Operation cannot be accomplished in current state）后超时，无运行文档/
-脚本（目录无 README），会话调试（端口 8082/8085/8088 的时序与首用例）
-待 README 或先例，本批未跑、不虚构结果。无生产代码、无测试数量变化。
+**2026-11-07 (B238: an attempt to build and run the RPC leak gauge; the build entry is solved, and the run is left for later)**:
+running the gauge recorded by B237: the build entry of `test/runtime` is solved, and the ZMQ subdirectory of the rpc directory
+hangs under the environment switch `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable`, and after cmake with the switch
+`make rpc` produces testRPCZmqSrv and testRPCZmqCliObjectLeak (test/runtime/rpc/
+{serviceZMQ,clientZMQObjectLeak}/). **The run did not succeed (as it is)**: the service is alive but
+the message thread keeps timing out on recv, and the client's ServiceManager request reports a REQ state-machine error
+(Operation cannot be accomplished in current state) and then times out, with no running document/
+script (the directory has no README), and the session debugging (the timing of ports 8082/8085/8088 and the first case)
+waits for a README or a precedent, this batch did not run it, and a result is not invented. No production code, and no change in the test count.
 
-**2026-11-07（B238 运行闭环：量具 5/5 全绿，服务端堆零增长；REQ 错的根因是残留进程）**：
-按套件 rpc 段的同一会话形状手工复刻（runAllTests.sh 的 RPC_PAIRS：servicemanager
-等 8088 就绪 → testRPCZmqSrv 等 "waiting" → 跑客户端）。**先清掉一个残留的
-testRPCZmqSrv（占着 8083/8082 一带的端点）之后，B238 的 REQ 状态机错不再
-出现**——上一轮「service 活着但 recv 超时」最可能就是残留服务进程占着端点
-（与记忆里「跑前先 pkill 残留 testRPCZmqSrv，端口被占会让 rpc 段全红并伪装
-成服务解析失败」同一条环境事实）。实测两轮：普通调用/parcelable/远端对象/
-服务代理各 2 万次（代理 2 千），服务端 mallinfo 增长**全为 0 字节**，5/5
-PASSED、rc=0；第二轮流具首轮多出的 416 字节是末个未放远的对象，第二轮归零。
-量具按基线流程用完即删（ZMQ 二进制不留在 245 基线树里，要跑时带开关
-`make rpc` 重建），`-s` 套件复核 245 二进制 / 244 passed / 0 failed /
-8 skipped / 3932 例零失败。B238 关闭。
+**2026-11-07 (B238 run closed: the gauge is 5/5 all green, and the server heap grows by zero; the root cause of the REQ error is a leftover process)**:
+reproduced by hand in the same session shape as the rpc section of the suite (the RPC_PAIRS of runAllTests.sh: servicemanager
+waits until 8088 is ready → testRPCZmqSrv waits for "waiting" → the client is run). **After first clearing one leftover
+testRPCZmqSrv (occupying the endpoints around 8083/8082), the REQ state-machine error of B238 no longer
+appears** — the previous round's "the service is alive but recv times out" was most likely a leftover service process occupying the endpoint
+(the same environmental fact as the memory "pkill the leftover testRPCZmqSrv before running, and an occupied port makes the whole rpc section red and disguises
+itself as a service-resolution failure"). Two rounds measured: ordinary calls / parcelable / remote objects /
+service proxies 20,000 times each (proxies 2,000), the server mallinfo growth **all 0 bytes**, 5/5
+PASSED, rc=0; the 416 bytes the first round of the second-round flow had extra are the last object that was not put far away, and the second round goes back to zero.
+The gauge is deleted as soon as it is used up, by the baseline process (the ZMQ binary is not left in the 245 baseline tree, and when it is to be run it is rebuilt with the switch
+`make rpc`), and the `-s` suite recheck is 245 binaries / 244 passed / 0 failed /
+8 skipped / 3932 cases, zero failures. B238 is closed.
 
-**2026-11-07（B239：反射创建一致性判据绿；B240 新发现，Invoke 的静态方法缺陷未修）**：
-任务书专项三「通过反射创建对象与直接创建对象的行为是否一致」。**判据**：
-cmath 工程 `WhatNewInstanceBuildsAgreesWithTheDirectCreation`，经
+**2026-11-07 (B239: the reflection-creation consistency criterion is green; B240 newly found, the static-method defect of Invoke not fixed)**:
+task item three, "whether an object created through reflection behaves the same as an object created directly". **The criterion**:
+the cmath project's `WhatNewInstanceBuildsAgreesWithTheDirectCreation`, creating CMath by reflection through
 CoGetCoclassMetadata + CClass::New(metaCoclass, IID_IClass) + GetConstructors +
-IConstructor::NewInstance 反射创建 CMath，Probe(IID_IMath) 非空、对象存活、
-静态方法直调同商。**判据工程记档**：CClass::New 第一参是 IMetaCoclass*；
-静态方法在 MathStatic::Class（como::core::MathStatic::IID_Class），实例接口
-IMath 无 FloorDiv；AutoPtr<IMath> = IMath::Probe(...) 的拷贝构造要求不存在
-的 IMath::Probe(IMath*)，类型断言改 object->Probe(IID_IMath)；NewInstance
-出参是 AutoPtr<IInterface>&。**B240 新发现（未修）**：Invoke 判据（FloorDiv
-经 CreateArgumentList + Invoke）段错误——InvokeImpl 无条件把 thisObject 塞
-进参数槽首位，静态方法被按成员方法约定调用、参数错位；且 Invoke 拒绝
-thisObject=nullptr（java 反射对静态方法传 null 合法）；根因是元数据缺
-IsStatic 标记。判据随之移除并转 known-issues B240 记档，修复另批（CDL/
-元数据扩展 + InvokeImpl 的 static 分流）。回归：release 全套 245 二进制 /
-244 passed / 0 failed / 8 skipped / 3930 例零失败（实测；+1 即本批判据，
-245 含 make rpc 产出的 localObject 等新通过测试，套件曾因 11 个 ZMQ 残留
-二进制短暂 75 例失败，删净后恢复）。
-
-**2026-11-07（B240 复核：崩溃不可复现、降级为模型差异判不修；B236 第二例判据更正）**：
-
-- **B240 复核（重要更正）**：重写静态方法 Invoke 判据并实测——`MathStatic::Class`
-  上的 FloorDiv 在 C++ 侧是 `override` 虚函数（有 this、在 vtable 里），
-  `InvokeImpl` 的 `params[0] = vobjHandle` 正是成员调用约定，**原记档的
-  「参数整体错位 → 段错误」机制不成立**。两道门全绿：`IMetaInterface::
-  GetMethod("FloorDiv","(III&)E")` 元数据门与 `IClass::GetMethod` →
-  `IMethod::Invoke` 类门，商 -3 经 `SetOutputArgumentOfInteger(2,&result)`
-  绑定的出参正确带回；`Invoke(nullptr)` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION`
-  并写入一个字节不动。判据落 permanent：testCMath 13 → **15** 例
-  （`WhatInvokeAnswersIsWhatTheDirectCallAnswers` 含 null 拒收检查、
-  `WhatInvokeThroughTheClassDoorAnswers` 类门同答）。真实剩余一处与 java
-  的分歧（静态方法可传 null）在 CDL 模型下是模型差异不是缺陷——静态成员
-  就是 coclass 所服务 Class 接口的实例方法，接收者是分发必经之路；
-  `IsStatic` 元数据扩展（CDL + cdlc + 元数据格式 + 无 this 的 invoke 汇编
-  约定）成本远大于收益，**判不修**，known-issues B240 已按证据更正。
-- **B236 第二例判据更正（本轮意外收获）**：全套回归中 `testConstructor`
-  以 0 例失败（崩溃）出现，单跑复现 **5/10 崩**（Aborted/SIGSEGV）——
-  `ConcurrentHoldersOnTheSameObjectAgree` 初版让 4 条线程各 Release 2 万次
-  **从未持有**的引用、与 4 条加引用线程并发，计数是起点为 1 的随机游走、
-  以高概率瞬时踩到 0，对象按契约被正确删除、后续操作成 UAF；套件负载下
-  时序不同而侥幸绿（aubsan 12/12 绿，release 单跑 5/10 崩）。注释里
-  「owner 持着所以不可能提前死」的推理不成立。改为两段式（先并发加满
-  join、再并发放光），每次 Release 都是本线程先前 Add 的那份，同字并发
-  RMW 仍在；改后 release **20/20**、aubsan **8/8** 全绿。教训：**并发判据
-  也要先过一遍「这操作契约上允许吗」——释放别人的引用不是量具，是把
-  正确的实现拽进未定义行为**。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3932 例零失败**（实测；+2 即 B240 复核的两例判据；testConstructor 的
-  8 例重新计入）。
-
-**2026-11-07（B241：cdlc 对 `Constructor() = delete` 生成的类对象 CreateObject 答成功却不造物，已修）**：
-
-- **判据先行且当场抓到**：专项三把 B239 的「反射创建与直接创建一致」铺到
-  全构件（testClass 新增 `TestEveryCoclassIsBuiltByItsReflectedDefaultConstructor`：
-  逐 coclass 经 `CClass::New` + `NewInstance` 造，建成的必须存活且
-  `IObject::GetCoclass` 自报名号一致；构造器全带参的答 UOE 且不交物）。
-  首跑即红：`CAttributedCharacterIteratorAttribute` 答 NOERROR、对象为
-  null——「答成功即有物」的契约被生成代码打破。
-- **根因**：CDL `Constructor() = delete;`（libcore 全仓两处，text.cdl 的
-  CAttributedCharacterIteratorAttribute 与 CDateFormatField，都是有意不许
-  外部构造的标记类）经 cdlc 生成的类对象 `CreateObject` 只写
-  `*object = nullptr;` 就掉进公共尾部 `return NOERROR;`。元数据本身已记录
-  `COCLASS_CONSTRUCTOR_DELETED`，错只在发射分支；且不止反射门——任何
-  `CoCreateInstance` 直呼同样拿到 NOERROR + null。
-- **修法**：deleted 分支改答 `E_UNSUPPORTED_OPERATION_EXCEPTION`（与同族
-  两个既有先例同码：「没声明构造器」的生成默认体、「全是带参构造器」的
-  `Class::NewInstance` 循环穷尽）；`return NOERROR` 挪进 else 分支，生成物
-  不再带不可达的第二个 return。host cdlc 重建后覆盖 prebuilt
-  （tools/x64/cdlc，入库）。
-- **A/B 干净**：新旧 host cdlc 各生成一份、逐文件 diff，归一化嵌入路径后
-  `_cdlc_generated_all.{h,cpp}` 逐字相同——**元数据字节未动**（固定种子
-  元数据模糊测试判据不受扰），实质差异恰为两个 coclass 文件的
-  `return NOERROR → return E_UOE` 各一处。三棵树（rls/aubsan/tsan）
-  touch text.cdl 重生成重编。
-- **第二个判据**：`TestTheMarkCoclassesThatRefuseToBeBuilt` 把两个标记类
-  逐个钉死（UOE + 不交物；java 对应物是 `Class.newInstance` 的
-  `InstantiationException`，归「不支持此构造」一族同码）。
-- 工程记档：cdlc 的 `-gen` 要从组件 src 目录用绝对 `-i/-c` 跑（相对路径
-  报 "Load metadata from comort failed"）；test 目录的聚合生成文件只嵌
-  头与元数据、不含类对象实现，本次生成物波及面仅 libcore/src 的两个
-  `_como_*.cpp`，test 目录无需重生成。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3934 例零失败**（实测；+2 即本批 testClass 的两例判据）；aubsan
-  testClass 45/45 零报告（ASAN_OPTIONS 带 detect_leaks=0，元数据常驻
-  泄漏既存）。
-
-**2026-11-07（B242：「照集合拷贝」的 ToArray 回答被丢，三处已修）**：
-
-- **「自己人不一致」的线索**：`LinkedList::AddAll` 是
-  `FAIL_RETURN(c->ToArray(&aHeld))`，`ArrayList::AddAll` 两处与
-  `Vector::Constructor(ICollection*)` 却把回答丢在地上。全库扫同形状
-  共 4 处，第 4 处（`ThreadPoolExecutor::TakeOutWhatWasStopped`）查后
-  不改：内部自持队列不可能拒答、私有函数没有 ECode 通道，如实记档。
-- **偏离**：一个 `ToArray` 恒拒 CME 的集合（`RefusingCopy242` 桩）
-  落进来，java 的 `addAll`/`Vector(Collection)` 把拒答向外抛；这边
-  `ArrayList::AddAll` 答成功什么都不加、`Vector(Collection)` 造出空
-  向量答成功。修法三处 `FAIL_RETURN`，构造器失败由生成的 `New` 包装
-  传播（`made` 为空）。
-- **判据**：testArrayList 34→36（两例 AddAll：ECode=CME 且表原样）、
-  testVector 28→29（构造判据：ec=CME 且 `made` 为空）。**改前对照**：
-  三处 `FAIL_RETURN` 撤掉重编——arraylist 两例红、vector 一例红且
-  临时打印钉死 `ec=0x0`（吞码）+ 交出向量；恢复后全绿。aubsan
-  两二进制全绿零报告。
-- **工程记档（两条都要紧）**：(1) vector 测试文件 LF 为主夹游离 CRLF，
-  追加必须按字节进行，整篇重写会全删全加；(2) **testVector 编不过时
-  make 的错误被 tail 吞掉、陈旧二进制让我误判「绿」过一轮**——判据
-  用的 filter 必须能匹配到新用例名才说明新桩真的编进去了；`SyncObject`
-  在 `como::core`（要 using + include）、`IID_ICollection` 在宏里是
-  不带限定展开（文件里得有 `using como::util::IID_ICollection;`）。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3937 例零失败**（实测；+3 即本批三例判据）；aubsan 两二进制全绿
-  零报告。
-
-**2026-11-07（B243：AbstractList 的窗口 lookup 丢回答 + LastIndexOf 方向错，已修）**：
-
-- **判据先行，先抓到的是方向错**：给 testArrayList 加健康窗口的
-  IndexOf/LastIndexOf 判据（含 null 元素各位置），当场红——
-  `subList(0,3).lastIndexOf(3)` 答 **-1** 应答 2。根因：
-  `AbstractList::LastIndexOf` 用**从头开始**的 listIterator 向后走
-  （`HasPrevious` 立刻假），java 是 `listIterator(size())` 从尾走；
-  ArrayList 自身有直接走数组的覆盖所以既有测试从没红过，受害者是
-  `ArrayList::Sublist` 这类继承者。
-- **同函数的两处丢回答一并修**：`HasPrevious`/`Previous`/`Next` 全是
-  逗号写法丢回答（`hasPrev` 未初始化直接进循环条件）；`GetSize` 的
-  回答也丢——失效窗口的 CME 被吞成垃圾 size，`GetListIterator(size)`
-  随之答 **IOOBE(0x80010105) 而不是 CME(0x80010901)**，实证链在改前
-  对照里钉死。修法：全部走查调用 `FAIL_RETURN`，walk 改
-  `GetListIterator(size, it)` 从尾走。
-- **判据**：testArrayList 36→39（健康表三处位置 + 失效窗口的两个
-  lookup 必须答 CME + 不交位置）。改前对照：方向错当场红（-1 vs 2），
-  IOOBE 链当场红（码不符）；修后全绿。aubsan testArrayList 39/39
-  零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3940 例零失败**（实测；+3 即本批三例判据）。
-
-**2026-11-08（B244：map 相等性把参数 map 的回答丢在地上，六处已修）**：
-
-- **全库逗号写法扫描**（`if (x->Foo(y), ...)` 家族）：libcore 剩余十余处，
-  只有 `AbstractMap::Equals` 与 `Hashtable::Equals` 的六处落在**调用方
-  传入的 map** 上——`GetSize` 的 `othSize` 是没人写过的栈值，拒答 map
-  落进来 equals 答「不同」而不是 CME；`Hashtable::Equals` 非空分支的
-  `t->Get(key, v1);` 也丢（同函数的另一分支早已 `FAIL_RETURN`，B229
-  收口时漏了它——「自己人只有一处没跟上」）。其余逗号点都在内部自持
-  结构上、无公开注入路径，查后不改，如实记档。
-- **判据**（`RefusingMap244` 桩，SyncObject+IMap）：testCollections
-  102→103（`GetSize` 恒拒 CME；改前 ec=0 实测红）、testHashtable
-  38→39（`GetSize` 答 1/NOERROR、`Get` 拒 CME，走非空分支钉死 619
-  行；改前 ec=0 实测红）。修后全绿，aubsan 两二进制零报告。
-- **工程记档**：collections 测试文件里已有多个同形 `size = 1;` 桩块，
-  python 整块替换撞 6 处——按行号改；AbstractMap.cpp 是 CRLF 混 LF，
-  整文件 replace_in_file 全删全加、要按字节改。判据桩的两难：同一份
-  桩既要钉 GetSize 又要钉 Get——两个文件各放一份、各按自己要走的
-  分支设计，collections 侧第一版桩 GetSize 答 1 让修复后合法地答了
-  「不同」、判据白红一轮，改成拒答才转绿。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3942 例零失败**（实测；+2 即本批两例判据）。
-
-**2026-11-08（B245：CHM 的 equals 也丢参数 map 的回答，两处已修）**：
-
-- B244 的同族第三处：`ConcurrentHashMap::Equals` 的
-  `m->Get(p->mKey, v);` 与 `m->GetEntrySet(entrySet);` 都不接回答。
-  参数 map 的 `Get` 恒拒 CME 落进来，`v` 是没人写过的值、比较后答
-  「不同」+NOERROR；java 的 `m.get(key)` 抛则抛。修法两行
-  `FAIL_RETURN`。
-- **判据**：testConcurrentHashMap 50→51（`RefusingGetMap245` 桩：
-  `GetSize` 答 1/NOERROR、`Get` 恒拒 CME；改前 ec=0 实测红、修后绿）。
-  `GetEntrySet` 那处无独立判据（改前行为落在 FOR_EACH(null) 上、形状
-  不可控，如实记档）。aubsan testConcurrentHashMap 51/51 零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3943 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-08（B246：String.valueOf(Object) 吞对象 ToString 的拒答，已修）**：
-
-- 吞码族静态 helper 剩余调用点逐一归类后的最后两处之一（另一处
-  `CStringBuilder::Append(IInterface*)` 查后确认 B193 已修——「自己人
-  已修、这处没跟上」不是缺陷）。`CString::ValueOf(IInterface*, String&)`
-  是 `StringStatic::Class::ValueOf(Object)` 的实现，`str =
-  Object::ToString(obj); return NOERROR;`——拒答对象落进来交出垃圾文本
-  答成功；java 的 `String.valueOf(obj)` 是 `obj.toString()` 抛则抛。
-  修法照 B193 形状：null 答 "null"、非运行时对象走旧路、
-  `IObject::Probe` 后 `FAIL_RETURN`。
-- **判据**：testCString 21→22（`RefusingText246` 桩：SyncObject 直接
-  覆盖 ToString——SyncObject 本身就是 IObject，桩再列 IObject 撞
-  「歧义基类」；桩指针经 `(IInterface*)(IObject*)` 双段转换）。改前
-  对照：回退重编 ec=0 实测红；修后全绿，aubsan testCString 22/22
-  零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3944 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-08（B247：FieldPosition 把 attribute 的拒答吞了，已修）**：
-
-- 静态 helper 剩余调用点归类的最后一处公开注入点：`FieldPosition::Equals`
-  的 `Object::Equals(mAttribute, ...)` 与 `ToString` 的
-  `Object::ToString(mAttribute)`——attribute 是公开构造参数，拒答
-  attribute 落进来 equals 答「不同」+NOERROR、toString 交垃圾文本答
-  成功；java 的 `attribute.equals/toString` 抛则抛。同文件 `MatchesField`
-  两处查后不改（Boolean 返回、内部 helper 无 ECode 通道，记档）。
-- 修法：`Equals` 改 `FAIL_RETURN(como::util::ElementEquals(...))`
-  （同指针短路语义与 java 一致）；`ToString` 照 B193/B246 形状。
-- **判据**：testFieldPosition 12→13（`RefusingAttribute247` 桩：
-  SyncObject+空标记接口 IFormatField，**双实例**过 B227 短路；改前
-  两处 ec=0 实测红、toString 交 `mAttribute=(null)` 垃圾文本）。修后
-  全绿，aubsan testFieldPosition 13/13 零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3945 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-08（B248：Formatter 的 %s 吞参数 ToString 的拒答，已修）**：
-
-- B235 的 `%h` 同族：`PrintString` 的 `Print(Object::ToString(arg))`
-  把拒答吞成垃圾文本继续打——java 的 `%s` 是 `String.valueOf(arg)`，
-  `arg.toString()` 抛则从 `format` 向外抛。修法照 B193/B246 形状。
-- 同函数 `PrintBoolean` 查后不改：java 的 `%b` 根本不调
-  `arg.toString()`（只取真值），不存在要传播的拒答；`Print(String)`
-  的组装按字节走、NUL 安全（B83 之后）。
-- **判据**：testFormatter 20→22（`RefusingText248` 桩——`%s` 传播 CME，
-  改前 ec=0 实测红；`%b` 钉「不问文本」契约：同一拒答参数答 "true"）。
-  修后全绿，aubsan testFormatter 22/22 零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3947 例零失败**（实测；+2 即本批两例判据）。
-
-**2026-11-08（B241 后续：重建 cdlc 的全仓崩溃扫描，零崩溃）**：用 B241
-重建的 cdlc（含 deleted 分支与 return 挪位的改动）重跑 38777791 那年的
-崩溃扫描——397 个 .cdl × component 模式（走 B241 改的 EmitCoclassCpp
-路径）+ libcore/Module 两个主构件 × service/client/draftcode 三模式，
-共 403 次调用，**零信号崩溃**（255 是解析失败的正常返回，按 38777791
-的过滤法 `rc>128 && rc!=255` 计）。
-
-**2026-11-08（全面质量审计：并发 soak 基线 + Observable/Timer/生成器走查记档）**：
-
-- **并发 soak 基线（审计第六/七节证据）**：当前 HEAD 的
-  comoConcurrentSoak 在 release 树跑 5 种子（20261099/20261018/424242/
-  555001/90210）×300s——**全部 rc=0、`lost from maps 0`**、零崩溃。
-- **Observable**：与 java 逐条对上（逆序通知、快照、clearChanged 时点、
-  Update 异常传播、AddObserver(null) NPE），未改。
-- **Timer**：整体无测试目录（覆盖缺口记档）；与 java 的一处语义分歧
-  判不修——`TimerTask::Run()` 是 void，java 的「任务异常杀死
-  TimerThread、后续 schedule 抛 ISE」在 C++ 模型里无通道可表达；
-  其余（delay/period 边界、fixed-rate 与 fixed-delay 的下次时刻、
-  Cancel 后不跑、Purge）与 java 对齐。
-- **Arrays::GetHashCode(Object[])** 的 `Object::GetHashCode` 吞码——
-  Integer 返回无通道，归并进 B234 已记的模型限制清单。
-
-**2026-11-09（B256：已关闭的 Scanner 不拒——五问补 ISE，HasNext 族无通道记档）**：
-
-- Scanner（285 行、无任何测试）走查：java 的 `ensureOpen()` 对每一问
-  在关闭后抛 IllegalStateException；COMO 的 Next 族五问照常走读、答
-  NoSuchElement/静默。修法：五问（有 ECode 通道）补
-  `mClosed → como::core::E_ILLEGAL_STATE_EXCEPTION`；`HasNext*` 族答
-  Boolean 无通道、java 的 ISE 无法表达——偏离如实记档（HasNext 答
-  false），不藏。
-- **testScanner（新目录，5 例全绿）**：token 往返、数字问取数字留错
-  牌、nextLine 含走法挽留的 token 与前导空格（**JDK 探针 nextLine=
-  [ bb]**——著名坑，第一版期望 "bb" 是期望错非实现错）、\r\n 行尾、
-  closed 五问 ISE + HasNext false。测试源用本地 IReader 桩（纯 ASCII
-  逐字节），避开 client 模式的 cdlc 生成物依赖。
-- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
-  3970 例零失败**（实测；+5 即 testScanner）；aubsan testScanner 5/5
-  零报告。
-
-**2026-11-09（环境记档：压测脚本的重配置会把 ZeroMQ 从 comort 剥掉——既有坑的压测路径变体）**：
-
-- `runStressTest.sh` 的构建步骤以 `COMO_WITH_STRESS_TEST=enable` 重配置
-  cmake 但**不带** `RPC_OVER_ZeroMQ_SUPPORT_Enable`——comort.so 丢全部
-  Czmq 符号（nm 实测 0 个）、servicemanager 只走 dbus 派发、9088 无应
-  答，压测报 "[ERROR] servicemanager is not answering"。这是
-  38169969 那条坑（裸 cmake 剥 ZeroMQ）经压测脚本路径的又一次命中。
-- **恢复与验证**：带两开关重配置重编 comort（Czmq 符号回到 20 个），
-  套件 `-f rpc` 段 6 二进制 48 例零失败——ZMQ 面恢复。
-- **根治**：脚本守卫原先靠 `make help` 找子目录目标（实测 grep=0、
-  永不命中）——改读 `comort.dir/build.make` 里的 ZeroMQ 痕迹；修复后
-  在**无开关环境**下重跑 30 分钟压测一次通过：Result PASS、客户端/
-  service/servicemanager 的 RSS 平坦（34→37MB）、threads 6→6、
-  fds/sockets 回到原值、零崩溃零错误。压测路径的 ZMQ 保持自此闭合。
-- **纪律固化**：任何会触发 cmake 重配置的操作（压测脚本、手工 cmake .）
-  之前，先确认两个开关都在环境里；事后用
-  `nm -D comort.so | grep -c Czmq` 核验。
-
-**2026-11-08（testTimer：Timer 的首个测试目录，9 例全绿）**：
-
-- Timer 此前整体无测试。新建 test/libcore/como/util/timer（纯 C++
-  测试，无 cdlc 生成物；SyncObject 的生成头经
-  ${CMAKE_BINARY_DIR}/system/entrypoint 解决）——9 例：one-shot 跑一次
-  不再跑、repeating 两次以上、提前 Cancel 不跑且第二次 Cancel 答
-  false、Cancel 后 schedule 答 ISE、一任务不入两 Timer、delay/period
-  边界（负 delay/零 period/负 period/空任务四处 IAE+NPE）、Purge 取走
-  已取消的且第二次为 0、ScheduledExecutionTime 约等于 now+delay、跑完
-  后 Cancel 与再入新任务。
-- **差分教训**：第一版断言「跑完后 cancel() 答 true」——java 文档明写
-  one-shot 已运行后 cancel() 答 **false**（"scheduled for one-time
-  execution and has not yet run" 不再成立），是期望错不是实现错。
-- 回归：release 全套 **246 二进制 / 245 passed / 0 failed / 8 skipped /
-  3965 例零失败**（实测；+9 即 testTimer）；aubsan testTimer 9/9 零
-  报告。
-
-**2026-11-08（审计走查：ByteBufferAs*Buffer 的缩放与 COMO Char 宽度一致，虚惊确认）**：
-
-- 走查 ByteBufferAsCharBuffer 的 Slice：`(pos << 2)` 疑似 4 字节缩放错——
-  核实 COMO 的 Char 是 char32_t（comotypes.h:46，4 字节），缩放正确；
-  java 的 `(position() << 1)` 对应其 2 字节 char，属平台已知宽度差异，
-  非缺陷。该族（Char/Short/Int/Float/Long/Double 六视图）沿用 Android
-  直译，测面由 probes/io/directbytebuffer 覆盖。
-
-**2026-11-08（审计走查：ThreadPoolExecutor 的 HandIn/SetCorePoolSize/SetMaximumPoolSize，一处防御性修正）**：
-
-- Execute/HandIn 的入队次序、SetCorePoolSize 的 Android-changed 语义
-  （不拒超过 max、预启动 min(delta, waiting) 且按 core 计数、缩核打断
-  闲置）与 SetMaximumPoolSize——逐一与 OpenJDK 17 实测注记对上（实现
-  内已带实测注记），无需改。
-- 一处防御性修正：SetCorePoolSize 的
-  `ICollection::Probe(mWorkQueue)->GetSize(waiting);` 不查 Probe 空且
-  丢回答（内部自持队列当前不可拒，无判据、披露记档；B242 的
-  TakeOutWhatWasStopped 同形状，但此处有 ECode 通道）。
-- 回归：testExecutor 51/51（rls/aubsan）；release 全套 246/245/0/
-  3965 零失败。
-
-**2026-11-08（B255：Matcher 的组号越界无守卫 + Reset(null) 答错异常族，已修）**：
-
-- regex 模块第二轮走查：同文件的 `Group(group)` 早已带组号守卫
-  （java IOOBE），`Start(group)/End(group)` 却直接读
-  `mMatchOffsets[group*2]`——越界组号读越界内存、把垃圾偏移当组位置
-  交出去（release 下无 CHECK）。「自己人同一文件里已修、这两处没跟上」。
-  `Reset(null)` 答 IAE 且打调用方错误的日志；java 答 NPE。
-- 修法：`Start/End` 补与 `Group` 相同的守卫；两处 `Reset` 的 null 改
-  NPE、撤日志；`GetLength` 回答接上。
-- **判据**：testRegex 56→58（组号三处 IOOBE 且不交位置、组 0 照常、
-  负数同拒；Reset(null) 答 NPE）。改前对照：Start/End 四问 ec=0 实测
-  红。既有 `ResetRejectsANullInput` 的断言由 IAE 改 NPE（**改既有断言
-  披露**：锁的是偏离 java 的旧行为）。修后 58/58 全绿，aubsan 零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3956 例零失败**（实测；+2 即本批两例判据）。
-
-**2026-11-08（B254：replaceAll/indexOfSubList 的元素级相等吞拒答，两处已修）**：
-
-- Collections 剩余 utility 走查：Fill/Copy/Rotate/Shuffle/Frequency/
-  Disjoint/AddAll/Sort 族已全部 FAIL_RETURN、干净；`ReplaceAll` 的
-  `Object::Equals(oldValue, ...)` 与 `StandsAt`（indexOfSubList/
-  lastIndexOfSubList 共用）两处把元素拒答吞成「没替换」/「不在」——
-  java 的 `oldVal.equals(element)`/`AbstractList.equals` 抛则向外抛。
-  两处改 `ElementEquals`（null 语义/同指短路/传播一致）。
-- **判据**：testCollections 104→105（`RefusingEqualsElement254` 元素
-  桩，双实例过 B227——replaceAll 断言 CME 且 changed=false、
-  indexOfSubList 断言 CME 且不交位置；改前两处 ec=0 实测红）。修后
-  全绿，aubsan 105/105 零报告。
-- **环境记档**：本轮全套中 testBugHuntRPC 三例红（dbus 独有名
-  "was not provided by any .service files"），清残留单跑 11/11 全绿
-  ——负载下 dbus 连接被总线回收的环境性失败，与本批改动无涉（改动
-  为纯文本工具、不碰 RPC），与既有基线的环境性形状一致。
-- 回归：release 全套见下（实测回填）。
-
-**2026-11-08（B253：Collections::Reverse 走查分支的拒答被吞后写垃圾，已修）**：
-
-- 审计第三模块（Collections.cpp 4425 行全库最大）的丢回答扫描：
-  `Reverse` 迭代分支的 `rev->Previous/fwd->Next/fwd->Set/rev->Set` 全不
-  接回答——size≥REVERSE_THRESHOLD(18) 且非 IRandomAccess 的表走迭代
-  分支，拒答走法落进来 `Set(垃圾)` 把表真实写坏（改前对照 walksets=18
-  实测红）；java 是 previous()/next() 抛则向外抛、任何 set 不发生。
-  `GetSize` 的丢回答一并修。
-- **审计过程教训（假阳性一轮）**：第一版判据用 3 元素表——
-  `REVERSE_THRESHOLD=18` 以下 java/COMO 都走 Swap 分支（java 的
-  `list instanceof RandomAccess` 短路同样不看迭代器），行为一致、假
-  红；诊断打印逐步钉到「走 Swap 而非迭代分支」，判据改成 19 元素才
-  真正踩进迭代分支。
-- **判据**：testCollections 103→104（全委托桩 + 只计数不拒的走法，
-  断言 19 元素表 Reverse 后内容原样且 walksets==0）。修后全绿，
-  aubsan 104/104 零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3953 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-08（B252：replaceAll/replaceFirst 不拒 null 替换文本，已修）**：
-
-- regex 模块走查（Pattern 474 行全读、Matcher 的
-  appendReplacement/appendTail 白盒走查）：`ReplaceAll/ReplaceFirst` 的
-  `replacement.IsNull()` 无检查——null 被当空文本、答成功且**把匹配从
-  结果里删掉**（改前对照 `replaced` 实测变 `""`）；java 答 NPE。
-- `AppendEvaluated` 的替换形状与 JDK 17 探针逐一对上：`$x` 非数字、
-  `$` 结尾、`\\` 结尾、`${x` 未闭合四处 IAE；`\\q` 转义、`$12` 组-数字
-  边界（组不够时取第一组余下留作文本）、`${name}` 命名组、`$0`——
-  无需改。`Pattern::Split` 的 `Find/Start/End` 丢回答查为良性
-  （Find 恒 NOERROR；Start/End 走 EnsureMatch 且 Find 已真）。
-- **判据**：testRegex 54→56（null 拒收 + 八行替换形状 JDK 差分）。
-  改前对照实测红（ec=0 且结果被写空）。aubsan testRegex 56/56 零报告。
-- 回归：release 全套见下（实测回填）。
-
-**2026-11-08（B251：AbstractStringBuilder 的序列拒答被丢，且当场抓到数据损坏，四处已修）**：
-
-- 新任务（全面质量审计）第一批：Objects 模块 251 行实现仅 2 例测试，
-  与 JDK 17 差分后**语义全部对齐、未发现缺陷**（补 int 边界差分行
-  checkFromIndexSize(0,MAX,MAX) 通过 / (MAX,1,MAX) 拒绝，testObjects
-  2→3）；转 StringBuilder 模块即抓到真缺陷：`Append(ICharSequence*)`
-  的 `s->GetLength(len);` 不接回答，垃圾长度走进 `Append(s, 0, len)`
-  **把 builder 内容真实写坏**（改前对照实测 `"kept"` 变 `"nnullkept"`）；
-  同函数族 `Append(IStringBuffer*)` 的 `ToString`、`Insert` 两处同病，
-  而同文件带范围的 Append 早已 `FAIL_RETURN`——「自己人同一文件里已
-  修、这几处没跟上」。java 的 `sb.append(cs)` 是 `cs.length()` 抛则
-  向外抛。
-- 修法：四处 `FAIL_RETURN`。
-- **判据**：testStringBuilder 33→34（`RefusingSequence251` 桩：
-  SyncObject+ICharSequence，断言三处传播 CME 且 builder 内容原样）。
-  改前三处红且内容损坏实测。StringJoiner 走查与 java 逐条对上（null
-  元素经 AppendNull 答 "null" 一致），未改。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3950 例零失败**（实测；+2 即 B251 判据与 objects 边界例）。
-
-（B252 一批：**245 / 244 / 0 / 8 skipped / 3952 例零失败**，实测；+2 即
-  B252 两例判据。B253 一批 3953（+1）；B254 一批 3954（+1），均为实测——
-  B254 那轮套件另有 testBugHuntRPC 三例 dbus 环境性红、清残留单跑
-  11/11 全绿。）
-
-**2026-11-09（B257：Exchanger 的 deadline 分支不查已被会面，已修；TSan soak 首跑的定性记档）**：
-
-- **B257（真缺陷，自己人不一致第三处）**：`Exchanger::Meet` 的 deadline
-  分支在 `wait_until` 返回超时、拿回锁后**不查 `mine.taken`** 直接答
-  超时——若对方恰在等锁间隙完成了会面（写 `taken`/`leftForThem`、
-  清 `mWaiting`、答成功），就出现「半场会面」：giver 拿着 taker 的
-  东西答成功、taker 却答超时把对方丢下。同族的
-  `SynchronousQueue::Meet`（B191）与 `LinkedTransferQueue::TakeOut`
-  早已在超时分支先查 `mine.mMet`——Exchanger 漏了。修法：deadline
-  分支先查 `mine.taken`，已被会面则 break 去答值（与 B191 同一写法）。
-  中断分支经循环条件先行复查 taken，无需改。
-- **判据**：testExchanger 10→11（`ADeadlineThatLostTheRaceWithAMeeting`
-  WasStillAMeeting`：100 轮对账，taker 满额超时、giver 在 deadline
-  附近到来——**双向线性化合同**：giver 答成功 ⇒ taker 答值且对得上
-  号；taker 答超时 ⇒ giver 也答超时）。**改前对照有效**：回退重编
-  3 跑 1 红（B191 的判据当时抓不住、这个能），修复态 5 跑全绿。
-- **判据自身的 B258 教训再现**：Taker 桩存裸 `ITimeUnit*`，主线程的
-  临时 AutoPtr 已释放——**aubsan 当场 heap-use-after-free**（Taker
-  线程读已析构对象）；判据线程所持引用必须自己保活（AutoPtr 成员），
-  修后 aubsan 11/11 零报告。
-- **TSan soak 首跑（rc=66，如实记档不下结论）**：300s 一轮的逻辑
-  判据全零（met 5808 lost 0、queued/totals lost 0），但 TSan 报告
-  1581 条 data race——主体是既有族：BlockingQueue 的
-  `timed_mutex`+`condition_variable_any` 的 double-lock（libstdc++
-  cv_any 互作，随后的 deque 竞争疑为其连锁）、RefBase 析构期
-  dtor/delete/vptr 族、thread-birth singleton 族；**另有 Exchanger
-  出现 108 次（`brought` 的 AutoPtr 读写对）未定性**——Exchanger 用
-  的是 plain mutex + condition_variable，理论上 mutex 弧应成立，待
-  下一批专项定性（真竞争还是 TSan 纪元破坏的连锁）。
-- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
-  3971 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-10（五类私有成员 GetHashCode 的「待注入路径」闭账：被哈希的类型不可拒，查后不改）**：
-
-- B234/B247 收口时挂起的「五类私有成员 GetHashCode 缺注入路径」逐一定性：
-  (1) AttributedCharacterIteratorAttribute 哈希的是 **String 盒**
-  （CString::GetHashCode 纯内容哈希、不可拒）；(2) DateFormat 哈希
-  NumberFormat（其 GetHashCode 是纯算术）；(3) Calendar 哈希 mZone
-  （TimeZone 无覆盖 → 基类身份哈希，`Object::GetHashCode` 恒
-  NOERROR）；(4) CalendarDate 用 `(IsNormalized(norm), norm)` 逗号
-  写法——但 `IsNormalized` 只回成员、恒 NOERROR，垃圾不可达；
-  (5) DecimalFormatSymbols 纯 Char 算术、无调用。
-- **结论：被哈希的类型全部不可拒，吞码在每一处都不可达——查后不改，
-  五项全部闭账。** 「待注入路径」清单自此清零。
-
-**2026-11-09（走查记档：net 与 security 包侦察收官）**：
-
-- **security 包**：Permission 族已修（B261）；`AccessController::
-  DoPrivileged` 是直跑 action——java 的特权标记服务于访问检查栈回
-  溯，COMO 无访问检查机件，直跑即忠实模型行为（记档）；SecureRandom
-  有 12 例既有测试（native 加密后端）。
-- **net 包**：CURI 21 例已含多组 JDK 差分（forms/normalize/resolve/
-  relativize/compareTo/hash）；`InetSocketAddress` 走查净（Equals 的
-  null 双地址处理仔细）；**模型缺口记档**：java 的
-  `InetSocketAddress(String hostname, port)` 与 unresolved 变体在
-  COMO 的 CDL 面上不存在（只有 InetAddress+port 一种构造）——若需要
-  hostname 直构与「未解析」语义，是 CDL 层的接口扩展而非迁移缺陷。
-- InetAddress（9 例）涉 DNS 解析，差分依赖环境，未做。
-
-**2026-11-09（B261：security 的 Permission 族是占位实现全家，四层已修）**：
-
-- security 包侦察：Permission 族（217 行）无任何测试目录，走查即命中
-  任务书 2.10 的正中形状——(1) coclass 构造器**显式丢参**（
-  `BasicPermission::Constructor(String(""), String(""))`），每个
-  property permission 无名；(2) `Implies` 恒 true；(3) `IsReadOnly`
-  恒 true、`SetReadOnly` 不置位；(4) `Permissions` 不存东西。族内
-  无运行时调用方（潜伏占位），但全是公开 API。
-- **四层全修**：coclass 构造透传、真只读标志（默认 false）、真存储
-  +OR implies+快照枚举（只读拒 Add 答 UOE——java SecurityException
-  族的同族码）、`BasicPermission::Implies` 通配。
-- **判据**：testPermissions（新目录，client 模式生成——与 cca/
-  properties 同一安排；4 例）：只读默认值与置位、集合存储/OR/
-  枚举、只读拒 Add、**11 行通配差分表**（JDK 探针逐行，含跨类
-  kindcheck 与 `*` 盖无点名字）。改前对照：全红，构造丢参与恒 true
-  的实证链由 DIAG 逐层钉死（CreateObject 入参完好 → coclass 构造
-  丢参）。
-- **JDK 探针纠正一处分支序**：`*` implies 无点名字（"anything"/"."）
-  = true——`*` 分支必在 lastIndexOf 之前；第一版按错序写、探针纠正。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped /
-  3977 例零失败**（实测；+4 即 testPermissions 的四例）。
-
-**2026-11-09（B260：TimeUnit::Sleep 的毫秒以下余数经饱和转换算出垃圾，已修）**：
-
-- 用户点名走查的 TimeUnit 深测项：`Sleep` 的
-  `nanos = Scale(timeout, unit, NANOS) − Scale(millis, MILLIS, NANOS)`
-  对 ≥ MILLISECONDS 的单位在大值下饱和成 MAX_LONG——减出的「余数」
-  截 Integer 交给 `Thread::Sleep`，越界答 IAE、界内静默多睡；java 的
-  `excessNanos` 对 ≥ MILLISECONDS **恒为 0**（Android8 源码逐行引用），
-  MICROSECONDS 是普通回绕算术，NANOSECONDS 是精确余数。修法照 java
-  逐单位：≥ms 恒 0、NANO 精确、MICRO 无符号回绕照抄。
-- **判据**：testTimeUnit 11→12（毫秒边界两侧的余数机制锁，NANO/
-  MICRO 两单位实测睡眠时长落窗 + ≥ms 单位零余数）。**端到端不可测
-  的如实记档**：饱和带的 millis 是十万年级天数，测试必挂；修复的
-  证明是 Android8 源码引用。
-- **附带发现（既有用例卫生）**：`AnInterruptEndsSleepingAndJoining
-  AndWaiting` 打断主线程后不清标志——其后首个主线程睡眠者吃到 IE；
-  新判据开头 `Thread::Interrupted()` 清掉（java jsr166 惯例），既有
-  用例的卫生问题记档不改（它自己路径内是自洽的）。
-- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
-  3973 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-09（走查记档：ArrayBlockingQueue 的 RemainingCapacity/Offer(timed) 与 TimeUnit::Convert 溢出，全净）**：
-
-- **ArrayBlockingQueue**（共享 BlockingQueue 基实现）：
-  `RemainingCapacity` 是锁内的 `mCapacity - size`（java 的
-  `capacity - count` ✓）；timed `Offer` 的 null 双查、`ToNanos`、
-  非正时间「问一次不等待」✓——与 java 逐条一致，未改。
-- **TimeUnit::Convert/Scale**：溢出**饱和**（MAX_LONG/MIN_LONG 截断）
-  ——与 Android8 的 TimeUnit.java 逐行同构（源码 195–203 行的
-  `if (d > +over) return Long.MAX_VALUE` 同法，桌面 JDK17 同语义）；
-  既有表驱动测试已盖到边界（`ACountThatWouldNotFitStopsAtTheEndsOf
-  ALong` + 1578–1598 行的 MAX/MIN 行，含 MIN 饱和的不对称行），未改。
-- 至此本批三项候选（用户点名）全部核净。
-
-**2026-11-09（走查记档：SynchronousQueue 剩余面与 LinkedTransferQueue 全净）**：
-
-- SynchronousQueue 剩余方法面（DrainTo×2/Peek/GetSize/
-  RemainingCapacity/GetIterator/Remove/Offer/Poll untimed）：java 的
-  「永不持有」语义逐条一致（DrainTo 的 null→NPE、自倒→IAE、数恒 0），
-  未改。
-- LinkedTransferQueue 全方法面走查：`HandOver` 对 null e 统一拒
-  NPE——untimed `TryTransfer` 缺 null 查为良性自不一致（行为无差，
-  记档不改）；timed `Offer` 对 null unit 答 NPE 是「本库
-  IBlockingQueue 契约」的有意差异（实现内注释在案，java 不理会）；
-  `TakeOut` 超时分支的 `mine.mMet` 检查即 B191 修复本身 ✓。
-- 审计报告 05（并发）更新第十六～十九批的证据轮次（B59 闭合、
-  B257/B259、TSan 三腿与伪影三分类）。
-
-**2026-11-09（B259：DelayQueue 的 deadline 不是队列内容的最后裁决，已修）**：
-
-- B191/B257 的同族第三处：`DelayQueue::TakeOut` 在 `WaitASlice` 返回
-  true（deadline 到）后直接答「没取到」，不回环复查堆顶。java 的
-  `poll(timeout)` 循环序是 `peek → getDelay → nanos`——**可用性先于
-  deadline 终答**：恰在 deadline 同刻到期的项，java 交出、COMO 留在
-  队里。修法：改 `continue`——循环顶复查堆（到期即取）、559 行的
-  deadline 检查兜底，终止性保住。
-- **判据**：testDelayQueue 19→20（60 轮对账的不变式锁：taker 满额
-  超时 ⇒ 队列不留已到期项）。**改前对照如实记档：60 轮未命中窗口**
-  ——碰撞在 μs 级（Put 与 Start 的先后把 dueAt 推到一侧恒定），判据
-  为不变式锁；修复的证明是**循环序与 java（ojluni 的 peek→delay→
-  nanos）对齐**。
-- 同批顺走查 `PriorityBlockingQueue::TakeOut`：超时路径安全——loop
-  条件 `mHeap.empty()` 即「重查」，取到的门在 deadline 终答之前，
-  与 java 一致，无需改。
-- 回归：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped /
-  3972 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-09（TSan 伪影的根因闭环：setarch -R 的必要性与代价，实验定案）**：
-
-- **因果链完整**：(1) 本内核上 TSan 不开
-  `setarch $(uname -m) -R` 就无法启动
-  （`FATAL: unexpected memory mapping`——cvany_repro/exch_repro 与
-  COMO 树同病）；(2) 开了 -R（关 ASLR）后 TSan 能跑，但**纯 std
-  最小复现**（COMO 零涉入）即出现 double lock 与同锁 race：
-  `cvany_repro`（timed_mutex + cv_any）与 `exch_repro`（plain mutex +
-  plain cv、镜像 Exchanger::Meet 的栈 Meeting 形状 + B257 修复版超时
-  分支）都复现——**报告形状与 COMO soak 的逐字同形**。
-- **定案升级**：Exchanger 的 433 处与 BlockingQueue 的 696 条
-  double-lock 从「高概率伪影」升级为**实验定案的伪影**——同形状在
-  纯 std 代码上零 COMO 涉入重现；COMO TSan 树的全部 mutex-arc 类
-  报告都带着 `setarch -R` 引发的互作紊乱底噪。
-- **判读纪律固化**：COMO TSan 树的红报告先过三道伪影筛（析构期
-  家族 / 栈槽别名+栈着色 / setarch 互作紊乱），过筛后的真竞争才进
-  known-issues；本轮三分类过筛后**真竞争零条**。
-
-**2026-11-09（BlockingQueue 的 double-lock 定案：纯 libstdc++ 最小复现，工具伪影归档）**：
-
-- TSan soak 报告族里 696 条 double lock 全部落在
-  `BlockingQueue::WaitASlice → condition_variable_any::wait_until`
-  的**内部 _M_mutex**（`timed_mutex` + `cv_any` 组合）。判定实验：
-  **纯 libstdc++ 最小复现**（`cvany_repro.cpp`：一个 timed_mutex + 一个
-  cv_any + 两线程 timed wait/notify，COMO 零涉入）在 TSan 下复现
-  **同形报告**——`notify_all()` 内部锁 `_M_mutex` 被记 double lock、
-  Location 同为 cv_any 内部 56B `_Sp_counted_ptr_inplace<mutex>` 块
-  （/home/xilong/hd8t/tmp/cvany_repro.cpp）。
-- 结论：**libstdc++ 的 condition_variable_any 与 TSan 拦截器的已知
-  互作伪影**（GCC 已知问题家族），非 COMO 的递归锁。BlockingQueue
-  的 double-lock 归档；随之连锁的 deque 竞争报告（同一把锁的纪元
-  被污染后全线误报）同批归档。
-- 至此 TSan soak 报告族的三大类全部定性：析构期建模伪影（RefBase
-  relaxed 原子 + delete）、栈槽别名伪影（Exchanger 433 处）、
-  cv_any 库互作伪影（BlockingQueue 696 条）——**真竞争零条**。
-
-**2026-11-09（TSan soak 定性：死锁检测器锁栈溢出致 24s 早死，关后跑满 300s 逻辑全零）**：
-
-- 首跑 24 秒即死：`FATAL: ThreadSanitizer CHECK failed
-  sanitizer_deadlock_detector.h:67 "n_all_locks_ < 64"`——**TSan 死锁
-  检测器的锁栈容量（64 层）被组件创建路径的锁深打满**，工具自身限制
-  把进程带死，非被测代码死锁。`TSAN_OPTIONS=detect_deadlocks=0`（保留
-  data race 检测）后跑满 300s：rounds 110、queued/totals/met 全
-  lost 0、**`lost from maps 0`、零 heap-use-after-free/double-free/
-  FATAL**。
-- 8589 条 warning 的分类（sed 归类）：564 条 vptr ctor/dtor 竞争 +
-  comoref.cpp:1288/920/586（RefBase 析构族）+ tsan_new_delete——
-  **析构期家族**：对象最后一个引用释放引发的 delete 与其它线程的
-  relaxed 原子读（fetch_sub 非零即不触碰对象）在 TSan 模型下无
-  happens-before 弧、被记为竞争——TSan-vs-RefBase 的已知建模伪影
-  形状（B 在 fetch_sub 返回非零后不再触碰对象，实际安全）。
-- **Exchanger 的 433 处（brought 读写对）定性为高概率伪影**：报告的
-  "Location is stack of thread T25"——soak 的 meetings 段单实例
-  exchanger 供 pairs 线程反复交换，同一线程的连续迭代把 `Meeting`
-  落在同一栈槽、chrono 局部与 AutoPtr 栈别名让 TSan 把上一迭代的写
-  记成前序访问；轮内全部访问受同一 mutex 保护、未发现真竞争路径。**进一步的证据**：
-  报告里「前序写」的属性行是 chrono::duration 构造——GCC 的栈着色让
-  `brought`（73 行）与 `deadline`（92 行）在同一帧里共享栈槽，TSan 的
-  影子单元被更晚的 chrono 写覆盖后属性行错位；且两侧同处一锁
-  （读侧标注 mutexes: write M3822）而写侧未标注，是影子纪元与锁弧
-  错配的形状，不是两个未保护访问的形状。如需最终闭环：给 soak 的
-  meetings 段做逐迭代 join 的对照实验。
-- **纪律记档**：TSan 树跑长压须带 `detect_deadlocks=0`；TSan 报告的
-  「析构期家族」与「栈槽别名」两类伪影在判读时先于真竞争考虑。
-
-**2026-11-09（B59 账面遗留闭合：aubsan 树的 soak 长跑零报告）**：
-
-- B59 的晚更正里挂着「aubsan soak 长跑无有效结果」的账面遗留；本轮
-  补上：aubsan 树重编 comoConcurrentSoak 后跑 2 种子（20261018/555001）
-  ×300s——**全部 rc=0、零 AddressSanitizer 报告、`lost from maps 0`**。
-  修复前同一工具在 aubsan 下约十分钟（35 秒最短）即现
-  heap-use-after-free；现 600 秒双种子零报告，ASan 证据与 release 树
-  的 5×300s 基线（本系列审计记档）互补成对。
-- 同批顺带走查 CopyOnWriteArrayList：迭代器快照语义与 java 一致
-  （COW 迭代器永不 CME、Remove 答 UOE；ListIterator 的 set/add 是
-  COMO IIterator 接口面的模型缺口，非缺陷记档）。
-
-**2026-11-08（B249：TreeBin::TieBreakOrder 与 java 的语义分歧定案，判不修）**：
-
-- B234 收口时的遗留项闭账。java 在类名相同时用
-  `System.identityHashCode` 定序，COMO 用 `Object::GetHashCode`（用户
-  哈希）。三点定案：(1) 自洽性保住——同一对键的用户哈希是稳定值，
-  `Find` 走同一 TieBreakOrder，查得到建过的节点；值相等键退化左链是
-  形状怪癖不是正确性缺陷；(2) 运行时没有身份哈希原语，补它要动对象
-  头；(3) 拒答不可达——`GetHashCode` 恒拒的键在 `Put` 就被拒（B234），
-  进不了树，TieBreakOrder 里的吞码对一致拒答键不可达。
-- 结论：不改。若将来运行时引入身份哈希原语，此处与 `Find` 一起换。
-
-**2026-11-08（B250：print(Object)/println(Object) 吞参数 ToString 的拒答，四处已修）**：
-
-- 吞码族最后一处公开注入点：`PrintWriter::Print/Println(IInterface*)` 与
-  `PrintStream` 同形两处——`Write(Object::ToString(obj))`。java 的
-  `print(Object)` 是 `String.valueOf(obj)`，**java 只把 write 的
-  IOException 吃进 trouble，`obj.toString()` 抛的 RuntimeException 会
-  穿出 print**——COMO 把它吞成垃圾文本。同库
-  `CStringBuilder::Append`（B193）与 `CString::ValueOf`（B246）已修，
-  「自己人已修、这处没跟上」。
-- 修法：四处照 B193/B246 形状；顺带补上 PrintWriter 的 null → "null"
-  （java 有）；`Println` 的取文本挪到锁外（java 在进入 print 的同步前
-  取文本）；`Print`/`Println` 的写入回答仍按 java 语义落 trouble。
-- **判据**：testPrintWriter 20→21（`RefusingText250` 桩：Print/Println
-  断言 CME 且**一个字都没写出去**、null 答 "null"；改前两处实测红）。
-  PrintStream 同修同形状、共用判据逻辑未单写（全套覆盖其 22 例）。
-  修后全绿，aubsan 两二进制零报告。
-- 回归：release 全套 **245 二进制 / 244 passed / 0 failed / 8 skipped /
-  3948 例零失败**（实测；+1 即本批判据）。
-
-**2026-11-07（RPC 对象生命周期首次在 ASan 下量过：零报告）**：B238 量具
-此前只在 release 树量过 mallinfo 增长；本轮把同一会话（servicemanager →
-testRPCZmqSrv → testRPCZmqCliObjectLeak）在 aubsan 树带
-`LD_PRELOAD=libasan.so` 跑了一遍——普通调用/parcelable/远端对象/服务
-代理各 2 万次（代理 2 千），**客户端与服务端日志均零 AddressSanitizer
-报告**、四类对象堆增长全 0 字节、5/5 PASSED。即 RPC 对象交接的
-AddRef/Release 配平在 ASan 观察下也干净，补上了「只有堆增长、没有
-UAF 观察」这一半。跑完按基线流程清理（aubsan 树去开关重配 + 重编
-comort + 删 ZMQ 二进制）。
-
-**2026-11-10（B262：SequenceInputStream 的「读完第二个不关」「关闭后应答 -1/0」「空程不跳下一个」三处已修）**：
-
-- 走查对象：`libcore/src/como/io/SequenceInputStream.cpp`（180 行，库内无使用者，纯公开 API 面；
-  既有 `testSequenceInputStream` 5 例）。**真值 = 桌面 JDK17 的 `java.io.SequenceInputStream`**，
-  探针 `/home/xilong/hd8t/tmp/jprobe/SIS1.java` 用三个自写流：记关闭的 `Traced`（包一层
-  `ByteArrayInputStream` 并覆写 `close()`）、`read(byte[],off,len)` 恒答 0 的 `ZeroStream`、
-  以及只观测「谁被关了、什么时候被关」的组合。逐条实测：`close()` 之后 `read()=-1`、
-  `read(buf,0,2)=-1`、`available()=0`；`close()` 把**两个流都关**（不管读到哪儿）；
-  第一个流跑尽时被关、第二个**在读到 -1 的那一刻**被关；组成流答空程时 java 跳到下一个流
-  （`n=0` → `nextStream()` → 第二个流的 `hi` 交出来，且第一个已被关闭）。
-- 三处偏离（改前 8 例里 4 红）：(1) 第二个流跑尽后**永不关闭**（只有显式 `Close()` 才关）——
-  读到结尾不 close 的调用方把第二个流（可能是文件）一直开着，是句柄泄漏；(2) 类自带 `mClosed`，
-  关闭后 `Read`/`Available` 答 `E_IO_EXCEPTION`，java 答 -1/0；(3) `Read(byte[],off,len)` 拿到
-  组成流的 0 就原样交回，java 是 `do { n = in.read(...); if (n > 0) return n; nextStream(); }
-  while (in != null)`。另有一处同族的「丢回答」：`Close()` 与流转场时的 `in->Close()` 回答全被丢。
-- 修法：`OnToTheNext()` 改成「先关当前这个、再挪到下一个（第二个跑完就挪到空）」并把关闭的回答
-  `FAIL_RETURN` 交回；`Read` 两个入口在「跑尽」与「答空程」两处都走它；`Close()` 照 java 的
-  `do { nextStream(); } while (in != null)` 重写（一个关不掉就停在那里、把它交出去，后面的不碰）；
-  **删掉 `mClosed`**——关掉后两个流都空，read/available 自然答 -1/0。
-- 一处记档：这与 `IInputStream.cdl` 里「关闭后再读答 E_IO_EXCEPTION」的一般说法不同，
-  这一处按 java 对齐（B262 行已写明）。既有断言 `WhatIsClosedIsClosedWhole` 原本锁的是
-  `E_IO_EXCEPTION`，**已改写并披露**。
-- 判据：`testSequenceInputStream` **5 → 8 例**（`TheSecondIsClosedWhenWhatItHoldsHasBeenRead`、
-  `WhatIsClosedIsClosedWhole`（改写）、`AStreamThatAnswersAnEmptyRunIsMovedOnFrom`、
-  `AStreamThatWillNotCloseStopsTheClosingAndIsStillRead`；三个自写流桩 `TracedStream`/
-  `EmptyRunStream`/`RefusingCloseStream`）。**改前对照**：实现换回 HEAD 重编，8 例里 4 红、
-  另 4 例（既有面）仍绿。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3980 例零失败**
-  （实测；上一轮 3977，+3 即本批的 5→8）。
-
-
-**2026-11-10（B263：BigInteger / BigDecimal 的 GetHashCode 都不是 java 的那个数，已修）**：
-
-- 走查对象：`libcore/src/como/math/BigInteger.cpp` 的 `GetHashCode`、`BigDecimal.cpp` 的同名方法。
-  这两处**从来没有判据**（`testBigInteger` 里那个叫 `HashCodeTest` 的用例一个哈希也没问过，
-  它比的是两数相加之后的相等），也没有记档。
-- 差分（真值 = 桌面 JDK17）：`/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔ `/home/xilong/hd8t/tmp/hashes.cpp`，
-  17 个整数 + 15 个小数。改前 32 行里 28 行不同：`4294967296` java 31 / 本库 1、
-  `9223372036854775807` 2147483616 / 2147483614、`1.0` 311 / 5611、`1.00` 3102 / 56102、
-  `-1.0` -309 / -5626、`0.000001` 37 / 567、`2.5` 776 / 14026。**单 limb 的整数恰好相同**
-  （乘数从 0 起算，33 与 31 都乘不到），所以这个洞只在 ≥ 2^32 与小数上露出来。
-- 根因：BigInteger 是 Harmony 的写法——乘数 **33**、且从**低 limb** 往高 limb 折；java 是乘数 **31**、
-  从**高 limb**（`mag[0]`）往下。BigDecimal 是 Harmony 的 `33*unscaled + scale` 再 `17*… + scale`；
-  java 是 `31 * unscaledValue().hashCode() + scale`。**契约两边都成立**（`equals ⇒ 同哈希`），
-  差别只在那个数本身；但第二十二（CURI）、第二十三（CMessageFormat）两批已按 java 的值修过同类，
-  这两处一直没人问。
-- 修法：BigInteger 改成高 limb 先、乘数 31（算术走 `UInteger`，回绕是定义的）；BigDecimal 统一走
-  `GetUnscaledValue()` 再 `31*inner + scale`，两条存储路径一视同仁，顺带消掉原来 `33 * mHashCode`
-  那两处**有符号溢出（UB）**。
-- 判据：`testBigInteger` **69 → 70**（`WhatJavaAnswersAsTheCountOfItself`，17 行真值，含 0/±1/2^31-1/
-  2^31/2^32-1/**±2^32**/2^63-1/2^63/-2^63/18 位/30 位 ±）、`testBigDecimal` **52 → 53**（同一条用例 15 行真值，
-  含 `1`/`1.0`/`1.00`、`1E+400`、30 位整数与 35 位小数）+ 反向对照（同值同哈希、`1` 与 `1.0` 不同哈希且
-  `Equals` 答假）。**改前对照**：实现换回 HEAD 重编，两条用例各自 FAILED（BigInteger 6 行、BigDecimal 13 行）。
-- 顺带（不修，记档）：`stripTrailingZeros` 对零保留标度是**已定案的有意偏离**（既有用例在案）；
-  大数算术本身另有 6800 行差分（`BG1.java` ↔ `bg1.cpp`，200 组随机大数、25 个操作）**逐字相同**，无缺陷。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3982 例零失败**
-  （上一轮 3980，+2 即本批两条用例）。
-
-
-**2026-11-10（B264：BigInteger::IsProbablePrime 对负数一律答 false，已修）**：
-
-- 接着 B263 往下问素性那一族（同一台 JDK 探针：`/home/xilong/hd8t/tmp/jprobe/PR1.java` ↔
-  `/home/xilong/hd8t/tmp/pr1.cpp`，22 个值 × {certainty 0/1/10/100, nextProbablePrime,
-  modInverse(7), max/min(0), intValueExact}）。改前 217 行里 20 行不同，其中 **16 行是同一个病灶**：
-  `-2`、`-97` 这类**负数的绝对值是素数**的数，java 答 true（它的 `isProbablePrime` 先取 `abs()`），
-  本库答 false——它把带符号的数直接交给 `BigInt::IsPrime`。
-- 同一族的口径不一致也在这一处露出来：`NextProbablePrime` 是**明写**拒绝负数的（返 E_ARITHMETIC_EXCEPTION），
-  而 `IsProbablePrime` 是「静默答 false」。
-- 修法：`IsProbablePrime` 先 `Abs` 再问（一处）。
-- **保留的一处差异**：`341`（11×31，基 2 的强伪素数）在 `certainty = 1` 时 **java 答 true**（它只做一轮
-  Miller-Rabin），本库答 false。更严格，保留不改，写进用例注释与 B264 行。
-- 判据：`testBigInteger` **70 → 71**（`WhatJavaAnswersAsThePrimeTest`：22 个值 × 四档 certainty 的
-  java 真值，含 ±2、±97、341/561、2^31 与 2^63 附近的素数、2^127 附近的素数；外加 `-97` 与 `-99`
-  的正反对照）。**改前对照**：把那一处换回 `GetBigInt()->IsPrime(certainty)` 重编，用例 FAILED，
-  红的正是 `-2` 与 `-97` 的三行。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3983 例零失败**
-  （上一轮 3982，+1 即本批用例）。
-
-
-**2026-11-10（B265：Math::Round(Double) 把「半的前一个数」加成了整，已修）**：
-
-- 走查对象：`libcore/inc/como/core/Math.h` 的 `Math::Round(Double)`（`CMath::Round` 只是转调它）。
-  真值 = 桌面 JDK17：`/home/xilong/hd8t/tmp/jprobe/M1.java`（97 行，round 双/单精度、
-  floorDiv/floorMod 整数与长整数、abs/max/min/copySign/nextAfter/nextUp/nextDown/ulp/
-  IEEEremainder/ceil/floor/rint/signum/getExponent 的位级对照）。
-- 缺陷：`(Long)floor(a + 0.5)`。`0.49999999999999994` 是比 0.5 小的最大 double，它加 0.5 在 double 里
-  被舍入成 **1.0**，于是答 1；java 的实现在 JDK7 之后是**移位**（取指数、尾数右移、`(r+1)>>1`），
-  专门避开这次舍入，答 **0** —— 它的 javadoc 说的「最接近的 long」也正是 0。
-- 修法：照 java 的位移算法重写；NaN 与 ±2^63 的饱和仍由原来的守卫管（C++ 里把超范围的 double 转
-  `Long` 是 UB，不能裸走 `(Long)a`）。`Round(Float)` 未动——十二条 float 真值本来就全对。
-- 判据：`testMath` **24 → 29**（round 双 18 行 / 单 12 行；floorDiv 与 floorMod 整数、长整数各 8 对，
-  含 `INT_MIN / -1` 与 `LONG_MIN / -1` 的回绕、0 余数；位级一族三十余条，含 ±0.0 与 NaN 的符号位、
-  `ulp` 的 0/NaN/∞、`IEEEremainder` 的除零、`ceil/floor/rint` 的 -0.0 与半偶、`getExponent` 的 0/NaN/∞、
-  `abs(INT_MIN)`/`abs(LONG_MIN)` 的回绕）。**改前对照**：未修时 `WhatJavaAnswersAsTheRoundOfADouble`
-  FAILED，红的正是 `0x3fdfffffffffffff` 那一行（期望 0、实得 1）。
-- **探针自己的坑**：真值里 NaN 的位要用 `doubleToRawLongBits`；`doubleToLongBits` 会把 NaN 规范化成
-  0x7ff8…，而 `copySign(NaN,-1.0)` 与 `IEEEremainder(5.0,0.0)` 的原始位是 0xfff8…（我第一版这两行写错，
-  看起来像实现错）。
-- 回归：release 全套（带构建，因为改的是公共头）**248 二进制 / 247 passed / 0 failed / 8 skipped /
-  3988 例零失败**（上一轮 3983，+5 即本批五条用例）。
-
-
-**2026-11-10（B266：ToRadians / ToDegrees 按 StrictMath 的写法，末位与 Math 不同，已修）**：
-
-- 走查对象：`libcore/inc/como/core/Math.h` 的两个内联换算。java 的 `Math.toRadians` 是
-  `angdeg * (PI / 180.0)`、`Math.toDegrees` 是 `angrad * (180.0 / PI)`——**先把比率算出来再乘**；
-  `StrictMath` 才是 `angdeg / 180.0 * PI`。本库没有 StrictMath，写的是 StrictMath 那一种。
-- 差分：`/home/xilong/hd8t/tmp/jprobe/Rad.java` ↔ `/home/xilong/hd8t/tmp/rad.cpp`（同一 LCG 的 300 个
-  随机 double，各问弧度与角度，按位比）。改前 **600 个答案里 132 个差 1 ulp**（例：`toDegrees(1.0)`
-  java `0x404ca5dc1a63c1f8`、本库 `…f7`）。另核实：`Math` 的两种写法各跑一遍，**「乘比率」600/600 相同、
-  「除再乘」132/600 不同**，所以差的是这一处。
-- 修法：两处都改成「先算比率再乘」。
-- 判据：`testMath` **29 → 30**（`WhatJavaAnswersAsTheAngleOfTheseDegrees`：24 行位级真值，含 ±0.0、
-  ±1、45/90/180/360/-180、3、0.1、1e300、1e-300、**两个次正规数**、NaN、±∞）。表是从 java 输出
-  **程序化生成**的——手抄的两行（次正规那两行）第一版抄错了一个十六进制位，白红一次。
-  **改前对照**：换回「除再乘」重编，该用例 24 行里 **7 行红**。
-- 回归：release 全套（带构建）**248 二进制 / 247 passed / 0 failed / 8 skipped / 3989 例零失败**
-  （上一轮 3988，+1 即本批）。
-
-
-**2026-11-10（Scalb 一族差分：全净，只加判据）**：
-
-- `libcore/src/como/core/Math.cpp` 的两个 `Scalb` 读码核过与 OpenJDK 同构（MAX_SCALE 的式子、
-  ±512 两段步进、Hacker's Delight 取模、float 版在 double 里算完再收窄一次），再用真值确认。
-- 差分：`/home/xilong/hd8t/tmp/jprobe/Sc1.java` —— double 12 个值 × 11 个 scaleFactor（0/±1/±512/
-  ±2099/1074/-1075/Integer.MIN/MAX）= 132 行，float 9 个值 × 11 档 = 99 行，全部按位比：
-  **231 行与 JDK17 逐字相同**（含 NaN、±0、±∞、MAX/MIN_VALUE、次正规、越界的 scaleFactor）。
-- 判据：`testMath` **30 → 31**（表由 java 输出程序化生成）。没有缺陷，所以没有实现改动。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3990 例零失败**。
-
-
-**2026-11-10（B267：Scanner 少了 java 的形状闸门，已修；B268：字符串来的 NaN 符号位，记档未修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Sc2.java`，14 个 token 各问 `hasNextDouble/nextDouble` 与
-  `hasNextInt/nextInt`。java 的 `Scanner.nextDouble` 不是直接 `Double.parseDouble`——它先用自己的模式
-  圈 token：`1d`（带 d 后缀）**拒**、`0x1p3` **拒**、`0x1.0p3` **收**（8.0）、`0x10` 拒、`1_000` 拒、
-  `.5`/`5.`/`+7`/`2147483648`/`12.0` 收、`±NaN`/`±Infinity` 收。
-- 本库（改前）直接把 token 交给 `StringUtils::ParseDouble`，于是 `1d`、`0x1p3` 被收下（`hasNextDouble`
-  答 true、`nextDouble` 答数），其余 10 行本来就一致。
-- 修法：`Scanner.cpp` 新增 `IsANumberToken258` 形状闸门（十进制 `[+-]?digits[.digits][e±digits]`；
-  十六进制**必须带点与 p 指数**；`±NaN`/`±Infinity`；**不收 f/F/d/D 后缀**），`HasNextDouble` 与
-  `NextDouble` 都先过它。**只动 Scanner 这一层**——`StringUtils::ParseDouble` 对应的是
-  `Double.parseDouble`，改它会波及 `Double.valueOf` 一族。
-- 判据：`testScanner` **5 → 6**（13 行真值 + 一行只断言「是 NaN」）。**改前对照**：同一张表在未修时
-  `0x1p3` 与 `1d` 两行红（`HasNextDouble` 期望 false 实得 true；`NextDouble` 期望拒、实得 0）。
-- **B268（同轮收口）**：`NextDouble("NaN")` 交回的位是 `0xfff8000000000000`，java 是
-  `0x7ff8000000000000`。定位到 `StringToReal::ParseName` 的 `value = IFloat::NaN`——`IFloat::NaN`
-  就是 `0.0f / 0.0f`，机器给的是**负** NaN；改成 `Math::IntegerBitsToFloat(0x7fc00000)`（java 的规范位），
-  判据从「只要是 NaN」收紧成「位等于 `0x7ff8000000000000`」，`testScanner` 6/6。
-- 回归：release 全套 **248 二进制 / 247 passed / 0 failed / 8 skipped / 3991 例零失败**（上一轮 3990，+1）。
-
-
-**2026-11-11（B270：干净检出编不过——libcrc 的两张生成表没有生成规则，已修；B269 记档）**：
-
-- 现象：`make libcore` 停在 `external/libcrc`
-  （`fatal error: ../tab/gentab32.inc: No such file or directory` → `libcore/src/CMakeFiles/libcore.dir/rule] Error 2`），
-  用户侧看到的是「what the rest of the tree is built against could not be built」。
-- 定案：`src/crc32.c`、`src/crc64.c` 各自 include `../tab/gentab{32,64}.inc`；这两张表由 `precalc/` 的 `prc` 程序生成，
-  `tab/*.inc` 在 `external/libcrc/.gitignore` 里（不是仓库内容）。上游靠自带 Makefile 手工生成
-  （`make bin/prc` 再 `prc --crc32/--crc64`），而 COMO 的 CMake 链上**没有任何一步生成它们**——所以只要 `tab/` 或 `out/` 被清掉一次，整棵树就再也编不过。
-- 修法：`external/libcrc/export_como/CMakeLists.txt` 加 `LibCRCGenTables` 可执行目标（`precalc/precalc.c` +
-  `precalc/crc32_table.c` + `precalc/crc64_table.c`，照上游加 `-funsigned-char`）、`add_custom_command` 生成两张表、
-  `add_custom_target(LibCRC_Tables)` 并把 `LibCRC` 依赖到它上面；生成时把 `WORKING_DIRECTORY` 设在 `tab/`、
-  命令只给文件名，免得把本机绝对路径写进生成文件的注释（否则同样的表在不同机器上内容不同、还会引起无谓重编）。
-- 验证：删掉两张 `.inc` → `make -j16 libcore` 自动重新生成并 `exit=0`；与上游 `make bin/prc` 生成的版本逐字比对，
-  **除注释里的文件名一行外，CRC 数值完全一致**。
-- 附带发现（环境，不是缺陷）：`testMonitorDBusCli`（5 例）只在配置期 `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` 时才纳入，
-  且需要 `external/libzmq` 先产出 `build/lib/libzmq.a`。本机子模块已签出到 `v4.3.4-160-gef4e7206` 但未构建，
-  所以本轮回归 3986 例 = 3991 − 5，缺的正是这 5 例，与代码无关（默认配置下 246 二进制全绿、0 failed）。
-- 同时把 **B269** 正式记档（`LinkedTransferQueue` 的 `HandToAWaiter`/`mWaiters` 竞态：连跑
-  `HowManyThreadsAreWaitingForOne` + `WaitingWithATime` 必崩，8 副本并行 `--gtest_repeat=50` 可稳定复现；
-  现场有 `DecStrong() called … too many times`、`GetWaitingConsumerCount` 多 1/多 2、`mWaiters.front()` SEGV 与 tcache 腐坏）。风险等级记为**高**，尚未修复。
-
-
-**2026-11-11（B269 定案：不是队列的并发逻辑，而是「几个取数线程共用一个出参句柄」）**：
-
-- 定案前的对照实验（都在 `--gtest_filter=… --gtest_repeat=25~50` 下，每档 3~8 个副本并行）：
-  `WaitingWithATime` 单跑不崩、`B→A` 顺序不崩、`A` 自己重复也不崩，**只有 `A→B`（`HowManyThreadsAreWaitingForOne`
-  在前）崩**。A 的特征是**三个 `Taker` 线程**，B 的特征是它把全局 `sGot` 填成非空——两条合起来才是触发条件。
-- 根因：`Taker::Run` 写的是 `sOutcome = sWaiting->Take(sGot)`，三个线程把**同一个** `AutoPtr<IInterface>&`
-  交给队列；而 `LinkedTransferQueue::TakeOut` 的第一行 `head = nullptr;` 在 `guard.lock()` **之前**，
-  于是几个线程同时 `Release()` 同一个对象，引用计数被多放：`DecStrong() called … too many times`
-  → 对象提前销毁 → 堆被写坏 → `GetWaitingConsumerCount` 读到多出来的等待者（0 读成 1、1 读成 2）
-  → 最后在 `HandOver → HandToAWaiter` 的 `mWaiters.front()` 上 SIGSEGV，并伴生
-  `tcache_thread_shutdown(): unaligned tcache chunk detected`。
-  之前把它当成 `mWaiters` 的残留问题，是**被崩溃堆栈带偏了**：`mWaiters` 只是被踩坏的内存的受害者。
-- 修法（改的是测试，不是库）：`Taker` 用局部 `AutoPtr` 接货，再用 `std::mutex sWritten` 互斥写回
-  `sGot`/`sOutcome`/`sBack`。
-- 对照：改前 **4 副本 / 4 段错误**；改后 **8 副本 × 50 次 = 400 轮零崩溃、零 `Which is` 失败**；
-  `testLinkedTransferQueue` 18/18。
-- 库侧注记（未改）：`AutoPtr&` 出参不是线程安全的，`TakeOut` 在临界区外清空它；挪到锁内会改变
-  `Poll(timeout)` 在 `try_lock_until` 失败那条路上的可观察行为，所以只记档。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3986 例**（`testMonitorDBusCli` 的 5 例因
-  `RPC_OVER_ZeroMQ_SUPPORT_Enable` 未开、`external/libzmq` 未构建而未纳入，见 B270 条目）。
-
-
-**2026-11-11（B271：`Scanner::NextLine` 把「没有行」答成「空行」，已修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Sc3.java` 六组输入（空、`"x"`、`"a b"`、`"a b\n"`、`"a\r\nb"`、`"a\rb"`），
-  每组各问 `hasNext/next`、`nextLine`（连问）、`close` 两次、关闭后的 `hasNext/nextLine`。java 的答案：
-  **空输入 → `nextLine()` 抛 `NoSuchElementException`**；`"x"` → 先 `"x"` 再抛；`"\n"` → 一次空行再抛；
-  `\r\n`、`\r`、`\n` 都是行尾且不在行内留下 `\r`；`close()` 两次无妨；关闭后 `hasNext`/`nextLine` 抛 `IllegalStateException`。
-- 缺陷：本库 `NextLine` 读到底时 `line = ""` 并 `return NOERROR`——**空行与没有行混为一谈**。
-  对「读到空串就收手」的循环来说，这会在 EOF 上永不停下。
-- 修法：加 `something` 标记（被扣住的 token、循环里取到的字符都置位）；循环结束后只有**遇到行尾**才返回空行，
-  否则 `something` 为假即返回 `E_NO_SUCH_ELEMENT_EXCEPTION`。`\r` / `\r\n` 的处理不动。
-- 判据：`testScanner` **6 → 7**（`WhatTheEndOfTheInputAnswersToALine`，六组输入；三种行尾各跑一行再读尽）。
-  **改前对照**：未修时该用例 FAILED（期望 `E_NO_SUCH_ELEMENT_EXCEPTION`、实得 `0`）。
-- 连带改正：`testCollections` 的 `WhatIsAtTheEndIsAnsweredAsSuch` 原来把旧行为写成了契约
-  （注释「A line that stands there (an empty one) is still a line」），已按 java 改成期望 `E_NO_SUCH_ELEMENT_EXCEPTION`。
-  这是**判据写错**，不是实现对的证据——改判据而不是迁就实现。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3987 例**。
-
-
-**2026-11-11（UBSan 清账：LTQ 用例里对未检查的 ArrayList 解引用）**：
-
-- 早先在 address-undefined 构建下跑 `testLinkedTransferQueue`，每个副本都刷同一句：
-  `main.cpp:…: runtime error: member call on null pointer of type 'struct IArrayList'`——
-  `CArrayList::New` 的结果没检查就 `list->Add(...)`，创建失败时就是空指针解引用。
-- 修法（只动测试）：加 `AList()` 助手，建不出列表就用 `EXPECT` 让用例失败，10 处调用点统一改成
-  `AutoPtr<IArrayList> x = AList();`。任务书第九节「不使用未经检查的指针」管的是整个树，测试代码也在内。
-- 验证：address-undefined 构建下 `testLinkedTransferQueue` **18/18**、UBSan **0 条 runtime error**、`rc=0`
-  （改前同一构建每次都报那条 null pointer）。
-
-
-**2026-11-11（B272：`ChoiceFormat` 把「限额不是数字」答成了 `IllegalArgumentException`，已修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Ch1.java`（整条链：limits/formats/toPattern、20 个 double 的
-  `format`、8 个 long 的 `format`、8 个文本的 `parse` 与 index/errorIndex、7 个 double 的
-  `nextDouble`/`previousDouble`、6 个坏模式、`SetChoices` 的两处拒绝、`toPattern` 往返的 equals/hashCode）
-  与 `Ch2.java`（专门问「坏 limit 抛哪一类」）。java 的分工：**限额不是数字 → `NumberFormatException`**；
-  **限额不递增、限额缺失 → `IllegalArgumentException`**；`1#a|2#b|c` 不报错（丢掉无 `#` 的段）；
-  `1` 与 `""` 读成零个选择；`1e999`/`±Infinity`/`NaN` 都是合法限额。
-- 缺陷：本库把「限额不是数字」也答成 `E_ILLEGAL_ARGUMENT_EXCEPTION`，与真正的形状错混在一起。
-- 修法：`Double.parseDouble` 那一步失败改返回 `como::core::E_NUMBER_FORMAT_EXCEPTION`。
-- 判据：`testChoiceFormat` **19 → 20**（`WhatIsRefusedAsWhat`：5 个 NFE + 3 个 IAE + 7 个「不是拒绝」），
-  表里两行旧期望改到 NFE，`NameOf` 补上 NFE 的映射。
-  **改前对照**：换回旧种类重编，新用例 5 处断言红、连同两条旧用例共三个用例 FAILED。
-- 顺带核对（**查净，无缺陷**）：`format(double)` 的 NaN 落第一个区间、`format(long)` 转 double 再问、
-  `parse` 的「最长匹配优先」与 errorIndex、`nextDouble/previousDouble` 的 ±0.0 与次正规，
-  与 JDK17 逐字相同。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3988 例**。
-
-
-**2026-11-11（B273：`NumberFormat` 把不是整数的数字静默写成空，已修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Mf1.java` 与 `Mf2.java`（MessageFormat 的边角：引号 `'{0}'`/`''`/`a''b`/
-  孤引号、越界号 `{9}`、缺参、`{}`/`{0`/`{0,foo}`/`{-1}` 四种坏模式、`toPattern` 的回写、choice 的 0/1/2/NaN、
-  嵌套 choice、`{0,number,#.##}` 给字符串）。
-- 缺陷：`NumberFormat::Format(IInterface*, …)` 只认整数族，**其余直接 `NULL` 返回 NOERROR、不写任何东西**。
-  于是 `{0,choice,0#none|1#one|1<many}` 给 **Double** 参数时输出空串——错是静默的，既不报错也没有字。
-  给 `Integer` 才正常，所以这条一直藏在既有用例后面。
-- 修法：整数那一支之后，是 `INumber` 就取 `DoubleValue` 走 `Format(Double, …)`（java 的做法），
-  不是数字则返回 `E_ILLEGAL_ARGUMENT_EXCEPTION`。
-- 判据：`testMessageFormat` **35 → 36**（`WhatJavaAnswersOfTheCornersOfThePattern`：7 个引号/越界/缺参写法、
-  4 行 choice、嵌套 choice、4 种坏模式、4 条 `toPattern`）。**改前对照**：未修时那 4 行 choice 全红。
-- 顺带查净（与 JDK17 一致）：`''` → `'`、孤引号 → 空、`a''b` → `a'b`、`a'{0}b'c` → `a{0}bc`、`{9}` 超参 → 字面 `{9}`、
-  `{}`/`{0`/`{0,foo}`/`{-1}` → IllegalArgumentException、`toPattern` 的 `'{'0}` 与 choice 的 `0.0#…1.0<…` 回写。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3989 例**。
-
-
-**2026-11-11（SimpleDateFormat 的宽松解析：查净，只加判据）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Sdf1.java`（20 个「时间 × 宽松/严格」的 `idx`/`err`、
-  `toPattern` 四个模式的回写、五个坏模式的拒绝、`isLenient` 的默认值）与 `Sdf2.java`
-  （同一批的**往返串**——把解析结果再用同一个格式写回去，这样比较不受时区影响）。
-- 写入的 20 行：`2024-13-01` 宽松 → **2025-01-01**、`2024-02-30` 宽松 → **2024-03-01**、
-  `24:00:00` → **次日 00:00**、`00:60:00` → **01:00**；前导空格仍读、尾随垃圾只读到第 19 位；
-  严格时上述四行都是 `idx 0 / err 19`；`2024-01-01`（缺时刻）两种模式都 `idx 0 / err 10`；
-  `x` 两种模式都 `idx 0 / err 0`。
-- 结论：**20 行与 JDK17 逐字相同**，没有缺陷——`SimpleDateFormat` 的 `lenient` 与 `ParsePosition`
-  推进规则是对的。顺手核对的 `toPattern`（`yyyy-MM-dd`、`yy-M-d`、`yyyy-MM-dd'T'HH:mm:ss.SSSZ`、`yyyy DDD`
-  原样回写）与坏模式（孤引号 → `IllegalArgumentException`，`y`/`y-y`/`""`/`yyyy-MM-dd HH` 都合法）也一致。
-- 判据：`testSimpleDateFormat` **29 → 30**。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3990 例**。
-
-
-**2026-11-11（B274：`DecimalFormat.parse` 的四处与 java 不同，记档未修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Df1.java`——26 个「模式 × 文本」的 `parse`（值、种类、idx、err）、
-  11 个 double 的 `format`、`getMaximumFractionDigits`/`getMaximumIntegerDigits`。
-- **22 行一致**（`1.25`、`1.2x`→1.2、`x1.2` 拒、`1,234.5`、`50%`→50、`-1.25`、`(1.25)` 拒、`1.25E3`→1250、
-  `NaN`→NaN、`5.`→long 5、`-0`→-0.0、`00.5`→0.5、`0%` 的 `50%`→0.5 与 `0.5%`→0.005、`0.00;(0.00)` 只认括号那一路…）。
-- **4 行不同**（写进 `WhatIsReadDifferentlyFromJavaForNow`，逐条注明 java 的答案）：
-  | 文本 | java | 本树 |
+IConstructor::NewInstance, Probe(IID_IMath) not empty, the object alive,
+and a static method called directly giving the same quotient. **The criterion project recorded**: the first parameter of CClass::New is IMetaCoclass*;
+the static method is on MathStatic::Class (como::core::MathStatic::IID_Class), and the instance interface
+IMath has no FloorDiv; the copy construction of AutoPtr<IMath> = IMath::Probe(...) requires an
+IMath::Probe(IMath*) that does not exist, and the type assertion was changed to object->Probe(IID_IMath); the NewInstance
+out-parameter is AutoPtr<IInterface>&. **B240 newly found (not fixed)**: the Invoke criterion (FloorDiv
+through CreateArgumentList + Invoke) segmentation-faults — InvokeImpl unconditionally stuffs thisObject
+into the first parameter slot, a static method is called by the member-method convention, and the parameters are misaligned; and Invoke refuses
+thisObject=nullptr (Java reflection passing null for a static method is legal); the root cause is that the metadata lacks
+an IsStatic mark. The criterion was removed along with it and turned over to known-issues B240 to record, and the fix is another batch (a CDL/
+metadata extension + the static split of InvokeImpl). Regression: the release full suite is 245 binaries /
+244 passed / 0 failed / 8 skipped / 3930 cases, zero failures (measured; +1 is this batch's criterion,
+and 245 includes the newly passed tests such as localObject produced by make rpc; the suite once had 75 cases fail briefly because of 11 leftover ZMQ
+binaries, and recovered after they were deleted clean).
+
+**2026-11-07 (B240 rechecked: the crash cannot be reproduced, downgraded to a model difference and judged not to fix; the second criterion of B236 corrected)**:
+
+- **The B240 recheck (an important correction)**: the static-method Invoke criterion was rewritten and measured — FloorDiv on `MathStatic::Class`
+  is an `override` virtual function on the C++ side (it has this, and it is in the vtable),
+  and `params[0] = vobjHandle` of `InvokeImpl` is exactly the member-call convention, so **the mechanism originally recorded,
+  "the parameters are misaligned as a whole → a segmentation fault", does not hold**. Both doors are green: the metadata door `IMetaInterface::
+  GetMethod("FloorDiv","(III&)E")` and the class door `IClass::GetMethod` →
+  `IMethod::Invoke`, the quotient -3 brought back correctly through the out-parameter bound by `SetOutputArgumentOfInteger(2,&result)`;
+  `Invoke(nullptr)` answers `E_ILLEGAL_ARGUMENT_EXCEPTION`
+  and writes not one byte. The criterion lands permanently: testCMath 13 → **15** cases
+  (`WhatInvokeAnswersIsWhatTheDirectCallAnswers`, including the null-refusal check,
+  and `WhatInvokeThroughTheClassDoorAnswers`, the class door answering the same). The one real remaining disagreement with Java
+  (a static method may be passed null) is a model difference under the CDL model, not a defect — a static member
+  is an instance method of the Class interface the coclass serves, and the receiver is a path the dispatch must go through;
+  the cost of an `IsStatic` metadata extension (CDL + cdlc + the metadata format + an invoke assembly
+  convention with no this) is far greater than the benefit, **judged not to fix**, and known-issues B240 has been corrected by the evidence.
+- **The second criterion of B236 corrected (an unexpected harvest of this round)**: in the full-suite regression `testConstructor`
+  appeared as 0 cases failing (a crash), and a single run reproduced **5/10 crashing** (Aborted/SIGSEGV) —
+  the first version of `ConcurrentHoldersOnTheSameObjectAgree` lets 4 threads each Release 20,000 times
+  a reference **never held**, concurrently with 4 threads that add references, and the count is a random walk starting at 1,
+  stepping on 0 instantaneously with a high probability, the object is correctly deleted by the contract, and the later operations become a UAF; under the suite load
+  the timing is different and it was luckily green (aubsan 12/12 green, a release single run 5/10 crashing). The reasoning in the comment,
+  "the owner is holding it so it cannot die early", does not hold. Changed to two stages (first add them all concurrently and
+  join, then release them all concurrently), and every Release is the share that thread added earlier, and the same-word concurrent
+  RMW is still there; after the change, release **20/20** and aubsan **8/8** all green. The lesson: **a concurrency criterion
+  also has to be walked through once for "does the contract allow this operation" — releasing someone else's reference is not a gauge, it is dragging
+  a correct implementation into undefined behavior**.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3932 cases, zero failures** (measured; +2 is the two criteria of the B240 recheck; the 8 cases of testConstructor
+  are counted again).
+
+**2026-11-07 (B241: the CreateObject that cdlc generates for `Constructor() = delete` answers success but builds nothing, fixed)**:
+
+- **The criterion went first and caught it on the spot**: task item three spread B239's "creation by reflection agrees with creation directly"
+  to the whole component (testClass added `TestEveryCoclassIsBuiltByItsReflectedDefaultConstructor`:
+  built coclass by coclass through `CClass::New` + `NewInstance`, and what is built must be alive and
+  `IObject::GetCoclass` must name itself consistently; one whose constructors all take parameters answers UOE and hands nothing over).
+  The first run was red at once: `CAttributedCharacterIteratorAttribute` answers NOERROR, and the object is
+  null — the contract "answering success means there is a thing" is broken by the generated code.
+- **The root cause**: CDL `Constructor() = delete;` (two places in the whole libcore repository, CAttributedCharacterIteratorAttribute
+  and CDateFormatField of text.cdl, both marker classes deliberately not allowed to be
+  constructed from outside) generates, through cdlc, a class object's `CreateObject` that only writes
+  `*object = nullptr;` and then falls into the common tail `return NOERROR;`. The metadata itself already records
+  `COCLASS_CONSTRUCTOR_DELETED`, and the error is only in the emission branch; and it is not only the reflection door — any
+  direct `CoCreateInstance` likewise gets NOERROR + null.
+- **The fix**: the deleted branch was changed to answer `E_UNSUPPORTED_OPERATION_EXCEPTION` (the same code as the two existing precedents of the same family:
+  the generated default body of "no constructor declared", and the
+  `Class::NewInstance` loop of "all constructors take parameters" running out); `return NOERROR` was moved into the else branch, and the generated thing
+  no longer carries an unreachable second return. The host cdlc was rebuilt and then overwrote the prebuilt
+  (tools/x64/cdlc, checked in).
+- **A/B clean**: the old and the new host cdlc each generated one copy, diffed file by file, and after the embedded paths were normalized
+  `_cdlc_generated_all.{h,cpp}` are the same character by character — **not one metadata byte moved** (the fixed-seed
+  metadata fuzz criterion is not disturbed), and the substantial difference is exactly one place each, in the two coclass files, of
+  `return NOERROR → return E_UOE`. The three trees (rls/aubsan/tsan)
+  touched text.cdl, regenerated, and rebuilt.
+- **The second criterion**: `TestTheMarkCoclassesThatRefuseToBeBuilt` pins the two marker classes
+  one by one (UOE + nothing handed over; the Java counterpart is the `InstantiationException` of `Class.newInstance`,
+  filed under the same code of the family "this construction is not supported").
+- The project recorded: cdlc's `-gen` has to be run from the component src directory with absolute `-i/-c` (a relative path
+  reports "Load metadata from comort failed"); the aggregated generated file of the test directory embeds only
+  the header and the metadata, and does not contain the class-object implementation, and the generated things this time affect only the two
+  `_como_*.cpp` of libcore/src, and the test directory does not need to be regenerated.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3934 cases, zero failures** (measured; +2 is the two criteria of testClass of this batch); aubsan
+  testClass 45/45, zero reports (ASAN_OPTIONS carries detect_leaks=0, and the metadata staying resident
+  and leaking already exists).
+
+**2026-11-07 (B242: the answer of ToArray of "copy according to the collection" is dropped, three places fixed)**:
+
+- **The clue of "its own people are inconsistent"**: `LinkedList::AddAll` is
+  `FAIL_RETURN(c->ToArray(&aHeld))`, while two places of `ArrayList::AddAll` and
+  `Vector::Constructor(ICollection*)` drop the answer on the ground. A whole-library scan of the same shape
+  found 4 places in all, and the 4th (`ThreadPoolExecutor::TakeOutWhatWasStopped`) was checked and
+  not changed: an internally self-held queue cannot refuse, and a private function has no ECode channel, recorded as it is.
+- **The deviation**: a collection whose `ToArray` always refuses CME (the `RefusingCopy242` stub)
+  lands in, and Java's `addAll`/`Vector(Collection)` throw the rejection outward; this side's
+  `ArrayList::AddAll` answers success and adds nothing, and `Vector(Collection)` builds an empty
+  vector and answers success. The fix is `FAIL_RETURN` at the three places, and a constructor failure is propagated by the generated `New` wrapper
+  (`made` is empty).
+- **The criterion**: testArrayList 34→36 (two AddAll cases: ECode=CME and the list as it was),
+  testVector 28→29 (the construction criterion: ec=CME and `made` empty). **The before-the-change comparison**:
+  the three `FAIL_RETURN` were taken off and rebuilt — the two arraylist cases red, the one vector case red, and
+  a temporary print pinned `ec=0x0` (the code swallowed) + a vector handed over; after the restore, all green. aubsan
+  both binaries all green, zero reports.
+- **The project recorded (both lines matter)**: (1) the vector test file is LF with stray CRLF mixed in,
+  and an append must be done by bytes, or rewriting the whole piece deletes everything and adds everything; (2) **when testVector does not compile,
+  make's error is swallowed by tail, and a stale binary made me misjudge "green" for one round** — the filter the criterion
+  uses must be able to match the new case name before it shows that the new stub was really compiled in; `SyncObject`
+  is in `como::core` (it needs using + include), and `IID_ICollection` inside the macro is
+  expanded without qualification (the file has to have `using como::util::IID_ICollection;`).
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3937 cases, zero failures** (measured; +3 is the three criteria of this batch); aubsan both binaries all green,
+  zero reports.
+
+**2026-11-07 (B243: the window lookup of AbstractList drops the answer + the direction of LastIndexOf is wrong, fixed)**:
+
+- **The criterion went first, and what was caught first is the wrong direction**: a criterion of IndexOf/LastIndexOf of a healthy window was added to testArrayList
+  (including a null element at each position), and it was red on the spot —
+  `subList(0,3).lastIndexOf(3)` answers **-1** and should answer 2. The root cause:
+  `AbstractList::LastIndexOf` walks backward with a listIterator **starting from the head**
+  (`HasPrevious` is immediately false), and Java is `listIterator(size())` walking from the tail;
+  ArrayList itself has an override that walks the array directly, so the existing tests never went red, and the victim is
+  an inheritor of the kind `ArrayList::Sublist`.
+- **Two places in the same function that drop the answer were fixed together**: `HasPrevious`/`Previous`/`Next` are all
+  the comma writing that drops the answer (`hasPrev` enters the loop condition uninitialized); the answer of `GetSize`
+  is also dropped — the CME of a window that has gone invalid is swallowed into a garbage size, and `GetListIterator(size)`
+  then answers **IOOBE(0x80010105) rather than CME(0x80010901)**, and the evidence chain was pinned in the before-the-change
+  comparison. The fix: every walk-through call is `FAIL_RETURN`, and the walk was changed to
+  `GetListIterator(size, it)`, walking from the tail.
+- **The criterion**: testArrayList 36→39 (three positions of a healthy list + the two
+  lookups of an invalid window must answer CME + no position handed over). The before-the-change comparison: the wrong direction red on the spot (-1 vs 2),
+  and the IOOBE chain red on the spot (the code does not match); after the fix, all green. aubsan testArrayList 39/39,
+  zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3940 cases, zero failures** (measured; +3 is the three criteria of this batch).
+
+**2026-11-08 (B244: map equality drops the answer of the parameter map on the ground, six places fixed)**:
+
+- **A whole-library scan of the comma writing** (the `if (x->Foo(y), ...)` family): of the ten-plus places left in libcore,
+  only the six places of `AbstractMap::Equals` and `Hashtable::Equals` land on **the map the caller
+  passed in** — the `othSize` of `GetSize` is a stack value nobody ever wrote, and a refusing map
+  landing in has equals answer "different" rather than CME; `t->Get(key, v1);` of the non-empty branch of `Hashtable::Equals`
+  is also dropped (the other branch of the same function has long been `FAIL_RETURN`, and when B229
+  closed it this one was missed — "only one place of its own people did not follow"). The other comma points are all on internally self-held
+  structures, with no public injection path, checked and not changed, recorded as it is.
+- **The criterion** (the `RefusingMap244` stub, SyncObject+IMap): testCollections
+  102→103 (`GetSize` always refuses CME; before the change ec=0 measured red), testHashtable
+  38→39 (`GetSize` answers 1/NOERROR, `Get` refuses CME, walking the non-empty branch and pinning
+  line 619; before the change ec=0 measured red). After the fix all green, aubsan both binaries zero reports.
+- **The project recorded**: the collections test file already has several stub blocks of the same shape `size = 1;`,
+  and a python whole-block replacement hit 6 places — changed by line number; AbstractMap.cpp is CRLF mixed with LF,
+  and a whole-file replace_in_file deletes everything and adds everything, and it has to be changed by bytes. The dilemma of the criterion stub: the same
+  stub has to pin both GetSize and Get — one copy is put in each of the two files, each designed for the branch it has to walk,
+  and the first version of the stub on the collections side had GetSize answer 1, so after the fix it legally answered
+  "different", and the criterion was red for nothing for one round, and it turned green only after it was changed to refuse.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3942 cases, zero failures** (measured; +2 is the two criteria of this batch).
+
+**2026-11-08 (B245: equals of CHM also drops the answer of the parameter map, two places fixed)**:
+
+- The third place of the same family as B244: `m->Get(p->mKey, v);` and `m->GetEntrySet(entrySet);` of `ConcurrentHashMap::Equals` both do not take the answer.
+  A parameter map whose `Get` always refuses CME lands in, `v` is a value nobody wrote, and after the comparison it answers
+  "different" + NOERROR; if Java's `m.get(key)` throws, it throws. The fix is two lines of
+  `FAIL_RETURN`.
+- **The criterion**: testConcurrentHashMap 50→51 (the `RefusingGetMap245` stub:
+  `GetSize` answers 1/NOERROR, `Get` always refuses CME; before the change ec=0 measured red, after the fix green).
+  That place of `GetEntrySet` has no independent criterion (the before-the-change behavior lands on FOR_EACH(null), and the shape
+  cannot be controlled, recorded as it is). aubsan testConcurrentHashMap 51/51, zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3943 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-08 (B246: String.valueOf(Object) swallows a rejection of the object's ToString, fixed)**:
+
+- one of the last two places after the remaining call sites of the static helper of the swallowed-code family were classified one by one (the other,
+  `CStringBuilder::Append(IInterface*)`, was checked and confirmed already fixed by B193 — "its own people
+  already fixed, and this place did not follow" is not a defect). `CString::ValueOf(IInterface*, String&)`
+  is the implementation of `StringStatic::Class::ValueOf(Object)`, `str =
+  Object::ToString(obj); return NOERROR;` — a refusing object landing in hands over garbage text
+  and answers success; Java's `String.valueOf(obj)` is `obj.toString()`, and if it throws, it throws.
+  The fix follows the B193 shape: null answers "null", a non-runtime object takes the old path,
+  and after `IObject::Probe` it is `FAIL_RETURN`.
+- **The criterion**: testCString 21→22 (the `RefusingText246` stub: SyncObject directly
+  overrides ToString — SyncObject itself is already IObject, and the stub listing IObject again hits
+  "an ambiguous base class"; the stub pointer is converted in two segments through `(IInterface*)(IObject*)`). The before-the-change
+  comparison: rolled back and rebuilt, ec=0 measured red; after the fix all green, aubsan testCString 22/22,
+  zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3944 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-08 (B247: FieldPosition swallowed a rejection of the attribute, fixed)**:
+
+- the last public injection point of the classification of the remaining call sites of the static helper: `Object::Equals(mAttribute, ...)` of `FieldPosition::Equals`
+  and `Object::ToString(mAttribute)` of `ToString` — the attribute is a public construction parameter, and a refusing
+  attribute landing in has equals answer "different" + NOERROR, and toString hands over garbage text and answers
+  success; if Java's `attribute.equals/toString` throws, it throws. Two places of `MatchesField` in the same file were checked and not changed (a Boolean return, and an internal helper has no ECode channel, recorded).
+- The fix: `Equals` changed to `FAIL_RETURN(como::util::ElementEquals(...))`
+  (the same-pointer short-circuit semantic agrees with Java); `ToString` follows the B193/B246 shape.
+- **The criterion**: testFieldPosition 12→13 (the `RefusingAttribute247` stub:
+  SyncObject + the empty marker interface IFormatField, **two instances** to get past the B227 short-circuit; before the change
+  both places ec=0 measured red, and toString hands over the garbage text `mAttribute=(null)`). After the fix
+  all green, aubsan testFieldPosition 13/13, zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3945 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-08 (B248: %s of Formatter swallows a rejection of the parameter's ToString, fixed)**:
+
+- the same family as B235's `%h`: `Print(Object::ToString(arg))` of `PrintString`
+  swallows a rejection into garbage text and keeps printing — Java's `%s` is `String.valueOf(arg)`,
+  and if `arg.toString()` throws, it throws outward from `format`. The fix follows the B193/B246 shape.
+- `PrintBoolean` of the same function was checked and not changed: Java's `%b` does not call
+  `arg.toString()` at all (it only takes the truth value), and there is no rejection to propagate; the assembly of `Print(String)`
+  goes by bytes and is NUL-safe (after B83).
+- **The criterion**: testFormatter 20→22 (the `RefusingText248` stub — `%s` propagates CME,
+  before the change ec=0 measured red; `%b` pins the contract "the text is not asked": the same refusing parameter answers "true").
+  After the fix all green, aubsan testFormatter 22/22, zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3947 cases, zero failures** (measured; +2 is the two criteria of this batch).
+
+**2026-11-08 (a follow-up of B241: a whole-repository crash scan of the rebuilt cdlc, zero crashes)**: the crash scan of the year 38777791 was rerun with the cdlc rebuilt by B241
+(including the change of the deleted branch and of moving the return) —
+397 .cdl × the component mode (walking the EmitCoclassCpp path that B241 changed) + the two main components libcore/Module × the three modes service/client/draftcode,
+403 calls in all, **zero signal crashes** (255 is the normal return of a parse failure, counted by the filter method of 38777791,
+`rc>128 && rc!=255`).
+
+**2026-11-08 (a full quality audit: the concurrency soak baseline + the walk-through of Observable/Timer/the generator recorded)**:
+
+- **The concurrency soak baseline (evidence of sections six/seven of the audit)**: comoConcurrentSoak of the current HEAD
+  was run on the release tree for 5 seeds (20261099/20261018/424242/
+  555001/90210) ×300s — **all rc=0, `lost from maps 0`**, zero crashes.
+- **Observable**: lined up with Java one by one (notification in reverse order, the snapshot, the moment of clearChanged,
+  the propagation of an Update exception, the NPE of AddObserver(null)), not changed.
+- **Timer**: as a whole it has no test directory (the coverage gap recorded); one semantic disagreement with Java
+  was judged not to fix — `TimerTask::Run()` is void, and Java's "a task exception kills
+  TimerThread, and a later schedule throws ISE" has no channel that can express it in the C++ model;
+  the rest (the delay/period boundary, the next moment of fixed-rate and of fixed-delay,
+  not running after Cancel, Purge) is aligned with Java.
+- The swallowed code of `Object::GetHashCode` of `Arrays::GetHashCode(Object[])` —
+  an Integer return has no channel, and it is merged into the model-limit list already recorded by B234.
+
+**2026-11-09 (B256: a Scanner that has been closed does not refuse — the five questions were given ISE, and the HasNext family having no channel is recorded)**:
+
+- a walk-through of Scanner (285 lines, with no test at all): Java's `ensureOpen()` throws IllegalStateException for every question
+  after it is closed; the five questions of COMO's Next family read as usual and answer
+  NoSuchElement / silently. The fix: the five questions (which have an ECode channel) were given
+  `mClosed → como::core::E_ILLEGAL_STATE_EXCEPTION`; the `HasNext*` family answers
+  Boolean and has no channel, and Java's ISE cannot be expressed — the deviation is recorded as it is (HasNext answers
+  false), and it is not hidden.
+- **testScanner (a new directory, 5 cases all green)**: a token round trip, a number question taking the number and leaving the wrong
+  card, nextLine including a token the walk held back and the leading spaces (**the JDK probe nextLine=
+  [ bb]** — a famous pitfall, and the first version expecting "bb" is a wrong expectation, not a wrong implementation), the \r\n line ending,
+  and the five closed questions ISE + HasNext false. The test source uses a local IReader stub (pure ASCII
+  byte by byte), avoiding the dependency on the cdlc generated things of client mode.
+- Regression: the release full suite is **247 binaries / 246 passed / 0 failed / 8 skipped /
+  3970 cases, zero failures** (measured; +5 is testScanner); aubsan testScanner 5/5,
+  zero reports.
+
+**2026-11-09 (the environment recorded: reconfiguring the stress script strips ZeroMQ out of comort — a stress-path variant of an existing pitfall)**:
+
+- the build step of `runStressTest.sh` reconfigures
+  cmake with `COMO_WITH_STRESS_TEST=enable` but **does not carry** `RPC_OVER_ZeroMQ_SUPPORT_Enable` — comort.so loses every
+  Czmq symbol (nm measured 0), servicemanager dispatches only by dbus, 9088 does not
+  answer, and the stress test reports "[ERROR] servicemanager is not answering". This is
+  that pitfall of 38169969 (a bare cmake strips ZeroMQ) hit once more through the stress-script path.
+- **The recovery and the verification**: comort was reconfigured and rebuilt with both switches (the Czmq symbols came back to 20),
+  and the `-f rpc` section of the suite is 6 binaries, 48 cases, zero failures — the ZMQ face recovered.
+- **The root cure**: the script guard originally looked for a subdirectory target by `make help` (measured grep=0,
+  and it never hits) — changed to read the ZeroMQ trace in `comort.dir/build.make`; after the fix,
+  a 30-minute stress test rerun **in an environment with no switch** passed once: Result PASS, the RSS of the client /
+  service / servicemanager flat (34→37MB), threads 6→6,
+  fds/sockets back to the original values, zero crashes and zero errors. Keeping ZMQ on the stress path is closed from here.
+- **The discipline made solid**: before any operation that triggers a cmake reconfiguration (the stress script, a manual cmake .),
+  first confirm that both switches are in the environment; afterwards verify with
+  `nm -D comort.so | grep -c Czmq`.
+
+**2026-11-08 (testTimer: the first test directory of Timer, 9 cases all green)**:
+
+- Timer as a whole had no test before. A new test/libcore/como/util/timer was built (a pure C++
+  test, with no cdlc generated thing; the generated header of SyncObject is resolved through
+  ${CMAKE_BINARY_DIR}/system/entrypoint) — 9 cases: a one-shot runs once
+  and does not run again, a repeating runs twice or more, a Cancel ahead of time does not run and a second Cancel answers
+  false, a schedule after Cancel answers ISE, one task does not enter two Timers, the delay/period
+  boundary (a negative delay / a zero period / a negative period / an empty task, four places of IAE+NPE), Purge takes away
+  what was cancelled and the second time is 0, ScheduledExecutionTime is about equal to now+delay, and after it has run
+  Cancel and entering a new task again.
+- **A difference lesson**: the first version asserts "after it has run, cancel() answers true" — the Java document writes plainly that
+  after a one-shot has run, cancel() answers **false** ("scheduled for one-time
+  execution and has not yet run" no longer holds), and it is a wrong expectation, not a wrong implementation.
+- Regression: the release full suite is **246 binaries / 245 passed / 0 failed / 8 skipped /
+  3965 cases, zero failures** (measured; +9 is testTimer); aubsan testTimer 9/9, zero
+  reports.
+
+**2026-11-08 (an audit walk-through: the scaling of ByteBufferAs*Buffer agrees with the COMO Char width, a false alarm confirmed)**:
+
+- a walk-through of Slice of ByteBufferAsCharBuffer: `(pos << 2)` was suspected to be a 4-byte scaling error —
+  it was verified that COMO's Char is char32_t (comotypes.h:46, 4 bytes), and the scaling is correct;
+  Java's `(position() << 1)` corresponds to its 2-byte char, a known width difference of the platform,
+  not a defect. This family (the six views Char/Short/Int/Float/Long/Double) follows the Android
+  direct translation, and the test face is covered by probes/io/directbytebuffer.
+
+**2026-11-08 (an audit walk-through: HandIn/SetCorePoolSize/SetMaximumPoolSize of ThreadPoolExecutor, one defensive correction)**:
+
+- the enqueue order of Execute/HandIn, the Android-changed semantic of SetCorePoolSize
+  (it does not refuse exceeding max, it pre-starts min(delta, waiting) and counts by core, and shrinking the core interrupts
+  the idle) and SetMaximumPoolSize — lined up one by one with the measured notes of OpenJDK 17 (the implementation
+  already carries the measured notes inside), and no change is needed.
+- One defensive correction: `ICollection::Probe(mWorkQueue)->GetSize(waiting);` of SetCorePoolSize does not check that Probe is empty and
+  drops the answer (an internally self-held queue currently cannot refuse, there is no criterion, and the disclosure is recorded; TakeOutWhatWasStopped of B242 is the same shape, but this place has an ECode channel).
+- Regression: testExecutor 51/51 (rls/aubsan); the release full suite is 246/245/0/
+  3965, zero failures.
+
+**2026-11-08 (B255: a group number of Matcher out of bounds has no guard + Reset(null) answers the wrong exception family, fixed)**:
+
+- the second round of the walk-through of the regex module: `Group(group)` of the same file has long carried a group-number guard
+  (Java IOOBE), while `Start(group)/End(group)` read
+  `mMatchOffsets[group*2]` directly — an out-of-bounds group number reads out-of-bounds memory, and a garbage offset is handed out as the group position
+  (under release there is no CHECK). "Its own people in the same file already fixed, and these two places did not follow".
+  `Reset(null)` answers IAE and logs an error of the caller; Java answers NPE.
+- The fix: `Start/End` were given the same guard as `Group`; the null of the two `Reset` was changed to
+  NPE, and the log was withdrawn; the answer of `GetLength` was connected.
+- **The criterion**: testRegex 56→58 (three places of a group number IOOBE and no position handed over, group 0 as usual,
+  and a negative likewise refused; Reset(null) answers NPE). The before-the-change comparison: the four questions of Start/End, ec=0 measured
+  red. The assertion of the existing `ResetRejectsANullInput` was changed from IAE to NPE (**changing an existing assertion
+  disclosed**: what it locks is the old behavior that deviates from Java). After the fix 58/58 all green, aubsan zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3956 cases, zero failures** (measured; +2 is the two criteria of this batch).
+
+**2026-11-08 (B254: the element-level equality of replaceAll/indexOfSubList swallows a rejection, two places fixed)**:
+
+- a walk-through of the remaining utilities of Collections: the Fill/Copy/Rotate/Shuffle/Frequency/
+  Disjoint/AddAll/Sort family is already all FAIL_RETURN, clean; `Object::Equals(oldValue, ...)` of `ReplaceAll`
+  and the two places of `StandsAt` (shared by indexOfSubList/
+  lastIndexOfSubList) swallow an element's rejection into "not replaced" / "not in" —
+  if Java's `oldVal.equals(element)`/`AbstractList.equals` throws, it throws outward.
+  Both places were changed to `ElementEquals` (the null semantic / the same-pointer short-circuit / the propagation agree).
+- **The criterion**: testCollections 104→105 (the `RefusingEqualsElement254` element
+  stub, two instances to get past B227 — replaceAll asserts CME and changed=false,
+  and indexOfSubList asserts CME and no position handed over; before the change both places ec=0 measured red). After the fix
+  all green, aubsan 105/105, zero reports.
+- **The environment recorded**: in this round's full suite, three cases of testBugHuntRPC were red (a name unique to dbus,
+  "was not provided by any .service files"), and after the leftovers were cleared a single run was 11/11 all green
+  — an environmental failure of a dbus connection being reclaimed by the bus under load, with nothing to do with this batch's change (the change
+  is a pure text tool, and it does not touch RPC), agreeing with the environmental shape of the existing baseline.
+- Regression: the release full suite is below (filled back from the measurement).
+
+**2026-11-08 (B253: a rejection of the walk-through branch of Collections::Reverse is swallowed and then garbage is written, fixed)**:
+
+- the dropped-answer scan of the third module of the audit (Collections.cpp, 4425 lines, the largest in the whole library):
+  `rev->Previous/fwd->Next/fwd->Set/rev->Set` of the iteration branch of `Reverse` all do not
+  take the answer — a list with size≥REVERSE_THRESHOLD(18) and not IRandomAccess walks the iteration
+  branch, and a refusing walk landing in has `Set(garbage)` really write the list bad (the before-the-change comparison, walksets=18,
+  measured red); in Java, if previous()/next() throws, it throws outward, and no set happens.
+  The dropped answer of `GetSize` was fixed together.
+- **A lesson of the audit process (one round of false positive)**: the first version of the criterion used a 3-element list —
+  below `REVERSE_THRESHOLD=18` both Java and COMO walk the Swap branch (Java's
+  `list instanceof RandomAccess` short-circuit likewise does not look at the iterator), the behavior agrees, and it was falsely
+  red; the diagnostic print pinned step by step "it walks Swap rather than the iteration branch", and the criterion was changed to 19 elements before it
+  really stepped into the iteration branch.
+- **The criterion**: testCollections 103→104 (a fully delegating stub + a walk that only counts and does not refuse,
+  asserting that after Reverse of a 19-element list the content is as it was and walksets==0). After the fix all green,
+  aubsan 104/104, zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3953 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-08 (B252: replaceAll/replaceFirst do not refuse a null replacement text, fixed)**:
+
+- a walk-through of the regex module (Pattern read in full, 474 lines, and a white-box walk-through of Matcher's
+  appendReplacement/appendTail): `replacement.IsNull()` of `ReplaceAll/ReplaceFirst` has
+  no check — null is taken as empty text, it answers success, and **the match is deleted from
+  the result** (the before-the-change comparison measured `replaced` becoming `""`); Java answers NPE.
+- The replacement shape of `AppendEvaluated` was lined up one by one with the JDK 17 probe: `$x` not a digit,
+  `$` at the end, `\\` at the end, and `${x` unclosed, four places of IAE; `\\q` escaped, the group-digit
+  boundary of `$12` (when there are not enough groups, the first group is taken and the rest is left as text), the named group `${name}`, `$0` —
+  no change needed. The dropped answers of `Find/Start/End` of `Pattern::Split` were checked as benign
+  (Find is always NOERROR; Start/End go through EnsureMatch, and Find is already real).
+- **The criterion**: testRegex 54→56 (null refused + an eight-line replacement-shape JDK difference).
+  The before-the-change comparison measured red (ec=0 and the result written empty). aubsan testRegex 56/56, zero reports.
+- Regression: the release full suite is below (filled back from the measurement).
+
+**2026-11-08 (B251: a rejection of a sequence of AbstractStringBuilder is dropped, and data corruption was caught on the spot, four places fixed)**:
+
+- the first batch of the new task (a full quality audit): the Objects module, 251 lines of implementation and only 2 cases of tests,
+  and after the difference against JDK 17 **the semantic is entirely aligned, and no defect was found** (an int-boundary difference line was added,
+  checkFromIndexSize(0,MAX,MAX) passes / (MAX,1,MAX) refuses, testObjects
+  2→3); turning to the StringBuilder module caught a real defect at once: `s->GetLength(len);` of `Append(ICharSequence*)`
+  does not take the answer, a garbage length walks into `Append(s, 0, len)`, and
+  **the builder's content is really written bad** (the before-the-change comparison measured `"kept"` becoming `"nnullkept"`);
+  `ToString` of `Append(IStringBuffer*)` of the same family of functions, and two places of `Insert`, have the same illness,
+  while the ranged Append in the same file has long been `FAIL_RETURN` — "its own people in the same file already
+  fixed, and these places did not follow". If Java's `sb.append(cs)` has `cs.length()` throw, it
+  throws outward.
+- The fix: `FAIL_RETURN` at the four places.
+- **The criterion**: testStringBuilder 33→34 (the `RefusingSequence251` stub:
+  SyncObject+ICharSequence, asserting that the three places propagate CME and the builder's content is as it was).
+  Before the change the three places were red and the content corruption was measured. The StringJoiner walk-through lined up with Java one by one (a null
+  element answers "null" through AppendNull, agreeing), not changed.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3950 cases, zero failures** (measured; +2 is the B251 criterion and the objects boundary case).
+
+(One batch of B252: **245 / 244 / 0 / 8 skipped / 3952 cases, zero failures**, measured; +2 is
+the two criteria of B252. One batch of B253 is 3953 (+1); one batch of B254 is 3954 (+1), all measured —
+that round of the suite of B254 also had three environmental reds of dbus of testBugHuntRPC, and after the leftovers were cleared a single run
+was 11/11 all green.)
+
+**2026-11-09 (B257: the deadline branch of Exchanger does not check that a meeting has already happened, fixed; the first TSan soak run characterized and recorded)**:
+
+- **B257 (a real defect, the third place where its own people are inconsistent)**: the deadline
+  branch of `Exchanger::Meet`, after `wait_until` returns a timeout and the lock is taken back, **does not check `mine.taken`** and answers
+  a timeout directly — if the other side happens to finish the meeting in the gap of waiting for the lock (writing `taken`/`leftForThem`,
+  clearing `mWaiting`, and answering success), a "half meeting" appears: the giver holds the taker's
+  thing and answers success, while the taker answers a timeout and leaves the other side behind. The same family,
+  `SynchronousQueue::Meet` (B191) and `LinkedTransferQueue::TakeOut`,
+  already check `mine.mMet` first on the timeout branch — Exchanger missed it. The fix: the deadline
+  branch checks `mine.taken` first, and if a meeting has already happened it breaks to answer the value (the same writing as B191).
+  The interrupt branch rechecks taken first through the loop condition, and does not need to be changed.
+- **The criterion**: testExchanger 10→11 (`ADeadlineThatLostTheRaceWithAMeetingWasStillAMeeting`: 100 rounds of reconciliation, the taker times out at full amount, and the giver arrives near the deadline
+  — **a two-way linearization contract**: the giver answering success ⇒ the taker answers the value and the numbers
+  match; the taker answering a timeout ⇒ the giver also answers a timeout). **The before-the-change comparison is valid**: rolled back and rebuilt,
+  1 red in 3 runs (the criterion of B191 could not catch it then, and this one can), and the fixed state is all green in 5 runs.
+- **The B258 lesson of the criterion itself recurring**: the Taker stub stores a bare `ITimeUnit*`, and the main thread's
+  temporary AutoPtr has already been released — **aubsan caught a heap-use-after-free on the spot** (the Taker
+  thread reads an object already destroyed); a reference a criterion thread holds must be kept alive by itself (an AutoPtr member),
+  and after the fix aubsan is 11/11, zero reports.
+- **The first TSan soak run (rc=66, recorded as it is, with no conclusion drawn)**: the logic
+  criteria of one 300s round are all zero (met 5808 lost 0, queued/totals lost 0), but TSan reports
+  1581 data races — the body is an existing family: the double-lock of BlockingQueue's
+  `timed_mutex`+`condition_variable_any` (the libstdc++
+  cv_any interaction, and the later deque races are suspected to be its chain), the RefBase destruction-period
+  dtor/delete/vptr family, and the thread-birth singleton family; **Exchanger also
+  appears 108 times (the AutoPtr read/write pair of `brought`) and is not yet characterized** — what Exchanger uses
+  is a plain mutex + condition_variable, and in theory the mutex arc should hold, waiting for
+  the next batch to characterize it specially (a real race, or a chain of TSan epoch damage).
+- Regression: the release full suite is **247 binaries / 246 passed / 0 failed / 8 skipped /
+  3971 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-10 (the "waiting for an injection path" of the GetHashCode of five classes' private members closed: the type being hashed cannot refuse, checked and not changed)**:
+
+- the "five classes' private-member GetHashCode lacks an injection path" left hanging when B234/B247 closed, characterized one by one:
+  (1) what AttributedCharacterIteratorAttribute hashes is **a String box**
+  (CString::GetHashCode is a pure content hash, and cannot refuse); (2) DateFormat hashes
+  NumberFormat (its GetHashCode is pure arithmetic); (3) Calendar hashes mZone
+  (TimeZone has no override → the base-class identity hash, and `Object::GetHashCode` is always
+  NOERROR); (4) CalendarDate uses the comma writing `(IsNormalized(norm), norm)`
+  — but `IsNormalized` only returns a member, always NOERROR, and garbage is unreachable;
+  (5) DecimalFormatSymbols is pure Char arithmetic, with no call.
+- **Conclusion: every type being hashed cannot refuse, and the swallowed code is unreachable at every place — checked and not changed,
+  and all five items are closed.** The "waiting for an injection path" list is cleared to zero from here.
+
+**2026-11-09 (a walk-through recorded: the reconnaissance of the net and security packages closed)**:
+
+- **The security package**: the Permission family is already fixed (B261); `AccessController::
+  DoPrivileged` runs the action straight — Java's privilege mark serves the access-check stack
+  walk-back, and COMO has no access-check mechanism, so running straight is the faithful model behavior (recorded); SecureRandom
+  has 12 existing test cases (a native crypto backend).
+- **The net package**: the 21 cases of CURI already include several groups of JDK differences (forms/normalize/resolve/
+  relativize/compareTo/hash); the `InetSocketAddress` walk-through is clean (the null
+  two-address handling of Equals is careful); **a model gap recorded**: Java's
+  `InetSocketAddress(String hostname, port)` and the unresolved variant
+  do not exist on COMO's CDL face (there is only the one construction of InetAddress+port) — if
+  a direct construction from a hostname and the "unresolved" semantic are needed, that is an interface extension at the CDL layer, not a migration defect.
+- InetAddress (9 cases) involves DNS resolution, the difference depends on the environment, and it was not done.
+
+**2026-11-09 (B261: the Permission family of security is a placeholder implementation for the whole family, four layers fixed)**:
+
+- reconnaissance of the security package: the Permission family (217 lines) has no test directory at all, and the walk-through hit
+  the exact center of the shape of task item 2.10 — (1) the coclass constructor **explicitly drops the parameters** (
+  `BasicPermission::Constructor(String(""), String(""))`), and every
+  property permission has no name; (2) `Implies` is always true; (3) `IsReadOnly`
+  is always true, and `SetReadOnly` does not set the bit; (4) `Permissions` stores nothing. Inside the family
+  there is no runtime caller (a latent placeholder), but all of them are public APIs.
+- **All four layers fixed**: the coclass construction passes the parameters through, a real read-only flag (the default is false), real storage
+  + OR implies + snapshot enumeration (a read-only one refuses Add and answers UOE — the same-family code of the Java SecurityException
+  family), and the wildcard of `BasicPermission::Implies`.
+- **The criterion**: testPermissions (a new directory, generated in client mode — the same arrangement as cca/
+  properties; 4 cases): the read-only default and the setting of the bit, the collection's storage/OR/
+  enumeration, a read-only one refusing Add, and **an 11-line wildcard difference table** (the JDK probe line by line, including the cross-class
+  kindcheck and `*` covering a name with no dot). The before-the-change comparison: all red, and the evidence chain of the construction dropping the parameters and of always true
+  was pinned layer by layer by DIAG (the CreateObject arguments are intact → the coclass construction
+  drops the parameters).
+- **The JDK probe corrected one branch order**: `*` implies a name with no dot ("anything"/".")
+  = true — the `*` branch must come before lastIndexOf; the first version was written in the wrong order, and the probe corrected it.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped /
+  3977 cases, zero failures** (measured; +4 is the four cases of testPermissions).
+
+**2026-11-09 (B260: the sub-millisecond remainder of TimeUnit::Sleep is computed into garbage through a saturating conversion, fixed)**:
+
+- a deep-test item of TimeUnit that the user named for a walk-through: `Sleep`'s
+  `nanos = Scale(timeout, unit, NANOS) − Scale(millis, MILLIS, NANOS)`,
+  for a unit ≥ MILLISECONDS, saturates to MAX_LONG at a large value — the "remainder" of the subtraction
+  is truncated to Integer and handed to `Thread::Sleep`, answering IAE out of bounds and silently sleeping extra inside the bounds; Java's
+  `excessNanos` is **always 0** for ≥ MILLISECONDS (cited line by line from the Android8 source),
+  MICROSECONDS is ordinary wraparound arithmetic, and NANOSECONDS is an exact remainder. The fix follows Java
+  unit by unit: ≥ms is always 0, NANO is exact, and MICRO's unsigned wraparound is copied as it is.
+- **The criterion**: testTimeUnit 11→12 (the remainder mechanism locked on both sides of the millisecond boundary, the measured sleep duration of the two units NANO/
+  MICRO falls in the window + a zero remainder for a unit ≥ms). **Recorded as it is, that the end to end cannot be tested**:
+  the millis of the saturation band is a hundred-thousand-year number of days, and the test would hang; the proof of the fix is
+  the Android8 source citation.
+- **Found along the way (the hygiene of an existing case)**: `AnInterruptEndsSleepingAndJoiningAndWaiting` does not clear the flag after interrupting the main thread — the first sleeper of the main thread after it eats an IE;
+  the new criterion clears it with `Thread::Interrupted()` at the start (the Java jsr166 custom), and the hygiene problem of the existing
+  case is recorded and not changed (it is self-consistent inside its own path).
+- Regression: the release full suite is **247 binaries / 246 passed / 0 failed / 8 skipped /
+  3973 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-09 (a walk-through recorded: RemainingCapacity/Offer(timed) of ArrayBlockingQueue and the overflow of TimeUnit::Convert, all clean)**:
+
+- **ArrayBlockingQueue** (the shared BlockingQueue base implementation):
+  `RemainingCapacity` is `mCapacity - size` inside the lock (Java's
+  `capacity - count` ✓); the double null check of a timed `Offer`, `ToNanos`,
+  and "ask once and do not wait" for a non-positive time ✓ — agreeing with Java one by one, not changed.
+- **TimeUnit::Convert/Scale**: overflow **saturates** (truncated to MAX_LONG/MIN_LONG)
+  — isomorphic line by line with Android8's TimeUnit.java (the same method as lines 195–203 of the source,
+  `if (d > +over) return Long.MAX_VALUE`, and desktop JDK17 has the same semantic);
+  the existing table-driven test already covers the boundary (`ACountThatWouldNotFitStopsAtTheEndsOfALong` + the MAX/MIN lines of lines 1578–1598, including the asymmetric line of MIN saturation), not changed.
+- With this, all three candidates of this batch (named by the user) have been checked clean.
+
+**2026-11-09 (a walk-through recorded: the remaining face of SynchronousQueue and LinkedTransferQueue, all clean)**:
+
+- the remaining method face of SynchronousQueue (DrainTo×2/Peek/GetSize/
+  RemainingCapacity/GetIterator/Remove/Offer/Poll untimed): Java's
+  "never holds" semantic agrees one by one (null of DrainTo → NPE, self-drain → IAE, and the count is always 0),
+  not changed.
+- a walk-through of the whole method face of LinkedTransferQueue: `HandOver` uniformly refuses
+  NPE for a null e — the untimed `TryTransfer` lacking a null check is a benign self-inconsistency (no difference in behavior,
+  recorded and not changed); a timed `Offer` answering NPE for a null unit is a deliberate difference of "this library's
+  IBlockingQueue contract" (the comment inside the implementation is on record, and Java does not mind);
+  the `mine.mMet` check of the timeout branch of `TakeOut` is the B191 fix itself ✓.
+- Audit report 05 (concurrency) updated the evidence rounds of batches sixteen through nineteen (B59 closed,
+  B257/B259, the three legs of TSan and the three classes of artifacts).
+
+**2026-11-09 (B259: the deadline of DelayQueue is not the last word on the queue's content, fixed)**:
+
+- the third place of the same family as B191/B257: after `WaitASlice` of `DelayQueue::TakeOut` returns
+  true (the deadline has arrived), it answers "nothing was taken" directly, and does not loop back to recheck the top of the heap. The loop order of Java's
+  `poll(timeout)` is `peek → getDelay → nanos` — **availability comes before
+  the deadline's final answer**: an item that comes due at the same instant as the deadline, Java hands over, and COMO leaves in
+  the queue. The fix: changed to `continue` — the top of the loop rechecks the heap (taken the moment it comes due), and the
+  deadline check at line 559 is the fallback, and termination is kept.
+- **The criterion**: testDelayQueue 19→20 (the invariant lock of 60 rounds of reconciliation: the taker timing out at full amount
+  ⇒ the queue does not keep an item that has already come due). **The before-the-change comparison recorded as it is: 60 rounds did not hit the window**
+  — the collision is at the μs level (the order of Put and Start pushes dueAt to one side constantly), and the criterion
+  is an invariant lock; the proof of the fix is **the loop order aligned with Java (ojluni's peek→delay→
+  nanos)**.
+- The same batch walked through `PriorityBlockingQueue::TakeOut` along the way: the timeout path is safe — the loop
+  condition `mHeap.empty()` is "check again", and the door of taking something is before the deadline's final answer,
+  agreeing with Java, and no change is needed.
+- Regression: the release full suite is **247 binaries / 246 passed / 0 failed / 8 skipped /
+  3972 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-09 (the root cause of the TSan artifact closed: the necessity and the cost of setarch -R, settled by experiment)**:
+
+- **The causal chain is complete**: (1) on this kernel TSan cannot start without
+  `setarch $(uname -m) -R`
+  (`FATAL: unexpected memory mapping` — cvany_repro/exch_repro and
+  the COMO tree have the same illness); (2) after -R is turned on (ASLR turned off) TSan can run, but **a pure std
+  minimal reproduction** (zero involvement of COMO) already shows a double lock and a same-lock race:
+  `cvany_repro` (timed_mutex + cv_any) and `exch_repro` (a plain mutex +
+  a plain cv, mirroring the stack Meeting shape of Exchanger::Meet + the timeout
+  branch of the B257 fixed version) both reproduce — **the shape of the report is the same, character by character, as the COMO soak**.
+- **The settlement upgraded**: the 433 places of Exchanger and the 696 double-lock lines of BlockingQueue
+  were upgraded from "a high-probability artifact" to **an artifact settled by experiment** — the same shape
+  recurs on pure std code with zero involvement of COMO; every mutex-arc class of report of the COMO TSan tree
+  carries the interaction-disorder floor noise caused by `setarch -R`.
+- **The reading discipline made solid**: a red report of the COMO TSan tree first passes three artifact screens (the destruction-period
+  family / stack-slot aliasing + stack coloring / the setarch interaction disorder), and only a real race that passes the screens enters
+  known-issues; after this round's three-class screening, **zero real races**.
+
+**2026-11-09 (the double-lock of BlockingQueue settled: a pure libstdc++ minimal reproduction, a tool artifact archived)**:
+
+- all 696 double-lock lines of the TSan soak report family land on
+  the **internal _M_mutex** of `BlockingQueue::WaitASlice → condition_variable_any::wait_until`
+  (the `timed_mutex` + `cv_any` combination). The judging experiment:
+  **a pure libstdc++ minimal reproduction** (`cvany_repro.cpp`: one timed_mutex + one
+  cv_any + two threads of timed wait/notify, zero involvement of COMO) reproduces under TSan
+  **a report of the same shape** — the internal lock `_M_mutex` of `notify_all()` is recorded as a double lock,
+  and the Location is likewise the 56B `_Sp_counted_ptr_inplace<mutex>` block inside cv_any
+  (/home/xilong/hd8t/tmp/cvany_repro.cpp).
+- Conclusion: **a known interaction artifact of libstdc++'s condition_variable_any and the TSan interceptor**
+  (a known-problem family of GCC), not a recursive lock of COMO. The double-lock of BlockingQueue
+  is archived; the deque race reports chained along with it (the epoch of the same lock
+  is polluted and then the whole line is a false positive) are archived in the same batch.
+- With this, all three big classes of the TSan soak report family are characterized: a destruction-period modeling artifact (RefBase
+  relaxed atomics + delete), a stack-slot aliasing artifact (433 places of Exchanger),
+  and a cv_any library-interaction artifact (696 lines of BlockingQueue) — **zero real races**.
+
+**2026-11-09 (the TSan soak characterized: the deadlock detector's lock stack overflowing causes a 24s early death, and after it is turned off a full 300s runs with the logic all zero)**:
+
+- the first run died at 24 seconds: `FATAL: ThreadSanitizer CHECK failed
+  sanitizer_deadlock_detector.h:67 "n_all_locks_ < 64"` — **the lock-stack capacity of the TSan deadlock
+  detector (64 layers) is filled up by the lock depth of the component-creation path**, a limit of the tool itself
+  killing the process, not a deadlock of the code under test. After `TSAN_OPTIONS=detect_deadlocks=0` (keeping
+  the data-race detection) it ran a full 300s: rounds 110, queued/totals/met all
+  lost 0, **`lost from maps 0`**, zero heap-use-after-free/double-free/
+  FATAL.
+- The classification of the 8589 warnings (classified by sed): 564 vptr ctor/dtor races +
+  comoref.cpp:1288/920/586 (the RefBase destruction family) + tsan_new_delete —
+  **the destruction-period family**: the delete caused by releasing the last reference of an object, and another thread's
+  relaxed atomic read (a fetch_sub that is not zero does not touch the object), have no
+  happens-before arc under the TSan model, and are recorded as a race — the known modeling-artifact
+  shape of TSan-vs-RefBase (after fetch_sub returns non-zero, B no longer touches the object, and it is actually safe).
+- **The 433 places of Exchanger (the read/write pair of brought) characterized as a high-probability artifact**: the report's
+  "Location is stack of thread T25" — the meetings section of the soak has a single-instance
+  exchanger for the pairs threads to exchange repeatedly, and consecutive iterations of the same thread put `Meeting`
+  in the same stack slot, and the chrono local and the AutoPtr stack alias make TSan record the write of the previous iteration
+  as a preceding access; every access inside a round is protected by the same mutex, and no real race path was found. **Further evidence**:
+  the attribute line of the "preceding write" in the report is a chrono::duration construction — GCC's stack coloring makes
+  `brought` (line 73) and `deadline` (line 92) share a stack slot in the same frame, and after TSan's
+  shadow cell is overwritten by the later chrono write the attribute line is misaligned; and both sides are in the same lock
+  (the read side is annotated mutexes: write M3822) while the write side is not annotated, which is the shape of a shadow epoch and a lock arc
+  mismatched, not the shape of two unprotected accesses. If a final close is needed: do a comparison experiment of a join per iteration
+  on the meetings section of the soak.
+- **The discipline recorded**: a long pressure run of the TSan tree must carry `detect_deadlocks=0`; the two kinds of artifacts of a TSan report,
+  "the destruction-period family" and "stack-slot aliasing", are considered before a real race when reading.
+
+**2026-11-09 (the leftover on the books of B59 closed: a long soak run of the aubsan tree, zero reports)**:
+
+- the later correction of B59 had hanging on the books "the aubsan soak long run has no valid result"; this round
+  filled it in: after comoConcurrentSoak was rebuilt on the aubsan tree, 2 seeds were run (20261018/555001)
+  ×300s — **all rc=0, zero AddressSanitizer reports, `lost from maps 0`**.
+  Before the fix, the same tool under aubsan showed
+  a heap-use-after-free in about ten minutes (35 seconds the shortest); now 600 seconds of two seeds, zero reports, and the ASan evidence and the release tree's
+  5×300s baseline (recorded by this series of audits) complement each other as a pair.
+- The same batch walked through CopyOnWriteArrayList along the way: the iterator snapshot semantic agrees with Java
+  (a COW iterator never CME, and Remove answers UOE; the set/add of ListIterator is
+  a model gap of the COMO IIterator interface face, recorded as not a defect).
+
+**2026-11-08 (B249: the semantic disagreement of TreeBin::TieBreakOrder with Java settled, judged not to fix)**:
+
+- the leftover item when B234 closed, closed. When the class names are the same, Java uses
+  `System.identityHashCode` to order, and COMO uses `Object::GetHashCode` (the user's
+  hash). Settled at three points: (1) self-consistency is kept — the user hash of the same pair of keys is a stable value,
+  `Find` walks the same TieBreakOrder, and a node that was built can be found; keys of equal value degenerating to a left chain is
+  a shape quirk, not a correctness defect; (2) the runtime has no identity-hash primitive, and adding it would have to touch the object
+  header; (3) a rejection is unreachable — a key whose `GetHashCode` always refuses is already refused at `Put` (B234),
+  and cannot enter the tree, so the swallowed code inside TieBreakOrder is unreachable for a consistently refusing key.
+- Conclusion: not changed. If the runtime introduces an identity-hash primitive in the future, this place is changed together with `Find`.
+
+**2026-11-08 (B250: print(Object)/println(Object) swallow a rejection of the parameter's ToString, four places fixed)**:
+
+- the last public injection point of the swallowed-code family: `PrintWriter::Print/Println(IInterface*)` and
+  two places of the same shape of `PrintStream` — `Write(Object::ToString(obj))`. Java's
+  `print(Object)` is `String.valueOf(obj)`, and **Java only eats the IOException of write
+  into trouble, while a RuntimeException thrown by `obj.toString()`
+  comes out through print** — COMO swallows it into garbage text. The same library's
+  `CStringBuilder::Append` (B193) and `CString::ValueOf` (B246) are already fixed,
+  and "its own people are already fixed, and this place did not follow".
+- The fix: the four places follow the B193/B246 shape; along the way, the null → "null" of PrintWriter was filled in
+  (Java has it); the taking of the text of `Println` was moved outside the lock (Java takes the text before entering the synchronization of print);
+  the write answer of `Print`/`Println` still lands on trouble by the Java semantic.
+- **The criterion**: testPrintWriter 20→21 (the `RefusingText250` stub: Print/Println
+  assert CME and **not one character was written out**, and null answers "null"; before the change both places measured red).
+  PrintStream was fixed the same way and has the same shape, and the shared criterion logic was not written separately (the full suite covers its 22 cases).
+  After the fix all green, aubsan both binaries zero reports.
+- Regression: the release full suite is **245 binaries / 244 passed / 0 failed / 8 skipped /
+  3948 cases, zero failures** (measured; +1 is this batch's criterion).
+
+**2026-11-07 (the RPC object lifetime measured under ASan for the first time: zero reports)**: the B238 gauge
+had previously measured the mallinfo growth only on the release tree; this round ran the same session (servicemanager →
+testRPCZmqSrv → testRPCZmqCliObjectLeak) once on the aubsan tree with
+`LD_PRELOAD=libasan.so` — ordinary calls / parcelable / remote objects / service
+proxies 20,000 times each (proxies 2,000), **zero AddressSanitizer
+reports in both the client and the server logs**, the heap growth of all four kinds of objects 0 bytes, 5/5 PASSED. That is, the
+AddRef/Release balance of an RPC object hand-over is also clean under ASan observation, filling in the half of "only heap growth, and no
+UAF observation". After the run it was cleaned up by the baseline process (the aubsan tree reconfigured with the switch off + comort rebuilt
++ the ZMQ binaries deleted).
+
+**2026-11-10 (B262: three places of SequenceInputStream, "the second one is not closed when it has been read", "after closing it answers -1/0", and "an empty run does not move on to the next", fixed)**:
+
+- The object of the walk-through: `libcore/src/como/io/SequenceInputStream.cpp` (180 lines, no user inside the library, a pure public API face;
+  the existing `testSequenceInputStream` has 5 cases). **The reference value = `java.io.SequenceInputStream` of desktop JDK17**,
+  and the probe `/home/xilong/hd8t/tmp/jprobe/SIS1.java` uses three self-written streams: a `Traced` that records closing (wrapping a
+  `ByteArrayInputStream` and overriding `close()`), a `ZeroStream` whose `read(byte[],off,len)` always answers 0,
+  and a combination that only observes "who was closed, and when it was closed". Measured one by one: after `close()`, `read()=-1`,
+  `read(buf,0,2)=-1`, `available()=0`; `close()` **closes both streams** (no matter where the reading has got to);
+  the first stream is closed when it runs out, and the second **is closed at the moment -1 is read**; when a constituent stream answers an empty run, Java moves on to the next stream
+  (`n=0` → `nextStream()` → the `hi` of the second stream is handed over, and the first has already been closed).
+- Three deviations (4 red among 8 cases before the change): (1) after the second stream runs out it is **never closed** (only an explicit `Close()` closes it) —
+  a caller that does not close when it reads to the end keeps the second stream (which may be a file) open the whole time, which is a handle leak; (2) the class brings its own `mClosed`,
+  and after closing, `Read`/`Available` answer `E_IO_EXCEPTION`, while Java answers -1/0; (3) `Read(byte[],off,len)`, on getting
+  a 0 from a constituent stream, hands it back as it is, while Java is `do { n = in.read(...); if (n > 0) return n; nextStream(); }
+  while (in != null)`. There is also one place of the same family of "dropping the answer": the answer of `in->Close()` of `Close()` and of a stream changeover is all dropped.
+- The fix: `OnToTheNext()` was changed to "first close the current one, then move on to the next (when the second has run out, move on to empty)" and the answer of the closing
+  is handed back by `FAIL_RETURN`; both entries of `Read` walk it at both places, "run out" and "answer an empty run"; `Close()` was rewritten following Java's
+  `do { nextStream(); } while (in != null)` (if one cannot be closed, it stops there, hands it out, and does not touch what is behind);
+  **`mClosed` was deleted** — after closing, both streams are empty, and read/available naturally answer -1/0.
+- One place recorded: this differs from the general statement in `IInputStream.cdl` that "reading again after closing answers E_IO_EXCEPTION",
+  and this one place is aligned with Java (the B262 line already says so). The existing assertion `WhatIsClosedIsClosedWhole` originally locked
+  `E_IO_EXCEPTION`, and **it has been rewritten and disclosed**.
+- The criterion: `testSequenceInputStream` **5 → 8 cases** (`TheSecondIsClosedWhenWhatItHoldsHasBeenRead`,
+  `WhatIsClosedIsClosedWhole` (rewritten), `AStreamThatAnswersAnEmptyRunIsMovedOnFrom`,
+  `AStreamThatWillNotCloseStopsTheClosingAndIsStillRead`; the three self-written stream stubs `TracedStream`/
+  `EmptyRunStream`/`RefusingCloseStream`). **The before-the-change comparison**: the implementation was swapped back to HEAD and rebuilt, 4 red among 8 cases,
+  and the other 4 cases (the existing face) still green.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped / 3980 cases, zero failures**
+  (measured; the previous round 3977, +3 is this batch's 5→8).
+
+**2026-11-10 (B263: the GetHashCode of both BigInteger and BigDecimal is not Java's number, fixed)**:
+
+- The object of the walk-through: `GetHashCode` of `libcore/src/como/math/BigInteger.cpp`, and the method of the same name of `BigDecimal.cpp`.
+  These two places **never had a criterion** (the case in `testBigInteger` called `HashCodeTest` never asked a hash at all,
+  and what it compares is the equality after two numbers are added), and there is no record either.
+- The difference (the reference value = desktop JDK17): `/home/xilong/hd8t/tmp/jprobe/hashes.java` ↔ `/home/xilong/hd8t/tmp/hashes.cpp`,
+  17 integers + 15 decimals. Before the change, 28 of 32 lines differ: `4294967296` Java 31 / this library 1,
+  `9223372036854775807` 2147483616 / 2147483614, `1.0` 311 / 5611, `1.00` 3102 / 56102,
+  `-1.0` -309 / -5626, `0.000001` 37 / 567, `2.5` 776 / 14026. **An integer of a single limb happens to be the same**
+  (the multiplier is counted from 0, and neither 33 nor 31 gets to multiply), so this hole shows only on ≥ 2^32 and on decimals.
+- The root cause: BigInteger is the Harmony writing — the multiplier is **33**, and it folds from the **low limb** toward the high limb; Java's multiplier is **31**,
+  from the **high limb** (`mag[0]`) downward. BigDecimal is Harmony's `33*unscaled + scale` and then `17*… + scale`;
+  Java is `31 * unscaledValue().hashCode() + scale`. **The contract holds on both sides** (`equals ⇒ the same hash`),
+  and the difference is only in the number itself; but batches twenty-two (CURI) and twenty-three (CMessageFormat) have already fixed the same kind by Java's value,
+  and nobody ever asked these two places.
+- The fix: BigInteger was changed to the high limb first, multiplier 31 (the arithmetic goes through `UInteger`, and the wraparound is defined); BigDecimal uniformly goes through
+  `GetUnscaledValue()` and then `31*inner + scale`, and the two storage paths are treated the same, which along the way removes the **signed overflow (UB)** of the original two places of `33 * mHashCode`.
+- The criterion: `testBigInteger` **69 → 70** (`WhatJavaAnswersAsTheCountOfItself`, 17 lines of reference values, including 0/±1/2^31-1/
+  2^31/2^32-1/**±2^32**/2^63-1/2^63/-2^63/18 digits/30 digits ±), `testBigDecimal` **52 → 53** (the same case, 15 lines of reference values,
+  including `1`/`1.0`/`1.00`, `1E+400`, a 30-digit integer and a 35-digit decimal) + a reverse comparison (the same value the same hash, and `1` and `1.0` a different hash and
+  `Equals` answers false). **The before-the-change comparison**: the implementation was swapped back to HEAD and rebuilt, and each of the two cases FAILED (BigInteger 6 lines, BigDecimal 13 lines).
+- Along the way (not fixed, recorded): `stripTrailingZeros` keeping the scale for zero is **a deliberate deviation already settled** (an existing case is on record);
+  the big-number arithmetic itself has another 6800 lines of difference (`BG1.java` ↔ `bg1.cpp`, 200 groups of random big numbers, 25 operations) **the same character by character**, no defect.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped / 3982 cases, zero failures**
+  (the previous round 3980, +2 is the two cases of this batch).
+
+
+**2026-11-10 (B264: BigInteger::IsProbablePrime answers false for every negative, fixed)**:
+
+- continuing down from B263 to ask the primality family (the same JDK probe: `/home/xilong/hd8t/tmp/jprobe/PR1.java` ↔
+  `/home/xilong/hd8t/tmp/pr1.cpp`, 22 values × {certainty 0/1/10/100, nextProbablePrime,
+  modInverse(7), max/min(0), intValueExact}). Before the change, 20 of 217 lines differ, of which **16 lines are the same lesion**:
+  a number such as `-2` or `-97` **whose absolute value is prime**, Java answers true (its `isProbablePrime` takes `abs()` first),
+  and this library answers false — it hands the signed number straight to `BigInt::IsPrime`.
+- The inconsistency of the caliber of the same family also shows at this one place: `NextProbablePrime` **writes plainly** that it refuses a negative (returning E_ARITHMETIC_EXCEPTION),
+  while `IsProbablePrime` "silently answers false".
+- The fix: `IsProbablePrime` takes `Abs` first and then asks (one place).
+- **One difference kept**: `341` (11×31, a strong pseudoprime to base 2), at `certainty = 1`, **Java answers true** (it does only one round of
+  Miller-Rabin), and this library answers false. Stricter, kept and not changed, written into the case comment and the B264 line.
+- The criterion: `testBigInteger` **70 → 71** (`WhatJavaAnswersAsThePrimeTest`: the Java reference values of 22 values × four grades of certainty,
+  including ±2, ±97, 341/561, primes near 2^31 and 2^63, and a prime near 2^127; plus the positive and negative comparison of `-97` and `-99`).
+  **The before-the-change comparison**: that one place was swapped back to `GetBigInt()->IsPrime(certainty)` and rebuilt, the case FAILED,
+  and what is red is exactly the three lines of `-2` and `-97`.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped / 3983 cases, zero failures**
+  (the previous round 3982, +1 is this batch's case).
+
+
+**2026-11-10 (B265: Math::Round(Double) rounded "the number just before a half" up to a whole, fixed)**:
+
+- The object of the walk-through: `Math::Round(Double)` of `libcore/inc/como/core/Math.h` (`CMath::Round` only forwards to it).
+  The reference value = desktop JDK17: `/home/xilong/hd8t/tmp/jprobe/M1.java` (97 lines, round of double/single precision,
+  floorDiv/floorMod of integer and of long, and the bit-level comparison of abs/max/min/copySign/nextAfter/nextUp/nextDown/ulp/
+  IEEEremainder/ceil/floor/rint/signum/getExponent).
+- The defect: `(Long)floor(a + 0.5)`. `0.49999999999999994` is the largest double smaller than 0.5, and adding 0.5 to it, inside double,
+  is rounded to **1.0**, so the answer is 1; Java's implementation after JDK7 is **a shift** (take the exponent, shift the mantissa right, `(r+1)>>1`),
+  deliberately avoiding this rounding, and the answer is **0** — "the nearest long" that its javadoc speaks of is exactly 0.
+- The fix: rewritten following Java's shift algorithm; the saturation of NaN and of ±2^63 is still managed by the original guard (converting an out-of-range double to
+  `Long` in C++ is UB, and it cannot walk `(Long)a` bare). `Round(Float)` was not touched — the twelve float reference values were already all correct.
+- The criterion: `testMath` **24 → 29** (round double 18 lines / single 12 lines; floorDiv and floorMod, integer and long, 8 pairs each,
+  including the wraparound of `INT_MIN / -1` and of `LONG_MIN / -1`, and a 0 remainder; a bit-level family of thirty-plus lines, including the sign bit of ±0.0 and of NaN,
+  the 0/NaN/∞ of `ulp`, the divide-by-zero of `IEEEremainder`, the -0.0 and the half-even of `ceil/floor/rint`, the 0/NaN/∞ of `getExponent`,
+  and the wraparound of `abs(INT_MIN)`/`abs(LONG_MIN)`). **The before-the-change comparison**: before the fix, `WhatJavaAnswersAsTheRoundOfADouble`
+  FAILED, and what is red is exactly the line of `0x3fdfffffffffffff` (expected 0, actually got 1).
+- **A pitfall of the probe itself**: the bits of NaN in the reference values have to use `doubleToRawLongBits`; `doubleToLongBits` canonicalizes NaN to
+  0x7ff8…, while the raw bits of `copySign(NaN,-1.0)` and of `IEEEremainder(5.0,0.0)` are 0xfff8… (the first version of these two lines was written wrong,
+  and it looked like an implementation error).
+- Regression: the release full suite (with a build, because what was changed is a public header) is **248 binaries / 247 passed / 0 failed / 8 skipped /
+  3988 cases, zero failures** (the previous round 3983, +5 is the five cases of this batch).
+
+
+**2026-11-10 (B266: ToRadians / ToDegrees were written the StrictMath way, and the last bit differs from Math, fixed)**:
+
+- The object of the walk-through: the two inline conversions of `libcore/inc/como/core/Math.h`. Java's `Math.toRadians` is
+  `angdeg * (PI / 180.0)`, and `Math.toDegrees` is `angrad * (180.0 / PI)` — **the ratio is computed first and then multiplied**;
+  `StrictMath` is the one that is `angdeg / 180.0 * PI`. This library has no StrictMath, and what was written is the StrictMath kind.
+- The difference: `/home/xilong/hd8t/tmp/jprobe/Rad.java` ↔ `/home/xilong/hd8t/tmp/rad.cpp` (300 random doubles of the same LCG,
+  each asked for radians and for degrees, compared by bits). Before the change, **132 of 600 answers differ by 1 ulp** (for example, `toDegrees(1.0)`
+  Java `0x404ca5dc1a63c1f8`, this library `…f7`). Also verified: each of the two writings of `Math` was run once, **"multiply the ratio" is the same 600/600,
+  and "divide and then multiply" differs 132/600**, so what differs is this one place.
+- The fix: both places were changed to "compute the ratio first and then multiply".
+- The criterion: `testMath` **29 → 30** (`WhatJavaAnswersAsTheAngleOfTheseDegrees`: 24 lines of bit-level reference values, including ±0.0,
+  ±1, 45/90/180/360/-180, 3, 0.1, 1e300, 1e-300, **two subnormal numbers**, NaN, ±∞). The table was
+  **generated programmatically** from the Java output — two lines copied by hand (the two subnormal lines) had one hexadecimal digit copied wrong in the first version, red for nothing once.
+  **The before-the-change comparison**: swapped back to "divide and then multiply" and rebuilt, **7 of the 24 lines of that case red**.
+- Regression: the release full suite (with a build) is **248 binaries / 247 passed / 0 failed / 8 skipped / 3989 cases, zero failures**
+  (the previous round 3988, +1 is this batch).
+
+
+**2026-11-10 (the Scalb family difference: all clean, only a criterion added)**:
+
+- the two `Scalb` of `libcore/src/como/core/Math.cpp` were read and checked to be isomorphic with OpenJDK (the formula of MAX_SCALE,
+  the two-segment stepping of ±512, the Hacker's Delight modulo, and the float version computed in double and then narrowed once), and then confirmed with reference values.
+- The difference: `/home/xilong/hd8t/tmp/jprobe/Sc1.java` — 12 double values × 11 scaleFactors (0/±1/±512/
+  ±2099/1074/-1075/Integer.MIN/MAX) = 132 lines, 9 float values × 11 grades = 99 lines, all compared by bits:
+  **231 lines the same, character by character, as JDK17** (including NaN, ±0, ±∞, MAX/MIN_VALUE, subnormals, and an out-of-bounds scaleFactor).
+- The criterion: `testMath` **30 → 31** (the table generated programmatically from the Java output). There is no defect, so there is no implementation change.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped / 3990 cases, zero failures**.
+
+
+**2026-11-10 (B267: Scanner lacked Java's shape gate, fixed; B268: the sign bit of a NaN that comes from a string, recorded and not fixed)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Sc2.java`, 14 tokens each asked `hasNextDouble/nextDouble` and
+  `hasNextInt/nextInt`. Java's `Scanner.nextDouble` is not `Double.parseDouble` directly — it first uses its own pattern
+  to circle the token: `1d` (with a d suffix) is **refused**, `0x1p3` is **refused**, `0x1.0p3` is **accepted** (8.0), `0x10` is refused, `1_000` is refused,
+  `.5`/`5.`/`+7`/`2147483648`/`12.0` are accepted, and `±NaN`/`±Infinity` are accepted.
+- This library (before the change) hands the token straight to `StringUtils::ParseDouble`, so `1d` and `0x1p3` are accepted (`hasNextDouble`
+  answers true, and `nextDouble` answers a number), and the other 10 lines already agreed.
+- The fix: `Scanner.cpp` added the shape gate `IsANumberToken258` (decimal `[+-]?digits[.digits][e±digits]`;
+  hexadecimal **must carry a dot and a p exponent**; `±NaN`/`±Infinity`; **an f/F/d/D suffix is not accepted**), and both `HasNextDouble` and
+  `NextDouble` pass it first. **Only this layer of Scanner was touched** — what `StringUtils::ParseDouble` corresponds to is
+  `Double.parseDouble`, and changing it would spread to the `Double.valueOf` family.
+- The criterion: `testScanner` **5 → 6** (13 lines of reference values + one line that only asserts "it is NaN"). **The before-the-change comparison**: the same table, before the fix,
+  has the two lines `0x1p3` and `1d` red (`HasNextDouble` expected false and actually got true; `NextDouble` expected a refusal and actually got 0).
+- **B268 (closed in the same round)**: the bits that `NextDouble("NaN")` hands back are `0xfff8000000000000`, and Java's are
+  `0x7ff8000000000000`. Located at `value = IFloat::NaN` of `StringToReal::ParseName` — `IFloat::NaN`
+  is `0.0f / 0.0f`, and what the machine gives is a **negative** NaN; changed to `Math::IntegerBitsToFloat(0x7fc00000)` (Java's canonical bits),
+  the criterion was tightened from "as long as it is NaN" to "the bits equal `0x7ff8000000000000`", and `testScanner` is 6/6.
+- Regression: the release full suite is **248 binaries / 247 passed / 0 failed / 8 skipped / 3991 cases, zero failures** (the previous round 3990, +1).
+
+
+**2026-11-11 (B270: a clean checkout does not compile — the two generated tables of libcrc have no generation rule, fixed; B269 recorded)**:
+
+- The phenomenon: `make libcore` stops at `external/libcrc`
+  (`fatal error: ../tab/gentab32.inc: No such file or directory` → `libcore/src/CMakeFiles/libcore.dir/rule] Error 2`),
+  and what the user side sees is "what the rest of the tree is built against could not be built".
+- Settled: `src/crc32.c` and `src/crc64.c` each include `../tab/gentab{32,64}.inc`; these two tables are generated by the `prc` program of `precalc/`,
+  and `tab/*.inc` is in `external/libcrc/.gitignore` (not repository content). Upstream generates them by hand with its own Makefile
+  (`make bin/prc` and then `prc --crc32/--crc64`), while **not one step of COMO's CMake chain generates them** — so as soon as `tab/` or `out/` is cleared once, the whole tree can never be compiled again.
+- The fix: `external/libcrc/export_como/CMakeLists.txt` added the `LibCRCGenTables` executable target (`precalc/precalc.c` +
+  `precalc/crc32_table.c` + `precalc/crc64_table.c`, with `-funsigned-char` added following upstream), `add_custom_command` generates the two tables,
+  `add_custom_target(LibCRC_Tables)` and `LibCRC` depends on it; when generating, `WORKING_DIRECTORY` is set at `tab/`,
+  and the command is given only the file name, so that this machine's absolute path is not written into the comment of the generated file (otherwise the same table has different content on different machines, and it also causes a needless rebuild).
+- The verification: the two `.inc` were deleted → `make -j16 libcore` regenerates them automatically and `exit=0`; compared character by character with the version generated by upstream's `make bin/prc`,
+  **apart from the one file-name line in the comment, the CRC numbers are entirely the same**.
+- Found along the way (the environment, not a defect): `testMonitorDBusCli` (5 cases) is included only when `RPC_OVER_ZeroMQ_SUPPORT_Enable=enable` at configure time,
+  and it needs `external/libzmq` to produce `build/lib/libzmq.a` first. This machine's submodule is already checked out at `v4.3.4-160-gef4e7206` but not built,
+  so this round's regression of 3986 cases = 3991 − 5, and what is missing is exactly these 5 cases, with nothing to do with the code (under the default configuration, 246 binaries are all green, 0 failed).
+- At the same time **B269** was formally recorded (the race of `HandToAWaiter`/`mWaiters` of `LinkedTransferQueue`: running
+  `HowManyThreadsAreWaitingForOne` + `WaitingWithATime` in a row is bound to crash, and 8 copies in parallel with `--gtest_repeat=50` can reproduce it stably;
+  on the spot there are `DecStrong() called … too many times`, `GetWaitingConsumerCount` one extra / two extra, a SEGV of `mWaiters.front()`, and tcache corruption). The risk level is recorded as **high**, and it is not yet fixed.
+
+
+**2026-11-11 (B269 settled: it is not the concurrency logic of the queue, but "several threads that take a number share one out-parameter handle")**:
+
+- the comparison experiments before it was settled (all under `--gtest_filter=… --gtest_repeat=25~50`, 3~8 copies in parallel at each grade):
+  `WaitingWithATime` alone does not crash, the order `B→A` does not crash, and `A` repeating itself does not crash either, and **only `A→B` (`HowManyThreadsAreWaitingForOne`
+  in front) crashes**. The feature of A is **three `Taker` threads**, and the feature of B is that it fills the global `sGot` to non-empty — only the two put together are the triggering condition.
+- The root cause: what `Taker::Run` writes is `sOutcome = sWaiting->Take(sGot)`, and the three threads hand **the same** `AutoPtr<IInterface>&`
+  to the queue; while the first line of `LinkedTransferQueue::TakeOut`, `head = nullptr;`, is **before** `guard.lock()`,
+  so several threads `Release()` the same object at the same time, and the reference count is released too many times: `DecStrong() called … too many times`
+  → the object is destroyed early → the heap is written bad → `GetWaitingConsumerCount` reads extra waiters (0 read as 1, 1 read as 2)
+  → and finally a SIGSEGV on `mWaiters.front()` of `HandOver → HandToAWaiter`, accompanied by
+  `tcache_thread_shutdown(): unaligned tcache chunk detected`.
+  Taking it earlier as a leftover problem of `mWaiters` was **being led astray by the crash stack**: `mWaiters` is only the victim of the memory that was stepped on.
+- The fix (what was changed is the test, not the library): `Taker` receives the goods with a local `AutoPtr`, and then writes back
+  `sGot`/`sOutcome`/`sBack` under the mutual exclusion of `std::mutex sWritten`.
+- The comparison: before the change, **4 copies / 4 segmentation faults**; after the change, **8 copies × 50 times = 400 rounds, zero crashes, zero `Which is` failures**;
+  `testLinkedTransferQueue` 18/18.
+- A note on the library side (not changed): an `AutoPtr&` out-parameter is not thread-safe, and `TakeOut` clears it outside the critical section; moving it inside the lock would change
+  the observable behavior of `Poll(timeout)` on the path where `try_lock_until` fails, so it is only recorded.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3986 cases** (the 5 cases of `testMonitorDBusCli` were not included because
+  `RPC_OVER_ZeroMQ_SUPPORT_Enable` was not on and `external/libzmq` was not built, see the B270 entry).
+
+
+**2026-11-11 (B271: `Scanner::NextLine` answers "there is no line" as "an empty line", fixed)**:
+
+- The reference values: six groups of input of `/home/xilong/hd8t/tmp/jprobe/Sc3.java` (empty, `"x"`, `"a b"`, `"a b\n"`, `"a\r\nb"`, `"a\rb"`),
+  and each group is asked `hasNext/next`, `nextLine` (asked in a row), `close` twice, and `hasNext/nextLine` after closing. Java's answers:
+  **empty input → `nextLine()` throws `NoSuchElementException`**; `"x"` → first `"x"` and then it throws; `"\n"` → one empty line and then it throws;
+  `\r\n`, `\r`, and `\n` are all line endings and do not leave a `\r` inside the line; `close()` twice does no harm; after closing, `hasNext`/`nextLine` throw `IllegalStateException`.
+- The defect: when this library's `NextLine` reads to the bottom, `line = ""` and `return NOERROR` — **an empty line and there being no line are mixed up**.
+  For a loop that "stops when it reads an empty string", this never stops at EOF.
+- The fix: a `something` mark was added (a token that was held back, and a character taken inside the loop, both set the bit); after the loop ends, an empty line is returned only when **a line ending was met**,
+  and otherwise, if `something` is false, `E_NO_SUCH_ELEMENT_EXCEPTION` is returned. The handling of `\r` / `\r\n` is not touched.
+- The criterion: `testScanner` **6 → 7** (`WhatTheEndOfTheInputAnswersToALine`, six groups of input; each of the three line endings runs one line and then reads to the end).
+  **The before-the-change comparison**: before the fix, that case FAILED (expected `E_NO_SUCH_ELEMENT_EXCEPTION`, actually got `0`).
+- Corrected along with it: `WhatIsAtTheEndIsAnsweredAsSuch` of `testCollections` originally wrote the old behavior as the contract
+  (the comment "A line that stands there (an empty one) is still a line"), and it has been changed by Java to expect `E_NO_SUCH_ELEMENT_EXCEPTION`.
+  This is **the criterion written wrong**, not evidence that the implementation is right — the criterion is changed, and the implementation is not accommodated.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3987 cases**.
+
+
+**2026-11-11 (a UBSan settling of accounts: an unchecked ArrayList dereferenced in the LTQ cases)**:
+
+- earlier, running `testLinkedTransferQueue` under the address-undefined build, every copy printed the same sentence:
+  `main.cpp:…: runtime error: member call on null pointer of type 'struct IArrayList'` —
+  the result of `CArrayList::New` was not checked before `list->Add(...)`, and when the creation fails it is a null-pointer dereference.
+- The fix (only the test was touched): an `AList()` helper was added, and if a list cannot be built the case is failed with `EXPECT`, and the 10 call sites were uniformly changed to
+  `AutoPtr<IArrayList> x = AList();`. Section nine of the task book, "do not use an unchecked pointer", governs the whole tree, and the test code is inside it too.
+- The verification: under the address-undefined build, `testLinkedTransferQueue` is **18/18**, UBSan has **0 runtime errors**, and `rc=0`
+  (before the change, the same build reported that null pointer every time).
+
+
+**2026-11-11 (B272: `ChoiceFormat` answered "the limit is not a number" as `IllegalArgumentException`, fixed)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Ch1.java` (the whole chain: limits/formats/toPattern, the `format` of 20 doubles,
+  the `format` of 8 longs, the `parse` of 8 texts and the index/errorIndex, the
+  `nextDouble`/`previousDouble` of 7 doubles, 6 bad patterns, the two refusals of `SetChoices`, and the equals/hashCode of a `toPattern` round trip)
+  and `Ch2.java` (asking specially "which class a bad limit throws"). Java's division of labor: **a limit that is not a number → `NumberFormatException`**;
+  **a limit that does not increase, and a limit that is missing → `IllegalArgumentException`**; `1#a|2#b|c` does not report an error (the segment with no `#` is thrown away);
+  `1` and `""` are read as zero choices; `1e999`/`±Infinity`/`NaN` are all legal limits.
+- The defect: this library also answers "the limit is not a number" as `E_ILLEGAL_ARGUMENT_EXCEPTION`, mixed together with a real shape error.
+- The fix: the step of `Double.parseDouble` failing was changed to return `como::core::E_NUMBER_FORMAT_EXCEPTION`.
+- The criterion: `testChoiceFormat` **19 → 20** (`WhatIsRefusedAsWhat`: 5 NFE + 3 IAE + 7 "not a refusal"),
+  two lines of old expectations in the table were changed to NFE, and `NameOf` filled in the mapping of NFE.
+  **The before-the-change comparison**: swapped back to the old kind and rebuilt, 5 assertions of the new case red, and together with the two old cases, three cases FAILED.
+- Checked along the way (**checked clean, no defect**): the NaN of `format(double)` lands in the first interval, `format(long)` is converted to double and then asked,
+  the "longest match first" and the errorIndex of `parse`, and the ±0.0 and the subnormals of `nextDouble/previousDouble`,
+  the same, character by character, as JDK17.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3988 cases**.
+
+
+**2026-11-11 (B273: `NumberFormat` silently writes a number that is not an integer as empty, fixed)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Mf1.java` and `Mf2.java` (the corners of MessageFormat: the quotes `'{0}'`/`''`/`a''b`/
+  a lone quote, an out-of-bounds number `{9}`, a missing argument, the four bad patterns `{}`/`{0`/`{0,foo}`/`{-1}`, the write-back of `toPattern`, the 0/1/2/NaN of choice,
+  a nested choice, and `{0,number,#.##}` given a string).
+- The defect: `NumberFormat::Format(IInterface*, …)` recognizes only the integer family, and **the rest return NOERROR with `NULL` directly, writing nothing**.
+  So `{0,choice,0#none|1#one|1<many}` given a **Double** argument outputs an empty string — the error is silent, neither reporting an error nor having a character.
+  Given an `Integer` it is normal, so this line was hidden behind the existing cases the whole time.
+- The fix: after the integer branch, if it is an `INumber`, `DoubleValue` is taken and it walks `Format(Double, …)` (Java's way),
+  and if it is not a number, `E_ILLEGAL_ARGUMENT_EXCEPTION` is returned.
+- The criterion: `testMessageFormat` **35 → 36** (`WhatJavaAnswersOfTheCornersOfThePattern`: 7 writings of quotes/out of bounds/a missing argument,
+  4 lines of choice, a nested choice, 4 kinds of bad patterns, and 4 lines of `toPattern`). **The before-the-change comparison**: before the fix, those 4 lines of choice were all red.
+- Checked clean along the way (agreeing with JDK17): `''` → `'`, a lone quote → empty, `a''b` → `a'b`, `a'{0}b'c` → `a{0}bc`, `{9}` beyond the arguments → the literal `{9}`,
+  `{}`/`{0`/`{0,foo}`/`{-1}` → IllegalArgumentException, and the write-back of `'{'0}` of `toPattern` and of `0.0#…1.0<…` of choice.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3989 cases**.
+
+
+**2026-11-11 (the lenient parsing of SimpleDateFormat: checked clean, only a criterion added)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Sdf1.java` (the `idx`/`err` of 20 "time × lenient/strict",
+  the write-back of four patterns of `toPattern`, the refusal of five bad patterns, and the default of `isLenient`) and `Sdf2.java`
+  (the **round-trip string** of the same batch — the parse result is written back with the same format, so the comparison is not affected by the time zone).
+- The 20 lines written in: `2024-13-01` lenient → **2025-01-01**, `2024-02-30` lenient → **2024-03-01**,
+  `24:00:00` → **00:00 of the next day**, `00:60:00` → **01:00**; a leading space is still read, and trailing garbage is read only up to the 19th place;
+  under strict, the four lines above are all `idx 0 / err 19`; `2024-01-01` (the moment missing) is `idx 0 / err 10` in both modes;
+  `x` is `idx 0 / err 0` in both modes.
+- Conclusion: **20 lines the same, character by character, as JDK17**, and there is no defect — the `lenient` of `SimpleDateFormat` and the advancing rule of `ParsePosition`
+  are right. `toPattern` checked along the way (`yyyy-MM-dd`, `yy-M-d`, `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, `yyyy DDD`
+  written back as they are) and the bad patterns (a lone quote → `IllegalArgumentException`, and `y`/`y-y`/`""`/`yyyy-MM-dd HH` are all legal) also agree.
+- The criterion: `testSimpleDateFormat` **29 → 30**.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3990 cases**.
+
+
+**2026-11-11 (B274: four places of `DecimalFormat.parse` differ from Java, recorded and not fixed)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Df1.java` — the `parse` of 26 "pattern × text" (the value, the kind, idx, err),
+  the `format` of 11 doubles, and `getMaximumFractionDigits`/`getMaximumIntegerDigits`.
+- **22 lines agree** (`1.25`, `1.2x`→1.2, `x1.2` refused, `1,234.5`, `50%`→50, `-1.25`, `(1.25)` refused, `1.25E3`→1250,
+  `NaN`→NaN, `5.`→long 5, `-0`→-0.0, `00.5`→0.5, `50%` of `0%`→0.5 and `0.5%`→0.005, `0.00;(0.00)` recognizes only the parenthesis way…).
+- **4 lines differ** (written into `WhatIsReadDifferentlyFromJavaForNow`, noting Java's answer one by one):
+
+  | text | java | this tree |
   |---|---|---|
-  | `1,2,3` | `L123` idx 5 | 拒绝（idx 0 / err 0） |
+  | `1,2,3` | `L123` idx 5 | refused (idx 0 / err 0) |
   | `""` | `~` idx 0 / **err 0** | `~` idx 0 / err **-1** |
   | `-` | `~` idx 0 / **err 0** | `~` idx 0 / err **1** |
   | `1e3` | `L1` idx **1** | `L1000` idx **3** |
-- 成因：`②` 在 `DecimalFormat::Parse` 自己的提前返回里（`index >= length` 时没设错误位）；`①③④` 是 ICU
-  `DecimalFormat` 与 `java.text.DecimalFormat` 的底座差异。修 `①③④` 要在 ICU 之上补后处理，且要一起考虑
-  `parseBigDecimal`、`parseIntegerOnly`、`0%` 这些分支，本轮只钉判据。
-- 判据：`testDecimalFormat` **16 → 19**。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**。
-
-
-**2026-11-11（B274 的一半当场修掉：`parse` 在「没有可读的了」时不再把错误位留空）**：
-
-- 先取真值（`/home/xilong/hd8t/tmp/jprobe/Df2.java`）：起点在文本末尾、之后、之前各问一遍——
-  `("" ,0)` → `err 0`、`("ab",2)` → `err 2`、`("ab",5)` → `err 5`、`("1.5",3)` → `err 3`，
-  而 `("ab",-1)` → **`err -1`**（起点在文本之前不设错误位）。
-- 改法：`DecimalFormat::Parse` 原来把 `index < 0 || index >= length` 合成一个提前返回，两者都不设错误位；
-  现在拆开——`index < 0` 照旧什么都不说（与 java 一致），`index >= length` 则 `SetErrorIndex(index)`。
-- 判据：`""` 那一行从「已知偏离」表搬回照 java 断言的表（`~` idx 0 err 0）；偏离表剩三行
-  （`1,2,3`、`-`、`1e3`），仍然是逐条写明 java 答案。`testDecimalFormat` 19 例全绿。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3993 例**（例数不变，改的是同一条用例里的一行断言）。
-
-
-**2026-11-11（CharArrayReader 的边界：查净，只加判据）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Car1.java`——`read()`、`ready()`、`skip(-5)`、`skip(100)`、EOF 处的
-  `ready`/`skip`、`markSupported`、`Reset` 后读、`read(char[0],0,0)` 在 EOF、`read(char[5],0,5)` 在 EOF、
-  越界两端口、关闭后读、`close` 两次。
-- 写进判据的 11 组：**长度 0 的 span 在 EOF 仍答 0**（不是 -1）、非 0 长度在 EOF 答 -1、
-  `off+len` 超长 / `off<0` / `off>len` 三种都 → `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`、`skip(-5)`→0、
-  `skip(100)`→剩余 2、EOF 处 `ready` 为 false、`markSupported` 为 true、`Reset` 回到开头还能读到 `a`、
-  关闭后 `read` → `E_IO_EXCEPTION`、`close` 两次无妨。
-- 结论：**与 JDK17 逐字相同**，`CharArrayReader` 的参数校验与返回值都对——这一类「少一句校验」的
-  移植病在这一处没有。
-- 判据：`testReader` **14 → 15**（顺带把该文件里一处被误改的 `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
-  限制符还原）。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3994 例**。
-
-
-**2026-11-11（readLine 的行尾与 StringReader 的 ready：查净，只加判据）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Br1.java`——15 种文本的 `readLine` 全序列（把 null 记成 N）、
-  `StringReader.ready()` 在开头与末尾、`skip(-3)`、`skip(100)`。
-- `readLine` 的 15 行全部与 java 相同：`"\r"` 单独结尾也算一行（`[a]N`）、`\r\n` 算**一个**结尾、
-  空行是行（`"\n"`→`[]N`、`"\r\r"`→`[][]N`、`"a\n\nb"`→`[a][][b]N`、`"a\r\n\r\nb"`→`[a][][b]N`）、
-  末尾的结尾不多出一行（`"a\n"`→`[a]N`）、空文本一个行都没有（`N`）。
-- `StringReader`：`ready` 在开头与**末尾**都答 true（java 的 `StringReader.ready()` 就是恒真，
-  与 `CharArrayReader` 的「末尾 false」不同，这一点容易照抄错）；`skip(-3)`→0、读尽后 `skip(100)`→0。
-- 结论：两处实现（`BufferedReader::ReadLine` 与 `StringReader::IsReady`）与 OpenJDK 同构，**无缺陷**。
-- 判据：`testReader` **15 → 17**。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3996 例**。
-
-
-**2026-11-11（URI 的分量：查净，只加判据）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Uri1.java`——23 个写法各问 `isAbsolute`/`getScheme`/`getAuthority`/
-  `getHost`/`getPort`/`getPath`/`getQuery`/`getFragment`/`normalize()`（取解码后的那一套，与本库 `IURI` 的方法面一致）。
-- 写进判据的 20 行全部与 java 相同：`http://example.com/a/./b/../c` 的 `normalize` → `http://example.com/a/c`、
-  `HTTP://Example.COM/A` 的大小写**原样保留**、`mailto:a@b.c` 与 `a:b` 的 path 是 null（opaque）、
-  `file:/a/b` 与 `file:///a/b` 的 toString 差别只在 authority 有没有写、`?q`/`#f`/`\"\"` 的 path 是**空串**（不是 null）、
-  `//example.com/a` 有 authority 没有 scheme 因而 `isAbsolute` 为 false、`%41`→`A` 而 `a%2fb`→`a/b`（解码后）、
-  `[::1]:8080` 的 host 是 `[::1]`、port 8080。
-- 非法的四个（`http://example.com/a b`、`http:`、`http://`、`http://exa mple.com/`）都与 java 一样被拒。
-- 结论：`CURI` 的解析与 normalize **无缺陷**。
-- 判据：`testURI` **21 → 22**。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3997 例**。
-
-
-**2026-11-11（B275：`InetAddress` 的十六字节哈希只留了最后一组，已修）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Ia1.java`——六个地址问 `hashCode()`：三个四字节、`::1`、两组十六字节。
-- 缺陷：本库按字节顺序折 `value = (value << 8) | byte`，十六字节时等价于**只保留最后一组四字节**；
-  java 是「每字节左移 `8 × 后面的字节数` 再累加」，移位在 32 位上回绕，于是等于**四组相加**。
-  `::1` 两边都是 1（所以一直没露），但 `1:0:0:0:2:0:0:0:3:0:0:0:4:0:0:0` java **167772160**、本库 67108864；
-  `0102:0304:…:0f10` java **471868456**、本库 219025168。
-- 修法：照 java 的式子改。
-- **踩过的坑**：第一版把字节当**有符号**（java 的 `byte` 是负的、`-1 << 24` 是 `0xFF000000`），
-  结果 `255.255.255.255` 答 **-16843009**；而 java 答 **-1** —— 说明它的移位是**无符号**的。改回 `& 0xff` 后六行全绿。
-  这条值得记：靠「java 的 byte 是有符号的」推理会推错，真值比推理可靠。
-- 判据：`testInetAddress` **9 → 10**。**改前对照**：两条十六字节行红。
-- 附带记档（接口完整性）：`IInetAddress` 只有 `GetAddress`/`GetFamily`/`GetHostName`（+`Equals`/`GetHashCode`），
-  `IInetSocketAddress` 只有 `Get/SetAddress`、`Get/SetPort`、`GetHostName`——`net` 是**有意的子集**（数据载体，不做名字解析）。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3998 例**。
-
-
-**2026-11-11（Character 的 unicode 判定：查净，只加判据）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Ch2j.java`——21 个码点各问 `isDigit`/`isLetter`/`isAlphabetic`/
-  `isWhitespace`/`isSpaceChar`/`isUpperCase`/`isLowerCase`/`isDefined` 与 `toUpperCase`/`toLowerCase`。
-- 写进判据的 20 行全部与 java 相同，其中几处最容易走样：`\u00A0` **是 SpaceChar 但不是 Whitespace**、
-  `\t`/`\n` **是 Whitespace 但不是 SpaceChar**、`ß` 的 `toUpperCase(char)` 仍是 `ß`（char 版不能展成 `SS`）、
-  `İ`(0x130) 的 `toLowerCase` 是 `i`(0x69)、`ı`(0x131) 的 `toUpperCase` 是 `I`、`ς`(0x3C2) 的 `toUpperCase` 是 `Σ`、
-  阿拉伯/波斯/天城文数字都是 digit、全角 `Ａ`/`ａ` 的映射、汉字不是 upper 也不是 lower、`$` 不是 letter。
-- **一行有意差异（已注明）**：`😀`(0x1F600) 在 java 的 16 位 `char` 里被截成 `0xF600`（于是 `toUpperCase` 答 `0xF600`），
-  本库的 `Char` 是 32 位、保持整码点，答 `0x1F600`。这是**比 java 更好**的形状，不是缺陷——我第一版按 java 的截断值
-  断言，白红了一次。
-- 结论：`Character` 的谓词与映射（ICU `u_isdigit`/`u_toupper` 一族）**无缺陷**。
-- 判据：`testCharacter` **19 → 20**。
-- 回归：release 全套 **246 passed / 0 failed / 8 skipped / 3999 例**。
-
-
-**2026-11-11（Integer 的基数转换与解析：查净；同时钉住一条新的高危：CHM 扩容崩溃）**：
-
-- 真值：`/home/xilong/hd8t/tmp/jprobe/Int1.java`——`toString(x, radix)`、`toHexString/Octal/Binary`、
-  `parseInt`（含 `0x` 前缀、radix 1、空串、null）、`Character.forDigit`/`digit`。
-- 写进判据：8 行 `toString`（`MIN_VALUE` 在 radix 16 是 `-80000000`、**radix 1 与 37 都退化成十进制**）、
-  三个具名基数、11 行 `parseInt`。**全部与 java 相同**，包括容易记错的两条：
-  `parseInt("0x10", 16)` **抛 NFE**（`0x` 前缀只有 `decode` 认），`parseInt("", 10)` 与 `parseInt(null)` 都是 NFE。
-- 判据：`testInteger` **31 → 32**。
-- **同轮发现（B276，高危，未修）**：套件里 `testConcurrentHashMap` 偶发 core dump（那一轮总例数少算 51）。
-  并行压测可稳定复现：8 副本 × `--gtest_repeat=40`，2 个崩在第 23/32 轮，**崩点都是
-  `PutsThatKeepItGrowingLoseNothing`**（扩容路径）；且崩前日志满是 `DEBUG: putval walk hash=… ehash=… keySame=…`
-  —— **putVal 里留着调试打印**。单跑 51 例全过，所以这是竞态。已记档，下一轮按 B269 的教训先排除测试侧全局状态。
-- 回归：本轮套件实测 **245 passed / 1 崩 / 3949 例**（缺的 51 例即 CHM 那一轮）；无失败用例。
-
-
-**2026-11-11（B276 的排查与一半修复：删掉 putVal 里的调试打印；崩溃仍未修）**：
-
-- 先确认不是测试侧：`PutsThatKeepItGrowingLoseNothing` 每轮新建 map、线程只持局部 `AutoPtr`、都 `Join`，
-  **没有跨 repeat 的共享状态**——B269 那种「几个线程共用一个出参」的成因可以排除。
-- 把复现收窄到单用例：`--gtest_filter='*PutsThatKeepItGrowingLoseNothing*' --gtest_repeat=60`，
-  8 副本并行 **4/8 崩**（第 15 / 14 / 34 / 54 轮）。崩点固定在并发 `Put` 触发的扩容路径上。
-- **已修的一半**：`ConcurrentHashMap.cpp:1631` 的 `fprintf(stderr, "DEBUG: putval walk hash=%d …")`
-  删掉——它每次插入都刷 stderr，既污染输出又拖慢竞争窗口。删后单跑 51 例全过；**崩溃仍以同样的比例复现**
-  （2/8），说明它只是噪音、不是成因。
-- **没抓到的**：gdb 八副本 repeat 60 一次没崩（调试器把时序拖慢就复现不了）；ASan 构建（关掉 ODR 检查）
-  20 轮 × 4 副本也没崩。下一步只能在代码里加计数器/在册探针，不走调试器。
-- 回归：删打印这一改动不影响判据数（3999 + 本轮的 Integer 判据 = 4000）。
-
-
-**2026-11-11（B277：线程出生计数无锁——TSan 实锤；按 ART 加锁让启动即死，已回退）**：
-
-- 手段打通：TSan 需要关 ASLR（`setarch $(uname -m) -R`）才能在容器里跑；一跑就给出 **537 条** data race。
-- **第一条报告**（也是最有价值的一条）：`NativeRuntime::StartThreadBirth`（main 写）与
-  `NativeRuntime::EndThreadBirth`（新线程 T2 读）对同一个 `size_t mThreadsBeingBorn` 无同步——
-  `StartThreadBirth()` 与 `EndThreadBirth()` 都是裸 `++`/`--`，ART 里这一对是持 `runtime_shutdown_lock_` 的。
-- 试着照 ART 加 `NativeMutex::AutoLock(…, *Locks::sRuntimeShutdownLock)`：**整个运行时启动即死**——
-  二进制只打出 `new CBootClassLoader` 一行就退出（rc=0、无 gtest 输出）。原因是这对函数在锁建立之前就被调用，
-  此刻 `sRuntimeShutdownLock` 还是空的。**已全部回退**（`git checkout` 两个文件），重编后 `testConcurrentHashMap` 51/51 恢复。
-- 结论：缺陷是真的（TSan 有栈），但修法要么理清「锁可用 vs 首次出生登记」的次序，要么改 `std::atomic<size_t>`
-  绕开锁次序。记档 B277，下轮做。
-
-
-**2026-11-11（B277 修好；B276 的根因被 TSan 指出来）**：
-
-- `B277` 走 atomic：`mThreadsBeingBorn` 改成 `std::atomic<size_t>`，两个函数体不动（加锁那条路会启动即死，已记档）。
-  验证：`testConcurrentHashMap` 51/51；TSan 复跑同一用例，报告里**再没有** `StartThreadBirth`/`EndThreadBirth`（改前是第一条）。
-- 修完 B277 后 TSan 的**第一条报告换成了 CHM 内部**：
-  `PutTheCellsIn`（`ConcurrentHashMap.cpp:2491`，`Array<CounterCell*>::operator=`）写、
-  `ReadTheCells`（`:2475`）读，同一地址无同步。`como::Array` 是带引用计数的句柄，
-  并发整体替换必然撕引用计数——这正是 `B276` 崩溃与早先 `DecStrong() called … too many times` 的形状。
-  java 的 `counterCells` 是 `volatile CounterCell[]`，读一次字段即可；本库做成了可赋值的 `Array`，读变成了「拷句柄 + 加引用」。
-- 复压：修完 B277 后 `PutsThatKeepItGrowingLoseNothing` 的 8 副本 × 60 次仍 **3/8 崩**，说明 `counterCells`
-  那条才是主因，下一步照「读路径只取一次指针、写路径原子换句柄」改。
-- 回归：release 全待在下一轮一并跑（本轮改动只在 `NativeRuntime.h` 一处类型）。
-
-
-**2026-11-12（输入参数合法性与边界专项：窗口溢出、可选出参写穿、头文件缺 include）**：
-
-- 这一轮的目标是「所有对外函数的入参检查」，做法是先做四个可复用的启发式扫描，再逐个定位：
-  ① `[in] T* p` 在函数体里被 `p->`／`*p` 解引用而全函数没有任何空判（1056 个候选，人工筛掉
-  「java 允许传 null」的那些）；② `(Array<T>& arr, Integer offset, Integer count)` 这类窗口参数
-  在函数里索引却没有 `GetLength`／越界判据（30 个候选）；③ `.cdl` 里 `[out] … * name = nullptr`
-  的可选出参，实现在写 `*name` 前不问空（34 个方法名 → 全树 **1 处**真命中）；④ 同名方法之间
-  「有的查、有的不查」（2875 条，主要用来找**同族漏改**）。这一轮的三处缺陷分别来自 ④、③、②。
-- **B278（构建）**：`ConcurrentHashMap.h` 有 `std::mutex mCellsLock` 却没有 `#include <mutex>`
-  （上一次提交只重编了 libcore 的 `.cpp`，而那个 TU 恰好间接带进了 `<mutex>`）。干净检出整树停在
-  `DateFormatSymbols.cpp: ‘mutex’ in namespace ‘std’ does not name a type`。加 include 后全树 0 error。
-- **B279（崩溃）**：`ConcurrentHashMap::Replace(key, oldValue, newValue)`（三参、不问答案）**必段错误**：
-  cdl 里 `[out] Boolean* result = nullptr`，实现却无条件 `*result = …`；同一个文件里紧挨着的另一支
-  先问 `nullptr != result`。改前该用例 `exit=139`、无汇总行；改后 `testConcurrentHashMap` **51 → 52**。
-- **B280（越界窗口）**：`Channels` 的两个桥接流与 `CSocketChannel` 的 scatter/gather 都写
-  `offset + length > arr.GetLength()`，两个各在 Integer 范围内的数相加会溢出成负数，于是**越界窗口
-  被当成在数组里**：读回来越界的字节写进 `Array::operator[]` 的替身（静默丢弃）并答 NOERROR；
-  `Read(got, 1, 0x7FFFFFFF, n)` 实测先做了一次 **2437 ms 的 2 GB 分配**；scatter/gather 的循环上界
-  也是同一个和，于是答 NOERROR 0。同一处还把 null 数组当成空数组（`GetLength()` 对 null 答 0）。
-  四处都改成「先问 `IsNull`、再按剩余量判窗口」；`Piped*` 三个入口本来用 `(off+len) < 0` 挡住，
-  功能对但依赖有符号回绕（UB），一并收成同一个写法。
-  **判据**：`testChannels` **4 → 5**（`AWindowThatIsNotOverTheArrayIsRefused`，四个入口 + null 数组 +
-  「一个字节都没写进调用方数组」）；`testSocketChannel` 的 `WhatCannotBeScatteredOrGatheredIsRefused`
-  补 6 条。**改前对照**：`testChannels` 六条断言全红、`got[1]` 真的被写进了 `'d'`；`testSocketChannel`
-  六条全红（全答 0）；改后 5/5、全过、`testPiped` 16/16。
-- **走查净（未改代码）**：`Buffer::CheckBounds`（用 Long 求和，正、反例都对）、`FileChannel` 的
-  `Read/Write/Map/Truncate/Lock`（负数一律 IAE，`Map` 还挡了 `position+size` 溢出与超 `Integer`）、
-  `Selector`（`Register` 的 ops 掩码、`Select` 的负数=一直等是 cdl 明写的契约）、`DatagramChannel`
-  的 `Send/Receive`、`CharsetDecoder/Encoder` 的 null 与只读判、`ArrayBuffer::EnsureByteLength`
-  （用差不用和）、`Array` 的 `Get/Set`（越界答 `E_ILLEGAL_ARGUMENT_EXCEPTION` 且不写）。
-  另记两条**不算缺陷**的：`Formatter::Width/Precision` 里的 `CHECK(SUCCEEDED(ec))` 在出货配置下是
-  空宏（`_DEBUG` 从不定义），失败时 `mWidth/mPrecision` 保持 -1，随后照契约答
-  `E_ILLEGAL_FORMAT_WIDTH/PRECISION_EXCEPTION`，与 java 一致；`StringReader` 的 `Substring` 夹住越界
-  是既有语义（`known-issues` C 段写明了不许为某个调用方改）。
-- **回归**：release 全套 **247 二进制 / 246 passed / 0 failed / 8 skipped / 4002 例**（基线 4000，
-  +2 即 `testChannels` 与 `testConcurrentHashMap` 各 +1；ZMQ 那 7 个二进制本机未配置，与基线同）。
-
-
-**2026-11-12（第二轮：流把「没有数组」当成「空数组」，B282）**：
-
-- 这一轮从「同一件事在各实现里写法不同」出发：`Array::GetLength()` 对不在那里的数组
-  也答 0，于是窗口判据 `size > buffer.GetLength() - offset` 对 `null` 与 `Array(0)` 一视同仁。
-  `Read(nullArray, 0, 0, n)` / `Write(nullArray, 0, 0)` 因此答 `NOERROR` 并给 0 —— 静默的
-  空操作，调用方会以为「流到头了」。java 是 `read(cbuf, 0, cbuf.length)`，先问长度、
-  不在就 NPE。用「哪些 Read/Write 收到 Array 而体内没有 `x.IsNull()`」扫出 62 处，
-  其中 39 处是流这一层的对外入口（其余是 Os 层与 StringBuilder，见下）。
-- 改法：39 处都在**java 会问的那个位置**加 `IsNull()` → `E_NULL_POINTER_EXCEPTION`——
-  先问门口的状态（`EnsureOpen`），再问数组的长度，最后才轮到窗口。于是三件事各归各位：
-  关着的流 + 空数组仍是 `E_IO_EXCEPTION`、开着 + 空数组是 NPE、空数组 + 越界窗口仍是
-  `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`。
-- **判据**：新建 `testNullArray`（3 例）。覆盖 InputStream/Reader/OutputStream/Writer
-  四个基类的两个重载，以及 Buffered/ByteArray/CharArray/Sequence/Print/Pushback/
-  LineNumber 等具体类；每个入口问一次 null 数组，并**断言被拒之后原来的四个字节/字符
-  还在**（拒绝不是「读空了」）。**改前对照：20 条断言全红，全答 NOERROR 0**；改后 3/3。
-- **故意没动**：① `AbstractStringBuilder::Append(Array<Char>)` 对 null 写 "null" 是 java
-  的行为（`append(char[])` 走 `appendNull`），不是缺陷；② `libcore/io` 的 Os 层
-  （Linux/BlockGuardOs/ForwardingOs/IoBridge）与 `StringBuilder::Insert` 不在这一轮——
-  前者不对调用方直接可见，后者要逐个对照 java 的 StringIndexOutOfBounds 语义。
-- **扫法的可复用处**：「同名方法有的查、有的不查」这次给的是 62 处的候选集，
-  而判断「该不该查」用的是 java 的 Java 侧源码（`Reader.read(char[])` 的实现只有一行）。
-  只看 COMO 的实现会得出「null 与空数组一样」这个自洽但它们不一致的结论。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4006** 例
-  （上一轮 4003，+3）。
-
-
-**2026-11-12（第三轮：缓冲区的同族扩散，B283）**：
-
-- B282 的同族往 NIO 铺开：`ByteBuffer.get(byte[] dst)` 在 java 里就是
-  `get(dst, 0, dst.length)`，而这一边每一处都是
-  `CheckBounds(offset, length, dst.GetLength())` —— 不在那里的数组拿到长度 0，
-  offset=0/length=0 于是通过，`Get(nullArray)` / `Put(nullArray)` 答 NOERROR、
-  一个元素都不动。扫出 56 处（七个抽象类 × Get/Put 两式 + Heap*Buffer 七个 +
-  DirectByteBuffer + ByteBufferAs*Buffer 七个）。
-- 改法与位置与 B282 一字不差：`IsNull()` → `E_NULL_POINTER_EXCEPTION`，摆在
-  `CheckBounds` 之前。于是「空数组 + 越界窗口」仍是 IOOBE、「开着 + 空数组」是 NPE。
-- **判据**：`testNullArray` 3 → 4 例（IByteBuffer 与 ICharBuffer 各问 get/put 的
-  整段与窗口，共 8 条；再加正面对照「被拒之后八个字节仍能整段写入并按顺序读回」）。
-  **改前对照：8 条断言全红，全答 NOERROR 0**；改后 4/4。
-- **没一并改**：`Wrap(Array, …)` 本来就问（`ByteBuffer::Wrap` 有 IsNull 判据），
-  而且「空数组包成一个空缓冲区」是 java 的行为，不是缺陷；
-  `libcore/io` 的 Os 层（`Linux::Read/Write` 等）仍然把 null 当空——那一层的
-  `bytes.GetLength()` 调用者是 IoBridge/BlockGuardOs，没有外部入口，留下一轮。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4007** 例
-  （上一轮 4006，+1）。
-
-
-**2026-11-12（第四轮：元数据类型链的环，B284）**：
-
-- 这一轮换了手法：把 `test/bug_hunting/reflect` 的元数据模糊测试（固定种子，套件要
-  可重复）加一个可选覆盖 `METAFUZZ_SEED`，然后**扫种子**（一次约 1 秒）。seed 1..420
-  里 **seed 255 崩**（rc=139）；gdb 的栈是同一个返回地址连续几十层——不是脏指针，
-  是一次**不终止的递归**。崩前最后一行日志是
-  「CMetaType: The type (18) is not supported in BuildName.」
-- 根因：元数据里 Array 的 `mIndex` 是「元素类型是哪一个」，反序列化只查了它在
-  0..mTypeNumber-1 之内，**没查这条链会不会绕回自己**。两处都会无限层：
-  `CMetaType` 构造函数按元素类型再造一个自己、`BuildName` 的 Array 分支递归求名字。
-- 改法照 B20/B58 的老地方与老形状：`MetadataSerializer::TypeChainEnds()` 与
-  `BaseInterfaceChainEnds()` 并排（只有 Array 移动这一步；`mIndex<=0` 为终点；
-  比 types 还多一步仍未结束即为环），在类型数组全部反序列化之后调用。
-- **判据**：新用例 `MetaFromBytes.AnArrayTypeWhoseElementTypeIsItself`——把 libcore
-  真元数据里每个 Array 的 mIndex 改成就地自指（号仍在范围内，所以那条检查放行）。
-  **改前 Segmentation fault（栈溢出、无汇总行），改后 1/1**；整个二进制 43/43；
-  900 个种子全过。
-- **可复用的两条**：① 「号在不在范围里」与「链会不会绕回自己」是两件事，前者查了
-  不等于后者查了——接口的基链已经这么修过两次，类型这条是第三次；
-  ② 固定种子的模糊测试加一个 env 覆盖就能扫种子，比改测试再回来快得多。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4008** 例
-  （上一轮 4007，+1）。
-
-
-**2026-11-12（第五轮：日期格式模式的巡查，没有找到缺陷）**：
-
-- 这一轮把「扫种子」的做法搬到另一个自己读自己产物的地方：`SimpleDateFormat::ApplyPattern`
-  把模式编成 `mCompiledPattern` 再照着走，而一段字母的「个数」存在一个字节里
-  （255 是边界，更长的段另有一种存法）——编译与行走最容易对不上的地方。
-- 新用例 `DateFormatPatternFuzz.EveryPatternIsEitherRefusedOrPrinted`：边界表 40 个
-  模式（1/2/254/255/256/257/300/1000 个 y，各配未闭合引号与后缀）+ 固定种子随机
-  3000 个模式（`DATE_PATTERN_SEED` 可覆盖）。要求既不崩也不挂；被拒是正常答案。
-- **没找到缺陷**：本机扫 **2000 个种子 × 3000 个模式 = 600 万个模式**，零崩溃零挂起。
-  老实记下来，别把它当判据。
-- **一个测试自己的坑（第一版假绿）**：`String pattern;` 从「没有文本」开始，
-  第一次 `pattern = pattern + c` 把字面量 `"(null)"` 写进了模式，于是 3000 个模式
-  全被拒、`accepted == 0` 而用例照样绿。加了 `accepted > 0` 与 `refused > 0` 两条
-  断言才把它自己抓住。**凡是「随机生成字符串」的用例，都要断言生成出来的东西真的
-  是那一边的**。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4009** 例（+1）。
-
-
-**2026-11-12（第六轮：正则的巡查，找到一条上游的死循环，B285）**：
-
-- 手法同上轮：随机模式 + 固定种子（`REGEX_SEED` 可覆盖）+ 扫种子。3000 个种子里
-  **42 个不回来**（rc=124）。最小的一条是 `^*?a3b`——对零宽断言 `^` 加量词。
-  gdb 的栈在 `icu_70::RegexMatcher::MatchChunkAt`，即卡在 ICU 的正则引擎里。
-- **三条旁证说明不在本树**：① 直接用 ICU 写 20 行程序（完全不经过 comort/libcore）
-  跑同一模式同一文本，同样不回来；② 同一模式对 `"ab"` 立刻返回、对 `"abc"` 挂住
-  ——是长度相关的死循环；③ java 的 `Pattern` 对 `^*?a3b`/`^*a3b`/`^+a`/`$*a`/`\b*a`
-  全部 155µs 内给答案。
-- **没有修**：要绕开就得在交给引擎之前改写模式（例如把 `^*` 当 `^`），那会偏离 java
-  的语义；记进 known-issues B285（「不受信任的模式能把进程挂住」值得写下来）。
-- **用例侧必须处置**：巡查跳过这一族（`QuantifiesAnAssertion`），否则套件自己会被
-  挂住——这一条本身就是「用例不能把已知的死循环当成跑一遍的东西」。
-- 过滤之后扫 **1500 个种子 × 3000 个模式 ≈ 450 万个模式**，零崩溃零挂起。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4010** 例（+1）。
-
-
-**2026-11-12（第七轮：小数格式模式的巡查，没有找到缺陷）**：
-
-- 上一轮在 ICU 的正则引擎上找到一条死循环（B285），这一轮查它的邻居：
-  `DecimalFormat` 的模式也交给同一个引擎。随机模式（`0#.,;E%‰-+'` 与数字）+
-  每 100 轮一个 250..310 的长段（引擎里数字个数的计数存在一个字节里）。
-- **没找到缺陷**：2000 个种子 × 3000 个模式 ≈ **600 万个模式**，零崩溃零挂起；
-  接受的一律 `ToPattern + Format(1234.5)` 都答得出。
-- 结论记档，别把「同一个引擎」当成「同一个毛病」——正则那条是零宽断言加量词，
-  小数这条没有对应物。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4011** 例（+1）。
-
-
-**2026-11-12（第八轮：URI 与选择格式的巡查，都没有找到缺陷）**：
-
-- 这一轮换了两个「读别人写的文本」的地方：
-  ① `CURI`（RFC 3986 的手写移植）：3000 条规格里三成是随机垃圾、七成由「模棱两可的
-     scheme × 带不带方括号的 authority × 带不带转义/空格的 path × query/fragment」
-     拼出来（否则随机串几乎全被拒，接受的那一半覆盖不到）。接受就 ToString + 六个
-     Get + 用 ToString 的结果重新造一次、要求逐字相同。**扫 3000 个种子 ≈ 900 万条**，
-     接受 1321 / 拒绝 1679，零崩溃、零往返不符。
-  ② `CChoiceFormat::ApplyPattern`：3000 个随机模式 + 每 100 轮一个 250..310 长段，
-     **2000 个种子 ≈ 600 万个模式**，零崩溃。
-- 顺手把「整数型入参」的静态扫描收紧了一版（要求参数出现在比较里、或被交给名字里带
-  Check/Ensure/Bounds/Index 的函数、或被 `FAIL_RETURN` 守着），491 个候选降到 339，
-  逐个看的结论都不算缺陷：`DataView` 的 `ReadChar(index)` 一族交给 `GetIndex()`、
-  `TimeUnit::ToXxx(count)` 是乘法换算、`Matcher::Region(start,end)` 交给 `Reset`
-  的范围检查。**这一类扫描到这里已经榨干了**，再往里收只会剩噪声。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4013** 例（+2）。
-
-
-**2026-11-12（第九轮：两类「看着像错、其实对」的核对，没有缺陷）**：
-
-- **`Memory::PeekCharArray` 的 swap 分支用 `SwapIntegers`（4 字节）**：第一眼是
-  「Char 是 2 字节，按 4 字节换 → 写了双倍、堆溢出」，`DirectByteBuffer::GetUnchecked`
-  正是把 `!mNativeByteOrder` 直接传下去。**核过之后不是缺陷**：本树的 `Char` 是
-  `char32_t`（`como/runtime/comotypes.h:46`），4 字节——`SwapIntegers` 与
-  `dst.Copy((Char*)address, count)` 的步长都对得上；`GetChar(index)` 用
-  `PeekInteger`（4 字节）也是同一个道理。**这是本树与 java 的一处有意不同（Char 是
-  UTF-32），不是尺寸搞错**。以后再看这类「字节数与元素类型对不上」的地方，先问一句
-  `sizeof(Char)`。
-- **`Memory::PeekByteArray` 等 `[out] Array<T>&` 的 native 帮手没有判窗口**：它们
-  唯一的调用方 `DirectByteBuffer::Get(...)`/`GetUnchecked(...)` 与
-  `NioBufferIterator::ReadByteArray` 都在调用前问过空、`CheckBounds(offset, length,
-  dst.GetLength())` 与 `length <= remaining`，而 `Memory` 本身**没有 CDL 接口**
-  （不是公共 API），所以那里不加检查；`Arrays::CheckOffsetAndCount` 也已核对
-  （`(offset | count) < 0` 与 `arrayLength - offset < count` 都没有溢出）。
-- **回归**：这一轮的两条 fuzz（URI 900 万条、选择格式 600 万个模式）见上一节；
-  本节的核对**没有改动代码**。
-
-
-**2026-11-12（第十轮：Collections 的 java 逐条对照，B286）**：
-
-- 换回「真值表」那条线。这一轮的对象是 `como/util/Collections`（45 个静态方法、此前
-  **没有 java 真值表**）。期望值全部取自本机 java 17 的两个探针（`C1.java`/`C2.java`）。
-- **找到一处（B286）**：`CreateSetFromMap(不空的映射)` 被照单收下，而 java 的
-  `SetFromMap` 构造函数第一句就是 `if (!map.isEmpty()) throw new IllegalArgumentException`
-  ——这个集合「算不算成员」就是「键在不在映射里」，已有的每一对都会变成一个集合自己
-  没放进去、也拿不出来的成员，`size()` 从一开始就不为零。改法：问 `IsEmpty`，不空就
-  交回 null（这个 API 的拒绝就是空指针），头文件写明。
-- **其余逐条相同**（40 余条断言，都进了用例守着）：rotate 九个距离（含 INT_MIN/INT_MAX
-  与「绕过去」的落点）、binarySearch 六个插入点、两个 subList 查找（**空目标答 0 与
-  size**、目标更长答 -1）、frequency(什么都没有)、disjoint(空)、addAll(空数组)、
-  min(空)、nCopies(0/-1)、copy(目的地装不下)、swap(同址/越界)、reverse(空)、fill、
-  asLifoQueue 五步（**最先放进去的最后才出来**）、unmodifiableList 的 equals 与
-  iterate-remove、singletonMap/emptyMap/emptyList 的拒绝，以及 **shuffle 与 java
-  同一个种子逐位相同**（seed 42 → 2 1 5 6 4 3）——这一条把两边的 Random 与洗牌算法
-  一起钉住了。
-- **两处是我自己的期望写错**：① LIFO 那一段忘了「最早放进去的还躺在底下」，把该答 1
-  的 `Poll` 当成了该答空；② 忘了 `createSingletonList`/`createSetFromMap` 是「交回
-  空指针表示拒绝」的签名。改对之后 107/107。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4015** 例（+2）。
-
-
-**2026-11-12（第十一轮：Arrays 的 java 逐条对照，没有找到缺陷）**：
-
-- 沿真值表那条线，这一轮换到 `como/util/Arrays`（run、复制、哈希、文本、排序）。
-  70 余条断言，期望值全部取自本机 java 17 的 `A1.java`。
-- **没有找到缺陷**，包括两处最容易写混的地方：① run 反向答 IllegalArgumentException、
-  越过数组答 ArrayIndexOutOfBoundsException（`RangeCheck` 本来就分开）；②
-  `copyOfRange` 的**末尾允许越过数组**（补 0）而**起点不允许**（`ACopiedRange` 对得上）。
-  八种 `GetHashCode` 的定值也逐条相同（boolean 的 1231/1237、long 的高位折叠、
-  空数组答 1）。
-- 记一处**与 java 有意不同**：`GetHashCode(没有的数组)` 在本树答 0，而 java 答
-  NullPointerException —— 这个函数返回 Integer、没有地方报错，所以只能选一个数；
-  用例里把它写下来，改动就会被看见。
-- **一个测试自己的坑（踩了一次）**：`Array<IInterface*> a(3); a[0] = CoreUtils::Box(1);`
-  —— `operator[]` 交回 `IInterface*&` 不加引用，而临时 `AutoPtr` 在语句结束时把那个
-  放掉，数组里留下没人持有的指针，`Object::ToString(list)` 当场 SIGSEGV。**往
-  `Array<带引用计数的类型>` 里放东西一律走 `Set`。**
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4016** 例（+1）。
-
-## 2026-11-12：并发容器的「发布顺序」（B276 已修、B287 记档）
-
-- **主线**：C++ 手工引用计数与 Java 的 GC 之间的语义差。槽位里放的是裸指针，
-  「把对象放进槽」与「给对象加一份引用」这两步的先后决定了别的线程会不会读到
-  一份没人拥有的内存。
-- **B276（已修）**：`ConcurrentHashMap::CasTabAt`/`SetTabAt` 原来先 CAS 后
-  `REFCOUNT_ADD`。槽一指向它，别的线程就能把它换走、交给 limbo 回收，最后那句
-  AddRef 落在已归零的对象上（`IncStrong() called on ... after last strong ref`）。
-  在 `RefBase::IncStrong` 的报错分支临时加 `backtrace` 抓到 `CasTabAt <- PutVal`。
-  改法：先加引用再 CAS，失败还回去；成功才 `HandOverToTheLimbo`。
-  改前 8 副本×60 轮 2/8、3/8 崩；改后 8 副本×150 轮（1200 轮）零崩。
-- **同族**：`ConcurrentLinkedQueue` 的 `CasItem`/`CasNext`/`CasTail`/`CasHead`
-  同一形状，一并改。**没有判据** —— 新加的并发用例在改前代码上 8 副本×60 轮
-  8/8 全绿，如实记录。
-- **判据**：`testConcurrentHashMap` 52 → 53 例
-  （`PairsPutInAndTakenOutAtOnceFromTheSameBuckets`：8 线程、每线程 4 个自己的键、
-  边放边取、40 轮）。改前 8 副本×40 轮 8/8 非绿（7 段错误 + 1 断言），改后全绿。
-- **B287（未修，新发现）**：同一形态追问「所有线程停下之后 GetSize 是否等于
-  还能问到的个数」，答否：多 1~3；`Clear()` 之后仍残留，说明有节点插入后不可达。
-  JDK 同形 400 轮 0 次。计数与操作自洽（inserted - removed == size），所以不是
-  计数多算。复现要 4 副本并行，用例以 `DISABLED_` 开头，套件不跑。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4018** 例（+2）。
-
-## 2026-11-12（续）：B287 —— 扩容时被跨过去的桶
-
-- **现象**：并发放取之后 `GetSize()` 比实际能问到的多 1~3，`Clear()` 之后仍残留。
-  最初以为是计数多算；在 `GetSize()` 里顺手数了一遍表里的节点（nodes=21, count=22）
-  才定性为「表里真的少了节点」。
-- **根因**：`Transfer` 处理一个桶时先读 f、再加锁，拿锁后要重读一次；重读发现
-  桶头已换时写了 `advance = true; continue;` —— 外层 `while (advance)` 于是
-  再执行一次 `--i`，把**还没搬**的那个桶跨过去了。提交时旧表还留着它，
-  随旧表释放，整个桶消失。java 的 `transfer()` 在同一处只是 `if (tabAt(tab,i)==f)`，
-  失败时什么都不做（i 不动，下轮重读）。
-- **证据**：提交前扫旧表数「非空且非 fwd」的桶 → `B287LEFTOVER bins=1`，
-  与 nodes/count 的差额一一对应。
-- **修法**：一处 —— `advance = true;` 去掉，保留 `continue;`。
-- **排除过的**：counter cells（改成只用 baseCount 仍复现）、`lastRun` 尾段共享
-  （去掉仍复现）、Put 链尾追加挂错（链长恒 +1）、Transfer 覆盖新表已有槽
-  （槽恒为空）、引用计数提前归零（ASan 零报告）。只在扩容发生时才复现
-  （先把表撑到 2048 再 Clear，同一形态不再出现）。
-- **判据**：`testConcurrentHashMap` 53 → 54 例
-  （`WhatItCountsIsWhatItCanStillBeAskedFor`）。改前 4 副本×60 轮 15/18/12/15 轮失败，
-  改后 4 副本×60 轮 0 轮；ASan 树 54/54、该用例 2 副本×20 轮零失败零报告。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4019** 例（+1）。
-
-## 2026-11-12（续）：CThreadPoolExecutor —— 65 条问答逐条对上
-
-- **真值机**：把 Android 80 ojluni 的 `java.util.concurrent.ThreadPoolExecutor.java`
-  换包名（`and17.java.util.concurrent`）并补 `import java.util.concurrent.*`；
-  唯一必须一起拷过来的是 `RejectedExecutionHandler`（它的方法签名里写着
-  `java.util.concurrent.ThreadPoolExecutor`，不换包就编不过）。两个文件一次 javac 过。
-- **只问单线程问得住的那一半**：构造参数拒绝、刚造出来的自述、三个 setter 的
-  拒绝与接受、allowCoreThreadTimeOut 与 keepAlive 的互锁、execute/submit 的空任务、
-  shutdown 之后的拒绝、prestart 的返回值、SynchronousQueue 上的第二次 execute。
-  **不问** poolSize / activeCount / largestPoolSize / taskCount 在跑过任务之后的值
-  ——那些随调度走，java 自己也只是说「可以看看，别拿它做决定」。
-- **结果：65 条逐条相同，没抓到缺陷。** 这个类在 2026-10-23 那一轮（见本文件前面那条记录）已经对照出并修掉 4 处偏离，本轮是把「单线程可问得住」的那一面补成一张完整的表，再确认一遍。 值得记的两条问出来的事实：
-  `setCorePoolSize(9)` 在 `maximumPoolSize=4` 的池上**答 9**（Android 的
-  Android-changed：允许多于上限），`prestartCoreThread()` 在 core=0 的池上答 false。
-- **一处名字差别（不是行为）**：java 抛 `RejectedExecutionException`，本树答
-  `E_ILLEGAL_STATE_EXCEPTION`；用例里把两种名字算成同一种并写明。
-- **变异 9 组**：8 组转红（构造的三个检查各一组、SetCorePoolSize 负数、
-  SetMaximumPoolSize 两个条件、SetKeepAliveTime 负数、AllowCoreThreadTimeOut 与
-  keepAlive 的互锁）。第 9 组（`Executors::NewFixedThreadPool` 的 nThreads<=0）
-  **不属于用例的面**，不适用。补上「开着 allowCoreThreadTimeOut 时把时间设成 0」
-  这一条之后，`SetKeepAliveTime` 那组从绿转红。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4020** 例（+1）。
-
-## 2026-11-13：CExecutors —— 工厂造出来的池与手造的池对齐
-
-- **真值机**：同一台 and17（Android 80 的 `Executors.java` 换包名 + 补
-  `import java.util.concurrent.*`，再删掉一行只在注释里用到的
-  `sun.security.util.SecurityConstants`）。
-- **问到的三支**：`newFixedThreadPool`（0/-1/-5 被拒；1/2/7 造出来的 core/max/
-  ka(ms)/ka(sec)/队列余量/acto/poolSize/taskCount）、`newCachedThreadPool`
-  （core=0、max=2147483647、ka=60 秒、**队列余量 0**（SynchronousQueue））、
-  `newSingleThreadExecutor`；外加一个手造的 `(2,2,0,LinkedBlockingQueue)` 作为
-  「工厂 vs 手造」的对照。共 53 条。
-- **结果：53 条逐条相同，没抓到缺陷。** 三支工厂的四个数与手造那支逐项一致 ——
-  这就是「两边边界对齐」被钉住的那一处。
-- **一处结构差别（不是行为）**：java 的 `newSingleThreadExecutor` 返回的是包装器
-  `DelegatedExecutorService`，**根本问不到** core/max（强转还会 ClassCastException）；
-  本树交回的就是池本身。所以这一支在表里只问 ExecutorService 那一面，另写一例
-  `TheSingleThreadPoolSaysWhatItIsMadeOf` 记下本树多给的这一面（1/1/0/无界）。
-- **变异 7 组，6 组转红**：fixed 的 max 多一、single 用 (2,2)、cached 的 core 改 2、
-  cached 的时间改 30、cached 的队列换成 LinkedBlockingQueue、NewPool 用毫秒而不是秒。
-  剩下那一组（去掉 `NewFixedThreadPool` 的 `nThreads <= 0`）是**等价变异**：
-  底下 `CThreadPoolExecutor` 的构造器还查一次（`maximumPoolSize <= 0` / `corePoolSize < 0`），
-  `NewFixedThreadPool(0)` 走到那里照样被拒 —— 「底下还有一层」这一类，
-  与第四十八、四十九批那两处同族。
-- **回归**：release 全套 248 二进制 / 247 passed / 0 failed / 8 skipped / **4022** 例（+2）。
-
-
-**2026-11-13（B290：`IdentityHashMap` 的 null 键把「空位」当成「找到了」，已修）**：
-
-- 走查对象：`libcore/src/como/util/IdentityHashMap.cpp`（709 行，`COM_PUBLIC`，
-  此前**没有任何测试目录**）。
-- 缺陷：`PlaceOf` 用 `mTable[at] == key` 判命中，而空位就是 `nullptr`，于是
-  `PlaceOf(nullptr)` 在 0 号位为空时立刻答「找到」：`Put(nullptr, v)` 把值写进
-  1 号位、键不写、`mCount` 不加。`size()` 答 0、`get(null)` 答得出 v、
-  `entrySet` 里一对也没有；0 号位已被别人占住时又答「没有」。
-- 真值：java 的 `IdentityHashMap` 允许 null 键（`NULL_KEY` 哨兵 +
-  `maskNull`/`unmaskNull`），`put(null,v)` 是一对、`size()` 是 1。
-- 改法：照 `HashSet::GetPRESENT` 的写法加进程级哨兵（真 `Object`，因为
-  `Array<IInterface*>::Set` 会对元素加引用），`KeyAsStored`/`KeyAsAnswered`
-  负责进出；`PlaceOf`/`Put`/`Remove` 用存下的键，`KeyAt` 回答时还原成 null，
-  走法与 `GetHashCode`/`Equals` 改问原始槽位；`AnEntryIterator::Remove`
-  原先「键为 null 就当槽位空了」一并改掉。
-- 判据：新建 `test/libcore/como/util/identityhashmap`，6 例。**改前**：null 键
-  那一例 5 处失败（size 0、pair 取不到、remove 后 containsKey 仍真）；其余 5 例
-  改前改后都绿，它们守的是既有语义、不是这条缺陷的判据。**改后** 6/6。
-- 两个自己踩过的坑：① identity 表必须用**同一个对象**去查，第一版用新装箱的
-  整数查全答「没有」；② 键的生命周期要活到查询结束，不能 `key = nullptr` 之后
-  再用新对象查。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4049** 例
-  （+6，也就是新增的那一个二进制）。
-
-**2026-11-13（B292：CharsetEncoder/CharsetDecoder 状态机的 Java 差分，查净、只加判据）**：
-
-- 方式：Java 探针 `/home/xilong/hd8t/tmp/jprobe/ChsTable.java`（36 行表）对
-  `UTF-8`/`US-ASCII`/`UTF-16LE`/`UTF-16` 逐个问「一步 encode/decode 的结果种类、
-  `length`、两侧位置、产出」，再按同一张表在 C++ 侧打印（临时探针，跑完即删）逐行对照。
-- **三类差异，逐条查了 Android 源码，没有一条是迁移错误**：
-  1. `averageBytesPerChar`：UTF-8 本树 2.0、桌面 JDK 1.1。Android 的
-     `NativeConverter_getAveBytesPerChar` 就是 `(maxCharSize + minCharSize) / 2`
-     （`libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp`），本树与
-     Android 相同。US-ASCII 1.0、UTF-16LE 2.0 两边一致。
-  2. 出错/欠尾时的输入位置：本树把已经读过的坏字节也算进去（`ff` 答 inPos 1、
-     `e4b8` 欠尾答 2），桌面 JDK 停在第一个坏字节之前（答 0）。Android 的
-     `NativeConverter_decode` 用同一个增量回写（`*sourceOffset = mySource -
-     uSource - *sourceOffset`），本树与 Android 相同。
-  3. 一步解码「读得比交付得多」：本树给 ICU 的暂存区是 `2 * room` 个 UTF-16
-     单元，而 `Char` 是**码点**（一个星平面字符 = 两个单元、一个 Char），于是
-     小输出缓冲下会先把整段输入读完、把余下的字符留到下一步交付。桌面 JDK 的
-     char 是 UTF-16 单元，位置停在它没转化的那个字节。
-- **试过一处改动并回退（过程证据）**：把暂存区从 `2 * room` 改成 `room`（照
-  Android 的房间数），三种位置读数立刻与桌面 JDK 一致；但既有用例
-  `ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers` 立刻红
-  （`1d11e1d11e1d11e` 变空串）——一个 1 个 Char 的缓冲放不下两个 UTF-16 单元，
-  星平面字符会永远 OVERFLOW。**`2 * room` 是「Char 是码点」这一设计的必然结果，
-  不是它能被「对齐 JDK」改掉的地方**，已完整回退，重跑 43/43 全绿。
-- 判据：`testCharsetCoder` 43 → **46 例**，三条各钉住一处刻意差异（Android 的
-  average、先读后交的位置语义、坏字节之后的位置），注释里逐条写明 Android 源码
-  出处与桌面 JDK 的答案。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4052** 例。
-
-**2026-11-13（B294：弱引用生命周期的契约与并发，查净、只加判据）**：
-
-- 为什么挑它：`IWeakReference` 是 COMO 特有的对象生命周期机制（java 由 GC 保证），
-  此前 `test/bug_hunting/util` 的 38 例里一条都不涉及；`Object::GetWeakReference`
-  与 `IWeakReference::Resolve` 是全树共用的一条路，出问题就是 UAF。
-- 先读实现：`AttemptIncStrong` 用 CAS 提升强引用，`curCount <= 0` 的分支不会让
-  已经归零的对象复活（`INITIAL_STRONG_VALUE` 单独一支），`DecWeak` 在
-  `OBJECT_LIFETIME_WEAK` 下于最后一个弱引用时销毁对象——与 Android libutils 同形。
-- 判据 5 条（`testBugHuntUtil` 38 → **43** 例）：
-  1. 解析出来的引用本身就是一份强引用：放开原来那一份之后对象仍可调用；
-     放开解析引用之后 `Resolve` 恒为 null（连问两次）。
-  2. 对象已经消失时连问 100 次全是 null。
-  3. 50 轮 × 4 线程：反复 `Resolve` 期间主线程放掉最后一个强引用；解析到的对象
-     必须可调用，结束时 `Resolve` 必为 null——这一条是 UAF 猎手。
-  4. `OBJECT_LIFETIME_WEAK`：最后一个强引用之后仍可从弱引用复活；放掉最后一个
-     弱引用才销毁。
-  5. 问一个对象没有的接口：提升出来的那份引用原数还给对象（既不留住也不带走），
-     之后问它有的接口仍然解析得到；`Resolve` 里那条 `Release()` 就是这处。
-- 结果：release 5/5、aubsan 树 5/5 且零报告；**没有找到缺陷**。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4057** 例。
-
-**2026-11-13（B296：空 locale 让 `NumberFormatFactory` 段错误，已修；同族 8 处失败码一并接住）**：
-
-- 怎么找到的：给 libcore 补了一次 `-Wunused-but-set-variable` 全扫（405 个 .cpp，42 条告警），
-  其中一类是「ECode 收进变量却没人读」。逐个看过之后，`NumberFormat::GetInstance` 是能崩的那一处。
-- 缺陷：`LocaleData::Get` 对空 locale 答 `E_NULL_POINTER_EXCEPTION` 且不写 `data`，那一行
-  `ECode ecLD = LocaleData::Get(...)` 的答案被丢掉，下一句 `data->GetNumberPattern(...)` 解引用空指针。
-  公开工厂 `NumberFormatFactory::GetNumberInstance(nullptr, fmt)` 一句即 rc=139（日志只有
-  `LocaleData: locale == null`）；java 答 NullPointerException。
-- 改前对照：临时用例只调这一句，**rc=139**；改后答 `E_NULL_POINTER_EXCEPTION`。
-- 同族巡查：全树 8 处 `LocaleData::Get`，失败码全部被丢；其中 `DecimalFormatSymbols` /
-  `DateFormatSymbols` / `Calendar` 的 void 初始化路径遇错还会读空数据。8 处一起改：ECode 路径
-  `FAIL_RETURN`，void 路径遇错保持默认并返回。
-- 判据：`testNumberFormat` 5 → 6 例（数值/百分比/货币三个工厂各问一次空 locale）；
-  受影响的 9 个二进制（DecimalFormat/SimpleDateFormat/Calendar/Currency/Formatter/MessageFormat 等）
-  全部保持原例数通过。
-- 两个否掉的猜想（都查了 Android 源码，不是缺陷）：`GregorianCalendar` 的 `cutoverGap` 与
-  `BaseCalendar` 的 `d4` 都是「赋了不用」——Android 的 `GregorianCalendar.java` 里 `cutoverGap`
-  同样只赋值两次、从不读；`LocaleObjectCache::Get` 里被丢掉的 `normalizedKey` 也被两处补偿
-  （`BaseLocale` 构造器自己归一化，`Key::Equals` 不分大小写），公开面无可观察差异。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4058** 例。
-
-**2026-11-13（B297：Currency 与 Locale 缓存的两处查净，只加判据）**：
-
-- Currency：Java 真值 `/home/xilong/hd8t/tmp/jprobe/Cur1.java`（9 个代码、7 个 locale 的分数位与符号）。
-  结构语义逐条相同：非法代码（`usd`/`US`/`USDD`/空串）答「没有」，`XXX` 的分数位是 -1，
-  同代码两次拿到同一个对象，只有国家决定货币（语言/变体不影响），无国家或有国家无货币的
-  locale 答「没有」，`en_US`/`de_DE`/`ja_JP` 的 `USD` 符号都是 `$`。
-  **唯一差异是 `CLF`**（智利 Unidad de Fomento，java 17 答 4 位）：本树的 ICU 60 数据表里没有
-  这个币种——是**数据版本**差异，不是语义差异，不修。判据：`testCurrency` 5 → **6 例**
-  （KWD/BHD 3 位、EUR 2 位，此前只问过 USD/JPY/XXX）。
-- Locale 缓存：`LocaleObjectCache::Get` 把 `NormalizeKey` 的结果算出来又丢掉，创建与缓存都用原键
-  ——与 Android 的 `key = normalizeKey(key)` 逐行不同，但**没有可观察差异**，因为
-  `BaseLocale` 构造器自己做了小写/标题/大写归一化，`Key::Equals` 又不分大小写（哈希也按小写算）。
-  记档不改：若将来有人把 `Key::Equals` 改成区分大小写（像 JDK 那样），这一处就会变成缺陷。
-- **对 B294 记录的更正**：`test/bug_hunting/lifecycle` 里原本已有 10 例（走 `RefBase::CreateWeak` /
-  `AttemptIncStrong` 的内部面），B294 那 5 条走的是 `IWeakReference` 的**公共面**，并补了
-  `OBJECT_LIFETIME_WEAK` 的复活与「问不存在的接口时引用原数归还」两条，属增量而非首覆盖。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4059** 例。
-
-**2026-11-13（B298：RandomAccessFile 的十四组边界差分，查净、补一条判据）**：
-
-- 真值 `/home/xilong/hd8t/tmp/jprobe/Raf1.java`：越过末尾写（空洞补零）、越界读、`setLength`
-  截断/扩长/负数、`skipBytes(-1)`/超长、`readFully` 短尾与到末尾、`write(int)`、只读模式写、
-  打开目录、`seek(-1)`、关闭后再读。**十四条与 java 逐条相同**，其中两条容易漏：
-  `setLength` 截断时**指针被夹到新长度**（java 的 `RandomAccessFile.setLength` 会 seek 回去），
-  以及 `readFully` 读不满时**已经读到的那部分留在缓冲里、指针停在新末尾**。
-- 四处**契约化差异**（`IRandomAccessFile.cdl` 明写，不是缺陷）：`skipBytes(-1)` 答
-  `E_ILLEGAL_ARGUMENT_EXCEPTION` 而 java 答 0；只读写答 `E_ILLEGAL_STATE_EXCEPTION` 而 java 答
-  IOException；`Seek(-1)`/`SetLength(-1)` 答 `E_ILLEGAL_ARGUMENT_EXCEPTION` 而 java 答 IOException；
-  打开目录答 `E_IO_EXCEPTION` 而 java 答 FileNotFoundException（cdl 只承诺「打不开就是 IO」）。
-- 判据：`testRandomAccessFile` 13 → **14 例**（越界写补零此前没有：空文件 seek(4) 写一个字节，
-  长度 5、前四字节是 0；以及从 1 号位写三个字节，长度 4、0 号位是 0）。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4060** 例。
-
-**2026-11-13（B299：并发 soak 长跑，三个种子 × 4 分钟）**：
-
-- 工具：`test/libcore/como/util/concurrent/soak` 的 `comoConcurrentSoak`（树里已有，不新建）。
-  三个种子 `20261099` / `424242` / `555001`，各 `--duration 240s`；其中第一个跑满并留下完整汇总。
-- 读数（seed 20261099，240 s）：208 轮、207732 次入队（lost 0）、203001 次累加（lost 0）、
-  102720 次交接（lost 0）、`lost from maps` 0、`calls refused` 0、`walks disturbed` 0、
-  `threads left running` 0，结束语 `nothing was lost`；RSS 17.6 → 20.2 MB 后持平，
-  heap 的 alloc/free 同步增长，线程数 2 → 2。另两个种子跑到 73 s 时的进度读数同形（各项 lost 0，
-  RSS 19.5 MB 级稳定）。
-- **没做的**：`stressTest` 这棵树里没有构建（需要 `COMO_WITH_STRESS_TEST=enable` 重新 cmake）。
-  重新配置会牵动 ZeroMQ 开关，风险大于本轮收益，留到专门的长跑批次（配 `runStressTest.sh`）。
-  这不算长跑覆盖的替代品：soak 只压并发容器，压测还压 RPC/反射/组件创建。
-- 回归：无代码改动（本批只跑与记档）。
-
-**2026-11-13（B300：FieldPosition 的哈希与相等，查净、补一组绝对值判据）**：
-
-- 真值 `/home/xilong/hd8t/tmp/jprobe/Fp1.java`：默认、小下标、**大下标**、负下标四组哈希，
-  相等与不等，以及「按属性构造的 FieldPosition」的 `getField()` 与哈希。
-- 逐条相同：`hash = field << 24 | begin << 16 | end` 且**按 32 位回绕**（field 0 / begin
-  100000 / end 5 答 -2036334587，本树与 java 一字不差）；负下标答 -2；按属性构造答
-  `getField() == -1`、哈希 -16777216；`equals` 按 field+begin+end 比较（属性是同一个对象时
-  相等、两个不同对象时不等——本树也是按身份比属性，与 java 同）。
-- **一处文字格式差异（记录，不改）**：`toString` 本树写
-  `CFieldPosition[mField=0,mAttribute=null,mBeginIndex=0,mEndIndex=0]`，java 写
-  `java.text.FieldPosition[field=0,attribute=null,beginIndex=0,endIndex=0]`——类名与成员名
-  都不同，与 Calendar/StackTraceElement 的 `toString` 同族，属刻意保留的本地格式。
-- 判据：`testFieldPosition` 13 → **14 例**（原先只比「同值同哈希、异值异哈希」，现在把四个
-  绝对值写死，尤其是大下标那一组——C++ 里 `begin << 16` 越过 int 顶部是未定义行为，这一条
-  正好把它钉住）。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4061** 例。
-
-**2026-11-13（B301：Formatter 的四十二组转换与拒绝，查净、补一张绝对值表）**：
-
-- 真值 `/home/xilong/hd8t/tmp/jprobe/Fmt1.java`（`String.format(Locale.US, …)`）：39 组转换
-  （宽度、精度、`-`/`0`/`+`/空格/`(`/`,`/`#` 六个旗标，`d x X o e E f g a s S b c % n`，
-  参数下标 `%2$s %1$s`，`null` 的 `%s`/`%b`，int 两端）加三种拒绝。
-- **42 条逐字相同**（含最容易偏的几条：`%a` 的 `0x1.8p0`、`%.3g` 的 `1.23e+03`、
-  `%08.3f` 的 `-003.142`、`%(d` 的 `(42)`、`%g` 的 `1.00000e-05`）。
-- 三种拒绝的名字一一对应：本树的 `E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION`、
-  `E_MISSING_FORMAT_ARGUMENT_EXCEPTION`、`E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION` 就是 java 的
+
+- The cause: `②` is in the early return of `DecimalFormat::Parse` itself (the error bit is not set when `index >= length`); `①③④` are the base difference between ICU's
+  `DecimalFormat` and `java.text.DecimalFormat`. Fixing `①③④` would need post-processing added on top of ICU, and the branches
+  `parseBigDecimal`, `parseIntegerOnly`, and `0%` would have to be considered together, so this round only pins the criterion.
+- The criterion: `testDecimalFormat` **16 → 19**.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3993 cases**.
+
+
+**2026-11-11 (half of B274 fixed on the spot: `parse`, when "there is nothing left that can be read", no longer leaves the error bit empty)**:
+
+- the reference values were taken first (`/home/xilong/hd8t/tmp/jprobe/Df2.java`): the start asked once at the end of the text, after it, and before it —
+  `("" ,0)` → `err 0`, `("ab",2)` → `err 2`, `("ab",5)` → `err 5`, `("1.5",3)` → `err 3`,
+  while `("ab",-1)` → **`err -1`** (a start before the text does not set the error bit).
+- The change: `DecimalFormat::Parse` originally combined `index < 0 || index >= length` into one early return, and neither sets the error bit;
+  now they are split — `index < 0` still says nothing (agreeing with Java), and `index >= length` does `SetErrorIndex(index)`.
+- The criterion: the `""` line was moved from the "known deviation" table back to the table that asserts by Java (`~` idx 0 err 0); the deviation table has three lines left
+  (`1,2,3`, `-`, `1e3`), still writing Java's answer one by one. `testDecimalFormat` is 19 cases, all green.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3993 cases** (the case count is unchanged, and what was changed is one assertion line inside the same case).
+
+
+**2026-11-11 (the boundary of CharArrayReader: checked clean, only a criterion added)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Car1.java` — `read()`, `ready()`, `skip(-5)`, `skip(100)`, `ready`/`skip` at EOF,
+  `markSupported`, reading after `Reset`, `read(char[0],0,0)` at EOF, `read(char[5],0,5)` at EOF,
+  the two out-of-bounds ports, reading after closing, and `close` twice.
+- The 11 groups written into the criterion: **a span of length 0 at EOF still answers 0** (not -1), a non-0 length at EOF answers -1,
+  `off+len` too long / `off<0` / `off>len`, all three → `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`, `skip(-5)`→0,
+  `skip(100)`→2 remaining, `ready` at EOF is false, `markSupported` is true, after `Reset` it is back at the start and `a` can still be read,
+  after closing `read` → `E_IO_EXCEPTION`, and `close` twice does no harm.
+- Conclusion: **the same, character by character, as JDK17**, and both the parameter check and the return value of `CharArrayReader` are right — this kind of porting illness of "one check short"
+  is not at this place.
+- The criterion: `testReader` **14 → 15** (along the way, one `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`
+  qualifier in that file that had been changed by mistake was restored).
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3994 cases**.
+
+**2026-11-11 (the line ending of readLine and the ready of StringReader: checked clean, only a criterion added)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Br1.java` — the full `readLine` sequence of 15 kinds of text (null recorded as N),
+  `StringReader.ready()` at the start and at the end, `skip(-3)`, `skip(100)`.
+- All 15 lines of `readLine` are the same as Java: `"\r"` ending alone also counts as a line (`[a]N`), `\r\n` counts as **one** ending,
+  an empty line is a line (`"\n"`→`[]N`, `"\r\r"`→`[][]N`, `"a\n\nb"`→`[a][][b]N`, `"a\r\n\r\nb"`→`[a][][b]N`),
+  an ending at the end does not add an extra line (`"a\n"`→`[a]N`), and empty text has not one line (`N`).
+- `StringReader`: `ready` answers true both at the start and **at the end** (Java's `StringReader.ready()` is always true,
+  different from the "false at the end" of `CharArrayReader`, and this point is easy to copy wrong); `skip(-3)`→0, and after reading to the end `skip(100)`→0.
+- Conclusion: the two implementations (`BufferedReader::ReadLine` and `StringReader::IsReady`) are isomorphic with OpenJDK, **no defect**.
+- The criterion: `testReader` **15 → 17**.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3996 cases**.
+
+
+**2026-11-11 (the components of URI: checked clean, only a criterion added)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Uri1.java` — 23 writings each asked `isAbsolute`/`getScheme`/`getAuthority`/
+  `getHost`/`getPort`/`getPath`/`getQuery`/`getFragment`/`normalize()` (taking the decoded set, agreeing with the method face of this library's `IURI`).
+- All 20 lines written into the criterion are the same as Java: `normalize` of `http://example.com/a/./b/../c` → `http://example.com/a/c`,
+  the case of `HTTP://Example.COM/A` **kept as it is**, the path of `mailto:a@b.c` and of `a:b` is null (opaque),
+  the toString difference of `file:/a/b` and of `file:///a/b` is only whether the authority was written, the path of `?q`/`#f`/`\"\"` is **an empty string** (not null),
+  `//example.com/a` has an authority and no scheme, so `isAbsolute` is false, `%41`→`A` while `a%2fb`→`a/b` (after decoding),
+  the host of `[::1]:8080` is `[::1]`, and the port is 8080.
+- The four illegal ones (`http://example.com/a b`, `http:`, `http://`, `http://exa mple.com/`) are all refused, the same as Java.
+- Conclusion: the parsing and the normalize of `CURI` have **no defect**.
+- The criterion: `testURI` **21 → 22**.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3997 cases**.
+
+
+**2026-11-11 (B275: the sixteen-byte hash of `InetAddress` kept only the last group, fixed)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Ia1.java` — six addresses asked `hashCode()`: three of four bytes, `::1`, and two groups of sixteen bytes.
+- The defect: this library folds `value = (value << 8) | byte` in byte order, which for sixteen bytes is equivalent to **keeping only the last group of four bytes**;
+  Java is "each byte shifted left by `8 × the number of bytes behind it` and then accumulated", and the shift wraps around on 32 bits, so it equals **the four groups added**.
+  `::1` is 1 on both sides (so it never showed), but `1:0:0:0:2:0:0:0:3:0:0:0:4:0:0:0` is Java **167772160**, this library 67108864;
+  `0102:0304:…:0f10` is Java **471868456**, this library 219025168.
+- The fix: changed following Java's formula.
+- **A pitfall that was stepped on**: the first version took the byte as **signed** (Java's `byte` is negative, and `-1 << 24` is `0xFF000000`),
+  and the result was `255.255.255.255` answering **-16843009**; while Java answers **-1** — which says its shift is **unsigned**. After changing back to `& 0xff`, all six lines are green.
+  This line is worth recording: reasoning from "Java's byte is signed" reasons wrong, and the reference value is more reliable than the reasoning.
+- The criterion: `testInetAddress` **9 → 10**. **The before-the-change comparison**: the two sixteen-byte lines red.
+- Recorded along the way (the completeness of the interface): `IInetAddress` has only `GetAddress`/`GetFamily`/`GetHostName` (+`Equals`/`GetHashCode`),
+  and `IInetSocketAddress` has only `Get/SetAddress`, `Get/SetPort`, `GetHostName` — `net` is **a deliberate subset** (a data carrier, and it does not do name resolution).
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3998 cases**.
+
+
+**2026-11-11 (the unicode judgments of Character: checked clean, only a criterion added)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Ch2j.java` — 21 code points each asked `isDigit`/`isLetter`/`isAlphabetic`/
+  `isWhitespace`/`isSpaceChar`/`isUpperCase`/`isLowerCase`/`isDefined` and `toUpperCase`/`toLowerCase`.
+- All 20 lines written into the criterion are the same as Java, of which a few places go off shape most easily: `\u00A0` **is a SpaceChar but not Whitespace**,
+  `\t`/`\n` **are Whitespace but not SpaceChar**, `toUpperCase(char)` of `ß` is still `ß` (the char version cannot expand into `SS`),
+  `toLowerCase` of `İ`(0x130) is `i`(0x69), `toUpperCase` of `ı`(0x131) is `I`, `toUpperCase` of `ς`(0x3C2) is `Σ`,
+  Arabic/Persian/Devanagari digits are all digits, the mapping of the fullwidth `Ａ`/`ａ`, a Chinese character is neither upper nor lower, and `$` is not a letter.
+- **One deliberate difference (already noted)**: `😀`(0x1F600) is truncated to `0xF600` inside Java's 16-bit `char` (so `toUpperCase` answers `0xF600`),
+  and this library's `Char` is 32 bits and keeps the whole code point, answering `0x1F600`. This is a shape **better than Java**, not a defect — the first version asserted by Java's truncated value,
+  and it was red for nothing once.
+- Conclusion: the predicates and the mappings of `Character` (the ICU `u_isdigit`/`u_toupper` family) have **no defect**.
+- The criterion: `testCharacter` **19 → 20**.
+- Regression: the release full suite is **246 passed / 0 failed / 8 skipped / 3999 cases**.
+
+
+**2026-11-11 (the radix conversion and the parsing of Integer: checked clean; and at the same time one new high-risk item was pinned: CHM crashes on growing)**:
+
+- The reference values: `/home/xilong/hd8t/tmp/jprobe/Int1.java` — `toString(x, radix)`, `toHexString/Octal/Binary`,
+  `parseInt` (including the `0x` prefix, radix 1, an empty string, null), `Character.forDigit`/`digit`.
+- Written into the criterion: 8 lines of `toString` (`MIN_VALUE` at radix 16 is `-80000000`, and **both radix 1 and 37 degenerate to decimal**),
+  three named radices, and 11 lines of `parseInt`. **All the same as Java**, including the two lines that are easy to remember wrong:
+  `parseInt("0x10", 16)` **throws NFE** (the `0x` prefix is recognized only by `decode`), and both `parseInt("", 10)` and `parseInt(null)` are NFE.
+- The criterion: `testInteger` **31 → 32**.
+- **Found in the same round (B276, high risk, not fixed)**: `testConcurrentHashMap` in the suite occasionally core-dumps (that round's total case count was short by 51).
+  A parallel pressure test can reproduce it stably: 8 copies × `--gtest_repeat=40`, 2 crash at rounds 23/32, and **the crash point is always
+  `PutsThatKeepItGrowingLoseNothing`** (the growing path); and the log before the crash is full of `DEBUG: putval walk hash=… ehash=… keySame=…`
+  — **a debug print was left inside putVal**. A single run of the 51 cases all passes, so this is a race. Recorded, and the next round, following the lesson of B269, first rules out global state on the test side.
+- Regression: this round's suite measured **245 passed / 1 crash / 3949 cases** (the 51 cases missing are that round of CHM); no failing case.
+
+
+**2026-11-11 (the investigation of B276 and half a fix: the debug print inside putVal was deleted; the crash is still not fixed)**:
+
+- first it was confirmed that it is not the test side: `PutsThatKeepItGrowingLoseNothing` builds a new map every round, the threads hold only a local `AutoPtr`, and all of them `Join`,
+  and **there is no shared state across a repeat** — the cause of the B269 kind, "several threads share one out-parameter", can be ruled out.
+- The reproduction was narrowed to a single case: `--gtest_filter='*PutsThatKeepItGrowingLoseNothing*' --gtest_repeat=60`,
+  8 copies in parallel **4/8 crash** (rounds 15 / 14 / 34 / 54). The crash point is fixed on the growing path triggered by a concurrent `Put`.
+- **The half that was fixed**: `fprintf(stderr, "DEBUG: putval walk hash=%d …")` of `ConcurrentHashMap.cpp:1631`
+  was deleted — it flushes stderr on every insertion, both polluting the output and dragging the race window slower. After the deletion, a single run of the 51 cases all passes; **the crash is still reproduced at the same rate**
+  (2/8), which says it is only noise, not the cause.
+- **What was not caught**: a gdb eight-copy repeat of 60 did not crash once (the debugger drags the timing slower and it cannot be reproduced); the ASan build (with the ODR check turned off)
+  also did not crash for 20 rounds × 4 copies. The next step can only add a counter / an on-the-books probe in the code, and not go through the debugger.
+- Regression: this change of deleting the print does not affect the criterion count (3999 + this round's Integer criterion = 4000).
+
+
+**2026-11-11 (B277: the thread-birth count has no lock — nailed by TSan; adding a lock following ART makes the startup die at once, rolled back)**:
+
+- the means got through: TSan needs ASLR turned off (`setarch $(uname -m) -R`) before it can run in the container; as soon as it ran it gave **537** data races.
+- **The first report** (and also the most valuable one): `NativeRuntime::StartThreadBirth` (main writes) and
+  `NativeRuntime::EndThreadBirth` (the new thread T2 reads) have no synchronization on the same `size_t mThreadsBeingBorn` —
+  both `StartThreadBirth()` and `EndThreadBirth()` are a bare `++`/`--`, and in ART this pair holds `runtime_shutdown_lock_`.
+- Trying to add `NativeMutex::AutoLock(…, *Locks::sRuntimeShutdownLock)` following ART: **the whole runtime dies at startup** —
+  the binary prints only the one line `new CBootClassLoader` and then exits (rc=0, no gtest output). The reason is that this pair of functions is called before the lock is established,
+  and at that moment `sRuntimeShutdownLock` is still empty. **All of it was rolled back** (`git checkout` of the two files), and after rebuilding, `testConcurrentHashMap` 51/51 recovered.
+- Conclusion: the defect is real (TSan has a stack), but the fix is either to sort out the order of "the lock is usable vs the first birth registration", or to change to `std::atomic<size_t>`
+  and go around the lock order. Recorded as B277, done next round.
+
+
+**2026-11-11 (B277 fixed; the root cause of B276 was pointed out by TSan)**:
+
+- `B277` goes atomic: `mThreadsBeingBorn` was changed to `std::atomic<size_t>`, and the two function bodies were not touched (the path of adding a lock dies at startup, already recorded).
+  The verification: `testConcurrentHashMap` 51/51; TSan reran the same case, and the report **no longer has** `StartThreadBirth`/`EndThreadBirth` (before the change it was the first one).
+- After B277 was fixed, the **first report of TSan changed to inside CHM**:
+  `PutTheCellsIn` (`ConcurrentHashMap.cpp:2491`, `Array<CounterCell*>::operator=`) writes,
+  `ReadTheCells` (`:2475`) reads, and the same address has no synchronization. `como::Array` is a handle with a reference count,
+  and a concurrent whole replacement is bound to tear the reference count — this is exactly the shape of the `B276` crash and of the earlier `DecStrong() called … too many times`.
+  Java's `counterCells` is `volatile CounterCell[]`, and reading the field once is enough; this library made it an assignable `Array`, and a read became "copy the handle + add a reference".
+- Re-pressured: after B277 was fixed, 8 copies × 60 times of `PutsThatKeepItGrowingLoseNothing` still **3/8 crash**, which says the `counterCells`
+  line is the main cause, and the next step is changed following "the read path takes the pointer only once, and the write path swaps the handle atomically".
+- Regression: the release full suite is left to be run together next round (this round's change is only one type in `NativeRuntime.h`).
+
+
+**2026-11-12 (a special item on the legality and the boundary of input parameters: a window overflow, an optional out-parameter written through, and a header missing an include)**:
+
+- the goal of this round is "the argument check of every outward function", and the method is to do four reusable heuristic scans first, and then locate one by one:
+  ① `[in] T* p` is dereferenced by `p->` / `*p` in the function body while the whole function has no null judgment (1056 candidates, and those
+  "Java allows null to be passed" were screened out by hand); ② a window parameter of the kind `(Array<T>& arr, Integer offset, Integer count)`
+  is indexed in the function but has no `GetLength` / out-of-bounds criterion (30 candidates); ③ an optional out-parameter of `[out] … * name = nullptr` in `.cdl`,
+  whose implementation does not ask whether it is empty before writing `*name` (34 method names → **1 place** in the whole tree that really hits); ④ between methods of the same name,
+  "some check and some do not" (2875 lines, used mainly to find **a same-family miss**). The three defects of this round come from ④, ③, and ② respectively.
+- **B278 (the build)**: `ConcurrentHashMap.h` has `std::mutex mCellsLock` but no `#include <mutex>`
+  (the previous commit rebuilt only the `.cpp` of libcore, and that TU happened to bring `<mutex>` in indirectly). A clean checkout of the whole tree stops at
+  `DateFormatSymbols.cpp: ‘mutex’ in namespace ‘std’ does not name a type`. After the include was added, the whole tree has 0 errors.
+- **B279 (a crash)**: `ConcurrentHashMap::Replace(key, oldValue, newValue)` (three parameters, not asking the answer) **is bound to segmentation-fault**:
+  the cdl has `[out] Boolean* result = nullptr`, but the implementation unconditionally does `*result = …`; the other branch right next to it in the same file
+  asks `nullptr != result` first. Before the change that case is `exit=139`, with no summary line; after the change `testConcurrentHashMap` **51 → 52**.
+- **B280 (an out-of-bounds window)**: both bridging streams of `Channels` and the scatter/gather of `CSocketChannel` all write
+  `offset + length > arr.GetLength()`, and adding two numbers that are each inside the Integer range overflows into a negative, so **an out-of-bounds window
+  is taken as being inside the array**: the bytes read back out of bounds are written into the stand-in of `Array::operator[]` (silently discarded) and NOERROR is answered;
+  `Read(got, 1, 0x7FFFFFFF, n)` was measured to first do **a 2437 ms allocation of 2 GB**; the loop upper bound of scatter/gather
+  is the same sum, so it answers NOERROR 0. The same place also takes a null array as an empty array (`GetLength()` answers 0 for null).
+  All four places were changed to "ask `IsNull` first, and then judge the window by the amount remaining"; the three entries of `Piped*` originally blocked with `(off+len) < 0`,
+  functionally right but depending on a signed wraparound (UB), and they were gathered into the same writing.
+  **The criterion**: `testChannels` **4 → 5** (`AWindowThatIsNotOverTheArrayIsRefused`, the four entries + a null array +
+  "not one byte was written into the caller's array"); `WhatCannotBeScatteredOrGatheredIsRefused` of `testSocketChannel`
+  added 6 lines. **The before-the-change comparison**: all six assertions of `testChannels` red, and `got[1]` was really written with `'d'`; all six of `testSocketChannel`
+  red (all answering 0); after the change 5/5, all passing, and `testPiped` 16/16.
+- **Walked through clean (no code changed)**: `Buffer::CheckBounds` (summing with Long, and both the positive and the negative examples are right), `Read/Write/Map/Truncate/Lock` of `FileChannel`
+  (a negative is IAE in every case, and `Map` also blocks the overflow of `position+size` and exceeding `Integer`),
+  `Selector` (the ops mask of `Register`, and a negative of `Select` = waiting forever, is a contract the cdl writes plainly), `Send/Receive` of `DatagramChannel`,
+  the null and the read-only judgment of `CharsetDecoder/Encoder`, `ArrayBuffer::EnsureByteLength`
+  (using the difference and not the sum), and `Get/Set` of `Array` (out of bounds answers `E_ILLEGAL_ARGUMENT_EXCEPTION` and does not write).
+  Two more lines recorded that **do not count as defects**: `CHECK(SUCCEEDED(ec))` inside `Formatter::Width/Precision` is
+  an empty macro under the shipping configuration (`_DEBUG` is never defined), and on failure `mWidth/mPrecision` stays -1, and afterwards it answers
+  `E_ILLEGAL_FORMAT_WIDTH/PRECISION_EXCEPTION` by the contract, agreeing with Java; `Substring` of `StringReader` clamping out of bounds
+  is an existing semantic (section C of `known-issues` writes plainly that it must not be changed for some caller).
+- **Regression**: the release full suite is **247 binaries / 246 passed / 0 failed / 8 skipped / 4002 cases** (the baseline 4000,
+  +2 is `testChannels` and `testConcurrentHashMap` each +1; the 7 ZMQ binaries are not configured on this machine, the same as the baseline).
+
+
+**2026-11-12 (the second round: a stream takes "there is no array" as "an empty array", B282)**:
+
+- this round started from "the same thing is written differently in each implementation": `Array::GetLength()` answers 0 for an array that is not there
+  too, so the window criterion `size > buffer.GetLength() - offset` treats `null` and `Array(0)` the same.
+  `Read(nullArray, 0, 0, n)` / `Write(nullArray, 0, 0)` therefore answer `NOERROR` and give 0 — a silent
+  empty operation, and the caller thinks "the stream has come to the end". Java is `read(cbuf, 0, cbuf.length)`, asking the length first,
+  and if it is not there, NPE. Scanning with "which Read/Write receive an Array and have no `x.IsNull()` in the body" found 62 places,
+  of which 39 are the outward entries of this layer of streams (the rest are the Os layer and StringBuilder, see below).
+- The change: all 39 places add `IsNull()` → `E_NULL_POINTER_EXCEPTION` **at the position Java would ask** —
+  first ask the state at the door (`EnsureOpen`), then ask the length of the array, and only then does it come to the window. So the three things each go to their own place:
+  a closed stream + an empty array is still `E_IO_EXCEPTION`, an open one + an empty array is NPE, and an empty array + an out-of-bounds window is still
+  `E_INDEX_OUT_OF_BOUNDS_EXCEPTION`.
+- **The criterion**: a new `testNullArray` (3 cases). It covers the two overloads of the four base classes InputStream/Reader/OutputStream/Writer,
+  and the concrete classes Buffered/ByteArray/CharArray/Sequence/Print/Pushback/
+  LineNumber and so on; each entry is asked a null array once, and **it is asserted that after the refusal the original four bytes/characters
+  are still there** (a refusal is not "read empty"). **The before-the-change comparison: all 20 assertions red, all answering NOERROR 0**; after the change 3/3.
+- **Deliberately not touched**: ① `AbstractStringBuilder::Append(Array<Char>)` writing "null" for null is Java's
+  behavior (`append(char[])` walks `appendNull`), not a defect; ② the Os layer of `libcore/io`
+  (Linux/BlockGuardOs/ForwardingOs/IoBridge) and `StringBuilder::Insert` are not in this round —
+  the former is not directly visible to the caller, and the latter has to be compared one by one against Java's StringIndexOutOfBounds semantic.
+- **The reusable part of the scan**: "methods of the same name, some check and some do not" this time gave a candidate set of 62 places,
+  while judging "whether it should be checked" used the Java-side source of Java (the implementation of `Reader.read(char[])` is only one line).
+  Looking only at the COMO implementation would reach the conclusion "null is the same as an empty array", which is self-consistent but they are inconsistent.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4006** cases
+  (the previous round 4003, +3).
+
+
+**2026-11-12 (the third round: the same-family spread of the buffer, B283)**:
+
+- the same family as B282 spread to NIO: `ByteBuffer.get(byte[] dst)` in Java is exactly
+  `get(dst, 0, dst.length)`, while this side, at every place, is
+  `CheckBounds(offset, length, dst.GetLength())` — an array that is not there gets a length of 0,
+  offset=0/length=0 therefore passes, and `Get(nullArray)` / `Put(nullArray)` answer NOERROR,
+  and not one element moves. 56 places were scanned out (seven abstract classes × the two forms Get/Put + seven Heap*Buffer +
+  DirectByteBuffer + seven ByteBufferAs*Buffer).
+- The change and the position are not one character different from B282: `IsNull()` → `E_NULL_POINTER_EXCEPTION`, placed
+  before `CheckBounds`. So "an empty array + an out-of-bounds window" is still IOOBE, and "an open one + an empty array" is NPE.
+- **The criterion**: `testNullArray` 3 → 4 cases (IByteBuffer and ICharBuffer each ask the
+  whole span and the window of get/put, 8 lines in all; plus a positive comparison, "after the refusal the eight bytes can still be written as a whole span and read back in order").
+  **The before-the-change comparison: all 8 assertions red, all answering NOERROR 0**; after the change 4/4.
+- **Not changed together**: `Wrap(Array, …)` already asks ( `ByteBuffer::Wrap` has an IsNull criterion),
+  and "an empty array wrapped into an empty buffer" is Java's behavior, not a defect;
+  the Os layer of `libcore/io` (`Linux::Read/Write` and so on) still takes null as empty — the caller of
+  `bytes.GetLength()` of that layer is IoBridge/BlockGuardOs, there is no external entry, and it is left for a round.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4007** cases
+  (the previous round 4006, +1).
+
+
+**2026-11-12 (the fourth round: a cycle in the metadata type chain, B284)**:
+
+- this round changed the method: the metadata fuzz test of `test/bug_hunting/reflect` (a fixed seed, which the suite needs
+  to be repeatable) was given an optional override `METAFUZZ_SEED`, and then **the seeds were scanned** (about 1 second each). Of seeds 1..420,
+  **seed 255 crashes** (rc=139); the gdb stack is the same return address for dozens of layers in a row — not a dirty pointer,
+  but **a recursion that does not terminate**. The last log line before the crash is
+  "CMetaType: The type (18) is not supported in BuildName."
+- The root cause: the `mIndex` of an Array in the metadata is "which one the element type is", and deserialization only checked that it is
+  inside 0..mTypeNumber-1, and **did not check whether this chain loops back to itself**. Both places go on for infinite layers:
+  the `CMetaType` constructor builds another itself by the element type, and the Array branch of `BuildName` recurses to ask the name.
+- The change follows the old place and the old shape of B20/B58: `MetadataSerializer::TypeChainEnds()` is placed side by side with
+  `BaseInterfaceChainEnds()` (only an Array moves this step; `mIndex<=0` is the end;
+  still not ended after one step more than the types, and it is a cycle), called after the type array has all been deserialized.
+- **The criterion**: the new case `MetaFromBytes.AnArrayTypeWhoseElementTypeIsItself` — the mIndex of every Array in the real metadata of libcore
+  was changed to point at itself in place (the number is still inside the range, so that check lets it through).
+  **Before the change, a segmentation fault (a stack overflow, with no summary line), and after the change 1/1**; the whole binary is 43/43;
+  all 900 seeds pass.
+- **Two reusable lines**: ① "whether the number is inside the range" and "whether the chain loops back to itself" are two things, and the former having been checked
+  is not the same as the latter having been checked — the base chain of an interface has already been fixed this way twice, and this type line is the third time;
+  ② a fixed-seed fuzz test plus an env override can scan the seeds, which is much faster than changing the test and coming back.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4008** cases
+  (the previous round 4007, +1).
+
+
+**2026-11-12 (the fifth round: a patrol of the date-format pattern, and no defect was found)**:
+
+- this round moved the method of "scanning the seeds" to another place that reads its own product: `SimpleDateFormat::ApplyPattern`
+  compiles the pattern into `mCompiledPattern` and then walks it, while the "count" of a run of letters is stored in one byte
+  (255 is the boundary, and a longer run has another way of storing) — the place where compiling and walking most easily fail to match.
+- The new case `DateFormatPatternFuzz.EveryPatternIsEitherRefusedOrPrinted`: a boundary table of 40
+  patterns (1/2/254/255/256/257/300/1000 y, each paired with an unclosed quote and a suffix) + a fixed seed of random
+  3000 patterns (`DATE_PATTERN_SEED` can override). It is required neither to crash nor to hang; being refused is a normal answer.
+- **No defect was found**: this machine scanned **2000 seeds × 3000 patterns = 6 million patterns**, zero crashes and zero hangs.
+  Recorded honestly, and it is not taken as a criterion.
+- **A pitfall of the test itself (the first version falsely green)**: `String pattern;` starts from "there is no text",
+  and the first `pattern = pattern + c` wrote the literal `"(null)"` into the pattern, so all 3000 patterns
+  were refused, `accepted == 0`, and the case was green anyway. Only after the two assertions `accepted > 0` and `refused > 0` were added
+  did it catch itself. **Every case that "generates a string at random" has to assert that what was generated really
+  is that side's**.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4009** cases (+1).
+
+
+**2026-11-12 (the sixth round: a patrol of the regex, and one upstream dead loop was found, B285)**:
+
+- the method is the same as the previous round: a random pattern + a fixed seed (`REGEX_SEED` can override) + scanning the seeds. Of 3000 seeds,
+  **42 do not come back** (rc=124). The smallest one is `^*?a3b` — a quantifier added to the zero-width assertion `^`.
+  The gdb stack is in `icu_70::RegexMatcher::MatchChunkAt`, that is, stuck inside ICU's regex engine.
+- **Three pieces of side evidence say it is not in this tree**: ① a 20-line program written directly with ICU (not going through comort/libcore at all)
+  running the same pattern and the same text likewise does not come back; ② the same pattern returns at once for `"ab"` and hangs for `"abc"`
+  — it is a dead loop related to the length; ③ Java's `Pattern`, for `^*?a3b`/`^*a3b`/`^+a`/`$*a`/`\b*a`,
+  all gives an answer within 155µs.
+- **Not fixed**: to go around it the pattern would have to be rewritten before it is handed to the engine (for example taking `^*` as `^`), which would deviate from Java's
+  semantic; recorded into known-issues B285 ("a pattern that is not trusted can hang the process" is worth writing down).
+- **The case side must dispose of it**: the patrol skips this family (`QuantifiesAnAssertion`), or the suite itself would be
+  hung — this line itself is "a case cannot take a known dead loop as something to run through once".
+- After the filtering, **1500 seeds × 3000 patterns ≈ 4.5 million patterns** were scanned, zero crashes and zero hangs.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4010** cases (+1).
+
+
+**2026-11-12 (the seventh round: a patrol of the decimal-format pattern, and no defect was found)**:
+
+- the previous round found one dead loop on ICU's regex engine (B285), and this round checks its neighbor:
+  the pattern of `DecimalFormat` is also handed to the same engine. A random pattern (`0#.,;E%‰-+'` and digits) +
+  one long run of 250..310 every 100 rounds (the count of the number of digits in the engine is stored in one byte).
+- **No defect was found**: 2000 seeds × 3000 patterns ≈ **6 million patterns**, zero crashes and zero hangs;
+  what was accepted all answered `ToPattern + Format(1234.5)`.
+- The conclusion is recorded, and "the same engine" is not taken as "the same illness" — that regex one is a zero-width assertion plus a quantifier,
+  and this decimal one has no counterpart.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4011** cases (+1).
+
+
+**2026-11-12 (the eighth round: a patrol of URI and of the choice format, and neither found a defect)**:
+
+- this round changed to two places that "read text someone else wrote":
+  ① `CURI` (a handwritten port of RFC 3986): of 3000 specifications, three tenths are random garbage, and seven tenths are pieced together from "an ambiguous
+     scheme × an authority with or without brackets × a path with or without an escape/a space × query/fragment"
+     (otherwise a random string is almost all refused, and the half that is accepted is not covered). Once accepted, ToString + the six
+     Get + building it again with the result of ToString, requiring them to be the same character by character. **3000 seeds scanned ≈ 9 million lines**,
+     1321 accepted / 1679 refused, zero crashes, and zero round trips that do not match.
+  ② `CChoiceFormat::ApplyPattern`: 3000 random patterns + one long run of 250..310 every 100 rounds,
+     **2000 seeds ≈ 6 million patterns**, zero crashes.
+- Along the way, the static scan of "an integer-type argument" was tightened by one version (requiring the parameter to appear in a comparison, or to be handed to a function whose name carries
+  Check/Ensure/Bounds/Index, or to be guarded by `FAIL_RETURN`), and 491 candidates dropped to 339,
+  and the conclusion of looking at them one by one is that none counts as a defect: the `ReadChar(index)` family of `DataView` is handed to `GetIndex()`,
+  `TimeUnit::ToXxx(count)` is a multiplication conversion, and `Matcher::Region(start,end)` is handed to the range check of `Reset`.
+  **This kind of scan has been squeezed dry here**, and tightening it further would leave only noise.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4013** cases (+2).
+
+
+**2026-11-12 (the ninth round: a check of two kinds of "it looks wrong, but it is actually right", and there is no defect)**:
+
+- **the swap branch of `Memory::PeekCharArray` uses `SwapIntegers` (4 bytes)**: the first glance is
+  "Char is 2 bytes, and swapping by 4 bytes → twice as much was written, a heap overflow", and `DirectByteBuffer::GetUnchecked`
+  is exactly passing `!mNativeByteOrder` straight down. **After it was checked, it is not a defect**: `Char` of this tree is
+  `char32_t` (`como/runtime/comotypes.h:46`), 4 bytes — the stride of `SwapIntegers` and of
+  `dst.Copy((Char*)address, count)` both match; `GetChar(index)` using
+  `PeekInteger` (4 bytes) is the same reason. **This is one deliberate difference of this tree from Java (Char is
+  UTF-32), not the size got wrong**. The next time a place of this kind, "the number of bytes does not match the element type", is looked at, first ask
+  `sizeof(Char)`.
+- **the native helpers of `[out] Array<T>&` such as `Memory::PeekByteArray` do not judge the window**: their
+  only callers, `DirectByteBuffer::Get(...)`/`GetUnchecked(...)` and
+  `NioBufferIterator::ReadByteArray`, have all asked about emptiness, `CheckBounds(offset, length,
+  dst.GetLength())`, and `length <= remaining` before the call, while `Memory` itself **has no CDL interface**
+  (it is not a public API), so no check is added there; `Arrays::CheckOffsetAndCount` has also been checked
+  (neither `(offset | count) < 0` nor `arrayLength - offset < count` overflows).
+- **Regression**: the two fuzzes of this round (URI, 9 million lines, and the choice format, 6 million patterns) are in the previous section;
+  the check of this section **changed no code**.
+
+
+**2026-11-12 (the tenth round: a line-by-line comparison of Collections against Java, B286)**:
+
+- back to the "reference table" line. The object of this round is `como/util/Collections` (45 static methods, which previously
+  **had no Java reference table**). The expected values were all taken from the two probes of Java 17 on this machine (`C1.java`/`C2.java`).
+- **One place was found (B286)**: `CreateSetFromMap(a map that is not empty)` is accepted as written, while the first sentence of the constructor of Java's
+  `SetFromMap` is `if (!map.isEmpty()) throw new IllegalArgumentException`
+  — whether this collection "counts as a member" is "whether the key is in the map", and every pair that already exists becomes a member the collection itself
+  did not put in and cannot take out, and `size()` is not zero from the start. The change: ask `IsEmpty`, and if it is not empty
+  hand back null (the refusal of this API is a null pointer), and the header says so.
+- **The rest are the same, line by line** (40-plus assertions, all entered into the case and held): nine distances of rotate (including INT_MIN/INT_MAX
+  and the landing point of "going around"), six insertion points of binarySearch, two subList lookups (**an empty target answers 0 and
+  size**, and a longer target answers -1), frequency(there is nothing), disjoint(empty), addAll(an empty array),
+  min(empty), nCopies(0/-1), copy(the destination cannot hold it), swap(the same address / out of bounds), reverse(empty), fill,
+  five steps of asLifoQueue (**what was put in first comes out last**), the equals of unmodifiableList and
+  iterate-remove, the refusals of singletonMap/emptyMap/emptyList, and **shuffle the same, bit by bit, as Java
+  with the same seed** (seed 42 → 2 1 5 6 4 3) — this line pins the Random and the shuffle algorithm of both sides
+  together.
+- **Two places are my own expectation written wrong**: ① that section of LIFO forgot "what was put in earliest is still lying at the bottom", and took the `Poll` that should answer 1
+  as one that should answer empty; ② it was forgotten that `createSingletonList`/`createSetFromMap` are signatures of "handing back
+  a null pointer means a refusal". After they were corrected, 107/107.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4015** cases (+2).
+
+
+**2026-11-12 (the eleventh round: a line-by-line comparison of Arrays against Java, and no defect was found)**:
+
+- along the reference-table line, this round changed to `como/util/Arrays` (run, copy, hash, text, sort).
+  70-plus assertions, and the expected values were all taken from `A1.java` of Java 17 on this machine.
+- **No defect was found**, including the two places that are easiest to write mixed up: ① a run in reverse answers IllegalArgumentException,
+  and going past the array answers ArrayIndexOutOfBoundsException (`RangeCheck` is already separated); ②
+  the **end of `copyOfRange` is allowed to go past the array** (padded with 0) while **the start is not allowed** (`ACopiedRange` matches).
+  The fixed values of the eight kinds of `GetHashCode` are also the same, line by line (1231/1237 of boolean, the high-bit folding of long,
+  and an empty array answers 1).
+- One place recorded that **differs from Java deliberately**: `GetHashCode(an array that is not there)` answers 0 in this tree, while Java answers
+  NullPointerException — this function returns Integer, and there is no place to report an error, so a number has to be chosen;
+  it is written down in the case, and a change will be seen.
+- **A pitfall of the test itself (stepped on once)**: `Array<IInterface*> a(3); a[0] = CoreUtils::Box(1);`
+  — `operator[]` hands back `IInterface*&` and does not add a reference, while the temporary `AutoPtr` puts that one
+  away when the statement ends, and the array is left with a pointer nobody holds, and `Object::ToString(list)` SIGSEGVs on the spot. **Putting something into
+  an `Array<of a type with a reference count>` always goes through `Set`.**
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4016** cases (+1).
+
+## 2026-11-12: the "publish order" of a concurrent container (B276 fixed, B287 recorded)
+
+- **The main line**: the semantic difference between C++ reference counting by hand and Java's GC. What is put in a slot is a bare pointer,
+  and the order of the two steps "putting the object into the slot" and "adding one reference to the object" decides whether another thread reads
+  a piece of memory nobody owns.
+- **B276 (fixed)**: `CasTabAt`/`SetTabAt` of `ConcurrentHashMap` originally CAS first and then
+  `REFCOUNT_ADD`. The moment the slot points at it, another thread can swap it away and hand it to limbo to be reclaimed, and that last
+  AddRef lands on an object that has already gone to zero (`IncStrong() called on ... after last strong ref`).
+  A `backtrace` temporarily added on the error-report branch of `RefBase::IncStrong` caught `CasTabAt <- PutVal`.
+  The change: add the reference first and then CAS, and if it fails give it back; only on success `HandOverToTheLimbo`.
+  Before the change, 8 copies × 60 rounds, 2/8 and 3/8 crash; after the change, 8 copies × 150 rounds (1200 rounds), zero crashes.
+- **The same family**: `CasItem`/`CasNext`/`CasTail`/`CasHead` of `ConcurrentLinkedQueue`
+  are the same shape, and were changed together. **There is no criterion** — the newly added concurrency case, on the code before the change, 8 copies × 60 rounds,
+  is 8/8 all green, recorded as it is.
+- **The criterion**: `testConcurrentHashMap` 52 → 53 cases
+  (`PairsPutInAndTakenOutAtOnceFromTheSameBuckets`: 8 threads, 4 keys of its own per thread,
+  putting and taking at the same time, 40 rounds). Before the change, 8 copies × 40 rounds, 8/8 not green (7 segmentation faults + 1 assertion), and after the change all green.
+- **B287 (not fixed, newly found)**: the same shape was pressed with "after every thread has stopped, is GetSize equal to
+  the number that can still be asked", and the answer is no: 1~3 extra; after `Clear()` it still remains, which says a node, after being inserted, is unreachable.
+  The same shape on the JDK, 400 rounds, 0 times. The count and the operations are self-consistent (inserted - removed == size), so it is not
+  the count counted extra. Reproduction needs 4 copies in parallel, the case begins with `DISABLED_`, and the suite does not run it.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4018** cases (+2).
+
+## 2026-11-12 (continued): B287 — a bucket that was stepped over while growing
+
+- **The phenomenon**: after concurrent putting and taking, `GetSize()` is 1~3 more than what can actually be asked, and after `Clear()` it still remains.
+  At first it was thought the count was counted extra; counting the nodes in the table once along the way inside `GetSize()` (nodes=21, count=22)
+  characterized it as "the table really has fewer nodes".
+- **The root cause**: when `Transfer` handles a bucket it reads f first and then takes the lock, and after taking the lock it has to read once more; when the reread finds
+  the head of the bucket has already changed, it wrote `advance = true; continue;` — the outer `while (advance)` then
+  executes `--i` once more, and steps over **the bucket that has not been moved yet**. At the commit the old table still keeps it,
+  it is released with the old table, and the whole bucket disappears. Java's `transfer()` at the same place is only `if (tabAt(tab,i)==f)`,
+  and on failure it does nothing (i does not move, and the next round rereads).
+- **The evidence**: scanning the old table before the commit and counting the buckets that are "not empty and not fwd" → `B287LEFTOVER bins=1`,
+  corresponding one to one with the difference of nodes/count.
+- **The fix**: one place — `advance = true;` was removed, and `continue;` was kept.
+- **What was ruled out**: the counter cells (changed to use only baseCount and it still reproduces), the `lastRun` tail shared
+  (removed and it still reproduces), the Put chain-tail append hung wrong (the chain length is always +1), Transfer overwriting a slot the new table already has
+  (the slot is always empty), and the reference count going to zero early (ASan zero reports). It reproduces only when a growth happens
+  (first holding the table up to 2048 and then Clear, and the same shape no longer appears).
+- **The criterion**: `testConcurrentHashMap` 53 → 54 cases
+  (`WhatItCountsIsWhatItCanStillBeAskedFor`). Before the change, 4 copies × 60 rounds, 15/18/12/15 rounds fail,
+  and after the change, 4 copies × 60 rounds, 0 rounds; the ASan tree is 54/54, and that case, 2 copies × 20 rounds, zero failures and zero reports.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4019** cases (+1).
+
+## 2026-11-12 (continued): CThreadPoolExecutor — 65 questions and answers lined up, one by one
+
+- **The reference oracle**: the `java.util.concurrent.ThreadPoolExecutor.java` of Android 80 ojluni
+  had its package name changed (`and17.java.util.concurrent`) and `import java.util.concurrent.*` added;
+  the only one that had to be copied over together is `RejectedExecutionHandler` (its method signature writes
+  `java.util.concurrent.ThreadPoolExecutor`, and without changing the package it does not compile). The two files passed javac in one go.
+- **Only the half that a single thread can pin down was asked**: the construction parameters refused, the self-description of one just built, the
+  refusal and the acceptance of the three setters, the interlock of allowCoreThreadTimeOut and keepAlive, an empty task of execute/submit,
+  the refusal after shutdown, the return value of prestart, and the second execute on a SynchronousQueue.
+  **Not asked** are the values of poolSize / activeCount / largestPoolSize / taskCount after a task has been run
+  — those go with the scheduling, and Java itself only says "you may look, and do not take it as a decision".
+- **The result: 65 lines the same, one by one, and no defect was caught.** This class, in that round of 2026-10-23 (see that record earlier in this file), had already been compared and had 4 deviations fixed, and this round filled the face of "what a single thread can pin down" into a complete table, and confirmed it once more. Two facts that came out of the questions and are worth recording:
+  `setCorePoolSize(9)` on a pool with `maximumPoolSize=4` **answers 9** (Android's
+  Android-changed: more than the upper bound is allowed), and `prestartCoreThread()` on a pool with core=0 answers false.
+- **One difference of name (not of behavior)**: Java throws `RejectedExecutionException`, and this tree answers
+  `E_ILLEGAL_STATE_EXCEPTION`; the case counts the two names as one kind and says so.
+- **9 mutation groups**: 8 groups turned red (one group each of the three checks of the construction, a negative of SetCorePoolSize,
+  the two conditions of SetMaximumPoolSize, a negative of SetKeepAliveTime, and the interlock of AllowCoreThreadTimeOut and
+  keepAlive). The 9th group (`nThreads<=0` of `Executors::NewFixedThreadPool`)
+  **does not belong to the face of the case**, and is not applicable. After the line "when allowCoreThreadTimeOut is on, set the time to 0" was added,
+  that group of `SetKeepAliveTime` turned from green to red.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4020** cases (+1).
+
+## 2026-11-13: CExecutors — a pool the factory builds lined up with a pool built by hand
+
+- **The reference oracle**: the same and17 (the `Executors.java` of Android 80 with the package name changed +
+  `import java.util.concurrent.*` added, and then one line deleted that is used only in a comment,
+  `sun.security.util.SecurityConstants`).
+- **The three branches asked**: `newFixedThreadPool` (0/-1/-5 refused; the core/max/
+  ka(ms)/ka(sec)/queue remainder/acto/poolSize/taskCount of what 1/2/7 build), `newCachedThreadPool`
+  (core=0, max=2147483647, ka=60 seconds, **queue remainder 0** (SynchronousQueue)),
+  `newSingleThreadExecutor`; plus a hand-built `(2,2,0,LinkedBlockingQueue)` as
+  the comparison of "factory vs built by hand". 53 lines in all.
+- **The result: 53 lines the same, one by one, and no defect was caught.** The four numbers of the three factory branches agree item by item with the hand-built branch —
+  this is the one place where "the boundaries of the two sides lined up" was pinned.
+- **One structural difference (not of behavior)**: what Java's `newSingleThreadExecutor` returns is the wrapper
+  `DelegatedExecutorService`, and core/max **cannot be asked at all** (a forced cast also ClassCastException);
+  what this tree hands back is the pool itself. So this branch asks only the ExecutorService face in the table, and another case
+  `TheSingleThreadPoolSaysWhatItIsMadeOf` records this face that this tree gives extra (1/1/0/unbounded).
+- **7 mutation groups, 6 turned red**: the max of fixed one more, single using (2,2), the core of cached changed to 2,
+  the time of cached changed to 30, the queue of cached replaced with LinkedBlockingQueue, and NewPool using milliseconds rather than seconds.
+  The remaining group (removing `nThreads <= 0` of `NewFixedThreadPool`) is **an equivalent mutation**:
+  the constructor of `CThreadPoolExecutor` underneath still checks once (`maximumPoolSize <= 0` / `corePoolSize < 0`),
+  and `NewFixedThreadPool(0)` walking there is refused just the same — this kind of "there is still one layer underneath",
+  the same family as those two places of batches forty-eight and forty-nine.
+- **Regression**: the release full suite is 248 binaries / 247 passed / 0 failed / 8 skipped / **4022** cases (+2).
+
+**2026-11-13 (B290: a null key of `IdentityHashMap` takes "an empty slot" as "found", fixed)**:
+
+- The object of the walk-through: `libcore/src/como/util/IdentityHashMap.cpp` (709 lines, `COM_PUBLIC`,
+  and previously **there was no test directory at all**).
+- The defect: `PlaceOf` judges a hit with `mTable[at] == key`, and an empty slot is `nullptr`, so
+  `PlaceOf(nullptr)`, when slot 0 is empty, answers "found" at once: `Put(nullptr, v)` writes the value into
+  slot 1, does not write the key, and does not add `mCount`. `size()` answers 0, `get(null)` can answer v,
+  and there is not one pair in `entrySet`; when slot 0 is already occupied by someone else, it answers "none" again.
+- The reference value: Java's `IdentityHashMap` allows a null key (the `NULL_KEY` sentinel +
+  `maskNull`/`unmaskNull`), and `put(null,v)` is one pair, and `size()` is 1.
+- The change: following the writing of `HashSet::GetPRESENT`, a process-level sentinel was added (a real `Object`, because
+  `Array<IInterface*>::Set` adds a reference to the element), and `KeyAsStored`/`KeyAsAnswered`
+  are in charge of going in and coming out; `PlaceOf`/`Put`/`Remove` use the key that was stored, `KeyAt` restores it to null when answering,
+  and the walk and `GetHashCode`/`Equals` were changed to ask the original slot; `AnEntryIterator::Remove`,
+  which originally "takes a null key as the slot being empty", was changed together.
+- The criterion: a new `test/libcore/como/util/identityhashmap`, 6 cases. **Before the change**: that one case of a null key
+  fails at 5 places (size 0, the pair cannot be got, and after remove containsKey is still true); the other 5 cases
+  are green both before and after the change, and what they hold is the existing semantic, not the criterion of this defect. **After the change** 6/6.
+- Two pitfalls I stepped on myself: ① an identity table must be looked up with **the same object**, and the first version looked up with a newly boxed
+  integer and all answered "none"; ② the lifetime of the key has to live until the query ends, and it cannot be looked up with a new object after `key = nullptr`.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4049** cases
+  (+6, which is that one newly added binary).
+
+**2026-11-13 (B292: the Java difference of the CharsetEncoder/CharsetDecoder state machine, checked clean, only a criterion added)**:
+
+- The method: the Java probe `/home/xilong/hd8t/tmp/jprobe/ChsTable.java` (a 36-line table) asks
+  `UTF-8`/`US-ASCII`/`UTF-16LE`/`UTF-16` one by one "the result kind of one step of encode/decode,
+  `length`, the position on both sides, and the output", and then prints on the C++ side by the same table (a temporary probe, deleted as soon as it has run) and compares line by line.
+- **Three kinds of difference, and the Android source was checked one by one, and not one of them is a migration error**:
+  1. `averageBytesPerChar`: UTF-8 is 2.0 in this tree, and 1.1 on the desktop JDK. Android's
+     `NativeConverter_getAveBytesPerChar` is exactly `(maxCharSize + minCharSize) / 2`
+     (`libcore/luni/src/main/native/libcore_icu_NativeConverter.cpp`), and this tree is the
+     same as Android. US-ASCII 1.0 and UTF-16LE 2.0 agree on both sides.
+  2. The input position on an error / a short tail: this tree also counts the bad bytes that have already been read (`ff` answers inPos 1,
+     and `e4b8` short of a tail answers 2), and the desktop JDK stops before the first bad byte (answering 0). Android's
+     `NativeConverter_decode` uses the same incremental write-back (`*sourceOffset = mySource -
+     uSource - *sourceOffset`), and this tree is the same as Android.
+  3. One step of decoding "reads more than it delivers": the scratch area this tree gives ICU is `2 * room` UTF-16
+     units, while `Char` is a **code point** (one supplementary-plane character = two units, and one Char), so
+     under a small output buffer the whole input is read first, and the remaining characters are left to be delivered at the next step. The
+     char of the desktop JDK is a UTF-16 unit, and the position stops at the byte it did not convert.
+- **One change was tried and rolled back (evidence of the process)**: the scratch area was changed from `2 * room` to `room` (following
+  Android's number of rooms), and the three position readings agreed with the desktop JDK at once; but the existing case
+  `ACodePointAboveThePlaneComesOutWholeThroughSmallBuffers` went red at once
+  (`1d11e1d11e1d11e` became an empty string) — a buffer of 1 Char cannot hold two UTF-16 units,
+  and a supplementary-plane character would OVERFLOW forever. **`2 * room` is the necessary result of the design "Char is a code point",
+  and it is not a place that can be changed away by "aligning with the JDK"**, it was rolled back in full, and the rerun is 43/43 all green.
+- The criterion: `testCharsetCoder` 43 → **46 cases**, and the three lines each pin one deliberate difference (Android's
+  average, the position semantic of reading first and delivering later, and the position after a bad byte), and the comment writes, one by one, the Android source
+  location and the answer of the desktop JDK.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4052** cases.
+
+**2026-11-13 (B294: the contract and the concurrency of the weak-reference lifetime, checked clean, only a criterion added)**:
+
+- Why it was picked: `IWeakReference` is an object-lifetime mechanism particular to COMO (Java is guaranteed by the GC),
+  and previously not one of the 38 cases of `test/bug_hunting/util` involved it; `Object::GetWeakReference`
+  and `IWeakReference::Resolve` are one path shared by the whole tree, and if it goes wrong it is a UAF.
+- The implementation was read first: `AttemptIncStrong` promotes the strong reference with CAS, and the branch `curCount <= 0` does not let
+  an object that has already gone to zero come back to life (`INITIAL_STRONG_VALUE` is a branch of its own), and `DecWeak`, under
+  `OBJECT_LIFETIME_WEAK`, destroys the object at the last weak reference — the same shape as Android libutils.
+- 5 criteria (`testBugHuntUtil` 38 → **43** cases):
+  1. the reference that was resolved is itself one strong reference: after the original one is let go, the object can still be called;
+     after the resolved reference is let go, `Resolve` is always null (asked twice in a row).
+  2. when the object has already disappeared, asking 100 times in a row is all null.
+  3. 50 rounds × 4 threads: while `Resolve` is repeated, the main thread lets go of the last strong reference; the object that was resolved
+     must be callable, and at the end `Resolve` must be null — this one is a UAF hunter.
+  4. `OBJECT_LIFETIME_WEAK`: after the last strong reference it can still be brought back to life from the weak reference; it is destroyed only when the last
+     weak reference is let go.
+  5. asking an interface an object does not have: the reference that was promoted is given back to the object in the original number (neither kept nor taken away),
+     and afterwards asking an interface it does have can still be resolved; that `Release()` inside `Resolve` is this place.
+- The result: release 5/5, and the aubsan tree 5/5 with zero reports; **no defect was found**.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4057** cases.
+
+**2026-11-13 (B296: an empty locale makes `NumberFormatFactory` segmentation-fault, fixed; the failure codes of 8 places of the same family were caught together)**:
+
+- How it was found: libcore was given one full scan of `-Wunused-but-set-variable` (405 .cpp, 42 warnings),
+  of which one kind is "an ECode is received into a variable and nobody reads it". After looking at them one by one, `NumberFormat::GetInstance` is the one that can crash.
+- The defect: `LocaleData::Get` answers `E_NULL_POINTER_EXCEPTION` for an empty locale and does not write `data`, and the answer of that line
+  `ECode ecLD = LocaleData::Get(...)` is dropped, and the next sentence `data->GetNumberPattern(...)` dereferences a null pointer.
+  The public factory `NumberFormatFactory::GetNumberInstance(nullptr, fmt)`, one sentence, is rc=139 (the log has only
+  `LocaleData: locale == null`); Java answers NullPointerException.
+- The before-the-change comparison: a temporary case calls only this one sentence, **rc=139**; after the change it answers `E_NULL_POINTER_EXCEPTION`.
+- The same-family patrol: 8 places of `LocaleData::Get` in the whole tree, and the failure code is dropped at all of them; of them, the void initialization path of `DecimalFormatSymbols` /
+  `DateFormatSymbols` / `Calendar`, on meeting an error, also reads empty data. The 8 places were changed together: the ECode path
+  is `FAIL_RETURN`, and the void path, on meeting an error, keeps the default and returns.
+- The criterion: `testNumberFormat` 5 → 6 cases (the three factories of number/percent/currency each asked an empty locale once);
+  the 9 binaries affected (DecimalFormat/SimpleDateFormat/Calendar/Currency/Formatter/MessageFormat and so on)
+  all keep the original case count and pass.
+- Two conjectures that were voted down (both checked against the Android source, and they are not defects): `cutoverGap` of `GregorianCalendar` and
+  `d4` of `BaseCalendar` are both "assigned and not used" — in Android's `GregorianCalendar.java`, `cutoverGap`
+  is likewise assigned only twice and never read; the `normalizedKey` that was dropped inside `LocaleObjectCache::Get` is also compensated at two places
+  (the `BaseLocale` constructor normalizes by itself, and `Key::Equals` is case-insensitive), and the public face has no observable difference.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4058** cases.
+
+**2026-11-13 (B297: two places of the Currency and the Locale cache checked clean, only a criterion added)**:
+
+- Currency: the Java reference values `/home/xilong/hd8t/tmp/jprobe/Cur1.java` (the fraction digits and the symbol of 9 codes and 7 locales).
+  The structural semantic is the same, line by line: an illegal code (`usd`/`US`/`USDD`/an empty string) answers "none", the fraction digits of `XXX` are -1,
+  the same code got twice gets the same object, only the country decides the currency (the language/variant does not affect it), and a
+  locale with no country, or with a country and no currency, answers "none", and the `USD` symbol of `en_US`/`de_DE`/`ja_JP` is all `$`.
+  **The only difference is `CLF`** (the Chilean Unidad de Fomento, and Java 17 answers 4 digits): the ICU 60 data table of this tree does not have
+  this currency — it is a **data-version** difference, not a semantic difference, and it is not fixed. The criterion: `testCurrency` 5 → **6 cases**
+  (KWD/BHD 3 digits, EUR 2 digits, and previously only USD/JPY/XXX had been asked).
+- The Locale cache: `LocaleObjectCache::Get` computes the result of `NormalizeKey` and then drops it, and both the creation and the cache use the original key
+  — different line by line from Android's `key = normalizeKey(key)`, but **there is no observable difference**, because
+  the `BaseLocale` constructor does the lower/title/upper normalization itself, and `Key::Equals` is again case-insensitive (the hash is also computed in lower case).
+  Recorded and not changed: if someone in the future changes `Key::Equals` to be case-sensitive (the way the JDK is), this place would become a defect.
+- **A correction of the B294 record**: `test/bug_hunting/lifecycle` already had 10 cases originally (walking the internal face of `RefBase::CreateWeak` /
+  `AttemptIncStrong`), and those 5 of B294 walk the **public face** of `IWeakReference`, and they added
+  the coming-back-to-life of `OBJECT_LIFETIME_WEAK` and "when an interface that does not exist is asked, the reference is given back in the original number", which is an increment and not the first coverage.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4059** cases.
+
+**2026-11-13 (B298: fourteen groups of boundary differences of RandomAccessFile, checked clean, and one criterion added)**:
+
+- The reference values `/home/xilong/hd8t/tmp/jprobe/Raf1.java`: writing past the end (a hole padded with zero), reading out of bounds, `setLength`
+  truncating/lengthening/negative, `skipBytes(-1)`/too long, `readFully` a short tail and reaching the end, `write(int)`, writing in read-only mode,
+  opening a directory, `seek(-1)`, and reading after closing. **Fourteen lines the same as Java, one by one**, of which two are easy to miss:
+  when `setLength` truncates, **the pointer is clamped to the new length** (Java's `RandomAccessFile.setLength` seeks back),
+  and when `readFully` cannot read enough, **the part already read stays in the buffer, and the pointer stops at the new end**.
+- Four places of **a contractual difference** (`IRandomAccessFile.cdl` writes it plainly, and it is not a defect): `skipBytes(-1)` answers
+  `E_ILLEGAL_ARGUMENT_EXCEPTION` while Java answers 0; a read-only write answers `E_ILLEGAL_STATE_EXCEPTION` while Java answers
+  IOException; `Seek(-1)`/`SetLength(-1)` answer `E_ILLEGAL_ARGUMENT_EXCEPTION` while Java answers IOException;
+  opening a directory answers `E_IO_EXCEPTION` while Java answers FileNotFoundException (the cdl only promises "what cannot be opened is IO").
+- The criterion: `testRandomAccessFile` 13 → **14 cases** (writing out of bounds padded with zero was not there before: an empty file seeks to 4 and writes one byte,
+  the length is 5, and the first four bytes are 0; and writing three bytes from position 1, the length is 4, and position 0 is 0).
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4060** cases.
+
+**2026-11-13 (B299: a long concurrency soak run, three seeds × 4 minutes)**:
+
+- The tool: `comoConcurrentSoak` of `test/libcore/como/util/concurrent/soak` (already in the tree, and not newly built).
+  Three seeds `20261099` / `424242` / `555001`, each `--duration 240s`; of them the first ran full and left a complete summary.
+- The reading (seed 20261099, 240 s): 208 rounds, 207732 enqueues (lost 0), 203001 additions (lost 0),
+  102720 hand-overs (lost 0), `lost from maps` 0, `calls refused` 0, `walks disturbed` 0,
+  `threads left running` 0, and the closing words `nothing was lost`; RSS 17.6 → 20.2 MB and then it holds flat,
+  the alloc/free of the heap grow in step, and the thread count is 2 → 2. The progress readings of the other two seeds at 73 s are the same shape (every lost is 0,
+  and the RSS is stable at the 19.5 MB level).
+- **What was not done**: `stressTest` is not built in this tree (it needs `COMO_WITH_STRESS_TEST=enable` and cmake again).
+  Reconfiguring would pull the ZeroMQ switch along with it, and the risk is greater than the gain of this round, so it is left for a special long-run batch (paired with `runStressTest.sh`).
+  This does not count as a substitute for long-run coverage: the soak presses only the concurrent containers, and the stress test also presses RPC/reflection/component creation.
+- Regression: no code change (this batch only ran and recorded).
+
+**2026-11-13 (B300: the hash and the equality of FieldPosition, checked clean, and a group of absolute-value criteria added)**:
+
+- The reference values `/home/xilong/hd8t/tmp/jprobe/Fp1.java`: four groups of hashes, the default, a small subscript, **a large subscript**, and a negative subscript,
+  equal and not equal, and the `getField()` and the hash of "a FieldPosition constructed by an attribute".
+- The same, line by line: `hash = field << 24 | begin << 16 | end` and **wrapping around by 32 bits** (field 0 / begin
+  100000 / end 5 answers -2036334587, and this tree and Java do not differ by one character); a negative subscript answers -2; constructed by an attribute it answers
+  `getField() == -1`, and the hash is -16777216; `equals` compares by field+begin+end (when the attribute is the same object they are
+  equal, and when they are two different objects they are not equal — this tree also compares the attribute by identity, the same as Java).
+- **One difference of text format (recorded, not changed)**: `toString` of this tree writes
+  `CFieldPosition[mField=0,mAttribute=null,mBeginIndex=0,mEndIndex=0]`, and Java writes
+  `java.text.FieldPosition[field=0,attribute=null,beginIndex=0,endIndex=0]` — both the class name and the member names
+  are different, the same family as the `toString` of Calendar/StackTraceElement, a local format deliberately kept.
+- The criterion: `testFieldPosition` 13 → **14 cases** (previously it only compared "the same value the same hash, a different value a different hash", and now the four
+  absolute values are written dead, especially that group of the large subscript — `begin << 16` going past the top of int in C++ is undefined behavior, and this line
+  pins it exactly).
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4061** cases.
+
+**2026-11-13 (B301: forty-two groups of conversions and refusals of Formatter, checked clean, and one absolute-value table added)**:
+
+- The reference values `/home/xilong/hd8t/tmp/jprobe/Fmt1.java` (`String.format(Locale.US, …)`): 39 groups of conversions
+  (width, precision, the six flags `-`/`0`/`+`/space/`(`/`,`/`#`, `d x X o e E f g a s S b c % n`,
+  the parameter subscripts `%2$s %1$s`, `%s`/`%b` of `null`, and the two ends of int) plus three kinds of refusal.
+- **42 lines the same, character by character** (including the few lines that go off most easily: `0x1.8p0` of `%a`, `1.23e+03` of `%.3g`,
+  `-003.142` of `%08.3f`, `(42)` of `%(d`, and `1.00000e-05` of `%g`).
+- The names of the three kinds of refusal correspond one to one: this tree's `E_ILLEGAL_FORMAT_CONVERSION_EXCEPTION`,
+  `E_MISSING_FORMAT_ARGUMENT_EXCEPTION`, and `E_UNKNOWN_FORMAT_CONVERSION_EXCEPTION` are Java's
   `IllegalFormatConversionException` / `MissingFormatArgumentException` /
-  `UnknownFormatConversionException`。
-- 判据：`testFormatter` 22 → **24 例**（一张 39 行的绝对值表 + 三个拒绝的码）。数据相关的部分
-  （本地化数字、月名）仍由上面既有的用例守，本表只用 `Locale.US` 问形状。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4063** 例。
+  `UnknownFormatConversionException`.
+- The criterion: `testFormatter` 22 → **24 cases** (one 39-line absolute-value table + the codes of the three refusals). The data-related part
+  (localized digits, month names) is still held by the existing cases above, and this table asks the shape only with `Locale.US`.
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4063** cases.
 
-**2026-11-13（B302：ThreadLocal 的每线程隔离与初始值，补两条判据 + 变异验证）**：
+**2026-11-13 (B302: the per-thread isolation and the initial value of ThreadLocal, two criteria added + a mutation check)**:
 
-- 发现的口子：`test/libcore/como/core/threadlocal` 的 5 例全是单线程（set/get/remove/两个
-  local/metadata），而「每个线程一份」正是这个类的全部意义——用一个全局槽也能把 5 例做得全绿。
-- 判据 5 → **7 例**：
-  1. 四个线程各放一个数、栅栏放行后各自读回，必须是自己放的那个；主线程（没放过）读到的仍是空。
-  2. 带 `InitialValue` 的槽：两个线程各问两次，每个线程两次拿到同一个对象、值都是 7，
-     **`InitialValue` 一共只被调两次**（不是四次）。
-- 变异验证（判据真的抓得住）：把 `Get`/`Set` 临时改成进程级单槽（`static AutoPtr<IInterface>`），
-  两条判据立刻红（线程分别读到 101/101/101，而它们各自放的是 100/101/102/103）；
-  还原后 7/7。
-- **一条会踩的写法（记下来）**：`Thread` 的子类必须在 `Start()` 之前**显式调
-  `Constructor()`**（`Thread()` 子类默认构造不会走 coclass 的 `Constructor`，`mGroup` 是空的，
-  `Start()` 里的 `mGroup->Add(this)` 会拿空指针——表现是挂住或段错误，看起来像 ThreadLocal
-  的问题）。既有 `core/threadgroup` 测试就是 `new WaitingThread()` 之后先
-  `thread->Constructor(child, name, ...)` 再 `Start()`。`ThreadLocal` 的子类同样要显式
-  `Constructor()`（它负责 `mThreadLocalHashCode`）。
-- 回归：release 全套 251 二进制 / 250 passed / 0 failed / 8 skipped / **4065** 例。
+- The opening that was found: the 5 cases of `test/libcore/como/core/threadlocal` are all single-threaded (set/get/remove/two
+  locals/metadata), while "one copy per thread" is the whole meaning of this class — a global slot could also make the 5 cases all green.
+- The criteria 5 → **7 cases**:
+  1. four threads each put a number, and after the barrier lets them through each reads it back, and it must be the one it put itself; what the main thread (which put nothing) reads is still empty.
+  2. a slot with `InitialValue`: two threads each ask twice, each thread gets the same object both times, the value is 7 both times,
+     and **`InitialValue` is called only twice in all** (not four times).
+- The mutation check (the criterion really can catch it): `Get`/`Set` were temporarily changed to a process-level single slot (`static AutoPtr<IInterface>`),
+  and the two criteria went red at once (the threads read 101/101/101 respectively, while what they each put is 100/101/102/103);
+  after restoring, 7/7.
+- **One writing that will be stepped on (written down)**: a subclass of `Thread` must, before `Start()`, **explicitly call
+  `Constructor()`** (the default construction of a `Thread()` subclass does not walk the coclass's `Constructor`, `mGroup` is empty,
+  and `mGroup->Add(this)` inside `Start()` takes a null pointer — what shows is a hang or a segmentation fault, which looks like a problem of ThreadLocal).
+  The existing `core/threadgroup` test is, after `new WaitingThread()`, first
+  `thread->Constructor(child, name, ...)` and then `Start()`. A subclass of `ThreadLocal` likewise has to call
+  `Constructor()` explicitly (it is in charge of `mThreadLocalHashCode`).
+- Regression: the release full suite is 251 binaries / 250 passed / 0 failed / 8 skipped / **4065** cases.
 
-**2026-11-13（B303~B307：日本帝国历整体走查——这个类在此之前一次也构造不出来）**：
+**2026-11-13 (B303–B307: a walk-through of the Japanese imperial calendar as a whole — this class could not be constructed even once before this)**:
 
-- 起点：`CJapaneseImperialCalendar` 有 2395 行实现、有 `IJapaneseImperialCalendar.cdl`，却**没有测试目录**，
-  而 `test/libcore/como/util/calendar` 里唯一提到它的一例是「造不出来也算过」（`if (SUCCEEDED(ec)) ... else EXPECT_EQ(nullptr, ...)`）。
-  按「先问一句它到底能不能造出来」动手，一路撞出五处，前四处是**串在一条链上的**：
-  资源读不到 → 年号解析不了 → 静态初始化崩 → 这个类永远是死的。
-- **B303（`libcore/src/como/core/ClassLoader.cpp`）**：`GetSystemResourceAsStream` 是 `return nullptr;` 的桩，
-  而它是全树通往 `calendars.properties` 的**唯一**入口（`CalendarSystem::GetCalendarProperties` → `LocalGregorianCalendar`
-  → `CalendarSystem::ForName("japanese")`）。后果：`GetJapaneseImperialInstance` 永远答 `0x80000008`，
-  那 2395 行**一行都没执行过**。修法：照 `TimeZoneDataFiles` 的既有约定在三个地方找 ——
-  `$COMO_ROOT/libcore/resources/`、`$DATA_PATH/`、以及进程当前目录，找到就用 `CFileInputStream` 交回。
-  改前对照：`ForName(japanese)` 答 NOERROR 且 system 为空、`GetJapaneseImperialInstance` 答 `0x80000008`；
-  改后 system 与 calendar 都拿得到。
-- **B304（`libcore/src/como/util/calendar/LocalGregorianCalendar.cpp:64`）**：`items.Trim();` ——
-  `String::Trim()` **返回新串**，不是就地改，这一句等于什么都没做。资源里每个年号之间是 `;  \`（分号后两个空格再接续行
-  反斜杠），Java 用 `nextToken().trim()` 把续行带来的空白去掉，这一边没去，于是切出来的键是 `"  name"`，
-  打到 `Unknown key word:   name`、整个年号表解析失败。改法：`items = items.Trim();`。
-  全树只有这一处丢弃 `Trim()` 的返回值（其余 `x = x.Trim()` 都是对的）。
-- **B305（`libcore/inc/como/util/JapaneseImperialCalendar.h` + `.cpp`）**：三张表写成
-  `static constexpr Integer MIN_VALUES[] = Ellipsis`，而 `StaticInitialize` 用
-  `*const_cast<Integer*>(&LEAST_MAX_VALUES[ERA]) = ...` 往里写 —— 常量落在 `.rodata`，**一写就 SIGSEGV**
-  （`StaticInitialize ← Constructor ← GetJapaneseImperialInstance`，`gdb` 栈就三行）。
-  照 Java（`static int[]` + 静态初始化块）改成 `static Integer X[];` 并在 `.cpp` 里给初值，`const_cast` 一并去掉。
-- **B306（同文件 `StaticInitialize`）**：算「最小的最大年」那段里，循环内又写了一次 `Integer year;`，
-  **遮住了外面那个 `year = Integer.MAX_VALUE`**，最后 `LEAST_MAX_VALUES[YEAR] = year` 写的是外面的 MAX_VALUE；
-  同一个循环还从 `i = 0` 起（Java 从 `i = 1` 起，跳过「明治以前」这个格里没有年份的条目）。
-  症状是 `getMaximum(YEAR)` 与 `getLeastMaximum(YEAR)` 都答 **2147483647**（Java 答 292276976 与 14）。
-  改法：内层改名 `transitionYear`、循环从 1 起。
-- **B307（同文件 `GetActualMaximum` 的 `WEEK_OF_MONTH` 一支）**：条件写反了 ——
-  Java 是 `if (!(date.getEra() == jd.getEra() && date.getYear() == jd.getYear()))` 才算「3/4/5 那一式」，
-  这一边写成了 `if (same)`，于是**普通日期走 `getWeekNumber`、最后一年的日期反而走那一式**。
-  症状：1970-01-01 的 `getActualMaximum(WEEK_OF_MONTH)` 答 4（Java 答 5）。
-- 判据：新建 `test/libcore/como/util/japanesecalendar`（8 例）：能否造出来、1970-01-01 的全字段、
-  四个年号交界日的前后一毫秒、年的上下界（14 / 约 2.92 亿）、一个月的周数（含交界月）、跨年号加一年与加一个月、
-  严格模式对越界字段的拒绝、`clear` 之后字段回到「从时刻算」。
-- **改前对照**：把 B306/B307 两处逻辑回退重编，恰好 `TheBoundsOfTheYearAreWorkedOutOfTheEras` 与
-  `TheWeeksOfAMonthAreCountedAsAndroidCountsThem` 两例变红，其余照旧绿；恢复后 8/8。
-  B303~B305 是「造不出来」级别，回退后第一例就红（或直接段错误）。
-- **真值来源（可复用的捷径）**：本机 JDK 17 的 `Locale.forLanguageTag("ja-JP-u-ca-japanese")` 可以直接当真值机
-  —— 只要日期在 **2019-05-01 之前**，它与 Android 8 的年号表逐值相同（Android 8 没有令和）。
-  差分覆盖 15 个时刻 × （17 个字段 + 6 种上下界）+ 4 个起点 × 17 字段 × 6 个增量的加/滚 + 6 个取值的设置，
-  共 3423 行；修完只余「因为 COMO 没有令和」的数据差别（ERA 上界 4 vs 5、`max(YEAR)` 差 30 年、
-  Heisei 的 `amax(YEAR)`、以及 2019 这个 JDK 侧的交界年）。第二轮 217 行（非宽松校验、`getWeekYear`、
-  `clear`/`isSet`）**逐条相同**。
-- **一处记下来的版本差别（不是缺陷）**：`getActualMaximum(WEEK_OF_MONTH)` 在年号交界那几天，JDK 17 答 4、
-  Android 8 的式子答 5 —— JDK 9 之后重写了这一支。COMO 与 Android 8 的式子逐字相同，所以判据按 5 写，
-  并在用例注释里写明出处。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4073** 例。
+- The starting point: `CJapaneseImperialCalendar` has 2395 lines of implementation and has `IJapaneseImperialCalendar.cdl`, but **has no test directory**,
+  and the only case in `test/libcore/como/util/calendar` that mentions it is "not being able to build it also counts as passing" (`if (SUCCEEDED(ec)) ... else EXPECT_EQ(nullptr, ...)`).
+  Starting from "first ask whether it can be built at all", five places were hit along the way, and the first four are **strung on one chain**:
+  the resource cannot be read → the era name cannot be parsed → the static initialization crashes → this class is dead forever.
+- **B303 (`libcore/src/como/core/ClassLoader.cpp`)**: `GetSystemResourceAsStream` is a stub of `return nullptr;`,
+  and it is the **only** entry of the whole tree to `calendars.properties` (`CalendarSystem::GetCalendarProperties` → `LocalGregorianCalendar`
+  → `CalendarSystem::ForName("japanese")`). The consequence: `GetJapaneseImperialInstance` always answers `0x80000008`,
+  and of those 2395 lines **not one line has ever been executed**. The fix: following the existing convention of `TimeZoneDataFiles`, look in three places —
+  `$COMO_ROOT/libcore/resources/`, `$DATA_PATH/`, and the process's current directory, and once found, hand it back with `CFileInputStream`.
+  The before-the-change comparison: `ForName(japanese)` answers NOERROR and system is empty, and `GetJapaneseImperialInstance` answers `0x80000008`;
+  after the change, both system and calendar can be got.
+- **B304 (`libcore/src/como/util/calendar/LocalGregorianCalendar.cpp:64`)**: `items.Trim();` —
+  `String::Trim()` **returns a new string**, and it is not changed in place, so this sentence equals doing nothing. Between each era name in the resource is `;  \` (two spaces after the semicolon and then a continuation-line
+  backslash), and Java uses `nextToken().trim()` to take away the whitespace the continuation line brought, and this side did not take it away, so the key that was cut out is `"  name"`,
+  hitting `Unknown key word:   name`, and the parsing of the whole era-name table fails. The change: `items = items.Trim();`.
+  This is the only place in the whole tree that discards the return value of `Trim()` (the rest, `x = x.Trim()`, are all right).
+- **B305 (`libcore/inc/como/util/JapaneseImperialCalendar.h` + `.cpp`)**: the three tables were written as
+  `static constexpr Integer MIN_VALUES[] = Ellipsis`, while `StaticInitialize` writes into them with
+  `*const_cast<Integer*>(&LEAST_MAX_VALUES[ERA]) = ...` — a constant lands in `.rodata`, and **writing it is a SIGSEGV**
+  (`StaticInitialize ← Constructor ← GetJapaneseImperialInstance`, and the `gdb` stack is just three lines).
+  Following Java (`static int[]` + a static initialization block) it was changed to `static Integer X[];` and given an initial value in `.cpp`, and `const_cast` was removed together.
+- **B306 (`StaticInitialize` of the same file)**: in the section that computes "the smallest maximum year", `Integer year;` was written once more inside the loop,
+  **hiding that `year = Integer.MAX_VALUE` outside**, and at the end `LEAST_MAX_VALUES[YEAR] = year` writes the MAX_VALUE outside;
+  the same loop also starts from `i = 0` (Java starts from `i = 1`, skipping the entry in the "before Meiji" cell that has no year).
+  The symptom is that both `getMaximum(YEAR)` and `getLeastMaximum(YEAR)` answer **2147483647** (Java answers 292276976 and 14).
+  The change: the inner one was renamed `transitionYear`, and the loop starts from 1.
+- **B307 (the `WEEK_OF_MONTH` branch of `GetActualMaximum` of the same file)**: the condition was written backwards —
+  Java is `if (!(date.getEra() == jd.getEra() && date.getYear() == jd.getYear()))` before it computes "that formula of 3/4/5",
+  and this side was written as `if (same)`, so **an ordinary date walks `getWeekNumber`, and a date of the last year walks that formula instead**.
+  The symptom: `getActualMaximum(WEEK_OF_MONTH)` of 1970-01-01 answers 4 (Java answers 5).
+- The criterion: a new `test/libcore/como/util/japanesecalendar` (8 cases): whether it can be built, every field of 1970-01-01,
+  one millisecond before and after the boundary day of the four era names, the upper and lower bounds of the year (14 / about 292 million), the weeks of a month (including a boundary month), adding one year and adding one month across an era name,
+  the refusal of an out-of-bounds field in strict mode, and a field going back to "computed from the moment" after `clear`.
+- **The before-the-change comparison**: the two pieces of logic of B306/B307 were rolled back and rebuilt, and exactly the two cases `TheBoundsOfTheYearAreWorkedOutOfTheEras` and
+  `TheWeeksOfAMonthAreCountedAsAndroidCountsThem` went red, and the rest stayed green; after the restore, 8/8.
+  B303–B305 are at the level of "it cannot be built", and after the rollback the first case is red (or a segmentation fault directly).
+- **The source of the reference values (a reusable shortcut)**: `Locale.forLanguageTag("ja-JP-u-ca-japanese")` of JDK 17 on this machine can be taken directly as the reference oracle
+  — as long as the date is **before 2019-05-01**, it is the same, value by value, as the era-name table of Android 8 (Android 8 has no Reiwa).
+  The difference covers 15 moments × (17 fields + 6 kinds of upper and lower bounds) + 4 starting points × 17 fields × the add/roll of 6 increments,
+  3423 lines in all; after the fix, only the data difference "because COMO has no Reiwa" remains (the ERA upper bound 4 vs 5, `max(YEAR)` differing by 30 years,
+  the `amax(YEAR)` of Heisei, and the year 2019, which is a boundary year on the JDK side). The second round of 217 lines (the non-lenient check, `getWeekYear`,
+  `clear`/`isSet`) is **the same, line by line**.
+- **One version difference written down (not a defect)**: `getActualMaximum(WEEK_OF_MONTH)`, on the days of an era-name boundary, JDK 17 answers 4,
+  and the formula of Android 8 answers 5 — this branch was rewritten after JDK 9. COMO is the same, character by character, as the formula of Android 8, so the criterion is written as 5,
+  and the source is written in the case comment.
+- Regression: the release full suite is 252 binaries / 251 passed / 0 failed / 8 skipped / **4073** cases.
 
-**2026-11-13（B308：Timer / TimerTask 的四态状态机与一次悬挂指针，补五条判据）**：
+**2026-11-13 (B308: the four-state state machine of Timer / TimerTask and one dangling pointer, five criteria added)**:
 
-- 起点：`test/libcore/como/util/timer` 9 例全绿，但没有一条 Java 真值表；而 `TimerTask` 的三个布尔
-  （`mCancelled` / `mDone` / `mOwner`）把 java 的四个状态（VIRGIN / SCHEDULED / EXECUTED / CANCELLED）
-  压成了一个近似，`Timer::Cancel()` 还直接伸手改任务的状态。
-- 真值机：`java.util.Timer` 本机 JDK 17 可直接当真值（探查脚本 `/home/xilong/hd8t/tmp/jic/Tm.java`、
-  `Tm2.java`），拿到 19 条答案。**四处偏差**：
-  1. **定时器取消之后，任务自己还能被取消**：java 答 `true`（任务的状态仍是 SCHEDULED，`Timer.cancel()`
-     只清队列、不碰任务），这一边答 `false`（`Timer::Cancel` 先把每个任务的 `mCancelled` 置上了）。
-  2. **定时器取消之后 `purge()` 答 0**：java 的队列已被清空；这一边任务还留在 `mTasks` 里且标着取消，
-     答 1。同一条规矩的第三面：**一次性任务跑过之后 `purge()` 也答 0**（java 在跑之前就把它移出队列），
-     这一边答 1。
-  3. **`scheduledExecutionTime()` 对重复任务答的是「上一次跑的那个时刻」**，不是「下一次」：
-     java 的式子是 `nextExecutionTime - period`（固定速率存负数周期，等价于减绝对周期）。
-     实测 `period=400` 的任务跑过一次之后，java 答的是那次跑的时刻，这一边答的是下一次（整整差一个周期）；
-     连「一次都没跑之前」那个怪答案（`首次时刻 - 周期`，落在过去）也一并对上。
-  4. **生命周期**：`TimerTask::Cancel()` 去锁 `owner->mMutex`，而 `Timer` 析构之后这个指针没人清 ——
-     `delete timer; task.Cancel();` 在 release 树上**直接挂死**（`rc=124`：锁一块已经释放的 mutex），
-     在带 ASan 的树上就是 heap-use-after-free。
-- 改法：把状态搬回 `TimerTask`（自己一把 `std::mutex` + `Integer mState` + 有符号周期 + `mRunning`），
-  `Timer` 只管队列与唤醒；`Cancel()` 只清队列、`purge()` 只数队列里还标着取消的；一次性任务跑完即出队；
-  运行中的任务**留在队列里并标 `mRunning`**（这样调用方在它跑的时候不会被骗着去释放它），
-  `purge()` 跳过运行中的；跑完之后不再回插任何东西 —— 悬挂指针的根就没有了。
-- 判据 9 → **14 例**：`ACancelledTimerLeavesWhatItsTasksHoldAlone`、`WhatRanOnceIsOutOfTheTimerAlready`、
-  `TheTimeOfARepeatingTaskIsTheOneItRanLast`、`ATaskIsNotPutInAgainOnceItWasCancelledOrRan`、
-  `ATaskOutlivesTheTimerItStoodIn`。
-- **改前对照**（把三个文件换回 HEAD 重编）：前三条用例红（purge 答 1 而非 0、cancel 答 false 而非 true、
-  重复任务的时刻差一个周期），`ATaskOutlivesTheTimerItStoodIn` **挂死（rc=124）**；
-  `ATaskIsNotPutInAgainOnceItWasCancelledOrRan` 改前改后都绿（它守的是既有语义，不是这四条之一的判据）。
-- **改了既有的一条断言（披露）**：`test/libcore/como/util/collections/main.cpp` 里 harmony 迁来的
-  `WhatIsCancelledBeforeItRunsNeverRuns` 末尾写着「What a cancelled timer was holding is cancelled with it」，
-  断言的正是第 1、2 条偏差，已按 java 改成「定时器不取消它的任务 / 取消之后没有东西可给 purge 取」。
-- **并发再压一次**（`/home/xilong/hd8t/tmp/jic/tmconc2.cpp`，4 线程 × 50 任务 × 60 轮，调度/取消/purge 交叉）：
-  三次各 90 秒上限都跑完、退出码 0，没有挂住也没有崩溃。**第一版的重写在这里翻过车**：运行时把任务从
-  队列里摘掉、跑完再放回，给「cancel 之后立刻释放」留了一个回插悬垂指针的窗口；改成「运行中留队列 +
-  `mRunning`」之后消失。
-- **一个必须写下来的契约（代码里也写了）**：java 靠 GC 保活任务，这里靠调用方。所以「任务还在定时器里、
-  或者正被它跑」时不能释放；`Purge()` 跳过运行中的任务，因此那一次可能答 0，必要时再问一次；
-  最省心的办法是先 `Cancel()` 定时器（或让它析构，析构会 cancel 并 join），此后就没有东西在跑了。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4078** 例。
+- The starting point: the 9 cases of `test/libcore/como/util/timer` are all green, but not one of them is a Java reference table; while the three booleans of `TimerTask`
+  (`mCancelled` / `mDone` / `mOwner`) pressed Java's four states (VIRGIN / SCHEDULED / EXECUTED / CANCELLED)
+  into an approximation, and `Timer::Cancel()` also reaches out and changes the state of a task directly.
+- The reference oracle: `java.util.Timer` of JDK 17 on this machine can be taken directly as the reference value (the probe scripts `/home/xilong/hd8t/tmp/jic/Tm.java`,
+  `Tm2.java`), and 19 answers were got. **Four deviations**:
+  1. **After the timer is cancelled, the task itself can still be cancelled**: Java answers `true` (the state of the task is still SCHEDULED, and `Timer.cancel()`
+     only clears the queue and does not touch the task), and this side answers `false` (`Timer::Cancel` first sets `mCancelled` of every task).
+  2. **After the timer is cancelled, `purge()` answers 0**: Java's queue has already been emptied; this side's tasks are still left in `mTasks` and marked cancelled,
+     answering 1. The third face of the same rule: **after a one-shot task has run, `purge()` also answers 0** (Java moves it out of the queue before it runs),
+     and this side answers 1.
+  3. **What `scheduledExecutionTime()` answers for a repeating task is "the moment it ran last time"**, not "the next time":
+     Java's formula is `nextExecutionTime - period` (fixed-rate stores a negative period, equivalent to subtracting the absolute period).
+     Measured, after a task of `period=400` has run once, what Java answers is the moment of that run, and what this side answers is the next time (a whole period apart);
+     even that odd answer of "before it has run even once" (`the first moment - the period`, landing in the past) was lined up together.
+  4. **The lifetime**: `TimerTask::Cancel()` goes to lock `owner->mMutex`, and after `Timer` is destroyed nobody clears this pointer —
+     `delete timer; task.Cancel();` on the release tree **hangs dead directly** (`rc=124`: locking a mutex that has already been released),
+     and on a tree with ASan it is a heap-use-after-free.
+- The change: the state was moved back to `TimerTask` (a `std::mutex` of its own + `Integer mState` + a signed period + `mRunning`),
+  and `Timer` manages only the queue and the waking; `Cancel()` only clears the queue, and `purge()` only counts those in the queue that are still marked cancelled; a one-shot task leaves the queue as soon as it has run;
+  a task that is running **stays in the queue and is marked `mRunning`** (so the caller is not tricked into releasing it while it is running),
+  and `purge()` skips one that is running; after it has run, nothing is put back — the root of the dangling pointer is gone.
+- The criteria 9 → **14 cases**: `ACancelledTimerLeavesWhatItsTasksHoldAlone`, `WhatRanOnceIsOutOfTheTimerAlready`,
+  `TheTimeOfARepeatingTaskIsTheOneItRanLast`, `ATaskIsNotPutInAgainOnceItWasCancelledOrRan`,
+  `ATaskOutlivesTheTimerItStoodIn`.
+- **The before-the-change comparison** (the three files swapped back to HEAD and rebuilt): the first three cases red (purge answers 1 rather than 0, cancel answers false rather than true,
+  and the moment of a repeating task differs by one period), and `ATaskOutlivesTheTimerItStoodIn` **hangs dead (rc=124)**;
+  `ATaskIsNotPutInAgainOnceItWasCancelledOrRan` is green both before and after the change (what it holds is the existing semantic, not the criterion of one of these four).
+- **One existing assertion was changed (disclosed)**: the end of `WhatIsCancelledBeforeItRunsNeverRuns`, migrated from harmony, in `test/libcore/como/util/collections/main.cpp`
+  writes "What a cancelled timer was holding is cancelled with it",
+  and what it asserts is exactly deviations 1 and 2, and it has been changed by Java to "the timer does not cancel its tasks / after cancelling there is nothing for purge to take".
+- **Pressed concurrently once more** (`/home/xilong/hd8t/tmp/jic/tmconc2.cpp`, 4 threads × 50 tasks × 60 rounds, scheduling/cancelling/purge crossing):
+  all three times ran to the end within the 90-second upper bound, exit code 0, with no hang and no crash. **The first version of the rewrite overturned here**: at runtime the task was taken
+  out of the queue and put back after it had run, leaving a window of putting a dangling pointer back for "release immediately after cancel"; after it was changed to "stay in the queue while running +
+  `mRunning`", it disappeared.
+- **One contract that must be written down (and it is written in the code too)**: Java keeps a task alive by the GC, and here it depends on the caller. So when "the task is still in the timer,
+  or is being run by it" it cannot be released; `Purge()` skips a task that is running, so that one time it may answer 0, and if needed it is asked once more;
+  the most trouble-free way is to `Cancel()` the timer first (or let it be destroyed, and the destructor cancels and joins), and after that nothing is running.
+- Regression: the release full suite is 252 binaries / 251 passed / 0 failed / 8 skipped / **4078** cases.
 
-**2026-11-13（B309：系统属性表的两处空壳，Clone 与 ToString）**：
+**2026-11-13 (B309: two empty shells of the system-properties table, Clone and ToString)**:
 
-- `libcore/src/como/core/System.cpp` 里 `PropertiesWithNonOverrideableDefaults::Clone` 与
-  `::ToString` 原来是只有一句 `return NOERROR;` 的函数体 —— 答「办成了」而**一个字节都不写**，
-  调用方拿到的是没被赋过值的 `*obj` / `str`（B124 记过这两处，当时没改是因为「ToString 要先有一种渲染」）。
-- 现在这两个前提都有了：`Properties::CloneImpl(IProperties*)` 早就在（拷对子与默认值链），
-  `Hashtable::ToString` 也早就在（java 那种 `{name=value, name=value}`，空表答 `{}`）——
-  缺的只是把两个 override 接上去。本轮接上：
-  - `Clone`：造一个同类对象、以同一条默认值链构造、`CloneImpl` 拷对子，最后按惯例
-    `*obj = copy->Probe(iid)`（表有多个面、指针不同；直接转 `IInterface*` 会报 ambiguous base）；
-  - `ToString`：转调 `Hashtable::ToString`。
-- Java 真值（`/home/xilong/hd8t/tmp/jic/Props.java`）：`System.getProperties().clone()` 交出的是
-  另一个对象、映射相同、从默认值链上取得到、**在副本上写入不影响原表**；`toString()` 是
-  两花括号包起来的 `name=value` 列表，空表答 `{}`。这四条正是上面两条实现要满足的。
-- **如实说明：这一处没有判据。** `ISystem` 上只有 `GetCurrentTimeMillis` 与 `GetNanoTime`，
-  **没有 `getProperties()`**（java 有），`sProps` 也不从任何接口交出去 —— 也就是说这两个 override
-  今天根本不可达，只能靠代码正确性保证。要给它判据，前提是先补上 `ISystem::GetProperties`
-  （那是加 CDL 方法、要重生成元数据并全树重编的事，留待与「API 完整性」那一批一起做）。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / 4078 例（本处改动不可达，
-  数字不变；testSystem 7/7）。
+- `Clone` and `::ToString` of `PropertiesWithNonOverrideableDefaults` in `libcore/src/como/core/System.cpp`
+  were originally function bodies with only one sentence `return NOERROR;` — answering "it was done" while **not one byte is written**,
+  and what the caller gets is an `*obj` / `str` that was never assigned a value (B124 recorded these two places, and it was not changed then because "ToString has to have a rendering first").
+- Now both of these premises exist: `Properties::CloneImpl(IProperties*)` has long been there (copying the pairs and the defaults chain),
+  and `Hashtable::ToString` has long been there too (Java's kind of `{name=value, name=value}`, and an empty table answers `{}`) —
+  what was missing was only connecting the two overrides. This round connected them:
+  - `Clone`: build an object of the same kind, construct it with the same defaults chain, `CloneImpl` copies the pairs, and at the end, by custom,
+    `*obj = copy->Probe(iid)` (the table has several faces, and the pointers differ; converting directly to `IInterface*` reports an ambiguous base);
+  - `ToString`: forwarded to `Hashtable::ToString`.
+- The Java reference values (`/home/xilong/hd8t/tmp/jic/Props.java`): what `System.getProperties().clone()` hands over is
+  another object, the mapping is the same, it can be got from the defaults chain, and **writing on the copy does not affect the original table**; `toString()` is
+  a `name=value` list wrapped in two braces, and an empty table answers `{}`. These four lines are exactly what the two implementations above have to satisfy.
+- **Stated as it is: this place has no criterion.** On `ISystem` there are only `GetCurrentTimeMillis` and `GetNanoTime`,
+  and **there is no `getProperties()`** (Java has it), and `sProps` is not handed out from any interface either — that is to say, these two overrides
+  are not reachable at all today, and they can be guaranteed only by the correctness of the code. To give it a criterion, the premise is to add `ISystem::GetProperties` first
+  (that is adding a CDL method, which needs the metadata regenerated and the whole tree rebuilt, left to be done together with that batch of "API completeness").
+- Regression: the release full suite is 252 binaries / 251 passed / 0 failed / 8 skipped / 4078 cases (the change at this place is unreachable,
+  and the number is unchanged; testSystem 7/7).
 
-**2026-11-13（B309 补记：这两处空壳现在有判据了——顺手补了一个可达入口）**：
+**2026-11-13 (a supplement to B309: these two empty shells now have a criterion — a reachable entry was added along the way)**:
 
-- 上一段写着「没有判据，因为 `ISystem` 上没有 `getProperties()`」。本轮把入口补上：
-  `System::GetProperties()`（C++ 静态函数，`class COM_PUBLIC System` 上，不动 CDL、不动元数据）
-  交出 `sProps` 本身 —— 和 java 的 `System.getProperties()` 一样是**活的表**，不是副本。
-  顺带用一句 `if (nullptr == sProps) StaticInitialize();` 兜住「宿主没跑运行时初始化」的情形，
-  与既有两个 `GetProperty` 的写法一致。
-- 判据（`test/libcore/como/core/system`，7 → **8 例**）`TheSettingsOfTheSystemAreHandedOutAsATableOneCanCopy`：
-  1. 表交得出来，且 `como.io.tmpdir` 拿得到值；
-  2. `CoreUtils::Clone(表, IID_IProperties)` 交出**另一个**对象；
-  3. 副本里有同样的对子，而且**默认值链跟着来了**（`line.separator` 从链上取到）；
-  4. 往副本里写不影响原表；
-  5. `Object::ToString(表)` 是 java 那种两花括号包起来的 `name=value` 列表，且含 `como.io.tmpdir=/tmp`。
-- **两次单独的改前对照**（都在同一棵树上重编 libcore）：
-  - 只把 `Clone` 换回空壳 → 第 272 行 `ASSERT_NE(nullptr, cloned.Get())` 红；
-  - 只把 `ToString` 换回空壳 → 第 294 行 `ASSERT_FALSE(text.IsNull())` 红。
-- 一处**写错过的期望**（记下来）：我按 java 的习惯拿 `os.name` 当真值，而这一边的系统属性表里
-  **没有** `os.name`（实际只有 `{user.home=, como.io.tmpdir=/tmp}`，其余靠不可覆盖的默认值链），
-  第一条断言当场红。判据改成问表里真有的那一个。这也说明「java 有 xxx 属性」不等于「这一边也有」。
-- 构建上的一处：`como/core/System.h` 不部署到 `bin/target/<配置>/inc`，测试要用它得在自己的
-  `CMakeLists.txt` 里加 `${LIBCORE_DIR}/inc`（照新增的 japanesecalendar 目录的写法）。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4079** 例（+1）。
+- the previous paragraph wrote "there is no criterion, because `ISystem` has no `getProperties()`". This round added the entry:
+  `System::GetProperties()` (a C++ static function, on `class COM_PUBLIC System`, not touching CDL and not touching the metadata)
+  hands out `sProps` itself — the same as Java's `System.getProperties()`, it is **a live table**, not a copy.
+  Along the way, one sentence `if (nullptr == sProps) StaticInitialize();` covers the situation "the host did not run the runtime initialization",
+  agreeing with the writing of the two existing `GetProperty`.
+- The criterion (`test/libcore/como/core/system`, 7 → **8 cases**) `TheSettingsOfTheSystemAreHandedOutAsATableOneCanCopy`:
+  1. the table can be handed out, and `como.io.tmpdir` can get a value;
+  2. `CoreUtils::Clone(the table, IID_IProperties)` hands out **another** object;
+  3. the copy has the same pairs, and **the defaults chain came along** (`line.separator` is got from the chain);
+  4. writing into the copy does not affect the original table;
+  5. `Object::ToString(the table)` is Java's kind of `name=value` list wrapped in two braces, and it contains `como.io.tmpdir=/tmp`.
+- **Two separate before-the-change comparisons** (both rebuilt libcore on the same tree):
+  - swapping only `Clone` back to the empty shell → line 272 `ASSERT_NE(nullptr, cloned.Get())` is red;
+  - swapping only `ToString` back to the empty shell → line 294 `ASSERT_FALSE(text.IsNull())` is red.
+- One **expectation that was written wrong** (written down): I took `os.name` as the reference value by Java's custom, while the system-properties table of this side
+  **does not have** `os.name` (in fact there is only `{user.home=, como.io.tmpdir=/tmp}`, and the rest rely on the defaults chain that cannot be overridden),
+  and the first assertion was red on the spot. The criterion was changed to ask the one that is really in the table. This also says "Java has the xxx property" is not the same as "this side has it too".
+- One place of the build: `como/core/System.h` is not deployed to `bin/target/<config>/inc`, and a test that wants to use it has to add `${LIBCORE_DIR}/inc` in its own
+  `CMakeLists.txt` (following the writing of the newly added japanesecalendar directory).
+- Regression: the release full suite is 252 binaries / 251 passed / 0 failed / 8 skipped / **4079** cases (+1).
 
-**2026-11-13（B310 撤回：那处 use-after-free 是我探针自己的引用计数错误；AttributedString 68 行逐条相同）**：
+**2026-11-13 (B310 retracted: that use-after-free was a reference-counting error of my own probe; 68 lines of AttributedString are the same, line by line)**:
 
-- 上一段记的「`AttributedString` 析构时把 attribute 多 Release 一次」**不成立**，撤回。
-  真相：探针里写了 `Array<IAttribute*> onlyA(1); onlyA[0] = A.Get();` ——
-  **`Array<T>::operator[]` 不 AddRef，只有 `Set` 才 AddRef**，而数组析构时会对每个元素 Release。
-  于是每跑一个规格就凭空多释放一次 attribute，计数迟早到 0，下一个规格再 AddRef 就是 UAF。
-  这和清单里早就记过的「`CollectionOf()` 里 `return ICollection::Probe(list);` 那条」是同一个坑。
-- 怎么钉住的（可复用的手法）：把 `AttributedCharacterIteratorAttribute` 的 `AddRef`/`Release`
-  **临时换成带打印的实现**（那两行本来由 `COMO_INTERFACE_REFCOUNT` 宏生成，在 .cpp 里换成手写版即可，
-  只动一个文件、增量重编一分钟），跑一遍，按指针累加收支 —— 日志直接给出
-  `ATTR - 0x...608 -> 0` 的位置，比读代码快得多。**收尾必须把文件换回去并重编**（本轮已换回，
-  `git status` 干净）。
-- 探针改成 `onlyA.Set(0, A.Get())` 之后：68 行差分**逐条与 Java 相同**（六个形状：空文本、
-  半个文本、一内一外、两种 mark 重叠、同一个 mark 加两次、同一个 mark 被覆盖），
-  不再崩、不再有 sanitizer 报告。
-- 判据：`test/libcore/como/text/attributedstring` 17 → **18 例**，新增
-  `WhatJavaAnswersForTheseRunsOfMarks` —— 把 Java 那 68 行原样做成表，逐行比。
-  这个类此前 17 例全是「点着问」，没有一条把 run 结构整体与 java 对过。
-- 仍然成立的那一条（另记为 **B311**，接口面）：`IAttributedCharacterIterator` 在 CDL 里
-  **没有声明** `: ICharacterIterator`（java 的 `AttributedCharacterIterator` 继承 `CharacterIterator`），
-  实现类 `COMO_INTERFACE_IMPL_3` 明明同时实现了两者，但拿着 `IAttributedCharacterIterator` 走不了文本
-  （`First`/`Next`/`SetIndex`/`GetBeginIndex` 都不在它上面），只能 `Probe` 绕过去。改它要动 CDL 继承、
-  重生成元数据并全树重编，留给「接口完整性」那一批。
-- 回归：release 全套 252 二进制 / 251 passed / 0 failed / 8 skipped / **4080** 例（+1）。
+- "releasing the attribute one extra time when `AttributedString` is destroyed", recorded in the previous paragraph, **does not hold**, and it is retracted.
+  The truth: the probe wrote `Array<IAttribute*> onlyA(1); onlyA[0] = A.Get();` —
+  **`Array<T>::operator[]` does not AddRef, and only `Set` AddRefs**, while the array, when it is destroyed, Releases every element.
+  So every specification that is run releases the attribute one extra time out of nothing, the count reaches 0 sooner or later, and the next specification AddRefing again is a UAF.
+  This is the same pitfall as "that line `return ICollection::Probe(list);` inside `CollectionOf()`" recorded in the list long ago.
+- How it was pinned (a reusable method): `AddRef`/`Release` of `AttributedCharacterIteratorAttribute`
+  were **temporarily replaced with an implementation that prints** (those two lines are originally generated by the `COMO_INTERFACE_REFCOUNT` macro, and replacing them with a handwritten version in the .cpp is enough,
+  touching only one file, and an incremental rebuild is one minute), run once, and the income and the outgo accumulated by pointer — the log directly gives
+  the position of `ATTR - 0x...608 -> 0`, which is much faster than reading the code. **The closing must swap the file back and rebuild** (this round it was swapped back,
+  and `git status` is clean).
+- After the probe was changed to `onlyA.Set(0, A.Get())`: the 68-line difference is **the same as Java, line by line** (six shapes: empty text,
+  half the text, one inside and one outside, two kinds of mark overlapping, the same mark added twice, and the same mark overwritten),
+  it no longer crashes, and there is no longer a sanitizer report.
+- The criterion: `test/libcore/como/text/attributedstring` 17 → **18 cases**, newly added
+  `WhatJavaAnswersForTheseRunsOfMarks` — those 68 lines of Java were made into a table as they are, compared line by line.
+  The 17 cases of this class before were all "asking while pointing", and not one of them compared the run structure as a whole against Java.
+- The one line that still holds (recorded separately as **B311**, the interface face): `IAttributedCharacterIterator` in the CDL
+  **does not declare** `: ICharacterIterator` (Java's `AttributedCharacterIterator` inherits `CharacterIterator`),
+  and the implementation class `COMO_INTERFACE_IMPL_3` plainly implements both at the same time, but holding an `IAttributedCharacterIterator` cannot walk the text
+  (`First`/`Next`/`SetIndex`/`GetBeginIndex` are all not on it), and it can only go around by `Probe`. Changing it would have to touch the CDL inheritance,
+  regenerate the metadata, and rebuild the whole tree, left for that batch of "interface completeness".
+- Regression: the release full suite is 252 binaries / 251 passed / 0 failed / 8 skipped / **4080** cases (+1).
 
-**2026-11-13（补记：三批改动在 aubsan 树上复核，并给日本历的用例加了一道环境守卫）**：
+**2026-11-13 (a supplement: the changes of three batches rechecked on the aubsan tree, and one environment guard added to the cases of the Japanese calendar)**:
 
-- 到目前这一阶段改的三处（B303~B307 日本历、B308 Timer、B309 系统属性表）此前只在 release 树上验过。
-  本轮把它们放到带 ASan+UBSan 的那棵树（`como.linux.x64.dbg.address-undefined`）重编并跑：
-  `testTimer` 14/14、`testSystem` 8/8、`testJapaneseImperialCalendar` 8/8，**零 sanitizer 报告**。
-- 期间撞到一处**我自己调用方式的问题**，值得记下来：第一次跑日本历那 8 例时有三例红
-  （`HOUR_OF_DAY` 答 0、`ZONE_OFFSET` 答 0、年号交界日整体差九小时），看着像「两棵树行为不同」。
-  真相是**没设 `DATA_PATH`** —— 时区库在 `data/misc/zoneinfo/current/tzdata`，没有它
-  `TimeZone::GetTimeZone("Asia/Tokyo")` 退回 GMT，于是所有以东京本地时间写下的期望都差 9 小时。
-  带上 `DATA_PATH` 之后 8/8。**判据本身写的是绝对时刻，所以它对这个环境很敏感。**
-- 因此给日本历那 5 条依赖时区的用例加了一句守卫：先问 `Asia/Tokyo` 的 raw offset 是不是 32400000，
-  不是就 `GTEST_SKIP` 并写明「the database of zones is not there (DATA_PATH)」。
-  验证：带 `DATA_PATH` 8 passed；`env -u DATA_PATH` 时 3 passed / **5 skipped**（不再伪装成 3 条红）。
-- 回归：release 全套见本段末尾（套件自己会设 `DATA_PATH`，所以仍是 8 例全跑）。
+- the three places changed at this stage so far (B303–B307 the Japanese calendar, B308 Timer, B309 the system-properties table) had previously been verified only on the release tree.
+  This round put them on the tree with ASan+UBSan (`como.linux.x64.dbg.address-undefined`), rebuilt, and ran:
+  `testTimer` 14/14, `testSystem` 8/8, `testJapaneseImperialCalendar` 8/8, **zero sanitizer reports**.
+- During it, one **problem of my own way of calling** was hit, and it is worth writing down: the first time those 8 cases of the Japanese calendar were run, three cases were red
+  (`HOUR_OF_DAY` answers 0, `ZONE_OFFSET` answers 0, and the era-name boundary day differs by nine hours as a whole), which looked like "the two trees behave differently".
+  The truth is that **`DATA_PATH` was not set** — the zone library is at `data/misc/zoneinfo/current/tzdata`, and without it
+  `TimeZone::GetTimeZone("Asia/Tokyo")` falls back to GMT, so every expectation written in Tokyo local time differs by 9 hours.
+  After `DATA_PATH` was carried, 8/8. **What the criterion itself writes is an absolute moment, so it is sensitive to this environment.**
+- So one guard sentence was added to those 5 cases of the Japanese calendar that depend on the time zone: first ask whether the raw offset of `Asia/Tokyo` is 32400000,
+  and if it is not, `GTEST_SKIP` and write "the database of zones is not there (DATA_PATH)".
+  The verification: with `DATA_PATH`, 8 passed; with `env -u DATA_PATH`, 3 passed / **5 skipped** (no longer disguised as 3 reds).
+- Regression: the release full suite is at the end of this paragraph (the suite sets `DATA_PATH` itself, so it is still 8 cases all run).

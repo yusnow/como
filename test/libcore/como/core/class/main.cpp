@@ -2196,7 +2196,7 @@ TEST(ClassTest, TestANewInstanceIsMadeThroughItsDefaultConstructor)
 
 
 /**
- * 专项三: the reflection door builds every coclass of the component, one
+ * Third item: the reflection door builds every coclass of the component, one
  * after another. A coclass whose constructors all take something refuses
  * with the answer that says so; so does one whose constructor is stated
  * deleted (Constructor() = delete in the CDL - the marks of a text and of

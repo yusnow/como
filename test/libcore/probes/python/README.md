@@ -1,54 +1,47 @@
-# 探针 Python 工具（Bug Hunting 会话沉淀）
+# Probe Python tools (retained from Bug Hunting sessions)
 
-这些是 B188–B202 各批 Bug 挖掘中使用的扫描、变异与修复脚本，随探针目录一起入库，
-供复现与复核。脚本写于会话当时，其中的绝对路径（仓库根、输出树、备份目录）需按
-本机调整；每个脚本的用途、对应 Bug 编号与判据见 `docs/ai/known-issues.md` 的
-B 表与 `docs/libcore/jsr166_tests_migration.md` 的编年。
+These are the scan, mutation, and fix scripts used across the bug-mining batches B188–B202. They were checked in together with the probe directory, for reproduction and for review. The scripts were written at the time of the sessions; the absolute paths in them (the repository root, the output tree, the backup directory) have to be adjusted for this machine. Each script's purpose, the corresponding bug number, and the criterion are in the B table of `docs/ai/known-issues.md` and in the chronicle of `docs/libcore/jsr166_tests_migration.md`.
 
-## 扫描器
+## Scanners
 
-| 脚本 | 用途 | 对应 |
+| Script | Purpose | Corresponds to |
 |---|---|---|
-| `scan_nullparam.py` | 扫「接口指针参数不判空、getter 返回值当对象用」——输出候选清单（310 条，修 13 处即 B189） | B189 |
-| `misra_scan.py` | MISRA「一行一条语句」扫描（字符串/注释空白化、括号深度、逐行独立判定） | 格式批 |
-| `fix_comod_all.py` | 全库扫 `while (X->HasNext(v), v)` 逗号 walk（B194/B195 同族定位器） | B194/B195 |
+| `scan_nullparam.py` | Scan for "an interface-pointer parameter is not checked for null, and a getter's return value is used as an object" — output a candidate list (310 entries; fixing 13 places is B189) | B189 |
+| `misra_scan.py` | A MISRA scan for "one statement per line" (strings and comments blanked out, parenthesis depth, each line judged on its own) | the formatting batch |
+| `fix_comod_all.py` | A whole-library scan for the `while (X->HasNext(v), v)` comma walk (a locator for the B194/B195 family) | B194/B195 |
 
-## 变异脚本（判据有效性验证）
+## Mutation scripts (checking that a criterion is valid)
 
-每个脚本的模式：备份源文件 → 摘掉守卫（或重新引入缺陷）→ 重编 → 跑判据 → 恢复 →
-基线核对。**恢复一律用 cp 备份（不能用 git checkout，会连带回退未提交的修复）**；
-build 必须走 `source build/envsetup.sh`（cdlc 需要）。
+The pattern of each script: back up the source file → strip the guard (or reintroduce the defect) → rebuild → run the criterion → restore → check against the baseline. **Restoration is always a cp of the backup (git checkout cannot be used; it would also roll back fixes that have not been committed)**; the build must go through `source build/envsetup.sh` (cdlc needs it).
 
-| 脚本 | 摘掉的守卫 | 判据 |
+| Script | Guard that is stripped | Criterion |
 |---|---|---|
-| `mut189.py` | 判空三式（Add/ContainsValue/ChoiceFormat） | nullprobe 8 用例 |
-| `mut190.py` | LTQ 的两半修复 | 家族清尾用例 |
-| `mut192.py` | StringFactory 的 Decode 回答与空缓冲守卫 | testCharsetCoder |
-| `mut193.py` | Append/ToString 的传播链 | testVector |
-| `mut194.py` | AbstractCollection 的 walk 守卫 | testCollections |
+| `mut189.py` | the three forms of the null check (Add/ContainsValue/ChoiceFormat) | nullprobe, 8 cases |
+| `mut190.py` | both halves of the LTQ fix | the family's tail-clearing cases |
+| `mut192.py` | StringFactory's Decode answer, and the empty-buffer guard | testCharsetCoder |
+| `mut193.py` | the propagation chain of Append/ToString | testVector |
+| `mut194.py` | AbstractCollection's walk guard | testCollections |
 
-## 修复器（机械批量应用）
+## Fixers (applied mechanically, in bulk)
 
-| 脚本 | 用途 |
+| Script | Purpose |
 |---|---|
-| `misra_fix.py` | 按扫描清单拆「一行多语句」（183 处；注意先备份、分号补回） |
-| `fix_comod.py` | 单文件的逗号 walk 改写（体首重问模式） |
-| `fix_comod_all.py` | 全库 57 处逗号 walk 改写（B195；头行必须真替换，B195 批的第一版只插了体首重问、条件还在——靠 grep 复扫兜住） |
+| `misra_fix.py` | Split "more than one statement on one line" according to the scan list (183 places; back up first, and put the semicolons back) |
+| `fix_comod.py` | Rewrite the comma walk of a single file (the pattern of asking again at the start of the body) |
+| `fix_comod_all.py` | Rewrite 57 comma walks across the whole library (B195; the header line must be a real replacement. The first version of the B195 batch only inserted a re-ask at the start of the body, and the condition was still there — a second grep scan caught it) |
 
-## soak 构建辅助
+## soak build helpers
 
-| 脚本 | 用途 |
+| Script | Purpose |
 |---|---|
-| `add_rounds.py` | 向 `comoConcurrentSoak` 插入三类轮次的注入脚本（B201 批的构建过程存档） |
-| `move_rounds.py` | 轮次函数从函数体挪到顶层的作用域修复（同批） |
+| `add_rounds.py` | An injection script that inserts three kinds of rounds into `comoConcurrentSoak` (an archive of how the B201 batch was built) |
+| `move_rounds.py` | A scope fix that moves the round functions from inside a function body up to the top level (the same batch) |
 
-## 位置约定
+## Where they point
 
-脚本默认引用：
-- 仓库根：`/home/xilong/como/como`
-- 构建输出：`out/target/como.linux.x64.rls`（或 `.dbg.address-undefined`）
-- 备份/清单：`/home/xilong/hd8t/tmp/nullcheck/`（会话临时目录，已随仓库入库存档的
-  只有本目录内的脚本本体）
+The scripts refer, by default, to:
+- the repository root: `/home/xilong/como/como`
+- the build output: `out/target/como.linux.x64.rls` (or `.dbg.address-undefined`)
+- backups and lists: `/home/xilong/hd8t/tmp/nullcheck/` (a temporary directory from the session; what was archived into the repository along with it is only the script bodies in this directory)
 
-C++ 侧的最小复现程序（`ltq_repro.cpp`、`sq_repro.cpp` 等）是 C++ 源，留在会话目录；
-其构造要点已写进编年条目。
+The minimal reproduction programs on the C++ side (`ltq_repro.cpp`, `sq_repro.cpp`, and so on) are C++ sources, and they stay in the session directory; the essentials of how they are put together are already written into the chronicle entries.

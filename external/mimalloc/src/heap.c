@@ -207,7 +207,7 @@ mi_heap_t* mi_heap_get_default(void)
 
 mi_heap_t* mi_heap_get_backing(void)
 {
-    // qjy : 获取主线程默认heap，mi_thread_init内部把empty改为main
+    // qjy : get the main thread's default heap. Inside mi_thread_init, empty is changed to main
     mi_heap_t* heap = mi_heap_get_default();
     mi_assert_internal(heap != NULL);
 
@@ -236,9 +236,9 @@ mi_heap_t* mi_heap_fscp_new(int numArea)
 
 mi_heap_t* mi_heap_new(void)
 {
-    // qjy: mi_heap_get_backing获取线程默认堆，过程中做了一些mimalloc相关进程和线程初始化工作
+    // qjy: mi_heap_get_backing gets the thread default heap and does some mimalloc process and thread initialization along the way
     mi_heap_t* bheap = mi_heap_get_backing();
-    // qjy: 新heap的管理结构在默认heap管理的segment上，这里进行mi_heap_malloc，sizeof(mi_heap_t)=3064
+    // qjy: the new heap's management structure lives on a segment managed by the default heap. mi_heap_malloc is called here. sizeof(mi_heap_t)=3064
     mi_heap_t* heap = mi_heap_malloc_tp(bheap, mi_heap_t);  // todo: OS allocate in secure mode?
     if (heap == NULL)
         return NULL;

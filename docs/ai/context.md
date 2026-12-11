@@ -1,141 +1,141 @@
-# context.md —— 一个 AI 上手 COMO 需要的全部机器语境
+# context.md — all of the machine context an AI needs to start on COMO
 
-只读但不验证的是猜测；本文里的命令都是在本机（Linux x86_64 / Ubuntu 系）验证过的。
+Something read and not verified is a guess. Every command in this document has been verified on this machine (Linux x86_64 / an Ubuntu family).
 
 ---
 
-## 1. 构建目标与配置
+## 1. Build targets and configurations
 
-`build/envsetup.sh` 里的每个 `como_*` 函数是一个目标；**它们会改动当前工作目录**，所以顺序必须是：
+Each `como_*` function in `build/envsetup.sh` is a target. **They change the current working directory**, so the order must be:
 
 ```sh
 cd /home/xilong/como/como
 source build/envsetup.sh
-como_linux_x64              # 或下面的某一个；这会 export OUT_PATH / LIB_PATH / ...
+como_linux_x64              # or one of the ones below; this exports OUT_PATH / LIB_PATH / ...
 echo "$OUT_PATH"            # out/target/...
 ```
 
-| 目标函数 | VERSION | 树目录 | 说明 |
+| Target function | VERSION | Tree directory | Notes |
 |---|---|---|---|
-| `como_linux_x64` | **rls**（默认！） | `out/target/como.linux.x64.rls` | 出货形态：O2 + `-fvisibility=hidden` |
+| `como_linux_x64` | **rls** (the default!) | `out/target/como.linux.x64.rls` | Shipping form: O2 + `-fvisibility=hidden` |
 | `como_linux_x64_asan` | dbg | `…x64.dbg.address` | ASan |
-| `como_linux_x64_aubsan` | dbg | `…x64.dbg.address-undefined` | ASan+UBSan，**日常首选** |
-| `como_linux_x64_tsan` | dbg | `…x64.dbg.thread` | TSan，`setarch x86_64 -R` 才能跑 |
-| `como_linux_x64_cov` | dbg | `…x64.dbg.cov` | 覆盖率 |
-| `como_linux_x64_aubsan_fs` | dbg | `…x64.dbg.address-undefined.fs` | 开 `COMO_FUNCTION_SAFETY` |
-| `comotools` | 宿主 | `$HOST_OUT_PATH` | 构建 cdlc 本身 |
+| `como_linux_x64_aubsan` | dbg | `…x64.dbg.address-undefined` | ASan+UBSan, **the daily default** |
+| `como_linux_x64_tsan` | dbg | `…x64.dbg.thread` | TSan. It runs only under `setarch x86_64 -R` |
+| `como_linux_x64_cov` | dbg | `…x64.dbg.cov` | Coverage |
+| `como_linux_x64_aubsan_fs` | dbg | `…x64.dbg.address-undefined.fs` | `COMO_FUNCTION_SAFETY` is on |
+| `comotools` | host | `$HOST_OUT_PATH` | Builds cdlc itself |
 
-> **默认目标是 release**：不调用任何 `como_*()` 直接构建，得到的是 `VERSION=rls` 树。
-> 而这棵树 `-fvisibility=hidden`，任何跨库用的类必须 `class COM_PUBLIC X`。
+> **The default target is release**: building without calling any `como_*()` produces a `VERSION=rls` tree.
+> And that tree has `-fvisibility=hidden`. Any class used across libraries must be `class COM_PUBLIC X`.
 
-### 标准构建
+### The standard build
 
 ```sh
 source build/envsetup.sh
-como_linux_x64_aubsan                       # 先定树
-export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable    # ZeroMQ 源码；别漏
-export COMO_WITH_STRESS_TEST=enable             # 压力/soak
+como_linux_x64_aubsan                       # settle the tree first
+export RPC_OVER_ZeroMQ_SUPPORT_Enable=enable    # ZeroMQ source; do not leave it out
+export COMO_WITH_STRESS_TEST=enable             # stress / soak
 cd "$OUT_PATH"
-cmake .                                     # 首次要用带 -DCMAKE_TOOLCHAIN_FILE 的完整命令；增量 cmake . 即可
+cmake .                                     # the first time, use the full command with -DCMAKE_TOOLCHAIN_FILE; an incremental cmake . is enough
 make -j16 -k
 ```
 
-**`RPC_OVER_ZeroMQ_SUPPORT_Enable` 是 `$ENV{}` 在 configure 时读的，不入缓存。**
-在没带它的树里 `make` 会把 ZeroMQ 源码从构建里摘掉，`comort.so` 丢掉 `CZMQUtils::CzmqProxy`，
-症状是 `servicemanager` 起不来报 `undefined symbol: zmq_getsockopt`、rpc 段全红。
-修法：`export` 之后重新 `cmake .` 再 `make`（**必须重跑 cmake，不是只 make**）。
+**`RPC_OVER_ZeroMQ_SUPPORT_Enable` is read by `$ENV{}` at configure time. It is not stored in the cache.**
+On a tree that was configured without it, `make` drops the ZeroMQ source out of the build, `comort.so` loses `CZMQUtils::CzmqProxy`,
+and the symptom is that `servicemanager` fails to start with `undefined symbol: zmq_getsockopt`, and the whole rpc section goes red.
+The fix: `export` it, then run `cmake .` again, then `make` (**you must re-run cmake. make alone is not enough**).
 
-## 2. 跑测试
+## 2. Running tests
 
 ```sh
-# 全量回归（务必从仓库根目录跑，脚本内有相对路径）
+# Full regression (run it from the repository root; the script has relative paths)
 ./tools/runAllTests.sh -t como_linux_x64_aubsan -s -o /tmp/regr$$
 ```
 
-* `-t` **默认是 `como_linux_x64`（release）**；给了别的树名才能扫到别的树。
-* `-s` = 跳过构建（只跑），`-f <grep>` = 只跑匹配的一段（`-f "rpc|monitor"` 很好用），`-x <grep>` = 排除，`-R` = 不带 rpc 段，`-T` 超时（默认 900 s）。
-* rpc 段会**自己**起 servicemanager → service → client；所以**手跑** ZMQ/dbus 客户端全红是正常的（没有服务端），不要当成回归。
+* `-t` **defaults to `como_linux_x64` (release)**. Only a different tree name scans a different tree.
+* `-s` = skip the build (run only), `-f <grep>` = run only a matching section (`-f "rpc|monitor"` is very useful), `-x <grep>` = exclude, `-R` = without the rpc section, `-T` is the timeout (default 900 s).
+* The rpc section starts servicemanager → service → client **by itself**. So a **hand-run** ZMQ/dbus client going entirely red is normal (there is no server). Do not treat that as a regression.
 
-### 手跑单个二进制
+### Running one binary by hand
 
 ```sh
 source build/envsetup.sh; como_linux_x64_aubsan; cd "$OUT_PATH"
 export LD_LIBRARY_PATH="$PWD:$PWD/system:$PWD/como/runtime"
 export ASAN_OPTIONS=detect_odr_violation=0:detect_leaks=0
 ./test/runtime/util/testCircleBuffer
-./test/bug_hunting/soak/testBugHuntSoak --duration 240     # 有的测试读 argv
+./test/bug_hunting/soak/testBugHuntSoak --duration 240     # some tests read argv
 ```
 
-* `source envsetup.sh` 不是可选步骤：它 export `LIB_PATH=$BIN_PATH`。
-  没有它，`CBootClassLoader::InitComponentPath` 退回 `getcwd()`，于是每条都
-  `Cannot find "libcore.so" component`，第一条 como 线程会在
-  `Thread::Init → parent->GetThreadGroup` SEGV。**看起来极像自己改坏了，其实与改动无关。**
-* 需要 servicemanager 的测试：`setsid nohup ./servicemanager/exe/linux/servicemanager &`（务必带上面的 `ASAN_OPTIONS`，否则它死于 odr-violation）。
-  跑套件之前把它杀掉：不受脚本控制的 servicemanager 会抢负载，让 libcore 那批慢测试 TIMEOUT，还会泄漏 CPU（有过吃 7 小时 CPU 的）。
-* **陈旧进程会占端口**：手工测量留下的 `testRPCZmqSrvSpeed` / `testRPCSrv` 会让整套 rpc 段失败，
-  错误信息伪装成「服务解析失败 `ASSERT_EQ(NOERROR, ec)`」。跑套件前 `pkill -f` 一遍。
+* `source envsetup.sh` is not optional: it exports `LIB_PATH=$BIN_PATH`.
+  Without it, `CBootClassLoader::InitComponentPath` falls back to `getcwd()`, and every case then says
+  `Cannot find "libcore.so" component`. The first como thread SEGVs in
+  `Thread::Init → parent->GetThreadGroup`. **It looks very much like you broke it yourself. It has nothing to do with the change.**
+* A test that needs servicemanager: `setsid nohup ./servicemanager/exe/linux/servicemanager &` (it must carry the `ASAN_OPTIONS` above, or it dies of an odr-violation).
+  Kill it before you run the suite: a servicemanager the script does not control steals load, makes that batch of slow libcore tests TIMEOUT, and leaks CPU (one once ate 7 hours of CPU).
+* **A stale process holds the port**: a `testRPCZmqSrvSpeed` / `testRPCSrv` left behind by a hand measurement fails the whole rpc section,
+  and the error disguises itself as "service resolution failed, `ASSERT_EQ(NOERROR, ec)`". `pkill -f` once before you run the suite.
 
-## 3. TSan 树
+## 3. The TSan tree
 
-TSan 二进制在 ASLR 下起不来（`FATAL: ThreadSanitizer: unexpected memory mapping`）：
+A TSan binary will not start under ASLR (`FATAL: ThreadSanitizer: unexpected memory mapping`):
 
 ```sh
 setarch x86_64 -R ./tools/runAllTests.sh -t como_linux_x64_tsan -s -o /tmp/tsan$$
 ```
 
-脚本导出 `TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/como_tsan`：**用例全绿也会被记 `[FAILED]`（rc=66）**。
-要看「N passed / M failed」的行，不要看 PASS/FAIL 判定；竞争报告在 `/tmp/como_tsan.<pid>`，里面有几十条既存竞争。
+The script exports `TSAN_OPTIONS=halt_on_error=0:log_path=/tmp/como_tsan`: **a case that is entirely green is still recorded as `[FAILED]` (rc=66)**.
+Look at the "N passed / M failed" line. Do not look at the PASS/FAIL verdict. Race reports are in `/tmp/como_tsan.<pid>`. There are dozens of pre-existing races in there.
 
-## 4. cdlc 变更
+## 4. A cdlc change
 
-改了 `como/tools/cdlc/codegen/CodeGenerator.cpp` 必须重建宿主编译器，否则生成出来的代码不会变：
+If you change `como/tools/cdlc/codegen/CodeGenerator.cpp`, you must rebuild the host compiler. Otherwise the generated code does not change:
 
 ```sh
 source build/envsetup.sh; comotools; cd "$HOST_OUT_PATH" && make -j16 cdlc
-cp "$HOST_OUT_PATH"/.../cdlc tools/x64/cdlc    # 覆盖预编译产物
+cp "$HOST_OUT_PATH"/.../cdlc tools/x64/cdlc    # overwrite the prebuilt product
 touch test/.../*.cdl */*.cdl; cd "$OUT_PATH" && cmake . && make -j16 -k
 ```
 
-`cmake` 在 configure 时展开 `$ENV{CDLC}`；另外 `cdlc` 的 `add_custom_command` 多半缺 `DEPENDS`，
-改了 `.cdl` 常常不重新生成元数据（已修过一处，别处多半同样）——测不出来的时候先怀疑这个。
+`cmake` expands `$ENV{CDLC}` at configure time. Also, cdlc's `add_custom_command` is missing `DEPENDS` in most places,
+so changing a `.cdl` often does not regenerate the metadata (one site has been fixed; the others are probably the same) — when a test cannot show the change, suspect this first.
 
-元数据里凡是「索引」的地方（`MetaCoclass::mInterfaceIndexes`、`MetaNamespace::mInterfaceIndexes`、
-`MetaInterface::mNestedInterfaceIndexes`）都是 `Module::IndexOf` 写的，它对「不是本模块的」答 **-1** ——
-不是 0，也不是「没有」。取接口一律走 `CodeGenerator::Emitter::InterfaceAt()` / `ClassObjectInterfaceOf()`，
-不要自己写 `mInterfaces[...]`（known-issues B20：cdlc 曾因此崩）。
+Everywhere the metadata has an "index" (`MetaCoclass::mInterfaceIndexes`, `MetaNamespace::mInterfaceIndexes`,
+`MetaInterface::mNestedInterfaceIndexes`) it was written by `Module::IndexOf`, which answers **-1** for "not in this module" —
+not 0, and not "absent". Always take an interface through `CodeGenerator::Emitter::InterfaceAt()` / `ClassObjectInterfaceOf()`.
+Do not write `mInterfaces[...]` yourself (known-issues B20: cdlc crashed because of this).
 
-## 5. 观测手段（比 gdb 更常用）
+## 5. Ways to observe (used more often than gdb)
 
-| 想问的事 | 办法 |
+| What you want to ask | How |
 |---|---|
-| 进程还留了多少线程 | `ls /proc/self/task \| wc -l`（比数日志好：日志那句往往在循环外） |
-| FD 有没有泄漏 | `ls /proc/self/fd \| wc -l`，前后对比 |
-| 每线程 CPU | `/proc/<pid>/task/<tid>/stat` 的 utime+stime 前后差 |
-| 本进程内存 | `/proc/self/status` 的 `VmRSS:` / `VmSize:`（**按名字找**，别按行号：本机第 13/17 行是 `NStgid`/`Kthread`，曾经的内存統計 bug 就是这么来的） |
-| 退出期还剩什么在跑 | 在静态量析构之后才跑的地方数上面的数：放在同一 TU 内、声明在被测静态量之后的守卫对象的析构函数（`atexit` 处理器不行，它在库静态析构之前就跑完了） |
+| How many threads the process still has | `ls /proc/self/task \| wc -l` (better than counting log lines: that log line is often outside the loop) |
+| Whether FDs leaked | `ls /proc/self/fd \| wc -l`, compared before and after |
+| CPU per thread | the before/after difference of utime+stime in `/proc/<pid>/task/<tid>/stat` |
+| This process's memory | `VmRSS:` / `VmSize:` in `/proc/self/status` (**find them by name**, not by line number: on this machine lines 13/17 are `NStgid`/`Kthread`. The old memory-statistics bug came from exactly that) |
+| What is still running at exit time | count the numbers above in a place that runs only after statics are destroyed: the destructor of a guard object placed in the same TU, declared after the static under test (an `atexit` handler will not do; it finishes before the library's static destructors) |
 
-**量什么之前先确认被测进程真的建了那个东西**：`servicemanager` 从来不建 ZMQ 池，拿它量「池线程闲时是否空转」必定读到 0；要量请用 `testRPCSrv`（且必须从 COMO_ROOT 起，否则 `Cannot find RPCTestUnit.so`）。
+**Before you measure anything, confirm that the process under test actually built that thing**: `servicemanager` never builds a ZMQ pool, so measuring "whether pool threads spin while idle" on it is bound to read 0. To measure that, use `testRPCSrv` (and it must be started from COMO_ROOT, or you get `Cannot find RPCTestUnit.so`).
 
-## 6. 常见故障 → 原因对照
+## 6. Common failures → the real cause
 
-| 症状 | 真正的原因 |
+| Symptom | The real cause |
 |---|---|
-| `Cannot find "libcore.so" component` / 线程在 `Thread::Init` SEGV | 没 `source envsetup.sh` → 没有 `LIB_PATH` |
-| `undefined symbol: zmq_getsockopt` / `<srv> did not come up` | cmake 时没 export ZMQ 开关 |
-| 手跑 ZMQ 客户端一堆 `ASSERT_EQ(NOERROR, ec)` | servicemanager/服务没起，或旧进程占端口 |
-| libcore 一批测试失败（`Cannot find "libcore.so"` 之外的） | release 树既存：疑似 ICU 数据问题，测试加载的是 `bin/target` 下的 libcore.so |
-| 某个 libcore 测试 TIMEOUT(900 s) | 负载；手跑往往 0.04 s。先确认有没有残留 servicemanager |
-| 退出期 `Context was terminated` teardown ERROR | ZMQ 退出期既存噪声 |
-| 套件报 `(0 cases)`、总用例数忽然变少 | 见下条 |
+| `Cannot find "libcore.so" component` / a thread SEGVs in `Thread::Init` | `source envsetup.sh` was not run → there is no `LIB_PATH` |
+| `undefined symbol: zmq_getsockopt` / `<srv> did not come up` | the ZMQ switch was not exported when cmake ran |
+| A hand-run ZMQ client produces a pile of `ASSERT_EQ(NOERROR, ec)` | servicemanager or the service is not up, or an old process holds the port |
+| A batch of libcore tests fail (other than `Cannot find "libcore.so"`) | pre-existing on the release tree: suspected ICU data problem. The test loads the libcore.so under `bin/target` |
+| Some libcore test TIMEOUT(900 s) | load. A hand run is often 0.04 s. First check whether a leftover servicemanager is still there |
+| Exit-time `Context was terminated` teardown ERROR | pre-existing ZMQ exit-time noise |
+| The suite reports `(0 cases)`, and the total case count suddenly drops | see the next item |
 
-### 用例总数会被 ZMQ 的 DEBUG 日志弄虚
+### The case total is falsified by ZMQ's DEBUG log
 
-ZMQ 启用的树里，运行时工作线程往 stdout 写 DEBUG 日志，会插进 gtest 的汇总行
-（`[==========] D/[S ... CzmqRecvMsg timed out`），脚本的正则匹配不到 `[  PASSED  ] N tests`。
-跨轮对比用例总数时先确认两棵树 ZMQ 配置一致；`binaries / passed / failed` 三数不受影响。
+On a tree where ZMQ is enabled, a runtime worker thread writes DEBUG logs to stdout, and they get inserted into gtest's summary line
+(`[==========] D/[S ... CzmqRecvMsg timed out`). The script's regular expression cannot match `[  PASSED  ] N tests`.
+When you compare case totals across rounds, first confirm that the two trees have the same ZMQ configuration. The three numbers `binaries / passed / failed` are unaffected.
 
-## 7. 怎么算「回归通过」
+## 7. What counts as "the regression passed"
 
-本机近期基线（aubsan 树、ZMQ 开）：**177 二进制 / 174 passed / 0 failed / 2 skipped**，
-TIMEOUT 与 libcore 偶发失败要与基线逐字对照，不要看见红就以为是自己改坏了。
-release 树另有一份既有失败清单（`known-issues.md`），也以「改前改后失败集合相同」为准。
+The recent baseline on this machine (aubsan tree, ZMQ on): **177 binaries / 174 passed / 0 failed / 2 skipped**.
+TIMEOUT and the occasional libcore failure must be compared with the baseline character by character. Do not see red and assume you broke it.
+The release tree has its own list of pre-existing failures (`known-issues.md`). The standard there is also "the set of failures is the same before and after the change".

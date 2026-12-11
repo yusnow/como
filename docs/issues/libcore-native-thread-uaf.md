@@ -1,24 +1,24 @@
-# libcore：NativeThread 悬空指针导致 heap-use-after-free
+# libcore: a dangling NativeThread pointer causes heap-use-after-free
 
-| 项 | 内容 |
+| Item | Content |
 | --- | --- |
-| 发现时间 | 2026-09-23 |
-| 严重性 | 高（生产路径不触发，长时间高并发压力下偶发，可能在 release 下表现为随机 SEGV） |
-| 报告人 | 压力测试分支（test/stress） |
-| 范围 | libcore：线程附着 / 注销 / TLS 清理路径；附带的 serviceruntime 引用计数 |
-| 状态 | **未修**，待维护者定位 |
+| Found | 2026-09-23 |
+| Severity | High (the production path does not trigger it; it happens occasionally under long high-concurrency stress, and under release it may show up as a random SEGV) |
+| Reporter | Stress-test branch (test/stress) |
+| Scope | libcore: the thread attach / unregister / TLS cleanup path; the accompanying serviceruntime reference count |
+| Status | **Not fixed**, waiting for a maintainer to locate it |
 
-## 摘要
+## Summary
 
-在 aubsan（ASan+UBSan）构建下，长时间高并发压力测试（random 驱动 + concurrency=high + RPC + 反射，多 worker）约 30 秒内抛 `heap-use-after-free`：8 个 worker 之一（T18）读到的 `NativeThread::Current()` 指针，落到一块已经被释放并被其它 RPC parcel 复用的 280 字节内存里。
+Under an aubsan (ASan+UBSan) build, a long high-concurrency stress test (random driver + concurrency=high + RPC + reflection, multiple workers) throws `heap-use-after-free` within about 30 seconds: the `NativeThread::Current()` pointer read by one of 8 workers (T18) lands in a 280-byte region that has already been freed and reused by another RPC parcel.
 
-挂的栈是 `ThreadGroup::AddUnstarted` → `NativeMonitor::Lock(self)` → `self->GetThreadId()`，即**正在调用 `Thread::Init` 的工作线程的 `NativeThread` 对象本身被释放**，但 TLS `sPthreadKeySelf` 仍指向那块地址。
+The stack at the fault is `ThreadGroup::AddUnstarted` → `NativeMonitor::Lock(self)` → `self->GetThreadId()`. That is, **the `NativeThread` object of the worker thread that is calling `Thread::Init` has itself been freed**, while the TLS `sPthreadKeySelf` still points at that address.
 
-read 端的栈与 free 端的栈来自两个不同的 OS 线程，符合「被别处释放、本线程仍使用」这一 UAF 模式。
+The read-side stack and the free-side stack come from two different OS threads, which matches the UAF pattern "freed somewhere else, still used by this thread".
 
-## 复现条件
+## Reproduction conditions
 
-构建：
+Build:
 
 ```sh
 source build/envsetup.sh
@@ -30,7 +30,7 @@ cmake -DCMAKE_TOOLCHAIN_FILE=$OUT_PATH/../build/como_linux.cmake -DCMAKE_BUILD_T
 make -j16 stressTest
 ```
 
-运行（任选一条均能撞上，**间歇性**）：
+Run (either line can hit it; **intermittent**):
 
 ```sh
 ./tools/runStressTest.sh --target aubsan --duration 1500 \
@@ -39,20 +39,20 @@ make -j16 stressTest
     --results-dir /tmp/soak -s
 ```
 
-## 复现率
+## Reproduction rate
 
-| 配置 | 时长 | 次数 | 撞 UAF |
+| Configuration | Duration | Runs | Hit UAF |
 | --- | --- | --- | --- |
-| aubsan random concurrency=4 | 1500 s | 1 | **1（≈30 s 触发）** |
+| aubsan random concurrency=4 | 1500 s | 1 | **1 (triggers at ≈30 s)** |
 | aubsan random concurrency=4 | 300 s | 2 | 0 |
 | aubsan random concurrency=1 | 300 s | 1 | 0 |
-| aubsan random concurrency=0（无并发场景） | 300 s | 1 | 0 |
-| aubsan step-walk `STRESS_STEP=21`（既有 RpcThreadChurn） | 300 s | 1 | 0 |
-| aubsan step-walk `STRESS_STEP=25`（新加的 RpcConcurrentChurn） | 180 s | 1 | 0 |
+| aubsan random concurrency=0 (no concurrent scenario) | 300 s | 1 | 0 |
+| aubsan step-walk `STRESS_STEP=21` (the existing RpcThreadChurn) | 300 s | 1 | 0 |
+| aubsan step-walk `STRESS_STEP=25` (the newly added RpcConcurrentChurn) | 180 s | 1 | 0 |
 
-即：单跑任何一个并发场景（既有的或新加的）都不可重现；只有 **random 驱动把所有场景混着跑、并发档位 = high、时长 ≥ 数分钟** 才会撞上。这与「触发频率 ≈ 概率窗口 × 时长 × 并发线程数」的 race 模式吻合。
+That is: running any one concurrent scenario alone (existing or newly added) cannot reproduce it. It is hit only when **the random driver mixes every scenario, the concurrency level is high, and the duration is at least several minutes**. This matches a race whose "trigger rate ≈ probability window × duration × concurrent thread count".
 
-## ASan 报告原文（`/tmp/soak_r3/asan.1542874`）
+## ASan report, original text (`/tmp/soak_r3/asan.1542874`)
 
 ```
 =================================================================
@@ -152,36 +152,36 @@ Thread T18 created by T0 here:
         test/stress/src/stressMain.cpp:713
 ```
 
-ASan 的 quarantine 决定了：报告「freed by」栈是 **最近一次** 落到这块地址上的释放事件，而「previously allocated」则是**最近一次分配**。结合 ASan 同一区域的多次堆栈可知：
+ASan's quarantine decides this: the "freed by" stack in the report is the **most recent** free that landed on this address, and "previously allocated" is the **most recent allocation**. Combined with several stacks ASan has for the same region:
 
-- T18 工作线程从测试开始就常驻，至今未退出；
-- 它读到的 `self` 落在 `[0x51200055d5c0, 0x51200055d6d8)`，正好 280 字节；
-- 这块地址**之前住过 T18 的 `NativeThread`**（之前已释放，原 free 栈不再展示），随后被 `CZMQChannelFactory::CreateParcel` 重新 `calloc(280)` 占用，再随 `GetRemoteService` 的 `AutoPtr<IParcel>` 出作用域而释放 — 释放栈如报告所示；
-- T18 此刻拿到的 TLS 值仍指向这块早已属于 `NativeThread` 的地址 → 读其 `mTls32.mThinLockThreadId`（offset 12）即 UAF。
+- Worker thread T18 has been resident since the test started and has not exited yet;
+- the `self` it reads falls in `[0x51200055d5c0, 0x51200055d6d8)`, exactly 280 bytes;
+- this address **used to hold T18's `NativeThread`** (already freed earlier; the original free stack is no longer shown), was then reoccupied by `calloc(280)` from `CZMQChannelFactory::CreateParcel`, and was freed again when the `AutoPtr<IParcel>` of `GetRemoteService` left scope — the free stack is as the report shows;
+- the TLS value T18 holds at this moment still points at this address, which long ago belonged to the `NativeThread` → reading its `mTls32.mThinLockThreadId` (offset 12) is the UAF.
 
-## 嫌疑点
+## Suspects
 
-唯一能「在别处把别线程的 `NativeThread` 释放掉」的链路：
+The only chain that can "free another thread's `NativeThread` from somewhere else":
 
-1. **`NativeThread` 不是被 `Unregister` 释放的** — `Unregister` 有 `CHECK(self == NativeThread::Current())` 兜底，跨线程释放会被 CHECK 拦住，但 aubsan 下没看到这条 CHECK 触发。
-2. **`RefBase`/`Object` 的引用计数错位** — 这条最值得怀疑：释放栈形如「`Release` → `operator delete`」，但它释放的是 `CZMQParcel`，路径上没有任何对 `NativeThread` 的显式 `delete`。若**同一地址之前**承载过 T18 的 `NativeThread`、该 `NativeThread` 的强引用计数被人为置 0（来自某次本应递减 `CZMQParcel` 的 `Release` 调用，却因为地址复用错位累加到 `NativeThread` 上），就能在不触发 `CHECK` 的情况下悄悄把它释放掉。这与本仓库之前修过的 `CProxy::Release` 引用计数错位是同一类问题（一个栈 `Release` 跑到另一个对象的成员上去），只是这次落在 runtime 层。
-3. **`Thread::GetCurrentThread` / `mTlsPtr.mPeer` 的 release 顺序** — `CreateCallback` 末尾走 `Unregister(self)` → `self->Destroy()` → 把 `mTlsPtr.mPeer`（即 `Thread* peer`）`Release`。若 peer 在被 `Release` 之前**已经被另一处先释放**（例如 `RunBurst` 的 `Join()` 之后 `AutoPtr = nullptr` 来得太早，或 `Join()` 路径上 `IsAlive` 的实现依赖仍存活的 peer），可能引发连锁释放。
-4. **TLS 清空晚于 `delete self`** — `NativeThreadList::Unregister` 当前的次序是 `self->Destroy(); ...; delete self; ReleaseThreadId(); pthread_setspecific(sPthreadKeySelf, nullptr);`。`delete self` 与 `pthread_setspecific(..., nullptr)` 之间存在一个非常窄的窗口（即便在同一线程内）；若因 `Locks::sThreadExitCond->Broadcast` 等步骤在同一线程里被提前调度（不应发生但理论上有风险），可让其它线程在 `pthread_setspecific` 之前读到被释放的指针。
+1. **`NativeThread` is not freed by `Unregister`** — `Unregister` has a `CHECK(self == NativeThread::Current())` backstop. A cross-thread free would be stopped by the CHECK, but under aubsan this CHECK was not seen to fire.
+2. **A reference-count misalignment of `RefBase`/`Object`** — this is the one most worth suspecting. The free stack has the shape "`Release` → `operator delete`", but what it frees is a `CZMQParcel`, and the path has no explicit `delete` of a `NativeThread`. If **the same address previously** held T18's `NativeThread`, and that `NativeThread`'s strong reference count was forced to 0 (a `Release` that should have decremented a `CZMQParcel` was, because of address-reuse misalignment, applied onto the `NativeThread`), it can be freed quietly without tripping the `CHECK`. This is the same class of problem as the `CProxy::Release` reference-count misalignment fixed earlier in this repository (one stack's `Release` runs onto a member of another object), except this time it lands in the runtime layer.
+3. **The release order of `Thread::GetCurrentThread` / `mTlsPtr.mPeer`** — the end of `CreateCallback` goes `Unregister(self)` → `self->Destroy()` → `Release` of `mTlsPtr.mPeer` (that is, `Thread* peer`). If the peer **has already been released somewhere else before this `Release`** (for example `AutoPtr = nullptr` after `Join()` in `RunBurst` comes too early, or the `IsAlive` implementation on the `Join()` path depends on a peer that is still alive), a chain of releases can follow.
+4. **TLS is cleared later than `delete self`** — the current order in `NativeThreadList::Unregister` is `self->Destroy(); ...; delete self; ReleaseThreadId(); pthread_setspecific(sPthreadKeySelf, nullptr);`. There is a very narrow window between `delete self` and `pthread_setspecific(..., nullptr)` (even on the same thread). If steps such as `Locks::sThreadExitCond->Broadcast` get scheduled early on the same thread (this should not happen, but it is a theoretical risk), another thread can read the freed pointer before `pthread_setspecific`.
 
-## 已做工作
+## Work already done
 
-- `test/stress/src/StressConcurrency.{cpp,h}` 与 `test/stress/src/StressScenarios.cpp` 中新增的 4 个并发场景均**独立可跑**（`STRESS_STEP=22|23|24|25`），未见自身引入的新错。
-- 既有 `test/stress` 的 refcount 自检在三轮压力（release 25 min、aubsan random concurrency=4 1500s、aubsan step-21 / 25 / random concurrency=1）全部 `refErr=0`、`Crashes=0`、`stateErr=0`、`Reference errors=0`。
-- 已 commit：`a5be2649` (x86_64 fix)、`e75273c9`（其它四个架构的同等修复）、`6d090458`（`CProxy` 引用计数错位修复）。
+- The 4 new concurrent scenarios in `test/stress/src/StressConcurrency.{cpp,h}` and `test/stress/src/StressScenarios.cpp` can each **run on their own** (`STRESS_STEP=22|23|24|25`), and no new fault introduced by them was seen.
+- The existing refcount self-check of `test/stress` is `refErr=0`, `Crashes=0`, `stateErr=0`, `Reference errors=0` across three stress rounds (release 25 min, aubsan random concurrency=4 for 1500s, and aubsan step-21 / 25 / random concurrency=1).
+- Already committed: `a06608d3` (x86_64 fix), `ffca76e2` (the equivalent fix on the other four architectures), `6d090458` (the `CProxy` reference-count misalignment fix).
 
-## 不在这次提交内
+## Not in this commit
 
-- **没有改 libcore 或 serviceruntime**。本报告仅给出堆栈、复现条件、嫌疑人。下一次提交应在 libcore 内部完成，再配套一个最小复现的 gtest。
-- **没把这次试验性的随机+并发测试加进 CI**。本测试路径仍是 `tools/runStressTest.sh`，与 `./tools/runAllTests.sh` 的功能回归脚本分离。
+- **libcore and serviceruntime were not changed**. This report only gives the stack, the reproduction conditions, and the suspects. The next commit should be completed inside libcore, together with a minimal-reproduction gtest.
+- **This experimental random-plus-concurrency test was not added to CI**. This test path is still `tools/runStressTest.sh`, separate from the functional-regression script `./tools/runAllTests.sh`.
 
-## 建议复现路径
+## Suggested reproduction path
 
-最短路 5–10 分钟就能撞上 1 次：
+The shortest path hits it 1 time within 5–10 minutes:
 
 ```sh
 for seed in 777001 777002 777003; do
@@ -192,4 +192,4 @@ for seed in 777001 777002 777003; do
 done
 ```
 
-如需精确把堆栈钉在「哪一帧的 `Release` 把 T18 的 `NativeThread` 误删」，可在 `libcore/src/como/core/NativeThread.cpp` 的 `~NativeThread` 与 `como/runtime/util/comoref.cpp:1288` 的 `RefBase::operator delete` 上各加一个 `LOG_FATAL_IF(addr_in_set(addr))` 的断言，让下一次 UAF 时直接打出「这块地址上一次被谁持有」。
+To pin the stack exactly on "which frame's `Release` wrongly deletes T18's `NativeThread`", add one `LOG_FATAL_IF(addr_in_set(addr))` assertion each on `~NativeThread` in `libcore/src/como/core/NativeThread.cpp` and on `RefBase::operator delete` at `como/runtime/util/comoref.cpp:1288`, so the next UAF prints directly "who last held this address".

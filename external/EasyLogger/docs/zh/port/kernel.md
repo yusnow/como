@@ -1,64 +1,64 @@
-# EasyLogger 核心功能移植说明
+# EasyLogger Core Feature Porting Guide
 
 ---
 
-## 1、下载源码
+## 1. Download the Source
 
-[点击此链接](https://github.com/armink/EasyLogger/archive/master.zip)即可直接下载位于Github上的源码。软件版本号位于 `\easylogger\inc\elog.h` 的 `ELOG_SW_VERSION` 宏定义。当然你也可以选择使用Git工具直接克隆到本地。
+[This link](https://github.com/armink/EasyLogger/archive/master.zip) downloads the source on GitHub directly. The software version is the `ELOG_SW_VERSION` macro in `\easylogger\inc\elog.h`. Git can also be used to clone the repository locally.
 
-> 建议：点击项目主页 https://github.com/armink/EasyLogger 右上角 **Watch & Star**，这样项目有更新时，会及时以邮件形式通知你。
+> Suggestion: click **Watch & Star** at the top right of the project page https://github.com/armink/EasyLogger. When the project is updated, a notification is sent by email.
 
-如果Github下载太慢，也可以点击项目位于的国内仓库下载的链接([OSChina](https://git.oschina.net/Armink/EasyLogger/repository/archive?ref=master)|[Coding](https://coding.net/u/armink/p/EasyLogger/git/archive/master))。
+If the GitHub download is too slow, use the download links of the project's repositories in China ([OSChina](https://git.oschina.net/Armink/EasyLogger/repository/archive?ref=master)|[Coding](https://coding.net/u/armink/p/EasyLogger/git/archive/master)).
 
-## 2、导入项目
+## 2. Import into the Project
 
-在导入到项目前，先打开[`\demo\`](https://github.com/armink/EasyLogger/tree/master/demo)文件夹，检查下有没有与项目平台一致的Demo。如果有则先直接跳过2、3、4章节，按照第5章的要求设置参数，并运行、验证Demo。验证通过再按照下面的导入项目要求，将Demo中的移植文件直接导入到项目中即可。
+Before importing, open the [`\demo\`](https://github.com/armink/EasyLogger/tree/master/demo) folder and check whether a demo matches the project platform. If one does, skip chapters 2, 3, and 4. Set the parameters as required in chapter 5, then run and verify the demo. After verification passes, import the porting files from the demo into the project as described below.
 
-- 1、先解压下载好的源码包，文件的目录结构大致如下：
+- 1. Unpack the downloaded source package. The directory layout is roughly as follows:
 
-|源文件                                 |描述   |
+|Source file                            |Description   |
 |:------------------------------        |:----- |
-|\easylogger\src\elog.c                 |核心功能源码|
-|\easylogger\src\elog_async.c           |核心功能异步输出模式源码|
-|\easylogger\src\elog_buf.c             |核心功能缓冲输出模式源码|
-|\easylogger\src\elog_utils.c           |EasyLogger常用小工具|
-|\easylogger\port\elog_port.c           |不同平台下的EasyLogger移植接口|
-|\easylogger\plugins\                   |插件源码目录|
-|\docs\zh\                              |所有中文文档目录|
-|\demo\non_os\stm32f10x\                |stm32f10x裸机的 demo|
-|\demo\os\linux\                        |linux平台 demo|
-|\demo\os\windows\                      |windows平台 demo|
-|\demo\os\rt-thread\stm32f10x\          |stm32f10x基于[RT-Thread](http://www.rt-thread.org/)的demo（包含Flash插件demo）|
+|\easylogger\src\elog.c                 |Core feature source|
+|\easylogger\src\elog_async.c           |Core feature asynchronous output mode source|
+|\easylogger\src\elog_buf.c             |Core feature buffered output mode source|
+|\easylogger\src\elog_utils.c           |EasyLogger utility helpers|
+|\easylogger\port\elog_port.c           |EasyLogger porting interface for different platforms|
+|\easylogger\plugins\                   |Plugin source directory|
+|\docs\zh\                              |Directory of all Chinese documents|
+|\demo\non_os\stm32f10x\                |Bare-metal demo for stm32f10x|
+|\demo\os\linux\                        |Linux platform demo|
+|\demo\os\windows\                      |Windows platform demo|
+|\demo\os\rt-thread\stm32f10x\          |stm32f10x demo based on [RT-Thread](http://www.rt-thread.org/) (includes the Flash plugin demo)|
 
 
-- 2、将`\easylogger\`（里面包含`inc`、`src`及`port`的那个）文件夹拷贝到项目中；
-- 3、添加`\easylogger\src\elog.c`、`\easylogger\src\elog_utils.c`及`\easylogger\port\elog_port.c`这些文件到项目的编译路径中（elog_async.c 及 elog_buf.c 视情况选择性添加）；
-- 4、添加`\easylogger\inc\`文件夹到编译的头文件目录列表中；
+- 2. Copy the `\easylogger\` folder (the one that contains `inc`, `src`, and `port`) into the project;
+- 3. Add `\easylogger\src\elog.c`, `\easylogger\src\elog_utils.c`, and `\easylogger\port\elog_port.c` to the project's compile sources (add elog_async.c and elog_buf.c only if needed);
+- 4. Add the `\easylogger\inc\` folder to the compiler include-directory list;
 
-## 3、移植接口
+## 3. Porting Interfaces
 
-### 3.1 移植初始化
+### 3.1 Port Initialization
 
-EasyLogger移植初始化。初始化EasyLogger移植所需的资源等等。
+EasyLogger port initialization. Initialize the resources required by the EasyLogger port.
 
 ```C
 ElogErrCode elog_port_init(void)
 ```
 
-### 3.2 日志输出接口
+### 3.2 Log Output Interface
 
-日志最终输出的末端接口。可以在里面增加输出到终端、输出到文件、输出到Flash等方法。
+The final interface where logs are output. Output to a terminal, a file, Flash, and similar destinations can be added here.
 
 ```C
 void elog_port_output(const char *log, size_t size)
 ```
 
-|参数                                    |描述|
+|Parameter                               |Description|
 |:-----                                  |:----|
-|log                                     |日志内容|
-|size                                    |日志大小|
+|log                                     |Log content|
+|size                                    |Log size|
 
-例子：
+Example:
 ```c
 void elog_port_output(const char *log, size_t size) {
     /* output to terminal */
@@ -68,65 +68,65 @@ void elog_port_output(const char *log, size_t size) {
 }
 ```
 
-### 3.3 对日志输出加锁
+### 3.3 Lock Log Output
 
-对日志输出方法进行加锁，保证日志在并发输出时的正确性。有操作系统时可以使用获取信号量来加锁，裸机时可以通过关闭全局中断来加锁。
+Lock the log output method so concurrent output stays correct. On an operating system, take a semaphore to lock. On bare metal, disable global interrupts to lock.
 
 ```C
 void elog_port_output_lock(void)
 ```
 
-### 3.4 对日志输出解锁
+### 3.4 Unlock Log Output
 
-与日志输出加锁功能对应。
+Pairs with the log output lock.
 
 ```C
 void elog_port_output_unlock(void)
 ```
 
-### 3.5 获取当前时间
+### 3.5 Get the Current Time
 
-返回当前时间，将会显示在日志中。
+Returns the current time, which is shown in the log.
 
 ```C
 const char *elog_port_get_time(void)
 ```
 
-### 3.6 获取进程信息
+### 3.6 Get Process Information
 
-返回进程信息，将会显示在日志中。（没有则可以返回 `""` ）
+Returns process information, which is shown in the log. (If there is none, return `""`.)
 
 ```C
 const char *elog_port_get_p_info(void)
 ```
 
-### 3.7 获取线程信息
+### 3.7 Get Thread Information
 
-返回线程信息，将会显示在日志中。（没有则可以返回 `""`）
+Returns thread information, which is shown in the log. (If there is none, return `""`.)
 
 ```C
 const char *elog_port_get_t_info(void)
 ```
 
-## 4、设置参数
+## 4. Set Parameters
 
-配置时需要修改项目中的`elog_cfg.h`文件，开启、关闭、修改对应的宏即可。
+When configuring, edit `elog_cfg.h` in the project and enable, disable, or modify the corresponding macros.
 
-### 4.1 输出开关
+### 4.1 Output Switch
 
-开启后，日志才会被输出。如果关闭，所有日志输出代码都将会被替换为空。
+After it is enabled, logs are output. If it is disabled, all log output code is replaced with empty code.
 
-- 操作方法：开启、关闭`ELOG_OUTPUT_ENABLE`宏即可
+- How to set it: enable or disable the `ELOG_OUTPUT_ENABLE` macro
 
-### 4.2 输出级别
+### 4.2 Output Level
 
-此方法为静态设置输出级别。设置后，比当前输出级别低的日志输出代码将会被替换为空。
+This is the static output level. After it is set, log output code below the current output level is replaced with empty code.
 
-输出控制级别： `ELOG_OUTPUT_ENABLE（总开关） > ELOG_OUTPUT_LVL（静态） > elog_set_filter（动态）`
+Output control order: `ELOG_OUTPUT_ENABLE (master switch) > ELOG_OUTPUT_LVL (static) > elog_set_filter (dynamic)`
 
-- 操作方法：修改`ELOG_OUTPUT_LVL`宏对应值即可
+- How to set it: change the value of the `ELOG_OUTPUT_LVL` macro
 
-可选的设置级别如下：
+The available levels are:
 ```
 /* output log's level */
 #define ELOG_LVL_ASSERT                      0
@@ -136,113 +136,113 @@ const char *elog_port_get_t_info(void)
 #define ELOG_LVL_DEBUG                       4
 #define ELOG_LVL_VERBOSE                     5
 ```
-### 4.3 断言开关
+### 4.3 Assert Switch
 
-开启后，将会启动断言检查功能。如果关闭，所有断言检查代码都将会被替换为空。
+After it is enabled, assert checking is turned on. If it is disabled, all assert-check code is replaced with empty code.
 
-- 操作方法：开启、关闭`ELOG_ASSERT_ENABLE`宏即可
+- How to set it: enable or disable the `ELOG_ASSERT_ENABLE` macro
 
-### 4.4 每行日志的缓冲区大小
+### 4.4 Buffer Size per Log Line
 
-该配置决定了日志一行最多输出多少字符，单位：byte。
+This setting decides the maximum number of characters in one log line. Unit: byte.
 
-- 操作方法：修改`ELOG_LINE_BUF_SIZE`宏对应值即可
+- How to set it: change the value of the `ELOG_LINE_BUF_SIZE` macro
 
-### 4.5 行号最大长度
+### 4.5 Maximum Line-Number Length
 
-建议设置`5`较为合适，用户可以根据自己的文件行号最大值进行设置，例如最大行号为：`9999`，则可以设置行号最大长度为`4`
+Setting `5` is a reasonable choice. Set it from the maximum line number in your files. For example, if the maximum line number is `9999`, the maximum line-number length can be set to `4`.
 
-- 操作方法：修改`ELOG_LINE_NUM_MAX_LEN`宏对应值即可
+- How to set it: change the value of the `ELOG_LINE_NUM_MAX_LEN` macro
 
-### 4.6 过滤标签最大长度
+### 4.6 Maximum Filter-Tag Length
 
-日志中标签内容及用户设置过滤标签的最大长度，单位：byte。
+The maximum length of the tag in a log and of the filter tag set by the user. Unit: byte.
 
-- 操作方法：修改`ELOG_FILTER_TAG_MAX_LEN`宏对应值即可
+- How to set it: change the value of the `ELOG_FILTER_TAG_MAX_LEN` macro
 
-### 4.7 过滤关键词最大长度
+### 4.7 Maximum Filter-Keyword Length
 
-用户可设置过滤关键字的最大长度，单位：byte。
+The maximum length of the filter keyword the user can set. Unit: byte.
 
-- 操作方法：修改`ELOG_FILTER_KW_MAX_LEN`宏对应值即可
+- How to set it: change the value of the `ELOG_FILTER_KW_MAX_LEN` macro
 
-### 4.8  标签 + 级别过滤器的最大数目
+### 4.8  Maximum Number of Tag + Level Filters
 
-最大支持的动态日志级别过滤的模块（标签）数量，详见 ：`elog_set_filter_tag_lvl`
+The maximum number of modules (tags) that support dynamic log-level filtering. See `elog_set_filter_tag_lvl`.
 
-- 操作方法：修改`ELOG_FILTER_TAG_LVL_MAX_NUM`宏对应值即可
+- How to set it: change the value of the `ELOG_FILTER_TAG_LVL_MAX_NUM` macro
 
-### 4.9 换行符
+### 4.9 Newline
 
-用户可以根据自己的使用场景自定义换行符，例如：`"\r\n"`，`"\n"`
+The newline can be customized for the usage scenario, for example `"\r\n"` or `"\n"`.
 
-- 操作方法：修改`ELOG_NEWLINE_SIGN`宏对应值即可
+- How to set it: change the value of the `ELOG_NEWLINE_SIGN` macro
 
-### 4.10 颜色
+### 4.10 Color
 
-> **注意** ：启用颜色功能需先定义 `ELOG_COLOR_ENABLE`
+> **Note**: define `ELOG_COLOR_ENABLE` before enabling the color feature.
 
-每个级别的日志均有默认颜色。如果想修改，请先查看在 `elog.c` 的头部定义的各种颜色及字体风格，这里以修改 `VERBOSE` 级别日志来举例：
+Each log level has a default color. To change it, first look at the colors and font styles defined at the top of `elog.c`. The example below changes the `VERBOSE` level:
 
-首先选择前景色为白色，再选择背景色为黑色，最后字体风格为粗体
+First select white as the foreground color, then black as the background color, and finally bold as the font style.
 
-那么最终的配置如下：
+The resulting configuration is:
 
 ```
 #define ELOG_COLOR_VERBOSE         (F_WHITE B_BLACK S_BOLD)
 ```
 
-- 操作方法：增加并修改`ELOG_COLOR_VERBOSE`宏对应值即可，其他级别日志颜色的修改以此类推
+- How to set it: add and modify the value of the `ELOG_COLOR_VERBOSE` macro. Change the colors of the other levels in the same way.
 
-### 4.11 异步输出模式
+### 4.11 Asynchronous Output Mode
 
-开启异步输出模式后，将会提升用户应用程序的执行效率。应用程序在进行日志输出时，无需等待日志彻底输出完成，即可直接返回。
+After asynchronous output mode is enabled, the user application runs more efficiently. When the application outputs a log, it can return without waiting for the log to finish outputting.
 
-- 操作方法：开启、关闭`ELOG_ASYNC_OUTPUT_ENABLE`宏即可
+- How to set it: enable or disable the `ELOG_ASYNC_OUTPUT_ENABLE` macro
 
-#### 4.11.1 异步输出日志的最高级别
+#### 4.11.1 Highest Level for Asynchronous Log Output
 
-日志低于或等于该级别时，才会通过异步输出。高于该级别的日志都将按照默认的同步方式输出。这样的好处是，提升了较高级别的日志输出的实时性。
+A log is output asynchronously only when its level is lower than or equal to this level. Logs above this level are output synchronously, which is the default. This improves the real-time behavior of higher-level log output.
 
-- 默认级别：`ELOG_LVL_ASSERT` ，不定义此宏，将会自动按照默认值设置
-- 操作方法：修改`ELOG_ASYNC_OUTPUT_LVL`宏对应值即可
+- Default level: `ELOG_LVL_ASSERT`. If this macro is not defined, the default value is used automatically.
+- How to set it: change the value of the `ELOG_ASYNC_OUTPUT_LVL` macro
 
-#### 4.11.2 异步输出模式缓冲区大小
+#### 4.11.2 Asynchronous Output Buffer Size
 
-- 默认大小：`(ELOG_LINE_BUF_SIZE * 10)` ，不定义此宏，将会自动按照默认值设置
-- 操作方法：修改`ELOG_ASYNC_OUTPUT_BUF_SIZE`宏对应值即可
+- Default size: `(ELOG_LINE_BUF_SIZE * 10)`. If this macro is not defined, the default value is used automatically.
+- How to set it: change the value of the `ELOG_ASYNC_OUTPUT_BUF_SIZE` macro
 
-#### 4.11.3 异步按行输出日志
+#### 4.11.3 Asynchronous Line-by-Line Log Output
 
-由于异步输出方式内部拥有缓冲区，所以直接输出缓冲区中积累的日志时，日志移植输出方法 (`elog_port_output`) 输出的日志将不会按照 **行日志** （以换行符结尾）的格式进行输出。这使得无法在移植输出方法中完成日志的分析处理。开启此功能后，将会最大限度保证移植输出方法每次输出的日志格式都为行日志。
+Asynchronous output keeps an internal buffer. If the logs accumulated in that buffer are output directly, the logs passed to the port output method (`elog_port_output`) are not in **line log** form (ending with a newline). Log analysis then cannot be done inside the port output method. After this feature is enabled, each call to the port output method is, as far as possible, given a line log.
 
-- 操作方法：开启、关闭`ELOG_ASYNC_LINE_OUTPUT`宏即可
+- How to set it: enable or disable the `ELOG_ASYNC_LINE_OUTPUT` macro
 
-#### 4.11.4 启用 pthread 库
+#### 4.11.4 Enable the pthread Library
 
-异步输出模式默认是使用 POSIX 的 pthread 库来实现，用户的平台如果支持 pthread ，则可以开启此宏。对于一些缺少 pthread 的支持平台，可以关闭此宏，参考 `elog_async.c` 中关于日志异步输出线程的实现方式，自己动手实现此功能。
+Asynchronous output mode uses the POSIX pthread library by default. If the platform supports pthread, this macro can be enabled. On platforms without pthread, disable this macro and implement the feature by following the asynchronous log output thread in `elog_async.c`.
 
-- 操作方法：开启、关闭`ELOG_ASYNC_OUTPUT_USING_PTHREAD`宏即可
+- How to set it: enable or disable the `ELOG_ASYNC_OUTPUT_USING_PTHREAD` macro
 
-### 4.12 缓冲输出模式
+### 4.12 Buffered Output Mode
 
-开启缓冲输出模式后，如果缓冲区不满，用户线程在进行日志输出时，无需等待日志彻底输出完成，即可直接返回。但当日志缓冲区满以后，将会占用用户线程，自动将缓冲区中的日志全部输出干净。同时用户也可以在非日志输出线程，通过定时等机制使用 `void elog_flush(void)` 将缓冲区中的日志输出干净。
+After buffered output mode is enabled, if the buffer is not full, the user thread can return from log output without waiting for the log to finish outputting. When the log buffer becomes full, the user thread is occupied and every log in the buffer is output until the buffer is empty. A thread that is not outputting logs can also call `void elog_flush(void)`, for example from a timer, to output every log in the buffer until the buffer is empty.
 
-- 操作方法：开启、关闭`ELOG_BUFF_OUTPUT_ENABLE`宏即可
+- How to set it: enable or disable the `ELOG_BUFF_OUTPUT_ENABLE` macro
 
-#### 4.12.1 缓冲输出模式缓冲区大小
+#### 4.12.1 Buffered Output Buffer Size
 
-- 默认大小：`(ELOG_LINE_BUF_SIZE * 10)` ，不定义此宏，将会自动按照默认值设置
-- 操作方法：修改`ELOG_BUF_OUTPUT_BUF_SIZE`宏对应值即可
+- Default size: `(ELOG_LINE_BUF_SIZE * 10)`. If this macro is not defined, the default value is used automatically.
+- How to set it: change the value of the `ELOG_BUF_OUTPUT_BUF_SIZE` macro
 
 
-## 5、测试验证
+## 5. Test and Verify
 
-如果`\demo\`文件夹下有与项目平台一致的Demo，则直接编译运行，观察测试结果即可。无需关注下面的步骤。
+If `\demo\` contains a demo for the same platform as the project, build and run it and observe the result. The steps below are not needed.
 
-每次使用前，务必先执行`elog_init()`方法对EasyLogger库进行初始化，保证初始化没问题后，再设置输出格式、过滤级别、断言钩子等，最后记得调用`elog_start()`方法启动EasyLogger，否则EasyLogger将不会开始工作。启动后接上终端就即可日志的输出信息，可以参考并运行这里的[日志测试函数](https://github.com/armink/EasyLogger/blob/master/demo/os/windows/main.c#L76-L88)。如果出现错误或断言，需根据提示信息检查移植配置及接口。
+Before each use, call `elog_init()` to initialize the EasyLogger library. After initialization succeeds, set the output format, filter level, assert hook, and similar options. Finally, call `elog_start()` to start EasyLogger. Otherwise EasyLogger does not start working. After it starts, connect a terminal to see the log output. The [log test function](https://github.com/armink/EasyLogger/blob/master/demo/os/windows/main.c#L76-L88) can be used as a reference and run as a check. If an error or assert occurs, check the port configuration and interfaces against the message.
 
-下面为常见初始化方式（[点击查看源码](https://github.com/armink/EasyLogger/blob/master/demo/os/windows/main.c)）
+A common initialization sequence is below ([view the source](https://github.com/armink/EasyLogger/blob/master/demo/os/windows/main.c)).
 ```c
 /* close printf buffer */
 setbuf(stdout, NULL);

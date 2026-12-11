@@ -1,101 +1,101 @@
-# COMO Libcore 质量改进计划（第二阶段收尾 → 第三、四阶段）
+# COMO Libcore Quality Improvement Plan (end of phase 2 → phases 3 and 4)
 
-State: **Draft**（第二阶段十项专项各做了一批之后的第一版；随第三阶段结果更新）
+State: **Draft** (first version after one batch of each of the ten phase-2 work items; updated as phase-3 results come in)
 
-- 依据：`docs/Libcore_Deep_Quality_Assessment.md`（现状与缺口）、六份专项报告
-- 原则：只做「用现有手段能验证」的事；每条都写清判据与代价
+- Basis: `docs/Libcore_Deep_Quality_Assessment.md` (current state and gaps), and the six special reports
+- Principle: do only what "can be verified with the means we already have"; every item states its criterion and its cost
 
 ---
 
-## 1. 已经稳住的（不需要再投入）
+## 1. Already stable (no further investment needed)
 
-| 项 | 证据 |
+| Item | Evidence |
 |---|---|
-| 全套回归 | release 264 二进制 / 262 passed / 0 failed / 2 skipped / 4165 例；aubsan 261 / 259 / 0，报告 0 条 |
-| 优化级与编译器 | gcc -O2 / gcc -O3 / clang -O3 三套逐项相同（4157 例）；`-Os` 那句死话已修（B319） |
-| 对象面一致性 | 208 coclass × 292 接口全过（反射驱动原型） |
-| 契约的机械面 | 可选出参被无条件写入 0 处、成功路径不写出参 0 处、85 处空函数体全良性 |
-| io 的拒绝路径 | 写失败 / 打开失败 / fd 耗尽五条判据全过 |
-| 并发的语义面 | aubsan 6 种子 × 120 s + 8 种子 × 150 s，`lost from maps` 0、报告 0 |
+| Full-suite regression | release 264 binaries / 262 passed / 0 failed / 2 skipped / 4165 cases; aubsan 261 / 259 / 0, 0 reports |
+| Optimization level and compiler | gcc -O2 / gcc -O3 / clang -O3 are identical item by item (4157 cases); the dead `-Os` flag is fixed (B319) |
+| Object-face consistency | 208 coclasses × 292 interfaces all passed (reflection-driven prototype) |
+| Mechanical side of the contract | 0 optional out-parameters written unconditionally, 0 success paths that do not write the out-parameter, all 85 empty function bodies benign |
+| io refusal paths | all five criteria for write failure / open failure / fd exhaustion passed |
+| Semantic side of concurrency | aubsan 6 seeds × 120 s + 8 seeds × 150 s, `lost from maps` 0, reports 0 |
 
-## 2. 下一步做什么（按「能发现真缺陷」的概率排序）
+## 2. What to do next (ordered by the probability of finding a real defect)
 
-### P0：把「按元数据随机调用」这一路做成常规武器
+### P0: Make "random calls from the metadata" a regular weapon
 
-**为什么**：本轮两条真缺陷（B315 直连缓冲、B316 `replace(null)`）都是
-`test/bug_hunting/libcoreargs` 这条随机调用路径交出来的，而六份专项报告里它最不起眼。
-它已经能「按元数据造参数并调用」，缺的是三件事：
+**Why**: both real defects this round (B315 direct buffer, B316 `replace(null)`) were
+handed over by the random-call path `test/bug_hunting/libcoreargs`, and among the six special reports it is the least conspicuous.
+It can already "build arguments from the metadata and call". Three things are missing:
 
-1. **调用前后各问一次对象面五问**（现在只在造对象之后问一次）——
-   能抓「调用把对象弄坏了」；
-2. **引用计数平衡**：用 `IObject::SetObjectObserver` 判「Release 之后对象真的死了」，
-   把漏放变成可观察的；
-3. **更大声的种子**：现在固定种子跑一遍，失败只打印；应当把失败的三元组
-   （coclass + 方法 + 参数）落盘，并支持「只跑这一条」。
+1. **Ask the five object-face questions once before the call and once after** (today they are asked only once, after the object is constructed) —
+   this catches "the call broke the object";
+2. **Reference-count balance**: use `IObject::SetObjectObserver` to judge "the object really died after Release",
+   and make a missed Release observable;
+3. **A louder seed**: today a fixed seed runs once and a failure only prints. The failing triple
+   (coclass + method + arguments) should be written to disk, with support for "run only this one".
 
-**代价**：一到两天；**判据**：同一份代码在改动前后必须能跑出同一个结论。
+**Cost**: one to two days. **Criterion**: the same code must produce the same conclusion before and after the change.
 
-### P1：差分补齐剩下的 50 个目录
+### P1: Fill in differential coverage for the remaining 50 directories
 
-**为什么**：`io` 与 `util` 的历史缺陷都是「一处修完、同族漏掉」，只有真值表能整族钉住。
-**先做哪几个**（按风险）：
+**Why**: the historical defects in `io` and `util` are all "one site fixed, the rest of the family missed". Only a ground-truth table can pin a whole family.
+**Which ones first** (by risk):
 
-1. `io/socketchannel` + `io/channels`（47 例，无对照；窗口/边界高发区）；
-2. `libcore/io`（61 例，`Memory`/`Os`/`IoBridge`，可对 `/proc` 与 errno）；
-3. `util/dataview`（49 例，ECMAScript 语义，对 java 的 `ByteBuffer` 只比数值转换）。
+1. `io/socketchannel` + `io/channels` (47 cases, no control; a high-incidence area for windows and bounds);
+2. `libcore/io` (61 cases, `Memory`/`Os`/`IoBridge`, comparable against `/proc` and errno);
+3. `util/dataview` (49 cases, ECMAScript semantics; against Java's `ByteBuffer`, compare only numeric conversion).
 
-**纪律**（本轮的教训）：Android 换过实现的类（`java.nio.charset`、`DecimalFormat` 的
-ICU 后端）**必须取 Android 源码当真值**，不能取桌面 JDK。
+**Discipline** (this round's lesson): for a class whose implementation Android replaced (`java.nio.charset`, the
+ICU backend of `DecimalFormat`), **the Android source must be the ground truth**. Do not take the desktop JDK.
 
-### P2：变异测试铺到三个高风险模块
+### P2: Spread mutation testing to three high-risk modules
 
-现在只有 `Collections.cpp` 的 12 组（驱动已入库）。下一批：
+Today there are only the 12 groups of `Collections.cpp` (the driver is in the repository). Next batch:
 
-- `util/concurrent/ConcurrentHashMap.cpp` 20 组（判据 `testConcurrentHashMap` + soak）；
-- `io/BlockingQueue.cpp` 20 组（判据 `testArrayBlockingQueue` + `testLinkedBlockingQueue`）；
-- `io/charset/CharsetDecoderICU.cpp` 20 组（判据 `testCharsetCoder` 的 196 行真值）。
+- `util/concurrent/ConcurrentHashMap.cpp`, 20 groups (criteria: `testConcurrentHashMap` + soak);
+- `io/BlockingQueue.cpp`, 20 groups (criteria: `testArrayBlockingQueue` + `testLinkedBlockingQueue`);
+- `io/charset/CharsetDecoderICU.cpp`, 20 groups (criterion: the 196 lines of ground truth in `testCharsetCoder`).
 
-**判据**：每组结果落在「转红 / 段错误 / 超时 / 等价」四类之一，等价要写清为什么。
-**代价**：每组约 20 秒，60 组约 25 分钟（含重编）。
+**Criterion**: each group's result falls into one of "turned red / segmentation fault / timeout / equivalent", and an equivalent mutant must say why.
+**Cost**: about 20 seconds per group, about 25 minutes for 60 groups (including rebuilds).
 
-### P3：故障注入的两条硬路径
+### P3: Two hard paths of fault injection
 
-1. **分配失败**：一个 `LD_PRELOAD` 的失败器 + 子进程装置，对十个「会分配」的公开入口
-   验「返回 OOM、对象状态不变、不泄漏」；
-2. **RPC 对端中途死亡**：调用进行中 kill 服务，判「错误码 + 对象可回收 + 不崩」。
+1. **Allocation failure**: an `LD_PRELOAD` failer plus a subprocess harness, checking ten public entries that "do allocate"
+   for "returns OOM, object state unchanged, no leak";
+2. **RPC peer dies mid-call**: kill the service while a call is in progress, and judge "error code + object reclaimable + no crash".
 
-这两条都需要「拉起子进程」的装置，不适合塞进现有 gtest 二进制。
+Both need a "launch a subprocess" harness. They do not fit inside the existing gtest binaries.
 
-### P4：并发专项的深水区
+### P4: The deep end of the concurrency work
 
-- **TSan 门禁**：`util/concurrent` + `rpc` 约 30 个二进制补编，先把既存竞争做成抑制表，
-  再要求「新增竞争为 0」；
-- **调度扰动**：给 `SynchronousQueue`/`LinkedTransferQueue`/`Exchanger` 补「错峰到达」
-  用例（这三个类的语义就是「谁来接」，同时到达测不出来）；
-- **B59**：按 20 种子 × 120 s 的统计窗口给结论；仍为零报告就写成「该窗口内不可复现」，
-  不写成「已修」。
+- **TSan gate**: rebuild about 30 binaries under `util/concurrent` + `rpc`, first turn the existing races into a suppression list,
+  then require "0 new races";
+- **Scheduling perturbation**: add "staggered arrival" cases for `SynchronousQueue`/`LinkedTransferQueue`/`Exchanger`
+  (the semantics of these three classes are "who comes to meet"; simultaneous arrival cannot measure it);
+- **B59**: draw a conclusion from a statistical window of 20 seeds × 120 s. If it is still zero reports, write "not reproducible inside that window",
+  not "fixed".
 
-### P5：模型层的四个契约缺口（要连设计一起改，不排在本阶段）
+### P5: Four contract gaps at the model layer (they have to change together with the design; not scheduled for this phase)
 
-| 编号 | 缺口 | 要动什么 |
+| ID | Gap | What has to move |
 |---|---|---|
-| B13 | CDL 里 `[out] T*` 被记成 OUT，4 个 `Format` 方法反射够不着 | 元数据的 OUT 语义或那 4 个签名 |
-| B288 | `Array<T>` 的句柄是两条腿，不能跨线程读写 | 句柄的表示 |
-| — | `HasNext()` 之类答 Boolean，没有 ECode 通道 | 接口面 |
-| — | `Object::ToString(IInterface*)` 这类静态 helper 不带 ECode | 全树调用点 |
+| B13 | `[out] T*` in CDL is recorded as OUT, and 4 `Format` methods are unreachable by reflection | the OUT semantics of the metadata, or those 4 signatures |
+| B288 | The `Array<T>` handle is two legs and cannot be read and written across threads | the representation of the handle |
+| — | `HasNext()` and the like answer Boolean and have no ECode channel | the interface surface |
+| — | Static helpers such as `Object::ToString(IInterface*)` carry no ECode | call sites across the tree |
 
-## 3. 什么时候算「质量够」
+## 3. When quality is "enough"
 
-不是「测试全绿」，而是这四条同时成立：
+Not "the tests are all green", but these four holding at the same time:
 
-1. 每一批改动都能回答「改前会不会红」（本轮 6 条缺陷全部有改前对照）；
-2. 随机入口（`libcoreargs`、fuzz 种子、soak）在长窗口里一条不报；
-3. 三个高风险模块的变异分数 ≥ 90%，且未检出项都能解释成等价；
-4. 任何一次「修复」都能指出**同一个族里还有哪些地方**没改。
+1. Every batch of changes can answer "would it have been red before the change" (all 6 defects this round have a before-fix control);
+2. The random entries (`libcoreargs`, fuzz seeds, soak) report nothing across a long window;
+3. Mutation score of the three high-risk modules is ≥ 90%, and every undetected item can be explained as equivalent;
+4. Any one "fix" can point at **which other places in the same family** were not changed.
 
-## 4. 本计划不做的事
+## 4. What this plan does not do
 
-- 不为了覆盖率数字去补「只跑不断言」的用例；
-- 不把等价变异当成「用例没写够」；
-- 不在没有改前对照的情况下宣称某个缺陷已修；
-- 不改 Runtime 的架构（反射驱动原型只读元数据）。
+- Do not add cases that "only run and do not assert" in order to raise a coverage number;
+- Do not treat an equivalent mutant as "not enough cases were written";
+- Do not claim a defect is fixed without a before-fix control;
+- Do not change the Runtime architecture (the reflection-driven prototype only reads metadata).

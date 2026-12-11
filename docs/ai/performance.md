@@ -1,96 +1,96 @@
-# performance.md —— 性能：基线、工具、规则
+# performance.md — performance: baselines, tools, rules
 
-State: **Current**（数字是本机 x86_64 Ubuntu、release 树、日志关时的实测；换机器请以「同支 bench 的改前 vs 改后」为准，不要跨机器比绝对值）
+State: **Current** (the numbers were measured on this machine, x86_64 Ubuntu, the release tree, with logging off. On another machine, use "the same bench, before the change vs after the change". Do not compare absolute values across machines)
 
 ---
 
-## 1. 工具
+## 1. Tools
 
 ```text
-test/bench           仓库内的分层测量工具（registry 在 test/CMakeLists.txt；
-                     它不会被 runAllTests.sh 跑到，因为名字不以 test 开头）
-                     分层：direct / reflection（每次新清单 / 复用清单）/ local RPC（新 parcel / 复用 parcel）
-                     以及 parcel 对 Integer / String / Array<Byte>(0/16/1K/64K/1M) 的写+读
-                     用 RTLD_NEXT 的 malloc/calloc/realloc/free 盖住本进程的分配器 → 每调用的分配次数也能量出来
-                     开关：BENCH_ITERATIONS / BENCH_THREADS / BENCH_RPC / BENCH_LOG=1
-                     报告走 stderr（stdout 被 freopen 到 /dev/null，因为运行时的日志走 stdout）
+test/bench           the layered measurement tool inside the repository (the registry is in test/CMakeLists.txt;
+                     runAllTests.sh does not run it, because the name does not start with test)
+                     layers: direct / reflection (a new list every time / reuse the list) / local RPC (a new parcel / reuse the parcel)
+                     and a write+read of a parcel for Integer / String / Array<Byte>(0/16/1K/64K/1M)
+                     malloc/calloc/realloc/free via RTLD_NEXT cover this process's allocator → the allocation count per call can be measured too
+                     switches: BENCH_ITERATIONS / BENCH_THREADS / BENCH_RPC / BENCH_LOG=1
+                     the report goes to stderr (stdout is freopen'd to /dev/null, because the runtime's logs go to stdout)
 
-tools/runStressTest.sh + test/stress   压力（用法见 docs/StressTest.md）
+tools/runStressTest.sh + test/stress   stress (usage is in docs/StressTest.md)
 ```
 
-> perf 在这台机器上不可用（`perf_event_paranoid`），热点只能靠「把构件拆出来单独计时」。
-> 曾经放在 `/tmp/ubx/rpcbench.cpp` 的那支跨进程 bench 是临时脚本，**不一定还在**（如需请照 `test/bench` 重写一支）。
+> perf is unavailable on this machine (`perf_event_paranoid`). A hot spot can only be found by "pulling the component out and timing it on its own".
+> The cross-process bench that once lived at `/tmp/ubx/rpcbench.cpp` was a temporary script. **It is not necessarily still there** (if you need one, rewrite one after `test/bench`).
 
-## 2. 基线（release 树，日志关）
+## 2. Baseline (release tree, logging off)
 
-| | 延迟 | 分配次数 |
+| | Latency | Allocation count |
 |---|---|---|
 | direct | 11.7 ns | — |
-| reflection（每次新清单） | 119.1 ns | 2 |
-| reflection（复用清单） | 26.4 ns | — |
-| local RPC（新 parcel） | 389.6 ns | 6 |
-| local RPC（复用 parcel） | 174.3 ns | 2 |
+| reflection (a new list every time) | 119.1 ns | 2 |
+| reflection (reuse the list) | 26.4 ns | — |
+| local RPC (a new parcel) | 389.6 ns | 6 |
+| local RPC (reuse the parcel) | 174.3 ns | 2 |
 
-parcel：Integer 110.8 ns（2 次分配）、1 KB 203 ns、64 KB 3.0 µs、1 MB 69 µs。
-8 线程：reflection 复用清单 82 ns/call（12.2M ops/s）；local RPC 478.7 ns（2.09M ops/s）。
+parcel: Integer 110.8 ns (2 allocations), 1 KB 203 ns, 64 KB 3.0 µs, 1 MB 69 µs.
+8 threads: reflection reusing the list, 82 ns/call (12.2M ops/s); local RPC 478.7 ns (2.09M ops/s).
 
-**跨进程**（ZeroMQ over tcp loopback，同一支 bench）：
+**Cross-process** (ZeroMQ over tcp loopback, the same bench):
 
-| 调用 | 延迟 |
+| Call | Latency |
 |---|---|
-| TestMethod1（最小标量） | ≈ 29 µs |
-| TestMethod2（16 参） | 32.5 µs |
-| TestMethod3 带 String 8 B / 1 K / 4 K / 64 K | 31 / 35 / 55 / 522 µs |
-| TestMethod6 带 Array<Integer>(64) | 35 µs |
+| TestMethod1 (the smallest scalar) | ≈ 29 µs |
+| TestMethod2 (16 parameters) | 32.5 µs |
+| TestMethod3 with String 8 B / 1 K / 4 K / 64 K | 31 / 35 / 55 / 522 µs |
+| TestMethod6 with Array<Integer>(64) | 35 µs |
 
-对比：进程内 local RPC 只有 310 ns —— 跨进程比它贵 **95 倍**。
-64 K 那一段折算约 260 MB/s，明显低于 loopback 应有的带宽，**尚未追查**（见 `known-issues.md`）。
+For comparison: in-process local RPC is only 310 ns — cross-process is **95 times** more expensive than that.
+The 64 K stretch works out to about 260 MB/s, clearly below the bandwidth loopback ought to have. **It has not been chased down yet** (see `known-issues.md`).
 
-**D-Bus 路径（同一进程内的 dbus 会话总线，最小调用）**：24 调用者并发吞吐，改前 37.8k calls/s → 现在 55~57k。
+**The D-Bus path (a dbus session bus inside the same process, the minimal call)**: throughput with 24 concurrent callers, 37.8k calls/s before the change → 55~57k now.
 
-## 3. 服务端分层（曾经架探针量过，探针已摘）
+## 3. Server-side layers (once measured with probes set up; the probes have been removed)
 
 ```text
-dispatch 9.4 µs + InvokeTask::Run 32.3 µs（其中 SendInvokeReply 19.2 µs）
-CStub::Invoke 2.6 µs（unmarshal 1.4 / 真调用 0.6 / marshal 0.2）
-客户端 224 µs 里 dbus send+block 占 205 µs（单调用者）
-派发线程（DispatcherPool）与执行 InvokeTask 的线程（StubInvokePool）是两个池 —— 客户端直发不会让服务端自锁。
+dispatch 9.4 µs + InvokeTask::Run 32.3 µs (of which SendInvokeReply is 19.2 µs)
+CStub::Invoke 2.6 µs (unmarshal 1.4 / the real call 0.6 / marshal 0.2)
+of the client's 224 µs, dbus send+block takes 205 µs (a single caller)
+the dispatch thread (DispatcherPool) and the thread that executes InvokeTask (StubInvokePool) are two pools — a client sending directly does not make the server lock itself.
 ```
 
-## 4. 日志是真金白银
+## 4. Logging is real money
 
 ```text
-出货配置的默认日志级别是 DEBUG，stub 每次调用写一行（≈ 900 ns），占一次 local RPC 的六成以上。
-改善：Logger 每写一行都要 syscall(SYS_gettid) + 两次 strftime + localtime_r
-      → tid 用 thread_local 缓存；日期/时区按秒变化才重算（每线程一份）
-      → local RPC 新 parcel 956.7 → 687.0 ns；复用 699.3 → 442.0 ns（约 265 ns/调用）
+The default log level of the shipping configuration is DEBUG. The stub writes one line per call (≈ 900 ns), which takes more than sixty percent of one local RPC.
+The improvement: every line Logger writes used to do syscall(SYS_gettid) + two strftime calls + localtime_r
+      → the tid is cached with thread_local; the date/time zone is recomputed only when it changes by the second (one copy per thread)
+      → local RPC, a new parcel, 956.7 → 687.0 ns; reuse, 699.3 → 442.0 ns (about 265 ns/call)
 ```
 
-**规则：量任何东西之前先 `Logger::SetLevel(0)`**，否则量出来的是日志的成本。
+**Rule: before you measure anything, first `Logger::SetLevel(0)`.** Otherwise what comes out of the measurement is the cost of logging.
 
-## 5. 已做的优化（每一项都带前后数据）
+## 5. Optimizations already done (every one of them has before-and-after numbers)
 
-| 改动 | 前 → 后 |
+| Change | Before → after |
 |---|---|
-| `CArgumentList` 的 ParameterInfo 只读共享（atomic 引用计数）+ `CreateArgumentList` 免锁 double-checked + 方法名预计算 | reflection GetValue 336→99 ns；CreateArgumentList 322→83 ns |
-| stub 侧两块日志字符串缓存 | local RPC 新 parcel 1803→1289 ns |
-| 日志 tid/日期缓存 | 见 §4 |
-| 无声明超时的调用不再过线程池 | 24 调用者：线程池版 283 µs/488µs 花在等 worker；直发 + 连接数 10→20 之后 37.8k → 55~57k calls/s |
-| ZMQ 客户端每线程一只 REQ socket | 线程 1/4/8/16：23.3k/16.2k/20.1k/21.9k → 17.3k/67.2k/131.4k/122.8k；p99 毫秒级 → 97/53/160 µs |
-| 反射造清单用「模型池」而不是大家共用一份模型（+ 槽间隔缓存行 + thread_local 记上次借的那份） | 24 线程下每次新造清单 120 ns → 56-64 ns（15.6~17.9M calls/s） |
+| `CArgumentList`'s ParameterInfo is shared read-only (an atomic reference count) + `CreateArgumentList` is lock-free double-checked + the method name is precomputed | reflection GetValue 336→99 ns; CreateArgumentList 322→83 ns |
+| two log-string caches on the stub side | local RPC, a new parcel, 1803→1289 ns |
+| the log tid/date cache | see §4 |
+| a call that declares no timeout no longer goes through the thread pool | 24 callers: the thread-pool version spent 283 µs/488µs waiting for a worker; after direct send + the connection count 10→20, 37.8k → 55~57k calls/s |
+| the ZMQ client has one REQ socket per thread | threads 1/4/8/16: 23.3k/16.2k/20.1k/21.9k → 17.3k/67.2k/131.4k/122.8k; p99 from milliseconds → 97/53/160 µs |
+| reflection builds a list from a "model pool" rather than everyone sharing one model (+ slots separated by a cache line + thread_local remembers the one borrowed last time) | under 24 threads, building a new list every time, 120 ns → 56-64 ns (15.6~17.9M calls/s) |
 
-## 6. 规则
+## 6. Rules
 
-1. **不许凭感觉优化。** 先有一支能重复的 bench，先有改前的数字。
-2. **不许为了看起来更快而改语义**。典型案例：`mHotCode` 来回改过两次（一次把它当成「一次调用的状态」，一次把它做成方法级的了），每动一次都要重新确认它的语义 —— 详见 `design-decisions.md` §15 与 `reflection.md` §6。
-3. **不许为了优化牺牲 `COM_PUBLIC` / 可见性 / 导出性** —— release 树 `-fvisibility=hidden`，少了一个导出就是链接错。
-4. **别只盯着「省一次 syscall」这种小钱**：真正值钱的是结构调整（少排一次队、少共享一个字、少走一趟元数据），不是把每一纳秒抠出来。
-5. 并发是性能的一部分：任何「多把锁 / 一个所有调用者共用的东西（比如一个共用字上的引用计数）」都会在多线程下反弹，例子见 §5 最后一行。
+1. **Do not optimize by feel.** First have a bench that can be repeated. First have the numbers from before the change.
+2. **Do not change semantics in order to look faster.** The typical case: `mHotCode` was changed back and forth twice (once it was treated as "the state of one call", once it was made method-level). Every time it moves, its semantics have to be confirmed again — see `design-decisions.md` §15 and `reflection.md` §6.
+3. **Do not sacrifice `COM_PUBLIC` / visibility / export for an optimization** — the release tree has `-fvisibility=hidden`. One missing export is a link error.
+4. **Do not stare only at small money such as "saving one syscall"**: what is actually worth money is a structural change (one less time spent queueing, one less shared word, one less trip through the metadata), not squeezing every nanosecond out.
+5. Concurrency is part of performance: anything that is "several locks / one thing shared by every caller (for example a reference count on one shared word)" bounces back under many threads. The example is the last row of §5.
 
-## 7. 被否掉的优化（别再试）
+## 7. Optimizations that were rejected (do not try them again)
 
-| 假设 | 结论 |
+| Hypothesis | Conclusion |
 |---|---|
-| 放宽服务端处理线程数（`ThreadPoolZmqActor` worker 数）能跟上客户端并行度 | 否：客户端排队没解决时 1→8 毫无变化；修好客户端后保持 1 也照样 4-6 倍；调到 4 只是多占 3 线程+若干 socket，还会让 soak 变红（filesBefore 25→27） |
-| `HashUUID` 只用 UUID 后 8 字节，会把元数据全哈希到一个桶 | 否：libcore.so 全部 ID 实测 uuids=527 / distinct HashUUID=316 / distinct low8=316 / map size=316（527 项里只有 316 个不同 UUID，因为同一个 interface 被多个 coclass 实现会重复收集）→ **零碰撞**，100 万次 Get = 5.3 ns/次 |
-| 用 n/20 的崩溃率评价改动 | 否：见 `memory-and-concurrency.md` §8 |
+| Widening the server's processing-thread count (the worker count of `ThreadPoolZmqActor`) can keep up with the client's parallelism | No: while the client's queueing was unsolved, 1→8 changed nothing; after the client was fixed, keeping it at 1 still gave 4-6 times; raising it to 4 only occupies 3 extra threads plus several sockets, and it also turns soak red (filesBefore 25→27) |
+| `HashUUID` uses only the last 8 bytes of a UUID, and hashes all the metadata into one bucket | No: measured across every ID in libcore.so, uuids=527 / distinct HashUUID=316 / distinct low8=316 / map size=316 (of 527 entries only 316 are distinct UUIDs, because the same interface implemented by several coclasses is collected repeatedly) → **zero collisions**, 1 million Gets = 5.3 ns each |
+| Judging a change by a crash rate of n/20 | No: see `memory-and-concurrency.md` §8 |

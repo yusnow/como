@@ -2,25 +2,25 @@
 
 ---
 
-## 1、简介
+## 1. Introduction
 
-使用GCC编译。通过 `main.c` 的 `test_elog()` 方法来测试日志的输出。已在 `easylogger\inc\elog_cfg.h` 开启异步输出模式。
+Build with GCC. Log output is tested through the `test_elog()` function in `main.c`. Asynchronous output mode is already enabled in `easylogger\inc\elog_cfg.h`.
 
-### 1.1、使用方法
+### 1.1 How to Use
 
-使用前需提前配置好编译环境，配置成功后，执行 make，等待编译完成后，运行 `out\EasyLoggerLinuxDemo` 即可看到运行结果。
+Configure the build environment before use. After configuration succeeds, run make. When the build finishes, run `out\EasyLoggerLinuxDemo` to see the result.
 
-## 2、文件（夹）说明
+## 2. File (and Folder) Description
 
-- `easylogger\port\elog_port.c` 移植参考文件
-- easylogger\plugins\file\elog_file_port.c File Log功能移植参考文件
+- `easylogger\port\elog_port.c` porting reference file
+- easylogger\plugins\file\elog_file_port.c File Log porting reference file
 
-## 3、其他功能
+## 3. Other Features
 
-可以打开 `main.c` 中的部分注释，来测试以下功能。
+Uncomment parts of `main.c` to test the following features.
 
-- `elog_set_output_enabled(false);` ：动态使能或失能日志输出
-- `elog_set_filter_lvl(ELOG_LVL_WARN);` ：动态设置过滤优先级
-- `elog_set_filter_tag("main");` ：动态设置过滤标签
-- `elog_set_filter_kw("Hello");` ：动态设置过滤关键词
-- `elog_set_filter_tag_lvl("main", ELOG_LVL_WARN);` ：动态设置过滤关键词级别
+- `elog_set_output_enabled(false);` : dynamically enable or disable log output
+- `elog_set_filter_lvl(ELOG_LVL_WARN);` : dynamically set the filter priority
+- `elog_set_filter_tag("main");` : dynamically set the filter tag
+- `elog_set_filter_kw("Hello");` : dynamically set the filter keyword
+- `elog_set_filter_tag_lvl("main", ELOG_LVL_WARN);` : dynamically set the filter keyword level

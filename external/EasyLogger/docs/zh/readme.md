@@ -1,4 +1,4 @@
-|文件名                                  |描述|
+|File name                               |Description|
 |:-----                                  |:----|
-|api                                     |API说明|
-|port                                    |移植说明|
+|api                                     |API description|
+|port                                    |Porting description|

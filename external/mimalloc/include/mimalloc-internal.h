@@ -43,14 +43,14 @@ terms of the MIT license. A copy of the license can be found in the file
 #endif
 
 // "mimalloc_utils.c"
-#define FSCP_MEM_AREA_MAX 10   //最大分区数量支持到10，暂时
-#define FSCP_MEM_BLOCK_MAX 10  //分区内的4M block数量最大支持到10，暂时
+#define FSCP_MEM_AREA_MAX 10   //Maximum partition count supported is 10, for now
+#define FSCP_MEM_BLOCK_MAX 10  //Maximum count of 4M blocks in a partition is 10, for now
 typedef struct tagFSCP_INTERNAL_SEGMENT {
-    int areaNum;                            //分区序号，-1则未被使用
-    int blockNum;                           //分区内可用于segment的块数
-    void* memBase[FSCP_MEM_BLOCK_MAX];      //每块的起始地址数组，大小和地址都为4M对齐
-    bool memBaseState[FSCP_MEM_BLOCK_MAX];  //每块的状态，是否已被使用
-    mi_heap_t* heapBelongTo;                //所属的heap
+    int areaNum;                            //Partition index; -1 means unused
+    int blockNum;                           //Number of blocks in the partition that can be used as segments
+    void* memBase[FSCP_MEM_BLOCK_MAX];      //Start-address array of each block; size and address are both 4M-aligned
+    bool memBaseState[FSCP_MEM_BLOCK_MAX];  //State of each block: whether it is already in use
+    mi_heap_t* heapBelongTo;                //Heap this partition belongs to
 } FSCP_INTERNAL_SEGMENT;
 
 // "options.c"
